@@ -1,7 +1,7 @@
 <a href="https://hamur.dev">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://hamur.dev/brand/readme-dark.png">
-    <img alt="One component set. Five frameworks. Headless components for React, Vue, Svelte, Angular and Solid." src="https://hamur.dev/brand/readme-light.png">
+    <img alt="One component set. Five frameworks and the Web. Headless components for React, Vue, Svelte, Angular, Solid and Web Components." src="https://hamur.dev/brand/readme-light.png">
   </picture>
 </a>
 
@@ -22,7 +22,7 @@
 
 ### `01` &nbsp; The idea
 
-Focus. Keyboard. ARIA. State. The parts that take months, written **once**, below the framework. Above it, a thin layer that speaks React, Vue, Svelte, Angular and Solid.
+Focus. Keyboard. ARIA. State. The parts that take months, written **once**, below the framework. Above it, a thin layer that speaks React, Vue, Svelte, Angular and Solid, and Web Components for plain HTML.
 
 No styles. Your rules.
 
@@ -47,7 +47,7 @@ See it yourself on [Compare](https://hamur.dev/compare): pick a component and tr
 
 ### `04` &nbsp; The catalog
 
-Every component in all five frameworks, with server rendering and hydration.
+Every component in all five frameworks, with server rendering and hydration. Web Components are arriving in waves; the sidebar on [hamur.dev](https://hamur.dev/docs) marks the ones already in `@hamur/web`.
 
 <a href="https://hamur.dev/docs">
   <picture>
