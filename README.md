@@ -10,12 +10,13 @@
   <a href="https://hamur.dev/docs"><b>Docs</b></a> &nbsp;·&nbsp;
   <a href="https://hamur.dev/compare"><b>Compare</b></a> &nbsp;·&nbsp;
   <a href="https://hamur.dev/apply"><b>Early access</b></a> &nbsp;·&nbsp;
+  <a href="https://discord.hamur.dev"><b>Discord</b></a> &nbsp;·&nbsp;
   <a href="https://github.com/sponsors/productdevbook"><b>Sponsor</b></a>
 </p>
 
 <p align="center">
   <sub>Early preview, still research, built in public.
-  Follow along on <a href="https://x.com/productdevbook">X</a> and <a href="https://bsky.app/profile/productdevbook.com">Bluesky</a>.</sub>
+  Follow along on <a href="https://x.com/productdevbook">X</a> and <a href="https://bsky.app/profile/productdevbook.com">Bluesky</a>, or chat on <a href="https://discord.hamur.dev">Discord</a>.</sub>
 </p>
 
 &nbsp;
