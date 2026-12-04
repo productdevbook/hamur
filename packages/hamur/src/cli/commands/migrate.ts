@@ -93,7 +93,7 @@ export const migrate: Command = {
       )
       return 0
     }
-    if (values.force !== true && uncommitted(real))
+    if (values.force !== true && uncommitted(real, REPORT))
       throw new CliError("HAMUR_E0205", `${dir} has uncommitted changes; commit them first, or pass --force`)
     await writePlan(real, plan)
     await writeReport(real, reportText(source, migration, true))
