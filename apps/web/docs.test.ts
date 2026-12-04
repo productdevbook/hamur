@@ -6,6 +6,7 @@ import { parseMarkdown } from "hamur/markdown"
 import { documentedNames, entryPoints, exportNames } from "../../scripts/check-api-docs.ts"
 import { docsEntries } from "./build/docs-loader.ts"
 import { publishedId } from "./lib/heading-id.ts"
+import { SECTIONS, pagesOf, sectionOf } from "./lib/nav-groups.ts"
 
 const docsSite = import.meta.dir
 
@@ -94,6 +95,35 @@ describe("the content of the repository", () => {
     const entries = await docsEntries(docsSite)
     expect(entries.length).toBeGreaterThan(30)
     expect(entries.find((entry) => entry.path === "/api-reference/hamur")!.body).toContain("hamur")
+  })
+})
+
+describe("the menu", () => {
+  const listed = SECTIONS.flatMap(pagesOf)
+
+  test("every page is in one group of lib/nav-groups.ts", async () => {
+    const entries = (await docsEntries(docsSite)).filter((entry) => !entry.path.startsWith("/errors/"))
+    const known = new Set(["/roadmap", ...entries.map((entry) => entry.path)])
+    const menu = "apps/web/lib/nav-groups.ts"
+    const problems = [
+      ...entries
+        .filter((entry) => !listed.includes(entry.path))
+        .map((entry) => `${entry.path} is not in the menu: add it to a group in ${menu}`),
+      ...listed
+        .filter((path, at) => listed.indexOf(path) !== at)
+        .map((path) => `${path} is in the menu twice: keep it in one group in ${menu}`),
+      ...listed.filter((path) => !known.has(path)).map((path) => `${path} is not a page: remove it from ${menu}`),
+    ]
+    expect(problems).toEqual([])
+  })
+
+  test("a page the menu does not list still has a section", () => {
+    expect(["/", "/routing", "/errors", "/errors/HAMUR_E0001"].map((path) => sectionOf(path).title)).toEqual([
+      "Start",
+      "Guide",
+      "Guide",
+      "Reference",
+    ])
   })
 })
 

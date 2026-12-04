@@ -2,13 +2,15 @@ import { defineConfig } from "hamur"
 import type {} from "@hamur/seo"
 import { THEME_SCRIPT } from "./lib/theme.ts"
 import { docsEntries } from "./build/docs-loader.ts"
-import { navigationSections } from "./lib/nav-groups.ts"
+import { SECTIONS, llmsSections, pagesOf } from "./lib/nav-groups.ts"
 import { readOlderMajor } from "./build/older-major.ts"
 import content from "@hamur/content"
 import seo from "@hamur/seo"
 
 const older = await readOlderMajor()
-const sections = navigationSections((await docsEntries(import.meta.dir)).map((entry) => entry.stem))
+const published = new Set(["/roadmap", ...(await docsEntries(import.meta.dir)).map((entry) => entry.path)])
+// An older major can lack a page of the menu.
+const docsMissingPages = SECTIONS.flatMap(pagesOf).filter((path) => !published.has(path))
 
 export default defineConfig({
   framework: "html",
@@ -17,7 +19,7 @@ export default defineConfig({
   seo: older
     ? { linkChecker: { failOnError: true }, sitemap: false, robots: false }
     : { linkChecker: { failOnError: true }, sitemap: { sources: ["/_sitemap/docs"] } },
-  ...(older && { runtimeConfig: { public: { docsOlderMajor: older } } }),
+  runtimeConfig: { public: { docsMissingPages, ...(older && { docsOlderMajor: older }) } },
   hooks: {
     // @hamur/seo adds these two only on the preset named static; cloudflare-static is another preset of the same runtime.
     "prerender:routes": (routes) => {
@@ -63,7 +65,7 @@ export default defineConfig({
       title: "Hamur",
       description:
         "Hamur is a full-stack web framework for Bun: one core for React, Vue, Preact, Svelte, Solid and plain HTML, with file routing, data loading, a server, a build and deploy presets.",
-      sections,
+      sections: llmsSections(),
     },
   },
 })

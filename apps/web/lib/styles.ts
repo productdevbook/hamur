@@ -92,6 +92,7 @@ html, body { margin: 0; background: var(--bg); }
 .ds-pick-foot { gap: 12px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 
 .ds-nav { display: flex; flex-direction: column; gap: 16px; }
+.ds-nav .ds-sections { padding-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
 .ds-nav ul, .ds-toc ul, .ds-rail-links { margin: 0; padding: 0; list-style: none; }
 .ds-group-title { margin: 0; padding: 0 8px 4px; font: 500 12px var(--font-sans); color: var(--muted2); }
 .ds-toc .ds-group-title, .ds-rail .ds-group-title { padding: 0 0 6px; }
@@ -100,6 +101,10 @@ html, body { margin: 0; background: var(--bg); }
 .ds .ds-link, .ds :is(.ds-toc a, .ds-rail-links a) { color: var(--fg2); }
 :is(a.ds-link, .ds-toc a, .ds-rail-links a):hover, a.ds-link[aria-current='page'] { text-decoration-line: underline; }
 a.ds-link[aria-current='page'] { font-weight: 600; }
+.ds-sections .ds-link { width: auto; border-radius: 6px; font-weight: 500; }
+.ds-sections .ds-link[aria-current] { background: var(--seg); }
+summary.ds-group-title { cursor: pointer; }
+summary.ds-group-title:hover { color: var(--fg); }
 .ds-rail-row, .ds-side-controls { gap: 4px; }
 .ds-rail-sec { padding-top: 14px; border-top: 1px solid var(--line-soft); }
 .ds-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--seg); }
