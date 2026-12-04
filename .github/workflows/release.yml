@@ -49,7 +49,11 @@ jobs:
             exit 1
           fi
           bun scripts/release.ts "$version" --skip-git --skip-checks
-      - run: npm install --global npm@11.5.1
+      # Trusted publishing needs npm 11.5.1, which Node 24 has.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
       - name: Rehearse the publish
         run: |
           for dir in dist-publish/*/; do
@@ -76,5 +80,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file dist-publish/release-notes.md
+          if ! gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            bun scripts/changelog.ts "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
