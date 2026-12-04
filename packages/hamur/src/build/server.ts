@@ -12,6 +12,7 @@ import { defines, plugins, runBuild } from "./shared.ts"
 import { chainPlugin } from "./transform-chain.ts"
 import { cssModulesPlugin } from "./css-modules.ts"
 import { importScanOf } from "./import-guard.ts"
+import { SOURCE_CONDITION } from "./source-condition.ts"
 import { externalPackages, nativePackages, traceExternals } from "./trace-externals.ts"
 
 /** An app's Durable Object class imports `cloudflare:workers`, a module only workerd has. */
@@ -52,6 +53,7 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
   const assetUrl = buildAssetUrl(hamur)
   const conditions = [
     ...(target === "browser" ? ["workerd", "worker"] : []),
+    ...(target === "node" ? [SOURCE_CONDITION] : []),
     ...(options.build.conditions.server ?? []),
   ]
   const config: Bun.BuildConfig = {

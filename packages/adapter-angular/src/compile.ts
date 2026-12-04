@@ -8,7 +8,8 @@ import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
 import { readDefinition, selectorOf } from "./definition.ts"
 
 const COMPILE_ID = /^(?!.*[\\/]node_modules[\\/]).*\.[cm]?ts$/
-const LINK_ID = /[\\/]node_modules[\\/].+\.m?js$/
+/** Packages of the `@hamur` scope ship their partial-compiled components under the name of the source, `src/<name>.ts`. */
+const LINK_ID = /[\\/]node_modules[\\/](?:.+\.m?js|(?:.+[\\/])?@hamur[\\/][^\\/]+[\\/]src[\\/].+\.ts)$/
 
 const SCRIPT = /\.[cm]?ts$/
 const DECORATED = /^\s*@(?:Component|Directive|Pipe|NgModule|Injectable)\s*\(/m
@@ -40,6 +41,8 @@ interface Angular {
 export interface AngularEmit {
   code: string
   map?: string
+  /** The declarations, emitted by `compilePartial` only. */
+  types?: string
 }
 
 /** One error line of the program, with the real path of the file it names. */
@@ -259,6 +262,7 @@ function compilerHost(ng: Angular, options: AngularCli.CompilerOptions, setup: H
     const key = real(source.fileName)
     const entry = setup.files.get(key) ?? { code: "" }
     if (fileName.endsWith(".map")) entry.map = text
+    else if (fileName.endsWith(".d.ts")) entry.types = text
     else if (/\.[cm]?js$/.test(fileName)) entry.code = text.replace(MAP_COMMENT, "")
     else return
     setup.files.set(key, entry)
@@ -922,8 +926,8 @@ export function linkStep(ctx: AdapterBuildContext): AdapterTransform {
   }
 }
 
-/** The package's own components in `compilationMode: "partial"`, as `scripts/release.ts` publishes them: real source path to JavaScript. */
-export async function compilePartial(packageDir: string, from = packageDir): Promise<Map<string, string>> {
+/** The package's own components in `compilationMode: "partial"`, as `scripts/release.ts` publishes them: real source path to JavaScript and declarations. */
+export async function compilePartial(packageDir: string, from = packageDir): Promise<Map<string, AngularEmit>> {
   const ng = await loadAngular(from)
   const roots = scripts(join(packageDir, "src")).filter(
     (file) => !file.endsWith(".test.ts") && DECORATED.test(readFileSync(file, "utf8")),
@@ -944,7 +948,7 @@ export async function compilePartial(packageDir: string, from = packageDir): Pro
       strictTemplates: true,
       skipLibCheck: true,
       allowImportingTsExtensions: true,
-      declaration: false,
+      declaration: true,
       noEmit: false,
     },
     undefined,
@@ -953,7 +957,7 @@ export async function compilePartial(packageDir: string, from = packageDir): Pro
   return new Map(
     roots.flatMap((file) => {
       const emitted = files.get(real(file))
-      return emitted ? [[real(file), emitted.code] as const] : []
+      return emitted ? [[real(file), emitted] as const] : []
     }),
   )
 }

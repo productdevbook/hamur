@@ -83,7 +83,40 @@ test("every export and bin of the published hamur points at a file that exists",
   const targets = [...strings(pkg.exports), ...strings(pkg.bin)]
   expect(targets.length).toBeGreaterThan(10)
   for (const target of targets) expect(existsSync(join(dir, target)), target).toBe(true)
-  for (const target of strings(pkg.exports)) if (target.endsWith(".js")) expect(target.startsWith("./dist/")).toBe(true)
+  expect(pkg.bin).toEqual({ hamur: "./bin/hamur.ts" })
+})
+
+test("Bun and an app's build resolve a published script to its source, Node to the bundle in dist", () => {
+  for (const dir of publishDirs) {
+    const name = basename(dir)
+    for (const [key, value] of Object.entries((manifest(name).exports ?? {}) as Record<string, unknown>)) {
+      if (typeof value === "string") continue
+      const { types, node, ...source } = value as Record<string, string>
+      expect(types, `${name} ${key}`).toStartWith("./dist/types/")
+      expect(node, `${name} ${key}`).toStartWith("./dist/")
+      expect(Object.keys(source), `${name} ${key}`).toEqual(["bun", "hamur-source", "default"])
+      expect(new Set(Object.values(source)).size, `${name} ${key}`).toBe(1)
+      expect(source.default, `${name} ${key}`).toMatch(/^\.\/src\/.+\.tsx?$/)
+      expect(existsSync(join(dir, source.default!)), `${name} ${key}`).toBe(true)
+    }
+  }
+})
+
+test("every relative import of a published source file names a file the package holds", () => {
+  const missing: string[] = []
+  for (const dir of publishDirs) {
+    const src = join(dir, "src")
+    if (!existsSync(src)) continue
+    for (const name of readdirSync(src, { recursive: true }) as string[]) {
+      if (!/\.tsx?$/.test(name) || name.endsWith(".d.ts") || name.startsWith("adapters/test/")) continue
+      const transpiler = new Bun.Transpiler({ loader: name.endsWith("x") ? "tsx" : "ts" })
+      for (const { path } of transpiler.scanImports(readFileSync(join(src, name), "utf8"))) {
+        if (path.startsWith(".") && !existsSync(resolve(src, dirname(name), path)))
+          missing.push(`${basename(dir)}/src/${name} ${path}`)
+      }
+    }
+  }
+  expect(missing).toEqual([])
 })
 
 test("the published hamur keeps src/test, the scripts hamur/test spawns, and an adapter drops its test scripts", () => {
@@ -162,7 +195,7 @@ test("the published React adapter keeps its #renderer imports map, every target 
   const targets = strings(imports)
   expect(targets.length).toBeGreaterThan(0)
   for (const target of targets) expect(existsSync(join(dir, target)), target).toBe(true)
-  const built = readFileSync(join(dir, manifest("adapter-react").exports["./runtime/server"].default), "utf8")
+  const built = readFileSync(join(dir, manifest("adapter-react").exports["./runtime/server"].node), "utf8")
   expect(built).toContain('"#renderer"')
 })
 
@@ -175,6 +208,23 @@ test("the published Angular adapter ships its components partial-compiled, for t
   expect(dist).toContain("ɵɵngDeclareComponent")
   expect(dist).not.toMatch(/ɵcmp\s*[=:]\s*(?:\/\*[^*]*\*\/\s*)?[\w$.]*ɵɵdefineComponent\(/)
   expect(dist).not.toContain("@Component(")
+})
+
+test("an Angular app's build and compiler read partial-compiled components and their declarations", () => {
+  for (const [name, file, kind] of [
+    ["adapter-angular", "link", "Directive"],
+    ["adapter-angular", "outlet", "Component"],
+    ["icon", "adapters/angular-icon", "Component"],
+    ["i18n", "adapters/angular", "Pipe"],
+  ] as const) {
+    const dir = publishDirs.find((path) => basename(path) === name)!
+    const source = readFileSync(join(dir, `src/${file}.ts`), "utf8")
+    expect(source, `${name} ${file}`).toContain(`ɵɵngDeclare${kind}(`)
+    expect(source, `${name} ${file}`).not.toMatch(/^@(?:Component|Directive|Pipe|Injectable)\(/m)
+    const types = readFileSync(join(dir, `dist/types/src/${file}.d.ts`), "utf8")
+    expect(types, `${name} ${file}`).toContain(`ɵɵ${kind}Declaration<`)
+    expect(types, `${name} ${file}`).not.toMatch(/["'][^"']*(?:packages|\.\.\/hamur)\/[^"']*["']/)
+  }
 })
 
 test("the published image, icon, i18n and auth ship their Angular entries partial-compiled, for the app's linker", () => {
@@ -200,13 +250,13 @@ test("the published image, icon, i18n and auth ship their Angular entries partia
   }
 })
 
-test("the published hamur reads NODE_ENV at run time, so the production re-exec of the CLI stops at its child", () => {
+test("the bundle of the published hamur reads NODE_ENV at run time", () => {
   const dir = publishDirs.find((path) => basename(path) === "hamur")!
   const files = (readdirSync(join(dir, "dist"), { recursive: true }) as string[]).filter(
     (file) => file.endsWith(".js") && !file.startsWith("types"),
   )
   const texts = files.map((file) => readFileSync(join(dir, "dist", file), "utf8"))
-  expect(texts.some((text) => text.includes('process.env.NODE_ENV !== "production"'))).toBe(true)
+  expect(texts.some((text) => text.includes("process.env.NODE_ENV"))).toBe(true)
   for (const [i, text] of texts.entries())
     expect(/"(?:development|production|test)" [!=]== "(?:development|production|test)"/.test(text), files[i]).toBe(
       false,
@@ -410,14 +460,13 @@ test("a preview builds one commit's packages, whose templates install the same c
     else expect(range, name).not.toContain("pkg.pr.new")
   }
 
-  const dist = join(copy, "dist-publish/hamur/dist")
-  const built = (readdirSync(dist, { recursive: true }) as string[])
-    .filter((name) => name.endsWith(".js"))
-    .map((name) => readFileSync(join(dist, name), "utf8"))
-    .join("\n")
-  expect(built.includes(preview)).toBe(true)
-  for (const name of ["hamur", "@hamur/adapter-react"])
-    expect(built.includes(`https://pkg.pr.new/productdevbook/hamur/${name}@${sha}`), name).toBe(true)
+  const app = join(copy, "preview-app")
+  await run(["bun", join(copy, "dist-publish/hamur/bin/hamur.ts"), "init", app, "--framework", "html"], copy, true)
+  const { dependencies } = JSON.parse(readFileSync(join(app, "package.json"), "utf8"))
+  expect(dependencies).toEqual({
+    "@hamur/adapter-html": `https://pkg.pr.new/productdevbook/hamur/@hamur/adapter-html@${sha}`,
+    hamur: `https://pkg.pr.new/productdevbook/hamur/hamur@${sha}`,
+  })
 }, 120_000)
 
 test("--preview without a full commit SHA exits 1 before anything is built", async () => {

@@ -14,6 +14,7 @@ import { basename, dirname, join, relative, resolve } from "node:path"
 import { tokenize, type Token } from "../packages/hamur/src/scan/tokens.ts"
 import { changelog, prependSection, previousTag } from "./changelog.ts"
 import { isFrameworkPackage } from "../packages/hamur/src/shared/packages.ts"
+import { SOURCE_CONDITION } from "../packages/hamur/src/build/source-condition.ts"
 import { packageDirs, readPackageJson } from "./lib/source.ts"
 
 export interface ReleaseOptions {
@@ -261,17 +262,33 @@ function plugin(pkgDir: string): Bun.BunPlugin {
   }
 }
 
+type AngularFiles = Map<string, { code: string; types?: string }>
+
 /**
  * An Angular package's components are published partial-compiled (`ɵɵngDeclare*`), the format the app's linker step
  * links; the adapter's own `compilePartial` runs `NgtscProgram` in `compilationMode: "partial"`. A module with an `./angular`
  * export is compiled by the adapter's program, with the Angular the adapter installs.
  */
-async function angularPartial(pkgDir: string): Promise<Bun.BunPlugin> {
+async function angularPartial(pkgDir: string, pkg: Json): Promise<AngularFiles | undefined> {
+  if (!pkg.peerDependencies?.["@angular/compiler-cli"] && !pkg.exports?.["./angular"]) return undefined
   const adapter = existsSync(join(pkgDir, "src/compile.ts")) ? pkgDir : join(dirname(pkgDir), "adapter-angular")
   const { compilePartial } = (await import(join(adapter, "src/compile.ts"))) as {
-    compilePartial(packageDir: string, from?: string): Promise<Map<string, string>>
+    compilePartial(packageDir: string, from?: string): Promise<AngularFiles>
   }
-  const compiled = await compilePartial(pkgDir, adapter)
+  return within(compilePartial(pkgDir, adapter), `the partial compile of ${pkg.name}`)
+}
+
+/** An app's build reads `src/` and Angular's compiler reads the declarations: both get what the partial compile wrote. */
+function writeAngularFiles(compiled: AngularFiles, pkgDir: string, publishDir: string): void {
+  for (const [file, { code, types }] of compiled) {
+    const rel = relative(realpathSync(pkgDir), file)
+    if (!types) fail(`The partial compile of ${basename(pkgDir)} wrote no declarations for ${rel}`)
+    writeFileSync(join(publishDir, rel), code)
+    writeFileSync(join(publishDir, "dist/types", rel.replace(/\.ts$/, ".d.ts")), types)
+  }
+}
+
+function angularPlugin(compiled: AngularFiles): Bun.BunPlugin {
   return {
     name: "hamur-release-angular",
     setup(build) {
@@ -280,29 +297,26 @@ async function angularPartial(pkgDir: string): Promise<Bun.BunPlugin> {
         try {
           real = realpathSync(path)
         } catch {}
-        const code = compiled.get(real)
+        const code = compiled.get(real)?.code
         return code === undefined ? undefined : { contents: code, loader: "js" }
       })
     },
   }
 }
 
-async function bundle(pkgDir: string, entries: Entry[], pkg: Json, outdir: string): Promise<Map<string, string>> {
+async function bundle(
+  pkgDir: string,
+  entries: Entry[],
+  pkg: Json,
+  outdir: string,
+  angular: AngularFiles | undefined,
+): Promise<Map<string, string>> {
   const groups = new Map<"bun" | "browser", Entry[]>()
   for (const entry of entries) {
     if (!isScript(entry.source)) continue
     const target = targetOf(pkg, entry.key)
     groups.set(target, [...(groups.get(target) ?? []), entry])
   }
-  const bin = pkg.bin as Record<string, string> | undefined
-  const binSources = bin ? Object.values(bin).map((file) => resolve(pkgDir, file)) : []
-  if (binSources.length)
-    groups.set("bun", [...(groups.get("bun") ?? []), ...binSources.map((source) => ({ key: "bin", source }))])
-
-  const angular =
-    pkg.peerDependencies?.["@angular/compiler-cli"] || (pkg.exports as Json | undefined)?.["./angular"]
-      ? await within(angularPartial(pkgDir), `the partial compile of ${pkg.name}`)
-      : undefined
   const outputs: string[] = []
   for (const [target, group] of groups) {
     const result = await within(
@@ -314,14 +328,14 @@ async function bundle(pkgDir: string, entries: Entry[], pkg: Json, outdir: strin
         format: "esm",
         splitting: true,
         packages: "external",
-        // Bun.build would bake the releasing process's NODE_ENV in; the CLI's production re-exec then never sees its child's value and spawns itself forever.
+        // Bun.build would bake the releasing process's NODE_ENV in.
         define: { "process.env.NODE_ENV": "process.env.NODE_ENV" },
         naming: {
           entry: "[dir]/[name].[ext]",
           chunk: `chunks/${target}-[name]-[hash].[ext]`,
           asset: "assets/[name]-[hash].[ext]",
         },
-        plugins: [...(angular ? [angular] : []), plugin(pkgDir)],
+        plugins: [...(angular ? [angularPlugin(angular)] : []), plugin(pkgDir)],
       }),
       `Bun.build of ${pkg.name} (${target})`,
     )
@@ -495,6 +509,11 @@ function fileImportsInternal(file: string): boolean {
   })
 }
 
+/**
+ * Bun and every app build read `src/`, the files the CLI, its child processes and the generated code name by path, so a process and
+ * a bundle hold each module once. Node runs no TypeScript below `node_modules` and gets the bundle in `dist/`; a build for Node,
+ * which resolves with `node` too, asks for the source by a condition of its own.
+ */
 function publishManifest(
   pkg: Json,
   version: string,
@@ -511,20 +530,21 @@ function publishManifest(
     const js = names.get(entry.key)
     if (js) {
       const types = join("types", relative(pkgDir, entry.source).replace(/\.[jt]sx?$/, ".d.ts"))
-      exportsMap[entry.key] = { types: `./dist/${types}`, default: `./dist/${js}` }
+      const source = `./${relative(pkgDir, entry.source)}`
+      exportsMap[entry.key] = {
+        types: `./dist/${types}`,
+        bun: source,
+        [SOURCE_CONDITION]: source,
+        node: `./dist/${js}`,
+        default: source,
+      }
     } else {
       exportsMap[entry.key] = `./${relative(pkgDir, entry.source)}`
     }
   }
   exportsMap["./package.json"] = "./package.json"
   const out: Json = { name: pkg.name, version, type: "module", license: pkg.license, repository }
-  if (pkg.bin)
-    out.bin = Object.fromEntries(
-      Object.entries(pkg.bin as Record<string, string>).map(([name, file]) => [
-        name,
-        `./dist/${relative(pkgDir, resolve(pkgDir, file)).replace(/\.[jt]s$/, ".js")}`,
-      ]),
-    )
+  if (pkg.bin) out.bin = pkg.bin
   out.exports = exportsMap
   if (pkg.imports) out.imports = pkg.imports
   out.files = files
@@ -608,12 +628,15 @@ async function publishCopies(options: ReleaseOptions, dirs: string[]): Promise<s
     const outdir = join(dir, "dist")
     rmSync(outdir, { recursive: true, force: true })
     const entries = exportEntries(dir, pkg)
-    const names = await bundle(dir, entries, pkg, outdir)
+    const angular = await angularPartial(dir, pkg)
+    const names = await bundle(dir, entries, pkg, outdir, angular)
     await declarations(root, dir, outdir, pkg.name === "hamur")
 
     mkdirSync(publishDir, { recursive: true })
     cpSync(outdir, join(publishDir, "dist"), { recursive: true })
     copySources(dir, publishDir, pkg.name === "hamur")
+    if (angular) writeAngularFiles(angular, dir, publishDir)
+    if (pkg.bin) cpSync(join(dir, "bin"), join(publishDir, "bin"), { recursive: true })
     if (existsSync(join(root, "LICENSE"))) cpSync(join(root, "LICENSE"), join(publishDir, "LICENSE"))
     if (existsSync(join(dir, "README.md"))) cpSync(join(dir, "README.md"), join(publishDir, "README.md"))
     const isCore = pkg.name === "hamur"
@@ -624,6 +647,7 @@ async function publishCopies(options: ReleaseOptions, dirs: string[]): Promise<s
     const files = [
       "dist",
       "src",
+      ...(pkg.bin ? ["bin"] : []),
       ...(existsSync(join(publishDir, "templates")) ? ["templates"] : []),
       ...(isCore ? ["docs", "skills"] : []),
     ]
