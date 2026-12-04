@@ -97,6 +97,11 @@ function mask(css: string): { plain: string; shell: string } {
       plain += gap
       shell += gap
       i = end
+    } else if (char === "\\") {
+      const pair = css.slice(i, i + 2)
+      plain += pair
+      shell += blank(pair.length, "_")
+      i += pair.length
     } else if (char === '"' || char === "'") {
       let j = i + 1
       for (; j < css.length && css[j] !== char; j++) {

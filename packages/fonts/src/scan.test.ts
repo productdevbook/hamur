@@ -13,6 +13,16 @@ describe("the tokenizer", () => {
     expect(names("a { FONT-FAMILY: Foo !important }")).toEqual([["Foo"]])
   })
 
+  test("a backslash and the character after it are one unit outside a string", () => {
+    const css = String.raw`@import "a.css";
+.content-\[\'\'\]::before { content: '' }
+:root { font-family: Inter, sans-serif }`
+    const scan = scanCss(css)
+    expect(scan.uses.map((use) => use.names.map((name) => name.name))).toEqual([["Inter"]])
+    expect(css.slice(0, scan.insertAt)).toBe('@import "a.css";')
+    expect(names("a { background: url(a\\).png); font-family: Inter }")).toEqual([["Inter"]])
+  })
+
   test("a family inside a comment is not read", () => {
     expect(names("/* font-family: Nope; */ a { color: red; /* font-family: Nope */ }")).toEqual([])
   })
