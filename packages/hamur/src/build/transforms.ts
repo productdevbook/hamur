@@ -10,6 +10,7 @@ import { assetUrlStep } from "./asset-url.ts"
 import { asyncDataHandlerStep } from "./async-data-handlers.ts"
 import { callSiteStep, type CallSiteScope } from "./call-sites.ts"
 import type { HamurContext } from "./context.ts"
+import { cssRulesStep } from "./css-rules.ts"
 import { dynamicImportStep } from "./dynamic-import.ts"
 import { envReadsStep } from "./env-reads.ts"
 import { featuresStep } from "./features.ts"
@@ -141,7 +142,7 @@ export function dropCachedTransforms(hamur: HamurContext, file: string): void {
  * The transform chain on `plugins` for one build side: (0) the loader steps (`hamur:functions`, the adapters'
  * transforms), (1) `enforce: "pre"` transforms, (2) transforms without `enforce`, (3) the core transforms
  * (`hamur:features` in the dev client, `hamur:load-headers` on the client side, `hamur:dynamic-import`, `hamur:glob`, `hamur:worker`
- * on the client side, `hamur:asset-url`, `hamur:async-data-handlers` in a static client build), (4) call sites, (5) `enforce: "post"` transforms, (6) the checks, each group in registration order.
+ * on the client side, `hamur:asset-url`, `hamur:async-data-handlers` in a static client build), (4) call sites, (5) `enforce: "post"` transforms, `hamur:css-rules` on the client side, (6) the checks, each group in registration order.
  */
 export function withTransforms(
   hamur: HamurContext,
@@ -179,6 +180,7 @@ export function withTransforms(
     ...(extract ? [asyncDataHandlerStep(hamur)] : []),
     callSiteStep(callSiteScope(hamur, target)),
     ...group("post"),
+    ...(client ? [cssRulesStep] : []),
     ...checks,
   ]
   let cache: ChainCache | undefined
