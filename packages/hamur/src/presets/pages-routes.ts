@@ -11,6 +11,8 @@ export interface PagesRoutesInput {
   home?: string
   /** Patterns that must reach the worker (`run_worker_first` form), or `true` for every path. */
   needed: string[] | true
+  /** An access rule exists, so a given `include` must cover every path. */
+  guarded?: boolean
   /** Globs of the app's pages, handlers and runtime endpoints: a directory that one of them can answer in is not collapsed. */
   routes: string[]
   /** `cloudflarePages.routes`. */
@@ -46,7 +48,7 @@ export function globCovers(outer: string, inner: string): boolean {
 }
 
 /** `_routes.json` `include` and `exclude`; the exclusions are the public files collapsed by directory to fit Cloudflare's limit, never a path the worker is needed for. */
-export function pagesRoutes({ files, home = "/", needed, routes, given }: PagesRoutesInput): {
+export function pagesRoutes({ files, home = "/", needed, guarded, routes, given }: PagesRoutesInput): {
   include: string[]
   exclude: string[]
   warnings: string[]
@@ -64,7 +66,7 @@ export function pagesRoutes({ files, home = "/", needed, routes, given }: PagesR
     }
   }
   if (given?.include) {
-    for (const pattern of needed === true ? ["/*"] : needed.filter((one) => !one.startsWith("!"))) {
+    for (const pattern of needed === true || guarded ? ["/*"] : needed.filter((one) => !one.startsWith("!"))) {
       if (!given.include.some((rule) => globCovers(rule, pattern))) {
         throw new Error(
           `cloudflarePages.routes.include does not cover ${JSON.stringify(pattern)}, which route rules need the worker for; Pages would serve it without the worker; add an entry that covers it`,

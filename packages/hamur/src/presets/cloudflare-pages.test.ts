@@ -231,6 +231,10 @@ describe("review fixes", () => {
     expect(
       pagesRoutes({ files: [], needed: needs, routes: [], given: { include: ["/api/*", "/private*"] } }).include,
     ).toEqual(["/api/*", "/private*"])
+    const given = { include: ["/api/*", "/private*"] }
+    expect(() => pagesRoutes({ files: [], needed: needs, guarded: true, routes: [], given })).toThrow(
+      'cloudflarePages.routes.include does not cover "/*"',
+    )
     expect(() => pagesRoutes({ files: [], needed: true, routes: [], given: { include: ["/api/*"] } })).toThrow(
       "does not cover",
     )

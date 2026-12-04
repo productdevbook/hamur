@@ -311,6 +311,17 @@ test("the rule of a page covers its files in every percent-encoded spelling the 
   expect(access.match("/other/%5Fpayload.json").file).toBeUndefined()
 })
 
+test("a file has the rule of the route it stands for at every address; a rule on a path's children leaves the path itself", () => {
+  const basicAuth = { username: "admin", password: "x" }
+  const exact = createAccessRules({ "/admin": { basicAuth }, "/sheet.html": { basicAuth } }, "basicAuth")
+  for (const path of ["/admin/index", "/admin/%5Fpayload.json", "/%61dmin/%69ndex.html", "/sheet", "/sheet/"])
+    expect([path, exact.match(path)]).toEqual([path, { file: basicAuth, route: undefined }])
+  expect(exact.match("/other/index")).toEqual({ file: undefined, route: undefined })
+  const children = createAccessRules({ "/*": { basicAuth } }, "basicAuth")
+  expect(children.match("/")).toEqual({ file: undefined, route: undefined })
+  expect(children.match("/a")).toEqual({ file: basicAuth, route: basicAuth })
+})
+
 test("a rewrite target fills ** as a redirect does and must be an app path; its query is the request's with the target's keys over it", () => {
   const rules = createRouteRules({ "/old/**": { rewrite: "/new/**" }, "/old/fixed": { rewrite: "/about?tab=1" } })
   expect(ruleTarget("/new/**", rules.match("/old/a/b"), "rewrite")).toBe("/new/a/b")

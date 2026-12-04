@@ -33,6 +33,7 @@ import {
   type RuleEntry,
   type RuleSegment,
 } from "../shared/route-rules.ts"
+import { routeOfFile } from "../shared/static.ts"
 import { assertWildcardHost, redirectTarget, rewriteTarget, slashForm } from "../shared/url.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
 import { vercelIsrRoutes, writeVercelIsr } from "./vercel-isr.ts"
@@ -404,11 +405,15 @@ export function branchRoutes(table: Record<string, string>): Map<string, string[
 /** Cloudflare allows at most this many `assets.run_worker_first` entries. */
 const WORKER_FIRST_LIMIT = 100
 
-/** A route rule pattern as Cloudflare `run_worker_first` patterns, where `*` also matches `/`; an exact path also as its `/`, `.html`, `/index.html` and `/_payload.json` names, so every `html_handling` mode and the page's payload file reach the worker, each static segment raw and percent-encoded. */
-export function workerFirstPatterns(pattern: string, baseURL: string): string[] {
+/**
+ * A route rule pattern as Cloudflare `run_worker_first` patterns, where `*` also matches `/`; an exact path also as its `/`, `.html` and
+ * `/index.html` names, so every `html_handling` mode reaches the worker, each static segment raw, as browsers send it and as Cloudflare
+ * writes it. With `files`, for an access rule, an exact path also covers every other file that stands for it (`routeOfFile`).
+ */
+export function workerFirstPatterns(pattern: string, baseURL: string, files = false): string[] {
   const patterns = new Set<string>()
   const segments = ruleSegments(pattern)
-  for (const encode of [false, true]) {
+  for (const encode of [String, encodeURI, encodeURIComponent]) {
     let path = baseURL.replace(/\/+$/, "")
     const exact: string[] = []
     let rest = false
@@ -418,20 +423,21 @@ export function workerFirstPatterns(pattern: string, baseURL: string): string[] 
         break
       }
       if (segment.kind === "optional") exact.push(path)
-      path += segment.kind === "static" ? `/${encode ? encodeURI(segment.text) : segment.text}` : "/*"
+      path += segment.kind === "static" ? `/${encode(segment.text)}` : "/*"
     }
     for (const one of rest ? [path] : [...exact, path]) {
       patterns.add(one || "/")
-      if (one && !one.endsWith("*")) patterns.add(`${one}.html`)
-      if (!rest && !one.endsWith("*")) {
-        patterns.add(`${one}/`)
-        patterns.add(`${one}/index.html`)
-        patterns.add(`${one}/_payload.json`)
-      }
+      if (one.endsWith("*")) continue
+      if (one) patterns.add(`${one}${files ? ".*" : ".html"}`)
+      if (rest) continue
+      patterns.add(`${one}/`)
+      patterns.add(`${one}/index${files ? "*" : ".html"}`)
+      if (files) patterns.add(`${one}/_payload.json*`)
     }
     if (rest) patterns.add(`${path}/*`)
   }
-  return [...patterns]
+  const route = files ? routeOfFile(pattern) : undefined
+  return route ? [...new Set([...patterns, ...workerFirstPatterns(route, baseURL, true)])] : [...patterns]
 }
 
 /** Whether some path matches both globs, `*` standing for any characters. */
@@ -496,7 +502,9 @@ export function runWorkerFirst(
   }> = []
   const lifts: Array<{ kind: "basicAuth" | "ipRestriction"; paths: string[] }> = []
   for (const { pattern, entries } of routeRuleKeys(hamur.routeRules)) {
-    const paths = workerFirstPatterns(pattern, hamur.options.app.baseURL)
+    const guarded = entries.some((entry) => entry.basicAuth || entry.ipRestriction)
+    const bases = new Set([hamur.options.app.baseURL, ...(guarded ? ["/"] : [])])
+    const paths = [...bases].flatMap((base) => workerFirstPatterns(pattern, base, guarded))
     for (const kind of ["basicAuth", "ipRestriction"] as const)
       if (entries.some((entry) => entry[kind] === false)) lifts.push({ kind, paths })
     const guards = (["basicAuth", "ipRestriction"] as const).filter((kind) => entries.some((entry) => entry[kind]))
@@ -513,7 +521,7 @@ export function runWorkerFirst(
       others.push("headers")
     if (!guards.length && !others.length) continue
     needed.push({ pattern, paths, guards, others: [...new Set(others)] })
-    for (const path of paths) if (guards.length || !path.endsWith("/_payload.json")) patterns.add(path)
+    for (const path of paths) patterns.add(path)
   }
   const written: Array<[string, string]> = [
     ...(configured ?? []).map((path): [string, string] => [path, "cloudflare.runWorkerFirst"]),
@@ -542,6 +550,10 @@ export function runWorkerFirst(
         )
     }
   }
+  // wrangler refuses a list in which one entry covers another
+  for (const path of patterns)
+    if (path.endsWith("*"))
+      for (const other of patterns) if (other !== path && other.startsWith(path.slice(0, -1))) patterns.delete(other)
   if (patterns.size > WORKER_FIRST_LIMIT) {
     return {
       value: true,
@@ -755,10 +767,14 @@ export async function finalizeCloudflarePages(hamur: HamurContext): Promise<void
     .map((entry) => `/${relative(publicDir, join(entry.parentPath, entry.name)).split(sep).join("/")}`)
     .filter((path) => !PAGES_META.has(path.slice(1)) && !path.startsWith("/_worker.js/"))
     .map((path) => `${base}${path}`)
+  // Without it Pages answers a path no file has with the home page, status 200
+  const notFound = Bun.file(join(publicDir, "404.html"))
+  if (!(await notFound.exists())) await Bun.write(notFound, "Not Found")
   const { include, exclude, warnings } = pagesRoutes({
     files,
     home: `${base}/`,
     needed: value,
+    guarded: everyRouteRule(hamur.routeRules).some(([, rule]) => rule.basicAuth || rule.ipRestriction),
     routes: [
       ...pageGlobs(hamur.routes),
       ...hamur.serverRoutes.map((route) => pathGlob(route.path)),

@@ -388,7 +388,7 @@ import { dumpHydration } from "../app/hydration.ts"
 import { formatPath, stringify, type DeferredWrite } from "../shared/serialize.ts"
 import { deferredEntries, settledOf } from "../shared/deferred.ts"
 import { deferValues, settleWithin, type DeferredValues, type SettlingValues } from "./deferred.ts"
-import { resolveStaticPath, servePublic, type StaticOptions } from "../shared/static.ts"
+import { resolveStaticPath, servePublic, staticCandidates, type StaticOptions } from "../shared/static.ts"
 import { rerouteInput } from "../shared/reroute.ts"
 import { redirectTarget, rewriteTarget, setLinkProtocols, slashForm, stripBase } from "../shared/url.ts"
 import { SECURITY_HEADERS } from "../config/defaults.ts"
@@ -4010,7 +4010,8 @@ export function createAppHandler({
     pass: boolean,
   ): Promise<Response | undefined> {
     if (request.method !== "GET" && request.method !== "HEAD") return undefined
-    if (stripBase(url.pathname, baseURL) === undefined) return undefined
+    const below = stripBase(url.pathname, baseURL)
+    if (below === undefined || !staticCandidates(below).length) return undefined
     const binding = runtimeInfo(event).env?.ASSETS as { fetch(request: Request): Promise<Response> } | undefined
     if (typeof binding?.fetch !== "function") return undefined
     const draft = isDraftRequest(event) || forTenant(event)

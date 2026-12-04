@@ -328,6 +328,8 @@ jobs:
         run: bun test tests/pages-dev.test.ts
       - name: wrangler dev html_handling of Workers assets
         run: bun test tests/workers-assets-dev.test.ts
+      - name: access rules on Workers and Pages
+        run: bun test tests/access-rules.test.ts -t cloudflare
 
   conformance:
     needs: gate

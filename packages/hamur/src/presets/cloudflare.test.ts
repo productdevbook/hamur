@@ -381,6 +381,17 @@ export default () => ({ config: read(), plugin: globalThis.__cfPluginSecret });`
 })
 
 describe("compatibility_date, cloudflare.env and the deploy config", () => {
+  test("a segment Cloudflare writes another way than browsers do is listed in both", () => {
+    expect(workerFirstPatterns("/@team/**", "/")).toEqual([
+      "/@team",
+      "/@team.html",
+      "/@team/*",
+      "/%40team",
+      "/%40team.html",
+      "/%40team/*",
+    ])
+  })
+
   let app: FakeApp
   const output = async () => (await Bun.file(join(app.root, ".output/wrangler.json")).json()) as Record<string, unknown>
 
@@ -516,14 +527,13 @@ describe("run_worker_first and the assets binding", () => {
   test("a route rule pattern becomes Cloudflare patterns in which * matches /", () => {
     expect(workerFirstPatterns("/api/**", "/")).toEqual(["/api", "/api.html", "/api/*"])
     expect(workerFirstPatterns("/api/**:rest", "/")).toEqual(["/api", "/api.html", "/api/*"])
-    expect(workerFirstPatterns("/", "/")).toEqual(["/", "/index.html", "/_payload.json"])
+    expect(workerFirstPatterns("/", "/")).toEqual(["/", "/index.html"])
     expect(workerFirstPatterns("/**", "/")).toEqual(["/", "/*"])
     expect(workerFirstPatterns("/users/:id/edit", "/")).toEqual([
       "/users/*/edit",
       "/users/*/edit.html",
       "/users/*/edit/",
       "/users/*/edit/index.html",
-      "/users/*/edit/_payload.json",
     ])
     expect(workerFirstPatterns("/blog/*", "/")).toEqual(["/blog/*"])
     expect(workerFirstPatterns("/files/:name(\\d+)", "/")).toEqual(["/files/*"])
@@ -532,21 +542,14 @@ describe("run_worker_first and the assets binding", () => {
       "/docs.html",
       "/docs/",
       "/docs/index.html",
-      "/docs/_payload.json",
       "/docs/*",
     ])
     expect(workerFirstPatterns("/api/**", "/app/")).toEqual(["/app/api", "/app/api.html", "/app/api/*"])
     expect(workerFirstPatterns("/**", "/app/")).toEqual(["/app", "/app.html", "/app/*"])
   })
 
-  test("an exact path also lists its slash, .html, /index.html and /_payload.json names, which the assets would serve", () => {
-    expect(workerFirstPatterns("/admin", "/")).toEqual([
-      "/admin",
-      "/admin.html",
-      "/admin/",
-      "/admin/index.html",
-      "/admin/_payload.json",
-    ])
+  test("an exact path also lists its slash, .html and /index.html names, which every html_handling mode serves from the assets", () => {
+    expect(workerFirstPatterns("/admin", "/")).toEqual(["/admin", "/admin.html", "/admin/", "/admin/index.html"])
   })
 
   test("a static segment is listed raw and percent-encoded when they differ", () => {
@@ -612,21 +615,27 @@ describe("run_worker_first and the assets binding", () => {
     expect(((await output()).assets.run_worker_first as string[]).toSorted()).toEqual(
       [
         "/admin",
-        "/admin.html",
+        "/admin.*",
         "/admin/",
-        "/admin/index.html",
-        "/admin/_payload.json",
+        "/admin/_payload.json*",
+        "/admin/index*",
         "/api",
         "/api.html",
         "/api/*",
         "/office",
-        "/office.html",
+        "/office.*",
         "/office/*",
         "/upstream",
         "/upstream.html",
         "/upstream/*",
       ].toSorted(),
     )
+  })
+
+  test("no entry covers another, which wrangler refuses", async () => {
+    await rebuild({ routeRules: { "/api/**": { cors: true }, "/api/open": { cors: true }, "/all/**": { cors: true } } })
+    const first = (await output()).assets.run_worker_first as string[]
+    expect(first.toSorted()).toEqual(["/all", "/all.html", "/all/*", "/api", "/api.html", "/api/*"])
   })
 
   test("a header set to false that _headers cannot remove sends the path to the worker; a security header it can detach does not", async () => {

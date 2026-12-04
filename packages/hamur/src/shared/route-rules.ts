@@ -4,7 +4,7 @@ import { createError } from "../app/error.ts"
 import type { EnvRef } from "./env-ref.ts"
 import { merge } from "./merge.ts"
 import { rewriteQuery } from "./rewrite-query.ts"
-import { routeOfFile } from "./static.ts"
+import { routeOfFile, staticCandidates } from "./static.ts"
 import { assertWildcardHost, redirectTarget, rewriteTarget } from "./url.ts"
 
 export { rewriteQuery }
@@ -864,27 +864,28 @@ export function matchRouteRules(routeRules: RouteRuleTable, request: RouteRuleQu
   return resolveRouteRules(createRouteRules(routeRules), request)
 }
 
-/** The path with its last segment in one spelling, since the file lookup decodes it: `/a/%5Fpayload%2Ejson` is `/a/_payload.json`. */
-function plainName(path: string): string {
-  const cut = path.lastIndexOf("/") + 1
-  return `${path.slice(0, cut)}${encodeURIComponent(decodeSegment(path.slice(cut)))}`
-}
+const encodedPath = (segments: string[]): string => `/${segments.map(encodeURIComponent).join("/")}`
 
 /**
- * The `basicAuth` or `ipRestriction` rule of a path, twice. `file` holds when a file of the asset table answers the path:
- * a path that is a file stands for its route (`/admin/index.html` is `/admin`), whose rule decides when it has one, `false` included.
- * `route` holds when the page or server router answers it: the path's own rule, since a file name that no file serves is a path like
- * any other (`/admin/help.html` is the catch-all's `["help.html"]`). They are the same value when the path stands for no route, and a
- * path with an empty segment (`/admin/help//index.html`), which no file serves, stands for none.
+ * The `basicAuth` or `ipRestriction` rule of a path, twice. `file` holds when a file answers the path: each file that can (`staticCandidates`)
+ * stands for its route (`/admin/index.html` is `/admin`), whose rule decides when it has one, `false` included, and a rule on one of them wins
+ * over none. A pattern that names a file (`/sheet.html`) covers the file at its route too.
+ * `route` holds when the page or server router answers: the path's own rule, since a file name that no file serves is a path like
+ * any other (`/admin/help.html` is the catch-all's `["help.html"]`). They are the same value when no file can answer the path.
  */
 export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
   rules: RouteRuleTable,
   key: K,
 ): { match(path: string, request?: RuleRequest): { file: RouteRule[K]; route: RouteRule[K] } } {
   const picked: RouteRuleTable = {}
+  const named: RouteRuleTable = {}
   for (const [pattern, value] of Object.entries(rules)) {
     if (!Array.isArray(value)) {
-      if (value[key] !== undefined) picked[pattern] = { [key]: value[key] }
+      if (value[key] === undefined) continue
+      picked[pattern] = { [key]: value[key] }
+      const { method, pattern: path } = splitRuleKey(pattern)
+      const route = routeOfFile(path)
+      if (value[key] && route) named[method === undefined ? route : `${method} ${route}`] = picked[pattern]
     } else if (value.some((entry) => entry[key] !== undefined)) {
       picked[pattern] = value.map((entry) => ({
         ...(entry.when ? { when: entry.when } : {}),
@@ -893,12 +894,21 @@ export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
     }
   }
   const compiled = createRouteRules(picked)
+  const files = createRouteRules(named)
   return {
     match(path, request) {
       const route = compiled.match(path, request).rule[key]
-      const served = pathSegments(path).raw.includes("") ? undefined : routeOfFile(plainName(path))
-      const stands = served === undefined ? undefined : compiled.match(served, request).rule[key]
-      return { file: stands !== undefined ? stands : route, route }
+      const asked = encodedPath(pathSegments(path).decoded)
+      const served = staticCandidates(path).map((name) => {
+        const file = encodedPath(name.split("/"))
+        return routeOfFile(file) ?? file
+      })
+      const found = [...new Set(served)].map(
+        (address) =>
+          files.match(address, request).rule[key] ??
+          (address === asked ? route : compiled.match(address, request).rule[key]),
+      )
+      return { file: found.find(Boolean) ?? found.find((rule) => rule !== undefined) ?? route, route }
     },
   }
 }
