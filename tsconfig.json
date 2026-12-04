@@ -14,6 +14,9 @@
       "path": "./tsconfig/docs-react.json"
     },
     {
+      "path": "./tsconfig/docs-my-app.json"
+    },
+    {
       "path": "./tsconfig/actions.json"
     },
     {

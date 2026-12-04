@@ -47,7 +47,11 @@ The hooks, the request id, tracing, `Server-Timing`, the security headers and th
 
 ## A handler with a route
 
-Without `route` a handler is internal: pages call it, nothing else does, and it is not in the OpenAPI document. With `route` the same handler also answers a public URL as a JSON endpoint, and a page still calls `getPost({ id })`.
+Without `route` a handler is internal: pages call it, nothing else does, and it is not in the OpenAPI document. With `route` the same handler also answers a public URL as a JSON endpoint, and a page still calls it by name. This one answers `GET /api/hello` with `{"message":"Hello"}`:
+
+@include samples/forms/server/hello.ts
+
+These read a parameter from the path, and a page calls `getPost({ id })`:
 
 @include samples/forms/server/posts.ts
 

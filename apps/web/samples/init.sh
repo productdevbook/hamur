@@ -1,3 +1,3 @@
-bunx hamur init my-app --framework html
+bunx hamur init my-app --framework react
 cd my-app
 bun install
