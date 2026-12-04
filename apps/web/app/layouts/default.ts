@@ -37,9 +37,11 @@ function nav(path: string, missing: string[]): string {
 
 export default function DefaultLayout({ route, children }: HtmlProps): string {
   useHead({ style: [{ innerHTML: styles, key: "docs" }] })
-  const config = useRuntimeConfig().public
-  const older = config.docsOlderMajor as OlderMajor | undefined
-  const menu = nav(route.path, config.docsMissingPages as string[])
+  const { docsMissingPages, docsOlderMajor: older } = useRuntimeConfig().public as {
+    docsMissingPages: string[]
+    docsOlderMajor?: OlderMajor
+  }
+  const menu = nav(route.path, docsMissingPages)
   return `<div class="ds">
   <a href="#main" class="ds-skip">Skip to content</a>
   ${older ? versionBanner(older, route.path, escapeHtml) : ""}
