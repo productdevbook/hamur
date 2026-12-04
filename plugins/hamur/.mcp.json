@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "hamur-docs": { "type": "http", "url": "https://server.hamur.dev/api/mcp" }
+  }
+}

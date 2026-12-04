@@ -35,6 +35,18 @@ Focus, keyboard, ARIA and state written once, below the framework, with a thin a
 
 A full-stack web framework for Bun, for React, Vue, Preact, Svelte, Solid and plain HTML: file routing, data loading, server handlers, head and SEO, with zero runtime dependencies. It deploys to Bun, Node, Cloudflare Workers or a static host. See what people build with it on the [Showcase](https://showcase.hamur.dev).
 
+Claude Code and Codex can move your app to Hamur, answer questions about it and clean the app up after the move:
+
+```sh
+# Claude Code, then /hamur:migrate
+claude plugin marketplace add productdevbook/hamur
+claude plugin install hamur@hamur
+
+# Codex, then $hamur:migrate
+codex plugin marketplace add productdevbook/hamur
+codex plugin add hamur@hamur
+```
+
 <sub>Early preview, built in public. Follow along on <a href="https://x.com/productdevbook">X</a> and <a href="https://bsky.app/profile/productdevbook.com">Bluesky</a>.</sub>
 
 &nbsp;

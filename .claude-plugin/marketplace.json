@@ -1,0 +1,6 @@
+{
+  "name": "hamur",
+  "description": "The Hamur plugin: move an app to Hamur, ask about it, clean it up",
+  "owner": { "name": "productdevbook", "url": "https://github.com/productdevbook" },
+  "plugins": [{ "name": "hamur", "source": "./plugins/hamur" }]
+}

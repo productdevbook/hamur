@@ -28,6 +28,7 @@ beforeAll(async () => {
       cpSync(join(repo, name), join(copy, name), { recursive: true })
   }
   cpSync(join(repo, "packages"), join(copy, "packages"), { recursive: true, filter: keep })
+  cpSync(join(repo, "plugins"), join(copy, "plugins"), { recursive: true })
   symlinkSync(join(repo, "node_modules"), join(copy, "node_modules"))
   for (const name of readdirSync(join(repo, "packages"))) {
     const modules = join(repo, "packages", name, "node_modules")
@@ -427,6 +428,11 @@ test("bun pm pack lists docs/getting-started.md and skills/hamur/SKILL.md of ham
   expect(listing).toContain("skills/hamur/SKILL.md")
   expect(listing).not.toContain("errors/E0001.md")
 }, 60_000)
+
+test("the plugin for coding agents gets the version of hamur", () => {
+  const plugin = JSON.parse(readFileSync(join(copy, "plugins/hamur/.claude-plugin/plugin.json"), "utf8"))
+  expect(plugin).toMatchObject({ name: "hamur", version })
+})
 
 test("a dry run leaves every package.json as it was", async () => {
   const files = readdirSync(join(copy, "packages")).map((name) => join(copy, "packages", name, "package.json"))

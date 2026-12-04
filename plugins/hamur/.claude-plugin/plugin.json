@@ -1,0 +1,12 @@
+{
+  "name": "hamur",
+  "version": "0.0.2",
+  "description": "Move an app to Hamur, ask about Hamur, and clean up an app that runs on it",
+  "author": {
+    "name": "productdevbook",
+    "url": "https://github.com/productdevbook"
+  },
+  "homepage": "https://server.hamur.dev/ai-and-editors",
+  "repository": "https://github.com/productdevbook/hamur",
+  "license": "MIT"
+}

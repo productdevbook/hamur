@@ -1,0 +1,12 @@
+{
+  "name": "hamur",
+  "interface": { "displayName": "Hamur" },
+  "plugins": [
+    {
+      "name": "hamur",
+      "source": { "source": "local", "path": "./plugins/hamur" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}
