@@ -92,9 +92,10 @@ for (const runtime of ["bun", "node"] as const) {
     test("an address that does not parse is refused by the deny-only rule, with one warn in the log", async () => {
       for (const forwarded of ["010.0.0.1", "fe80::1%eth0", "010.0.0.1"])
         expect([forwarded, (await from("/admin/api", forwarded)).status]).toEqual([forwarded, 403])
-      expect(loggedMessages(served.output()).filter((msg) => msg.startsWith("HAMUR_W2027 ipRestriction"))).toEqual([
-        UNPARSED,
-      ])
+      const warned = () => loggedMessages(served.output()).filter((msg) => msg.startsWith("HAMUR_W2027 ipRestriction"))
+      for (const deadline = performance.now() + 10_000; !warned().length && performance.now() < deadline;)
+        await Bun.sleep(25)
+      expect(warned()).toEqual([UNPARSED])
     })
   })
 }
