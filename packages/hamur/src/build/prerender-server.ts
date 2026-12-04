@@ -110,13 +110,15 @@ const compiledDirs = new Set<string>()
 
 /** A server for Workers imports its `.wasm` files as `WebAssembly.Module`s; Bun's own import of one gives its path. */
 function compileWasmImports(entry: string): void {
-  const dir = join(realPath(dirname(entry)), WASM_DIR)
+  const dir = join(dirname(entry), WASM_DIR)
   if (compiledDirs.has(dir) || !existsSync(dir)) return
   compiledDirs.add(dir)
+  // Bun may name the file by the link it was imported through (`/tmp` on macOS) or by its real path.
+  const roots = [...new Set([dir, realPath(dir)])].map((root) => RegExp.escape(root + sep))
   Bun.plugin({
     name: "hamur-prerender-wasm",
     setup(build) {
-      build.onLoad({ filter: new RegExp(`^${RegExp.escape(dir + sep)}.+\\.wasm$`) }, async ({ path }) => ({
+      build.onLoad({ filter: new RegExp(`^(?:${roots.join("|")}).+\\.wasm$`) }, async ({ path }) => ({
         loader: "object",
         exports: { default: await WebAssembly.compile(await Bun.file(path).arrayBuffer()) },
       }))
