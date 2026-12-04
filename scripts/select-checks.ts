@@ -2,6 +2,7 @@ import { join } from "node:path"
 
 /** The jobs a change can leave out. `preview` is the job of preview.yml, the others are jobs of check.yml. */
 const OPTIONAL = [
+  "packed",
   "workerd",
   "wrangler-dev",
   "conformance",
@@ -12,7 +13,7 @@ const OPTIONAL = [
   "preview",
 ] as const
 /** The jobs that a pull request's full run has passed already when `main` gets the same tree. */
-const TESTED = ["static", "check", "workerd", "wrangler-dev", "conformance", "browser", "webkit"] as const
+const TESTED = ["static", "check", "packed", "workerd", "wrangler-dev", "conformance", "browser", "webkit"] as const
 
 /** The shards of the job `check` when every test runs. */
 export const SHARDS = [1, 2, 3]
@@ -26,7 +27,7 @@ interface Rule {
   tests?: string[]
 }
 
-const allBut = (job: Job) => OPTIONAL.filter((name) => name !== job)
+const allBut = (...jobs: Job[]) => OPTIONAL.filter((name) => !jobs.includes(name))
 
 /** The first rule that matches a path decides; a path that no rule matches runs everything. */
 const RULES: Rule[] = [
@@ -46,9 +47,10 @@ const RULES: Rule[] = [
   { paths: ["tests/**", "apps/playground/**"], skip: ["preview"] },
   {
     paths: ["scripts/{release,changelog}.ts", "scripts/lib/source.ts"],
-    skip: allBut("preview"),
+    skip: allBut("preview", "packed"),
     tests: [],
   },
+  { paths: ["scripts/packed-apps.ts"], skip: allBut("packed"), tests: [] },
   {
     paths: ["scripts/measure.ts", "scripts/lib/measurements.ts", "bench/lib.ts"],
     skip: allBut("metrics"),

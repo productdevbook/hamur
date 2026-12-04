@@ -173,6 +173,16 @@ describe("the release", () => {
     ])
     expect(publish!.steps.flatMap(({ run }) => run ?? []).join("\n")).not.toMatch(/\bbun\b|npm (?:ci|install)/)
   })
+
+  test("publishes only tarballs that new apps of every library ran with", () => {
+    const { build, publish } = workflow.jobs
+    expect(publish!.needs).toBe("build")
+    const tried = build!.steps.findIndex(({ run }) => run === "bun scripts/packed-apps.ts tarballs")
+    const uploaded = build!.steps.findIndex(({ uses }) => uses?.startsWith("actions/upload-artifact@"))
+    expect(tried).toBeGreaterThan(0)
+    expect(tried).toBeLessThan(uploaded)
+    expect(build!.steps[tried]!.if).toBeUndefined()
+  })
 })
 
 describe("what a step can reach", () => {

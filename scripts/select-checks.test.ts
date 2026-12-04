@@ -5,6 +5,7 @@ import { selectChecks, type Job } from "./select-checks.ts"
 
 const REPO = join(import.meta.dir, "..")
 const LIGHT: Job[] = [
+  "packed",
   "workerd",
   "wrangler-dev",
   "conformance",
@@ -56,10 +57,13 @@ test.each([
 })
 
 test("a script of a job runs that job", () => {
-  expect(selectChecks(["scripts/release.ts"]).skip).toEqual(LIGHT.filter((job) => job !== "preview"))
+  expect(selectChecks(["scripts/release.ts"]).skip).toEqual(
+    LIGHT.filter((job) => job !== "preview" && job !== "packed"),
+  )
+  expect(selectChecks(["scripts/packed-apps.ts"]).skip).toEqual(LIGHT.filter((job) => job !== "packed"))
   expect(selectChecks(["scripts/measure.ts"]).skip).toEqual(LIGHT.filter((job) => job !== "metrics"))
   expect(selectChecks(["scripts/release.ts", "bench/lib.ts", "README.md"]).skip).toEqual(
-    LIGHT.filter((job) => job !== "preview" && job !== "metrics"),
+    LIGHT.filter((job) => job !== "preview" && job !== "packed" && job !== "metrics"),
   )
 })
 
