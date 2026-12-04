@@ -117,7 +117,7 @@ Give the element the same name on both pages. A name that is not a CSS identifie
 
 `useFetch` and `useAsyncData` return `{ data, error, status, refresh }` in every library, in the form of the library's values: plain values in React and Preact, `ComputedRef`s in Vue, accessors in Solid, getters in Svelte, and plain values with `subscribe` in html. Angular's `injectFetch` and `injectAsyncData` return an `AsyncDataResource`, Angular's `Resource` (`value()`, `status()`, `error()`, `isLoading()`) with `refresh()` and `clear()`. `watch` is a list of values in React and Preact, watch sources in Vue, and accessors or getters in Solid and Svelte; html has no `watch`.
 
-The server waits for the data in every library, as the table in [Data](/data) says, so it is in the first HTML.
+The server waits for the data in every library, as the table in [Data details](/api-reference/data-details#server-rendering) says, so it is in the first HTML.
 
 ## Error boundaries
 

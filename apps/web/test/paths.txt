@@ -13,8 +13,11 @@
 /api-reference/configuration-details
 /api-reference/content
 /api-reference/css
+/api-reference/data-details
 /api-reference/db
 /api-reference/devtools
+/api-reference/error-codes
+/api-reference/errors-details
 /api-reference/fonts
 /api-reference/forms-details
 /api-reference/fumadocs

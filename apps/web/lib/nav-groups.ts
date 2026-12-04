@@ -482,6 +482,9 @@ export const SECTIONS: Section[] = [
           "/api-reference/forms-details": "Form details",
           "/api-reference/server-details": "Server details",
           "/api-reference/storage-details": "Storage details",
+          "/api-reference/data-details": "Data details",
+          "/api-reference/errors-details": "Errors details",
+          "/api-reference/error-codes": "Error codes",
         },
       },
       {
