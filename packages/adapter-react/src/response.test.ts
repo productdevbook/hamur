@@ -19,10 +19,10 @@ const { markPrerender } = (await import(join(import.meta.dir, "../../hamur/src/s
   markPrerender: (request: Request) => Request
 }
 
-const slow = new Promise<string>((resolve) => setTimeout(() => resolve("later"), 20))
+let gate = Promise.resolve("later")
 
 function Late() {
-  const value = use(slow)
+  const value = use(gate)
   setResponseStatus(404)
   useResponseHeader("x-late")[1]("1")
   return createElement("p", null, value)
@@ -45,9 +45,12 @@ test("a write after the streamed shell is ignored, answers 202, and dev logs the
   const warned: string[] = []
   const original = console.warn
   console.warn = (...args: unknown[]) => void warned.push(args.join(" "))
+  const held = Promise.withResolvers<string>()
+  gate = held.promise
   try {
     const handler = createAppHandler({ routes, adapter: { render }, rootId: "r", dev: true })
     const response = await handler.fetch(request())
+    held.resolve("later")
     const html = await response.text()
     expect(response.status).toBe(202)
     expect(response.headers.get("x-early")).toBe("1")
@@ -63,6 +66,7 @@ test("a write after the streamed shell is ignored, answers 202, and dev logs the
         ),
     ])
   } finally {
+    gate = Promise.resolve("later")
     console.warn = original
   }
 })
