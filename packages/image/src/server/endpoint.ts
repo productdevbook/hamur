@@ -59,6 +59,7 @@ const NOT_MADE: Record<string, string> = { gif: "GIF", svg: "SVG", avif: "AVIF",
 const SOURCE_FILE = /\.(?:png|jpe?g|gif|webp|avif|svg)$/i
 const IMMUTABLE = "public, max-age=31536000, immutable"
 const HOUR = "public, max-age=3600"
+const PRIVATE = "private, no-store"
 const REMOTE_TIMEOUT = 10_000
 const REMOTE_CONNECT_TIMEOUT = 2_500
 /** How long a remote URL's source ETag is trusted without asking upstream, as long as `HOUR` lets a browser keep it. */
@@ -197,8 +198,13 @@ interface Fetched {
   tag: string
 }
 
-/** The `/_hamur/image/**` answer. Every 200 is bytes this endpoint encoded, never a source's own. */
-export function createImageEndpoint(env: EndpointEnvironment): (request: Request) => Promise<Response> {
+/** Throws the refusal of the access rule on the public file at `path`; true when a rule covers it. */
+export type SourceAccess = (path: string) => Promise<boolean>
+
+/** The `/_hamur/image/**` answer. Every 200 is bytes this endpoint encoded, never a source's own. An image has the access of its source. */
+export function createImageEndpoint(
+  env: EndpointEnvironment,
+): (request: Request, access?: SourceAccess) => Promise<Response> {
   const { options, sources, endpoint } = env
   const transform = env.transform ?? transformImage
   const prefix = `${options.baseURL}_hamur/image/`
@@ -342,7 +348,12 @@ export function createImageEndpoint(env: EndpointEnvironment): (request: Request
     return { tag: `${shown}@${entry[3]}`, width: entry[0], pinned, shown, load: async () => (bytes ??= await read()) }
   }
 
-  async function produce(key: string, request: ImageRequest, found: Found): Promise<Uint8Array | ImageRefusal> {
+  async function produce(
+    key: string,
+    request: ImageRequest,
+    found: Found,
+    guarded: boolean,
+  ): Promise<Uint8Array | ImageRefusal> {
     const bytes = await found.load()
     if (!bytes) return refuse(404, `source ${JSON.stringify(found.shown)} not found`)
     if (isRefusal(bytes)) return bytes
@@ -354,6 +365,7 @@ export function createImageEndpoint(env: EndpointEnvironment): (request: Request
     } catch (error) {
       return refusalOf(error)
     }
+    if (guarded) return output
     try {
       await env.cache().setItemRaw(key, output)
     } catch (error) {
@@ -367,10 +379,16 @@ export function createImageEndpoint(env: EndpointEnvironment): (request: Request
     return output
   }
 
-  async function answerFound(parsed: ImageRequest, found: Found, incoming: Request, head: boolean): Promise<Response> {
+  async function answerFound(
+    parsed: ImageRequest,
+    found: Found,
+    incoming: Request,
+    head: boolean,
+    guarded: boolean,
+  ): Promise<Response> {
     const again = async (reread: NonNullable<Found["reread"]>) => {
       const fresh = await reread()
-      return isRefusal(fresh) ? answerText(fresh, head) : answerFound(parsed, fresh, incoming, head)
+      return isRefusal(fresh) ? answerText(fresh, head) : answerFound(parsed, fresh, incoming, head, guarded)
     }
     if (parsed.w !== undefined && !options.widths.includes(parsed.w)) {
       if (found.width === undefined && found.reread) return again(found.reread)
@@ -395,17 +413,17 @@ export function createImageEndpoint(env: EndpointEnvironment): (request: Request
     const headers = {
       "content-type": TYPES[parsed.extension],
       etag,
-      "cache-control": endpoint.dev ? "no-cache" : found.pinned ? IMMUTABLE : HOUR,
+      "cache-control": guarded ? PRIVATE : endpoint.dev ? "no-cache" : found.pinned ? IMMUTABLE : HOUR,
       "x-content-type-options": "nosniff",
     }
     if (matchesTag(incoming.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers })
 
-    let output: Uint8Array | ImageRefusal | undefined = await env.cache().getItemRaw(key)
+    let output: Uint8Array | ImageRefusal | undefined = guarded ? undefined : await env.cache().getItemRaw(key)
     if (!output && found.reread) return again(found.reread)
     if (!output) {
       let work = running.get(key)
       if (work === undefined) {
-        work = produce(key, parsed, found).finally(() => running.delete(key))
+        work = produce(key, parsed, found, guarded).finally(() => running.delete(key))
         running.set(key, work)
       }
       output = await work
@@ -414,15 +432,19 @@ export function createImageEndpoint(env: EndpointEnvironment): (request: Request
     return new Response(head ? null : owned(output), { status: 200, headers })
   }
 
-  return async (incoming) => {
+  return async (incoming, access) => {
     const head = incoming.method === "HEAD"
     const { pathname, search } = new URL(incoming.url)
     const parsed = pathname.startsWith(prefix)
       ? parseImagePath(pathname.slice(prefix.length))
       : refuse(404, "not found")
     if (isRefusal(parsed)) return answerText(parsed, head)
+    const guarded =
+      parsed.path !== undefined &&
+      access !== undefined &&
+      (await access(`/${parsed.path.split("/").map(encodeURIComponent).join("/")}`))
     const found = parsed.remote === undefined ? await findLocal(parsed) : await findRemote(parsed.remote, search)
     if (isRefusal(found)) return answerText(found, head)
-    return answerFound(parsed, found, incoming, head)
+    return answerFound(parsed, found, incoming, head, guarded)
   }
 }

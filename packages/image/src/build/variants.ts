@@ -6,6 +6,8 @@ import type { ImageBuildOptions, ImageFormat, ImageSources, ResolvedImageOptions
 import { providersUsed, transformsAtRunTime } from "./endpoint.ts"
 import { normalizedBase, readSources } from "./runtime.ts"
 import { DiagnosticError } from "hamur/kit"
+import { accessRuleOf } from "hamur/server/internal"
+import { isRefusal, parseImagePath } from "../server/parse.ts"
 
 const ATTRIBUTE = /\s(src|srcset|imagesrcset|href|style)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi
 const STYLE_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/gi
@@ -121,6 +123,20 @@ export function setupVariants(options: ImageBuildOptions, hamur: HamurContext): 
           if (!where.has(url)) where.set(url, "image.prerender")
     }
     if (!where.size) return
+
+    const ruleOf = accessRuleOf(hamur.routeRules)
+    for (const url of where.keys()) {
+      const variant = new URL(url, "http://localhost").pathname
+      const parsed = parseImagePath(variant.slice(prefix.length))
+      if (isRefusal(parsed) || parsed.path === undefined) continue
+      const source = `/${parsed.path.split("/").map(encodeURIComponent).join("/")}`
+      const found = ruleOf(source, `/${variant.slice(baseURL.length)}`)
+      if (found)
+        throw new DiagnosticError(
+          "HAMUR_E6008",
+          `Route rule ${JSON.stringify(found.pattern)} ${found.key} does not protect the variants of ${source} (in ${where.get(url)}), which are public files; use the "none" provider for this image`,
+        )
+    }
 
     Bun.Image.backend = "bun"
     let created = 0

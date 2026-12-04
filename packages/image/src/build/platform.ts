@@ -1,9 +1,13 @@
-import { presetFeatures, type HamurContext } from "hamur/kit"
+import { readdir } from "node:fs/promises"
+import { join, sep } from "node:path"
+import { DiagnosticError, presetFeatures, type HamurContext } from "hamur/kit"
+import { accessRuleOf } from "hamur/server/internal"
 import { hostSource, parseDomain, pathSource } from "../domains.ts"
 import type { ImageBuildOptions, ImageFormat } from "../types.ts"
 import { providersUsed } from "./endpoint.ts"
 
 const MIME: Partial<Record<ImageFormat, string>> = { avif: "image/avif", webp: "image/webp" }
+const IMAGE_FILE = /\.(?:png|jpe?g|gif|webp|avif|svg)$/i
 const MINIMUM_CACHE_TTL = 14400
 const DEFAULT_QUALITY = 75
 
@@ -96,4 +100,17 @@ export function setupPlatform(options: ImageBuildOptions, hamur: HamurContext): 
   if (service === undefined || !providersUsed(options).has(service)) return
   const config = hamur.options[service].config
   config.images = mergeImages(config.images, service === "vercel" ? vercelImages(options) : netlifyImages(options))
+  hamur.hooks.hook("prerender:done", async () => {
+    const files = await readdir(join(hamur.options.outputDir, "public"), { recursive: true }).catch(() => [])
+    const ruleOf = accessRuleOf(hamur.routeRules)
+    for (const file of files.filter((name) => IMAGE_FILE.test(name)).toSorted()) {
+      const path = `/${file.split(sep).map(encodeURIComponent).join("/")}`
+      const found = ruleOf(path)
+      if (found)
+        throw new DiagnosticError(
+          "HAMUR_E6008",
+          `Route rule ${JSON.stringify(found.pattern)} ${found.key} does not protect ${path}, which the ${service} image service reads itself; move the image out of public/ or set image.provider to "none"`,
+        )
+    }
+  })
 }

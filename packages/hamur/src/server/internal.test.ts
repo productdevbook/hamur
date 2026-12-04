@@ -6,10 +6,11 @@ import { createEvent } from "./event.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import { mountConfigured, mountStorage, unmountStorage } from "./storage/index.ts"
 
-test("hamur/server/internal exports exactly DiagnosticError, absoluteUrl, attemptQueued, cdata, createSqlFragment, createTableSource, defaultCallKeys, diagnostic, envValue, escapeXml, explainAs, formatLinkFindings, fromBase64Url, hostProblem, identityOf, isCacheFork, isEnvRef, isPrerender, listedRequestHost, namedDriver, originCheckPasses, perCaller, pinnedFetch, prepareEnqueue, privateAddress, publishTopic, readImageMeta, readSecret, reasonPhrase, resolveUrl, sealFor, setQueueSender, sha256Hex, signV4, slashForm, sqlFragment, storageMountDriver, storageMounts, tasksReady, timingSafeEqual, toBase64Url, unsealFor, urlProblem, watchDecisions, withIdentity and the type HamurPurpose", () => {
+test("hamur/server/internal exports exactly DiagnosticError, absoluteUrl, accessRuleOf, attemptQueued, cdata, createSqlFragment, createTableSource, defaultCallKeys, diagnostic, envValue, escapeXml, explainAs, formatLinkFindings, fromBase64Url, hostProblem, identityOf, isCacheFork, isEnvRef, isPrerender, listedRequestHost, namedDriver, originCheckPasses, perCaller, pinnedFetch, prepareEnqueue, privateAddress, publishTopic, readImageMeta, readSecret, reasonPhrase, requireFileAccess, resolveUrl, sealFor, setQueueSender, sha256Hex, signV4, slashForm, sqlFragment, storageMountDriver, storageMounts, tasksReady, timingSafeEqual, toBase64Url, unsealFor, urlProblem, watchDecisions, withIdentity and the type HamurPurpose", () => {
   expect(Object.keys(internal).sort()).toEqual([
     "DiagnosticError",
     "absoluteUrl",
+    "accessRuleOf",
     "attemptQueued",
     "cdata",
     "createSqlFragment",
@@ -37,6 +38,7 @@ test("hamur/server/internal exports exactly DiagnosticError, absoluteUrl, attemp
     "readImageMeta",
     "readSecret",
     "reasonPhrase",
+    "requireFileAccess",
     "resolveUrl",
     "sealFor",
     "setQueueSender",

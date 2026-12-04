@@ -717,6 +717,7 @@
 /errors/HAMUR_E6002
 /errors/HAMUR_E6003
 /errors/HAMUR_E6004
+/errors/HAMUR_E6008
 /errors/HAMUR_E6101
 /errors/HAMUR_E6102
 /errors/HAMUR_E6103
