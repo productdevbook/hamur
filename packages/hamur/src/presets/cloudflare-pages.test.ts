@@ -175,6 +175,19 @@ describe("paths the route rules need on the worker are never excluded", () => {
     }
   }, 60_000)
 
+  test("an exclude beside a protected page builds", async () => {
+    const app = await createApp(
+      { "app/pages/index.ts": `export default () => "home";`, "public/admin.css": "a" },
+      `export default { framework: "fake", preset: "cloudflare-pages", routeRules: { "/admin": { basicAuth: { username: "a", password: "a-literal-password" } } }, cloudflarePages: { routes: { exclude: ["/admin.css"] } } };`,
+    )
+    try {
+      await build(await createContext({ rootDir: app.root }))
+      expect((await routesOf(app)).exclude).toEqual(["/admin.css"])
+    } finally {
+      await app.cleanup()
+    }
+  }, 60_000)
+
   test("every request is for the worker when the rules need it everywhere", () => {
     expect(pagesRoutes({ files: ["/a.png"], needed: true, routes: [] }).exclude).toEqual([])
   })

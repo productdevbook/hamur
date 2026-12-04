@@ -4013,7 +4013,8 @@ export function createAppHandler({
   ): Promise<Response | undefined> {
     if (request.method !== "GET" && request.method !== "HEAD") return undefined
     const below = stripBase(url.pathname, baseURL)
-    if (below === undefined || !staticCandidates(below).length) return undefined
+    // 404.html is the platform's answer to a miss, not a page
+    if (below === undefined || /^\/404\/?$/.test(below) || !staticCandidates(below).length) return undefined
     const binding = runtimeInfo(event).env?.ASSETS as { fetch(request: Request): Promise<Response> } | undefined
     if (typeof binding?.fetch !== "function") return undefined
     const draft = isDraftRequest(event) || forTenant(event)

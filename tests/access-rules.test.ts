@@ -25,6 +25,10 @@ const files = {
   "public/notes.txt": "notes",
   "public/notes.txt.gz": "notes, smaller",
   "public/network/report.pdf": "network report",
+  "public/packed/z.gz": "packed file",
+  "public/sheets/index.html": "sheet list",
+  "public/sheets/k.html": "sheet k",
+  [`public/${"l".repeat(87)}.html`]: "long name",
   "public/open.txt": "open file",
 }
 const basicAuth = { username: "admin", password: "a-literal-password" }
@@ -37,6 +41,10 @@ const routeRules = {
   "/sheet.html": { basicAuth },
   "/notes.txt": { basicAuth },
   "/network/**": { ipRestriction },
+  "/packed/**": { basicAuth: false },
+  "/packed/:file(.*\\.gz)": { basicAuth },
+  "/sheets/:file(.*\\.html)": { basicAuth },
+  [`/${"l".repeat(87)}`]: { basicAuth },
 }
 const OPEN = new Set(["/open.txt", "/about/index.html", "/about/_payload.json", "/404.html", "/_version.json"])
 const CREDENTIALS = { authorization: `Basic ${btoa("admin:a-literal-password")}` }
@@ -177,6 +185,7 @@ for (const [preset, baseURL] of presets.flatMap((preset) => ["/", "/app/"].map((
       expect(await (await fetch(`${origin}${base}/about`, { headers: { accept: "text/html" } })).text()).toContain(
         "open page",
       )
+      expect((await fetch(`${origin}${base}/404`)).status).toBe(404)
     }, 300_000)
   })
 }

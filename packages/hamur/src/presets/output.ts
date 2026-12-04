@@ -404,13 +404,16 @@ export function branchRoutes(table: Record<string, string>): Map<string, string[
 
 /** Cloudflare allows at most this many `assets.run_worker_first` entries. */
 const WORKER_FIRST_LIMIT = 100
+/** The longest entry Cloudflare takes. */
+const WORKER_FIRST_LENGTH = 100
 
 /**
  * A route rule pattern as Cloudflare `run_worker_first` patterns, where `*` also matches `/`; an exact path also as its `/`, `.html` and
  * `/index.html` names, so every `html_handling` mode reaches the worker, each static segment raw, as browsers send it and as Cloudflare
- * writes it. With `files`, for an access rule, an exact path also covers every other file that stands for it (`routeOfFile`).
+ * writes it. With `files`, for an access rule, an exact path also covers every other file that stands for it (`routeOfFile`): `"names"`
+ * lists them, `"globs"` covers them with fewer patterns, which match other files too.
  */
-export function workerFirstPatterns(pattern: string, baseURL: string, files = false): string[] {
+export function workerFirstPatterns(pattern: string, baseURL: string, files?: "globs" | "names"): string[] {
   const patterns = new Set<string>()
   const segments = ruleSegments(pattern)
   for (const encode of [String, encodeURI, encodeURIComponent]) {
@@ -428,6 +431,14 @@ export function workerFirstPatterns(pattern: string, baseURL: string, files = fa
     for (const one of rest ? [path] : [...exact, path]) {
       patterns.add(one || "/")
       if (one.endsWith("*")) continue
+      if (files === "names") {
+        const named = one ? ["", ".html"] : []
+        const below = rest ? [] : ["/index.html", "/_payload.json"]
+        for (const name of [...named, ...below])
+          for (const suffix of ["", ".br", ".gz", ".zst"]) if (name || suffix) patterns.add(`${one}${name}${suffix}`)
+        if (!rest) patterns.add(`${one}/`).add(`${one}/index`)
+        continue
+      }
       if (one) patterns.add(`${one}${files ? ".*" : ".html"}`)
       if (rest) continue
       patterns.add(`${one}/`)
@@ -436,8 +447,16 @@ export function workerFirstPatterns(pattern: string, baseURL: string, files = fa
     }
     if (rest) patterns.add(`${path}/*`)
   }
-  const route = files ? routeOfFile(pattern) : undefined
-  return route ? [...new Set([...patterns, ...workerFirstPatterns(route, baseURL, true)])] : [...patterns]
+  if (!files) return [...patterns]
+  const last = segments.at(-1)
+  // `/docs/:name(.*\.html)` names the file that answers `/docs`
+  const home =
+    last?.kind === "one" && last.test?.test("index.html") && !last.test.test("index")
+      ? pattern.slice(0, pattern.lastIndexOf("/:")) || "/"
+      : undefined
+  for (const route of [routeOfFile(pattern), home])
+    if (route) for (const one of workerFirstPatterns(route, baseURL, files)) patterns.add(one)
+  return [...patterns]
 }
 
 /** Whether some path matches both globs, `*` standing for any characters. */
@@ -483,14 +502,14 @@ function ruleFilesOverflow(hamur: HamurContext): { headers: boolean; redirects: 
   }
 }
 
-/** `assets.run_worker_first` from the route rules the assets binding would answer around, `cloudflare.runWorkerFirst` and the app's own entries; `true`, or more than 100 entries, is `true`. */
+/** `assets.run_worker_first` from the route rules the assets binding would answer around, `cloudflare.runWorkerFirst` and the app's own entries; `true`, or more than 100 entries, is `true`. `needed`: the paths no exception may leave out. */
 export function runWorkerFirst(
   hamur: HamurContext,
   own: Record<string, unknown>,
-): { value: string[] | true; warnings: string[] } {
+): { value: string[] | true; needed: string[] | true; warnings: string[] } {
   const configured = hamur.options.cloudflare.runWorkerFirst
   const given = isRecord(own.assets) ? own.assets.run_worker_first : undefined
-  if (configured === true || given === true) return { value: true, warnings: [] }
+  if (configured === true || given === true) return { value: true, needed: true, warnings: [] }
   const overflow = ruleFilesOverflow(hamur)
   const securityHeaders = hamur.options.server.securityHeaders
   const patterns = new Set<string>()
@@ -504,7 +523,7 @@ export function runWorkerFirst(
   for (const { pattern, entries } of routeRuleKeys(hamur.routeRules)) {
     const guarded = entries.some((entry) => entry.basicAuth || entry.ipRestriction)
     const bases = new Set([hamur.options.app.baseURL, ...(guarded ? ["/"] : [])])
-    const paths = [...bases].flatMap((base) => workerFirstPatterns(pattern, base, guarded))
+    const paths = [...bases].flatMap((base) => workerFirstPatterns(pattern, base, guarded ? "names" : undefined))
     for (const kind of ["basicAuth", "ipRestriction"] as const)
       if (entries.some((entry) => entry[kind] === false)) lifts.push({ kind, paths })
     const guards = (["basicAuth", "ipRestriction"] as const).filter((kind) => entries.some((entry) => entry[kind]))
@@ -521,7 +540,8 @@ export function runWorkerFirst(
       others.push("headers")
     if (!guards.length && !others.length) continue
     needed.push({ pattern, paths, guards, others: [...new Set(others)] })
-    for (const path of paths) patterns.add(path)
+    for (const path of guarded ? [...bases].flatMap((base) => workerFirstPatterns(pattern, base, "globs")) : paths)
+      patterns.add(path.length > WORKER_FIRST_LENGTH ? `${path.slice(0, WORKER_FIRST_LENGTH - 1)}*` : path)
   }
   const written: Array<[string, string]> = [
     ...(configured ?? []).map((path): [string, string] => [path, "cloudflare.runWorkerFirst"]),
@@ -554,16 +574,18 @@ export function runWorkerFirst(
   for (const path of patterns)
     if (path.endsWith("*"))
       for (const other of patterns) if (other !== path && other.startsWith(path.slice(0, -1))) patterns.delete(other)
+  const paths = [...needed.flatMap((entry) => entry.paths), ...written.map(([path]) => path)]
   if (patterns.size > WORKER_FIRST_LIMIT) {
     return {
       value: true,
+      needed: paths,
       warnings: [
         ...warnings,
         `run_worker_first needs ${patterns.size} patterns, past Cloudflare's ${WORKER_FIRST_LIMIT}; using true: every request runs the worker`,
       ],
     }
   }
-  return { value: [...patterns], warnings }
+  return { value: [...patterns], needed: paths, warnings }
 }
 
 /** Whether the cloudflare entry takes public files from `env.ASSETS.fetch`, because `run_worker_first` sends requests for them to the worker. */
@@ -759,7 +781,7 @@ export async function finalizeCloudflarePages(hamur: HamurContext): Promise<void
   const publicDir = join(hamur.options.outputDir, "public")
   await writeRuleFiles(hamur, publicDir, true)
   const own = selectEnvironment(appWranglerConfig(hamur.options.rootDir), hamur.options.cloudflare.env)
-  const { value, warnings: workerWarnings } = runWorkerFirst(hamur, {})
+  const { value, needed, warnings: workerWarnings } = runWorkerFirst(hamur, {})
   for (const warning of workerWarnings) log.warn(diagnostic("HAMUR_W2061", warning))
   const base = hamur.options.app.baseURL.replace(/\/+$/, "")
   const files = (await readdir(publicDir, { recursive: true, withFileTypes: true }))
@@ -774,6 +796,7 @@ export async function finalizeCloudflarePages(hamur: HamurContext): Promise<void
     files,
     home: `${base}/`,
     needed: value,
+    kept: needed,
     guarded: everyRouteRule(hamur.routeRules).some(([, rule]) => rule.basicAuth || rule.ipRestriction),
     routes: [
       ...pageGlobs(hamur.routes),

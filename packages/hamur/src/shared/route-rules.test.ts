@@ -317,6 +317,13 @@ test("a file has the rule of the route it stands for at every address; a rule on
   for (const path of ["/admin/index", "/admin/%5Fpayload.json", "/%61dmin/%69ndex.html", "/sheet", "/sheet/"])
     expect([path, exact.match(path)]).toEqual([path, { file: basicAuth, route: undefined }])
   expect(exact.match("/other/index")).toEqual({ file: undefined, route: undefined })
+  const named = createAccessRules(
+    { "/a/**": { basicAuth: false }, "/a/:file(.*\\.(?:gz|html))": { basicAuth }, "/b/:file([\\w.]+)": { basicAuth } },
+    "basicAuth",
+  )
+  for (const path of ["/a", "/a/z.gz", "/a/k", "/a/k.html", "/a/k/_payload.json", "/b/k"])
+    expect([path, named.match(path).file]).toEqual([path, basicAuth])
+  for (const path of ["/a/z.txt", "/b"]) expect([path, named.match(path).file]).not.toEqual([path, basicAuth])
   const children = createAccessRules({ "/*": { basicAuth } }, "basicAuth")
   expect(children.match("/")).toEqual({ file: undefined, route: undefined })
   expect(children.match("/a")).toEqual({ file: basicAuth, route: basicAuth })

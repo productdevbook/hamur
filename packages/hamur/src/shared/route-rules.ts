@@ -869,7 +869,7 @@ const encodedPath = (segments: string[]): string => `/${segments.map(encodeURICo
 /**
  * The `basicAuth` or `ipRestriction` rule of a path, twice. `file` holds when a file answers the path: each file that can (`staticCandidates`)
  * stands for its route (`/admin/index.html` is `/admin`), whose rule decides when it has one, `false` included, and a rule on one of them wins
- * over none. A pattern that names a file (`/sheet.html`) covers the file at its route too.
+ * over none. A pattern that names a file (`/sheet.html`, `/:name(.*\.html)`) covers the file at its route too, whatever the route's rule.
  * `route` holds when the page or server router answers: the path's own rule, since a file name that no file serves is a path like
  * any other (`/admin/help.html` is the catch-all's `["help.html"]`). They are the same value when no file can answer the path.
  */
@@ -895,19 +895,30 @@ export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
   }
   const compiled = createRouteRules(picked)
   const files = createRouteRules(named)
+  /** The rule of a pattern that matches `file` for its extension, so not the name without it. */
+  const ruleOfFile = (file: string, request?: RuleRequest): RouteRule[K] => {
+    const { rule, matches } = compiled.match(file, request)
+    if (!rule[key]) return undefined
+    const stem = compiled.match(file.replace(/\.[^./]*$/, ""), request).matches.map(({ pattern }) => pattern)
+    return matches.some((entry) => entry.rule[key] && !stem.includes(entry.pattern)) ? rule[key] : undefined
+  }
   return {
     match(path, request) {
       const route = compiled.match(path, request).rule[key]
       const asked = encodedPath(pathSegments(path).decoded)
-      const served = staticCandidates(path).map((name) => {
-        const file = encodedPath(name.split("/"))
-        return routeOfFile(file) ?? file
-      })
-      const found = [...new Set(served)].map(
-        (address) =>
-          files.match(address, request).rule[key] ??
-          (address === asked ? route : compiled.match(address, request).rule[key]),
-      )
+      const served = staticCandidates(path).map((name) => encodedPath(name.split("/")))
+      const found = [
+        ...served.flatMap((file) => {
+          const page = /^(.*)\/_payload\.json(?:\.\w+)?$/.exec(file)?.[1]
+          const names = page === undefined ? [file] : [file, `${page}/index.html`, ...(page ? [`${page}.html`] : [])]
+          return names.map((name) => ruleOfFile(name, request))
+        }),
+        ...[...new Set(served.map((file) => routeOfFile(file) ?? file))].map(
+          (address) =>
+            files.match(address, request).rule[key] ??
+            (address === asked ? route : compiled.match(address, request).rule[key]),
+        ),
+      ]
       return { file: found.find(Boolean) ?? found.find((rule) => rule !== undefined) ?? route, route }
     },
   }

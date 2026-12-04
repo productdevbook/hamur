@@ -33,6 +33,7 @@ import {
   durableBinding,
   durableObjects,
   socketObjectConfig,
+  globsIntersect,
   workerFirstPatterns,
 } from "./output.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
@@ -727,6 +728,25 @@ describe("run_worker_first and the assets binding", () => {
     }
     await rebuild({ ...lifted, cloudflare: { runWorkerFirst: ["!/admin/static/*"] } })
     expect((await output()).assets.run_worker_first as string[]).toContain("!/admin/static/*")
+  })
+
+  test("a ! pattern beside a guarded page builds, and one over a file of the page fails", async () => {
+    const guarded = { routeRules: { "/admin": { basicAuth: { username: "a", password: "a-literal-password" } } } }
+    const patterns = ["!/admin.css", "!/*.css", "!/admin/index.js"]
+    await rebuild({ ...guarded, cloudflare: { runWorkerFirst: patterns } })
+    expect((await output()).assets.run_worker_first).toEqual(expect.arrayContaining(patterns))
+    for (const pattern of ["!/admin.html", "!/admin/_payload.json", "!/admin/index", "!/*.html"])
+      await expect(rebuild({ ...guarded, cloudflare: { runWorkerFirst: [pattern] } })).rejects.toThrow(
+        `cloudflare.runWorkerFirst pattern "${pattern}" excludes paths that route rule "/admin" protects with basicAuth`,
+      )
+  })
+
+  test("no entry is longer than the 100 characters Cloudflare allows", async () => {
+    const path = `/${"a".repeat(88)}`
+    await rebuild({ routeRules: { [path]: { basicAuth: { username: "a", password: "a-literal-password" } } } })
+    const first = (await output()).assets.run_worker_first as string[]
+    expect(first.filter((entry) => entry.length > 100)).toEqual([])
+    expect(first.some((entry) => globsIntersect(entry, `${path}/_payload.json`))).toBe(true)
   })
 
   test("a ! pattern over a cors rule warns and a disjoint one is quiet", async () => {
