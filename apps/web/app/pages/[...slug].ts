@@ -3,6 +3,8 @@ import { moduleList } from "../../lib/module-list.ts"
 import { footer, rail, tocOf } from "../../lib/shell.ts"
 import { useSocial } from "../../lib/social.ts"
 
+export const meta = { rules: { prerender: true } }
+
 export default function DocPage(): string {
   const page = useContentPage("docs")
   if (!page) return ""

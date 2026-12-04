@@ -21,7 +21,7 @@ export default defineConfig({
     : { linkChecker: { failOnError: true }, sitemap: { sources: ["/_sitemap/docs"] } },
   runtimeConfig: { public: { docsMissingPages, ...(older && { docsOlderMajor: older }) } },
   hooks: {
-    // @hamur/seo adds these two only on the preset named static; cloudflare-static is another preset of the same runtime.
+    // @hamur/seo adds these two only on the preset named static.
     "prerender:routes": (routes) => {
       if (older) return
       routes.add("/sitemap.xml")
