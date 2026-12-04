@@ -1,7 +1,8 @@
 import { Await, useData } from "@hamur/adapter-preact"
+import type { Route } from "./+types/streamed"
 
 export default function Streamed() {
-  const { title, reviews } = useData<{ title: string; reviews: Promise<string[]> }>()
+  const { title, reviews } = useData<Route.Name>()
   return (
     <main>
       <h1>{title}</h1>

@@ -1,6 +1,10 @@
 import { defineHandler } from "hamur/server"
 import type { StandardSchemaV1 } from "hamur/server"
-import type { Todo } from "../shared/todo.ts"
+
+interface Todo {
+  id: number
+  title: string
+}
 
 const todos: Todo[] = [{ id: 1, title: "Read the recipe" }]
 

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { Await, useData } from "@hamur/adapter-svelte"
+  import type { Route } from "./+types/streamed"
 
-  const data = useData<{ title: string; reviews: Promise<string[]> }>()
+  const data = useData<Route.Name>()
 </script>
 
 <main>

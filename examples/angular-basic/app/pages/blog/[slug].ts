@@ -1,5 +1,6 @@
 import { Component } from "@angular/core"
 import { Link, injectData, injectHead, injectRoute } from "@hamur/adapter-angular"
+import type { load } from "./[slug].load.ts"
 
 @Component({
   imports: [Link],
@@ -12,7 +13,7 @@ import { Link, injectData, injectHead, injectRoute } from "@hamur/adapter-angula
 })
 export default class BlogSlug {
   readonly route = injectRoute()
-  readonly data = injectData<{ title: string; loadedAt: string }>()
+  readonly data = injectData<Awaited<ReturnType<typeof load>>>()
 
   constructor() {
     injectHead(() => ({ title: this.data().title }))

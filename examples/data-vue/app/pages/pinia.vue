@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useVisitor } from "../../shared/visitor.ts"
+import { useVisitor } from "../stores/visitor.ts"
 
 const visitor = useVisitor()
 </script>

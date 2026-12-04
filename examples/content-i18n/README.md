@@ -9,7 +9,7 @@
 | `/fr/guide`             | `content/fr/guide.md` does not exist, so the page is `content/en/guide.md` under a notice in French |
 | `/fr/nope`, `/nope`     | 404: neither locale has the page                                                                    |
 
-`content.config.ts` declares the two collections. `shared/localized-collection.ts` holds `localizedCollection("docs", locale)`: its `page(routePath)` strips the locale's URL prefix, reads the locale's collection at the path it has there, and then the default locale's collection. `app/pages/[[...slug]].ts` is the one page; `@hamur/i18n` copies it to `/fr/...`.
+`content.config.ts` declares the two collections. `app/utils/localized-collection.ts` holds `localizedCollection("docs", locale)`: its `page(routePath)` strips the locale's URL prefix, reads the locale's collection at the path it has there, and then the default locale's collection. `app/pages/[[...slug]].ts` is the one page; `@hamur/i18n` copies it to `/fr/...`.
 
 ## Run it
 

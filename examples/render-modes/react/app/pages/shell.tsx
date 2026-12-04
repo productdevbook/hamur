@@ -1,9 +1,10 @@
 import { Await, ServerIsland, useData } from "@hamur/adapter-react"
+import type { Route } from "./+types/shell"
 
 export const meta = { rules: { prerender: "shell" } }
 
 export default function Shell() {
-  const { name, stock } = useData<{ name: string; stock: Promise<number> }>()
+  const { name, stock } = useData<Route.Name>()
   return (
     <main>
       <h1>{name}</h1>

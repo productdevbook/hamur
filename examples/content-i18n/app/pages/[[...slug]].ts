@@ -2,7 +2,7 @@ import { useAsyncData, useRoute, useSeoMeta } from "@hamur/adapter-html"
 import { ContentRenderer } from "@hamur/content/html"
 import { useI18n, useLocale } from "@hamur/i18n/html"
 import { createError } from "hamur/app"
-import { localizedCollection, type LocalizedPage } from "../../shared/localized-collection.ts"
+import { localizedCollection, type LocalizedPage } from "../utils/localized-collection.ts"
 
 export default function Page(): string {
   const { code } = useLocale()

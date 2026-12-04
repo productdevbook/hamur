@@ -3,8 +3,7 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#app/*": "./app/*",
-    "#shared/*": "./shared/*"
+    "#app/*": "./app/*"
   },
   "scripts": {
     "dev": "hamur dev",

@@ -11,17 +11,17 @@ Change how the code is written, never what the app does. Do the four kinds below
 
 ## 1. Start clean
 
-1. Run `git status`. If there are uncommitted changes, show them, ask the user to commit them, and wait. Never run `git stash`, `git reset` or `git clean`.
-2. Run the checks: `bunx hamur typecheck`, `bunx hamur build`, `bunx hamur preview --check`, and the app's own tests and lint. An app with a local development database needs its tables first: `bunx hamur db migrate` with `@hamur/db`, never against a remote database. If a check is red now, say so and stop; you could not tell your own mistakes from it. Only formatting or import order is red: offer to fix that first, in its own commit.
+1. Run `git status`. With uncommitted changes, ask the user to commit them, and wait. Never run `git stash`, `git reset` or `git clean`.
+2. Run the checks: `bunx hamur typecheck`, `bunx hamur build`, `bunx hamur preview --check`, and the app's own tests and lint. A local database needs its tables first (`bunx hamur db migrate` with `@hamur/db`), never a remote one. `preview` needs the production secrets: set made-up ones for that command. If a check is still red, say so and stop. Only formatting or import order is red: offer to fix that first, in its own commit.
 3. Create a branch.
 
 ## 2. Show the list, then ask
 
-Read the app and list what you found under the four kinds, each line with its `file:line` and what replaces it. Mark every file, package and endpoint that would be deleted. Ask which of them to do, and **change nothing before the answer**. An empty kind is a good result; do not look for something to fill it.
+List what you find under the four kinds, each with its `file:line` and what replaces it. Mark every file, package and endpoint that would be deleted. Ask which of them to do, and **change nothing before the answer**. An empty kind is a good result; do not look for something to fill it.
 
 ### Types
 
-A hand-written type that repeats what a handler takes or returns is deleted, and its users import from where the type is defined:
+A hand-written type that repeats what a handler or `load` takes or returns is deleted, also inside `useData<{ … }>()`. Its users write:
 
 | The type of                          | Write                                                                                                                                |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -33,21 +33,23 @@ A hand-written type that repeats what a handler takes or returns is deleted, and
 | anything else defined in `server/`   | `import type { Role } from "../../server/users.ts"`; `#server` has the handlers only                                                 |
 | an API that is not part of the app   | its OpenAPI document in `typescript.openapi`, then `bunx hamur typegen`; without one, the type stays, in the file that calls the API |
 
-- **Handlers come from `#server`; everything else of the server only with `import type`.** A value import puts server code, and the data and secrets in it, on its way to the browser. The build refuses it; never get past that by moving the value to `shared/` or `app/`.
-- `load` is written `satisfies Route.Load`, never `: Route.Load`, which loses its type.
-- A handler that returns `any` or an unchecked `as Book` has no type to infer. Fix its return type first, in `server/`.
+- **Handlers come from `#server`; everything else of the server only with `import type`.** A value import would send server code and its secrets to the browser. The build refuses it; never get past that by moving the value to `shared/` or `app/`.
+- `load` is written `satisfies Route.Load` (`satisfies Load` if it reads no `params`), never `: Route.Load`, which loses its type.
+- In Angular write `injectData<Awaited<ReturnType<typeof load>>>()`: `hamur build` does not know `Route.Name` there.
+- A handler that returns `any` or an unchecked `as Book` has no type to infer. Fix that first.
 
 ### Calls
 
 `fetch("/api/…")`, an `api.get()` helper or a client store that only calls the app's own endpoints becomes a call of the handler: `useAsyncData(getBook, { id })`, `load`, `useAction` or `Form` (`docs/data.md`, `docs/forms-and-login.md`).
 
 - A `raw: true` handler cannot be called this way. Rewrite it with `input` and a returned value first (`docs/handlers.md`).
+- `$fetch("/api/…")` without a type argument is typed already and stays.
 - Keep what the wrapper did besides fetching: headers, retries, errors shown to the user. Checks of who may call belong in the handler.
 - A `route` that something outside the app may call (a mobile app, a webhook, a cron job) keeps its URL, method and JSON. If the code does not tell, ask.
 
 ### `shared/`
 
-It keeps only code that runs on both sides, such as a schema that a form and a handler both use. A file with only types goes (see above), code that only pages use moves to `app/`, code that only the server uses moves to `server/`. Check who imports each export, not each file.
+It keeps only code that runs on both sides, such as the schema of a form and its handler. A type the server needs moves to the file in `server/` that makes the value, code of pages only to `app/`, code of the server only to `server/`. Check who imports each export, not each file, and `git grep` the old path: a README may name it.
 
 ### Leftovers
 

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Link, useData, useHead, useRoute } from "@hamur/adapter-vue"
+import type { Route } from "./+types/[slug]"
 
 const route = useRoute()
-const data = useData<{ title: string; loadedAt: string }>()
+const data = useData<Route.Name>()
 useHead(() => ({ title: data.value.title }))
 </script>
 

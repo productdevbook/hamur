@@ -1,8 +1,9 @@
 import { Form, useAction, useData, useHead } from "@hamur/adapter-react"
 import { renameContact } from "#server"
+import type { Route } from "./+types/[id]"
 
 export default function Contact() {
-  const { contact } = useData<{ contact: { id: string; name: string } }>()
+  const { contact } = useData<Route.Name>()
   const { failure, pending } = useAction(renameContact)
   useHead({ title: contact.name })
   return (

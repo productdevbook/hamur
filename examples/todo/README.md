@@ -12,7 +12,7 @@ Every operation is a handler in `server/todos.ts`, exported from `server/index.t
 | `PATCH /api/todos/:id`  | `toggleTodo`: toggles `done`                                                                                      |
 | `DELETE /api/todos/:id` | `removeTodo`: removes the todo                                                                                    |
 
-`addTodo`, `toggleTodo` and `removeTodo` need the token from the page in an `x-csrf-token` header, or they answer 403; the page passes it as `{ headers }` in the second argument of each call. Shared types are in `shared/todo.ts`, and the session and storage helpers in `server/utils/todos.ts`.
+`addTodo`, `toggleTodo` and `removeTodo` need the token from the page in an `x-csrf-token` header, or they answer 403; the page passes it as `{ headers }` in the second argument of each call. The session and storage helpers, with the type of a stored todo, are in `server/utils/todos.ts`; the page's types are inferred from the handlers.
 
 ## Run it
 

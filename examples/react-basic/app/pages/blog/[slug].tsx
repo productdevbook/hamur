@@ -1,8 +1,9 @@
 import { Link, useData, useHead, useRoute } from "@hamur/adapter-react"
+import type { Route } from "./+types/[slug]"
 
 export default function Post() {
   const { params } = useRoute()
-  const data = useData<{ title: string; loadedAt: string }>()
+  const data = useData<Route.Name>()
   useHead({ title: data.title })
   return (
     <main>
