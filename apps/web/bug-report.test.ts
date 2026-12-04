@@ -17,7 +17,9 @@ const form = Bun.YAML.parse(await Bun.file(join(import.meta.dir, "../../.github/
 const fields = form.body.filter(({ type }) => type !== "markdown")
 
 test("the fields are those of the issue form", () => {
-  expect(Object.entries(BUG_FIELDS)).toEqual(fields.map(({ id, attributes }) => [id, attributes.label]))
+  expect(Object.entries<string>(BUG_FIELDS)).toEqual(
+    fields.map(({ id, attributes }): [string, string] => [id, attributes.label]),
+  )
 })
 
 test("the link fills the title and every field of the form", () => {
@@ -53,6 +55,8 @@ test("the longest title alone fits the link", () => {
 
 test("the text has the headings of the form, and hamur info in a block its own fence cannot end", () => {
   const { text } = formatBugReport({ ...REPORT, info: "```text\nHamur  0.0.2\n```" })
-  expect(text.match(/^### .+$/gm)).toEqual(Object.values(BUG_FIELDS).map((label) => `### ${label}`))
+  expect([...text.matchAll(/^### .+$/gm)].map(([heading]) => heading)).toEqual(
+    Object.values(BUG_FIELDS).map((label) => `### ${label}`),
+  )
   expect(text).toContain("````text\n```text\nHamur  0.0.2\n```\n````")
 })
