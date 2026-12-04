@@ -5,6 +5,7 @@ import { queryCollection } from "@hamur/content/server"
 import type { MdElement, MdNode } from "hamur/markdown"
 
 const PAGE = "/getting-started"
+const SAMPLE_PAGE = "/server"
 const SAMPLE = "forms/server/hello.ts"
 
 const find = (node: MdNode): MdElement | undefined => {
@@ -17,13 +18,13 @@ const find = (node: MdNode): MdElement | undefined => {
   return undefined
 }
 
-/** The home page's code: the sample as Getting started includes it, so it is the same type-checked file. */
+/** The home page's code: the sample as the Server page includes it, so it is the same type-checked file. */
 export const getHome = defineHandler({
   method: "GET",
   async handler(_, { event }) {
-    const page = await queryCollection<PageEntry>(event, "docs").path(PAGE).first()
+    const page = await queryCollection<PageEntry>(event, "docs").path(SAMPLE_PAGE).first()
     const block = page && find(page.body)
-    if (!block) throw createError({ status: 500, message: `${PAGE} does not include samples/${SAMPLE}` })
+    if (!block) throw createError({ status: 500, message: `${SAMPLE_PAGE} does not include samples/${SAMPLE}` })
     return { file: SAMPLE, block, page: PAGE }
   },
 })
