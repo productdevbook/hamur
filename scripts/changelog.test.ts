@@ -107,7 +107,9 @@ test("a range without notable commits says so", async () => {
     date: "2026-10-28",
     token: "",
   })
-  expect(notes).toBe("No notable changes.\n")
+  expect(notes).toBe(
+    "No notable changes.\n\n##### [View changes on GitHub](https://github.com/productdevbook/hamur/compare/HEAD~3...HEAD~2)\n",
+  )
 })
 
 test("the previous tag skips the tag being released", async () => {
