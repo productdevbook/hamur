@@ -479,6 +479,8 @@ export const SECTIONS: Section[] = [
         collapsed: true,
         pages: {
           "/api-reference/data-details": "Data details",
+          "/api-reference/errors-details": "Errors details",
+          "/api-reference/error-codes": "Error codes",
         },
       },
       {

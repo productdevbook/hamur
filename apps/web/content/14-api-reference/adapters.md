@@ -446,7 +446,7 @@ assertive("Saved")
 
 ### `ErrorBoundary`, `ErrorBoundaryProps`
 
-Catches render errors, in the browser and on the server, and renders the fallback with `{ error, reset }` (`ErrorBoundaryFallbackProps`). `reset` renders the children again; on the server it does nothing. The limits per library are in [Errors](/errors).
+Catches render errors, in the browser and on the server, and renders the fallback with `{ error, reset }` (`ErrorBoundaryFallbackProps`). `reset` renders the children again; on the server it does nothing. The limits per library are in [Errors details](/api-reference/errors-details#errorboundary).
 
 |                           | React                          | Preact   | Vue                          | Solid    | Svelte             | html                           |
 | ------------------------- | ------------------------------ | -------- | ---------------------------- | -------- | ------------------ | ------------------------------ |
@@ -1458,7 +1458,7 @@ The first `useFetch` overload types `data` like `$fetch`: with the types `hamur 
 | `watch`                   | `readonly unknown[] \| false` | `readonly unknown[] \| false` | `WatchSource[] \| false` | `ReadonlyArray<() => unknown> \| false` | `ReadonlyArray<() => unknown> \| false` | `false`                             |
 | first server HTML         | waits for the data            | waits for the data            | waits for the data       | waits for the data                      | waits for the data                      | waits for the data                  |
 
-[Data](/data) has the details.
+[Data details](/api-reference/data-details) has the details.
 
 @include samples/react/api-async-data.tsx
 

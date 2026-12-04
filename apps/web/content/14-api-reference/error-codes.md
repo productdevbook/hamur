@@ -1,0 +1,961 @@
+# Error codes
+
+Every error and warning that Hamur writes for the app's config, files or command line has a code. The code starts the message and ends in a link to its page, `/errors/<code>`. A page gives the message, the cause and the fix. `HAMUR_E` is an error and `HAMUR_W` a warning. A code is never reused: one that nothing writes any more stays here, marked retired.
+
+## Config, environment and command line (0001 – 0999)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E0001](/errors/HAMUR_E0001) | More than one adapter is installed |  |
+| [HAMUR_E0002](/errors/HAMUR_E0002) | No adapter is installed |  |
+| [HAMUR_E0003](/errors/HAMUR_E0003) | A local layer cannot be found |  |
+| [HAMUR_E0004](/errors/HAMUR_E0004) | An extends entry has the wrong shape | retired |
+| [HAMUR_E0005](/errors/HAMUR_E0005) | A local layer is given remote layer options | retired |
+| [HAMUR_E0006](/errors/HAMUR_E0006) | A remote layer's auth is not a string | retired |
+| [HAMUR_E0007](/errors/HAMUR_E0007) | A remote layer's install is not a boolean | retired |
+| [HAMUR_E0008](/errors/HAMUR_E0008) | --config names a file that is not .ts, .js or .mjs |  |
+| [HAMUR_E0009](/errors/HAMUR_E0009) | The config file does not exist |  |
+| [HAMUR_E0010](/errors/HAMUR_E0010) | --set has no key=value |  |
+| [HAMUR_E0011](/errors/HAMUR_E0011) | A key=value setting cannot be parsed |  |
+| [HAMUR_E0012](/errors/HAMUR_E0012) | --set names a $ block |  |
+| [HAMUR_E0013](/errors/HAMUR_E0013) | --set names a key the command line cannot change |  |
+| [HAMUR_E0014](/errors/HAMUR_E0014) | The config file fails to load |  |
+| [HAMUR_E0015](/errors/HAMUR_E0015) | The config file default-exports no config object |  |
+| [HAMUR_E0016](/errors/HAMUR_E0016) | The root directory does not exist |  |
+| [HAMUR_E0017](/errors/HAMUR_E0017) | The root is not a directory |  |
+| [HAMUR_E0018](/errors/HAMUR_E0018) | The config holds invalid values |  |
+| [HAMUR_E0019](/errors/HAMUR_E0019) | app.head.titleTemplate is a function in the config |  |
+| [HAMUR_E0020](/errors/HAMUR_E0020) | A vercel or netlify option has the wrong type |  |
+| [HAMUR_E0021](/errors/HAMUR_E0021) | experimental.svelteAsync is set without the svelte adapter |  |
+| [HAMUR_E0022](/errors/HAMUR_E0022) | experimental.reactCompiler is set without the react adapter |  |
+| [HAMUR_E0023](/errors/HAMUR_E0023) | The react option is set without the react adapter |  |
+| [HAMUR_E0024](/errors/HAMUR_E0024) | Trusted Types are on with the solid adapter | retired |
+| [HAMUR_E0025](/errors/HAMUR_E0025) | Client trace reports are on without server tracing |  |
+| [HAMUR_E0026](/errors/HAMUR_E0026) | Hash pages with strict-dynamic need build.sri |  |
+| [HAMUR_E0027](/errors/HAMUR_E0027) | Inline styles are on while the CSP refuses them |  |
+| [HAMUR_E0028](/errors/HAMUR_E0028) | An inline client bundle needs ssr: false and the static preset |  |
+| [HAMUR_E0029](/errors/HAMUR_E0029) | An inline client bundle needs hash history |  |
+| [HAMUR_E0030](/errors/HAMUR_E0030) | Lazy route discovery is on with a single client bundle |  |
+| [HAMUR_E0031](/errors/HAMUR_E0031) | A runtime base URL needs a preset that serves its own files |  |
+| [HAMUR_E0032](/errors/HAMUR_E0032) | The SPA loading template file does not exist |  |
+| [HAMUR_E0033](/errors/HAMUR_E0033) | The dotenv file does not exist |  |
+| [HAMUR_E0034](/errors/HAMUR_E0034) | The mode is not a valid name |  |
+| [HAMUR_E0035](/errors/HAMUR_E0035) | An rc file line has no key=value |  |
+| [HAMUR_E0036](/errors/HAMUR_E0036) | An rc file sets a key that belongs in the config |  |
+| [HAMUR_E0037](/errors/HAMUR_E0037) | An rc file cannot be read |  |
+| [HAMUR_E0038](/errors/HAMUR_E0038) | The redirects file cannot be read |  |
+| [HAMUR_E0039](/errors/HAMUR_E0039) | A redirect's from is not an app path |  |
+| [HAMUR_E0040](/errors/HAMUR_E0040) | A redirect's from has a query |  |
+| [HAMUR_E0041](/errors/HAMUR_E0041) | A redirect's from is a pattern |  |
+| [HAMUR_E0042](/errors/HAMUR_E0042) | A redirect's to has a wildcard |  |
+| [HAMUR_E0043](/errors/HAMUR_E0043) | A redirect's status is not a redirect status |  |
+| [HAMUR_E0044](/errors/HAMUR_E0044) | A redirect's to is not a valid target |  |
+| [HAMUR_E0045](/errors/HAMUR_E0045) | A redirect's to holds a control character |  |
+| [HAMUR_E0046](/errors/HAMUR_E0046) | A redirect's to holds a lone surrogate |  |
+| [HAMUR_E0047](/errors/HAMUR_E0047) | A redirect is listed twice |  |
+| [HAMUR_E0048](/errors/HAMUR_E0048) | The redirects JSON file is not valid JSON |  |
+| [HAMUR_E0049](/errors/HAMUR_E0049) | The redirects JSON file holds no array |  |
+| [HAMUR_E0050](/errors/HAMUR_E0050) | A redirects JSON entry has the wrong shape |  |
+| [HAMUR_E0051](/errors/HAMUR_E0051) | The redirects CSV file has a wrong header |  |
+| [HAMUR_E0052](/errors/HAMUR_E0052) | A redirects CSV line has the wrong number of fields |  |
+| [HAMUR_E0053](/errors/HAMUR_E0053) | A remote layer spec is malformed | retired |
+| [HAMUR_E0054](/errors/HAMUR_E0054) | A remote layer URL is not a valid https URL | retired |
+| [HAMUR_E0055](/errors/HAMUR_E0055) | A remote layer URL holds credentials | retired |
+| [HAMUR_E0056](/errors/HAMUR_E0056) | A remote layer cannot be downloaded | retired |
+| [HAMUR_E0057](/errors/HAMUR_E0057) | A remote layer archive is too large to download | retired |
+| [HAMUR_E0058](/errors/HAMUR_E0058) | A remote layer archive is too large unpacked | retired |
+| [HAMUR_E0059](/errors/HAMUR_E0059) | A remote layer archive holds too many files | retired |
+| [HAMUR_E0060](/errors/HAMUR_E0060) | A remote layer archive holds an unsafe path | retired |
+| [HAMUR_E0061](/errors/HAMUR_E0061) | A remote layer archive holds a link | retired |
+| [HAMUR_E0062](/errors/HAMUR_E0062) | A remote layer archive holds an entry that is not a file or a folder | retired |
+| [HAMUR_E0063](/errors/HAMUR_E0063) | A remote layer archive holds no layer | retired |
+| [HAMUR_E0064](/errors/HAMUR_E0064) | A remote layer cannot be written to disk | retired |
+| [HAMUR_E0065](/errors/HAMUR_E0065) | A remote layer's package.json is not valid JSON | retired |
+| [HAMUR_E0066](/errors/HAMUR_E0066) | A remote layer's install fails | retired |
+| [HAMUR_E0067](/errors/HAMUR_E0067) | A flag has no value |  |
+| [HAMUR_E0068](/errors/HAMUR_E0068) | A command gets an argument it does not take |  |
+| [HAMUR_E0069](/errors/HAMUR_E0069) | --log-level is not a log level |  |
+| [HAMUR_E0070](/errors/HAMUR_E0070) | The CLI cannot edit the config file |  |
+| [HAMUR_E0071](/errors/HAMUR_E0071) | --docker is used with a preset other than bun or node |  |
+| [HAMUR_E0072](/errors/HAMUR_E0072) | --open is not an app path |  |
+| [HAMUR_E0073](/errors/HAMUR_E0073) | A command has no such subcommand |  |
+| [HAMUR_E0074](/errors/HAMUR_E0074) | hamur seo audit finds no prerendered HTML |  |
+| [HAMUR_E0075](/errors/HAMUR_E0075) | --archive is combined with --watch |  |
+| [HAMUR_E0076](/errors/HAMUR_E0076) | --docker is combined with --watch |  |
+| [HAMUR_E0077](/errors/HAMUR_E0077) | --analyze is given an unknown format |  |
+| [HAMUR_E0078](/errors/HAMUR_E0078) | --insights is used without --analyze=html |  |
+| [HAMUR_E0079](/errors/HAMUR_E0079) | The --insights file does not exist |  |
+| [HAMUR_E0080](/errors/HAMUR_E0080) | The --insights file cannot be read |  |
+| [HAMUR_E0081](/errors/HAMUR_E0081) | --routes holds an invalid pattern |  |
+| [HAMUR_E0082](/errors/HAMUR_E0082) | --check-links is passed to hamur generate |  |
+| [HAMUR_E0083](/errors/HAMUR_E0083) | --routes matches no page |  |
+| [HAMUR_E0084](/errors/HAMUR_E0084) | hamur typecheck runs under Yarn Plug'n'Play |  |
+| [HAMUR_E0085](/errors/HAMUR_E0085) | The type checker is not installed |  |
+| [HAMUR_E0086](/errors/HAMUR_E0086) | The type checker package has no binary |  |
+| [HAMUR_E0087](/errors/HAMUR_E0087) | The type checker finds no Node on PATH |  |
+| [HAMUR_E0088](/errors/HAMUR_E0088) | hamur typecheck finds no tsconfig.json |  |
+| [HAMUR_E0089](/errors/HAMUR_E0089) | The output was built with another mode |  |
+| [HAMUR_E0090](/errors/HAMUR_E0090) | The preset has no local preview runner |  |
+| [HAMUR_E0091](/errors/HAMUR_E0091) | A static output has no index.html to preview |  |
+| [HAMUR_E0092](/errors/HAMUR_E0092) | The server entry to preview does not exist |  |
+| [HAMUR_E0093](/errors/HAMUR_E0093) | The preview archive cannot be read |  |
+| [HAMUR_E0094](/errors/HAMUR_E0094) | The preview archive holds an unsafe path |  |
+| [HAMUR_E0095](/errors/HAMUR_E0095) | The preview archive holds a link |  |
+| [HAMUR_E0096](/errors/HAMUR_E0096) | The preview archive holds an entry that is not a file or a folder |  |
+| [HAMUR_E0097](/errors/HAMUR_E0097) | The preview archive is too large unpacked |  |
+| [HAMUR_E0098](/errors/HAMUR_E0098) | The preview archive holds too many files |  |
+| [HAMUR_E0099](/errors/HAMUR_E0099) | The preview archive does not exist |  |
+| [HAMUR_E0100](/errors/HAMUR_E0100) | The preview archive has no hamur.json |  |
+| [HAMUR_E0101](/errors/HAMUR_E0101) | --port is not a port number |  |
+| [HAMUR_E0102](/errors/HAMUR_E0102) | The command needs a module that is not installed |  |
+| [HAMUR_E0103](/errors/HAMUR_E0103) | hamur inspect has no file |  |
+| [HAMUR_E0104](/errors/HAMUR_E0104) | --target is neither client nor server |  |
+| [HAMUR_E0105](/errors/HAMUR_E0105) | hamur inspect names a file that is not a module of the app |  |
+| [HAMUR_E0106](/errors/HAMUR_E0106) | hamur docs is given an invalid topic |  |
+| [HAMUR_E0107](/errors/HAMUR_E0107) | hamur warm has no valid origin |  |
+| [HAMUR_E0108](/errors/HAMUR_E0108) | --concurrency is not a positive integer |  |
+| [HAMUR_E0109](/errors/HAMUR_E0109) | The hamur warm paths file cannot be read |  |
+| [HAMUR_E0110](/errors/HAMUR_E0110) | A hamur warm path does not start with / |  |
+| [HAMUR_E0111](/errors/HAMUR_E0111) | hamur warm finds no build |  |
+| [HAMUR_E0112](/errors/HAMUR_E0112) | npm_config_registry is not an http or https URL |  |
+| [HAMUR_E0113](/errors/HAMUR_E0113) | The package registry cannot be reached |  |
+| [HAMUR_E0114](/errors/HAMUR_E0114) | A package version is not published on the registry |  |
+| [HAMUR_E0115](/errors/HAMUR_E0115) | hamur has no such dist-tag |  |
+| [HAMUR_E0116](/errors/HAMUR_E0116) | The registry answers a dist-tag with something that is not a version |  |
+| [HAMUR_E0117](/errors/HAMUR_E0117) | hamur has no such version |  |
+| [HAMUR_E0118](/errors/HAMUR_E0118) | There is no build to deploy |  |
+| [HAMUR_E0119](/errors/HAMUR_E0119) | The build to deploy was made with --routes |  |
+| [HAMUR_E0120](/errors/HAMUR_E0120) | The preset has no deploy command |  |
+| [HAMUR_E0121](/errors/HAMUR_E0121) | The deploy CLI is not on PATH |  |
+| [HAMUR_E0122](/errors/HAMUR_E0122) | hamur module add is given a local path |  |
+| [HAMUR_E0123](/errors/HAMUR_E0123) | hamur module add is given an invalid package name |  |
+| [HAMUR_E0124](/errors/HAMUR_E0124) | The module does not support the app's library |  |
+| [HAMUR_E0125](/errors/HAMUR_E0125) | hamur module add has no module name |  |
+| [HAMUR_E0126](/errors/HAMUR_E0126) | The root has no package.json |  |
+| [HAMUR_E0127](/errors/HAMUR_E0127) | The app's package.json is not valid JSON |  |
+| [HAMUR_E0128](/errors/HAMUR_E0128) | The package manager is not on PATH |  |
+| [HAMUR_E0129](/errors/HAMUR_E0129) | The package install exits with an error |  |
+| [HAMUR_E0130](/errors/HAMUR_E0130) | --json is passed to a command other than hamur module search |  |
+| [HAMUR_E0131](/errors/HAMUR_E0131) | --dry-run or --no-install is passed to a command other than hamur module add |  |
+| [HAMUR_E0132](/errors/HAMUR_E0132) | package.json changes while hamur upgrade runs |  |
+| [HAMUR_E0133](/errors/HAMUR_E0133) | package.json depends on no Hamur package |  |
+| [HAMUR_E0134](/errors/HAMUR_E0134) | No Hamur dependency has a version range |  |
+| [HAMUR_E0135](/errors/HAMUR_E0135) | The registry answers with no package document |  |
+| [HAMUR_E0136](/errors/HAMUR_E0136) | The target version is older than the installed one |  |
+| [HAMUR_E0137](/errors/HAMUR_E0137) | The target version is a new major |  |
+| [HAMUR_E0138](/errors/HAMUR_E0138) | --json is combined with --markdown or --copy |  |
+| [HAMUR_E0139](/errors/HAMUR_E0139) | The task does not exist |  |
+| [HAMUR_E0140](/errors/HAMUR_E0140) | The task fails |  |
+| [HAMUR_E0141](/errors/HAMUR_E0141) | The running server does not answer the task request |  |
+| [HAMUR_E0142](/errors/HAMUR_E0142) | hamur task run has no task name |  |
+| [HAMUR_E0143](/errors/HAMUR_E0143) | --payload is not JSON |  |
+| [HAMUR_E0144](/errors/HAMUR_E0144) | The starter has no template version |  |
+| [HAMUR_E0145](/errors/HAMUR_E0145) | A template cannot be downloaded |  |
+| [HAMUR_E0146](/errors/HAMUR_E0146) | A template archive is too large to download |  |
+| [HAMUR_E0147](/errors/HAMUR_E0147) | A template archive is too large unpacked |  |
+| [HAMUR_E0148](/errors/HAMUR_E0148) | A template archive holds too many files |  |
+| [HAMUR_E0149](/errors/HAMUR_E0149) | A template archive holds an unsafe path |  |
+| [HAMUR_E0150](/errors/HAMUR_E0150) | A template archive holds a link |  |
+| [HAMUR_E0151](/errors/HAMUR_E0151) | A template archive holds an entry that is not a file or a folder |  |
+| [HAMUR_E0152](/errors/HAMUR_E0152) | A template spec is malformed |  |
+| [HAMUR_E0153](/errors/HAMUR_E0153) | A template URL holds credentials |  |
+| [HAMUR_E0154](/errors/HAMUR_E0154) | A template URL is not a valid https URL |  |
+| [HAMUR_E0155](/errors/HAMUR_E0155) | A template's package.json is not valid JSON |  |
+| [HAMUR_E0156](/errors/HAMUR_E0156) | The starter release lacks the library's folder |  |
+| [HAMUR_E0157](/errors/HAMUR_E0157) | A template has no package.json or hamur.config.ts at its root |  |
+| [HAMUR_E0158](/errors/HAMUR_E0158) | A template holds a file and a file inside it |  |
+| [HAMUR_E0159](/errors/HAMUR_E0159) | The CLI would write through a symbolic link |  |
+| [HAMUR_E0160](/errors/HAMUR_E0160) | hamur init would write inside a file |  |
+| [HAMUR_E0161](/errors/HAMUR_E0161) | hamur init would write a file over a folder |  |
+| [HAMUR_E0162](/errors/HAMUR_E0162) | A template path is outside the app |  |
+| [HAMUR_E0163](/errors/HAMUR_E0163) | git init fails |  |
+| [HAMUR_E0164](/errors/HAMUR_E0164) | The starter does not exist |  |
+| [HAMUR_E0165](/errors/HAMUR_E0165) | --modules is empty |  |
+| [HAMUR_E0166](/errors/HAMUR_E0166) | --modules names an unknown first-party module |  |
+| [HAMUR_E0167](/errors/HAMUR_E0167) | --package-manager is not a known package manager |  |
+| [HAMUR_E0168](/errors/HAMUR_E0168) | hamur init has no --framework |  |
+| [HAMUR_E0169](/errors/HAMUR_E0169) | --framework names an unknown library |  |
+| [HAMUR_E0170](/errors/HAMUR_E0170) | The starter has no version for the library |  |
+| [HAMUR_E0171](/errors/HAMUR_E0171) | The target folder is not empty |  |
+| [HAMUR_E0172](/errors/HAMUR_E0172) | hamur add is given an invalid name |  |
+| [HAMUR_E0173](/errors/HAMUR_E0173) | --route or --method is passed to a template other than handler |  |
+| [HAMUR_E0174](/errors/HAMUR_E0174) | --loader is passed to a template other than page |  |
+| [HAMUR_E0175](/errors/HAMUR_E0175) | --route is not an app path |  |
+| [HAMUR_E0176](/errors/HAMUR_E0176) | --method is not an HTTP method |  |
+| [HAMUR_E0177](/errors/HAMUR_E0177) | --method other than get or post has no --route |  |
+| [HAMUR_E0178](/errors/HAMUR_E0178) | hamur add has no such template |  |
+| [HAMUR_E0179](/errors/HAMUR_E0179) | hamur add has no name |  |
+| [HAMUR_E0180](/errors/HAMUR_E0180) | hamur add has no templates for the library |  |
+| [HAMUR_E0181](/errors/HAMUR_E0181) | hamur add finds no page to add the file to |  |
+| [HAMUR_E0182](/errors/HAMUR_E0182) | hamur add would replace an existing file |  |
+| [HAMUR_E0183](/errors/HAMUR_E0183) | The door already exports the name |  |
+| [HAMUR_E0184](/errors/HAMUR_E0184) | hamur add finds no config file to edit |  |
+| [HAMUR_E0185](/errors/HAMUR_E0185) | A folder changes while hamur cleanup removes it |  |
+| [HAMUR_E0186](/errors/HAMUR_E0186) | hamur cleanup refuses to remove a folder |  |
+| [HAMUR_E0187](/errors/HAMUR_E0187) | --inspect and --inspect-brk are combined |  |
+| [HAMUR_E0188](/errors/HAMUR_E0188) | An --inspect IPv6 host has no brackets |  |
+| [HAMUR_E0189](/errors/HAMUR_E0189) | An --inspect port is out of range |  |
+| [HAMUR_W0190](/errors/HAMUR_W0190) | A config key that was removed is set |  |
+| [HAMUR_W0191](/errors/HAMUR_W0191) | The config sets an unknown experimental or future flag |  |
+| [HAMUR_W0192](/errors/HAMUR_W0192) | server.csp.directives names no CSP directive |  |
+| [HAMUR_W0193](/errors/HAMUR_W0193) | A runtimeConfig key shares the env name of a Hamur setting | retired |
+| [HAMUR_W0194](/errors/HAMUR_W0194) | A route rule's stream: true has no effect |  |
+| [HAMUR_W0195](/errors/HAMUR_W0195) | The config's hooks name an unknown hook |  |
+| [HAMUR_W0196](/errors/HAMUR_W0196) | The config has an unknown key |  |
+| [HAMUR_W0197](/errors/HAMUR_W0197) | app.keepalive is set in an html app |  |
+| [HAMUR_W0198](/errors/HAMUR_W0198) | hamur cleanup cannot load the config and cleans the default directories |  |
+| [HAMUR_E0199](/errors/HAMUR_E0199) | hamur migrate has no source it reads |  |
+| [HAMUR_E0200](/errors/HAMUR_E0200) | The directory given to hamur migrate does not exist |  |
+| [HAMUR_E0201](/errors/HAMUR_E0201) | hamur migrate does not recognise the app |  |
+| [HAMUR_E0202](/errors/HAMUR_E0202) | vue-tsc or svelte-check meets TypeScript 7 |  |
+| [HAMUR_E0203](/errors/HAMUR_E0203) | hamur migrate got --force without --write |  |
+| [HAMUR_E0204](/errors/HAMUR_E0204) | hamur migrate --write would write outside the app |  |
+| [HAMUR_E0205](/errors/HAMUR_E0205) | hamur migrate --write found uncommitted changes |  |
+| [HAMUR_E0206](/errors/HAMUR_E0206) | A file rewritten by hamur migrate does not parse |  |
+| [HAMUR_E0207](/errors/HAMUR_E0207) | A file changed while hamur migrate wrote |  |
+| [HAMUR_E0208](/errors/HAMUR_E0208) | Two rewrites of hamur migrate overlap |  |
+| [HAMUR_E0209](/errors/HAMUR_E0209) | hamur dev --background is combined with --inspect-brk |  |
+| [HAMUR_E0210](/errors/HAMUR_E0210) | hamur dev --background ended before it served |  |
+| [HAMUR_E0211](/errors/HAMUR_E0211) | hamur dev --background did not start in time |  |
+| [HAMUR_E0212](/errors/HAMUR_E0212) | hamur dev logs finds no log |  |
+| [HAMUR_E0213](/errors/HAMUR_E0213) | hamur dev logs -n is not a positive integer |  |
+| [HAMUR_E0214](/errors/HAMUR_E0214) | hamur upgrade --fix is combined with a version option |  |
+| [HAMUR_W0215](/errors/HAMUR_W0215) | hamur upgrade --fix cannot load the config and reads the default directories |  |
+| [HAMUR_E0216](/errors/HAMUR_E0216) | hamur upgrade got --force without --fix |  |
+| [HAMUR_E0217](/errors/HAMUR_E0217) | AGENTS.md has a hamur begin line without an end line |  |
+| [HAMUR_E0218](/errors/HAMUR_E0218) | AGENTS.md has a hamur end line before the begin line |  |
+| [HAMUR_E0219](/errors/HAMUR_E0219) | AGENTS.md has more than one hamur block |  |
+| [HAMUR_E0220](/errors/HAMUR_E0220) | A modules entry is a string |  |
+| [HAMUR_E0221](/errors/HAMUR_E0221) | An extends entry is a remote layer |  |
+| [HAMUR_E0222](/errors/HAMUR_E0222) | An extends entry is not a string |  |
+| [HAMUR_E0223](/errors/HAMUR_E0223) | hamur down or hamur up without server.maintenance |  |
+| [HAMUR_E0224](/errors/HAMUR_E0224) | hamur down --secret is not a valid secret |  |
+| [HAMUR_E0225](/errors/HAMUR_E0225) | hamur down or hamur up --url cannot call the task endpoint |  |
+| [HAMUR_E0226](/errors/HAMUR_E0226) | A hamur down option is invalid |  |
+| [HAMUR_E0227](/errors/HAMUR_E0227) | hamur down or hamur up in process with a mount that is not shared |  |
+| [HAMUR_E0228](/errors/HAMUR_E0228) | hamur task failed or retry runs without the db queue |  |
+| [HAMUR_E0229](/errors/HAMUR_E0229) | hamur task retry has no run id |  |
+
+## Scan, build and dev (1001 – 1999)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E1001](/errors/HAMUR_E1001) | A page file has the name of a metadata file |  |
+| [HAMUR_E1002](/errors/HAMUR_E1002) | A param has an invalid name |  |
+| [HAMUR_E1003](/errors/HAMUR_E1003) | A page file name holds a reserved character |  |
+| [HAMUR_E1004](/errors/HAMUR_E1004) | A page file name holds a malformed escape |  |
+| [HAMUR_E1005](/errors/HAMUR_E1005) | An escape in a page file name stands for / |  |
+| [HAMUR_E1006](/errors/HAMUR_E1006) | An escape in a page file name stands for a control character |  |
+| [HAMUR_E1007](/errors/HAMUR_E1007) | An escape in a page file name stands for a surrogate |  |
+| [HAMUR_E1008](/errors/HAMUR_E1008) | A page file name has unbalanced brackets |  |
+| [HAMUR_E1009](/errors/HAMUR_E1009) | A catch-all param shares its segment |  |
+| [HAMUR_E1010](/errors/HAMUR_E1010) | An optional param shares its segment |  |
+| [HAMUR_E1011](/errors/HAMUR_E1011) | A catch-all or optional param is not the last segment |  |
+| [HAMUR_E1012](/errors/HAMUR_E1012) | A param is used twice in one path |  |
+| [HAMUR_E1013](/errors/HAMUR_E1013) | A slot holds a slot |  |
+| [HAMUR_E1014](/errors/HAMUR_E1014) | A slot at the root has no page |  |
+| [HAMUR_E1015](/errors/HAMUR_E1015) | A slot belongs to a page that does not exist |  |
+| [HAMUR_E1016](/errors/HAMUR_E1016) | An intercepting folder is outside a slot |  |
+| [HAMUR_E1017](/errors/HAMUR_E1017) | (..) goes above the root |  |
+| [HAMUR_E1018](/errors/HAMUR_E1018) | A named view is not in a slot folder |  |
+| [HAMUR_E1019](/errors/HAMUR_E1019) | A meta path or alias is an invalid pattern |  |
+| [HAMUR_E1020](/errors/HAMUR_E1020) | A server-only page has child routes |  |
+| [HAMUR_E1021](/errors/HAMUR_E1021) | A server-only page is in a slot or an intercepting folder |  |
+| [HAMUR_E1022](/errors/HAMUR_E1022) | meta.path is set on a page with child routes |  |
+| [HAMUR_E1023](/errors/HAMUR_E1023) | meta.path lacks the param of a matcher |  |
+| [HAMUR_E1024](/errors/HAMUR_E1024) | meta.alias has other params than its page |  |
+| [HAMUR_E1025](/errors/HAMUR_E1025) | searchKeys is not an array of string literals |  |
+| [HAMUR_E1026](/errors/HAMUR_E1026) | dynamicParams is not a literal boolean |  |
+| [HAMUR_E1027](/errors/HAMUR_E1027) | blocking is not the literal false |  |
+| [HAMUR_E1028](/errors/HAMUR_E1028) | A page file exports a name that never runs in it |  |
+| [HAMUR_E1029](/errors/HAMUR_E1029) | A load file has a .tsx or .jsx extension |  |
+| [HAMUR_E1030](/errors/HAMUR_E1030) | A file name looks like a misspelled special file |  |
+| [HAMUR_E1031](/errors/HAMUR_E1031) | A file exports a load that nothing reads |  |
+| [HAMUR_E1032](/errors/HAMUR_E1032) | A page exports entries in place of its load file |  |
+| [HAMUR_E1033](/errors/HAMUR_E1033) | A boundary file has no page |  |
+| [HAMUR_E1034](/errors/HAMUR_E1034) | One page or folder has two boundary files of one kind |  |
+| [HAMUR_E1035](/errors/HAMUR_E1035) | One folder has two route templates |  |
+| [HAMUR_E1036](/errors/HAMUR_E1036) | A folder config has a wrong extension |  |
+| [HAMUR_E1037](/errors/HAMUR_E1037) | One folder has two folder configs |  |
+| [HAMUR_E1038](/errors/HAMUR_E1038) | A folder's pending component is named loading |  |
+| [HAMUR_E1039](/errors/HAMUR_E1039) | A folder layout file stands in for its parent page |  |
+| [HAMUR_E1040](/errors/HAMUR_E1040) | A route's path is an invalid pattern |  |
+| [HAMUR_E1041](/errors/HAMUR_E1041) | A page names an unknown param matcher |  |
+| [HAMUR_E1042](/errors/HAMUR_E1042) | A layout file has no folder |  |
+| [HAMUR_E1043](/errors/HAMUR_E1043) | Two pages serve one route |  |
+| [HAMUR_E1044](/errors/HAMUR_E1044) | An intercepting page intercepts a URL no page serves |  |
+| [HAMUR_E1045](/errors/HAMUR_E1045) | A slot page serves a URL no page serves |  |
+| [HAMUR_E1046](/errors/HAMUR_E1046) | Two routes have one name |  |
+| [HAMUR_E1047](/errors/HAMUR_E1047) | An index page sets meta.parents: false |  |
+| [HAMUR_E1048](/errors/HAMUR_E1048) | A load file exports entries for a path without params |  |
+| [HAMUR_E1049](/errors/HAMUR_E1049) | meta.parents is not a literal boolean |  |
+| [HAMUR_E1050](/errors/HAMUR_E1050) | meta.rules is not a literal |  |
+| [HAMUR_E1051](/errors/HAMUR_E1051) | A route rule is set as a page meta key |  |
+| [HAMUR_E1052](/errors/HAMUR_E1052) | meta.path is not a literal string |  |
+| [HAMUR_E1053](/errors/HAMUR_E1053) | meta.alias is not a literal string or string array |  |
+| [HAMUR_E1054](/errors/HAMUR_E1054) | meta.redirect has a status that is not a redirect status |  |
+| [HAMUR_E1055](/errors/HAMUR_E1055) | meta.redirect is not a literal |  |
+| [HAMUR_E1056](/errors/HAMUR_E1056) | meta.rules sets layout or middleware |  |
+| [HAMUR_E1057](/errors/HAMUR_E1057) | meta.serverOnly is not the literal true |  |
+| [HAMUR_E1058](/errors/HAMUR_E1058) | meta.hydrate is neither full nor islands |  |
+| [HAMUR_E1059](/errors/HAMUR_E1059) | An island page has ssr off |  |
+| [HAMUR_E1060](/errors/HAMUR_E1060) | A page sets both meta.serverOnly and island hydration |  |
+| [HAMUR_E1061](/errors/HAMUR_E1061) | A page sets meta.redirect and meta.rules.redirect |  |
+| [HAMUR_E1062](/errors/HAMUR_E1062) | A page sets meta.scripts and meta.rules.scripts |  |
+| [HAMUR_E1063](/errors/HAMUR_E1063) | A server-only page exports more than its component and meta |  |
+| [HAMUR_E1064](/errors/HAMUR_E1064) | A server-only page's meta is not a literal |  |
+| [HAMUR_E1065](/errors/HAMUR_E1065) | A server-only page has ssr off |  |
+| [HAMUR_E1066](/errors/HAMUR_E1066) | A route rule path mixes text and a param in a segment |  |
+| [HAMUR_E1067](/errors/HAMUR_E1067) | A page has a .server file |  |
+| [HAMUR_E1068](/errors/HAMUR_E1068) | A page has a .client file |  |
+| [HAMUR_E1069](/errors/HAMUR_E1069) | A page module file has an old name |  |
+| [HAMUR_E1070](/errors/HAMUR_E1070) | A page has two load files |  |
+| [HAMUR_E1071](/errors/HAMUR_E1071) | A load file has no page |  |
+| [HAMUR_E1072](/errors/HAMUR_E1072) | A load file exports generateStaticParams |  |
+| [HAMUR_E1073](/errors/HAMUR_E1073) | A load file exports dynamicParams without entries |  |
+| [HAMUR_E1074](/errors/HAMUR_E1074) | A non-blocking load file exports headers |  |
+| [HAMUR_E1075](/errors/HAMUR_E1075) | A load file exports no load, head or entries |  |
+| [HAMUR_E1076](/errors/HAMUR_E1076) | A load file exports a form action |  |
+| [HAMUR_E1077](/errors/HAMUR_E1077) | A tool's exposedTo entry is not an origin |  |
+| [HAMUR_E1078](/errors/HAMUR_E1078) | A tool's annotations hold an unknown key |  |
+| [HAMUR_E1079](/errors/HAMUR_E1079) | A tool file does not parse |  |
+| [HAMUR_E1080](/errors/HAMUR_E1080) | A tool file does not default-export defineTool |  |
+| [HAMUR_E1081](/errors/HAMUR_E1081) | A tool's name is not a string literal |  |
+| [HAMUR_E1082](/errors/HAMUR_E1082) | A tool file has a wrong extension |  |
+| [HAMUR_E1083](/errors/HAMUR_E1083) | A tool file has a .server or .client suffix |  |
+| [HAMUR_E1084](/errors/HAMUR_E1084) | A tool name is invalid |  |
+| [HAMUR_E1085](/errors/HAMUR_E1085) | Two tools have one name |  |
+| [HAMUR_E1086](/errors/HAMUR_E1086) | Two layouts have one name |  |
+| [HAMUR_E1087](/errors/HAMUR_E1087) | A layout load file has no layout |  |
+| [HAMUR_E1088](/errors/HAMUR_E1088) | A layout has two load files |  |
+| [HAMUR_E1089](/errors/HAMUR_E1089) | A layout load file exports no load or head |  |
+| [HAMUR_E1090](/errors/HAMUR_E1090) | A task file does not default-export defineTask |  |
+| [HAMUR_E1091](/errors/HAMUR_E1091) | defineTask has no object literal |  |
+| [HAMUR_E1092](/errors/HAMUR_E1092) | The options of defineTask are spread |  |
+| [HAMUR_E1093](/errors/HAMUR_E1093) | A task description is not a string literal |  |
+| [HAMUR_E1094](/errors/HAMUR_E1094) | A task name segment holds invalid characters |  |
+| [HAMUR_E1095](/errors/HAMUR_E1095) | Two tasks have one name |  |
+| [HAMUR_E1096](/errors/HAMUR_E1096) | addTask names a file that does not exist |  |
+| [HAMUR_E1097](/errors/HAMUR_E1097) | scheduledTasks is not an object |  |
+| [HAMUR_E1098](/errors/HAMUR_E1098) | scheduledTasks or tasks.runOnStart is invalid |  |
+| [HAMUR_E1099](/errors/HAMUR_E1099) | A route middleware has a .server suffix | retired |
+| [HAMUR_E1100](/errors/HAMUR_E1100) | Two route middleware have one name | retired |
+| [HAMUR_E1101](/errors/HAMUR_E1101) | A middleware alias is the name of another middleware | retired |
+| [HAMUR_E1102](/errors/HAMUR_E1102) | Two server-only components have one name |  |
+| [HAMUR_E1103](/errors/HAMUR_E1103) | Two components have one name |  |
+| [HAMUR_E1104](/errors/HAMUR_E1104) | A server island is used without experimental.islands |  |
+| [HAMUR_E1105](/errors/HAMUR_E1105) | A server island name is too long |  |
+| [HAMUR_E1106](/errors/HAMUR_E1106) | Two server islands have one name |  |
+| [HAMUR_E1107](/errors/HAMUR_E1107) | An island path holds invalid characters |  |
+| [HAMUR_E1108](/errors/HAMUR_E1108) | Two islands have one name |  |
+| [HAMUR_E1109](/errors/HAMUR_E1109) | A param matcher name is invalid |  |
+| [HAMUR_E1110](/errors/HAMUR_E1110) | Two param matchers have one name |  |
+| [HAMUR_E1111](/errors/HAMUR_E1111) | A param matcher file exports no match |  |
+| [HAMUR_E1112](/errors/HAMUR_E1112) | A document name is invalid |  |
+| [HAMUR_E1113](/errors/HAMUR_E1113) | A document template lacks its head or body marker |  |
+| [HAMUR_E1114](/errors/HAMUR_E1114) | A Markdown page's frontmatter meta is not a mapping |  |
+| [HAMUR_E1115](/errors/HAMUR_E1115) | A Markdown page sets its title twice |  |
+| [HAMUR_E1116](/errors/HAMUR_E1116) | Markdown pages need an adapter with markdownComponent |  |
+| [HAMUR_E1117](/errors/HAMUR_E1117) | A folder config has a default export |  |
+| [HAMUR_E1118](/errors/HAMUR_E1118) | A folder config exports no meta |  |
+| [HAMUR_E1119](/errors/HAMUR_E1119) | A folder config sets a per-page meta key |  |
+| [HAMUR_E1120](/errors/HAMUR_E1120) | A page tool has the name of an app tool |  |
+| [HAMUR_E1121](/errors/HAMUR_E1121) | Two page tools have one name |  |
+| [HAMUR_E1122](/errors/HAMUR_E1122) | Two forms on one route have one tool name |  |
+| [HAMUR_E1123](/errors/HAMUR_E1123) | A server route pattern is invalid |  |
+| [HAMUR_E1124](/errors/HAMUR_E1124) | Two server routes differ only in param names |  |
+| [HAMUR_E1125](/errors/HAMUR_E1125) | Two server routes have one path and method |  |
+| [HAMUR_E1126](/errors/HAMUR_E1126) | A server-only page needs an adapter that renders server-only components |  |
+| [HAMUR_E1127](/errors/HAMUR_E1127) | meta.hydrate is set without experimental.islands |  |
+| [HAMUR_E1128](/errors/HAMUR_E1128) | An island page needs an adapter that renders islands |  |
+| [HAMUR_E1129](/errors/HAMUR_E1129) | app/routes.ts returns a malformed route record |  |
+| [HAMUR_E1130](/errors/HAMUR_E1130) | app/routes.ts fails to load |  |
+| [HAMUR_E1131](/errors/HAMUR_E1131) | app/routes.ts default-exports no function |  |
+| [HAMUR_E1132](/errors/HAMUR_E1132) | app/routes.ts returns no array |  |
+| [HAMUR_E1133](/errors/HAMUR_E1133) | A route record renders a file that does not exist |  |
+| [HAMUR_E1134](/errors/HAMUR_E1134) | A Markdown element is not a component name |  |
+| [HAMUR_E1135](/errors/HAMUR_E1135) | An app/env.ts flag is not true or false |  |
+| [HAMUR_E1136](/errors/HAMUR_E1136) | app/env.ts does not default-export defineEnv with an object literal |  |
+| [HAMUR_E1137](/errors/HAMUR_E1137) | An app/env.ts entry is not an object literal |  |
+| [HAMUR_E1138](/errors/HAMUR_E1138) | An app/env.ts variable name is invalid |  |
+| [HAMUR_E1139](/errors/HAMUR_E1139) | An app/env.ts variable name starts with HAMUR_ |  |
+| [HAMUR_E1140](/errors/HAMUR_E1140) | app/env.ts declares NODE_ENV |  |
+| [HAMUR_E1141](/errors/HAMUR_E1141) | app/env.ts declares a variable twice |  |
+| [HAMUR_E1142](/errors/HAMUR_E1142) | A static app/env.ts variable is not public |  |
+| [HAMUR_E1143](/errors/HAMUR_E1143) | A static app/env.ts variable has a name the build sets |  |
+| [HAMUR_E1144](/errors/HAMUR_E1144) | app/env.ts fails to load |  |
+| [HAMUR_E1145](/errors/HAMUR_E1145) | Public runtime config expands a private variable | retired |
+| [HAMUR_E1146](/errors/HAMUR_E1146) | A static app/env.ts value is not JSON-serializable |  |
+| [HAMUR_E1147](/errors/HAMUR_E1147) | A door export is not defined with its define call |  |
+| [HAMUR_E1148](/errors/HAMUR_E1148) | A door re-exports from a package |  |
+| [HAMUR_E1149](/errors/HAMUR_E1149) | A door imports a file that does not exist |  |
+| [HAMUR_E1150](/errors/HAMUR_E1150) | A door re-exports from an unknown layer or module |  |
+| [HAMUR_E1151](/errors/HAMUR_E1151) | A door re-exports a name the other door lacks |  |
+| [HAMUR_E1152](/errors/HAMUR_E1152) | A door re-exports a default export |  |
+| [HAMUR_E1153](/errors/HAMUR_E1153) | A door re-exports a name the file lacks |  |
+| [HAMUR_E1154](/errors/HAMUR_E1154) | A door re-exports a namespace |  |
+| [HAMUR_E1155](/errors/HAMUR_E1155) | A door re-exports one name from two places |  |
+| [HAMUR_E1156](/errors/HAMUR_E1156) | A server entry default-exports no defineServer |  |
+| [HAMUR_E1157](/errors/HAMUR_E1157) | A server entry holds code besides imports and defineServer |  |
+| [HAMUR_E1158](/errors/HAMUR_E1158) | defineServer exports is not an object literal of imported names |  |
+| [HAMUR_E1159](/errors/HAMUR_E1159) | A defineServer export collides with an entry export |  |
+| [HAMUR_E1160](/errors/HAMUR_E1160) | A server function's route is not a string literal |  |
+| [HAMUR_E1161](/errors/HAMUR_E1161) | A server function's route is invalid |  |
+| [HAMUR_E1162](/errors/HAMUR_E1162) | defineServer has no object literal |  |
+| [HAMUR_E1163](/errors/HAMUR_E1163) | The options of defineServer are spread |  |
+| [HAMUR_E1164](/errors/HAMUR_E1164) | defineServer has an unknown option |  |
+| [HAMUR_E1165](/errors/HAMUR_E1165) | A defineServer list is not an array literal |  |
+| [HAMUR_E1166](/errors/HAMUR_E1166) | A handler middleware is not an imported name |  |
+| [HAMUR_E1167](/errors/HAMUR_E1167) | A door defines a function in place |  |
+| [HAMUR_E1168](/errors/HAMUR_E1168) | Two layers have one name |  |
+| [HAMUR_E1169](/errors/HAMUR_E1169) | A layer and a module have one name |  |
+| [HAMUR_E1170](/errors/HAMUR_E1170) | A server function file is not written as the build reads it |  |
+| [HAMUR_E1171](/errors/HAMUR_E1171) | A server function's mcp key is used without experimental.mcp |  |
+| [HAMUR_E1172](/errors/HAMUR_E1172) | A server function's mcp literal is not written as the build reads it |  |
+| [HAMUR_E1173](/errors/HAMUR_E1173) | A middleware is declared in a handler file |  |
+| [HAMUR_E1174](/errors/HAMUR_E1174) | Two server functions have one id |  |
+| [HAMUR_E1175](/errors/HAMUR_E1175) | Two doors export one name in defineServer exports |  |
+| [HAMUR_E1176](/errors/HAMUR_E1176) | A dev server handler default-exports no function |  |
+| [HAMUR_E1177](/errors/HAMUR_E1177) | A file imports a name its door does not export |  |
+| [HAMUR_E1178](/errors/HAMUR_E1178) | A bundle fails to build |  |
+| [HAMUR_E1179](/errors/HAMUR_E1179) | Client code reads process.env |  |
+| [HAMUR_E1180](/errors/HAMUR_E1180) | The app's wrangler config does not parse |  |
+| [HAMUR_E1181](/errors/HAMUR_E1181) | The app's wrangler config is not an object or table |  |
+| [HAMUR_E1182](/errors/HAMUR_E1182) | cloudflare.env names no env of the app's wrangler config |  |
+| [HAMUR_W1183](/errors/HAMUR_W1183) | An installed package's peer range is not met |  |
+| [HAMUR_W1184](/errors/HAMUR_W1184) | An @hamur package is out of step with hamur |  |
+| [HAMUR_W1185](/errors/HAMUR_W1185) | A dotfile in public/ is not published |  |
+| [HAMUR_W1186](/errors/HAMUR_W1186) | A server function export has no endpoint |  |
+| [HAMUR_W1187](/errors/HAMUR_W1187) | Server assets come close to the Workers size limit |  |
+| [HAMUR_W1188](/errors/HAMUR_W1188) | build.extractAsyncDataHandlers is set on a preset other than static |  |
+| [HAMUR_W1189](/errors/HAMUR_W1189) | The app has no pages |  |
+| [HAMUR_W1190](/errors/HAMUR_W1190) | A page names a layout that is not in app/layouts |  |
+| [HAMUR_W1191](/errors/HAMUR_W1191) | A page names a document that is not in app/documents |  |
+| [HAMUR_W1192](/errors/HAMUR_W1192) | server/graphql has .graphql files while server.graphql is off |  |
+| [HAMUR_W1193](/errors/HAMUR_W1193) | A client plugin never runs because the app ships no client |  |
+| [HAMUR_W1194](/errors/HAMUR_W1194) | A server route and a page share a path |  |
+| [HAMUR_W1195](/errors/HAMUR_W1195) | A definition's route is not exported by its door |  |
+| [HAMUR_W1196](/errors/HAMUR_W1196) | A server function has meta but no route |  |
+| [HAMUR_W1197](/errors/HAMUR_W1197) | A HAMUR_PUBLIC_ variable is both inlined and read at run time | retired |
+| [HAMUR_W1198](/errors/HAMUR_W1198) | build.serverBundles names no page |  |
+| [HAMUR_W1199](/errors/HAMUR_W1199) | Prerendered paths render on demand for a tenant host |  |
+| [HAMUR_W1200](/errors/HAMUR_W1200) | The output of --routes is not for deployment |  |
+| [HAMUR_W1201](/errors/HAMUR_W1201) | The link checker finds broken links |  |
+| [HAMUR_W1202](/errors/HAMUR_W1202) | A client chunk is larger than build.chunkSizeWarningLimit |  |
+| [HAMUR_W1203](/errors/HAMUR_W1203) | A form toolname has the name of a WebMCP tool |  |
+| [HAMUR_W1204](/errors/HAMUR_W1204) | prerender.errorPages is set on a preset other than static |  |
+| [HAMUR_W1205](/errors/HAMUR_W1205) | A route rule's ensureStatic has no effect |  |
+| [HAMUR_W1206](/errors/HAMUR_W1206) | A route marked for prerender gets no path |  |
+| [HAMUR_W1207](/errors/HAMUR_W1207) | Two routes produce one prerendered path |  |
+| [HAMUR_W1208](/errors/HAMUR_W1208) | A server function that is not GET runs while prerendering |  |
+| [HAMUR_W1209](/errors/HAMUR_W1209) | The prerender skips a server function call that answers an error |  |
+| [HAMUR_W1210](/errors/HAMUR_W1210) | The prerender skips a path that route middleware redirects |  |
+| [HAMUR_W1211](/errors/HAMUR_W1211) | A page sets a cookie while prerendering |  |
+| [HAMUR_W1212](/errors/HAMUR_W1212) | server.csp.reportOnly does not reach prerendered pages |  |
+| [HAMUR_W1213](/errors/HAMUR_W1213) | The prerender fails for some routes |  |
+| [HAMUR_W1214](/errors/HAMUR_W1214) | prerender.errorPages lists a status that is not an error |  |
+| [HAMUR_W1215](/errors/HAMUR_W1215) | A prerendered link names an id the target page lacks |  |
+| [HAMUR_W1216](/errors/HAMUR_W1216) | A useAsyncData handler is not extracted |  |
+| [HAMUR_W1217](/errors/HAMUR_W1217) | A new URL(…, import.meta.url) is left as written |  |
+| [HAMUR_W1218](/errors/HAMUR_W1218) | An import() with a computed specifier is not bundled |  |
+| [HAMUR_W1219](/errors/HAMUR_W1219) | An OpenAPI document of typescript.openapi is not fetched yet |  |
+| [HAMUR_W1220](/errors/HAMUR_W1220) | An OpenAPI schema keyword is typed as unknown |  |
+| [HAMUR_W1221](/errors/HAMUR_W1221) | og:image needs site.url for an absolute URL |  |
+| [HAMUR_W1222](/errors/HAMUR_W1222) | A metadata image is over the size limit of its kind |  |
+| [HAMUR_W1223](/errors/HAMUR_W1223) | A Markdown page names a component that app/components/content does not have |  |
+| [HAMUR_W1224](/errors/HAMUR_W1224) | A bundled package has no license file |  |
+| [HAMUR_W1225](/errors/HAMUR_W1225) | A traced external is not found in node_modules |  |
+| [HAMUR_W1226](/errors/HAMUR_W1226) | A traced external exists in two versions |  |
+| [HAMUR_W1227](/errors/HAMUR_W1227) | A layout is never used |  |
+| [HAMUR_W1228](/errors/HAMUR_W1228) | The dev server refuses a host that devServer.allowedHosts does not list |  |
+| [HAMUR_W1229](/errors/HAMUR_W1229) | Cloudflare bindings are not available in dev |  |
+| [HAMUR_W1230](/errors/HAMUR_W1230) | A binding of the wrangler config is not in event.runtime.env in dev |  |
+| [HAMUR_W1231](/errors/HAMUR_W1231) | The dev certificate leaves out a host that is not a valid host name |  |
+| [HAMUR_W1232](/errors/HAMUR_W1232) | A module's WebMCP tool is shadowed by another tool of the same name |  |
+| [HAMUR_W1233](/errors/HAMUR_W1233) | A routeRules entry overrides a page's meta.rules |  |
+| [HAMUR_W1234](/errors/HAMUR_W1234) | A module needs a version of another module that is not installed |  |
+| [HAMUR_W1235](/errors/HAMUR_W1235) | A module needs a version of hamur that is not installed |  |
+| [HAMUR_W1236](/errors/HAMUR_W1236) | A module's setup is slow |  |
+| [HAMUR_W1237](/errors/HAMUR_W1237) | The wrangler config binds a kind Hamur does not type |  |
+| [HAMUR_W1238](/errors/HAMUR_W1238) | A parent route renders no Outlet |  |
+| [HAMUR_W1239](/errors/HAMUR_W1239) | A loader, middleware, plugin or async data call is still running |  |
+| [HAMUR_W1240](/errors/HAMUR_W1240) | A navigation to an instant page blocks |  |
+| [HAMUR_W1241](/errors/HAMUR_W1241) | A page has a hydration mismatch |  |
+| [HAMUR_W1242](/errors/HAMUR_W1242) | A load file has an export Hamur does not read |  |
+| [HAMUR_W1243](/errors/HAMUR_W1243) | The mode makes every page noindex |  |
+| [HAMUR_E1244](/errors/HAMUR_E1244) | An env reference names an entry it may not read |  |
+| [HAMUR_E1245](/errors/HAMUR_E1245) | An app/app.config file is in the app |  |
+| [HAMUR_E1246](/errors/HAMUR_E1246) | A route middleware file name says global, a side or an order |  |
+| [HAMUR_E1247](/errors/HAMUR_E1247) | An app plugin file name starts with a number |  |
+| [HAMUR_E1248](/errors/HAMUR_E1248) | server/events.ts does not default-export defineAppEvents |  |
+| [HAMUR_E1249](/errors/HAMUR_E1249) | App event names are not written out |  |
+| [HAMUR_E1250](/errors/HAMUR_E1250) | An app event name is invalid |  |
+| [HAMUR_E1251](/errors/HAMUR_E1251) | A listener names an event that does not exist |  |
+| [HAMUR_E1252](/errors/HAMUR_E1252) | A listener's on or queue is not a literal |  |
+| [HAMUR_E1253](/errors/HAMUR_E1253) | A listener file does not default-export defineListener |  |
+| [HAMUR_E1254](/errors/HAMUR_E1254) | A task name starts with hamur: |  |
+| [HAMUR_E1255](/errors/HAMUR_E1255) | A Cedar policy or schema file does not parse |  |
+| [HAMUR_E1256](/errors/HAMUR_E1256) | The authorization schema is invalid |  |
+| [HAMUR_E1257](/errors/HAMUR_E1257) | A Cedar policy does not validate against the authorization schema |  |
+| [HAMUR_E1258](/errors/HAMUR_E1258) | Cedar policies without an authorization schema |  |
+| [HAMUR_E1259](/errors/HAMUR_E1259) | A Cedar policy id is used twice |  |
+| [HAMUR_E1260](/errors/HAMUR_E1260) | server/policies/entities.ts does not default-export defineEntities |  |
+| [HAMUR_E1261](/errors/HAMUR_E1261) | An entity source names an entity type that does not exist |  |
+| [HAMUR_E1262](/errors/HAMUR_E1262) | An entity type has no source |  |
+| [HAMUR_E1263](/errors/HAMUR_E1263) | Cedar policies without entities.ts |  |
+| [HAMUR_E1264](/errors/HAMUR_E1264) | A policy of an authorizedWhere call has no SQL form |  |
+
+## Server (2001 – 2999)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E2001](/errors/HAMUR_E2001) | A preset breaks the preset contract |  |
+| [HAMUR_E2002](/errors/HAMUR_E2002) | A preset module fails to load |  |
+| [HAMUR_E2003](/errors/HAMUR_E2003) | A custom preset has the name of a built-in preset |  |
+| [HAMUR_E2004](/errors/HAMUR_E2004) | Environment variables fail app/env.ts validation |  |
+| [HAMUR_W2005](/errors/HAMUR_W2005) | A CORS origin pattern with credentials also matches http origins |  |
+| [HAMUR_W2006](/errors/HAMUR_W2006) | A runtimeConfig value names an environment variable that is not set | retired |
+| [HAMUR_W2007](/errors/HAMUR_W2007) | HAMUR_LOG_LEVEL or HAMUR_LOG_FORMAT has an invalid value |  |
+| [HAMUR_W2008](/errors/HAMUR_W2008) | The server makes an app key for this process |  |
+| [HAMUR_W2009](/errors/HAMUR_W2009) | A set-cookie arrives after the response was sent |  |
+| [HAMUR_W2010](/errors/HAMUR_W2010) | Several loaders prime one key |  |
+| [HAMUR_W2011](/errors/HAMUR_W2011) | The payload holds a private runtime config value |  |
+| [HAMUR_W2012](/errors/HAMUR_W2012) | A signed cookie is read after the response started streaming |  |
+| [HAMUR_W2013](/errors/HAMUR_W2013) | A status or header is set after the response headers are final |  |
+| [HAMUR_W2014](/errors/HAMUR_W2014) | A parallel route slot has no page for the path and no default |  |
+| [HAMUR_W2015](/errors/HAMUR_W2015) | A page's meta.ssr is looser than a parent's |  |
+| [HAMUR_W2016](/errors/HAMUR_W2016) | A data-only page sits on a page without scripts |  |
+| [HAMUR_W2017](/errors/HAMUR_W2017) | A partial name is used twice on one page |  |
+| [HAMUR_W2018](/errors/HAMUR_W2018) | useAsyncData redirects after the response started streaming |  |
+| [HAMUR_W2019](/errors/HAMUR_W2019) | Island pages do not hydrate under hamur dev |  |
+| [HAMUR_W2020](/errors/HAMUR_W2020) | A load with blocking = false redirects or sets the status |  |
+| [HAMUR_W2021](/errors/HAMUR_W2021) | A static page reads the request |  |
+| [HAMUR_W2022](/errors/HAMUR_W2022) | A page has an inline script that the hash policy does not allow |  |
+| [HAMUR_W2023](/errors/HAMUR_W2023) | defineServer fetch never calls a stage the app configures |  |
+| [HAMUR_W2024](/errors/HAMUR_W2024) | Cache tags pass the platform's limit |  |
+| [HAMUR_W2025](/errors/HAMUR_W2025) | A route rule's cache-control is ignored on a page with a CSP nonce |  |
+| [HAMUR_W2026](/errors/HAMUR_W2026) | rateLimit sees a request without a client address |  |
+| [HAMUR_W2027](/errors/HAMUR_W2027) | ipRestriction cannot read a request's client address |  |
+| [HAMUR_W2028](/errors/HAMUR_W2028) | cacheTag() or cacheLife() runs outside a cached answer |  |
+| [HAMUR_W2029](/errors/HAMUR_W2029) | A schema gives the OpenAPI document no JSON Schema |  |
+| [HAMUR_W2030](/errors/HAMUR_W2030) | An operationId is used more than once |  |
+| [HAMUR_W2031](/errors/HAMUR_W2031) | A route documented in OpenAPI answers every method |  |
+| [HAMUR_W2032](/errors/HAMUR_W2032) | A storage driver's increment is not atomic across instances |  |
+| [HAMUR_W2033](/errors/HAMUR_W2033) | A storage mount is in memory on a preset that does not keep it |  |
+| [HAMUR_W2034](/errors/HAMUR_W2034) | event.context.nonce is not a valid nonce |  |
+| [HAMUR_W2035](/errors/HAMUR_W2035) | CSRF protection runs on plain http |  |
+| [HAMUR_W2036](/errors/HAMUR_W2036) | server.syncedState has no syncedState:access hook |  |
+| [HAMUR_W2037](/errors/HAMUR_W2037) | server.logOtlp has no endpoint |  |
+| [HAMUR_W2038](/errors/HAMUR_W2038) | An OTLP protocol other than http/json is set |  |
+| [HAMUR_W2039](/errors/HAMUR_W2039) | An OTLP header is not valid |  |
+| [HAMUR_W2040](/errors/HAMUR_W2040) | The Prometheus metrics endpoint has no token |  |
+| [HAMUR_W2041](/errors/HAMUR_W2041) | A WebSocket peer context is above Cloudflare's attachment size |  |
+| [HAMUR_W2042](/errors/HAMUR_W2042) | Vercel Deployment Protection blocks the ISR revalidation |  |
+| [HAMUR_W2043](/errors/HAMUR_W2043) | revalidatePath needs server.cdnPurge.vercel to reach Vercel's ISR cache |  |
+| [HAMUR_W2044](/errors/HAMUR_W2044) | A route rule's basicAuth password is a literal in the config |  |
+| [HAMUR_W2045](/errors/HAMUR_W2045) | A route rule does not protect files the platform serves itself |  |
+| [HAMUR_W2046](/errors/HAMUR_W2046) | A route rule's rateLimit is ignored on the static preset |  |
+| [HAMUR_W2047](/errors/HAMUR_W2047) | A route rule's function is ignored on the preset |  |
+| [HAMUR_W2048](/errors/HAMUR_W2048) | rateLimit counts in memory on a platform with many instances |  |
+| [HAMUR_W2049](/errors/HAMUR_W2049) | A route rule's bodyLimit is above Vercel's request body limit |  |
+| [HAMUR_W2050](/errors/HAMUR_W2050) | A route rule's timeout is at or above the platform's function duration |  |
+| [HAMUR_W2051](/errors/HAMUR_W2051) | A websocket option is not an object literal the build can read |  |
+| [HAMUR_W2052](/errors/HAMUR_W2052) | websocket options are ignored on the cloudflare preset |  |
+| [HAMUR_W2053](/errors/HAMUR_W2053) | HAMUR_ISR_BYPASS_TOKEN is not set |  |
+| [HAMUR_W2054](/errors/HAMUR_W2054) | The static preset drops ISR paths |  |
+| [HAMUR_W2055](/errors/HAMUR_W2055) | The static preset drops useDraftMode |  |
+| [HAMUR_W2056](/errors/HAMUR_W2056) | The static preset drops site.tenants |  |
+| [HAMUR_W2057](/errors/HAMUR_W2057) | The static preset drops what only a server answers |  |
+| [HAMUR_W2058](/errors/HAMUR_W2058) | compatibility_date is older than Hamur's minimum |  |
+| [HAMUR_W2059](/errors/HAMUR_W2059) | A storage mount's Cloudflare binding has no id |  |
+| [HAMUR_W2060](/errors/HAMUR_W2060) | The cloudflare preset replaces assets keys of the app's wrangler config |  |
+| [HAMUR_W2061](/errors/HAMUR_W2061) | run_worker_first cannot hold what the route rules need |  |
+| [HAMUR_W2062](/errors/HAMUR_W2062) | _routes.json cannot hold every rule |  |
+| [HAMUR_W2063](/errors/HAMUR_W2063) | A route rule's rewrite is not written on vercel-static |  |
+| [HAMUR_W2064](/errors/HAMUR_W2064) | A route rule's redirect cannot be written as a Vercel route |  |
+| [HAMUR_W2065](/errors/HAMUR_W2065) | The redirects file is not written on vercel-static |  |
+| [HAMUR_W2066](/errors/HAMUR_W2066) | Vercel Queues is a beta feature |  |
+| [HAMUR_W2067](/errors/HAMUR_W2067) | The platform's files cannot change a security header as a route rule says |  |
+| [HAMUR_W2068](/errors/HAMUR_W2068) | A route rule's headers are applied by the function alone |  |
+| [HAMUR_W2069](/errors/HAMUR_W2069) | _redirects leaves out redirects that access rules may cover |  |
+| [HAMUR_W2070](/errors/HAMUR_W2070) | _headers or _redirects passes Cloudflare's limits |  |
+| [HAMUR_W2071](/errors/HAMUR_W2071) | function.runtime "edge" is set on the netlify preset |  |
+| [HAMUR_W2072](/errors/HAMUR_W2072) | function.maxDuration is set on the netlify preset |  |
+| [HAMUR_W2073](/errors/HAMUR_W2073) | The Netlify Edge Function's excluded paths are collapsed |  |
+| [HAMUR_W2074](/errors/HAMUR_W2074) | The app's web.config keeps an entry Hamur would write |  |
+| [HAMUR_W2075](/errors/HAMUR_W2075) | Azure Static Web Apps runs the API on Node 22 |  |
+| [HAMUR_W2076](/errors/HAMUR_W2076) | tasks.queue is set on a preset that does not read it |  |
+| [HAMUR_W2077](/errors/HAMUR_W2077) | server.cdnPurge names a host other than the preset's |  |
+| [HAMUR_W2078](/errors/HAMUR_W2078) | A server.cdnPurge token is a literal string |  |
+| [HAMUR_W2079](/errors/HAMUR_W2079) | A feature the app uses is experimental or not supported on the preset |  |
+| [HAMUR_W2080](/errors/HAMUR_W2080) | A server or node option is set on a preset that does not read it |  |
+| [HAMUR_W2081](/errors/HAMUR_W2081) | A route rule cannot be written to staticwebapp.config.json |  |
+| [HAMUR_W2082](/errors/HAMUR_W2082) | A Trusted Types violation in dev |  |
+
+## Client and shared app code (3001 – 3999)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_W3001](/errors/HAMUR_W3001) | A page's transition meta is not a value Hamur reads |  |
+| [HAMUR_W3002](/errors/HAMUR_W3002) | A page or layout transition finds no element to animate |  |
+| [HAMUR_W3003](/errors/HAMUR_W3003) | A link target's scheme is not in app.linkProtocols |  |
+| [HAMUR_W3004](/errors/HAMUR_W3004) | RouteAnnouncer is rendered more than once |  |
+| [HAMUR_W3005](/errors/HAMUR_W3005) | A structured head entry lacks its root |  |
+| [HAMUR_W3006](/errors/HAMUR_W3006) | useHeadSafe drops part of an entry |  |
+| [HAMUR_W3007](/errors/HAMUR_W3007) | Async data is used inside and outside a never-hydrated component |  |
+| [HAMUR_W3008](/errors/HAMUR_W3008) | A payload type has no reviver |  |
+| [HAMUR_W3009](/errors/HAMUR_W3009) | A middleware name resolves through an alias | retired |
+| [HAMUR_W3010](/errors/HAMUR_W3010) | A Link receives a prop that was removed |  |
+| [HAMUR_W3011](/errors/HAMUR_W3011) | setPageLayout() runs during the server render |  |
+| [HAMUR_W3012](/errors/HAMUR_W3012) | disableScrollHandling() is called outside a navigation |  |
+| [HAMUR_W3013](/errors/HAMUR_W3013) | navigateTo() open is used on the server |  |
+| [HAMUR_W3014](/errors/HAMUR_W3014) | A link matches no page or server route |  |
+| [HAMUR_E3015](/errors/HAMUR_E3015) | A navigation target's scheme is not in app.linkProtocols |  |
+| [HAMUR_W3016](/errors/HAMUR_W3016) | setPageLayout() runs after its route middleware ended |  |
+| [HAMUR_W3017](/errors/HAMUR_W3017) | createError() receives an option that was removed |  |
+
+## @hamur/adapter-vue (4101 – 4200)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4101](/errors/HAMUR_E4101) | A Vue `<style>` block has a lang the adapter does not support |  |
+| [HAMUR_E4102](/errors/HAMUR_E4102) | A Vue `<style>` block needs the @hamur/css module |  |
+| [HAMUR_E4103](/errors/HAMUR_E4103) | A Vue `<style src>` file is not found |  |
+
+## @hamur/adapter-svelte (4201 – 4300)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4201](/errors/HAMUR_E4201) | A Svelte `<style>` block needs the @hamur/css module |  |
+
+## @hamur/alpine (5001 – 5100)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E5001](/errors/HAMUR_E5001) | alpine.entrypoint is not a string |  |
+| [HAMUR_E5002](/errors/HAMUR_E5002) | alpine.entrypoint names a file that does not exist |  |
+
+## @hamur/auth (5101 – 5200)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E5101](/errors/HAMUR_E5101) | An auth option has an invalid value |  |
+| [HAMUR_E5102](/errors/HAMUR_E5102) | auth.session.storage names a storage that is not mounted |  |
+| [HAMUR_E5103](/errors/HAMUR_E5103) | A single-use token store cannot run in this build |  |
+| [HAMUR_W5104](/errors/HAMUR_W5104) | auth.session.password is a literal in the config |  |
+| [HAMUR_W5105](/errors/HAMUR_W5105) | .env holds HAMUR_KEY and is not ignored by git |  |
+| [HAMUR_W5106](/errors/HAMUR_W5106) | The single-use token store keeps tokens in one process |  |
+| [HAMUR_E5107](/errors/HAMUR_E5107) | sendAuthLink is used without @hamur/mail |  |
+| [HAMUR_E5108](/errors/HAMUR_E5108) | auth.accessTokens is set without @hamur/db |  |
+| [HAMUR_E5109](/errors/HAMUR_E5109) | The access_tokens table is missing or lacks a column |  |
+
+## @hamur/blob (5201 – 5300)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E5201](/errors/HAMUR_E5201) | A blob option has an invalid value |  |
+| [HAMUR_E5202](/errors/HAMUR_E5202) | blob.binding is already a binding of the wrangler config |  |
+| [HAMUR_E5203](/errors/HAMUR_E5203) | The preset has a file system that does not keep files, and blob.driver is not set |  |
+| [HAMUR_E5204](/errors/HAMUR_E5204) | The cloudflare-r2 blob driver is used under hamur dev |  |
+| [HAMUR_E5205](/errors/HAMUR_E5205) | A blob driver cannot run on the preset |  |
+| [HAMUR_E5206](/errors/HAMUR_E5206) | The wrangler config does not declare the R2 binding of the blob driver |  |
+
+## @hamur/content (5301 – 5400)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E5301](/errors/HAMUR_E5301) | content.config.ts is missing |  |
+| [HAMUR_E5302](/errors/HAMUR_E5302) | content.config.ts has no default export of defineContentConfig |  |
+| [HAMUR_E5303](/errors/HAMUR_E5303) | A collection name is not a valid name |  |
+| [HAMUR_E5304](/errors/HAMUR_E5304) | A collection sets both source and loader |  |
+| [HAMUR_E5305](/errors/HAMUR_E5305) | A collection sets neither source nor loader |  |
+| [HAMUR_E5306](/errors/HAMUR_E5306) | A collection loader has the wrong shape |  |
+| [HAMUR_E5307](/errors/HAMUR_E5307) | A collection type is neither page nor data |  |
+| [HAMUR_E5308](/errors/HAMUR_E5308) | A live collection loader has the wrong shape |  |
+| [HAMUR_E5309](/errors/HAMUR_E5309) | A live collection uses fromComponent |  |
+| [HAMUR_E5310](/errors/HAMUR_E5310) | A live collection schema is not a Standard Schema |  |
+| [HAMUR_E5311](/errors/HAMUR_E5311) | content transformers is not an array |  |
+| [HAMUR_E5312](/errors/HAMUR_E5312) | A transformer name is not a non-empty string |  |
+| [HAMUR_E5313](/errors/HAMUR_E5313) | Two transformers have one name |  |
+| [HAMUR_E5314](/errors/HAMUR_E5314) | A transformer extensions is not an array of dotted extensions |  |
+| [HAMUR_E5315](/errors/HAMUR_E5315) | A transformer hook is not a function |  |
+| [HAMUR_E5316](/errors/HAMUR_E5316) | A transformer claims a built-in content format |  |
+| [HAMUR_E5317](/errors/HAMUR_E5317) | Two transformers parse one extension |  |
+| [HAMUR_E5318](/errors/HAMUR_E5318) | fromComponent gets an empty path |  |
+| [HAMUR_E5319](/errors/HAMUR_E5319) | fromComponent is read outside content.config.ts |  |
+| [HAMUR_E5320](/errors/HAMUR_E5320) | A fromComponent component cannot be imported at build |  |
+| [HAMUR_E5321](/errors/HAMUR_E5321) | A fromComponent component is not found |  |
+| [HAMUR_E5322](/errors/HAMUR_E5322) | A fromComponent component exports no propsSchema |  |
+| [HAMUR_E5323](/errors/HAMUR_E5323) | content.search is not false or { collections } |  |
+| [HAMUR_E5324](/errors/HAMUR_E5324) | content.search names a collection that does not exist |  |
+| [HAMUR_E5325](/errors/HAMUR_E5325) | content.search names a collection that is not exposed |  |
+| [HAMUR_E5326](/errors/HAMUR_E5326) | content.search names a data collection |  |
+| [HAMUR_E5327](/errors/HAMUR_E5327) | content.raw is not a boolean or "body" |  |
+| [HAMUR_E5328](/errors/HAMUR_E5328) | content.llms has the wrong shape |  |
+| [HAMUR_E5329](/errors/HAMUR_E5329) | content.llms is set without site.url |  |
+| [HAMUR_E5330](/errors/HAMUR_E5330) | A content.llms section names a collection that does not exist |  |
+| [HAMUR_E5331](/errors/HAMUR_E5331) | A content.llms section names a data collection |  |
+| [HAMUR_E5332](/errors/HAMUR_E5332) | content.clientQuery is neither api nor local |  |
+| [HAMUR_E5333](/errors/HAMUR_E5333) | content.clientQuery api is set with a static preset |  |
+| [HAMUR_E5334](/errors/HAMUR_E5334) | content.prerender is not a boolean |  |
+| [HAMUR_E5335](/errors/HAMUR_E5335) | A content.api option has an invalid value |  |
+| [HAMUR_E5336](/errors/HAMUR_E5336) | content.api.rest is on with a static preset |  |
+| [HAMUR_E5337](/errors/HAMUR_E5337) | content.api.graphql is on without server.graphql |  |
+| [HAMUR_E5338](/errors/HAMUR_E5338) | content.chunkSize is not a positive integer |  |
+| [HAMUR_E5339](/errors/HAMUR_E5339) | Two generated GraphQL types have one name |  |
+| [HAMUR_E5340](/errors/HAMUR_E5340) | Two collections have one GraphQL Query field |  |
+| [HAMUR_E5341](/errors/HAMUR_E5341) | A generated GraphQL type has the name of a collection's type |  |
+| [HAMUR_E5342](/errors/HAMUR_E5342) | A content.csv option has an invalid value |  |
+| [HAMUR_E5343](/errors/HAMUR_E5343) | A schema output is not JSON |  |
+| [HAMUR_E5344](/errors/HAMUR_E5344) | A content entry fails its collection schema |  |
+| [HAMUR_E5345](/errors/HAMUR_E5345) | A schema output is not an object |  |
+| [HAMUR_E5346](/errors/HAMUR_E5346) | A content field name is reserved |  |
+| [HAMUR_E5347](/errors/HAMUR_E5347) | A content transformer fails |  |
+| [HAMUR_E5348](/errors/HAMUR_E5348) | A content transformer returns no object |  |
+| [HAMUR_E5349](/errors/HAMUR_E5349) | A content:file:afterParse hook fails |  |
+| [HAMUR_E5350](/errors/HAMUR_E5350) | A data entry is not an object |  |
+| [HAMUR_E5351](/errors/HAMUR_E5351) | A content:file:beforeParse hook fails |  |
+| [HAMUR_E5352](/errors/HAMUR_E5352) | A content:file:beforeParse hook leaves a body that is not a string |  |
+| [HAMUR_E5353](/errors/HAMUR_E5353) | A content loader fails |  |
+| [HAMUR_E5354](/errors/HAMUR_E5354) | Two content files have one path |  |
+| [HAMUR_E5355](/errors/HAMUR_E5355) | A content file has a format that is not supported |  |
+| [HAMUR_E5356](/errors/HAMUR_E5356) | A page collection file holds several documents |  |
+| [HAMUR_E5357](/errors/HAMUR_E5357) | A content file holds the wrong kind of value |  |
+| [HAMUR_E5358](/errors/HAMUR_E5358) | A data file is not found |  |
+| [HAMUR_E5359](/errors/HAMUR_E5359) | A content data file has a syntax error |  |
+| [HAMUR_E5360](/errors/HAMUR_E5360) | A csv row has another field count than its header |  |
+| [HAMUR_E5361](/errors/HAMUR_E5361) | A content source repository is not a GitHub or GitLab URL |  |
+| [HAMUR_E5362](/errors/HAMUR_E5362) | A repository archive is larger than its limit |  |
+| [HAMUR_E5363](/errors/HAMUR_E5363) | A repository archive cannot be read |  |
+| [HAMUR_E5364](/errors/HAMUR_E5364) | A repository archive entry leaves the repository |  |
+| [HAMUR_E5365](/errors/HAMUR_E5365) | A git source sets both branch and tag |  |
+| [HAMUR_E5366](/errors/HAMUR_E5366) | A repository cannot be fetched and has no cached copy |  |
+| [HAMUR_E5367](/errors/HAMUR_E5367) | A repository archive cannot be fetched |  |
+| [HAMUR_E5368](/errors/HAMUR_E5368) | The cached copy of a repository is missing |  |
+| [HAMUR_W5369](/errors/HAMUR_W5369) | A collection schema has no JSON Schema for the editor |  |
+
+## @hamur/css (5401 – 5500)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E5401](/errors/HAMUR_E5401) | cssCompilers names a compiler Hamur does not know |  |
+| [HAMUR_E5402](/errors/HAMUR_E5402) | A cssCompilers language entry is not an object |  |
+| [HAMUR_E5403](/errors/HAMUR_E5403) | cssCompilers additionalData is not a string or a function |  |
+| [HAMUR_E5404](/errors/HAMUR_E5404) | cssCompilers loadPaths is not an array of strings |  |
+| [HAMUR_E5405](/errors/HAMUR_E5405) | cssCompilers.postcss is not a boolean or an object |  |
+| [HAMUR_E5406](/errors/HAMUR_E5406) | cssCompilers.postcss.config is not a string |  |
+| [HAMUR_E5407](/errors/HAMUR_E5407) | cssCompilers.postcss.plugins is not an array |  |
+| [HAMUR_E5408](/errors/HAMUR_E5408) | The PostCSS config file cannot be found |  |
+| [HAMUR_E5409](/errors/HAMUR_E5409) | A style compiler is not installed in the app |  |
+| [HAMUR_E5410](/errors/HAMUR_E5410) | A PostCSS config plugin is not installed in the app |  |
+| [HAMUR_W5411](/errors/HAMUR_W5411) | cssCompilers.postcss is on without plugins |  |
+| [HAMUR_W5412](/errors/HAMUR_W5412) | A PostCSS plugin does what Bun's CSS bundler already does |  |
+
+## @hamur/db (5501 – 5600)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E5501](/errors/HAMUR_E5501) | hamur db runs in an app without @hamur/db in modules |  |
+| [HAMUR_E5502](/errors/HAMUR_E5502) | hamur db names a connection the config does not set |  |
+| [HAMUR_E5503](/errors/HAMUR_E5503) | hamur db new has no migration name |  |
+| [HAMUR_E5504](/errors/HAMUR_E5504) | A migration name holds characters other than a-z, 0-9 and _ |  |
+| [HAMUR_E5505](/errors/HAMUR_E5505) | A db option has an invalid value |  |
+| [HAMUR_E5506](/errors/HAMUR_E5506) | A migration file is not named `<number>_<name>.sql` |  |
+| [HAMUR_E5507](/errors/HAMUR_E5507) | A migration is in two migration directories |  |
+| [HAMUR_E5508](/errors/HAMUR_E5508) | Two migrations share a number |  |
+| [HAMUR_E5509](/errors/HAMUR_E5509) | A db connection binding is already a binding of the wrangler config |  |
+| [HAMUR_E5510](/errors/HAMUR_E5510) | A d1 connection is set with db.migrate build or start |  |
+| [HAMUR_E5511](/errors/HAMUR_E5511) | db.migrate start is set on a preset without a server start |  |
+| [HAMUR_E5512](/errors/HAMUR_E5512) | The wrangler config cannot be parsed |  |
+| [HAMUR_E5513](/errors/HAMUR_E5513) | The wrangler config is not a JSON object |  |
+| [HAMUR_E5514](/errors/HAMUR_E5514) | cloudflare.env is not an environment of wrangler.json |  |
+| [HAMUR_E5515](/errors/HAMUR_E5515) | A db connection names a client file that cannot be found |  |
+| [HAMUR_E5516](/errors/HAMUR_E5516) | A db storage mount names a connection that db.connections does not have |  |
+| [HAMUR_E5517](/errors/HAMUR_E5517) | A db connection does not fit the preset |  |
+| [HAMUR_E5518](/errors/HAMUR_E5518) | A database client cannot be built |  |
+| [HAMUR_W5519](/errors/HAMUR_W5519) | A schema statement is not read for the Row types |  |
+| [HAMUR_W5520](/errors/HAMUR_W5520) | A db connection URL holds a password |  |
+| [HAMUR_E5521](/errors/HAMUR_E5521) | The db queue names a connection that db.connections does not have |  |
+| [HAMUR_E5522](/errors/HAMUR_E5522) | The db queue is set without @hamur/db |  |
+| [HAMUR_E5523](/errors/HAMUR_E5523) | hamur task retry names no failed run |  |
+| [HAMUR_E5524](/errors/HAMUR_E5524) | hamur task retry names a run that still holds its lock |  |
+| [HAMUR_E5525](/errors/HAMUR_E5525) | A db factory file does not fit the migrations |  |
+
+## @hamur/devtools (5601 – 5700)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E5601](/errors/HAMUR_E5601) | devtools.enabled is not a boolean |  |
+| [HAMUR_E5602](/errors/HAMUR_E5602) | devtools.shortcut is not a key combination |  |
+| [HAMUR_E5603](/errors/HAMUR_E5603) | devtools.placement is not a known placement |  |
+
+## @hamur/fonts (5701 – 5800)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E5701](/errors/HAMUR_E5701) | A fonts option has an invalid value |  |
+| [HAMUR_E5702](/errors/HAMUR_E5702) | A font provider cannot be reached and no cached copy exists |  |
+| [HAMUR_E5703](/errors/HAMUR_E5703) | A font problem is an error under fonts.throwOnError |  |
+| [HAMUR_W5704](/errors/HAMUR_W5704) | A font problem is a warning |  |
+
+## @hamur/i18n (5801 – 5900)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E5801](/errors/HAMUR_E5801) | hamur i18n runs in an app without @hamur/i18n |  |
+| [HAMUR_E5802](/errors/HAMUR_E5802) | A locale domain is set with a static preset |  |
+| [HAMUR_E5803](/errors/HAMUR_E5803) | A locale domain is set with app.origin |  |
+| [HAMUR_E5804](/errors/HAMUR_E5804) | A locale domain is set with an isr route rule |  |
+| [HAMUR_E5805](/errors/HAMUR_E5805) | i18n.catalog is set with a static preset |  |
+| [HAMUR_E5806](/errors/HAMUR_E5806) | An i18n option has an invalid value |  |
+| [HAMUR_E5807](/errors/HAMUR_E5807) | A locale message has a syntax error |  |
+| [HAMUR_E5808](/errors/HAMUR_E5808) | A message argument is used as two types |  |
+| [HAMUR_E5809](/errors/HAMUR_E5809) | A locale file key is empty or contains a dot |  |
+| [HAMUR_E5810](/errors/HAMUR_E5810) | A locale file value is neither a string nor an object |  |
+| [HAMUR_E5811](/errors/HAMUR_E5811) | A locale file is not a JSON object |  |
+| [HAMUR_E5812](/errors/HAMUR_E5812) | A locale file is not valid JSON |  |
+| [HAMUR_E5813](/errors/HAMUR_E5813) | A locale file defines a key twice |  |
+| [HAMUR_E5814](/errors/HAMUR_E5814) | The i18n.catalog file does not exist |  |
+| [HAMUR_E5815](/errors/HAMUR_E5815) | The i18n.catalog file does not export defineCatalog |  |
+| [HAMUR_E5816](/errors/HAMUR_E5816) | A route name contains the route-copy separator |  |
+| [HAMUR_E5817](/errors/HAMUR_E5817) | i18n.pages names a route that does not exist |  |
+| [HAMUR_E5818](/errors/HAMUR_E5818) | i18n.pages names a locale that is not in i18n.locales |  |
+| [HAMUR_E5819](/errors/HAMUR_E5819) | An i18n.pages path is not a route path |  |
+| [HAMUR_E5820](/errors/HAMUR_E5820) | An i18n.pages path does not keep the params of its route |  |
+| [HAMUR_E5821](/errors/HAMUR_E5821) | Two localized route copies have one path |  |
+| [HAMUR_E5822](/errors/HAMUR_E5822) | A message key has an empty segment |  |
+| [HAMUR_E5823](/errors/HAMUR_E5823) | A message key is added under a message |  |
+| [HAMUR_E5824](/errors/HAMUR_E5824) | A message key is added over a group of messages |  |
+| [HAMUR_E5825](/errors/HAMUR_E5825) | hamur i18n extract gets --check and --prune together |  |
+| [HAMUR_E5826](/errors/HAMUR_E5826) | hamur i18n extract --prune finds dynamic keys |  |
+| [HAMUR_E5827](/errors/HAMUR_E5827) | A locale message has a tag the default locale's message lacks |  |
+| [HAMUR_E5828](/errors/HAMUR_E5828) | A locale message has an argument the default locale's message lacks |  |
+| [HAMUR_E5829](/errors/HAMUR_E5829) | A locale message argument has another type than the default locale's |  |
+| [HAMUR_W5830](/errors/HAMUR_W5830) | A locale file's keys differ from the default locale's |  |
+| [HAMUR_W5831](/errors/HAMUR_W5831) | The i18n build finds a locale file or message key it cannot use fully |  |
+| [HAMUR_W5832](/errors/HAMUR_W5832) | The root path is prerendered, so detect.redirect "root" never runs |  |
+| [HAMUR_W5833](/errors/HAMUR_W5833) | site.url is not set, so i18n writes no hreflang or canonical links |  |
+| [HAMUR_W5834](/errors/HAMUR_W5834) | no_prefix prerenders only the default locale |  |
+
+## @hamur/icon (5901 – 6000)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E5901](/errors/HAMUR_E5901) | An icon option has an invalid value |  |
+| [HAMUR_E5902](/errors/HAMUR_E5902) | An icon:collections entry is not Iconify JSON |  |
+| [HAMUR_E5903](/errors/HAMUR_E5903) | appConfig.icon.customize is a function | retired |
+| [HAMUR_E5904](/errors/HAMUR_E5904) | The client icon bundle is over its size limit |  |
+| [HAMUR_E5905](/errors/HAMUR_E5905) | A custom icon file is not an SVG |  |
+| [HAMUR_E5906](/errors/HAMUR_E5906) | A custom icon name is not a valid name |  |
+| [HAMUR_E5907](/errors/HAMUR_E5907) | Two custom icons have one name |  |
+
+## @hamur/image (6001 – 6100)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E6001](/errors/HAMUR_E6001) | An image option has an invalid value |  |
+| [HAMUR_E6002](/errors/HAMUR_E6002) | image.sources.blob is set without @hamur/blob |  |
+| [HAMUR_E6003](/errors/HAMUR_E6003) | An image.prerender source is not found |  |
+| [HAMUR_E6004](/errors/HAMUR_E6004) | A prerendered image variant fails to build |  |
+| [HAMUR_W6005](/errors/HAMUR_W6005) | image.sources.blob is set on a preset that transforms at build |  |
+| [HAMUR_W6006](/errors/HAMUR_W6006) | image.format "avif" is set with the hamur provider |  |
+| [HAMUR_W6007](/errors/HAMUR_W6007) | A file in an image source directory is not an image source |  |
+
+## @hamur/og-image (6101 – 6200)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E6101](/errors/HAMUR_E6101) | An og-image option has an invalid value |  |
+| [HAMUR_E6102](/errors/HAMUR_E6102) | An og-image template file name does not start with an upper-case letter |  |
+| [HAMUR_E6103](/errors/HAMUR_E6103) | Two og-image templates have one name |  |
+| [HAMUR_E6104](/errors/HAMUR_E6104) | An og-image template file exports no template |  |
+| [HAMUR_E6105](/errors/HAMUR_E6105) | ogImage.template is not a template in app/og/ |  |
+| [HAMUR_E6106](/errors/HAMUR_E6106) | A runtimeConfig key reads the og-image signing secret | retired |
+| [HAMUR_E6107](/errors/HAMUR_E6107) | The built wrangler.json lacks the Browser Rendering binding of og-image |  |
+| [HAMUR_E6108](/errors/HAMUR_E6108) | An og-image font cannot be downloaded |  |
+| [HAMUR_E6109](/errors/HAMUR_E6109) | An og-image font is found in no provider |  |
+| [HAMUR_W6110](/errors/HAMUR_W6110) | ogImage.runtime has no effect on the preset |  |
+
+## @hamur/pwa (6201 – 6300)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E6201](/errors/HAMUR_E6201) | A pwa option has an invalid value |  |
+| [HAMUR_E6202](/errors/HAMUR_E6202) | A pwa icon source file does not exist |  |
+| [HAMUR_E6203](/errors/HAMUR_E6203) | A pwa icon source is not a PNG, JPEG or WebP file |  |
+| [HAMUR_E6204](/errors/HAMUR_E6204) | A pwa icon source is not square |  |
+| [HAMUR_E6205](/errors/HAMUR_E6205) | A pwa icon source is smaller than its largest size |  |
+
+## @hamur/scripts (6301 – 6400)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E6301](/errors/HAMUR_E6301) | A scripts option has an invalid value |  |
+| [HAMUR_E6302](/errors/HAMUR_E6302) | Two scripts entries load one script |  |
+| [HAMUR_E6303](/errors/HAMUR_E6303) | A scripts.globals name is also a scripts.registry name |  |
+| [HAMUR_E6304](/errors/HAMUR_E6304) | Two scripts.globals names are overridden by one environment variable | retired |
+| [HAMUR_E6305](/errors/HAMUR_E6305) | A scripts.bundle URL cannot be downloaded |  |
+| [HAMUR_E6306](/errors/HAMUR_E6306) | A bundled script does not match its integrity pin |  |
+| [HAMUR_E6307](/errors/HAMUR_E6307) | A script proxy entry has an invalid vendor or upstream |  |
+| [HAMUR_E6308](/errors/HAMUR_E6308) | Two script entries proxy one vendor |  |
+| [HAMUR_E6309](/errors/HAMUR_E6309) | A scripts:registry entry has the wrong shape |  |
+| [HAMUR_E6310](/errors/HAMUR_E6310) | A scripts:registry entry has no from |  |
+| [HAMUR_E6311](/errors/HAMUR_E6311) | A scripts:registry entry has a relative from |  |
+| [HAMUR_W6312](/errors/HAMUR_W6312) | The scripts collection proxy needs a server preset |  |
+
+## @hamur/seo (6401 – 6500)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E6401](/errors/HAMUR_E6401) | A seo.linkChecker option has an invalid value |  |
+| [HAMUR_E6402](/errors/HAMUR_E6402) | A seo.sitemap option has an invalid value |  |
+| [HAMUR_E6403](/errors/HAMUR_E6403) | A seo.robots option has an invalid value |  |
+| [HAMUR_E6404](/errors/HAMUR_E6404) | A seo.llms option has an invalid value |  |
+| [HAMUR_E6405](/errors/HAMUR_E6405) | A seo.schemaOrg option has an invalid value |  |
+| [HAMUR_E6406](/errors/HAMUR_E6406) | seo.schemaOrg.identity sets @id |  |
+| [HAMUR_E6407](/errors/HAMUR_E6407) | The link checker found errors under failOnError |  |
+| [HAMUR_E6408](/errors/HAMUR_E6408) | A seo.sitemap source is not the route of a GET handler |  |
+| [HAMUR_W6409](/errors/HAMUR_W6409) | robots.txt is not at the origin's root |  |
+| [HAMUR_W6410](/errors/HAMUR_W6410) | The SEO link checker finds problems |  |
+| [HAMUR_W6411](/errors/HAMUR_W6411) | site.url is not set for the sitemap |  |
+| [HAMUR_W6412](/errors/HAMUR_W6412) | /llms.txt renders many pages per refresh |  |
+
+## @hamur/vite-compat (6601 – 6700)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E6601](/errors/HAMUR_E6601) | A Vite plugin uses an API that @hamur/vite-compat does not provide |  |
+| [HAMUR_E6602](/errors/HAMUR_E6602) | A Vite plugin emits an asset with no file extension |  |
+| [HAMUR_E6603](/errors/HAMUR_E6603) | A Vite plugin asks for the file name of an asset that was not emitted |  |
+| [HAMUR_W6604](/errors/HAMUR_W6604) | A Vite plugin's config() returns a key Hamur does not read |  |
+| [HAMUR_W6605](/errors/HAMUR_W6605) | A Vite plugin has a hook that @hamur/vite-compat does not run |  |
+| [HAMUR_W6606](/errors/HAMUR_W6606) | A Vite plugin resolves every import |  |
+
+## @hamur/mail (6701 – 6800)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E6701](/errors/HAMUR_E6701) | A mail option has an invalid value |  |
+| [HAMUR_E6702](/errors/HAMUR_E6702) | A build has no mail transport |  |
+| [HAMUR_E6703](/errors/HAMUR_E6703) | @hamur/mail is used without site.url |  |
+| [HAMUR_W6704](/errors/HAMUR_W6704) | A build writes mail to the outbox |  |
+| [HAMUR_E6705](/errors/HAMUR_E6705) | An SMTP port Workers do not use |  |
+| [HAMUR_E6706](/errors/HAMUR_E6706) | The mail outbox on a preset without files |  |
+| [HAMUR_W6707](/errors/HAMUR_W6707) | A mail template has a style block |  |
+| [HAMUR_E6708](/errors/HAMUR_E6708) | The Cloudflare mail transport on another preset |  |
+| [HAMUR_E6709](/errors/HAMUR_E6709) | A mail binding the wrangler config does not declare |  |
+| [HAMUR_W6710](/errors/HAMUR_W6710) | DKIM keys on a mail transport that does not read them |  |
+
+## @hamur/notifications (6801 – 6900)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E6801](/errors/HAMUR_E6801) | A notifications option has an invalid value |  |
+| [HAMUR_E6802](/errors/HAMUR_E6802) | A notification file without defineNotification |  |
+| [HAMUR_E6803](/errors/HAMUR_E6803) | A notification without a channel |  |
+| [HAMUR_E6804](/errors/HAMUR_E6804) | A mail channel without @hamur/mail |  |
+| [HAMUR_E6805](/errors/HAMUR_E6805) | A database channel without its table |  |
+| [HAMUR_E6806](/errors/HAMUR_E6806) | A broadcast channel on a preset that does not publish |  |
+| [HAMUR_E6807](/errors/HAMUR_E6807) | A notification name with other characters |  |
+| [HAMUR_E6808](/errors/HAMUR_E6808) | Notification options the build cannot read |  |
+| [HAMUR_E6809](/errors/HAMUR_E6809) | The notifications table lacks a column |  |

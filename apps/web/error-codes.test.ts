@@ -5,26 +5,23 @@ import { DIAGNOSTICS, type DiagnosticCode } from "../../packages/hamur/src/share
 import { diagnosticURL } from "../../packages/hamur/src/shared/diagnostic-link.ts"
 import { errorPage, markdownTitle } from "./build/error-pages.ts"
 import { docsEntries, siteEntries } from "./build/docs-loader.ts"
-import { withErrorCodes } from "./scripts/error-codes.ts"
+import { ERROR_CODES_PAGE, errorCodesPage } from "./scripts/error-codes.ts"
 
 const docsSite = import.meta.dir
 
-test("the Error codes section of the errors guide is the one the script writes from the table; run `bun run error-codes` in apps/web when it is stale", async () => {
-  const guide = await Bun.file(join(docsSite, "content/07-errors.md")).text()
-  expect(guide.endsWith("\n")).toBe(true)
-  expect(withErrorCodes(guide) === guide).toBe(true)
-  expect(guide.lastIndexOf("\n## ")).toBe(guide.indexOf("\n## Error codes\n"))
+test("the Error codes page is the one the script writes from the table; run `bun run error-codes` in apps/web when it is stale", async () => {
+  expect((await Bun.file(ERROR_CODES_PAGE).text()) === errorCodesPage()).toBe(true)
 })
 
-test("every code has a page at the path of its link, with its code and title as the heading, and the guide links each page", async () => {
+test("every code has a page at the path of its link, with its code and title as the heading, and the Error codes page links each one", async () => {
   const entries = new Map((await siteEntries(docsSite)).map((entry) => [entry.path, entry]))
-  const guide = entries.get("/errors")!.body
+  const list = entries.get("/api-reference/error-codes")!.body
   for (const [code, row] of Object.entries(DIAGNOSTICS)) {
     const path = new URL(diagnosticURL(code as DiagnosticCode)).pathname
     const page = entries.get(path)
     expect(page === undefined ? `${code}: no page` : `${code}: page`).toBe(`${code}: page`)
     expect(page!.body.startsWith(`# ${code}: ${markdownTitle(row.title)}\n`)).toBe(true)
-    expect(guide).toContain(`[${code}](${path})`)
+    expect(list).toContain(`[${code}](${path})`)
   }
 })
 

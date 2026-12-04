@@ -3,16 +3,15 @@ import { DIAGNOSTICS } from "../../../packages/hamur/src/shared/diagnostics.ts"
 import { BLOCKS } from "../../../scripts/check-diagnostics.ts"
 import { CORE_AREAS, digits, markdownTitle } from "../build/error-pages.ts"
 
-const GUIDE = join(import.meta.dir, "../content/07-errors.md")
-const HEADING = "## Error codes"
+export const ERROR_CODES_PAGE = join(import.meta.dir, "../content/14-api-reference/error-codes.md")
 
 const cell = (title: string): string => markdownTitle(title).replaceAll("|", "\\|")
 
-/** The last section of the errors guide: every row of the table of diagnostic codes, by block, each linked to its page. */
-export function errorCodesSection(): string {
+/** The page that lists every row of the table of diagnostic codes, by block, each linked to its page. */
+export function errorCodesPage(): string {
   const rows = Object.entries(DIAGNOSTICS).map(([code, row]) => ({ code, title: row.title, retired: "retired" in row }))
   const parts = [
-    HEADING,
+    "# Error codes",
     "Every error and warning that Hamur writes for the app's config, files or command line has a code. The code starts the message and ends in a link to its page, `/errors/<code>`. A page gives the message, the cause and the fix. `HAMUR_E` is an error and `HAMUR_W` a warning. A code is never reused: one that nothing writes any more stays here, marked retired.",
   ]
   for (const block of BLOCKS) {
@@ -23,7 +22,7 @@ export function errorCodesSection(): string {
     if (inBlock.length === 0) continue
     const name = block.package === "hamur" ? CORE_AREAS[block.from]! : `@hamur/${block.package}`
     parts.push(
-      `### ${name} (${digits(block.from)} – ${digits(block.to)})`,
+      `## ${name} (${digits(block.from)} – ${digits(block.to)})`,
       [
         "| Code | Title | Retired |",
         "| --- | --- | --- |",
@@ -36,15 +35,7 @@ export function errorCodesSection(): string {
   return `${parts.join("\n\n")}\n`
 }
 
-/** The guide with its `## Error codes` section, the last one, replaced by the generated one. */
-export function withErrorCodes(guide: string): string {
-  const at = guide.indexOf(`\n${HEADING}\n`)
-  const head = `${(at < 0 ? guide : guide.slice(0, at)).trimEnd()}\n`
-  return `${head}\n${errorCodesSection()}`
-}
-
 if (import.meta.main) {
-  const guide = await Bun.file(GUIDE).text()
-  await Bun.write(GUIDE, withErrorCodes(guide))
-  console.log(`${Object.keys(DIAGNOSTICS).length} codes -> ${GUIDE}`)
+  await Bun.write(ERROR_CODES_PAGE, errorCodesPage())
+  console.log(`${Object.keys(DIAGNOSTICS).length} codes -> ${ERROR_CODES_PAGE}`)
 }
