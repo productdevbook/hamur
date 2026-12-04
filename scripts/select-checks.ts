@@ -34,6 +34,7 @@ const RULES: Rule[] = [
     // Read by a job that the rules below leave out.
     paths: [
       "scripts/select-checks.ts",
+      "scripts/shard-tests.ts",
       "scripts/install-arial.sh",
       "scripts/typegen-all.ts",
       "scripts/lib/roots.ts",

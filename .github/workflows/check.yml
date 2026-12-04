@@ -167,7 +167,9 @@ jobs:
         env:
           TESTS: ${{ needs.gate.outputs.tests }}
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: bun run test --shard="$SHARD" --update-timings $TESTS
+        run: |
+          files=$(bun scripts/shard-tests.ts "$SHARD" tests/timings/check.json $TESTS)
+          bun run test --update-timings $files
       - name: Upload how long each file took, for scripts/refresh-timings.ts
         if: needs.gate.outputs.tests == ''
         continue-on-error: true
@@ -400,7 +402,8 @@ jobs:
           BUN_CHROME_PATH: /usr/bin/google-chrome
         run: |
           "$CHROME_PATH" --version
-          bun test --preload ./tests/browser/setup.ts --shard="$SHARD" --timings=tests/timings/browser.json --update-timings tests/browser
+          files=$(bun scripts/shard-tests.ts "$SHARD" tests/timings/browser.json tests/browser/)
+          bun test --preload ./tests/browser/setup.ts --timings=tests/timings/browser.json --update-timings $files
       - name: Upload how long each file took, for scripts/refresh-timings.ts
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
