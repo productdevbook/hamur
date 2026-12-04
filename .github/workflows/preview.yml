@@ -13,8 +13,37 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  preview:
+  select:
     if: github.repository == 'productdevbook/hamur'
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-2x4
+    timeout-minutes: 3
+    outputs:
+      skip: ${{ steps.select.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+          no-cache: true
+      - id: select
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          base=HEAD^1
+          if [ "$EVENT" = push ]; then
+            base=$BEFORE
+            git fetch --quiet --depth=1 origin "$base" || base=""
+          fi
+          bun scripts/select-checks.ts "$base" | tee -a "$GITHUB_OUTPUT"
+
+  preview:
+    needs: select
+    if: ${{ !contains(fromJSON(needs.select.outputs.skip || '[]'), 'preview') }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-4x8
     timeout-minutes: 20

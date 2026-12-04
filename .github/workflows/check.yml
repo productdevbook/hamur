@@ -17,7 +17,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # A squash merge onto the main a PR's run merged with gives main the tree that run already tested.
+  # Decides what the change can affect (scripts/select-checks.ts). A squash merge onto the main a PR's run merged with gives main
+  # the tree that run already tested.
   gate:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on:
@@ -27,29 +28,16 @@ jobs:
       contents: read
       actions: read
     outputs:
-      changed: ${{ steps.diff.outputs.changed }}
-      tested: ${{ steps.diff.outputs.changed == 'false' || steps.find.outputs.tested == 'true' }}
+      skip: ${{ steps.select.outputs.skip }}
+      tests: ${{ steps.select.outputs.tests }}
     steps:
-      # UNCHECKED_PATHS holds git pathspecs no check reads (":!notes :!TODO.md"); without it every change is checked.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: vars.UNCHECKED_PATHS != ''
         with:
           persist-credentials: false
           fetch-depth: 2
-      - id: diff
-        if: vars.UNCHECKED_PATHS != ''
-        env:
-          UNCHECKED_PATHS: ${{ vars.UNCHECKED_PATHS }}
-          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
-        run: |
-          set -f
-          changed=true
-          parent=$(git rev-parse HEAD^1)
-          if [ "${BEFORE:-$parent}" = "$parent" ] && git diff --quiet HEAD^1 HEAD -- . $UNCHECKED_PATHS; then
-            echo "only paths of UNCHECKED_PATHS changed"
-            changed=false
-          fi
-          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
       # A pull request from a fork can upload an artifact of any name, so only this repository's own runs count.
       - id: find
         if: github.event_name == 'push'
@@ -66,10 +54,26 @@ jobs:
             tested=true
           fi
           echo "tested=$tested" >> "$GITHUB_OUTPUT"
+      # The last green commit and not the previous one, so that a small change after a red commit still runs what is red.
+      - id: green
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          base=$(gh api "repos/$REPO/actions/workflows/check.yml/runs?branch=main&event=push&status=success&per_page=1" -q '.workflow_runs[0].head_sha // empty') || base=""
+          if [ -n "$base" ]; then git fetch --quiet --depth=1 origin "$base" || base=""; fi
+          echo "last green commit of main: ${base:-none}"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+      - id: select
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || steps.green.outputs.base }}
+          TESTED: ${{ steps.find.outputs.tested == 'true' && 'tested' || '' }}
+        run: bun scripts/select-checks.ts "$BASE" "$TESTED" | tee -a "$GITHUB_OUTPUT"
 
   static:
     needs: gate
-    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'static') }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-8x16-with-cache
       - nscloud-cache-tag-hamur-public
@@ -100,10 +104,13 @@ jobs:
       - run: bun run check:links
       - run: bun run check:paths
       - run: bun run check:names
+      - run: bun run check:modules
+      - run: bun run check:module-types
+      - run: bun run check:migration-names
 
   check:
     needs: gate
-    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'check') }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-8x16-with-cache
       - nscloud-cache-tag-hamur-public
@@ -151,11 +158,14 @@ jobs:
       - run: node --version
       - run: bun install --frozen-lockfile
       - run: bun run typegen
-      - run: bun run test
+      - name: Run the selected tests, or all
+        env:
+          TESTS: ${{ needs.gate.outputs.tests }}
+        run: bun run test $TESTS
 
   check-macos:
     needs: gate
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.gate.outputs.changed != 'false' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'check-macos') }}
     runs-on:
       - nscloud-macos-tahoe-arm64-6x14
     timeout-minutes: 30
@@ -221,7 +231,7 @@ jobs:
 
   workerd:
     needs: gate
-    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'workerd') }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-2x4-with-cache
       - nscloud-cache-tag-hamur-public
@@ -256,7 +266,7 @@ jobs:
 
   wrangler-dev:
     needs: gate
-    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'wrangler-dev') }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-2x4-with-cache
       - nscloud-cache-tag-hamur-public
@@ -292,7 +302,7 @@ jobs:
 
   conformance:
     needs: gate
-    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'conformance') }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-4x8-with-cache
       - nscloud-cache-tag-hamur-public
@@ -342,7 +352,7 @@ jobs:
 
   browser:
     needs: gate
-    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'browser') }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-4x8-with-cache
       - nscloud-cache-tag-hamur-public
@@ -387,7 +397,7 @@ jobs:
 
   webkit:
     needs: gate
-    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'webkit') }}
     runs-on:
       - nscloud-macos-tahoe-arm64-6x14
     timeout-minutes: 15
@@ -417,14 +427,15 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           echo "$NEEDS"
-          if [ "$(jq -r '.gate | .result + " " + (.outputs.changed // "")' <<< "$NEEDS")" = "success false" ]; then
-            echo "this pull request changes nothing that a check reads"
-            exit 0
-          fi
-          failed=$(jq -r 'to_entries | map(select(.value.result != "success") | "\(.key) (\(.value.result))") | join(", ")' <<< "$NEEDS")
+          skip=$(jq -c '.gate.outputs.skip // "" | if . == "" then [] else fromjson end' <<< "$NEEDS")
+          failed=$(jq -r --argjson skip "$skip" 'to_entries | map(select(.value.result != "success" and (.value.result != "skipped" or (.key | IN($skip[]) | not))) | "\(.key) (\(.value.result))") | join(", ")' <<< "$NEEDS")
           if [ -n "$failed" ]; then
             echo "::error::not successful: $failed"
             exit 1
+          fi
+          if jq -e '(.gate.outputs.tests // "") != "" or any(.[]; .result == "skipped")' <<< "$NEEDS" > /dev/null; then
+            echo "the selected checks passed; main's tree is not marked as tested"
+            exit 0
           fi
           tree=$(gh api "repos/$REPO/git/commits/$SHA" -q .tree.sha)
           echo "$tree" > tested-tree
@@ -438,7 +449,7 @@ jobs:
 
   metrics:
     needs: gate
-    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.changed != 'false' }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'metrics') }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-4x8-with-cache
       - nscloud-cache-tag-hamur-public
