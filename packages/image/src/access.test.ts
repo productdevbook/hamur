@@ -122,22 +122,32 @@ test("a build that writes variants fails for an image under an access rule", asy
     )
 }, 120_000)
 
-test("a rule that covers the variants too keeps them behind it", async () => {
-  const app = await open("node", {
-    image: { widths: [320], prerender: ["/office/a.png"] },
-    routeRules: { "/**": { basicAuth } },
-  })
-  try {
-    const files = [...new Bun.Glob("_hamur/image/*/office/a.png.webp").scanSync(join(app.root, ".output/public"))]
-    expect(files.length).toBeGreaterThan(0)
-    for (const file of files) {
-      expect((await app.fetch(`/${file}`)).status).toBe(401)
-      expect((await app.fetch(`/${file}`, { headers: { authorization } })).status).toBe(200)
+test.each([
+  ["one rule", { "/**": { basicAuth } }],
+  [
+    "two rules with one password",
+    { "/office/**": { basicAuth }, "/_hamur/image/**": { basicAuth: { ...basicAuth, realm: "Images" } } },
+  ],
+])(
+  "%s over the image and its variants keeps them behind it",
+  async (_, routeRules) => {
+    const app = await open("node", {
+      image: { widths: [320], prerender: ["/office/a.png"] },
+      routeRules,
+    })
+    try {
+      const files = [...new Bun.Glob("_hamur/image/*/office/a.png.webp").scanSync(join(app.root, ".output/public"))]
+      expect(files.length).toBeGreaterThan(0)
+      for (const file of files) {
+        expect((await app.fetch(`/${file}`)).status).toBe(401)
+        expect((await app.fetch(`/${file}`, { headers: { authorization } })).status).toBe(200)
+      }
+    } finally {
+      await app.close()
     }
-  } finally {
-    await app.close()
-  }
-}, 60_000)
+  },
+  60_000,
+)
 
 test("a build for a platform's image service fails for an image under an access rule", async () => {
   for (const preset of ["vercel", "netlify"]) {

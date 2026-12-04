@@ -924,33 +924,52 @@ export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
   }
 }
 
+/** What a request must show to pass the rule, whatever its realm and the order of its lists. */
+function accessId(rule: RouteRule["basicAuth"] | RouteRule["ipRestriction"]): string | undefined {
+  if (!rule) return undefined
+  return "username" in rule
+    ? JSON.stringify([rule.username, rule.password])
+    : JSON.stringify([rule.allow?.toSorted(), rule.deny?.toSorted()])
+}
+
 /**
- * At build: the pattern whose `basicAuth` or `ipRestriction` a GET of `path` can meet, whatever its conditions say, and which of the two;
- * `undefined` when a file at `path` is public. `beside` names a copy of the file, and a rule that covers both counts as none.
+ * The pattern whose `basicAuth` or `ipRestriction` a GET of `path` meets, and which of the two; `undefined` when `path` is public.
+ * `beside` names a file made of it: where the file has the same rule, from the same pattern or another, it needs no more.
  */
-export function accessRuleOf(
-  rules: RouteRuleTable,
-): (path: string, beside?: string) => { pattern: string; key: "basicAuth" | "ipRestriction" } | undefined {
-  const keys = (["basicAuth", "ipRestriction"] as const).map((key) => {
+export function accessRuleOf(rules: RouteRuleTable): ((
+  path: string,
+  beside?: string,
+) => { pattern: string; key: "basicAuth" | "ipRestriction" } | undefined) & {
+  /** The table has no access rule. */
+  empty: boolean
+} {
+  const keys = (["basicAuth", "ipRestriction"] as const).flatMap((key) => {
     const table: RouteRuleTable = {}
     for (const [pattern, value] of Object.entries(rules)) {
       const found = Array.isArray(value) ? value.find((entry) => entry[key])?.[key] : value[key]
       if (found !== undefined) table[pattern] = { [key]: found }
     }
-    const compiled = createRouteRules(table)
-    const owner = (path: string): string | undefined => {
-      const last = compiled.match(path).matches.at(-1)
-      return last?.rule[key] ? last.pattern : undefined
-    }
-    return { key, owner }
+    const guards = createRouteRules(table)
+    const patterns = Object.entries(table).flatMap(([pattern, rule]) => ((rule as RouteRule)[key] ? [pattern] : []))
+    if (!patterns.length) return []
+    const access = createAccessRules(table, key)
+    const patternOf = (path: string, id: string): string =>
+      guards.match(path).matches.findLast(({ rule }) => rule[key])?.pattern ??
+      patterns.find((one) => accessId((table[one] as RouteRule)[key]) === id) ??
+      patterns[0]!
+    return [{ key, access, patternOf }]
   })
-  return (path, beside) => {
-    for (const { key, owner } of keys) {
-      const pattern = owner(path)
-      if (pattern !== undefined && (beside === undefined || owner(beside) !== pattern)) return { pattern, key }
+  const ruleOf = (path: string, beside?: string) => {
+    for (const { key, access, patternOf } of keys) {
+      const { file, route } = access.match(path)
+      const met = [accessId(file), accessId(route)].filter((id) => id !== undefined)
+      if (!met.length) continue
+      const copy = beside === undefined ? undefined : accessId(access.match(beside).file)
+      if (copy === undefined || met.some((id) => id !== copy)) return { pattern: patternOf(path, met[0]!), key }
     }
     return undefined
   }
+  return Object.assign(ruleOf, { empty: !keys.length })
 }
 
 /** The `appLayout` and `scripts` of each pattern without a method that sets one, in the table's order; the server and the client path list both read this. */
