@@ -1389,8 +1389,8 @@ export async function planFixes(
   return plan
 }
 
-/** Inside a git work tree, `--write` needs the tree under `dir` clean; with no git, or outside a work tree, there is no check. */
-export function uncommitted(dir: string): boolean {
+/** Inside a git work tree, `--write` needs the tree under `dir` clean, except the file named by `except`; with no git, or outside a work tree, there is no check. */
+export function uncommitted(dir: string, except?: string): boolean {
   const git = Bun.which("git")
   if (!git) return false
   const inside = Bun.spawnSync([git, "-C", dir, "rev-parse", "--is-inside-work-tree"], {
@@ -1398,10 +1398,23 @@ export function uncommitted(dir: string): boolean {
     stderr: "ignore",
   })
   if (inside.exitCode !== 0 || inside.stdout.toString().trim() !== "true") return false
-  const status = Bun.spawnSync([git, "--no-optional-locks", "-C", dir, "status", "--porcelain", "--", "."], {
-    stdout: "pipe",
-    stderr: "ignore",
-  })
+  const status = Bun.spawnSync(
+    [
+      git,
+      "--no-optional-locks",
+      "-C",
+      dir,
+      "status",
+      "--porcelain",
+      "--",
+      ".",
+      ...(except ? [`:(exclude)${except}`] : []),
+    ],
+    {
+      stdout: "pipe",
+      stderr: "ignore",
+    },
+  )
   return status.exitCode !== 0 || status.stdout.toString().trim() !== ""
 }
 

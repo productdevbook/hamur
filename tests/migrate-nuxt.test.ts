@@ -145,6 +145,25 @@ test("--write in a git work tree with uncommitted changes is refused, and --forc
   )
 })
 
+test("--write accepts the report a first run wrote, and another changed file still stops it", async () => {
+  const dir = await copy()
+  expect(Bun.spawnSync(["git", "init", "-q", dir]).exitCode).toBe(0)
+  const git = (...args: string[]) =>
+    Bun.spawnSync(["git", "-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args]).exitCode
+  expect(git("add", "-A")).toBe(0)
+  expect(git("commit", "-q", "-m", "app")).toBe(0)
+  expect((await hamur("migrate", "nuxt", dir)).code).toBe(0)
+  expect(await Bun.file(join(dir, "hamur-migration.md")).exists()).toBe(true)
+  await writeFile(join(dir, "stray.txt"), "x\n")
+  const refused = await hamur("migrate", "nuxt", dir, "--write")
+  expect(refused.code).toBe(1)
+  expect(refused.err[0]).toStartWith(
+    `error: HAMUR_E0205 ${dir} has uncommitted changes; commit them first, or pass --force;`,
+  )
+  await rm(join(dir, "stray.txt"))
+  expect((await hamur("migrate", "nuxt", dir, "--write")).code).toBe(0)
+})
+
 test("--force without --write, and a move through a linked folder out of dir, fail with exit 1 and write nothing", async () => {
   const forced = await hamur("migrate", "nuxt", FIXTURE, "--force")
   expect(forced.code).toBe(1)
