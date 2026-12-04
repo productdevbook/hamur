@@ -1,8 +1,17 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { changelog, parseCommit, prependSection, previousTag } from "./changelog.ts"
+import {
+  type Commit,
+  changelog,
+  fetchLogins,
+  packageOf,
+  parseCommit,
+  prependSection,
+  previousTag,
+  renderNotes,
+} from "./changelog.ts"
 
 let repo = ""
 const hashes: string[] = []
@@ -57,39 +66,47 @@ test("groups commits, links issues and puts breaking changes first, byte for byt
     to: "HEAD",
     version: "0.2.0",
     date: "2026-10-28",
+    token: "",
   })
-  const expected = `### Breaking changes
+  const expected = `### 🚨 Breaking Changes
 
-- **server:** drop the legacy handler ${link(8)}
+- **server:** Drop the legacy handler ${link(8)}
 - \`load\` is now \`loader\`. ${link(4)}
 
-### Features
+### 🚀 Features
 
-- **server:** drop the legacy handler ${link(8)}
-- **router:** add typed params, closes ${issue(12)} ${link(1)}
+- **server:** Drop the legacy handler ${link(8)}
+- **router:** Add typed params, closes ${issue(12)} ${link(1)}
 
-### Bug fixes
+### 🐞 Bug Fixes
 
-- stop leaking the cookie (${issue(30)}, ${issue(31)}) ${link(2)}
+- Stop leaking the cookie (${issue(30)}, ${issue(31)}) ${link(2)}
 
-### Performance
+### 🏎 Performance
 
-- **build:** cache the graph ${link(3)}
+- **build:** Cache the graph ${link(3)}
 
-### Refactoring
+### 💅 Refactors
 
-- rename the loader export ${link(4)}
+- Rename the loader export ${link(4)}
 
-### Documentation
+### 📖 Documentation
 
-- explain the cache (${issue(7)}) ${link(5)}
+- Explain the cache (${issue(7)}) ${link(5)}
 `
   expect(notes).toBe(expected)
   expect(section).toBe(`## 0.2.0 (2026-10-28)\n\n${expected}`)
 })
 
 test("a range without notable commits says so", async () => {
-  const { notes } = await changelog({ root: repo, from: "HEAD~3", to: "HEAD~2", version: "0.2.0", date: "2026-10-28" })
+  const { notes } = await changelog({
+    root: repo,
+    from: "HEAD~3",
+    to: "HEAD~2",
+    version: "0.2.0",
+    date: "2026-10-28",
+    token: "",
+  })
   expect(notes).toBe("No notable changes.\n")
 })
 
@@ -115,4 +132,108 @@ test("prependSection keeps the title once and puts the newest section first", ()
 test("parseCommit ignores subjects that are not Conventional Commits", () => {
   expect(parseCommit("a", "Merge branch main", "")).toBeUndefined()
   expect(parseCommit("a", "fix(x): y", "BREAKING-CHANGE: z")?.breaking).toEqual(["z"])
+})
+
+const REPO = "https://github.com/productdevbook/hamur"
+const packages = { hamur: "hamur", mail: "@hamur/mail", db: "@hamur/db" }
+const make = (hash: string, subject: string, changed: Record<string, number> = {}, body = ""): Commit => {
+  const commit = parseCommit(hash, subject, body, changed)
+  if (!commit) throw new Error(subject)
+  return commit
+}
+const at = (hash: string) => `([${hash.slice(0, 7)}](${REPO}/commit/${hash}))`
+
+test("a squash merge suffix becomes the pull request link and leaves the text", () => {
+  const commit = make("a".repeat(40), "feat: send a mail from a queue (#12)", {}, "Refs #12\nRefs #13")
+  expect(commit.description).toBe("send a mail from a queue")
+  expect(commit.pr).toBe(12)
+  expect(commit.issues).toEqual([13])
+})
+
+test("the scope names the package, by short or full npm name", () => {
+  expect(packageOf(make("a", "feat(mail): x", { db: 90 }), packages)).toBe("@hamur/mail")
+  expect(packageOf(make("a", "feat(@hamur/db): x", { mail: 90 }), packages)).toBe("@hamur/db")
+  expect(packageOf(make("a", "feat(router): x", { mail: 5, db: 40 }), packages)).toBe("@hamur/db")
+  expect(packageOf(make("a", "feat(router): x", { scripts: 9 }), packages)).toBeUndefined()
+  expect(packageOf(make("a", "feat: x"), packages)).toBeUndefined()
+})
+
+test("entries group by package, hamur first, a lone entry on one line", () => {
+  const h = (c: string) => c.repeat(40)
+  const notes = renderNotes(
+    [
+      make(h("1"), "feat: queue a mail (#12)", { mail: 30 }),
+      make(h("2"), "feat: add a loader (#13)", { hamur: 4 }),
+      make(h("3"), "feat: second mail feature", { mail: 8 }),
+      make(h("4"), "feat: no package at all", { scripts: 8 }),
+      make(h("5"), "fix(db): close the pool (#14)", { mail: 2, db: 1 }),
+    ],
+    { packages, logins: new Map([[h("1"), "octocat"]]) },
+  )
+  expect(notes).toBe(`### 🚀 Features
+
+- No package at all ${at(h("4"))}
+- **hamur**: Add a loader - in [#13](${REPO}/pull/13) ${at(h("2"))}
+- **@hamur/mail**:
+  - Queue a mail - by [@octocat](https://github.com/octocat) in [#12](${REPO}/pull/12) ${at(h("1"))}
+  - Second mail feature ${at(h("3"))}
+
+### 🐞 Bug Fixes
+
+- **@hamur/db**: Close the pool - in [#14](${REPO}/pull/14) ${at(h("5"))}
+`)
+})
+
+test("test files do not decide the group", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "hamur-changelog-pkgs-"))
+  try {
+    for (const name of ["a", "b"]) {
+      mkdirSync(join(dir, "packages", name), { recursive: true })
+      writeFileSync(join(dir, "packages", name, "package.json"), JSON.stringify({ name: `@hamur/${name}` }))
+    }
+    const run = (...args: string[]) => {
+      const proc = Bun.spawnSync(["git", ...args], {
+        cwd: dir,
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: "t",
+          GIT_AUTHOR_EMAIL: "t@t",
+          GIT_COMMITTER_NAME: "t",
+          GIT_COMMITTER_EMAIL: "t@t",
+        },
+      })
+      if (proc.exitCode !== 0) throw new Error(proc.stderr.toString())
+    }
+    run("init", "-q", "-b", "main")
+    writeFileSync(join(dir, "packages/a/index.ts"), "1\n")
+    writeFileSync(join(dir, "packages/b/index.ts"), "1\n2\n3\n")
+    writeFileSync(join(dir, "packages/a/index.test.ts"), "1\n2\n3\n4\n5\n6\n7\n8\n")
+    run("add", ".")
+    run("commit", "-m", "feat: both (#5)")
+    const { notes } = await changelog({ root: dir, to: "HEAD", version: "1.0.0", date: "x", token: "" })
+    expect(notes).toContain("- **@hamur/b**: Both - in [#5]")
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("the compare link closes the notes only when a range is given", () => {
+  const commits = [make("a".repeat(40), "fix: x")]
+  expect(renderNotes(commits, {})).not.toContain("View changes")
+  expect(renderNotes(commits, { compare: { from: "v0.0.1", to: "v0.0.2" } })).toEndWith(
+    `\n\n##### [View changes on GitHub](${REPO}/compare/v0.0.1...v0.0.2)\n`,
+  )
+})
+
+test("fetchLogins skips without a token, and drops failed and unlinked commits", async () => {
+  const request = (async (url: string | URL | Request) => {
+    const hash = String(url).split("/").pop()
+    if (hash === "ok") return Response.json({ author: { login: "octocat" } })
+    if (hash === "none") return Response.json({ author: null })
+    if (hash === "bad") return new Response("no", { status: 500 })
+    throw new Error("network down")
+  }) as typeof fetch
+  expect((await fetchLogins(["ok"], "o/r", undefined, request)).size).toBe(0)
+  const logins = await fetchLogins(["ok", "none", "bad", "boom"], "o/r", "t", request)
+  expect([...logins]).toEqual([["ok", "octocat"]])
 })

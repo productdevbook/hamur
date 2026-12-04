@@ -573,6 +573,7 @@ async function changelogStep(options: ReleaseOptions): Promise<string> {
     root,
     from,
     to: "HEAD",
+    tag: `v${version}`,
     version,
     date: new Date().toISOString().slice(0, 10),
   })
