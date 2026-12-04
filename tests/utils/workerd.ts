@@ -4,9 +4,12 @@ import type { ServedOutput } from "./app.ts"
 import { track } from "./processes.ts"
 import { startOnFreePort } from "./ports.ts"
 
-/** The `workerd` binary on `PATH`, if any. */
+/** The `workerd` binary on `PATH`, if any. With `HAMUR_TEST_WORKERD=1` a missing one is an error, so no test is skipped for it. */
 export function findWorkerd(): string | null {
-  return Bun.which("workerd")
+  const binary = Bun.which("workerd")
+  if (!binary && process.env.HAMUR_TEST_WORKERD === "1")
+    throw new Error("workerd is not on PATH, and HAMUR_TEST_WORKERD=1 requires it")
+  return binary
 }
 
 interface WranglerOutput {
