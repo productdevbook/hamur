@@ -12,6 +12,7 @@
 /api-reference/blob
 /api-reference/content
 /api-reference/css
+/api-reference/data-details
 /api-reference/db
 /api-reference/devtools
 /api-reference/fonts
