@@ -3,34 +3,78 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # Builds everything and runs `npm publish --dry-run`; only a tag publishes.
+  workflow_dispatch:
 
 permissions:
+  actions: read
   contents: write
   id-token: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
+    # npm accepts provenance from GitHub's own runners only.
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Require a green check of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh run list --workflow check.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          if [ "$passed" = 0 ]; then
+            echo "::error::the check workflow has not passed on $GITHUB_SHA"
+            exit 1
+          fi
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
           no-cache: true
       - run: bun install --frozen-lockfile
       - name: Build the publish copies
-        run: bun scripts/release.ts "${GITHUB_REF_NAME#v}" --skip-git
-      - name: GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file dist-publish/release-notes.md
-      - name: Publish
-        if: vars.HAMUR_PUBLISH == 'true'
         run: |
-          npm install --global npm@11.5.1
+          version=$(jq -r .version packages/hamur/package.json)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME and the packages are at $version"
+            exit 1
+          fi
+          bun scripts/release.ts "$version" --skip-git --skip-checks
+      - run: npm install --global npm@11.5.1
+      - name: Rehearse the publish
+        run: |
           for dir in dist-publish/*/; do
+            (cd "$dir" && npm publish --dry-run --access public)
+          done
+      - name: Sign in with the token of the first release
+        if: github.ref_type == 'tag' && vars.HAMUR_PUBLISH == 'true' && env.HAS_NPM_TOKEN == 'true'
+        run: echo '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' >> ~/.npmrc
+      - name: Publish
+        if: github.ref_type == 'tag' && vars.HAMUR_PUBLISH == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for dir in dist-publish/*/; do
+            spec=$(jq -r '.name + "@" + .version' "$dir/package.json")
+            if [ -n "$(npm view "$spec" version 2>/dev/null)" ]; then
+              echo "$spec is published already"
+              continue
+            fi
             (cd "$dir" && npm publish --provenance --access public)
           done
+      - name: GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file dist-publish/release-notes.md
