@@ -2,6 +2,24 @@
 
 Hamur gives a coding agent and an editor the same three things: docs that match the installed version, the app's structure as data, and the errors, logs and routes of the running dev server. They come as files and one endpoint. Nothing here adds a dependency, makes a request you did not ask for, or puts code in `.output/`.
 
+## The plugin for Claude Code and Codex
+
+The plugin adds three skills and [the docs MCP server](#the-docs-mcp-server) to your agent:
+
+| Skill     | Does                                                                                                                                                                  |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `migrate` | moves an app to Hamur on a branch, part by part, with the [migration guide](/migration) of its framework                                                              |
+| `ask`     | answers a question about Hamur from the docs of your version and names the page; it changes no file                                                                   |
+| `improve` | replaces hand-written API types and fetch calls with what Hamur gives, and removes what the old framework left; it shows the list and asks before it changes anything |
+
+Install it in Claude Code, then type `/hamur:migrate`:
+
+@include samples/ai/plugin-claude.sh
+
+Install it in Codex, then type `$hamur:migrate`:
+
+@include samples/ai/plugin-codex.sh
+
 ## Docs for agents
 
 Every docs page is also served as Markdown, with its code samples in place: add `.md` to the page's URL. `/llms.txt` lists every page by group with its first sentence, and `/llms-full.txt` holds them all in one file. Fetch the Markdown of the page an agent should read, and nothing else.
@@ -20,7 +38,7 @@ The docs answer the [Model Context Protocol](https://modelcontextprotocol.io) at
 | `get_page`    | `path`                                 | the page's `title` and its `markdown`, as `/<path>.md` serves it                                             |
 | `list_api`    | `symbol?`                              | where the API reference documents a symbol: `symbol`, `path`, `anchor` and `url`; no `symbol` lists them all |
 
-Add it to Claude Code with one command:
+The [plugin](#the-plugin-for-claude-code-and-codex) sets it up. To add only the server to Claude Code:
 
 @include samples/ai/mcp-claude.sh
 

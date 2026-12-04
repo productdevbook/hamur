@@ -117,9 +117,17 @@ function appManifests(dir: string): string[] {
   return manifests.sort()
 }
 
-/** The manifests a release rewrites: each package's, and the app manifests a starter ships. */
-const releasedManifests = (dirs: string[]): string[] =>
-  dirs.flatMap((dir) => [join(dir, "package.json"), ...appManifests(dir)])
+/** The plugin for coding agents has the version of `hamur`, so it is released with it. */
+function pluginManifests(root: string, dirs: string[]): string[] {
+  const file = join(root, "plugins/hamur/.claude-plugin/plugin.json")
+  return dirs.includes(join(root, "packages/hamur")) && existsSync(file) ? [file] : []
+}
+
+/** The manifests a release rewrites: each package's, the app manifests a starter ships, and the plugin's. */
+const releasedManifests = (root: string, dirs: string[]): string[] => [
+  ...dirs.flatMap((dir) => [join(dir, "package.json"), ...appManifests(dir)]),
+  ...pluginManifests(root, dirs),
+]
 
 const PREVIEW_URL = "https://pkg.pr.new/productdevbook/hamur"
 
@@ -131,7 +139,7 @@ export function previewOptions(root: string, sha: string): ReleaseOptions {
   return { root, version: `0.0.0-preview-${sha.slice(0, 7)}`, preview: sha, skipGit: true, skipChecks: true }
 }
 
-function setVersions({ version, preview }: ReleaseOptions, dirs: string[]): void {
+function setVersions({ root, version, preview }: ReleaseOptions, dirs: string[]): void {
   const rangeOf = (name: string) => (preview ? `${PREVIEW_URL}/${name}@${preview}` : `^${version}`)
   for (const dir of dirs) {
     const file = join(dir, "package.json")
@@ -151,6 +159,8 @@ function setVersions({ version, preview }: ReleaseOptions, dirs: string[]): void
       writeJson(manifest, app)
     }
   }
+  for (const file of pluginManifests(root, dirs))
+    writeJson(file, { ...(JSON.parse(readFileSync(file, "utf8")) as Json), version })
 }
 
 /** A package of folders: every folder but `node_modules` and `dist`, as the source holds it, and a manifest that exports only `package.json`. */
@@ -576,7 +586,9 @@ export async function release(options: ReleaseOptions): Promise<string[]> {
     .filter((dir) => !preview || !NOT_PREVIEWED.has((readPackageJson(dir) as Json).name))
   if (!dirs.length) fail("No packages to release")
   const originals =
-    options.dryRun || preview ? releasedManifests(dirs).map((file) => [file, readFileSync(file, "utf8")] as const) : []
+    options.dryRun || preview
+      ? releasedManifests(root, dirs).map((file) => [file, readFileSync(file, "utf8")] as const)
+      : []
   try {
     const publishDirs = await publishCopies(options, dirs)
     if (notes) writeFileSync(join(root, "dist-publish", "release-notes.md"), notes)
@@ -675,7 +687,7 @@ async function publishCopies(options: ReleaseOptions, dirs: string[]): Promise<s
   if (options.preview) return publishDirs
   console.log("Next, if names and license are confirmed (#97):")
   console.log(
-    `  git add ${releasedManifests(dirs)
+    `  git add ${releasedManifests(root, dirs)
       .map((file) => relative(root, file))
       .join(" ")}`,
   )
