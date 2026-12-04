@@ -1,6 +1,7 @@
 import type { PageEntry } from "@hamur/content"
 import { queryCollection, searchCollection } from "@hamur/content/server"
 import { createError, defineHandler, readAsset, useSiteConfig } from "hamur/server"
+import { BUG_FIELDS, formatBugReport, MAX_TEXT, MAX_TITLE, type BugReport } from "../lib/bug-report.ts"
 import { schema } from "./mcp-schema.ts"
 
 const DEFAULT_LIMIT = 8
@@ -63,6 +64,48 @@ const apiInput = schema<{ symbol?: string }>(
     if (symbol !== undefined && typeof symbol !== "string")
       return { issues: [{ message: "Expected a string", path: ["symbol"] }] }
     return { value: symbol === undefined ? {} : { symbol } }
+  },
+)
+
+const bugInput = schema<BugReport>(
+  {
+    type: "object",
+    properties: {
+      title: { type: "string", minLength: 1, maxLength: MAX_TITLE, description: "What is wrong, in one line" },
+      adapter: {
+        type: "string",
+        minLength: 1,
+        description: 'The UI library and the adapter\'s version: "react 0.0.2"',
+      },
+      preset: { type: "string", minLength: 1, description: 'Such as "bun" or "cloudflare"' },
+      runtime: { type: "string", minLength: 1, description: "The output of `bun --version` or `node --version`" },
+      info: {
+        type: "string",
+        minLength: 1,
+        description: "The output of `hamur info` in the reproduction app, without the lines that hold a path",
+      },
+      reproduction: {
+        type: "string",
+        minLength: 1,
+        description:
+          "The files of a new, minimal app, the steps, what you expected and what happened; nothing of the user's project",
+      },
+    },
+    required: ["title", ...Object.keys(BUG_FIELDS)],
+  },
+  (value) => {
+    const given = (value ?? {}) as Record<string, unknown>
+    const issues = ["title", ...Object.keys(BUG_FIELDS)]
+      .filter((name) => typeof given[name] !== "string" || given[name].trim() === "")
+      .map((name) => ({ message: "Expected a text that is not empty", path: [name] }))
+    if (issues.length) return { issues }
+    const report = given as BugReport
+    if (report.title.length > MAX_TITLE)
+      return { issues: [{ message: `Expected at most ${MAX_TITLE} characters`, path: ["title"] }] }
+    const { length } = formatBugReport(report).text
+    return length > MAX_TEXT
+      ? { issues: [{ message: `The report has ${length} characters and GitHub takes ${MAX_TEXT}; make it smaller` }] }
+      : { value: report }
   },
 )
 
@@ -137,4 +180,15 @@ export const listApi = defineHandler({
         ),
     )
   },
+})
+
+export const formatBug = defineHandler({
+  method: "GET",
+  meta: {
+    summary: "Format a bug report",
+    description:
+      "Formats a report of a Hamur bug: returns the text and a link that opens the GitHub issue form filled in. It sends and stores nothing. The report becomes public: put nothing of the user's project in it, and call this after the user said yes to the exact text",
+  },
+  input: bugInput,
+  handler: (report) => formatBugReport(report),
 })

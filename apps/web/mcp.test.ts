@@ -108,3 +108,28 @@ test("an unknown page is a tool error that points at search_docs", async () => {
   expect(result.isError).toBe(true)
   expect(result.content[0]!.text).toBe('No docs page "/nope"; call search_docs to find the path')
 })
+
+const BUG = {
+  title: "t",
+  adapter: "html 0.0.2",
+  preset: "bun",
+  runtime: "1.4.5",
+  info: "Hamur 0.0.2",
+  reproduction: "r",
+}
+
+test("format_bug_report returns the text and the filled-in form", async () => {
+  const report = await data<{ text: string; link: string; paste: string[] }>("format_bug_report", BUG)
+  expect(report.text).toContain("### Reproduction\n\nr")
+  expect(new URL(report.link).searchParams.get("reproduction")).toBe("r")
+  expect(report.paste).toEqual([])
+})
+
+test("format_bug_report refuses an empty reproduction and a text GitHub does not take", async () => {
+  const empty = await call("format_bug_report", { ...BUG, reproduction: " \n" })
+  expect(empty.isError).toBe(true)
+  expect(empty.content[0]!.text).toBe("reproduction: Expected a text that is not empty")
+  const long = await call("format_bug_report", { ...BUG, reproduction: "x".repeat(65_536) })
+  expect(long.isError).toBe(true)
+  expect(long.content[0]!.text).toContain("GitHub takes 65536")
+})

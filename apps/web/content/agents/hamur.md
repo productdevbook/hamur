@@ -75,3 +75,7 @@ A library may not export a name; the table of each section of the reference show
 ## Modules have no runtime dependency
 
 A Hamur module keeps `dependencies` empty in its `package.json`. A library it needs is a `peerDependencies` entry, and what Bun or the Web platform lacks is written in the module. Do not add a runtime dependency to a module to save a few lines; the build warns `<name> has dependencies; first-party modules keep it empty`. See [Modules](/modules).
+
+## When Hamur is wrong
+
+When Hamur does not do what its docs say, report it. The report is public and the user's project is not: show the bug in a new, minimal app and put no code, name, path or data of the project in the text. Show the user the exact text and wait for a yes. The skill `report` of the [plugin](/ai-and-editors#the-plugin-for-claude-code-and-codex) has the steps; without it, the tool `format_bug_report` of the [docs MCP server](/ai-and-editors#the-docs-mcp-server) returns the text and a link to the filled-in form.

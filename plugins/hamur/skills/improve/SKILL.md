@@ -59,6 +59,6 @@ Packages, config files, scripts, components and `old/` from the framework before
 
 ## 3. Do it
 
-One kind at a time, in the order above, and one commit for each kind. After each kind run the checks of step 1 again, and commit only when all pass, naming the files. If a change cannot pass without `any`, `@ts-ignore` or a deleted test, undo that change (`git restore --staged --worktree <files>`) and tell the user.
+One kind at a time, in the order above, and one commit for each kind. After each kind run the checks of step 1 again, and commit only when all pass, naming the files. When Hamur does not do what its docs say, use the skill `report` of this plugin. If a change cannot pass without `any`, `@ts-ignore` or a deleted test, undo that change (`git restore --staged --worktree <files>`) and tell the user.
 
 At the end say what was removed, what you left and why. Do not push or deploy.

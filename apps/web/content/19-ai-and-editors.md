@@ -4,13 +4,14 @@ Hamur gives a coding agent and an editor the same three things: docs that match 
 
 ## The plugin for Claude Code and Codex
 
-The plugin adds three skills and [the docs MCP server](#the-docs-mcp-server) to your agent:
+The plugin adds four skills and [the docs MCP server](#the-docs-mcp-server) to your agent:
 
 | Skill     | Does                                                                                                                                                                  |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `migrate` | moves an app to Hamur on a branch, part by part, with the [migration guide](/migration) of its framework                                                              |
 | `ask`     | answers a question about Hamur from the docs of your version and names the page; it changes no file                                                                   |
 | `improve` | replaces hand-written API types and fetch calls with what Hamur gives, and removes what the old framework left; it shows the list and asks before it changes anything |
+| `report`  | reports a bug of Hamur with a new small app that shows it and nothing of your project; you read the text and say yes before it is public                              |
 
 Install it in Claude Code, then type `/hamur:migrate`:
 
@@ -30,13 +31,16 @@ The `hamur` package carries the same Markdown for the version you installed, in 
 
 ## The docs MCP server
 
-The docs answer the [Model Context Protocol](https://modelcontextprotocol.io) at `https://server.hamur.dev/api/mcp`, so an agent asks instead of fetching pages. The server needs no sign-in. It has three read-only tools:
+The docs answer the [Model Context Protocol](https://modelcontextprotocol.io) at `https://server.hamur.dev/api/mcp`, so an agent asks instead of fetching pages. The server needs no sign-in. It has four read-only tools:
 
-| Tool          | Input                                  | Answers                                                                                                      |
-| ------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `search_docs` | `query`, `limit?` (1 to 20, default 8) | the best matching sections, best first, each with its page `path`, `title`, `titles`, `url` and `score`      |
-| `get_page`    | `path`                                 | the page's `title` and its `markdown`, as `/<path>.md` serves it                                             |
-| `list_api`    | `symbol?`                              | where the API reference documents a symbol: `symbol`, `path`, `anchor` and `url`; no `symbol` lists them all |
+| Tool                | Input                                                                                          | Answers                                                                                                                    |
+| ------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `search_docs`       | `query`, `limit?` (1 to 20, default 8)                                                         | the best matching sections, best first, each with its page `path`, `title`, `titles`, `url` and `score`                    |
+| `get_page`          | `path`                                                                                         | the page's `title` and its `markdown`, as `/<path>.md` serves it                                                           |
+| `list_api`          | `symbol?`                                                                                      | where the API reference documents a symbol: `symbol`, `path`, `anchor` and `url`; no `symbol` lists them all               |
+| `format_bug_report` | `title` and the fields of the bug form: `adapter`, `preset`, `runtime`, `info`, `reproduction` | the `text` of the issue, a `link` that opens the form filled in, and in `paste` the fields that were too long for the link |
+
+`format_bug_report` sends nothing to GitHub and stores nothing. A bug report is public, so your agent shows you the text first and leaves out everything of your project. Hamur itself never reports anything, not from `hamur dev`, `hamur build` or a running app.
 
 The [plugin](#the-plugin-for-claude-code-and-codex) sets it up. To add only the server to Claude Code:
 
