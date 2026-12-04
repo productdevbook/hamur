@@ -1,0 +1,16 @@
+import i18n from "@hamur/i18n"
+
+export default {
+  framework: "html",
+  modules: [i18n],
+  server: { cache: { statusHeader: true } },
+  routeRules: { "/": { isr: 60, prerender: true }, "/cached": { swr: 60 } },
+  i18n: {
+    locales: [
+      { code: "en", domain: "https://example.com" },
+      { code: "fr", language: "fr-FR", domain: "https://example.fr" },
+    ],
+    defaultLocale: "en",
+    pages: { about: { fr: "/a-propos" } },
+  },
+}

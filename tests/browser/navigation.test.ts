@@ -1,0 +1,830 @@
+import { afterAll, beforeAll, describe, expect } from "bun:test"
+import { join } from "node:path"
+import {
+  browserDescribe,
+  browserTest,
+  eachPreview,
+  preview,
+  previewChanged,
+  SERVER_TIMEOUT,
+  type Page,
+} from "./runner.ts"
+
+browserDescribe("navigation", () => {
+  eachPreview((library, target) => {
+    browserTest(
+      "K13 · Link navigation changes the page and the title without a document request",
+      target,
+      async (page) => {
+        await page.goto("/")
+        expect(page.documents).toHaveLength(1)
+        await page.click("About")
+        await page.waitForPage("About", "/about")
+        await page.waitForServerTitle("/about")
+        expect(page.documents).toHaveLength(1)
+        await page.click("Home")
+        await page.waitForPage("Home", "/")
+        await page.waitForServerTitle("/")
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      "/k61-nav → /slow · while it loads the clicked anchor has router-link-pending and aria-busy, another link has neither, and nothing stays marked",
+      target,
+      async (page) => {
+        await page.goto("/k61-nav")
+        await Bun.sleep(300)
+        await page.click("K61 slow")
+        await Bun.sleep(300)
+        const marks = await page.evaluate<Array<[string | null, boolean, string | null]>>(
+          `[...document.querySelectorAll("a[data-hamur-prefetch]")].map((anchor) => [anchor.getAttribute("href"), anchor.classList.contains("router-link-pending"), anchor.getAttribute("aria-busy")])`,
+        )
+        expect(marks.find(([href]) => href === "/slow")).toEqual(["/slow", true, "true"])
+        expect(marks.filter(([href]) => href !== "/slow").length).toBeGreaterThan(0)
+        expect(marks.filter(([href, pending, busy]) => href !== "/slow" && (pending || busy !== null))).toEqual([])
+        await page.waitForLines(["K61 slow"], ["K61 nav", "K61 pending"], 4000)
+        expect(
+          await page.evaluate<number>(`document.querySelectorAll("[aria-busy], .router-link-pending").length`),
+        ).toBe(0)
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest("a page painted by a client navigation reads Navigation: idle", target, async (page) => {
+      await page.goto("/about")
+      await page.evaluate(
+        `(() => { const link = document.createElement("a"); link.href = "/app-info"; document.body.append(link); link.click(); link.remove(); })()`,
+      )
+      await page.waitFor(
+        () => page.path(),
+        (path) => path === "/app-info",
+        "/app-info",
+      )
+      await page.waitForText("Navigation: idle")
+      await Bun.sleep(300)
+      expect((await page.text()).split("\n")).toContain("Navigation: idle")
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
+
+    browserTest("K25 ·/blog/a → Blog b shows the echo of b without a document request", target, async (page) => {
+      await page.goto("/blog/a")
+      if (library !== "html") await page.waitForText("Echo: a")
+      await page.click("Blog b")
+      await page.waitForPage("Post: b", "/blog/b")
+      await page.waitForText("Echo: b")
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
+
+    browserTest("K14 · back restores the page and its scroll position, forward returns", target, async (page) => {
+      await page.viewport(1000, 400)
+      await page.goto("/")
+      await page.evaluate(`(() => {
+        const top = document.createElement("div");
+        top.style.height = "300px";
+        document.body.prepend(top);
+        const bottom = document.createElement("div");
+        bottom.style.height = "2000px";
+        document.body.append(bottom);
+        scrollTo(0, 300);
+      })()`)
+      await page.waitFor(
+        () => page.scrollY(),
+        (y) => y === 300,
+        "scrollY 300",
+      )
+      await page.click("About")
+      await page.waitForPage("About", "/about")
+      await page.waitFor(
+        () => page.scrollY(),
+        (y) => y === 0,
+        "scrollY 0 on /about",
+      )
+      await page.back()
+      await page.waitForPage("Home", "/")
+      await page.waitFor(
+        () => page.scrollY(),
+        (y) => Math.abs(y - 300) <= 2,
+        "scrollY 300 back on /",
+      )
+      await page.forward()
+      await page.waitForPage("About", "/about")
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
+
+    browserTest(
+      "a container with data-hamur-scroll-restore is back at its position after /about and back",
+      target,
+      async (page) => {
+        await page.goto("/")
+        await page.evaluate(`(() => {
+        const nav = document.createElement("div");
+        nav.id = "scroll-nav";
+        nav.setAttribute("data-hamur-scroll-restore", "nav");
+        nav.style.cssText = "position:fixed;right:0;bottom:0;width:100px;height:100px;overflow:auto;pointer-events:none";
+        const tall = document.createElement("div");
+        tall.style.height = "2000px";
+        nav.append(tall);
+        document.body.append(nav);
+        nav.scrollTop = 400;
+      })()`)
+        await page.waitFor(
+          () => page.evaluate<number>(`document.getElementById("scroll-nav").scrollTop`),
+          (top) => top === 400,
+          "nav scrollTop 400",
+        )
+        await page.click("About")
+        await page.waitForPage("About", "/about")
+        await page.evaluate(`document.getElementById("scroll-nav").scrollTop = 0`)
+        await page.back()
+        await page.waitForPage("Home", "/")
+        await page.waitFor(
+          () => page.evaluate<number>(`document.getElementById("scroll-nav").scrollTop`),
+          (top) => Math.abs(top - 400) <= 2,
+          "nav scrollTop 400 back on /",
+        )
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+  })
+})
+
+const slowLoader = `export const load = async () => { await new Promise((r) => setTimeout(r, 1500)); return { slow: true }; };
+`
+
+const racePages: Record<string, Record<string, string>> = {
+  html: {
+    "app/pages/long.ts": `import { Link, useHead } from "@hamur/adapter-html";
+export default function Long(): string {
+  useHead({ title: "Long" });
+  return \`<main><h1>Long</h1>\${Link({ to: "/about", children: "About" })} <a href="#s2">To s2</a><div style="height:2000px"></div><div id="s2">S2</div><div style="height:3000px"></div></main>\`;
+}
+`,
+    "app/pages/scroll-link.ts": `import { Link, useHead } from "@hamur/adapter-html";
+export default function ScrollLink(): string {
+  useHead({ title: "Scroll link" });
+  return \`<main><h1>Scroll link</h1>\${Link({ to: "/long", scroll: false, style: "position:fixed;top:0;left:0", children: "Stay" })}\${Link({ to: "/long", style: "position:fixed;top:40px;left:0", children: "Top" })}<div style="height:5000px"></div></main>\`;
+}
+`,
+    "app/pages/slow.ts": `import { Link, useHead } from "@hamur/adapter-html";
+export default function Slow(): string {
+  useHead({ title: "Slow" });
+  return \`<main><h1>Slow</h1>\${Link({ to: "/about", children: "About" })}</main>\`;
+}
+`,
+    "app/pages/slow.load.ts": slowLoader,
+    "app/pages/many.ts": `import { Link } from "@hamur/adapter-html";
+export default function Many(): string {
+  let links = "";
+  for (let i = 0; i < 100; i++) links += Link({ to: "/blog/p" + i, prefetch: "visible", children: "p" + i }) + " ";
+  return \`<main><h1>Many</h1>\${links}</main>\`;
+}
+`,
+    "app/pages/leave.ts": `import { Link, useHead, useRouter } from "@hamur/adapter-html";
+export default function Leave(): string {
+  useHead({ title: "Leave" });
+  if (typeof window !== "undefined") (window as unknown as { __router: unknown }).__router = useRouter();
+  return \`<main><h1>Leave</h1>\${Link({ to: "/about", children: "About" })}</main>\`;
+}
+`,
+  },
+  react: {
+    "app/pages/long.tsx": `import { Link, useHead } from "@hamur/adapter-react";
+export default function Long() {
+  useHead({ title: "Long" });
+  return (<main><h1>Long</h1><Link to="/about">About</Link> <a href="#s2">To s2</a><div style={{ height: 2000 }} /><div id="s2">S2</div><div style={{ height: 3000 }} /></main>);
+}
+`,
+    "app/pages/scroll-link.tsx": `import { Link, useHead } from "@hamur/adapter-react";
+export default function ScrollLink() {
+  useHead({ title: "Scroll link" });
+  return (<main><h1>Scroll link</h1><Link to="/long" scroll={false} style={{ position: "fixed", top: 0, left: 0 }}>Stay</Link><Link to="/long" style={{ position: "fixed", top: 40, left: 0 }}>Top</Link><div style={{ height: 5000 }} /></main>);
+}
+`,
+    "app/pages/slow.tsx": `import { Link, useHead } from "@hamur/adapter-react";
+export default function Slow() {
+  useHead({ title: "Slow" });
+  return (<main><h1>Slow</h1><Link to="/about">About</Link></main>);
+}
+`,
+    "app/pages/slow.load.ts": slowLoader,
+    "app/pages/many.tsx": `import { Link } from "@hamur/adapter-react";
+export default function Many() {
+  return (<main><h1>Many</h1>{Array.from({ length: 100 }, (_, i) => <Link key={i} to={"/blog/p" + i} prefetchOn="visibility">{"p" + i}</Link>)}</main>);
+}
+`,
+  },
+}
+
+browserDescribe("navigation races, history keys and prefetch", () => {
+  for (const [library, files] of Object.entries(racePages)) {
+    describe(`${library} · preview`, () => {
+      let server: Awaited<ReturnType<typeof previewChanged>>
+      beforeAll(async () => {
+        server = await previewChanged(library, "c155", async (root) => {
+          for (const [path, text] of Object.entries(files)) await Bun.write(join(root, path), text)
+        })
+      }, SERVER_TIMEOUT)
+      afterAll(() => server?.stop())
+      const target = { label: `c155-${library}`, origin: () => server.origin, output: () => server?.output() ?? "" }
+      const near = (expected: number) => (y: number) => Math.abs(y - expected) <= 2
+
+      browserTest("back then forward during a slow load shows the page at the URL", target, async (page) => {
+        await page.goto("/slow")
+        await page.click("About")
+        await page.waitForPage("About", "/about")
+        await page.back()
+        await Bun.sleep(150)
+        await page.forward()
+        await Bun.sleep(2500)
+        expect([await page.heading(), await page.path()]).toEqual(["About", "/about"])
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      })
+
+      browserTest("back to an entry made by a #hash link restores its own position", target, async (page) => {
+        await page.viewport(1000, 400)
+        await page.goto("/long")
+        await page.click("To s2")
+        const atHash = await page.waitFor(
+          () => page.scrollY(),
+          (y) => y > 1500,
+          "the scroll to #s2",
+        )
+        await Bun.sleep(200)
+        await page.evaluate(`document.querySelector('a[href="/about"]').click()`)
+        await page.waitForPage("About", "/about")
+        await page.back()
+        await page.waitForPage("Long", "/long")
+        await page.waitFor(() => page.scrollY(), near(atHash), `scrollY ${atHash} at /long#s2`)
+        expect(page.documents).toHaveLength(1)
+      })
+
+      browserTest(
+        "a Link with scroll={false} keeps scrollY on the next page; one without goes to the top",
+        target,
+        async (page) => {
+          await page.viewport(1000, 400)
+          await page.goto("/scroll-link")
+          await page.evaluate(`scrollTo(0, 300)`)
+          await page.waitFor(
+            () => page.scrollY(),
+            (y) => y === 300,
+            "scrollY 300",
+          )
+          await page.click("Stay")
+          await page.waitForPage("Long", "/long")
+          await Bun.sleep(300)
+          expect(near(300)(await page.scrollY())).toBe(true)
+          await page.goto("/scroll-link")
+          await page.evaluate(`scrollTo(0, 300)`)
+          await page.waitFor(
+            () => page.scrollY(),
+            (y) => y === 300,
+            "scrollY 300 again",
+          )
+          await page.click("Top")
+          await page.waitForPage("Long", "/long")
+          await page.waitFor(
+            () => page.scrollY(),
+            (y) => y === 0,
+            "scrollY 0 on /long",
+          )
+          expect(page.problems()).toEqual([])
+        },
+      )
+
+      browserTest("back and forward between #hash entries of one page scroll", target, async (page) => {
+        await page.viewport(1000, 400)
+        await page.goto("/long")
+        const before = await page.scrollY()
+        await page.click("To s2")
+        const atHash = await page.waitFor(
+          () => page.scrollY(),
+          (y) => y > 1500,
+          "the scroll to #s2",
+        )
+        await Bun.sleep(200)
+        await page.back()
+        await page.waitFor(() => page.scrollY(), near(before), `scrollY ${before} after back`)
+        await page.forward()
+        await page.waitFor(() => page.scrollY(), near(atHash), `scrollY ${atHash} after forward`)
+        expect(page.documents).toHaveLength(1)
+      })
+
+      browserTest("a reload keeps the scroll position; a fresh load starts at the top", target, async (page) => {
+        await page.viewport(1000, 400)
+        await page.goto("/long")
+        await page.evaluate("scrollTo(0, 1500)")
+        await Bun.sleep(200)
+        await page.session.send("Page.reload", {})
+        await page.waitFor(
+          async () => page.documents.length,
+          (count) => count === 2,
+          "the reload",
+        )
+        await page.settle()
+        await page.waitFor(() => page.scrollY(), near(1500), "scrollY 1500 after the reload")
+        await Bun.sleep(300)
+        expect(near(1500)(await page.scrollY())).toBe(true)
+        await page.goto("/long")
+        expect(await page.scrollY()).toBe(0)
+      })
+
+      if (library === "html") {
+        browserTest(
+          "navigate() to another origin without external rejects and makes no document request",
+          target,
+          async (page) => {
+            await page.goto("/leave")
+            await page.click("About")
+            await page.waitForPage("About", "/about")
+            await page.back()
+            await page.waitForPage("Leave", "/leave")
+            const outcomes = await page.evaluate<string[]>(
+              `Promise.all(["https://evil.example/phish", "//evil.example/x", "/\\\\evil.example"].map((to) => __router.navigate(to).then(() => "resolved", (error) => error.name)))`,
+            )
+            expect(outcomes).toEqual(["TypeError", "TypeError", "TypeError"])
+            await Bun.sleep(500)
+            expect(page.documents).toHaveLength(1)
+            expect(await page.path()).toBe("/leave")
+            await page.evaluate(`__router.navigate(location.origin + "/about")`)
+            await page.waitForPage("About", "/about")
+            expect(page.documents).toHaveLength(1)
+          },
+        )
+      }
+
+      browserTest("100 visible links make no loader request", target, async (page) => {
+        await page.goto("/many")
+        await Bun.sleep(1500)
+        const count = await page.evaluate<number>(
+          `performance.getEntriesByType("resource").filter((entry) => entry.name.includes("/_hamur/fn/")).length`,
+        )
+        expect(count).toBe(0)
+        expect(page.problems()).toEqual([])
+      })
+    })
+  }
+})
+
+const heavyModule = `export function heavy(count: number): string {
+  let text = "";
+  for (let i = 0; i < count; i++) text += String.fromCharCode(97 + (i % 26));
+  return "heavy " + text.length + " " + text.slice(0, 3);
+}
+`
+const lazyModule = `export const lazyValue = "lazy loaded";\n`
+
+const stablePages: Record<string, Record<string, string>> = {
+  html: {
+    "app/pages/deps-a.ts": `import { heavy } from "../utils/heavy.ts";
+export default function DepsA(): string {
+  return \`<main><h1>Deps A</h1><p>\${heavy(5)}</p></main>\`;
+}
+`,
+    "app/pages/deps-b.ts": `import { heavy } from "../utils/heavy.ts";
+export default function DepsB(): string {
+  return \`<main><h1>Deps B</h1><p>\${heavy(7)}</p></main>\`;
+}
+`,
+    "app/pages/dyn.ts": `if (typeof document !== "undefined") import("../utils/lazy.ts").then((module) => { document.body.dataset.lazy = module.lazyValue; });
+export default function Dyn(): string {
+  return "<main><h1>Dyn</h1></main>";
+}
+`,
+  },
+  react: {
+    "app/pages/deps-a.tsx": `import { heavy } from "../utils/heavy.ts";
+export default function DepsA() {
+  return (<main><h1>Deps A</h1><p>{heavy(5)}</p></main>);
+}
+`,
+    "app/pages/deps-b.tsx": `import { heavy } from "../utils/heavy.ts";
+export default function DepsB() {
+  return (<main><h1>Deps B</h1><p>{heavy(7)}</p></main>);
+}
+`,
+    "app/pages/dyn.tsx": `import { useEffect } from "react";
+export default function Dyn() {
+  useEffect(() => {
+    import("../utils/lazy.ts").then((module) => { document.body.dataset.lazy = module.lazyValue; });
+  }, []);
+  return (<main><h1>Dyn</h1></main>);
+}
+`,
+  },
+}
+
+browserDescribe("stable client chunks through the import map", () => {
+  for (const [library, files] of Object.entries(stablePages)) {
+    describe(`${library} · preview`, () => {
+      let server: Awaited<ReturnType<typeof previewChanged>>
+      let manifest: { routes: Record<string, { js: string[] }>; importMap: Record<string, string> }
+      beforeAll(async () => {
+        server = await previewChanged(library, "c200", async (root) => {
+          await Bun.write(join(root, "app/utils/heavy.ts"), heavyModule)
+          await Bun.write(join(root, "app/utils/lazy.ts"), lazyModule)
+          for (const [path, text] of Object.entries(files)) await Bun.write(join(root, path), text)
+        })
+        manifest = await Bun.file(join(server.root, ".output/server/manifest.json")).json()
+      }, SERVER_TIMEOUT)
+      afterAll(() => server?.stop())
+      const target = { label: `c200-${library}`, origin: () => server.origin, output: () => server?.output() ?? "" }
+      const scripts = (page: Page) =>
+        page.evaluate<string[]>(
+          `performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname).filter((path) => path.endsWith(".js"))`,
+        )
+      const outsideMap = async (page: Page) =>
+        (await scripts(page)).filter((path) => !Object.values(manifest.importMap).includes(path))
+
+      browserTest("hovering the About link fetches the about chunk", target, async (page) => {
+        await page.goto("/")
+        const about = manifest.routes.about!.js.at(-1)!
+        expect(await scripts(page)).not.toContain(about)
+        await page.evaluate(
+          `document.querySelector('a[href="/about"][data-hamur-prefetch="hover"]').dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))`,
+        )
+        await page.waitFor(
+          () => scripts(page),
+          (paths) => paths.includes(about),
+          `a request for ${about}`,
+        )
+        expect(await outsideMap(page)).toEqual([])
+        expect(page.problems()).toEqual([])
+      })
+
+      browserTest(
+        "a client navigation adds a modulepreload link for each static dependency of the page chunk",
+        target,
+        async (page) => {
+          await page.goto("/")
+          const dependencies = manifest.routes["deps-a"]!.js.slice(0, -1)
+          const unloaded = dependencies.filter((url) => !manifest.routes.index!.js.includes(url))
+          expect(unloaded.length).toBeGreaterThan(0)
+          const links = () =>
+            page.evaluate<string[]>(
+              `[...document.querySelectorAll('link[rel="modulepreload"]')].map((link) => link.getAttribute("href"))`,
+            )
+          for (const url of unloaded) expect(await links()).not.toContain(url)
+          await page.evaluate(
+            `(() => { const link = document.createElement("a"); link.href = "/deps-a"; document.body.append(link); link.click(); link.remove(); })()`,
+          )
+          await page.waitForPage("Deps A", "/deps-a")
+          await page.waitForText("heavy 5 abc")
+          for (const url of dependencies) expect(await links()).toContain(url)
+          expect(page.documents).toHaveLength(1)
+          expect(await outsideMap(page)).toEqual([])
+          expect(page.problems()).toEqual([])
+        },
+      )
+
+      browserTest("a dynamic import() in a page loads through the import map", target, async (page) => {
+        await page.goto("/dyn")
+        await page.waitFor(
+          () => page.evaluate<string | undefined>("document.body.dataset.lazy"),
+          (value) => value === "lazy loaded",
+          "the lazy module",
+        )
+        expect(await outsideMap(page)).toEqual([])
+        expect(page.problems()).toEqual([])
+      })
+    })
+  }
+})
+
+browserDescribe("script-free pages (html)", () => {
+  let server: Awaited<ReturnType<typeof preview>>
+  beforeAll(async () => void (server = await preview("html")), SERVER_TIMEOUT)
+  const target = { label: "html-script-free", origin: () => server.origin, output: () => server?.output() ?? "" }
+
+  browserTest("a script-free page loads without a script request and its link is a full load", target, async (page) => {
+    await page.gotoScriptFree("/script-free")
+    expect(await page.heading()).toBe("Script free")
+    expect(page.requests.filter((url) => /\.m?js(?:[?#]|$)/.test(url))).toEqual([])
+    expect(await page.evaluate(`document.querySelectorAll("script").length`)).toBe(0)
+
+    await page.click("About")
+    await page.waitForPage("About", "/about")
+    expect(page.documents).toHaveLength(2)
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest("a client navigation to a script-free page is a full load", target, async (page) => {
+    await page.goto("/about")
+    await page.evaluate(
+      `(() => { const link = document.createElement("a"); link.href = "/script-free"; document.body.append(link); link.click(); link.remove(); })()`,
+    )
+    await page.waitFor(
+      () => page.path(),
+      (path) => path === "/script-free",
+      "/script-free",
+    )
+    await page.waitForPage("Script free", "/script-free")
+    expect(page.documents).toHaveLength(2)
+    expect(page.problems()).toEqual([])
+  })
+})
+
+const goAnchor = (page: Page, href: string) =>
+  page.evaluate(
+    `(() => { const link = document.createElement("a"); link.href = ${JSON.stringify(href)}; document.body.append(link); link.click(); link.remove(); })()`,
+  )
+
+const focused = (page: Page) =>
+  page.evaluate<{ tag: string; id: string; text: string; tabindex: string | null } | null>(`(() => {
+    const element = document.activeElement;
+    if (!element || element === document.body) return null;
+    return { tag: element.tagName, id: element.id, text: (element.textContent ?? "").trim(), tabindex: element.getAttribute("tabindex") };
+  })()`)
+
+const region = (page: Page, id: string) =>
+  page.evaluate<{ live: string | null; atomic: string | null; text: string } | null>(`(() => {
+    const element = document.getElementById(${JSON.stringify(id)});
+    return element ? { live: element.getAttribute("aria-live"), atomic: element.getAttribute("aria-atomic"), text: element.textContent ?? "" } : null;
+  })()`)
+
+async function type(page: Page, text: string): Promise<void> {
+  for (const character of text) {
+    await page.session.send("Input.dispatchKeyEvent", {
+      type: "keyDown",
+      key: character,
+      text: character,
+      unmodifiedText: character,
+    })
+    await page.session.send("Input.dispatchKeyEvent", { type: "keyUp", key: character })
+  }
+}
+
+browserDescribe("K65 · route announcer, announcer and navigation focus", () => {
+  eachPreview((library, target) => {
+    browserTest(
+      `K65 (1) · ${library} · /k65-nav → /about · #__hamur_announcer is polite and atomic and holds the new title within 500 ms`,
+      target,
+      async (page) => {
+        await page.goto("/k65-nav")
+        await Bun.sleep(300)
+        await page.click("K65 go about")
+        await page.waitForPage("About", "/about")
+        const title = await page.title()
+        const found = await page.waitFor(
+          () => region(page, "__hamur_announcer"),
+          (value) => value !== null && value.text !== "",
+          `${library} /about: text in #__hamur_announcer`,
+          500,
+        )
+        expect(found!.live, `${library} /about: aria-live of #__hamur_announcer`).toBe("polite")
+        expect(found!.atomic, `${library} /about: aria-atomic of #__hamur_announcer`).toBe("true")
+        expect(
+          title.startsWith("About"),
+          `${library} /about: document.title (read: ${JSON.stringify(title)}) starts with About`,
+        ).toBe(true)
+        expect(found!.text, `${library} /about: text of #__hamur_announcer, the document title`).toBe(title)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      `K65 (2) · ${library} · /k65-nav → /about · the h1 has the focus with tabindex -1, the window did not scroll, and a blur removes the tabindex`,
+      target,
+      async (page) => {
+        await page.goto("/k65-nav")
+        await Bun.sleep(300)
+        await page.click("K65 go about")
+        await page.waitForPage("About", "/about")
+        await Bun.sleep(300)
+        const active = await focused(page)
+        expect(active, `${library} /about: document.activeElement`).toEqual({
+          tag: "H1",
+          id: "about",
+          text: "About",
+          tabindex: "-1",
+        })
+        expect(await page.scrollY(), `${library} /about: scrollY after the focus`).toBe(0)
+        await page.evaluate("document.activeElement.blur()")
+        expect(
+          await page.evaluate<boolean>(`document.querySelector("#${page.rootId} h1").hasAttribute("tabindex")`),
+          `${library} /about: the h1 has a tabindex after blur`,
+        ).toBe(false)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      `K65 (3) · ${library} · /about → /k65-nav#k65-target · the target takes the focus with tabindex -1`,
+      target,
+      async (page) => {
+        await page.goto("/k65-nav")
+        await Bun.sleep(300)
+        await page.click("K65 go about")
+        await page.waitForPage("About", "/about")
+        await Bun.sleep(300)
+        await goAnchor(page, "/k65-nav#k65-target")
+        await page.waitForPage("K65 nav", "/k65-nav")
+        await Bun.sleep(300)
+        const active = await focused(page)
+        expect(active, `${library} /k65-nav#k65-target: document.activeElement`).toEqual({
+          tag: "P",
+          id: "k65-target",
+          text: "K65 target text",
+          tabindex: "-1",
+        })
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      `K65 (4) · ${library} · /k65-announce · the button fills #__hamur_announcer_assertive and leaves #__hamur_announcer_polite empty`,
+      target,
+      async (page) => {
+        await page.goto("/k65-announce")
+        await Bun.sleep(300)
+        await page.click("K65 save")
+        const assertive = await page.waitFor(
+          () => region(page, "__hamur_announcer_assertive"),
+          (value) => value !== null && value.text !== "",
+          `${library} /k65-announce: text in #__hamur_announcer_assertive`,
+        )
+        expect(assertive!.live, `${library} /k65-announce: aria-live of #__hamur_announcer_assertive`).toBe("assertive")
+        expect(assertive!.text, `${library} /k65-announce: text of #__hamur_announcer_assertive`).toBe("Saved")
+        const polite = await region(page, "__hamur_announcer_polite")
+        expect(polite?.live, `${library} /k65-announce: aria-live of #__hamur_announcer_polite`).toBe("polite")
+        expect(polite?.text, `${library} /k65-announce: text of #__hamur_announcer_polite`).toBe("")
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      `K65 (5) · ${library} · /k65-search · typing abc ends at ?q=abc with the focus and the value still in #k65-q`,
+      target,
+      async (page) => {
+        await page.goto("/k65-search")
+        await Bun.sleep(300)
+        await page.evaluate(`document.getElementById("k65-q").focus()`)
+        await type(page, "abc")
+        await page.waitFor(
+          () => page.evaluate<string>("location.search"),
+          (value) => value === "?q=abc",
+          `${library} /k65-search: location.search ?q=abc`,
+        )
+        await Bun.sleep(500)
+        expect(await page.evaluate<string>("location.search"), `${library} /k65-search: location.search`).toBe("?q=abc")
+        expect(
+          await page.evaluate<string>("document.activeElement?.id ?? ''"),
+          `${library} /k65-search: id of document.activeElement`,
+        ).toBe("k65-q")
+        expect(
+          await page.evaluate<string>(`document.getElementById("k65-q")?.value ?? null`),
+          `${library} /k65-search: value of #k65-q`,
+        ).toBe("abc")
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+  })
+})
+
+const bar = (page: Page) =>
+  page.evaluate<{ opacity: string; width: string } | null>(`(() => {
+    const element = document.querySelector("[data-hamur-loading-indicator]");
+    return element ? { opacity: element.style.opacity, width: element.style.width } : null;
+  })()`)
+
+const pendingLine = (page: Page) =>
+  page.evaluate<string | null>(`document.getElementById("k66-pending")?.textContent ?? null`)
+
+browserDescribe("K66 · loading indicator, pending state and the pending link", () => {
+  eachPreview((library, target) => {
+    browserTest(
+      `K66 (1) · ${library} · /k66-nav → /slow · the bar shows with a width at 400 ms and is hidden within 900 ms of the page`,
+      target,
+      async (page) => {
+        await page.goto("/k66-nav")
+        await Bun.sleep(300)
+        await page.click("K66 go slow")
+        await Bun.sleep(400)
+        const shown = await bar(page)
+        expect(shown, `${library} /slow at 400 ms: [data-hamur-loading-indicator] exists`).not.toBeNull()
+        expect(shown!.opacity, `${library} /slow at 400 ms: opacity of the bar`).toBe("1")
+        expect(
+          Number.parseFloat(shown!.width),
+          `${library} /slow at 400 ms: width of the bar (${shown!.width})`,
+        ).toBeGreaterThan(0)
+        await page.waitForLines(["K61 slow"], ["K66 nav"], 4000)
+        const hidden = await page.waitFor(
+          () => bar(page),
+          (value) => value?.opacity === "0" && value.width === "0%",
+          `${library} /slow: opacity 0 and width 0% of the bar`,
+          1000,
+        )
+        expect(hidden, `${library} /slow within 900 ms of the page: the bar`).toEqual({ opacity: "0", width: "0%" })
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      `K66 (2) · ${library} · /k66-nav → /slow · #k66-pending reads false at 500 ms, true at 1200 ms and false again once the page shows`,
+      target,
+      async (page) => {
+        await page.goto("/k66-nav")
+        await Bun.sleep(300)
+        await page.click("K66 go slow")
+        const clicked = Date.now()
+        await Bun.sleep(500 - (Date.now() - clicked))
+        expect(await pendingLine(page), `${library} /slow at 500 ms: #k66-pending`).toBe("false")
+        await Bun.sleep(1200 - (Date.now() - clicked))
+        expect(
+          await page.evaluate<boolean>(`document.getElementById("pending") !== null`),
+          `${library} /slow at 1200 ms: #pending is in the document`,
+        ).toBe(true)
+        expect(await pendingLine(page), `${library} /slow at 1200 ms: #k66-pending`).toBe("true")
+        await page.waitForLines(["K61 slow"], ["K61 pending"], 4000)
+        const after = await page.waitFor(
+          () => pendingLine(page),
+          (value) => value === "false",
+          `${library} /slow: #k66-pending false after the page`,
+          1000,
+        )
+        expect(after, `${library} /slow once #slow shows: #k66-pending`).toBe("false")
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      `K66 (3) · ${library} · /k66-nav → /slow · the clicked anchor has router-link-pending and aria-busy at 400 ms and nothing stays marked`,
+      target,
+      async (page) => {
+        await page.goto("/k66-nav")
+        await Bun.sleep(300)
+        await page.click("K66 go slow")
+        await Bun.sleep(400)
+        const anchor = await page.evaluate<{ pending: boolean; busy: string | null } | null>(`(() => {
+        const element = document.querySelector('a[href="/slow"]');
+        return element ? { pending: element.classList.contains("router-link-pending"), busy: element.getAttribute("aria-busy") } : null;
+      })()`)
+        expect(
+          anchor,
+          `${library} /k66-nav at 400 ms: the anchor to /slow (class router-link-pending, aria-busy true)`,
+        ).toEqual({ pending: true, busy: "true" })
+        await page.waitForLines(["K61 slow"], ["K66 nav"], 4000)
+        const marked = await page.waitFor(
+          () => page.evaluate<number>(`document.querySelectorAll("[aria-busy], .router-link-pending").length`),
+          (count) => count === 0,
+          `${library} /slow: no element with aria-busy or router-link-pending`,
+          1000,
+        )
+        expect(marked, `${library} /slow once #slow shows: elements with aria-busy or router-link-pending`).toBe(0)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      `K66 (4) · ${library} · /k66-nav → /k66-brief · the 1.1 s page shows no sooner than 1500 ms after the click`,
+      target,
+      async (page) => {
+        await page.goto("/k66-nav")
+        await Bun.sleep(300)
+        await page.click("K66 go brief")
+        const clicked = Date.now()
+        await page.waitFor(
+          () => page.evaluate<boolean>(`document.getElementById("k66-brief") !== null`),
+          Boolean,
+          `${library} /k66-brief: h1#k66-brief`,
+          5000,
+        )
+        const shownAt = Date.now() - clicked
+        expect(
+          shownAt,
+          `${library} /k66-brief: ms from the click to h1#k66-brief (pendingMs 1000 plus pendingMinMs 500)`,
+        ).toBeGreaterThanOrEqual(1500)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      `K66 (5) · ${library} · /k66-nav → /about · the bar never gets a width above 0`,
+      target,
+      async (page) => {
+        await page.goto("/k66-nav")
+        await Bun.sleep(300)
+        await page.evaluate(
+          `(() => { window.__k66Widest = 0; setInterval(() => { window.__k66Widest = Math.max(window.__k66Widest, Number.parseFloat(document.querySelector("[data-hamur-loading-indicator]")?.style.width) || 0); }, 10); })()`,
+        )
+        await page.click("K66 go about")
+        await page.waitForPage("About", "/about")
+        await Bun.sleep(1000)
+        expect(
+          await page.evaluate<number>("window.__k66Widest"),
+          `${library} /about: widest width of the bar in %, sampled every 10 ms`,
+        ).toBe(0)
+        expect(page.problems()).toEqual([])
+      },
+    )
+  })
+})

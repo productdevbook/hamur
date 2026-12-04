@@ -1,0 +1,35 @@
+{
+  "name": "playground-angular",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "scripts": {
+    "dev": "bun ../../../packages/hamur/bin/hamur.ts dev .",
+    "build": "bun ../../../packages/hamur/bin/hamur.ts build .",
+    "start": "bun run build && bun ../../../packages/hamur/bin/hamur.ts preview ."
+  },
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/platform-server": "^22.3.0",
+    "@hamur/adapter-angular": "workspace:*",
+    "@hamur/css": "workspace:*",
+    "@hamur/db": "workspace:*",
+    "@hamur/devtools": "workspace:*",
+    "@hamur/fonts": "workspace:*",
+    "@hamur/i18n": "workspace:*",
+    "@hamur/icon": "workspace:*",
+    "@hamur/image": "workspace:*",
+    "@hamur/seo": "workspace:*",
+    "hamur": "workspace:*",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}

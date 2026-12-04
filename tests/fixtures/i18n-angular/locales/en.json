@@ -1,0 +1,7 @@
+{
+  "home": { "title": "Home", "bold": "Hello <b>{name}</b>!" },
+  "about": { "title": "About" },
+  "posts": { "title": "Post", "hello": "Hello from the loader" },
+  "date": { "label": "Date" },
+  "error": { "notFound": "Page not found", "failed": "Something went wrong" }
+}

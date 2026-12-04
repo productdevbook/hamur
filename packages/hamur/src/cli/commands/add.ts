@@ -1,0 +1,277 @@
+import { lstat } from "node:fs/promises"
+import { join, relative, resolve, sep } from "node:path"
+import { findConfigFile, loadConfig } from "../../config/load.ts"
+import { importName } from "../../config/imports.ts"
+import { addModule, addToList } from "../config-edit.ts"
+import { findFirstPartyModule } from "../modules.ts"
+import {
+  camelName,
+  componentSource,
+  errorSource,
+  EXTENSIONS,
+  handlerSource,
+  isReserved,
+  layerSource,
+  layoutSource,
+  loaderSource,
+  middlewareSource,
+  moduleSource,
+  pageSource,
+  pluginSource,
+  toolSource,
+  type Library,
+} from "../add-templates.ts"
+import { CliError, type Command } from "../types.ts"
+
+const TEMPLATES = [
+  "page",
+  "layout",
+  "middleware",
+  "plugin",
+  "component",
+  "error",
+  "loader",
+  "handler",
+  "layer",
+  "module",
+  "tool",
+]
+const NO_NAME = ["error"]
+const METHODS = ["get", "post", "put", "patch", "delete", "query"]
+const NAME_SEGMENT = /^[A-Za-z0-9_\-.[\]()@]+$/
+
+const posix = (path: string): string => path.split(sep).join("/")
+
+function checkName(name: string): void {
+  const segments = name.split("/")
+  if (segments.some((segment) => !NAME_SEGMENT.test(segment) || segment.includes(".."))) {
+    throw new CliError(
+      "HAMUR_E0172",
+      `Invalid name "${name}"; use letters, digits and _ - . [ ] ( ) @ separated by "/"`,
+    )
+  }
+}
+
+function checkFlags(template: string, values: Record<string, string | boolean | undefined>): void {
+  if (template !== "handler") {
+    for (const flag of ["route", "method"])
+      if (values[flag] !== undefined) throw new CliError("HAMUR_E0173", `--${flag} is for the handler template`)
+  }
+  if (template !== "page" && values.loader === true)
+    throw new CliError("HAMUR_E0174", "--loader is for the page template")
+  const route = values.route
+  if (route !== undefined && (typeof route !== "string" || !route.startsWith("/")))
+    throw new CliError("HAMUR_E0175", `--route must be a path starting with "/" (got ${JSON.stringify(route)})`)
+  const method = values.method
+  if (method !== undefined && (typeof method !== "string" || !METHODS.includes(method)))
+    throw new CliError("HAMUR_E0176", `--method must be one of ${METHODS.join(", ")} (got ${JSON.stringify(method)})`)
+  if (typeof method === "string" && method !== "get" && method !== "post" && route === undefined)
+    throw new CliError(
+      "HAMUR_E0177",
+      `--method ${method} needs --route: only GET and POST handlers have no public route`,
+    )
+}
+
+function exportedNames(door: string): Set<string> {
+  const names = new Set<string>()
+  for (const match of door.matchAll(/^\s*export\s*\{([^}]*)\}/gm)) {
+    for (const part of match[1]!.split(",")) {
+      const name = part
+        .trim()
+        .split(/\s+as\s+/)
+        .pop()
+      if (name) names.add(name)
+    }
+  }
+  for (const match of door.matchAll(/^\s*export\s+(?:const|let|var|function|class)\s+([\w$]+)/gm)) names.add(match[1]!)
+  return names
+}
+
+async function assertNoLinks(root: string, path: string): Promise<void> {
+  const parts = relative(root, path).split(sep)
+  for (let depth = 1; depth <= parts.length; depth++) {
+    const at = join(root, ...parts.slice(0, depth))
+    const stats = await lstat(at).catch(() => undefined)
+    if (!stats) return
+    if (stats.isSymbolicLink())
+      throw new CliError(
+        "HAMUR_E0159",
+        `${posix(relative(root, at))} is a symbolic link; hamur add does not write through links`,
+      )
+  }
+}
+
+interface Plan {
+  files: Array<{ path: string; content: string }>
+  edits: Array<{ path: string; content: string }>
+}
+
+export const add: Command = {
+  name: "add",
+  summary: "Write a page, layout, handler or other file from a template",
+  usage: `hamur add <${TEMPLATES.join("|")}> <name> [root] [--force] [--route <path>] [--method <name>] [--loader] [--debug]`,
+  positional: "root",
+  positionals: 3,
+  options: {
+    force: { type: "boolean" },
+    route: { type: "string" },
+    method: { type: "string" },
+    loader: { type: "boolean" },
+    debug: { type: "boolean" },
+  },
+  async run({ positionals, values, out }) {
+    const [template = "", ...rest] = positionals
+    if (!TEMPLATES.includes(template)) {
+      if (findFirstPartyModule(template))
+        throw new CliError(
+          "HAMUR_E0178",
+          `Unknown template "${template}"; to add a module run hamur module add ${template}`,
+        )
+      throw new CliError("HAMUR_E0178", `Unknown template "${template}"; use one of: ${TEMPLATES.join(", ")}`)
+    }
+    const takesName = !NO_NAME.includes(template)
+    const name = takesName ? rest.shift() : undefined
+    if (takesName && name === undefined) throw new CliError("HAMUR_E0179", `hamur add ${template} needs a name`)
+    if (rest.length > 1) throw new CliError("HAMUR_E0068", `Unexpected argument: ${rest[1]}`)
+    if (name !== undefined) checkName(name)
+    checkFlags(template, values)
+
+    const root = resolve(rest[0] ?? ".")
+    const config = await loadConfig({ rootDir: root })
+    if (template === "tool" && !config.experimental.webmcp)
+      throw new CliError("HAMUR_E0178", 'Unknown template "tool"; set experimental.webmcp to add tools')
+    const library = config.framework as Library
+    const extension = EXTENSIONS[library]
+    if (!extension)
+      throw new CliError("HAMUR_E0180", `hamur add has no templates for the library "${config.framework}"`)
+
+    const shown = (path: string) => posix(relative(root, path))
+    const force = values.force === true
+    const plan: Plan = { files: [], edits: [] }
+    const file = (path: string, content: string) => plan.files.push({ path, content })
+    const pagesDir = join(config.srcDir, config.dir.pages[0]!)
+    const leaf = name?.split("/").pop() ?? ""
+    let doorLine: { path: string; exportName: string; line: string } | undefined
+    let listEdit: { key: "modules" | "extends"; entry: string } | undefined
+    let hint: string | undefined
+
+    switch (template) {
+      case "page":
+        file(join(pagesDir, `${name}.${extension}`), pageSource(library, leaf, values.loader === true))
+        if (values.loader === true) file(join(pagesDir, `${name}.load.ts`), loaderSource(leaf))
+        break
+      case "layout":
+        file(join(config.srcDir, config.dir.layouts, `${name}.${extension}`), layoutSource(library, leaf))
+        break
+      case "middleware": {
+        const path = join(config.srcDir, config.dir.middleware, `${name}.ts`)
+        file(path, middlewareSource())
+        const local = camelName(leaf)
+        const binding = local === "" || isReserved(local) ? "middleware" : local
+        const from = posix(relative(pagesDir, path))
+        hint = `Import it where it runs, for every route in ${shown(join(pagesDir, "_meta.ts"))}: import ${binding} from "${from.startsWith(".") ? from : `./${from}`}"; export const meta = { middleware: [${binding}] }`
+        break
+      }
+      case "plugin":
+        file(join(config.srcDir, "plugins", `${name}.ts`), pluginSource())
+        break
+      case "component":
+        file(join(config.srcDir, "components", `${name}.${extension}`), componentSource(library, leaf))
+        break
+      case "error":
+        file(join(config.srcDir, `error.${extension}`), errorSource(library))
+        break
+      case "tool":
+        file(join(config.srcDir, "tools", `${name}.ts`), toolSource(leaf))
+        break
+      case "loader": {
+        let dir: string | undefined
+        for (const candidate of config.dir.pages) {
+          if (await Bun.file(join(config.srcDir, candidate, `${name}.${extension}`)).exists())
+            dir = join(config.srcDir, candidate)
+        }
+        if (!dir)
+          throw new CliError(
+            "HAMUR_E0181",
+            `${shown(join(pagesDir, `${name}.${extension}`))} does not exist; run hamur add page ${name} first`,
+          )
+        file(join(dir, `${name}.load.ts`), loaderSource(leaf))
+        break
+      }
+      case "handler": {
+        const exportName = camelName(leaf)
+        if (exportName === "" || isReserved(exportName))
+          throw new CliError(
+            "HAMUR_E0172",
+            `Invalid name "${name}"; the last segment must make an export name that starts with a letter and is not a reserved word`,
+          )
+        const method = values.method as string | undefined
+        file(
+          join(config.serverDir, `${name}.ts`),
+          handlerSource(exportName, values.route as string | undefined, method?.toUpperCase()),
+        )
+        doorLine = {
+          path: join(config.serverDir, "index.ts"),
+          exportName,
+          line: `export { ${exportName} } from "./${name}.ts"`,
+        }
+        break
+      }
+      case "layer":
+        file(join(root, "layers", name!, "hamur.config.ts"), layerSource(name!))
+        listEdit = { key: "extends", entry: `./layers/${name}` }
+        break
+      case "module":
+        file(join(root, "modules", `${name}.ts`), moduleSource(name!))
+        listEdit = { key: "modules", entry: `./modules/${name}.ts` }
+        break
+    }
+
+    for (const target of plan.files) {
+      await assertNoLinks(root, target.path)
+      if (!force && (await Bun.file(target.path).exists()))
+        throw new CliError("HAMUR_E0182", `${shown(target.path)} exists; pass --force to replace it`)
+    }
+
+    if (doorLine) {
+      await assertNoLinks(root, doorLine.path)
+      const door = (await Bun.file(doorLine.path).exists()) ? await Bun.file(doorLine.path).text() : undefined
+      const present = door !== undefined && exportedNames(door).has(doorLine.exportName)
+      if (present && !force)
+        throw new CliError("HAMUR_E0183", `${shown(doorLine.path)} already exports "${doorLine.exportName}"`)
+      const line = `${doorLine.line}${door?.trimEnd().endsWith(";") ? ";" : ""}`
+      if (!present)
+        plan.edits.push({
+          path: doorLine.path,
+          content:
+            door === undefined || door === "" ? `${line}\n` : `${door}${door.endsWith("\n") ? "" : "\n"}${line}\n`,
+        })
+    }
+
+    if (listEdit) {
+      const configFile = await findConfigFile(root)
+      if (!configFile)
+        throw new CliError(
+          "HAMUR_E0184",
+          listEdit.key === "modules"
+            ? `No hamur.config.ts; import ${importName(listEdit.entry)} from ${JSON.stringify(listEdit.entry)} and list it in modules yourself`
+            : `No hamur.config.ts; add ${JSON.stringify(listEdit.entry)} to ${listEdit.key} yourself`,
+        )
+      await assertNoLinks(root, configFile)
+      const source = await Bun.file(configFile).text()
+      const next =
+        listEdit.key === "modules" ? addModule(source, listEdit.entry) : addToList(source, listEdit.key, listEdit.entry)
+      if (next !== source) plan.edits.push({ path: configFile, content: next })
+    }
+
+    for (const target of plan.files) {
+      await Bun.write(target.path, target.content)
+      out(`Wrote ${shown(target.path)}`)
+    }
+    for (const edit of plan.edits) {
+      await Bun.write(edit.path, edit.content)
+      out(`Updated ${shown(edit.path)}`)
+    }
+    if (hint) out(hint)
+  },
+}

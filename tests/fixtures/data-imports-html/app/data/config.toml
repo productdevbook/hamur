@@ -1,0 +1,3 @@
+[server]
+name = "toml-name"
+port = 8080

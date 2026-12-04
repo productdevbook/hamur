@@ -1,0 +1,9 @@
+{
+  "sub": "auth0|65f1c0de2b1a4c0012345678",
+  "nickname": "jdoe",
+  "name": "Jane Doe",
+  "picture": "https://s.gravatar.com/avatar/abc.png",
+  "updated_at": "2026-11-01T10:00:00.000Z",
+  "email": "jane@example.com",
+  "email_verified": true
+}

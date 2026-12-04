@@ -1,0 +1,3 @@
+from,to,status
+/about-us,/about,301
+/jobs,https://jobs.example.com/,307

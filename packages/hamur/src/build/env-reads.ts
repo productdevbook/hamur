@@ -1,0 +1,131 @@
+import { join, resolve } from "node:path"
+import { shownPath } from "../config/errors.ts"
+import { fromRealPath, realPath } from "./paths.ts"
+import type { ChainStep } from "./transform-chain.ts"
+
+export interface EnvRead {
+  file: string
+  line: number
+  column: number
+  name: string
+}
+
+const READ = /\bprocess\.env(?:\.([A-Za-z_$][\w$]*)|\[\s*(["'])([^"'\\\n]+)\2\s*\])/g
+const COMMENTS = /\/\*[\s\S]*?\*\/|^[ \t]*\/\/.*$/gm
+const TYPEOF_PROCESS = /typeof\s+process\b/
+const SERVER_BRANCH = /(?<!!\s*)import\.meta\.server\b/
+
+const blank = (text: string) => text.replace(/[^\n]/g, " ")
+
+function boundaryBefore(source: string, index: number): number {
+  return (
+    Math.max(
+      source.lastIndexOf(";", index - 1),
+      source.lastIndexOf("{", index - 1),
+      source.lastIndexOf("}", index - 1),
+    ) + 1
+  )
+}
+
+/** True when the statement holding `index`, or the head of a block around it, tests `typeof process` (and, with `server`, `import.meta.server`). */
+function guarded(source: string, index: number, server: boolean): boolean {
+  const test = (text: string) => TYPEOF_PROCESS.test(text) || (server && SERVER_BRANCH.test(text))
+  if (test(source.slice(boundaryBefore(source, index), index))) return true
+  let depth = 0
+  for (let at = index - 1; at >= 0; at--) {
+    const char = source[at]
+    if (char === "}") depth++
+    else if (char === "{") {
+      if (depth > 0) depth--
+      else if (test(source.slice(boundaryBefore(source, at), at))) return true
+    }
+  }
+  return false
+}
+
+/** Every `process.env.<NAME>` and `process.env["<NAME>"]` read in `source` other than `NODE_ENV`, with its 1-based line and column; `server` also treats an `import.meta.server` branch as guarded. */
+export function scanEnvReads(source: string, options: { server?: boolean } = {}): Omit<EnvRead, "file">[] {
+  const text = source.replace(COMMENTS, blank)
+  const reads: Omit<EnvRead, "file">[] = []
+  for (const found of text.matchAll(READ)) {
+    const name = found[1] ?? found[3]!
+    if (name === "NODE_ENV" || guarded(text, found.index, options.server ?? false)) continue
+    const before = text.slice(0, found.index)
+    const lineStart = before.lastIndexOf("\n") + 1
+    reads.push({ name, line: before.split("\n").length, column: found.index - lineStart + 1 })
+  }
+  return reads
+}
+
+export function envReadMessage(rootDir: string, read: EnvRead): string {
+  const access = /^[A-Za-z_$][\w$]*$/.test(read.name)
+    ? `process.env.${read.name}`
+    : `process.env[${JSON.stringify(read.name)}]`
+  return `${shownPath(rootDir, fromRealPath([rootDir])(read.file))}:${read.line}:${read.column}: ${access} reaches the client bundle; use useRuntimeConfig().public, import.meta.env or #hamur/env/public`
+}
+
+/** An input the scan reads: an app or layer file, not a package under `node_modules` and not a `namespace:` module such as Hamur's virtual ones. */
+export function sourceFile(input: string): string | undefined {
+  if (/^[\w-]+:/.test(input) && !input.startsWith("/")) return undefined
+  const file = realPath(resolve(process.cwd(), input))
+  return file.split(/[\\/]/).includes("node_modules") ? undefined : file
+}
+
+/**
+ * The reads of `process.env.<NAME>` that the client build left in its output. A read counts when the chunk holding
+ * its input still contains the same read after minify and `define`.
+ */
+export async function findEnvReads(
+  metafile: Bun.BuildMetafile,
+  options: { rootDir: string; outdir: string },
+): Promise<EnvRead[]> {
+  const chunks = new Map<string, string[]>()
+  for (const [path, output] of Object.entries(metafile.outputs)) {
+    if (!path.endsWith(".js")) continue
+    const text = await Bun.file(join(options.outdir, path)).text()
+    if (!text.includes("process.env")) continue
+    for (const input of Object.keys(output.inputs)) {
+      const texts = chunks.get(input)
+      if (texts) texts.push(text)
+      else chunks.set(input, [text])
+    }
+  }
+  const reads: EnvRead[] = []
+  for (const [input, texts] of chunks) {
+    const file = sourceFile(input)
+    if (!file) continue
+    const source = await Bun.file(file)
+      .text()
+      .catch(() => undefined)
+    if (source === undefined) continue
+    for (const read of scanEnvReads(source)) {
+      const forms = [`process.env.${read.name}`, `process.env["${read.name}"]`, `process.env['${read.name}']`]
+      if (texts.some((text) => forms.some((form) => text.includes(form)))) reads.push({ file, ...read })
+    }
+  }
+  return reads.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column)
+}
+
+const SOURCE = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
+
+/** Dev: the same scan on the source of each app file the client bundler loads, as a chain check; one warning per location per process. */
+export function envReadsStep(rootDir: string, warn: (message: string) => void): ChainStep {
+  const warned = new Set<string>()
+  return {
+    name: "hamur:env-reads",
+    check: true,
+    files: SOURCE,
+    sees: (path, namespace) =>
+      namespace === "file" && SOURCE.test(path) && !path.split(/[\\/]/).includes("node_modules"),
+    code: /\bprocess\.env\b/,
+    transform(_code, { path, source }) {
+      for (const read of scanEnvReads(source!, { server: true })) {
+        const message = envReadMessage(rootDir, { file: path, ...read })
+        if (warned.has(message)) continue
+        warned.add(message)
+        warn(message)
+      }
+      return undefined
+    },
+  }
+}

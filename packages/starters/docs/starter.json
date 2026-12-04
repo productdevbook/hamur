@@ -1,0 +1,4 @@
+{
+  "description": "Documentation pages from Markdown with a sidebar",
+  "libraries": ["react", "html"]
+}

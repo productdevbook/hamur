@@ -1,0 +1,5 @@
+{
+  "api": { "saved": "Saved" },
+  "error": { "notFound": "Page not found", "failed": "Something went wrong" },
+  "blog": { "title": "Blog" }
+}

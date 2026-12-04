@@ -1,0 +1,68 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig/core.json"
+    },
+    {
+      "path": "./tsconfig/react.json"
+    },
+    {
+      "path": "./tsconfig/app-react.json"
+    },
+    {
+      "path": "./tsconfig/docs-react.json"
+    },
+    {
+      "path": "./tsconfig/actions.json"
+    },
+    {
+      "path": "./tsconfig/preact.json"
+    },
+    {
+      "path": "./tsconfig/solid.json"
+    },
+    {
+      "path": "./tsconfig/svelte.json"
+    },
+    {
+      "path": "./tsconfig/vue.json"
+    },
+    {
+      "path": "./tsconfig/html.json"
+    },
+    {
+      "path": "./tsconfig/angular.json"
+    },
+    {
+      "path": "./tsconfig/sw.json"
+    },
+    {
+      "path": "./tsconfig/docs-data.json"
+    },
+    {
+      "path": "./tsconfig/typegen-graphql.json"
+    },
+    {
+      "path": "./tsconfig/typegen-websocket.json"
+    },
+    {
+      "path": "./tsconfig/typegen-events.json"
+    },
+    {
+      "path": "./tsconfig/typed-test-fetch.json"
+    },
+    {
+      "path": "./tsconfig/i18n-types.json"
+    },
+    {
+      "path": "./tsconfig/i18n-no-prefix.json"
+    },
+    {
+      "path": "./tsconfig/db-types.json"
+    },
+    {
+      "path": "./tsconfig/db-types-multi.json"
+    }
+  ]
+}

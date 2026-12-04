@@ -1,0 +1,15 @@
+{
+  "name": "migrate-nuxt-in",
+  "private": true,
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "dependencies": {
+    "@nuxt/image": "^1.10.0",
+    "nuxt": "^3.17.0",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@nuxtjs/color-mode": "^3.5.0"
+  }
+}

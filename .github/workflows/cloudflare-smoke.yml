@@ -1,0 +1,101 @@
+name: cloudflare-smoke
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/hamur/src/presets/cloudflare*"
+      - "packages/hamur/src/server/websocket*"
+      - "packages/hamur/src/build/**"
+      - "tests/fixtures/cloudflare-smoke/**"
+      - "tests/cloudflare-smoke.ts"
+      - ".github/workflows/cloudflare-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-smoke
+  cancel-in-progress: false
+
+jobs:
+  cloudflare-deploy:
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-4x8
+    timeout-minutes: 15
+    env:
+      HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_SMOKE_API_TOKEN != '' }}
+      WRANGLER_VERSION: 4.152.0
+      WORKER_NAME: hamur-ci-smoke-${{ github.run_id }}
+    steps:
+      - name: Skip without a Cloudflare token
+        if: env.HAS_CLOUDFLARE != 'true'
+        run: echo "::notice::CLOUDFLARE_SMOKE_API_TOKEN is empty; the Cloudflare smoke test is skipped"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.HAS_CLOUDFLARE == 'true'
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: env.HAS_CLOUDFLARE == 'true'
+        with:
+          bun-version: 1.4.5
+          no-cache: true
+      - name: Install
+        if: env.HAS_CLOUDFLARE == 'true'
+        run: bun install --frozen-lockfile
+      - name: Link the workspace packages into the fixture
+        if: env.HAS_CLOUDFLARE == 'true'
+        run: FIXTURE=tests/fixtures/cloudflare-smoke bun -e 'const { linkPackages } = await import("./tests/utils/app.ts"); await linkPackages(`${process.cwd()}/${process.env.FIXTURE}`)'
+      - name: Build the fixture with the cloudflare preset
+        if: env.HAS_CLOUDFLARE == 'true'
+        run: bun ../../../packages/hamur/bin/hamur.ts build . --preset cloudflare
+        working-directory: tests/fixtures/cloudflare-smoke
+      - name: Deploy to workers.dev
+        if: env.HAS_CLOUDFLARE == 'true'
+        id: deploy
+        working-directory: tests/fixtures/cloudflare-smoke
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SMOKE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          bunx wrangler@"$WRANGLER_VERSION" deploy --config .output/wrangler.json --name "$WORKER_NAME" 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+          [ "${PIPESTATUS[0]}" = 0 ] && exit 0
+          grep -q "code: 10007" "$RUNNER_TEMP/deploy.log" || exit 1
+          # wrangler's triggers step reads the new /workers/workers/<name> API, which keeps answering 10007 for a script the scripts API already holds; enable workers.dev through the scripts API instead (the fixture has no routes or crons)
+          status=$(curl -sS -o "$RUNNER_TEMP/subdomain.json" -w '%{http_code}' -X POST -H "authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "content-type: application/json" --data '{"enabled":true,"previews_enabled":false}' "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/subdomain")
+          [ "$status" = 200 ] && { echo "::warning::wrangler's triggers step got code 10007; workers.dev enabled through the scripts API"; exit 0; }
+          echo "::error::Cloudflare answered $status to enabling workers.dev for $WORKER_NAME"; jq -c '.errors' "$RUNNER_TEMP/subdomain.json" || true
+          exit 1
+      - name: Read the workers.dev URL
+        if: env.HAS_CLOUDFLARE == 'true'
+        id: url
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SMOKE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          subdomain=$(curl -sS --fail-with-body -H "authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | jq -r '.result.subdomain // empty')
+          [ -n "$subdomain" ] || { echo "::error::the account has no workers.dev subdomain"; exit 1; }
+          url="https://$WORKER_NAME.$subdomain.workers.dev"
+          echo "worker: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Smoke test the Worker
+        if: env.HAS_CLOUDFLARE == 'true'
+        env:
+          DEPLOYMENT_URL: ${{ steps.url.outputs.url }}
+        run: bun tests/cloudflare-smoke.ts "$DEPLOYMENT_URL"
+      - name: Delete the Worker and its Durable Object namespace
+        if: always() && env.HAS_CLOUDFLARE == 'true' && steps.deploy.outcome != 'skipped'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SMOKE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # force=true deletes the Durable Object namespaces the script defines along with it.
+          status=$(curl -sS -o "$RUNNER_TEMP/delete.json" -w '%{http_code}' -X DELETE -H "authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME?force=true")
+          case "$status" in
+            200) echo "deleted $WORKER_NAME" ;;
+            404) echo "$WORKER_NAME was not deployed" ;;
+            *) echo "::error::Cloudflare answered $status to the delete of $WORKER_NAME"; jq -c '.errors' "$RUNNER_TEMP/delete.json" || true; exit 1 ;;
+          esac

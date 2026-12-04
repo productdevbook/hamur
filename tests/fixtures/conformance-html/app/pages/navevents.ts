@@ -1,0 +1,13 @@
+import { Link, useHead } from "@hamur/adapter-html"
+
+export default function NavEvents(): string {
+  useHead({
+    script: [
+      {
+        innerHTML:
+          'if(!window.__navEvents){window.__navEvents=[];document.addEventListener("hamur:afternavigate",function(e){window.__navEvents.push(e.detail.type)})}',
+      },
+    ],
+  })
+  return `<main><h1>Events</h1><p>${Link({ to: "/about", children: "Events away" })}</p></main>`
+}

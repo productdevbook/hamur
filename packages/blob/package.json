@@ -1,0 +1,14 @@
+{
+  "name": "@hamur/blob",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts",
+    "./client": "./src/client/index.ts"
+  },
+  "peerDependencies": {
+    "hamur": "workspace:*"
+  }
+}

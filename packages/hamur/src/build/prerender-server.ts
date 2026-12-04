@@ -1,0 +1,325 @@
+import { pathToFileURL } from "node:url"
+import {
+  collectCacheTags,
+  collectChecks,
+  collectErrors,
+  collectPrerenderRoutes,
+  collectServerIslands,
+  collectShell,
+  collectStaticReads,
+  createSharedData,
+  hasNonce,
+  isMiddlewareRedirect,
+  loadPrerenderServer,
+  markEntries,
+  markErrorPage,
+  markFullPayload,
+  markFullRender,
+  markNotFound,
+  markPrerender,
+  markRedirectPage,
+  markSharedData,
+  settlePrerenderRuns,
+  takeFunctionCalls,
+  type EntriesAsk,
+  type RedirectPageProps,
+  type ShellBuild,
+} from "../shared/prerender.ts"
+import { stringify } from "../shared/serialize.ts"
+
+const ORIGIN = "http://localhost"
+
+/** One request of the prerender as plain data, so the main thread can send it to a worker; each flag is a mark or a collected list the answering thread sets. */
+export interface PrerenderAsk {
+  /** Below `app.baseURL`, with its query. */
+  path: string
+  accept: string
+  headers?: Record<string, string>
+  /** Reads the body whatever the status; else only a 2xx body is read. */
+  anyStatus?: boolean
+  fullRender?: boolean
+  fullPayload?: boolean
+  notFound?: boolean
+  errorPage?: number
+  redirectPage?: RedirectPageProps
+  entries?: EntriesAsk
+  routes?: boolean
+  islands?: boolean
+  shell?: boolean
+  staticReads?: boolean
+  cacheTags?: boolean
+  errors?: boolean
+}
+
+export interface PrerenderAnswer {
+  status: number
+  headers: [string, string][]
+  /** The text of a text, JSON, XML or JavaScript answer, the bytes of any other; empty when the body was not read. */
+  body: string | Uint8Array
+  middlewareRedirect: boolean
+  nonce: boolean
+  routes: string[]
+  islands: string[]
+  shell?: ShellBuild
+  staticReads: string[]
+  cacheTags: string[]
+  /** The handlers with `authorize` the answer called, each as `<file>#<export>`. */
+  checks: string[]
+  /** The errors the render reported, each as its stack. */
+  errors: string[]
+}
+
+/** A server function call a page render made, its input as `stringify` text, or why that text could not be made. */
+export interface RecordedCall {
+  path: string
+  input?: string
+  error?: string
+}
+
+export interface PrerenderServer {
+  ask(ask: PrerenderAsk): Promise<PrerenderAnswer>
+  /** The calls recorded since the last take, by function id. */
+  takeFunctionCalls(): Promise<Map<string, RecordedCall[]>>
+  /** Resolves once every `enqueue` run of the server settled. */
+  settle(): Promise<void>
+  close(): void
+}
+
+export interface ServerEntry {
+  /** `.output/server/index.mjs`. */
+  entry: string
+  /** `app.baseURL` without its trailing slash. */
+  base: string
+  sharedData: boolean
+}
+
+export type PrerenderFetch = (request: Request) => Promise<Response>
+
+export const isTextual = (type: string) =>
+  type === "" || /^text\/|^application\/(?:[\w.-]+\+)?(?:json|xml|javascript)\b|\+(?:json|xml)\b/i.test(type)
+
+export const answerText = (answer: PrerenderAnswer): string =>
+  typeof answer.body === "string" ? answer.body : new TextDecoder().decode(answer.body)
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+/** Imports the built server the way the in-process prerender always has: untraced, with a fresh module, and one shared-data map. */
+export async function loadServer({ entry, sharedData }: ServerEntry): Promise<PrerenderFetch> {
+  const url = pathToFileURL(entry)
+  url.search = `?prerender=${Date.now()}`
+  const loaded = (await loadPrerenderServer(() => import(url.href))).default as {
+    fetch(request: Request): Promise<Response>
+  }
+  const shared = createSharedData()
+  return sharedData ? (request) => loaded.fetch(markSharedData(request, shared)) : (request) => loaded.fetch(request)
+}
+
+/** The one answering step, run in process with one worker and inside each worker with several. */
+export async function answer(fetch: PrerenderFetch, base: string, ask: PrerenderAsk): Promise<PrerenderAnswer> {
+  const request = markPrerender(
+    new Request(`${ORIGIN}${base}${ask.path}`, { headers: { accept: ask.accept, ...ask.headers } }),
+  )
+  if (ask.fullRender) markFullRender(request)
+  if (ask.fullPayload) markFullPayload(request)
+  if (ask.notFound) markNotFound(request)
+  if (ask.errorPage !== undefined) markErrorPage(request, ask.errorPage)
+  if (ask.redirectPage) markRedirectPage(request, ask.redirectPage)
+  if (ask.entries) markEntries(request, ask.entries)
+  const shell = ask.shell ? collectShell(request) : undefined
+  const staticReads = ask.staticReads ? collectStaticReads(request) : []
+  const cacheTags = ask.cacheTags ? collectCacheTags(request) : []
+  const checks = collectChecks(request)
+  const errors = ask.errors ? collectErrors(request) : []
+  const routes = ask.routes ? collectPrerenderRoutes(request) : []
+  const islands = ask.islands ? collectServerIslands(request) : []
+  const response = await fetch(request)
+  const nonce = hasNonce(response)
+  const refused = islands.length > 0 || staticReads.length > 0 || shell?.refused !== undefined
+  let body: string | Uint8Array = ""
+  if (!refused && (ask.anyStatus || response.ok))
+    body = isTextual(response.headers.get("content-type") ?? "")
+      ? await response.text()
+      : new Uint8Array(await response.arrayBuffer())
+  else await response.body?.cancel()
+  return {
+    status: response.status,
+    headers: [...response.headers],
+    body,
+    middlewareRedirect: isMiddlewareRedirect(response),
+    nonce,
+    routes: [...routes],
+    islands: [...islands],
+    ...(shell ? { shell: { ...shell } } : {}),
+    staticReads: [...staticReads],
+    cacheTags: [...cacheTags],
+    checks: [...checks],
+    errors: [...errors],
+  }
+}
+
+/** The calls `takeFunctionCalls` holds, with each input as the text a GET endpoint reads. */
+export function recordedCalls(): Map<string, RecordedCall[]> {
+  const taken = new Map<string, RecordedCall[]>()
+  for (const [id, calls] of takeFunctionCalls()) {
+    taken.set(
+      id,
+      calls.map(({ input, path }) => {
+        try {
+          return { path, input: stringify(input, "input") }
+        } catch (error) {
+          return { path, error: messageOf(error) }
+        }
+      }),
+    )
+  }
+  return taken
+}
+
+/** `prerender.workers: 1`: the built server in this process. */
+export async function inProcessServer(entry: ServerEntry): Promise<PrerenderServer> {
+  const fetch = await loadServer(entry)
+  return {
+    ask: (ask) => answer(fetch, entry.base, ask),
+    takeFunctionCalls: async () => recordedCalls(),
+    settle: settlePrerenderRuns,
+    close() {},
+  }
+}
+
+/** What the main thread asks a prerender worker to do. */
+export type WorkerCommand =
+  | { type: "start"; entry: ServerEntry; flag: string }
+  | { type: "ask"; ask: PrerenderAsk }
+  | { type: "calls" }
+  | { type: "settle" }
+
+/** A command with the `id` its reply carries. */
+export type WorkerMessage = WorkerCommand & { id: number }
+
+/** A worker's reply: `value` for the message `id`, or the error it threw. */
+export type WorkerReply = { id: number; value?: unknown; error?: { name: string; message: string } }
+
+/** A worker that stopped while the build still needed it; the build fails with it, whatever `prerender.failOnError` says. */
+export class PrerenderWorkerExit extends Error {}
+
+interface Pending {
+  path?: string
+  resolve(value: unknown): void
+  reject(error: Error): void
+}
+
+interface Slot {
+  index: number
+  worker: Worker
+  held: Map<number, Pending>
+  asks: number
+}
+
+const WORKER_URL = new URL("./prerender-worker.ts", import.meta.url).href
+
+/** `workers` Bun workers, each importing the built server; the main thread keeps the one queue and hands each worker at most `concurrency` asks at a time. */
+export async function workerPool(
+  entry: ServerEntry,
+  { workers, concurrency, flag }: { workers: number; concurrency: number; flag: string },
+): Promise<PrerenderServer> {
+  let next = 0
+  let failure: Error | undefined
+  let closing = false
+  const waiting: { ask: PrerenderAsk; resolve(value: unknown): void; reject(error: Error): void }[] = []
+  const slots: Slot[] = []
+
+  const close = () => {
+    closing = true
+    for (const slot of slots) slot.worker.terminate()
+  }
+
+  const fail = (error: Error) => {
+    if (failure) return
+    failure = error
+    close()
+    for (const slot of slots) {
+      for (const pending of slot.held.values()) pending.reject(error)
+      slot.held.clear()
+    }
+    for (const queued of waiting.splice(0)) queued.reject(error)
+  }
+
+  const stopped = (slot: Slot, how: string, detail = "") => {
+    const held = [...new Set([...slot.held.values()].flatMap(({ path }) => (path === undefined ? [] : [path])))].sort()
+    return new PrerenderWorkerExit(
+      `Prerender worker ${slot.index + 1} ${how}${held.length ? ` while rendering ${held.join(", ")}` : ""}${detail}`,
+    )
+  }
+
+  const send = (slot: Slot, message: WorkerCommand, path?: string) =>
+    new Promise<unknown>((resolve, reject) => {
+      if (failure) return reject(failure)
+      const id = next++
+      slot.held.set(id, { ...(path === undefined ? {} : { path }), resolve, reject })
+      slot.worker.postMessage({ ...message, id } satisfies WorkerMessage)
+    })
+
+  const pump = () => {
+    while (waiting.length && !failure) {
+      const slot = slots.reduce<Slot | undefined>(
+        (best, candidate) => (candidate.asks < concurrency && (!best || candidate.asks < best.asks) ? candidate : best),
+        undefined,
+      )
+      if (!slot) return
+      const { ask, resolve, reject } = waiting.shift()!
+      slot.asks++
+      send(slot, { type: "ask", ask }, ask.path).then(resolve, reject)
+    }
+  }
+
+  try {
+    for (let index = 0; index < workers; index++) {
+      const slot: Slot = { index, worker: new Worker(WORKER_URL), held: new Map(), asks: 0 }
+      slot.worker.addEventListener("message", (event: MessageEvent<WorkerReply>) => {
+        const { id, value, error } = event.data
+        const pending = slot.held.get(id)
+        if (!pending) return
+        slot.held.delete(id)
+        if (pending.path !== undefined) slot.asks--
+        if (error) pending.reject(Object.assign(new Error(error.message), { name: error.name }))
+        else pending.resolve(value)
+        pump()
+      })
+      slot.worker.addEventListener("error", (event: ErrorEvent) => {
+        event.preventDefault()
+        fail(stopped(slot, "failed", `: ${event.message}`))
+      })
+      slot.worker.addEventListener("close", (event) => {
+        if (!closing) fail(stopped(slot, `exited with code ${(event as CloseEvent).code}`))
+      })
+      slots.push(slot)
+    }
+    await Promise.all(slots.map((slot) => send(slot, { type: "start", entry, flag })))
+  } catch (error) {
+    close()
+    throw error
+  }
+
+  return {
+    ask: (ask) =>
+      new Promise<PrerenderAnswer>((resolve, reject) => {
+        if (failure) return reject(failure)
+        waiting.push({ ask, resolve: resolve as (value: unknown) => void, reject })
+        pump()
+      }),
+    async takeFunctionCalls() {
+      const merged = new Map<string, RecordedCall[]>()
+      for (const taken of (await Promise.all(slots.map((slot) => send(slot, { type: "calls" })))) as [
+        string,
+        RecordedCall[],
+      ][][]) {
+        for (const [id, calls] of taken) merged.set(id, [...(merged.get(id) ?? []), ...calls])
+      }
+      return merged
+    },
+    async settle() {
+      await Promise.all(slots.map((slot) => send(slot, { type: "settle" })))
+    },
+    close,
+  }
+}

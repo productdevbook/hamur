@@ -1,0 +1,11 @@
+{
+  "name": "migrate-sveltekit-in",
+  "private": true,
+  "dependencies": {
+    "@sveltejs/kit": "^2.0.0",
+    "svelte": "^5.0.0"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-auto": "^6.0.0"
+  }
+}

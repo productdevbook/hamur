@@ -1,0 +1,1592 @@
+import { afterEach, beforeEach, expect, test } from "bun:test"
+import { setPrerenderedData } from "../app/data.ts"
+import { runtimeConfigOf, type AppContext, type ClientRuntimeConfig } from "../app/app.ts"
+import type { AppPluginRecord } from "../app/plugin.ts"
+import type { LazyRoute } from "../app/routes.ts"
+import type { Head } from "../app/head.ts"
+import { ReducedValue, setAmbientPayloadTypes, setTransport, stringify } from "../shared/serialize.ts"
+import { definePayloadReviver } from "../app/payload.ts"
+import { useHydration } from "../app/hydration.ts"
+import type { Navigator } from "../app/navigator.ts"
+import { redirect } from "../app/redirect.ts"
+import { setFunctionPage } from "../app/function-page.ts"
+import { holdClicks, loadAppModules, start } from "./client.ts"
+import { RELOAD_KEY, type ChunkErrorInfo } from "../app/chunk.ts"
+import { createError } from "../app/error.ts"
+import { settledOf } from "../shared/deferred.ts"
+
+const jsonResponse = (value: unknown, init: ResponseInit = {}) =>
+  new Response(stringify(value), { ...init, headers: { "content-type": "application/json" } })
+
+const KEYS = [
+  "location",
+  "history",
+  "document",
+  "addEventListener",
+  "removeEventListener",
+  "fetch",
+  "sessionStorage",
+] as const
+const saved = new Map<string, PropertyDescriptor | undefined>()
+
+let requests: string[] = []
+let reloads = 0
+let session = new Map<string, string>()
+
+function install(payload: object | string, hasChildren = true, modules?: object): void {
+  requests = []
+  reloads = 0
+  session = new Map()
+  const history = {
+    state: null as unknown,
+    scrollRestoration: "auto",
+    replaceState(state: unknown) {
+      history.state = state
+    },
+    pushState() {},
+  }
+  const fakes: Record<string, unknown> = {
+    location: {
+      href: "http://localhost/",
+      origin: "http://localhost",
+      replace() {},
+      assign() {},
+      reload: () => void reloads++,
+    },
+    history,
+    document: {
+      getElementById: (id: string) =>
+        id === "__hamur_payload"
+          ? { textContent: typeof payload === "string" ? payload : stringify(payload, "payload") }
+          : id === "__hamur_modules"
+            ? modules
+              ? { textContent: stringify(modules, "payload.modules") }
+              : null
+            : id === "__hamur_loader"
+              ? null
+              : { hasChildNodes: () => hasChildren },
+      addEventListener() {},
+      removeEventListener() {},
+      body: {
+        append() {},
+        prepend() {},
+        querySelectorAll: () => [],
+        getAttribute: () => null,
+        setAttribute() {},
+        removeAttribute() {},
+      },
+      title: "",
+      createElement: () => ({ setAttribute() {}, remove() {} }),
+      head: { querySelectorAll: () => [], append() {} },
+      documentElement: { getAttribute: () => null, setAttribute() {}, removeAttribute() {} },
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    fetch: async (url: string) => {
+      requests.push(url)
+      return jsonResponse({ routes: { index: { at: new Date(5) } } })
+    },
+    sessionStorage: {
+      getItem: (name: string) => session.get(name) ?? null,
+      setItem: (name: string, value: string) => void session.set(name, value),
+    },
+  }
+  for (const key of KEYS) {
+    if (!saved.has(key)) saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key))
+    Object.defineProperty(globalThis, key, { value: fakes[key], configurable: true, writable: true })
+  }
+}
+
+afterEach(() => {
+  setFunctionPage(undefined)
+  for (const key of KEYS) {
+    const descriptor = saved.get(key)
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+    else delete (globalThis as Record<string, unknown>)[key]
+  }
+  saved.clear()
+})
+
+const routes: LazyRoute[] = [{ name: "index", path: "/", children: [], component: async () => ({ default: "home" }) }]
+const record = (name: string, plugin: (app: AppContext) => unknown): AppPluginRecord => ({
+  name,
+  load: async () => ({ default: plugin }),
+})
+
+beforeEach(() =>
+  install({
+    route: "index",
+    data: {},
+    state: { count: 2 },
+    config: { public: { api: "/api", theme: "dark" } },
+    serverRendered: true,
+  }),
+)
+
+test("client plugins run in order on the app context before the route hydrates, with the app hooks around it", async () => {
+  const calls: string[] = []
+  let hydrated: AppContext | undefined
+  await start({
+    routes,
+    rootId: "__hamur",
+    plugins: [
+      record("first", (app) => {
+        calls.push(
+          `first count=${app.state.get("count")} api=${app.config.public.api} theme=${app.config.public.theme}`,
+        )
+        for (const name of ["app:created", "app:mounted", "page:data", "page:start", "page:finish"] as const)
+          app.hooks.hook(name, () => void calls.push(name))
+        return { provide: { track: "tracker" } }
+      }),
+      record("second", (app) => void calls.push(`second track=${(app as AppContext & { track: string }).track}`)),
+    ],
+    adapter: {
+      hydrate(ctx) {
+        calls.push("hydrate")
+        hydrated = ctx.app as AppContext
+        expect(ctx.head).toBe(hydrated.head)
+      },
+      mount() {},
+      update() {},
+    },
+  })
+  expect(calls).toEqual([
+    "first count=2 api=/api theme=dark",
+    "second track=tracker",
+    "app:created",
+    "page:data",
+    "page:start",
+    "hydrate",
+    "app:mounted",
+    "page:finish",
+  ])
+  expect((hydrated as (AppContext & { track: string }) | undefined)?.track).toBe("tracker")
+  expect(typeof hydrated?.error?.show).toBe("function")
+})
+
+test("start settles the deferred values queued before the entry ran, marks them before hydrate, and settles each later one as its script runs", async () => {
+  const resolveQueue = globalThis as { __hamur_resolve?: Array<[number, 0 | 1, string]> }
+  resolveQueue.__hamur_resolve = [
+    [0, 0, stringify(new Date(5))],
+    [2, 1, stringify(createError({ status: 404, message: "gone" }))],
+    [9, 0, "1"],
+  ]
+  const index = { queued: ["$Q", 0], later: ["$Q", 1], failed: ["$Q", 2], done: ["$Q", 3, 0, ["$S", 1, 2]] }
+  install(
+    JSON.stringify({
+      route: "index",
+      data: { index },
+      state: {},
+      config: { public: {} },
+      serverRendered: true,
+    }),
+  )
+  let seen: Record<string, Promise<unknown>> = {}
+  const atHydrate: Record<string, string | undefined> = {}
+  try {
+    await start({
+      routes,
+      rootId: "__hamur",
+      adapter: {
+        hydrate(ctx) {
+          seen = (ctx.payload.data as Record<string, Record<string, Promise<unknown>>>).index!
+          for (const [key, promise] of Object.entries(seen)) atHydrate[key] = settledOf(promise)?.status
+        },
+        mount() {},
+        update() {},
+      },
+    })
+    expect(atHydrate).toEqual({ queued: "fulfilled", later: undefined, failed: "rejected", done: "fulfilled" })
+    expect(await seen.queued).toEqual(new Date(5))
+    expect(settledOf(seen.done!)).toEqual({ status: "fulfilled", value: new Set([1, 2]) })
+    const failed = (await seen.failed!.catch((error: unknown) => error)) as { status: number; message: string }
+    expect([failed.status, failed.message]).toEqual([404, "gone"])
+    expect(resolveQueue.__hamur_resolve!.length).toBe(0)
+    resolveQueue.__hamur_resolve!.push([1, 0, '"late"'])
+    expect(settledOf(seen.later!)).toEqual({ status: "fulfilled", value: "late" })
+    expect(await seen.later).toBe("late")
+  } finally {
+    delete resolveQueue.__hamur_resolve
+  }
+})
+
+test("on a static site the deferred values a shell left pending are filled from the route's load run in the browser, by key", async () => {
+  const shellPayload = JSON.stringify({
+    route: "index",
+    data: { index: { title: "Lamp", greeting: ["$Q", 0], plain: ["$Q", 1], missing: ["$Q", 2] } },
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+  })
+  const loads: string[] = []
+  const shellRoutes: LazyRoute[] = [
+    {
+      name: "index",
+      path: "/",
+      hasLoader: true,
+      sharedLoader: async () => ({
+        load: () => (loads.push("index"), { title: "Other", greeting: Promise.resolve("Hello guest"), plain: "as is" }),
+      }),
+      children: [],
+      component: async () => ({ default: "home" }),
+    },
+  ]
+  const run = async () => {
+    let seen: Record<string, Promise<unknown>> = {}
+    let title: unknown
+    await start({
+      routes: shellRoutes,
+      rootId: "__hamur",
+      adapter: {
+        hydrate(ctx) {
+          const data = (ctx.payload.data as Record<string, Record<string, unknown>>).index!
+          title = data.title
+          seen = data as Record<string, Promise<unknown>>
+        },
+        mount() {},
+        update() {},
+      },
+    })
+    return { seen, title }
+  }
+
+  install(shellPayload)
+  setPrerenderedData(true)
+  try {
+    const { seen, title } = await run()
+    expect(title).toBe("Lamp")
+    expect(await seen.greeting).toBe("Hello guest")
+    expect(await seen.plain).toBe("as is")
+    const missing = (await seen.missing!.catch((error: unknown) => error)) as {
+      name: string
+      status: number
+      message: string
+    }
+    expect([missing.name, missing.status, missing.message]).toEqual([
+      "HamurError",
+      500,
+      "The load of index gave no deferred value missing for its shell",
+    ])
+    expect(loads).toEqual(["index"])
+  } finally {
+    setPrerenderedData(false)
+  }
+
+  install(shellPayload)
+  loads.length = 0
+  try {
+    const { seen } = await run()
+    await Bun.sleep(5)
+    expect(loads).toEqual([])
+    expect(settledOf(seen.greeting!)).toBeUndefined()
+  } finally {
+    delete (globalThis as { __hamur_resolve?: unknown }).__hamur_resolve
+  }
+})
+
+test("a shell hole whose load throws in the browser settles as that error, a HamurError", async () => {
+  const { promise, resolve } = Promise.withResolvers<{ greeting: Promise<unknown> }>()
+  install(
+    JSON.stringify({
+      route: "index",
+      data: { index: { greeting: ["$Q", 0] } },
+      state: {},
+      config: { public: {} },
+      serverRendered: true,
+    }),
+  )
+  setPrerenderedData(true)
+  try {
+    await start({
+      routes: [
+        {
+          name: "index",
+          path: "/",
+          hasLoader: true,
+          sharedLoader: async () => ({
+            load: () => {
+              throw createError({ status: 404, message: "No greeting" })
+            },
+          }),
+          children: [],
+          component: async () => ({ default: "home" }),
+        },
+      ],
+      rootId: "__hamur",
+      adapter: {
+        hydrate: (ctx) => resolve((ctx.payload.data as Record<string, { greeting: Promise<unknown> }>).index!),
+        mount() {},
+        update() {},
+      },
+    })
+  } finally {
+    setPrerenderedData(false)
+    delete (globalThis as { __hamur_resolve?: unknown }).__hamur_resolve
+  }
+  const failed = (await (await promise).greeting.catch((error: unknown) => error)) as {
+    name: string
+    status: number
+    message: string
+  }
+  expect([failed.name, failed.status, failed.message]).toEqual(["HamurError", 404, "No greeting"])
+})
+
+test("component data of payload.data.$async is restored into app.asyncData before hydration", async () => {
+  install({
+    route: "index",
+    data: { $async: { who: { data: "ada" } } },
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+  })
+  let seen: unknown
+  let calls = 0
+  await start({
+    routes,
+    rootId: "__hamur",
+    adapter: {
+      hydrate(ctx) {
+        seen = (ctx.app as AppContext).asyncData.fetch("who", () => (calls++, "other"))
+      },
+      mount() {},
+      update() {},
+    },
+  })
+  expect(seen).toMatchObject({ status: "success", data: "ada" })
+  expect(calls).toBe(0)
+})
+
+test("a reviver a client plugin registers revives the payload's data, state and $async before hydration", async () => {
+  class Money {
+    constructor(readonly cents: number) {}
+  }
+  const wire = (cents: number) => new ReducedValue("Money", { c: cents })
+  install({
+    route: "index",
+    data: { index: { price: wire(5) }, $async: { cart: { data: wire(9) } } },
+    state: { total: wire(7) },
+    config: { public: {} },
+    serverRendered: true,
+  })
+  let before: unknown
+  let seen: { price?: unknown; total?: unknown; cart?: unknown } = {}
+  try {
+    await start({
+      routes,
+      rootId: "__hamur",
+      plugins: [
+        record("money", (app) => {
+          before = app.state.get("total")
+          definePayloadReviver(app, "Money", (data: { c: number }) => new Money(data.c))
+        }),
+      ],
+      adapter: {
+        hydrate(ctx) {
+          const app = ctx.app as AppContext
+          seen = {
+            price: (ctx.payload.data as { index: { price: unknown } }).index.price,
+            total: app.state.get("total"),
+            cart: app.asyncData.fetch("cart", () => undefined).data,
+          }
+        },
+        mount() {},
+        update() {},
+      },
+    })
+  } finally {
+    setAmbientPayloadTypes(undefined)
+  }
+  expect(before).toBeInstanceOf(ReducedValue)
+  expect(seen.price).toBeInstanceOf(Money)
+  expect(seen.total).toBeInstanceOf(Money)
+  expect(seen.cart).toBeInstanceOf(Money)
+})
+
+test("each transport reviver runs once on the first payload; a plugin's placeholders are swapped in place, one instance per shared value", async () => {
+  class Money {
+    constructor(readonly c: number) {}
+  }
+  let runs = 0
+  setTransport([
+    [
+      "app/transport.ts",
+      {
+        Money: {
+          encode: (value) => value instanceof Money && { c: value.c },
+          decode: (data: { c: number }) => (runs++, new Money(data.c)),
+        },
+      },
+    ],
+  ])
+  const money = new ReducedValue("Money", { c: 1 })
+  const tag = new ReducedValue("Tag", "x")
+  install({
+    route: "index",
+    data: { index: { price: money, tag, list: [tag] } },
+    state: { total: money, tag, other: 1 },
+    config: { public: {} },
+    serverRendered: true,
+  })
+  let fromPlugin: unknown
+  let seen: Record<string, unknown> = {}
+  try {
+    await start({
+      routes,
+      rootId: "__hamur",
+      plugins: [
+        record("tag", (app) => {
+          fromPlugin = app.state.get("total")
+          app.state.set("other", 2)
+          definePayloadReviver(app, "Tag", (data: string) => ({ tag: data }))
+        }),
+      ],
+      adapter: {
+        hydrate(ctx) {
+          const app = ctx.app as AppContext
+          const index = (ctx.payload.data as { index: Record<string, unknown> }).index
+          seen = {
+            price: index.price,
+            tag: index.tag,
+            listed: (index.list as unknown[])[0],
+            total: app.state.get("total"),
+            stateTag: app.state.get("tag"),
+            other: app.state.get("other"),
+          }
+        },
+        mount() {},
+        update() {},
+      },
+    })
+  } finally {
+    setAmbientPayloadTypes(undefined)
+    setTransport([])
+  }
+  expect(runs).toBe(1)
+  expect(seen.price).toBeInstanceOf(Money)
+  expect(seen.price).toBe(seen.total)
+  expect(fromPlugin).toBe(seen.total)
+  expect(seen.tag).toEqual({ tag: "x" })
+  expect(seen.listed).toBe(seen.tag)
+  expect(seen.stateTag).toBe(seen.tag)
+  expect(seen.other).toBe(2)
+})
+
+test("on an SPA first load a redirect back to the current URL mounts the loop error instead of reloading", async () => {
+  install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  const replaced: string[] = []
+  ;(location as unknown as { replace: (to: string) => void }).replace = (to) => void replaced.push(to)
+  const original = console.error
+  console.error = () => {}
+  const mounted: unknown[] = []
+  try {
+    await start({
+      routes: [
+        { ...routes[0]!, component: async () => ({ default: "home", meta: { middleware: [() => redirect("/")] } }) },
+      ],
+      rootId: "__hamur",
+      errorPage: "E",
+      adapter: { hydrate() {}, mount: (ctx) => void mounted.push(ctx.payload.error), update() {} },
+    })
+  } finally {
+    console.error = original
+  }
+  expect(replaced).toEqual([])
+  expect(mounted).toEqual([
+    { url: "/", route: "index", status: 500, message: 'Redirect loop: "/" was reached twice in one navigation' },
+  ])
+})
+
+test("on an SPA first load a middleware redirect to a named route replaces the URL under baseURL; an unknown name mounts a 500", async () => {
+  const run = async (target: unknown) => {
+    install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+    const replaced: string[] = []
+    ;(location as unknown as { replace: (to: string) => void }).replace = (to) => void replaced.push(to)
+    const mounted: unknown[] = []
+    const original = console.error
+    console.error = () => {}
+    try {
+      await start({
+        routes: [
+          {
+            ...routes[0]!,
+            component: async () => ({ default: "home", meta: { middleware: [() => redirect(target as never)] } }),
+          },
+          { name: "blog-slug", path: "/blog/:slug", children: [], component: async () => ({ default: "post" }) },
+        ],
+        baseURL: "/",
+        rootId: "__hamur",
+        errorPage: "E",
+        adapter: { hydrate() {}, mount: (ctx) => void mounted.push(ctx.payload.error), update() {} },
+      })
+    } finally {
+      console.error = original
+    }
+    return { replaced, mounted }
+  }
+  expect(await run({ name: "blog-slug", params: { slug: "x" } })).toEqual({ replaced: ["/blog/x"], mounted: [] })
+  const unknown = await run({ name: "nope" })
+  expect(unknown.replaced).toEqual([])
+  expect(unknown.mounted).toHaveLength(1)
+})
+
+test("on an SPA first load a middleware redirect to another origin mounts a 500 unless it is external", async () => {
+  const run = async (external: boolean) => {
+    install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+    const replaced: string[] = []
+    ;(location as unknown as { replace: (to: string) => void }).replace = (to) => void replaced.push(to)
+    const mounted: unknown[] = []
+    const original = console.error
+    console.error = () => {}
+    try {
+      await start({
+        routes: [
+          {
+            ...routes[0]!,
+            component: async () => ({
+              default: "home",
+              meta: { middleware: [() => redirect("https://evil.example/", { external })] },
+            }),
+          },
+        ],
+        rootId: "__hamur",
+        errorPage: "E",
+        adapter: { hydrate() {}, mount: (ctx) => void mounted.push(ctx.payload.error), update() {} },
+      })
+    } finally {
+      console.error = original
+    }
+    return { replaced, mounted }
+  }
+  expect(await run(false)).toEqual({
+    replaced: [],
+    mounted: [
+      {
+        url: "/",
+        route: "index",
+        status: 500,
+        message: "Redirect to another origin needs redirect(to, { external: true })",
+      },
+    ],
+  })
+  expect(await run(true)).toEqual({ replaced: ["https://evil.example/"], mounted: [] })
+})
+
+for (const [mode, serverRendered, hasChildren] of [
+  ["hydrate", true, true],
+  ["mount", false, false],
+] as const) {
+  test(`a throw from ${mode} calls app:error and shows the error page`, async () => {
+    install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered }, hasChildren)
+    const g = globalThis as { reportError?: (error: unknown) => void }
+    const originalReport = g.reportError
+    const reported: unknown[] = []
+    g.reportError = (error) => void reported.push(error)
+    const updated: unknown[] = []
+    const hooked: string[] = []
+    const broken = () => {
+      throw new Error(`${mode} broke`)
+    }
+    try {
+      await start({
+        routes,
+        rootId: "__hamur",
+        errorPage: "E",
+        plugins: [
+          record("hook", (app) => void app.hooks.hook("app:error", (error) => void hooked.push(error.message))),
+        ],
+        adapter: {
+          hydrate: broken,
+          mount: broken,
+          update: (ctx) => void updated.push([ctx.route.name, ctx.payload.error]),
+        },
+      })
+    } finally {
+      g.reportError = originalReport
+    }
+    expect(updated).toEqual([["error", { url: "/", route: "index", status: 500, message: `${mode} broke` }]])
+    expect(hooked).toEqual([`${mode} broke`])
+    expect((reported[0] as Error).message).toBe(`${mode} broke`)
+  })
+}
+
+test("the element with id app.rootId reaches the adapter as ctx.root, and a missing one fails before plugins run", async () => {
+  const element = { hasChildNodes: () => true }
+  const fake = document as unknown as { getElementById: (id: string) => unknown }
+  const payloadElement = fake.getElementById("__hamur_payload")
+  fake.getElementById = (id) => (id === "__hamur_payload" ? payloadElement : id === "app" ? element : null)
+  let root: unknown
+  await start({ routes, rootId: "app", adapter: { hydrate: (ctx) => void (root = ctx.root), mount() {}, update() {} } })
+  expect(root).toBe(element)
+
+  let ran = false
+  const failed = start({
+    routes,
+    rootId: "main",
+    plugins: [record("first", () => void (ran = true))],
+    adapter: { hydrate() {}, mount() {}, update() {} },
+  })
+  await expect(failed).rejects.toThrow("Hamur root element #main not found; check app.rootId")
+  expect(ran).toBe(false)
+})
+
+function headDocument(tags: Array<{ tag: string; attrs: Record<string, string> }>) {
+  const make = (tagName: string, initial: Record<string, string> = {}) => {
+    const attrs = new Map(Object.entries(initial))
+    return {
+      tagName: tagName.toUpperCase(),
+      textContent: "",
+      attrs,
+      getAttributeNames: () => [...attrs.keys()],
+      getAttribute: (name: string) => attrs.get(name) ?? null,
+      setAttribute: (name: string, value: string) => void attrs.set(name, value),
+      removeAttribute: (name: string) => void attrs.delete(name),
+      remove() {
+        children.splice(children.indexOf(this), 1)
+      },
+    }
+  }
+  const children: Array<ReturnType<typeof make>> = tags.map(({ tag, attrs }) =>
+    make(tag, { ...attrs, "data-hamur-head": "" }),
+  )
+  const head = Object.assign(make("head"), {
+    append: (child: ReturnType<typeof make>) => void children.push(child),
+    querySelectorAll: () => children.filter((child) => child.attrs.has("data-hamur-head")),
+  })
+  return {
+    children,
+    title: "About · My app",
+    head,
+    documentElement: make("html"),
+    body: Object.assign(make("body"), { prepend() {}, querySelectorAll: () => [] }),
+    createElement: make,
+  }
+}
+
+test("config app.head stays in the client head manager: title template and server tags survive the first apply", async () => {
+  const doc = headDocument([
+    { tag: "meta", attrs: { charset: "utf-8" } },
+    { tag: "meta", attrs: { name: "description", content: "site" } },
+  ])
+  const base = document as unknown as Record<string, unknown>
+  Object.assign(doc, { getElementById: base.getElementById, addEventListener() {}, removeEventListener() {} })
+  Object.defineProperty(globalThis, "document", { value: doc, configurable: true, writable: true })
+  await start({
+    routes,
+    rootId: "__hamur",
+    head: { titleTemplate: "%s · My app", meta: [{ charset: "utf-8" }, { name: "description", content: "site" }] },
+    adapter: {
+      hydrate(ctx) {
+        const head = ctx.head as Head
+        head.push({ title: "About" })
+        head.apply()
+      },
+      mount() {},
+      update() {},
+    },
+  })
+  expect(doc.title).toBe("About · My app")
+  expect(doc.children.map((child) => child.attrs.get("name") ?? child.attrs.get("charset"))).toEqual([
+    "utf-8",
+    "description",
+  ])
+})
+
+test("on an SPA first load a middleware returning false mounts the error page with 404", async () => {
+  install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  const original = console.error
+  console.error = () => {}
+  const mounted: unknown[] = []
+  try {
+    await start({
+      routes: [{ ...routes[0]!, component: async () => ({ default: "home", meta: { middleware: [() => false] } }) }],
+      rootId: "__hamur",
+      errorPage: "E",
+      adapter: { hydrate() {}, mount: (ctx) => void mounted.push(ctx.payload.error), update() {} },
+    })
+  } finally {
+    console.error = original
+  }
+  expect(mounted).toEqual([{ url: "/", route: "index", status: 404, message: "Page Not Found: /" }])
+})
+
+test("useRuntimeConfig() on the client is { public, app } with the base URL and assets directory the entry passes", async () => {
+  let config: ClientRuntimeConfig | undefined
+  await start({
+    routes,
+    rootId: "__hamur",
+    buildAssetsDir: "assets",
+    adapter: {
+      hydrate(ctx) {
+        config = runtimeConfigOf(ctx.app as AppContext)
+      },
+      mount() {},
+      update() {},
+    },
+  })
+  expect(config).toEqual({
+    public: { api: "/api", theme: "dark" },
+    app: { baseURL: "/", buildAssetsDir: "/assets/" },
+  })
+})
+
+const chunkError = () => new TypeError("Failed to fetch dynamically imported module: http://localhost/_hamur/index.js")
+
+function flaky<T>(value: T, failures: number) {
+  const loader = Object.assign(
+    async () => {
+      if (loader.calls++ < failures) throw chunkError()
+      return value
+    },
+    { calls: 0 },
+  )
+  return loader
+}
+
+const seedStamp = () => session.set(RELOAD_KEY, JSON.stringify({ url: "http://localhost/", at: Date.now() }))
+
+async function quietly<T>(run: () => Promise<T>): Promise<T> {
+  const original = console.error
+  console.error = () => {}
+  try {
+    return await run()
+  } finally {
+    console.error = original
+  }
+}
+
+function chunkStart(component: () => Promise<{ default: unknown }>, errorPage?: unknown) {
+  const infos: ChunkErrorInfo[] = []
+  const rendered: string[] = []
+  const run = start({
+    routes: [{ ...routes[0]!, component }],
+    rootId: "__hamur",
+    errorPage,
+    plugins: [record("chunk", (app) => void app.hooks.hook("app:chunkError", (info) => void infos.push(info)))],
+    adapter: {
+      hydrate: () => void rendered.push("hydrate"),
+      mount: (ctx) => void rendered.push(`mount ${JSON.stringify(ctx.payload.error ?? null)}`),
+      update() {},
+    },
+  })
+  return { run, infos, rendered }
+}
+
+test("a first-route chunk that fails twice calls app:chunkError with stage startup and reloads", async () => {
+  const component = flaky({ default: "home" }, 2)
+  const { run, infos, rendered } = chunkStart(component)
+  await run
+  expect(component.calls).toBe(2)
+  expect(infos.map(({ stage, reload, url }) => ({ stage, reload, url }))).toEqual([
+    { stage: "startup", reload: true, url: "http://localhost/" },
+  ])
+  expect(reloads).toBe(1)
+  expect(rendered).toEqual([])
+  expect(JSON.parse(session.get(RELOAD_KEY)!)).toMatchObject({ url: "http://localhost/" })
+})
+
+test("a first-route chunk that fails once hydrates", async () => {
+  const { run, infos, rendered } = chunkStart(flaky({ default: "home" }, 1))
+  await run
+  expect(infos).toEqual([])
+  expect(reloads).toBe(0)
+  expect(rendered).toEqual(["hydrate"])
+})
+
+test("with the stamp seeded a hydrating start rejects and does not reload", async () => {
+  seedStamp()
+  const { run, infos, rendered } = chunkStart(flaky({ default: "home" }, 2), "E")
+  await expect(run).rejects.toThrow("Failed to fetch dynamically imported module")
+  expect(infos.map(({ reload }) => reload)).toEqual([false])
+  expect(reloads).toBe(0)
+  expect(rendered).toEqual([])
+})
+
+test("with the stamp seeded a start that does not hydrate mounts the error page with 503", async () => {
+  install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  seedStamp()
+  const { run, rendered } = chunkStart(flaky({ default: "home" }, 2), "E")
+  await quietly(() => run)
+  expect(reloads).toBe(0)
+  expect(rendered).toEqual([
+    `mount ${JSON.stringify({ status: 503, message: "A part of the app failed to load. Reload the page to try again.", url: "/", route: "index" })}`,
+  ])
+})
+
+test("loadAppModules returns the modules, retries a chunk error once, reloads after two, and stops on the stamp", async () => {
+  expect(await loadAppModules(async () => "modules")).toBe("modules")
+  const once = flaky("modules", 1)
+  expect(await loadAppModules(once)).toBe("modules")
+  expect(once.calls).toBe(2)
+  expect(reloads).toBe(0)
+  const twice = flaky("modules", 2)
+  expect(await quietly(() => loadAppModules(twice))).toBeUndefined()
+  expect(twice.calls).toBe(2)
+  expect(reloads).toBe(1)
+  expect(await quietly(() => loadAppModules(flaky("modules", 2)))).toBeUndefined()
+  expect(reloads).toBe(1)
+})
+
+const nested: LazyRoute[] = [
+  {
+    name: "layout",
+    path: "/",
+    hasLoader: true,
+    component: async () => ({ default: "layout" }),
+    children: [
+      { name: "index", path: "/", hasLoader: true, children: [], component: async () => ({ default: "home" }) },
+    ],
+  },
+]
+
+const withFetch = async (fetcher: (url: string) => Promise<Response>, run: () => Promise<void>) => {
+  const saved = globalThis.fetch
+  ;(globalThis as { fetch: unknown }).fetch = fetcher
+  try {
+    await run()
+  } finally {
+    ;(globalThis as { fetch: unknown }).fetch = saved
+  }
+}
+
+test("set receives payload.hydration[key] while the plugin runs, before hydrate, with a plugin's custom type revived", async () => {
+  class Money {
+    constructor(readonly cents: number) {}
+  }
+  install({
+    route: "index",
+    data: {},
+    state: { theme: "state" },
+    hydration: { theme: { dark: true }, price: new ReducedValue("Money", { c: 5 }) },
+    config: { public: {} },
+    serverRendered: true,
+  })
+  const calls: string[] = []
+  let price: unknown
+  try {
+    await start({
+      routes,
+      rootId: "__hamur",
+      plugins: [
+        record("hydration", (app) => {
+          definePayloadReviver(app, "Money", (data: { c: number }) => new Money(data.c))
+          useHydration(
+            app,
+            "theme",
+            () => "x",
+            (value) => void calls.push(`set theme ${JSON.stringify(value)}`),
+          )
+          useHydration(
+            app,
+            "price",
+            () => "x",
+            (value) => ((price = value), void calls.push("set price")),
+          )
+          useHydration(
+            app,
+            "absent",
+            () => "x",
+            () => void calls.push("set absent"),
+          )
+          expect(app.state.get("hydration")).toBeUndefined()
+        }),
+      ],
+      adapter: { hydrate: () => void calls.push("hydrate"), mount() {}, update() {} },
+    })
+  } finally {
+    setAmbientPayloadTypes(undefined)
+  }
+  expect(calls).toEqual(['set theme {"dark":true}', "set price", "hydrate"])
+  expect(price).toBeInstanceOf(Money)
+})
+
+test("#__hamur_modules adds the late entries to payload.modules before the plugins run and never overwrites a key", async () => {
+  install(
+    {
+      route: "index",
+      data: {},
+      state: {},
+      modules: { i18n: { "d|en|{}": { "1": "early" } } },
+      config: { public: {} },
+      serverRendered: true,
+    },
+    true,
+    { i18n: { "d|en|{}": { "1": "late copy", "2": "late" }, "n|en|{}": { "3": "three" } }, other: { at: new Date(4) } },
+  )
+  let seen: unknown
+  await start({
+    routes,
+    rootId: "__hamur",
+    plugins: [record("look", (app) => void (seen = structuredClone(app.modulePayload)))],
+    adapter: { hydrate() {}, mount() {}, update() {} },
+  })
+  expect(seen).toEqual({
+    i18n: { "d|en|{}": { "1": "early", "2": "late" }, "n|en|{}": { "3": "three" } },
+    other: { at: new Date(4) },
+  })
+})
+
+test("a payload without omitted fetches nothing before hydrate", async () => {
+  install({ route: "index", data: { index: 1 }, state: {}, config: { public: {} }, serverRendered: true })
+  await start({ routes: nested, rootId: "__hamur", adapter: { hydrate() {}, mount() {}, update() {} } })
+  expect(requests).toEqual([])
+})
+
+test("a failed fetch of the omitted routes rejects the hydrating start without hydrating; a non-JSON answer reloads", async () => {
+  install({
+    route: "index",
+    data: {},
+    omitted: ["index"],
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+  })
+  const hydrated: string[] = []
+  const adapter = { hydrate: () => void hydrated.push("hydrate"), mount() {}, update() {} }
+  setPrerenderedData(true)
+  try {
+    await withFetch(
+      async () => jsonResponse({ error: new Error("down") }, { status: 500 }),
+      async () => void (await expect(start({ routes: nested, rootId: "__hamur", adapter })).rejects.toThrow("down")),
+    )
+    await withFetch(
+      async () => new Response("<html></html>", { headers: { "content-type": "text/html" } }),
+      () => start({ routes: nested, rootId: "__hamur", adapter }),
+    )
+  } finally {
+    setPrerenderedData(false)
+  }
+  expect(hydrated).toEqual([])
+  expect(reloads).toBe(1)
+})
+
+test("a plugin's app:mounted hook that throws does not hold isReady() or the enter navigation", async () => {
+  const original = console.error
+  console.error = () => {}
+  let navigator: Navigator | undefined
+  const entered: string[] = []
+  try {
+    await start({
+      routes,
+      rootId: "__hamur",
+      plugins: [
+        record(
+          "broken",
+          (app) =>
+            void app.hooks.hook("app:mounted", () => {
+              throw new Error("plugin mounted")
+            }),
+        ),
+      ],
+      adapter: { hydrate() {}, mount() {}, update() {} },
+      onNavigator: (made) => {
+        navigator = made
+        made.onAfterNavigate((navigation) => void entered.push(navigation.type))
+      },
+    })
+  } finally {
+    console.error = original
+  }
+  expect(await Promise.race([navigator!.isReady().then(() => "ready"), Bun.sleep(50).then(() => "pending")])).toBe(
+    "ready",
+  )
+  expect(entered).toEqual(["enter"])
+  navigator!.destroy()
+})
+
+test("on an SPA first load a route middleware's throw mounts the route boundary and runs page:error and app:error with source navigation", async () => {
+  install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  const original = console.error
+  console.error = () => {}
+  const mounted: Array<{ ids: string[]; boundary: unknown }> = []
+  const hooks: unknown[] = []
+  const failing = () => {
+    throw Object.assign(new Error("no"), { status: 403 })
+  }
+  try {
+    await start({
+      routes: [
+        {
+          ...routes[0]!,
+          component: async () => ({ default: "home", meta: { middleware: [failing] } }),
+          error: async () => ({ default: "IndexError" }),
+        },
+      ],
+      rootId: "__hamur",
+      errorPage: "E",
+      plugins: [
+        record("hooks", (app) => {
+          app.hooks!.hook(
+            "page:error",
+            (error) => void hooks.push(["page:error", (error as { status: number }).status]),
+          )
+          app.hooks!.hook(
+            "app:error",
+            (error, info) => void hooks.push(["app:error", (error as { status: number }).status, info?.source]),
+          )
+        }),
+      ],
+      adapter: {
+        hydrate() {},
+        mount: (ctx) =>
+          void mounted.push({ ids: ctx.tree.components.map((entry) => entry.id), boundary: ctx.payload.boundary }),
+        update() {},
+      },
+    })
+  } finally {
+    console.error = original
+  }
+  expect(mounted).toEqual([
+    {
+      ids: ["index:error"],
+      boundary: { id: "index:error", error: { status: 403, message: "no", route: "index", url: "/" } },
+    },
+  ])
+  expect(hooks).toEqual([
+    ["app:error", 403, "navigation"],
+    ["page:error", 403],
+  ])
+})
+
+test("a URL no page matches hydrates the root not-found component the server rendered, and an SPA first load mounts it with 404", async () => {
+  const shop: LazyRoute[] = [
+    { name: "shop", path: "/shop", children: [], component: async () => ({ default: "Shop" }) },
+  ]
+  const notFound = async () => ({ default: "RootNotFound" })
+  const error = { status: 404, statusText: "Not Found", message: "Not Found" }
+  install({
+    route: "error",
+    data: {},
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+    status: 404,
+    boundary: { id: ":not-found", error },
+  })
+  const hydrated: unknown[] = []
+  await start({
+    routes: shop,
+    notFound,
+    rootId: "__hamur",
+    errorPage: "E",
+    adapter: {
+      hydrate: (ctx) =>
+        void hydrated.push(
+          ctx.tree.components.map((entry) => [
+            entry.id,
+            entry.caught,
+            entry.component,
+            (entry.props as { error?: unknown } | undefined)?.error,
+          ]),
+        ),
+      mount() {},
+      update() {},
+    },
+  })
+  expect(hydrated).toEqual([[[":not-found", "not-found", "RootNotFound", error]]])
+
+  install({ route: "error", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  const original = console.error
+  console.error = () => {}
+  const mounted: unknown[] = []
+  try {
+    await start({
+      routes: shop,
+      notFound,
+      notFoundMode: "fuzzy",
+      rootId: "__hamur",
+      errorPage: "E",
+      adapter: {
+        hydrate() {},
+        mount: (ctx) =>
+          void mounted.push([
+            ctx.tree.components.map((entry) => entry.id),
+            ctx.payload.status,
+            (ctx.payload.boundary as { id: string }).id,
+          ]),
+        update() {},
+      },
+    })
+  } finally {
+    console.error = original
+  }
+  expect(mounted).toEqual([[[":not-found"], 404, ":not-found"]])
+})
+
+test("under \"fuzzy\" start rebuilds the server's tree for a URL no page matches from the boundary id: the parent's own 404 in its place, or the outlet entry", async () => {
+  const item: LazyRoute[] = [
+    {
+      name: "item",
+      path: "/item/:id",
+      component: async () => ({ default: "Item" }),
+      notFound: async () => ({ default: "ItemNotFound" }),
+      outletNotFound: async () => ({ default: "OutletNotFound" }),
+      children: [{ name: "item-a", path: "/item/:id/a", children: [], component: async () => ({ default: "A" }) }],
+    },
+  ]
+  const error = { status: 404, statusText: "Not Found", message: "Not Found" }
+  const hydrated: unknown[] = []
+  for (const id of ["item:not-found", "item:outlet-not-found"]) {
+    install({
+      route: "error",
+      data: {},
+      state: {},
+      config: { public: {} },
+      serverRendered: true,
+      status: 404,
+      boundary: { id, error },
+    })
+    ;(location as unknown as { href: string }).href = "http://localhost/item/999/zzz"
+    await start({
+      routes: item,
+      notFoundMode: "fuzzy",
+      rootId: "__hamur",
+      errorPage: "E",
+      adapter: {
+        hydrate: (ctx) => void hydrated.push(ctx.tree.components.map((entry) => [entry.id, entry.component])),
+        mount() {},
+        update() {},
+      },
+    })
+  }
+  expect(hydrated).toEqual([
+    [["item:not-found", "ItemNotFound"]],
+    [
+      ["item", "Item"],
+      ["item:outlet-not-found", "OutletNotFound"],
+    ],
+  ])
+})
+
+test("a prerendered page whose only load is a slot's reads the slot's data from the payload file, on an SPA first load and for an omitted load on hydration", async () => {
+  let ran = 0
+  const slotted: LazyRoute[] = [
+    {
+      ...routes[0]!,
+      slots: {
+        side: {
+          routes: [
+            {
+              name: "index@side",
+              path: "/",
+              hasLoader: true,
+              sharedLoader: async () => ({ load: () => (ran++, "browser") }),
+              children: [],
+              component: async () => ({ default: "side" }),
+            },
+          ],
+        },
+      },
+    },
+  ]
+  const seen: Array<{ data: unknown; outlet: unknown }> = []
+  const look = (ctx: {
+    payload: { data?: unknown }
+    tree: { components: Array<{ outlets?: Record<string, { components: Array<{ id: string }> }> }> }
+  }) =>
+    void seen.push({
+      data: ctx.payload.data,
+      outlet: ctx.tree.components[0]!.outlets?.side?.components.map((entry) => entry.id),
+    })
+  const adapter = { hydrate: look, mount: look, update() {} }
+  const fetched: string[] = []
+  setPrerenderedData(true)
+  try {
+    const payloadFile = async (url: string) => (fetched.push(url), jsonResponse({ data: { "index@side": "file" } }))
+    install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+    await withFetch(payloadFile, () => start({ routes: slotted, rootId: "__hamur", adapter }))
+    install({
+      route: "index",
+      data: {},
+      omitted: ["index@side"],
+      state: {},
+      config: { public: {} },
+      serverRendered: true,
+    })
+    await withFetch(payloadFile, () => start({ routes: slotted, rootId: "__hamur", adapter }))
+  } finally {
+    setPrerenderedData(false)
+  }
+  expect(fetched).toHaveLength(2)
+  expect(ran).toBe(0)
+  expect(seen).toEqual([
+    { data: { "index@side": "file" }, outlet: ["index@side"] },
+    { data: { "index@side": "file" }, outlet: ["index@side"] },
+  ])
+})
+
+type Listener = { type: string; fn: (event: Event) => void; capture: boolean }
+
+/** A document that dispatches clicks through its capture and bubble listeners, with the globals a client navigation reads. */
+function clickable() {
+  const listeners: Listener[] = []
+  const assigned: string[] = []
+  Object.assign(document as unknown as Record<string, unknown>, {
+    addEventListener: (type: string, fn: (event: Event) => void, capture?: boolean) =>
+      void listeners.push({ type, fn, capture: capture === true }),
+    removeEventListener: (type: string, fn: (event: Event) => void, capture?: boolean) => {
+      const at = listeners.findIndex(
+        (entry) => entry.type === type && entry.fn === fn && entry.capture === (capture === true),
+      )
+      if (at !== -1) listeners.splice(at, 1)
+    },
+    createElement: () => ({
+      id: "",
+      style: {},
+      textContent: "",
+      getAttribute: () => null,
+      setAttribute() {},
+      removeAttribute() {},
+      remove() {},
+    }),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    getElementsByName: () => [],
+    activeElement: null,
+    visibilityState: "visible",
+  })
+  ;(location as unknown as { assign: (to: string) => void }).assign = (to) => void assigned.push(to)
+  const fakes: Record<string, unknown> = {
+    requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0),
+    scrollTo() {},
+    scrollX: 0,
+    scrollY: 0,
+    HTMLAnchorElement: Object,
+  }
+  const before = new Map<string, PropertyDescriptor | undefined>()
+  for (const key of Object.keys(fakes)) {
+    before.set(key, Object.getOwnPropertyDescriptor(globalThis, key))
+    Object.defineProperty(globalThis, key, { value: fakes[key], configurable: true, writable: true })
+  }
+  const click = (href: string): boolean => {
+    let prevented = false
+    const anchor = { getAttribute: (name: string) => (name === "href" ? href : null), hasAttribute: () => false }
+    const event = {
+      type: "click",
+      target: { closest: () => anchor },
+      button: 0,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      get defaultPrevented() {
+        return prevented
+      },
+      preventDefault: () => void (prevented = true),
+    }
+    for (const capture of [true, false])
+      for (const entry of listeners.filter((listener) => listener.type === "click" && listener.capture === capture))
+        entry.fn(event as unknown as Event)
+    return prevented
+  }
+  const restore = () => {
+    for (const [key, descriptor] of before) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else delete (globalThis as Record<string, unknown>)[key]
+    }
+  }
+  return { click, restore, listeners, assigned }
+}
+
+const pages: LazyRoute[] = [
+  ...routes,
+  { name: "about", path: "/about", children: [], component: async () => ({ default: "about" }) },
+  { name: "contact", path: "/contact", children: [], component: async () => ({ default: "contact" }) },
+]
+
+const counted = (calls: string[]) =>
+  record("count", (app) => void app.hooks.hook("app:mounted", () => void calls.push("app:mounted")))
+
+test("with hydrationCanBeAborted the last click held before start navigates through update while hydrate is pending; app:mounted runs once and no capture listener is left", async () => {
+  const page = clickable()
+  let navigator: Navigator | undefined
+  let finish: () => void = () => {}
+  const calls: string[] = []
+  try {
+    const clicks = holdClicks()
+    expect(page.click("/about")).toBe(true)
+    expect(page.click("/contact")).toBe(true)
+    await start({
+      routes: pages,
+      rootId: "__hamur",
+      clicks,
+      navigation: { focus: "none" as const },
+      plugins: [counted(calls)],
+      onNavigator: (made) => void (navigator = made),
+      adapter: {
+        hydrationCanBeAborted: true,
+        hydrate: () => new Promise<void>((resolve) => (finish = resolve)),
+        mount() {},
+        update: (ctx) => void calls.push(`update ${ctx.route.name}`),
+      },
+    })
+    expect(calls).toEqual(["update contact", "app:mounted"])
+    expect(page.listeners.filter((listener) => listener.type === "click" && listener.capture)).toEqual([])
+    finish()
+    await Bun.sleep(80)
+    expect(calls).toEqual(["update contact", "app:mounted"])
+    expect(page.assigned).toEqual([])
+  } finally {
+    navigator?.destroy()
+    page.restore()
+  }
+})
+
+test("with hydrationCanBeAborted a held click whose hydrate resolved first navigates after app:mounted", async () => {
+  const page = clickable()
+  let navigator: Navigator | undefined
+  const calls: string[] = []
+  try {
+    const clicks = holdClicks()
+    page.click("/about")
+    await start({
+      routes: pages,
+      rootId: "__hamur",
+      clicks,
+      navigation: { focus: "none" as const },
+      plugins: [counted(calls)],
+      onNavigator: (made) => void (navigator = made),
+      adapter: {
+        hydrationCanBeAborted: true,
+        hydrate() {},
+        mount() {},
+        update: (ctx) => void calls.push(`update ${ctx.route.name}`),
+      },
+    })
+    await Bun.sleep(80)
+    expect(calls).toEqual(["app:mounted", "update about"])
+  } finally {
+    navigator?.destroy()
+    page.restore()
+  }
+})
+
+test("with hydrationCanBeAborted a held click loads its document when hydrate throws", async () => {
+  const page = clickable()
+  const g = globalThis as { reportError?: (error: unknown) => void }
+  const originalReport = g.reportError
+  g.reportError = () => {}
+  let navigator: Navigator | undefined
+  const calls: string[] = []
+  try {
+    const clicks = holdClicks()
+    page.click("/about")
+    await start({
+      routes: pages,
+      rootId: "__hamur",
+      errorPage: "E",
+      clicks,
+      navigation: { focus: "none" as const },
+      plugins: [counted(calls)],
+      onNavigator: (made) => void (navigator = made),
+      adapter: {
+        hydrationCanBeAborted: true,
+        hydrate: () => {
+          throw new Error("hydrate broke")
+        },
+        mount() {},
+        update: (ctx) => void calls.push(`update ${ctx.route.name}`),
+      },
+    })
+    await Bun.sleep(80)
+    expect(calls.filter((call) => call === "app:mounted")).toHaveLength(1)
+    expect(calls).toContain("update error")
+    expect(calls).not.toContain("update about")
+    expect(page.assigned).toEqual(["http://localhost/about"])
+    expect(page.listeners.filter((listener) => listener.type === "click" && listener.capture)).toEqual([])
+  } finally {
+    g.reportError = originalReport
+    navigator?.destroy()
+    page.restore()
+  }
+})
+
+test("without hydrationCanBeAborted a click while hydrate is pending is left to the browser; once it resolved the navigator takes clicks", async () => {
+  const page = clickable()
+  let navigator: Navigator | undefined
+  let finish: () => void = () => {}
+  let hydrating: () => void = () => {}
+  const called = new Promise<void>((resolve) => (hydrating = resolve))
+  const calls: string[] = []
+  try {
+    const run = start({
+      routes: pages,
+      rootId: "__hamur",
+      navigation: { focus: "none" as const },
+      plugins: [counted(calls)],
+      onNavigator: (made) => void (navigator = made),
+      adapter: {
+        hydrate: () =>
+          new Promise<void>((resolve) => {
+            finish = resolve
+            hydrating()
+          }),
+        mount() {},
+        update: (ctx) => void calls.push(`update ${ctx.route.name}`),
+      },
+    })
+    await called
+    expect(page.listeners.filter((listener) => listener.type === "click" && listener.capture)).toEqual([])
+    expect(page.click("/about")).toBe(false)
+    await Bun.sleep(20)
+    expect(calls).toEqual([])
+    finish()
+    await run
+    expect(page.click("/about")).toBe(true)
+    await Bun.sleep(80)
+    expect(calls).toEqual(["app:mounted", "update about"])
+    expect(page.assigned).toEqual([])
+  } finally {
+    navigator?.destroy()
+    page.restore()
+  }
+})
+
+test("loadAppModules releases the held click as a document load when the app modules do not load; under the hash history it reloads", async () => {
+  const page = clickable()
+  const capturing = () => page.listeners.filter((listener) => listener.type === "click" && listener.capture)
+  try {
+    seedStamp()
+    const failed = holdClicks()
+    page.click("/about")
+    expect(await quietly(() => loadAppModules(flaky("modules", 2), failed))).toBeUndefined()
+    expect(page.assigned).toEqual(["http://localhost/about"])
+    expect(reloads).toBe(0)
+    expect(capturing()).toEqual([])
+    expect(page.click("/about")).toBe(false)
+
+    const thrown = holdClicks("/", true)
+    page.click("#/contact")
+    await expect(
+      loadAppModules(async () => {
+        throw new Error("broken")
+      }, thrown),
+    ).rejects.toThrow("broken")
+    expect(page.assigned).toEqual(["http://localhost/about", "http://localhost/#/contact"])
+    expect(reloads).toBe(1)
+    expect(capturing()).toEqual([])
+  } finally {
+    page.restore()
+  }
+})
+
+test("a data-only page hydrates the server's tree, then update paints the page with the payload's data and nothing is fetched", async () => {
+  const chart: LazyRoute[] = [
+    {
+      name: "chart",
+      path: "/",
+      hasLoader: true,
+      children: [],
+      component: async () => ({ default: "Chart" }),
+      pending: async () => ({ default: "Loading" }),
+    },
+  ]
+  const layouts = { default: async () => ({ default: "Layout" }) }
+  const calls: unknown[] = []
+  const ids = (ctx: { tree: { components: Array<{ id: string; component: unknown; pending?: true }> } }) =>
+    ctx.tree.components.map((entry) => [entry.id, entry.component, entry.pending === true])
+  const data = { chart: { points: [1, 2, 3] } }
+  install({ route: "chart", data, state: {}, config: { public: {} }, serverRendered: true, dataOnly: "chart" })
+  await start({
+    routes: chart,
+    layouts,
+    rootId: "__hamur",
+    adapter: {
+      hydrate: (ctx) => void calls.push(["hydrate", ids(ctx)]),
+      mount: () => void calls.push(["mount"]),
+      update: (ctx) => void calls.push(["update", ids(ctx), ctx.payload.data]),
+    },
+  })
+  expect(calls).toEqual([
+    [
+      "hydrate",
+      [
+        ["layout:default", "Layout", false],
+        ["chart:pending", "Loading", true],
+      ],
+    ],
+    [
+      "update",
+      [
+        ["layout:default", "Layout", false],
+        ["chart", "Chart", false],
+      ],
+      data,
+    ],
+  ])
+  expect(requests).toEqual([])
+
+  install({ route: "chart", data, state: {}, config: { public: {} }, serverRendered: true, dataOnly: "chart" })
+  calls.length = 0
+  await start({
+    routes: [{ ...chart[0]!, pending: undefined }],
+    layouts,
+    rootId: "__hamur",
+    adapter: {
+      hydrate: (ctx) => void calls.push(["hydrate", ids(ctx)]),
+      mount() {},
+      update: (ctx) => void calls.push(["update", ids(ctx)]),
+    },
+  })
+  expect(calls).toEqual([
+    ["hydrate", [["layout:default", "Layout", false]]],
+    [
+      "update",
+      [
+        ["layout:default", "Layout", false],
+        ["chart", "Chart", false],
+      ],
+    ],
+  ])
+})
+
+test("a navigation that starts while a data-only page hydrates and never paints leaves the update to paint the page", async () => {
+  const pages: LazyRoute[] = [
+    {
+      name: "chart",
+      path: "/",
+      children: [],
+      component: async () => ({ default: "Chart" }),
+      pending: async () => ({ default: "Loading" }),
+    },
+    {
+      name: "blocked",
+      path: "/blocked",
+      children: [],
+      component: async () => ({ default: "Blocked", meta: { middleware: () => false } }),
+    },
+  ]
+  install({
+    route: "chart",
+    data: {},
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+    dataOnly: "chart",
+  })
+  const calls: unknown[] = []
+  let navigator: Navigator | undefined
+  let started: Promise<void> | undefined
+  try {
+    await start({
+      routes: pages,
+      rootId: "__hamur",
+      onNavigator: (made) => void (navigator = made),
+      adapter: {
+        hydrate: (ctx) => {
+          calls.push(["hydrate", ctx.tree.components.map((entry) => entry.id)])
+          started = ctx.navigator.navigate("/blocked").catch(() => {})
+        },
+        mount() {},
+        update: (ctx) => void calls.push(["update", ctx.tree.components.map((entry) => entry.id)]),
+      },
+    })
+    await started
+    await Bun.sleep(20)
+    expect(calls).toEqual([
+      ["hydrate", ["chart:pending"]],
+      ["update", ["chart"]],
+    ])
+  } finally {
+    navigator?.destroy()
+  }
+})

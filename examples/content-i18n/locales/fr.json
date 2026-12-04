@@ -1,0 +1,4 @@
+{
+  "nav": { "home": "Accueil", "about": "À propos", "guide": "Guide" },
+  "fallback": "Cette page n’existe pas encore en français ; voici la page anglaise."
+}

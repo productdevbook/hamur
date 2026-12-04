@@ -1,0 +1,155 @@
+import { createError } from "../app/error.ts"
+import { toRecord } from "../shared/entries.ts"
+import { checkedStatus } from "../shared/status.ts"
+import { appTarget, isExternal } from "../shared/url.ts"
+import { withOrigin } from "../shared/public-url.ts"
+import { validated, type Validate, type ValueCheck } from "./body.ts"
+import { eventInternals, type RequestIPOptions, type HamurEvent } from "./event.ts"
+import { assertStaticRead } from "./static-guard.ts"
+import type { StandardSchemaV1 } from "./standard-schema.ts"
+
+/** Query parameters as own properties, so `__proto__`, `constructor` or `toString` are plain data. */
+export function getQuery(event: HamurEvent): Record<string, string | string[]> {
+  return toRecord(event.url.searchParams)
+}
+
+/** `validate` is a Standard Schema or a function, as for `readValidatedBody`. */
+export function getValidatedQuery<T>(event: HamurEvent, validate: StandardSchemaV1<unknown, T>): Promise<T>
+export function getValidatedQuery(event: HamurEvent, validate: ValueCheck): Promise<unknown>
+export function getValidatedQuery<T>(event: HamurEvent, validate: (value: unknown) => T | Promise<T>): Promise<T>
+export function getValidatedQuery(event: HamurEvent, validate: Validate): Promise<unknown> {
+  return validated(getQuery(event), validate, event)
+}
+
+export function getRouterParams(event: HamurEvent): Record<string, string | string[]> {
+  return event.params
+}
+
+export function getRouterParam(event: HamurEvent, name: string): string | string[] | undefined {
+  return event.params[name]
+}
+
+export function getRequestHeader(event: HamurEvent, name: string): string | undefined {
+  assertStaticRead(event, `the header ${JSON.stringify(name)}`)
+  return event.request.headers.get(name) ?? undefined
+}
+
+/** All request headers by lower-case name; repeated values are joined by `, `. */
+export function getRequestHeaders(event: HamurEvent): Record<string, string> {
+  assertStaticRead(event, "the request headers")
+  return Object.fromEntries(event.request.headers)
+}
+
+/** Response headers; values with CR, LF or NUL throw (Fetch `Headers` validation). */
+export function setHeader(event: HamurEvent, name: string, value: string | number): void {
+  event.response.headers.set(name, String(value))
+}
+
+export function setHeaders(event: HamurEvent, headers: Record<string, string | number>): void {
+  for (const [name, value] of Object.entries(headers)) setHeader(event, name, value)
+}
+
+export function appendHeader(event: HamurEvent, name: string, value: string | number): void {
+  event.response.headers.append(name, String(value))
+}
+
+export function setResponseStatus(event: HamurEvent, code: number, text?: string): void {
+  const { status, statusText } = checkedStatus(code, text)
+  event.response.status = status
+  event.response.statusText = statusText
+}
+
+/**
+ * Returned from a handler; headers set on the event are merged in like for any `Response`. `to` goes through
+ * `appTarget`, and a target whose origin differs from the request's needs `{ external: true }`.
+ */
+export function sendRedirect(
+  event: HamurEvent,
+  to: string,
+  options: number | { status?: number; external?: boolean } = 302,
+): Response {
+  const { status = 302, external = false } = typeof options === "number" ? { status: options } : options
+  if (!Number.isInteger(status) || status < 300 || status > 399)
+    throw new RangeError(`Invalid redirect status ${status}`)
+  const target = appTarget(to, external)
+  if (!external && isExternal(target, getRequestURL(event).origin)) {
+    event.log
+      .child({ name: "hamur" })
+      .error(`Refused a redirect to another origin without { external: true }: ${JSON.stringify(target)}`)
+    throw createError({
+      status: 500,
+      message: "Redirect to another origin needs sendRedirect(event, to, { external: true })",
+    })
+  }
+  return new Response(null, { status, headers: { location: target } })
+}
+
+const firstEntry = (value: string | null) => value?.split(",")[0]!.trim() || undefined
+
+/**
+ * The address the preset reports; with `xForwardedFor`, the `x-forwarded-for` entry `trustedHops` places from the end
+ * (1 = the last, what the nearest proxy saw; the first entry when the header has fewer) when present.
+ * Without options, `server.requestIP` decides.
+ */
+export function getRequestIP(event: HamurEvent, options?: RequestIPOptions): string | undefined {
+  assertStaticRead(event, "the client address")
+  options ??= eventInternals(event).requestIP ?? {}
+  const { trustedHops = 1 } = options
+  if (!Number.isInteger(trustedHops) || trustedHops < 1 || trustedHops > 10)
+    throw new TypeError("trustedHops must be an integer from 1 to 10")
+  if (options.xForwardedFor) {
+    const entries = (event.request.headers.get("x-forwarded-for") ?? "")
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+    const forwarded = entries[Math.max(entries.length - trustedHops, 0)]
+    if (forwarded) return forwarded
+  }
+  return eventInternals(event).address
+}
+
+/** A copy of the URLs of the app's global CSS; `[]` for an event the app handler did not create. */
+export function useGlobalCss(event: HamurEvent): string[] {
+  return [...(eventInternals(event).globalCss?.() ?? [])]
+}
+
+const HOST = /^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](:\d{1,5})?$/
+
+/** An exact hostname, or a leading `.` for the name and every subdomain; case and port ignored. */
+function listedHost(host: string, allowed: string[] | true | undefined): boolean {
+  if (allowed === undefined || allowed === true) return true
+  const name = host
+    .toLowerCase()
+    .replace(/:\d+$/, "")
+    .replace(/^\[(.*)\]$/, "$1")
+  return allowed.some((entry) => {
+    const listed = entry.toLowerCase()
+    return listed === name || (listed.startsWith(".") && (listed === `.${name}` || name.endsWith(listed)))
+  })
+}
+
+/** True when `host` is the public origin's host name or `server.allowedHosts` is a list that names it; the default `true` names none. */
+export function listedRequestHost(event: HamurEvent, host: string): boolean {
+  const { allowedHosts: allowed, origin } = eventInternals(event)
+  if (origin && new URL(origin).hostname === host.toLowerCase()) return true
+  return Array.isArray(allowed) && listedHost(host, allowed)
+}
+
+/**
+ * The request URL; with a public origin its scheme, host and port are that origin's and nothing the request sent changes them.
+ * Otherwise `x-forwarded-proto` and a `server.allowedHosts` `x-forwarded-host` apply only when `server.trustProxy` is set.
+ */
+export function getRequestURL(event: HamurEvent): URL {
+  const url = new URL(event.url)
+  const state = eventInternals(event)
+  if (state.origin) return withOrigin(url, state.origin)
+  if (!state.trustProxy) return url
+  const proto = firstEntry(event.request.headers.get("x-forwarded-proto"))?.toLowerCase()
+  if (proto === "http" || proto === "https") url.protocol = `${proto}:`
+  const host = firstEntry(event.request.headers.get("x-forwarded-host"))
+  if (host && HOST.test(host) && listedHost(host, state.allowedHosts)) {
+    url.host = host
+    if (!/:\d+$/.test(host)) url.port = ""
+  }
+  return url
+}

@@ -1,0 +1,6 @@
+{
+  "title": "Internationalisation",
+  "hello": "Bonjour, {name} !",
+  "items": "{count, plural, one {# élément} other {# éléments}}",
+  "date": "Date"
+}

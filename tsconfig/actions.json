@@ -1,0 +1,13 @@
+{
+  "extends": "./base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/actions.tsbuildinfo",
+    "paths": {
+      "#server": ["../tests/fixtures/actions/server/index.ts"],
+      "hamur": ["../packages/hamur/src/index.ts"],
+      "hamur/*": ["../packages/hamur/src/*/index.ts"],
+      "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"]
+    }
+  },
+  "include": ["../tests/fixtures/actions"]
+}

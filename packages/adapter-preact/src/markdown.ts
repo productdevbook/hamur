@@ -1,0 +1,58 @@
+import { Fragment, createElement, type ComponentChildren, type ComponentType, type VNode } from "preact"
+import { markdownLink, markdownProse, markdownView, type MdView } from "hamur/adapter"
+import type { MarkdownDocument, MdNode } from "hamur/markdown"
+import { Link } from "./index.ts"
+
+export interface MarkdownRendererProps {
+  /** A Markdown AST node, a list of nodes, or a document, which renders its `ast`. */
+  value: MdNode | MdNode[] | MarkdownDocument
+  /** Components by Markdown component name (kebab case); each gets the node's props as written, `children` and a prop per named slot. */
+  components?: Record<string, ComponentType<any>>
+  /** Renders `html` nodes, writing what it returns as their inner HTML; without it they are left out. A Markdown page under config `markdown.html` passes the core's Trusted Types writer. */
+  raw?: (html: string) => string
+}
+
+type Components = Record<string, ComponentType<any>>
+
+function render(view: MdView, raw: (html: string) => string, components: Components): ComponentChildren {
+  if (typeof view === "string") return view
+  if ("html" in view)
+    return createElement("hamur-html", {
+      style: "display:contents",
+      dangerouslySetInnerHTML: { __html: raw(view.html) },
+    })
+  const children = view.children.map((child) => render(child, raw, components))
+  if ("component" in view) {
+    const component = Object.hasOwn(components, view.component) ? components[view.component] : undefined
+    if (component) {
+      const slots = Object.fromEntries(
+        Object.entries(view.slots).map(([name, views]) => [
+          name,
+          createElement(Fragment, null, ...views.map((slot) => render(slot, raw, components))),
+        ]),
+      )
+      return createElement(component, { ...view.props, ...slots } as unknown as Record<string, unknown>, ...children)
+    }
+    return view.attrs
+      ? createElement(view.component, view.attrs, ...children)
+      : createElement(Fragment, null, ...children)
+  }
+  const link = markdownLink(view)
+  if (link)
+    return createElement(
+      Link as unknown as (props: Record<string, unknown>) => VNode,
+      { ...link.attrs, to: link.to },
+      ...children,
+    )
+  return createElement(view.tag, view.attrs, ...children)
+}
+
+/** Renders the Markdown AST as Preact elements, an internal link as `Link`, a component node as its component in `components`. */
+export function MarkdownRenderer({ value, components: given = {}, raw }: MarkdownRendererProps): VNode {
+  const { value: nodes, components } = markdownProse(value, given)
+  return createElement(
+    Fragment,
+    null,
+    ...markdownView(nodes, { html: raw !== undefined, components }).map((view) => render(view, raw!, components)),
+  )
+}

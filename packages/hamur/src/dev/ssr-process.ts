@@ -1,0 +1,17 @@
+import type { WorkerFailure } from "./protocol.ts"
+
+// Under --inspect an SSR process was seen to end on an empty loop right after start in CI; it lives until the runner disconnects.
+const alive = setInterval(() => {}, 1 << 30)
+process.on("disconnect", () => {
+  clearInterval(alive)
+  return process.listenerCount("SIGTERM") ? process.emit("SIGTERM", "SIGTERM") : process.exit(0)
+})
+
+const entry = process.argv[2]!
+try {
+  await import(entry)
+} catch (error) {
+  const failed: WorkerFailure["failed"] =
+    error instanceof Error ? { message: error.message, stack: error.stack } : { message: String(error) }
+  process.send!({ failed } satisfies WorkerFailure)
+}

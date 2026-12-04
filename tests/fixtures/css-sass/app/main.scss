@@ -1,0 +1,15 @@
+@use "#app/styles/vars";
+@use "theme";
+@use "styles/partial";
+
+$c: red !default;
+
+h1 {
+  color: $c;
+}
+h3 {
+  color: vars.$accent;
+}
+h4 {
+  color: theme.$tone;
+}

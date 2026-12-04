@@ -1,0 +1,123 @@
+import { realpath } from "node:fs/promises"
+import { resolve } from "node:path"
+import { loadedFromDotenv } from "../config/dotenv.ts"
+
+const PRODUCTION_COMMANDS = new Set(["build", "generate", "preview", "deploy"])
+const ROOT_COMMANDS = new Set([...PRODUCTION_COMMANDS, "typegen", "typecheck", "info", "db", "i18n", "task", "cleanup"])
+const VALUE_OPTIONS = new Set([
+  "--preset",
+  "--dotenv",
+  "--mode",
+  "--port",
+  "--host",
+  "--connection",
+  "--payload",
+  "--config",
+  "--set",
+  "--log-level",
+])
+/** Options whose value is never a flag, so a following flag means the value is missing. */
+const FLAG_FREE = new Set(["--host", "--mode", "--config", "--set", "--log-level"])
+
+/** The positionals before the root: `hamur db <command> [root]`, `hamur db new <name> [root]`, `hamur i18n extract [root]`, `hamur task list [root]`, `hamur task run <name> [root]`. */
+function leading(command: string, first: string | undefined): number {
+  if (command === "task") return first === "run" ? 2 : 1
+  if (command === "i18n") return 1
+  if (command !== "db") return 0
+  return first === "new" ? 2 : 1
+}
+
+interface RootArgs {
+  /** The arguments with the root replaced by `.` and `--dotenv` made absolute. */
+  argv: string[]
+  root: string
+}
+
+function rootArgs(argv: string[]): RootArgs {
+  const result = [...argv]
+  let root = "."
+  let rootAt = -1
+  const dotenv: Array<{ at: number; prefix: string }> = []
+  const positionals: string[] = []
+  for (let i = 1; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (!arg.startsWith("-")) {
+      positionals.push(arg)
+      if (positionals.length <= leading(argv[0] ?? "", positionals[0])) continue
+      if (rootAt < 0) {
+        root = arg
+        rootAt = i
+      }
+      continue
+    }
+    const equals = arg.indexOf("=")
+    const name = equals < 0 ? arg : arg.slice(0, equals)
+    if (name === "--dotenv" && equals >= 0) dotenv.push({ at: i, prefix: "--dotenv=" })
+    else if (
+      VALUE_OPTIONS.has(name) &&
+      equals < 0 &&
+      i + 1 < argv.length &&
+      (!FLAG_FREE.has(name) || !argv[i + 1]!.startsWith("-"))
+    ) {
+      i++
+      if (name === "--dotenv") dotenv.push({ at: i, prefix: "" })
+    }
+  }
+  for (const { at, prefix } of dotenv) {
+    const value = prefix ? argv[at]!.slice(prefix.length) : argv[at]!
+    result[at] = `${prefix}${resolve(root, value)}`
+  }
+  if (rootAt >= 0) result[rootAt] = "."
+  return { argv: result, root }
+}
+
+const sameDirectory = async (a: string, b: string) =>
+  (await realpath(a).catch(() => a)) === (await realpath(b).catch(() => b))
+
+/**
+ * Bun reads `.env`, `.env.<NODE_ENV>` and `.env.local` once, at process start, from the working directory, and never overrides
+ * a variable that is set. `build`, `generate` and `preview` therefore run again in a child that starts with `NODE_ENV=production`
+ * when they did not start with it, and every root command (also `typegen` and `info`) when the root is not the working directory,
+ * with the root as the child's working directory. The child's environment leaves out the variables that the start-up read took
+ * from the files in the working directory (a variable whose value still equals the file's counts as loaded from it).
+ * Returns the child's exit code, or `undefined` when no child is needed.
+ */
+export async function reexec(argv: string[], script: string): Promise<number | undefined> {
+  const command = argv[0] ?? ""
+  if (!ROOT_COMMANDS.has(command) || argv.includes("--help") || argv.includes("-h")) return undefined
+  const { argv: childArgv, root } = rootArgs(argv)
+  const rootDir = resolve(root)
+  const production =
+    PRODUCTION_COMMANDS.has(command) || ((command === "db" || command === "task") && argv.includes("--prod"))
+  const needsProduction = production && process.env.NODE_ENV !== "production"
+  if (
+    !(await realpath(rootDir).then(
+      () => true,
+      () => false,
+    ))
+  )
+    return undefined
+  if (!needsProduction && (await sameDirectory(rootDir, process.cwd()))) return undefined
+
+  const env: Record<string, string | undefined> = { ...process.env }
+  for (const [key, value] of Object.entries(await loadedFromDotenv(process.env, process.cwd()))) {
+    if (env[key] === value) delete env[key]
+  }
+  if (production) env.NODE_ENV = "production"
+  const child = Bun.spawn([process.execPath, script, ...childArgv], {
+    cwd: rootDir,
+    env,
+    stdio: ["inherit", "inherit", "inherit"],
+  })
+  const forward = (signal: NodeJS.Signals) => () => child.kill(signal)
+  const onInt = forward("SIGINT")
+  const onTerm = forward("SIGTERM")
+  process.on("SIGINT", onInt)
+  process.on("SIGTERM", onTerm)
+  try {
+    return await child.exited
+  } finally {
+    process.off("SIGINT", onInt)
+    process.off("SIGTERM", onTerm)
+  }
+}

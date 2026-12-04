@@ -1,0 +1,14 @@
+{
+  "name": "tailwind",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/tailwind": "workspace:*",
+    "@hamur/adapter-react": "workspace:*"
+  },
+  "devDependencies": {
+    "tailwindcss": "4.3.5",
+    "@tailwindcss/node": "4.3.5",
+    "@tailwindcss/oxide": "4.3.5"
+  }
+}

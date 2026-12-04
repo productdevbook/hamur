@@ -1,0 +1,13 @@
+{
+  "name": "fumadocs-react",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/adapter-react": "workspace:*",
+    "@hamur/fumadocs": "workspace:*"
+  },
+  "devDependencies": {
+    "fumadocs-core": "16.19.8",
+    "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.8"
+  }
+}

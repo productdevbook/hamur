@@ -1,0 +1,546 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # A squash merge onto the main a PR's run merged with gives main the tree that run already tested.
+  gate:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-2x4
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+      tested: ${{ steps.diff.outputs.changed == 'false' || steps.find.outputs.tested == 'true' }}
+    steps:
+      # UNCHECKED_PATHS holds git pathspecs no check reads (":!notes :!TODO.md"); without it every change is checked.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: vars.UNCHECKED_PATHS != ''
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: diff
+        if: vars.UNCHECKED_PATHS != ''
+        env:
+          UNCHECKED_PATHS: ${{ vars.UNCHECKED_PATHS }}
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: |
+          set -f
+          changed=true
+          parent=$(git rev-parse HEAD^1)
+          if [ "${BEFORE:-$parent}" = "$parent" ] && git diff --quiet HEAD^1 HEAD -- . $UNCHECKED_PATHS; then
+            echo "only paths of UNCHECKED_PATHS changed"
+            changed=false
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+      # A pull request from a fork can upload an artifact of any name, so only this repository's own runs count.
+      - id: find
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          tested=false
+          tree=$(gh api "repos/$REPO/git/commits/$SHA" -q .tree.sha) || tree=""
+          own='[.artifacts[].workflow_run | select(.repository_id != null and .head_repository_id == .repository_id)] | length'
+          if [ -n "$tree" ] && [ "$(gh api "repos/$REPO/actions/artifacts?name=tested-tree-$tree&per_page=100" -q "$own" 2>/dev/null || echo 0)" -gt 0 ]; then
+            echo "main's tree $tree passed check on a pull request"
+            tested=true
+          fi
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+
+  static:
+    needs: gate
+    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-8x16-with-cache
+      - nscloud-cache-tag-hamur-public
+      - nscloud-cache-allow-commit-from-main
+      - nscloud-cache-size-20gb
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
+        with:
+          cache: bun
+      - run: bun install --frozen-lockfile
+      - run: bun run format:check
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun run check:deps
+      - run: bun run check:esm
+      - run: bun run check:api-docs
+      - run: bun run check:console
+      - run: bun run check:deprecations
+      - run: bun run check:diagnostics
+      - run: bun run check:skips
+      - run: bun run check:links
+      - run: bun run check:paths
+      - run: bun run check:names
+
+  check:
+    needs: gate
+    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-8x16-with-cache
+      - nscloud-cache-tag-hamur-public
+      - nscloud-cache-allow-commit-from-main
+      - nscloud-cache-size-20gb
+      - nscloud-container-image-cache
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: hamur
+          POSTGRES_PASSWORD: hamur
+          POSTGRES_DB: hamur
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U hamur" --health-interval 2s --health-timeout 5s --health-retries 30
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: hamur
+          MYSQL_DATABASE: hamur
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -phamur" --health-interval 2s --health-timeout 5s --health-retries 60
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      HAMUR_TEST_POSTGRES_URL: postgres://hamur:hamur@127.0.0.1:5432/hamur
+      HAMUR_TEST_MYSQL_URL: mysql://root:hamur@127.0.0.1:3306/hamur
+      HAMUR_TEST_REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
+        with:
+          cache: bun
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: node --version
+      - run: bun install --frozen-lockfile
+      - run: bun run typegen
+      - run: bun run test
+
+  check-macos:
+    needs: gate
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.gate.outputs.changed != 'false' }}
+    runs-on:
+      - nscloud-macos-tahoe-arm64-6x14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bun run typegen
+      - run: bun run check
+
+  check-windows:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on:
+      - nscloud-windows-2022-amd64-8x16
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bun run typegen
+      - run: bun run check
+
+  check-node-latest:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-8x16-with-cache
+      - nscloud-cache-tag-hamur-public
+      - nscloud-cache-allow-commit-from-main
+      - nscloud-cache-size-20gb
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
+        with:
+          cache: bun
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: latest
+      - run: node --version
+      - run: bun install --frozen-lockfile
+      - run: bun run typegen
+      - run: bun run test
+
+  workerd:
+    needs: gate
+    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-2x4-with-cache
+      - nscloud-cache-tag-hamur-public
+      - nscloud-cache-allow-commit-from-main
+      - nscloud-cache-size-20gb
+      - nscloud-container-image-cache
+    timeout-minutes: 5
+    env:
+      WORKERD_VERSION: v1.20261010.1
+      WORKERD_SHA256: a4530a03ab3da1e1cb0173887133a720bd48cd236135990d7cbc561c16091530
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
+        with:
+          cache: bun
+      - run: bun install --frozen-lockfile
+      - name: Install workerd
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/workerd.gz" "https://github.com/cloudflare/workerd/releases/download/${WORKERD_VERSION}/workerd-linux-64.gz"
+          echo "${WORKERD_SHA256}  $RUNNER_TEMP/workerd.gz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/bin"
+          gunzip -c "$RUNNER_TEMP/workerd.gz" > "$RUNNER_TEMP/bin/workerd"
+          chmod +x "$RUNNER_TEMP/bin/workerd"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: workerd --version
+      - run: bun test tests/workerd.test.ts
+
+  wrangler-dev:
+    needs: gate
+    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-2x4-with-cache
+      - nscloud-cache-tag-hamur-public
+      - nscloud-cache-allow-commit-from-main
+      - nscloud-cache-size-20gb
+      - nscloud-container-image-cache
+    timeout-minutes: 10
+    env:
+      WRANGLER_VERSION: 4.152.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
+        with:
+          cache: bun
+      - run: bun install --frozen-lockfile
+      - name: Install wrangler outside the repo
+        run: |
+          mkdir -p "$RUNNER_TEMP/wrangler"
+          cd "$RUNNER_TEMP/wrangler"
+          echo '{"private":true}' > package.json
+          bun add "wrangler@${WRANGLER_VERSION}"
+          echo "HAMUR_TEST_WRANGLER=$RUNNER_TEMP/wrangler/node_modules/wrangler" >> "$GITHUB_ENV"
+      - run: bun test tests/dev-cloudflare-bindings.test.ts
+      - name: wrangler pages dev smoke
+        run: bun test tests/pages-dev.test.ts
+      - name: wrangler dev html_handling of Workers assets
+        run: bun test tests/workers-assets-dev.test.ts
+
+  conformance:
+    needs: gate
+    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-4x8-with-cache
+      - nscloud-cache-tag-hamur-public
+      - nscloud-cache-allow-commit-from-main
+      - nscloud-cache-size-20gb
+      - nscloud-container-image-cache
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [bun, node, static, cloudflare, vercel, netlify]
+    env:
+      CONFORMANCE_PRESET: ${{ matrix.preset }}
+      # @hamur/og-image rasterises the prerendered OG images with Bun.WebView.
+      BUN_CHROME_PATH: /usr/bin/google-chrome
+      WORKERD_VERSION: v1.20261010.1
+      WORKERD_SHA256: a4530a03ab3da1e1cb0173887133a720bd48cd236135990d7cbc561c16091530
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
+        with:
+          cache: bun
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - name: Install workerd
+        if: matrix.preset == 'cloudflare'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/workerd.gz" "https://github.com/cloudflare/workerd/releases/download/${WORKERD_VERSION}/workerd-linux-64.gz"
+          echo "${WORKERD_SHA256}  $RUNNER_TEMP/workerd.gz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/bin"
+          gunzip -c "$RUNNER_TEMP/workerd.gz" > "$RUNNER_TEMP/bin/workerd"
+          chmod +x "$RUNNER_TEMP/bin/workerd"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/workerd" --version
+      - run: bun test tests/conformance/conformance.test.ts
+      - name: third-party adapter conformance
+        run: bun test tests/conformance/conformance.test.ts
+        env:
+          HAMUR_CONFORMANCE_ADAPTER: tests/fixtures/adapter-third-party
+
+  browser:
+    needs: gate
+    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-4x8-with-cache
+      - nscloud-cache-tag-hamur-public
+      - nscloud-cache-allow-commit-from-main
+      - nscloud-cache-size-20gb
+      - nscloud-container-image-cache
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
+        with:
+          cache: bun
+          path: ~/.local/share/fonts/arial
+      - run: bun install --frozen-lockfile
+      - name: Install Arial, the system font of the fallback faces
+        run: bash scripts/install-arial.sh
+      - name: Run the browser suite
+        env:
+          SHARD: ${{ matrix.shard }}
+          CHROME_PATH: /usr/bin/google-chrome
+          BUN_CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          "$CHROME_PATH" --version
+          files=$(find tests/browser -name '*.test.ts' | sort | awk -v shard="$SHARD" 'NR % 4 == shard')
+          bun test --preload ./tests/browser/setup.ts $files
+      - name: Upload the failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hamur-browser-${{ matrix.shard }}
+          path: /tmp/hamur-browser/**
+          if-no-files-found: ignore
+
+  webkit:
+    needs: gate
+    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.tested != 'true' }}
+    runs-on:
+      - nscloud-macos-tahoe-arm64-6x14
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - name: Run the createPage webkit tests
+        run: bun test tests/browser/create-page-webkit.test.ts
+
+  tested:
+    needs: [gate, static, check, workerd, wrangler-dev, conformance, browser, webkit]
+    if: ${{ always() && github.event_name == 'pull_request' }}
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-2x4
+    timeout-minutes: 5
+    steps:
+      - id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS"
+          if [ "$(jq -r '.gate | .result + " " + (.outputs.changed // "")' <<< "$NEEDS")" = "success false" ]; then
+            echo "this pull request changes nothing that a check reads"
+            exit 0
+          fi
+          failed=$(jq -r 'to_entries | map(select(.value.result != "success") | "\(.key) (\(.value.result))") | join(", ")' <<< "$NEEDS")
+          if [ -n "$failed" ]; then
+            echo "::error::not successful: $failed"
+            exit 1
+          fi
+          tree=$(gh api "repos/$REPO/git/commits/$SHA" -q .tree.sha)
+          echo "$tree" > tested-tree
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - if: steps.tree.outputs.tree != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-tree-${{ steps.tree.outputs.tree }}
+          path: tested-tree
+          retention-days: 14
+
+  metrics:
+    needs: gate
+    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.changed != 'false' }}
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-4x8-with-cache
+      - nscloud-cache-tag-hamur-public
+      - nscloud-cache-allow-commit-from-main
+      - nscloud-cache-size-20gb
+      - nscloud-container-image-cache
+    timeout-minutes: 25
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      report: ${{ steps.report.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
+        with:
+          cache: bun
+          path: ~/.local/share/fonts/arial
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - name: Measure
+        env:
+          HAMUR_MEASURE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bun scripts/measure.ts run --out "$RUNNER_TEMP/metrics.json"
+      - name: Upload the metrics
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hamur-metrics
+          path: ${{ runner.temp }}/metrics.json
+          retention-days: ${{ github.event_name == 'push' && 90 || 14 }}
+      # Only a run on main may write the cache volume, and this is the one cached job every push of code runs.
+      - name: Fill the cache volume for the other jobs
+        if: github.event_name == 'push'
+        continue-on-error: true
+        run: |
+          bash scripts/install-arial.sh
+          bun -e 'const { jobs } = Bun.YAML.parse(await Bun.file(".github/workflows/check.yml").text()); for (const { image } of Object.values(jobs.check.services)) console.log(image)' | xargs -n 1 docker pull --quiet
+      - name: Find the base metrics
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          BASE=$(git rev-parse HEAD^1)
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+          for sha in $(gh api "repos/$REPO/commits?sha=$BASE&per_page=50" -q '.[].sha'); do
+            id=$(gh api "repos/$REPO/actions/runs?head_sha=$sha&event=push&branch=main&status=completed" -q '[.workflow_runs[] | select(.path == ".github/workflows/check.yml")][0].id // empty') || continue
+            [ -n "$id" ] || continue
+            rm -rf "$RUNNER_TEMP/found"
+            gh run download "$id" -R "$REPO" -n hamur-metrics -D "$RUNNER_TEMP/found" 2>/dev/null || continue
+            file=$(find "$RUNNER_TEMP/found" -name metrics.json | head -n 1)
+            [ -n "$file" ] || continue
+            mkdir -p "$RUNNER_TEMP/base"
+            mv "$file" "$RUNNER_TEMP/base/metrics.json"
+            echo "base metrics: main @ $sha, run $id"
+            break
+          done
+      - name: Report
+        id: report
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          args=(--head "$RUNNER_TEMP/metrics.json" --out "$RUNNER_TEMP/report.md")
+          if [ "$EVENT" = pull_request ]; then
+            args+=(--pr-base "$BASE")
+            if [ -f "$RUNNER_TEMP/base/metrics.json" ]; then args+=(--base "$RUNNER_TEMP/base/metrics.json"); fi
+          fi
+          bun scripts/measure.ts report "${args[@]}"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+          end=$(cat /proc/sys/kernel/random/uuid)
+          { echo "report<<$end"; cat "$RUNNER_TEMP/report.md"; echo; echo "$end"; } >> "$GITHUB_OUTPUT"
+
+  # Apart from `metrics`, so that no code of the repository runs with a token that can write.
+  metrics-comment:
+    needs: metrics
+    if: github.event_name == 'pull_request' && needs.metrics.outputs.report != ''
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-2x4
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Comment on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          REPORT: ${{ needs.metrics.outputs.report }}
+        run: |
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate -q '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- hamur-metrics -->"))) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$REPORT" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$REPORT" > /dev/null
+          fi || echo "measure: the token cannot comment on this pull request (a fork); the report is in the job summary"

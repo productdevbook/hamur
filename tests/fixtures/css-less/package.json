@@ -1,0 +1,16 @@
+{
+  "name": "css-less",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "dependencies": {
+    "@hamur/css": "workspace:*",
+    "@hamur/adapter-react": "workspace:*"
+  },
+  "devDependencies": {
+    "less": "4.9.1",
+    "stylus": "0.64.0"
+  }
+}

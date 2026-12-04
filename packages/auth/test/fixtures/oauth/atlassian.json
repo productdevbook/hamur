@@ -1,0 +1,17 @@
+{
+  "account_type": "atlassian",
+  "account_id": "112233aa-bb11-cc22-33dd-445566abcabc",
+  "email": "mia@example.com",
+  "name": "Mia Krystof",
+  "picture": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/112233aa/abc.png",
+  "account_status": "active",
+  "nickname": "mkrystof",
+  "zoneinfo": "Australia/Sydney",
+  "locale": "en-US",
+  "extended_profile": {
+    "job_title": "Designer",
+    "organization": "mia@example.com",
+    "department": "Design team",
+    "location": "Sydney"
+  }
+}

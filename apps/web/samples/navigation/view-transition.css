@@ -1,0 +1,7 @@
+:root:active-view-transition-type(card)::view-transition-group(product-lamp) {
+  animation-duration: 300ms;
+}
+
+html[data-hamur-direction="back"]::view-transition-old(product-lamp) {
+  animation-duration: 150ms;
+}

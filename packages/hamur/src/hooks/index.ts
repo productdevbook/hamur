@@ -1,0 +1,121 @@
+export type HookFn = (...args: any[]) => unknown
+export type HooksShape<T> = { [K in keyof T]: HookFn }
+
+export interface Hooks<T extends HooksShape<T>> {
+  hook<K extends keyof T>(name: K, fn: T[K]): () => void
+  hookOnce<K extends keyof T>(name: K, fn: T[K]): () => void
+  callHook<K extends keyof T>(name: K, ...args: Parameters<T[K]>): Promise<void>
+  callHookParallel<K extends keyof T>(name: K, ...args: Parameters<T[K]>): Promise<void>
+  removeHook<K extends keyof T>(name: K, fn: T[K]): void
+}
+
+interface Entry {
+  fn: HookFn
+  original: HookFn
+}
+
+const snapshots = new WeakMap<object, (name: PropertyKey) => Entry[]>()
+const wrappers = new WeakMap<object, HookWrap>()
+
+/** Runs one hook call (`run`) and gives its promise back; the dev tools count and time calls through it. */
+export type HookWrap = (name: string, run: () => Promise<void>) => Promise<void>
+
+export interface HooksOptions {
+  wrap?: HookWrap
+}
+
+const wrapped = (hooks: object, name: PropertyKey, run: () => Promise<void>): Promise<void> => {
+  const wrap = wrappers.get(hooks)
+  return wrap ? wrap(String(name), run) : run()
+}
+
+/** Runs the hooks in order, as `callHook` does, and returns what each returned; for hooks whose return value counts. */
+export async function hookResults<T extends HooksShape<T>, K extends keyof T>(
+  hooks: Hooks<T>,
+  name: K,
+  ...args: Parameters<T[K]>
+): Promise<Awaited<ReturnType<T[K]>>[]> {
+  const results: Awaited<ReturnType<T[K]>>[] = []
+  await wrapped(hooks, name, async () => {
+    for (const entry of snapshots.get(hooks)?.(name) ?? [])
+      results.push((await entry.fn(...args)) as Awaited<ReturnType<T[K]>>)
+  })
+  return results
+}
+
+export function hasHook<T extends HooksShape<T>, K extends keyof T>(hooks: Hooks<T>, name: K): boolean {
+  return hookCount(hooks, name) > 0
+}
+
+export function hookCount<T extends HooksShape<T>, K extends keyof T>(hooks: Hooks<T>, name: K): number {
+  return snapshots.get(hooks)?.(name).length ?? 0
+}
+
+/** Calls `run` with each hook in order, so the caller can pass one hook's result to the next. */
+export async function hookEach<T extends HooksShape<T>, K extends keyof T>(
+  hooks: Hooks<T>,
+  name: K,
+  run: (hook: T[K]) => unknown,
+): Promise<void> {
+  await wrapped(hooks, name, async () => {
+    for (const entry of snapshots.get(hooks)?.(name) ?? []) await run(entry.fn as T[K])
+  })
+}
+
+export function createHooks<T extends HooksShape<T>>(options: HooksOptions = {}): Hooks<T> {
+  const registry = new Map<keyof T, Entry[]>()
+
+  function add(name: keyof T, entry: Entry): () => void {
+    const list = registry.get(name)
+    if (list) list.push(entry)
+    else registry.set(name, [entry])
+    return () => remove(name, entry)
+  }
+
+  function remove(name: keyof T, entry: Entry): void {
+    const list = registry.get(name)
+    if (!list) return
+    const index = list.indexOf(entry)
+    if (index !== -1) list.splice(index, 1)
+    if (list.length === 0) registry.delete(name)
+  }
+
+  function snapshot(name: keyof T): Entry[] {
+    return [...(registry.get(name) ?? [])]
+  }
+
+  const hooks: Hooks<T> = {
+    hook(name, fn) {
+      return add(name, { fn, original: fn })
+    },
+    hookOnce(name, fn) {
+      const entry: Entry = {
+        original: fn,
+        fn: (...args) => {
+          remove(name, entry)
+          return fn(...args)
+        },
+      }
+      return add(name, entry)
+    },
+    callHook(name, ...args) {
+      return wrapped(hooks, name, async () => {
+        for (const entry of snapshot(name)) await entry.fn(...args)
+      })
+    },
+    callHookParallel(name, ...args) {
+      return wrapped(hooks, name, async () => {
+        await Promise.all(snapshot(name).map(async (entry) => entry.fn(...args)))
+      })
+    },
+    removeHook(name, fn) {
+      const list = registry.get(name)
+      if (!list) return
+      const entry = list.find((e) => e.original === fn)
+      if (entry) remove(name, entry)
+    },
+  }
+  snapshots.set(hooks, (name) => snapshot(name as keyof T))
+  if (options.wrap) wrappers.set(hooks, options.wrap)
+  return hooks
+}

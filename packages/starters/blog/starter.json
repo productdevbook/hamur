@@ -1,0 +1,4 @@
+{
+  "description": "A blog with Markdown posts and an RSS feed",
+  "libraries": ["react", "html"]
+}

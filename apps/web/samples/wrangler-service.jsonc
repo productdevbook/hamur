@@ -1,0 +1,4 @@
+{
+  "name": "my-web",
+  "services": [{ "binding": "API", "service": "my-api" }],
+}

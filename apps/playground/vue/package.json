@@ -1,0 +1,29 @@
+{
+  "name": "playground-vue",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "scripts": {
+    "dev": "bun ../../../packages/hamur/bin/hamur.ts dev .",
+    "build": "bun ../../../packages/hamur/bin/hamur.ts build .",
+    "start": "bun run build && bun ../../../packages/hamur/bin/hamur.ts preview ."
+  },
+  "dependencies": {
+    "@hamur/adapter-vue": "workspace:*",
+    "@hamur/content": "workspace:*",
+    "@hamur/css": "workspace:*",
+    "@hamur/db": "workspace:*",
+    "@hamur/devtools": "workspace:*",
+    "@hamur/fonts": "workspace:*",
+    "@hamur/i18n": "workspace:*",
+    "@hamur/icon": "workspace:*",
+    "@hamur/image": "workspace:*",
+    "@hamur/og-image": "workspace:*",
+    "@hamur/scripts": "workspace:*",
+    "@hamur/seo": "workspace:*",
+    "hamur": "workspace:*",
+    "vue": "^3.5.44"
+  }
+}

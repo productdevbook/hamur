@@ -1,0 +1,36 @@
+{
+  "rpID": "app.test",
+  "origin": "https://app.test",
+  "challenge": "VPcHIIVGDj_P6dGDiaVnnsoZ2rCLLbOzjsUQWmy8jWk",
+  "credential": {
+    "id": "DlWqcOoYIo091ZowiDc9Og",
+    "userHandle": "2Wc4xRxI21q_GBV95U1yNKPzD4nBXpSz1qeEn4G_mnQ",
+    "publicKey": {
+      "kty": "RSA",
+      "n": "3Zks1MooYIE8hL6QoqG-idcCc3Uk4pLuU3ejr5DofO3yz2u7dFc1wOukGUhqyN1iwrcWVYxuAARcDxkoqf_XtKn205Q04ZALCw67ovS_QcRhVbBaJsqG_Ih9nvqbOKNkDIe7QKbF8xcGdcKeqDIApW6UVrIhXkMO3sqKHr2lNfktzVU1PdkGmRPy5oZEGLhZh_d6TN4CNxlp8ZRWRPRmvjx4dSXFV4HnYJfYo_Uy89gER18h_BTn1WzCtYdJYwS1QBym9PCIQuRmhdZ2JKNf9lDTOsmpVtqbCPDsC_bqVij9BwEmwZ2ZnemUvO8EP_pvxXLGhvux_ffhD7KqxtpLrQ",
+      "e": "AQAB"
+    },
+    "algorithm": -257,
+    "counter": 1,
+    "transports": [
+      "internal"
+    ],
+    "backupEligible": false,
+    "backedUp": false,
+    "userVerified": false
+  },
+  "counter": 2,
+  "response": {
+    "id": "DlWqcOoYIo091ZowiDc9Og",
+    "rawId": "DlWqcOoYIo091ZowiDc9Og",
+    "type": "public-key",
+    "response": {
+      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiVlBjSElJVkdEal9QNmRHRGlhVm5uc29aMnJDTExiT3pqc1VRV215OGpXayIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+      "authenticatorData": "2IMchpgwz4TswgknNmIcQfDm7v18TRN_JoqJP6ddaK0BAAAAAg",
+      "signature": "pRq-LKAp8rB4jtKI16ZABNpFlACozy754pqU06bAcr5He_19BHsKi2UmydM4zhyh_ZruOXz-6hizik__9wJedi4ssk7i-OrgNEYUwhSn4suEV_xWDh-vHaIAjs87cBiw1EO_f6s4m9RtQThIhSD0OAI-_RPkA3HHHl7fcy57rYdDKTWpjtmMvTjRKn1Ca5-KNjaak38dyTwGqEOMjmUbOsWxe2kwECplbrAzWbO-8ErxEcQX4thNG-JlAt3lDUCNMK7SsASFwhMDpg8PxE-kYE0drgA1F409rBvn9p1QWyA_3aoM9ZIbvDpfdcCpIIfqmW3A3NXkcUcPvo5WbIbVjw",
+      "userHandle": "2Wc4xRxI21q_GBV95U1yNKPzD4nBXpSz1qeEn4G_mnQ"
+    },
+    "authenticatorAttachment": "platform",
+    "clientExtensionResults": {}
+  }
+}

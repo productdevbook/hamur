@@ -1,0 +1,145 @@
+import { afterEach, expect, test } from "bun:test"
+import { join } from "node:path"
+import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { createContext, rescanSources } from "./context.ts"
+
+const KIT = join(import.meta.dir, "../kit/index.ts")
+let app: FakeApp | undefined
+afterEach(() => app?.cleanup())
+
+const MODULE = `import { addAppPlugin, addLayout, addPage, addRouteMiddleware, createResolver } from ${JSON.stringify(KIT)};
+export default {
+  meta: { name: "rescan" },
+  setup() {
+    const r = createResolver(import.meta.url);
+    addLayout({ name: "module-layout", file: r.resolve("./runtime/layout.ts") });
+    addRouteMiddleware({ path: r.resolve("./runtime/guard.ts"), global: true });
+    addAppPlugin(r.resolve("./runtime/plugin.ts"));
+    addPage({ name: "module-page", path: "/module", file: r.resolve("./runtime/page.ts") });
+  },
+};
+`
+
+test("a rescan after files are added keeps the layouts, middleware, plugins and pages modules added", async () => {
+  app = await createApp(
+    {
+      "modules/rescan.ts": MODULE,
+      "app/pages/index.ts": "export default () => 'home';\n",
+      "app/layouts/default.ts": "export default () => '';\n",
+    },
+    `import rescan from "./modules/rescan.ts";
+export default { framework: "fake", modules: [rescan] };`,
+  )
+  const hamur = await createContext({ rootDir: app.root })
+  await app.write("app/layouts/wide.ts", "export default () => '';\n")
+  await app.write("app/middleware/auth.ts", "export default () => {};\n")
+  await app.write("app/plugins/analytics.ts", "export default () => {};\n")
+  await app.write("app/pages/about.ts", "export default () => 'about';\n")
+
+  await rescanSources(hamur)
+
+  expect(hamur.layouts.map((layout) => layout.name)).toEqual(["default", "wide", "module-layout"])
+  expect(hamur.middleware.map((entry) => entry.path.slice(app!.root.length + 1))).toEqual(["modules/runtime/guard.ts"])
+  expect(hamur.plugins.map((plugin) => plugin.src.slice(app!.root.length + 1))).toEqual([
+    "modules/runtime/plugin.ts",
+    "app/plugins/analytics.ts",
+  ])
+  expect(hamur.routes.map((route) => route.name).sort()).toEqual(["about", "index", "module-page"])
+})
+
+test("a rescan after a file is removed drops it, and an app file of a module's name still wins", async () => {
+  app = await createApp(
+    {
+      "modules/rescan.ts": MODULE,
+      "app/pages/index.ts": "export default () => 'home';\n",
+      "app/layouts/module-layout.ts": "export default () => '';\n",
+    },
+    `import rescan from "./modules/rescan.ts";
+export default { framework: "fake", modules: [rescan] };`,
+  )
+  const hamur = await createContext({ rootDir: app.root })
+  expect(hamur.layouts).toEqual([{ name: "module-layout", file: join(app.root, "app/layouts/module-layout.ts") }])
+  await Bun.file(join(app.root, "app/layouts/module-layout.ts")).delete()
+
+  await rescanSources(hamur)
+
+  expect(hamur.layouts).toEqual([{ name: "module-layout", file: join(app.root, "modules/runtime/layout.ts") }])
+})
+
+const ROUTES_MODULE = `import { addServer, createResolver } from ${JSON.stringify(KIT)};
+export default {
+  meta: { name: "routes" },
+  setup() {
+    addServer(createResolver(import.meta.url).resolve("./door.ts"));
+  },
+};
+`
+const DEFINE_USERS = (name: string, route: string) =>
+  `export const ${name} = defineHandler({ route: "${route}", handler: () => "user" });\n`
+
+test("a server route clash introduced in dev is reported and the previous routes keep serving", async () => {
+  app = await createApp(
+    {
+      "modules/routes.ts": ROUTES_MODULE,
+      "modules/door.ts": `export { getUid } from "./uid.ts";\n`,
+      "modules/uid.ts": DEFINE_USERS("getUid", "/api/users/:uid"),
+      "app/pages/index.ts": "export default () => 'home';\n",
+    },
+    `import routes from "./modules/routes.ts";
+export default { framework: "fake", modules: [routes] };`,
+  )
+  const hamur = await createContext({ rootDir: app.root })
+  const before = { routes: hamur.routes, serverRoutes: hamur.serverRoutes }
+  await app.write("app/pages/about.ts", "export default () => 'about';\n")
+  await app.write("server/id.ts", DEFINE_USERS("getId", "/api/users/:id"))
+  await app.write("server/index.ts", `export { getId } from "./id.ts";\n`)
+
+  await expect(rescanSources(hamur)).rejects.toThrow(
+    'Server route "/api/users/:uid" (modules/uid.ts#getUid, door modules/door.ts) conflicts with "/api/users/:id" (server/id.ts#getId, door server/index.ts)',
+  )
+
+  expect(hamur.routes).toBe(before.routes)
+  expect(hamur.serverRoutes).toBe(before.serverRoutes)
+  expect(hamur.routes.map((route) => route.name)).toEqual(["index"])
+
+  await Bun.file(join(app.root, "server/index.ts")).delete()
+  await rescanSources(hamur)
+  expect(hamur.routes.map((route) => route.name).sort()).toEqual(["about", "index"])
+  expect(hamur.serverRoutes.map((route) => route.path)).toEqual(["/api/users/:uid"])
+})
+
+const TEMPLATE_MODULE = `import { addTemplate, updateTemplates } from ${JSON.stringify(KIT)};
+globalThis.__hamurStamp = 1;
+export default {
+  meta: { name: "templates" },
+  hooks: {
+    "dev:ready": () => updateTemplates({ filter: (template) => template.filename === "a.json" }),
+  },
+  setup() {
+    addTemplate({ filename: "paths.json", write: true, getContents: (hamur) => JSON.stringify(hamur.routes.map((route) => route.path)) });
+    addTemplate({ filename: "a.json", write: true, getContents: () => JSON.stringify({ stamp: globalThis.__hamurStamp }) });
+    addTemplate({ filename: "b.json", write: true, getContents: () => JSON.stringify({ stamp: globalThis.__hamurStamp }) });
+  },
+};
+`
+
+test("a rescan rewrites the write templates, and updateTemplates rewrites the ones its filter accepts", async () => {
+  app = await createApp(
+    { "modules/templates.ts": TEMPLATE_MODULE, "app/pages/index.ts": "export default () => 'home';\n" },
+    `import templates from "./modules/templates.ts";
+export default { framework: "fake", modules: [templates] };`,
+  )
+  const hamur = await createContext({ rootDir: app.root })
+  const read = (name: string) => Bun.file(join(app!.root, ".hamur", name)).text()
+  expect(await read("paths.json")).toBe('["/"]')
+
+  await app.write("app/pages/about.ts", "export default () => 'about';\n")
+  await rescanSources(hamur)
+  expect(JSON.parse(await read("paths.json")).sort()).toEqual(["/", "/about"])
+
+  ;(globalThis as Record<string, unknown>).__hamurStamp = 2
+  await hamur.hooks.callHook("dev:ready", { url: "http://localhost" })
+  expect(await read("a.json")).toBe('{"stamp":2}')
+  expect(await read("b.json")).toBe('{"stamp":1}')
+  delete (globalThis as Record<string, unknown>).__hamurStamp
+})

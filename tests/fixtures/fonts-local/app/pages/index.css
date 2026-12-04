@@ -1,0 +1,8 @@
+@import "./base.css";
+
+:root {
+  font-family: Inter, sans-serif;
+}
+h1 {
+  font-family: Brand;
+}

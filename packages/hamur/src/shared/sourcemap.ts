@@ -1,0 +1,293 @@
+const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+const DIGITS = new Map([...BASE64].map((char, index) => [char, index]))
+
+export interface RawSourceMap {
+  sources: string[]
+  sourcesContent?: Array<string | null>
+  sourceRoot?: string
+  mappings: string
+}
+
+const IGNORED_SOURCE =
+  /(?:^|\/)(?:node_modules\/|packages\/hamur\/src\/runtime\/|packages\/adapter-[^/]+\/src\/runtime\/)/
+
+/** The indices of the sources under `node_modules/` or in Hamur's own runtime, for `x_google_ignoreList`. */
+export function ignoreListOf(sources: readonly string[]): number[] {
+  const list: number[] = []
+  sources.forEach((source, index) => {
+    if (IGNORED_SOURCE.test(source.replaceAll("\\", "/"))) list.push(index)
+  })
+  return list
+}
+
+/** `map` with `x_google_ignoreList` set from its `sources`. */
+export function withIgnoreList<T extends { sources: string[] }>(map: T): T & { x_google_ignoreList: number[] } {
+  return { ...map, x_google_ignoreList: ignoreListOf(map.sources) }
+}
+
+export interface OriginalPosition {
+  source: string
+  /** 1-based. */
+  line: number
+  /** 1-based. */
+  column: number
+  content?: string
+}
+
+type Segment = [generatedColumn: number, source: number, line: number, column: number]
+
+function decodeLine(text: string, state: { source: number; line: number; column: number }): Segment[] {
+  const segments: Segment[] = []
+  let generated = 0
+  for (const part of text.split(",")) {
+    if (!part) continue
+    const values = decodeValues(part)
+    generated += values[0]!
+    if (values.length < 4) continue
+    state.source += values[1]!
+    state.line += values[2]!
+    state.column += values[3]!
+    segments.push([generated, state.source, state.line, state.column])
+  }
+  return segments
+}
+
+function encode(value: number): string {
+  let rest = value < 0 ? (-value << 1) | 1 : value << 1
+  let out = ""
+  do {
+    let digit = rest & 31
+    rest >>>= 5
+    if (rest > 0) digit |= 32
+    out += BASE64[digit]
+  } while (rest > 0)
+  return out
+}
+
+function decodeValues(part: string): number[] {
+  const values: number[] = []
+  let value = 0
+  let shift = 0
+  for (const char of part) {
+    const digit = DIGITS.get(char)
+    if (digit === undefined) throw new SyntaxError(`Invalid source map mapping "${part}"`)
+    value += (digit & 31) << shift
+    if (digit & 32) shift += 5
+    else {
+      values.push(value & 1 ? -(value >>> 1) : value >>> 1)
+      value = 0
+      shift = 0
+    }
+  }
+  return values
+}
+
+/** A text replacement on one generated line, zero-based: segments at or after `end` move by `delta`. */
+export interface ColumnShift {
+  line: number
+  end: number
+  delta: number
+}
+
+/** `mappings` with the generated columns moved by same-line replacements; every other field is kept. */
+export function shiftMappings(mappings: string, shifts: ColumnShift[]): string {
+  const byLine = new Map<number, ColumnShift[]>()
+  for (const shift of shifts) byLine.set(shift.line, [...(byLine.get(shift.line) ?? []), shift])
+  if (byLine.size === 0) return mappings
+  return mappings
+    .split(";")
+    .map((text, line) => {
+      const lineShifts = byLine.get(line)
+      if (!lineShifts) return text
+      let generated = 0
+      let previous = 0
+      return text
+        .split(",")
+        .map((part) => {
+          if (!part) return part
+          const values = decodeValues(part)
+          generated += values[0]!
+          let moved = generated
+          for (const shift of lineShifts) if (generated >= shift.end) moved += shift.delta
+          values[0] = moved - previous
+          previous = moved
+          return values.map(encode).join("")
+        })
+        .join(",")
+    })
+    .join(";")
+}
+
+/**
+ * `outer` maps a file to the one file it was made from, `inner` maps that file to its sources; the result
+ * maps the first file to `inner`'s sources, with `outer`'s names.
+ */
+export function composeMappings(outer: string, inner: string): string {
+  const state = { source: 0, line: 0, column: 0 }
+  const innerLines = inner.split(";").map((text) => decodeLine(text, state))
+  const at = { source: 0, line: 0, column: 0, name: 0 }
+  const last = { source: 0, line: 0, column: 0, name: 0 }
+  return outer
+    .split(";")
+    .map((text) => {
+      let generated = 0
+      let previous = 0
+      const encoded: string[] = []
+      for (const part of text.split(",")) {
+        if (!part) continue
+        const values = decodeValues(part)
+        generated += values[0]!
+        if (values.length < 4) continue
+        at.source += values[1]!
+        at.line += values[2]!
+        at.column += values[3]!
+        if (values.length > 4) at.name += values[4]!
+        let found: Segment | undefined
+        for (const segment of innerLines[at.line] ?? []) {
+          if (segment[0] > at.column) break
+          found = segment
+        }
+        if (!found) continue
+        let segment =
+          encode(generated - previous) +
+          encode(found[1] - last.source) +
+          encode(found[2] - last.line) +
+          encode(found[3] - last.column)
+        if (values.length > 4) {
+          segment += encode(at.name - last.name)
+          last.name = at.name
+        }
+        previous = generated
+        ;[, last.source, last.line, last.column] = found
+        encoded.push(segment)
+      }
+      return encoded.join(",")
+    })
+    .join(";")
+}
+
+/** One map to merge: `line` and `column` shift its generated side, `sourceLine` and `sourceColumn` the source side, all zero-based. */
+export interface MapPiece {
+  map: { mappings: string }
+  line: number
+  sourceLine?: number
+  sourceColumn?: number
+}
+
+/** One `mappings` string over a single source, merged from the maps of the parts a module was joined from. */
+export function mergeMappings(pieces: MapPiece[]): string {
+  const generated = new Map<number, Array<[column: number, line: number, sourceColumn: number]>>()
+  for (const { map, line, sourceLine = 0, sourceColumn = 0 } of pieces) {
+    const state = { source: 0, line: 0, column: 0 }
+    map.mappings.split(";").forEach((text, index) => {
+      const segments = decodeLine(text, state)
+      if (segments.length === 0) return
+      const list = generated.get(line + index) ?? []
+      for (const [column, , srcLine, srcColumn] of segments)
+        list.push([column, srcLine + sourceLine, srcLine === 0 ? srcColumn + sourceColumn : srcColumn])
+      generated.set(line + index, list)
+    })
+  }
+  const last = Math.max(-1, ...generated.keys())
+  let sourceLine = 0
+  let sourceColumn = 0
+  const out: string[] = []
+  for (let line = 0; line <= last; line++) {
+    let column = 0
+    const encoded: string[] = []
+    for (const [col, srcLine, srcColumn] of (generated.get(line) ?? []).sort((a, b) => a[0] - b[0])) {
+      encoded.push(encode(col - column) + encode(0) + encode(srcLine - sourceLine) + encode(srcColumn - sourceColumn))
+      column = col
+      sourceLine = srcLine
+      sourceColumn = srcColumn
+    }
+    out.push(encoded.join(","))
+  }
+  return out.join(";")
+}
+
+const INLINE_MAP = /\/\/# sourceMappingURL=data:application\/json;base64,([A-Za-z0-9+/=]+)\s*$/
+const INLINE_PREFIX = "//# sourceMappingURL=data:application/json;base64,"
+
+/** A source map as a plugin or a transform writes it (v3). */
+export interface SourceMapV3 extends RawSourceMap {
+  version: 3
+  names?: string[]
+  file?: string
+}
+
+/** The map of an inline `sourceMappingURL` comment's base64 text; `undefined` when it is not JSON. */
+export function decodeInlineMap(encoded: string): SourceMapV3 | undefined {
+  try {
+    return JSON.parse(
+      new TextDecoder().decode(Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0))),
+    ) as SourceMapV3
+  } catch {
+    return undefined
+  }
+}
+
+/** `content` without its trailing inline map comment: `tail` is the removed text, newline included, and `encoded` the map's base64. */
+export function splitInlineMap(content: string): { code: string; tail: string; encoded?: string } {
+  const at = content.lastIndexOf(INLINE_PREFIX)
+  const match = at === -1 ? null : INLINE_MAP.exec(content.slice(at))
+  if (!match) return { code: content, tail: "" }
+  const start = at > 0 && content[at - 1] === "\n" ? at - 1 : at
+  return { code: content.slice(0, start), tail: content.slice(start), encoded: match[1] }
+}
+
+/** True when `content` ends with an inline source map comment. */
+export function hasInlineMap(content: string): boolean {
+  return INLINE_MAP.test(content)
+}
+
+/**
+ * Bun ignores the `//# sourceMappingURL` a plugin puts at the end of its `contents` and keeps the plugin
+ * output as the `content` of the position it maps to. When `content` ends with an inline map, maps the position once
+ * more through it, to the original line, column and source text; any other position comes back as it was.
+ */
+export function throughInlineMap(position: OriginalPosition): OriginalPosition {
+  const encoded = position.content?.match(INLINE_MAP)?.[1]
+  if (!encoded) return position
+  const map = decodeInlineMap(encoded)
+  if (!map) return position
+  try {
+    const inner = createSourceMapper(map)(position.line, position.column)
+    return inner
+      ? {
+          source: position.source,
+          line: inner.line,
+          column: inner.column,
+          ...(inner.content ? { content: inner.content } : {}),
+        }
+      : position
+  } catch {
+    return position
+  }
+}
+
+/** Source map v3 lookup (decoded lazily, line by line): generated 1-based line and column → original position. */
+export function createSourceMapper(map: RawSourceMap): (line: number, column: number) => OriginalPosition | undefined {
+  const lines = map.mappings.split(";")
+  const decoded: Segment[][] = []
+  const state = { source: 0, line: 0, column: 0 }
+  return (line, column) => {
+    if (line < 1 || line > lines.length) return undefined
+    while (decoded.length < line) decoded.push(decodeLine(lines[decoded.length]!, state))
+    let found: Segment | undefined
+    for (const segment of decoded[line - 1]!) {
+      if (segment[0] > column - 1) break
+      found = segment
+    }
+    if (!found) return undefined
+    const source = map.sources[found[1]]
+    if (source === undefined) return undefined
+    const content = map.sourcesContent?.[found[1]] ?? undefined
+    return {
+      source: map.sourceRoot ? `${map.sourceRoot.replace(/\/?$/, "/")}${source}` : source,
+      line: found[2] + 1,
+      column: found[3] + 1,
+      ...(content ? { content } : {}),
+    }
+  }
+}

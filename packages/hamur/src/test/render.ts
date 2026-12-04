@@ -1,0 +1,219 @@
+import { existsSync } from "node:fs"
+import { resolve } from "node:path"
+import type { LazyRoute } from "../app/routes.ts"
+import type { RenderedPage, RenderPageOptions } from "../runtime/handler.ts"
+import { underBase } from "./app.ts"
+import { isRouteStub } from "./route-stub.ts"
+import { renders, testRoot, testTarget, type RenderOverrides } from "./render-store.ts"
+
+export interface RenderPageTestOptions {
+  /** Replaces the matched page's loader result; its `load` does not run. */
+  data?: unknown
+  /** `useState` values before the render. */
+  state?: Record<string, unknown>
+  /** Merged over the app's runtime config for this render. */
+  runtimeConfig?: Record<string, unknown>
+  headers?: HeadersInit
+}
+
+export interface RenderedTestPage {
+  status: number
+  headers: Headers
+  /** The whole document. */
+  html: string
+  /** The text between `<head>` and `</head>`. */
+  head: string
+  payload: unknown
+  /** A redirect answer's `Location`; `html` is `""` then. */
+  redirect?: string
+  /** The value the render threw, as thrown; `html` is the app's error page. Absent when nothing was caught. */
+  error?: unknown
+}
+
+export interface RenderComponentOptions {
+  props?: Record<string, unknown>
+  /** Path, query and hash of `useRoute()`; `"/"` by default. */
+  route?: string
+  params?: Record<string, string | string[]>
+  state?: Record<string, unknown>
+  runtimeConfig?: Record<string, unknown>
+}
+
+export interface RenderedComponent {
+  /** 200, or the status of the error page the render ended in; an error page with no app root element is `html` whole. */
+  status: number
+  /** The inner HTML of `#<app.rootId>`. */
+  html: string
+  head: string
+  /** The value the render threw, as thrown; `html` is the app's error page. Absent when nothing was caught. */
+  error?: unknown
+}
+
+function componentResult(rendered: RenderedPage, rootTag: string, rootId: string): RenderedComponent {
+  const inner = innerOf(rendered.html, rootTag, rootId)
+  const whole = inner === undefined && "error" in rendered
+  return {
+    status: rendered.status,
+    html: whole ? rendered.html : (inner ?? ""),
+    head: headOf(rendered.html),
+    ...("error" in rendered ? { error: rendered.error } : {}),
+  }
+}
+
+interface ServerEntry {
+  renderPage(request: Request, options?: RenderPageOptions): Promise<RenderedPage>
+}
+
+const ORIGIN = "http://localhost"
+const shown = (value: unknown) => (typeof value === "string" ? JSON.stringify(value) : String(value))
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/** The source place needs Bun's module loader under `bun test`, and renders only on the server target. */
+function checkPlace(name: string): void {
+  if (typeof Bun === "undefined" || process.env.VITEST) throw new Error(`hamur/test: ${name} needs bun test`)
+  if (testTarget() === "client")
+    throw new Error(`hamur/test: ${name} renders on the server; unset HAMUR_TEST_TARGET or set it to "server"`)
+}
+
+async function testLoader() {
+  const { useTestLoader } = await import("./loader.ts")
+  return useTestLoader()
+}
+
+function headOf(html: string): string {
+  return /<head\b[^>]*>([\s\S]*?)<\/head>/i.exec(html)?.[1] ?? ""
+}
+
+/** The inner HTML of the element `<tag id="id">`, nested elements of the same tag counted. */
+function innerOf(html: string, tag: string, id: string): string | undefined {
+  const open = new RegExp(`<${escape(tag)}\\b[^>]*\\bid=(["'])${escape(id)}\\1[^>]*>`, "i").exec(html)
+  if (!open) return undefined
+  const start = open.index + open[0].length
+  const tags = new RegExp(`<(/?)${escape(tag)}\\b[^>]*>`, "gi")
+  tags.lastIndex = start
+  let depth = 1
+  for (let match = tags.exec(html); match; match = tags.exec(html)) {
+    depth += match[1] ? -1 : 1
+    if (depth === 0) return html.slice(start, match.index)
+  }
+  return html.slice(start)
+}
+
+/** The route pattern of `pathname` with each of `params` in the segments that hold its value. */
+function componentPath(pathname: string, params: Record<string, string | string[]> = {}): string {
+  const segments = pathname.split("/")
+  const value = (segment: string) => {
+    try {
+      return decodeURIComponent(segment)
+    } catch {
+      return segment
+    }
+  }
+  for (const [name, param] of Object.entries(params)) {
+    const values = typeof param === "string" ? [param] : param
+    const at = segments.findIndex(
+      (_, index) =>
+        index > 0 &&
+        values.length > 0 &&
+        values.every(
+          (item, offset) => segments[index + offset] !== undefined && value(segments[index + offset]!) === item,
+        ),
+    )
+    if (at === -1)
+      throw new Error(
+        `hamur/test: renderComponent params.${name} is not a segment of route ${JSON.stringify(pathname)}`,
+      )
+    segments.splice(at, values.length, typeof param === "string" ? `:${name}` : `**:${name}`)
+  }
+  return segments.join("/")
+}
+
+/** Renders `path` through the test preload's server entry, in this process, from the app's source. */
+export async function renderPage(path: string, options: RenderPageTestOptions = {}): Promise<RenderedTestPage> {
+  checkPlace("renderPage")
+  const loader = await testLoader()
+  const entry = await loader.load<ServerEntry>("#hamur/server-entry")
+  const { baseURL } = loader.hamur.options.app
+  const url = new URL(underBase(baseURL, path), ORIGIN)
+  const overrides: RenderOverrides = {
+    ...(options.state ? { state: options.state } : {}),
+    ...(options.runtimeConfig ? { runtimeConfig: options.runtimeConfig } : {}),
+  }
+  if (options.data !== undefined) {
+    const app = await import("./render-app.ts")
+    const routes = (await loader.load<{ default: LazyRoute[] }>("#hamur/routes")).default
+    const page = app.matchedPage(routes, url.pathname, baseURL)
+    if (page) {
+      if (!(await app.hasLoad(page)))
+        throw new Error(
+          `hamur/test: renderPage data replaces the loader of a page; ${new URL(path, ORIGIN).pathname} has no load`,
+        )
+      overrides.data = { route: page.name, value: options.data }
+    }
+  }
+  const request = new Request(url, options.headers ? { headers: options.headers } : {})
+  const rendered = await renders.run(overrides, () => entry.renderPage(request))
+  return {
+    status: rendered.status,
+    headers: rendered.headers,
+    html: rendered.html,
+    head: headOf(rendered.html),
+    payload: rendered.payload,
+    ...(rendered.redirect === undefined ? {} : { redirect: rendered.redirect }),
+    ...("error" in rendered ? { error: rendered.error } : {}),
+  }
+}
+
+/** Renders the route of `route` in the stub's table; its loaders run in this process. */
+async function renderStub(id: string, route: string, options: RenderComponentOptions): Promise<RenderedComponent> {
+  const loader = await testLoader()
+  const entry = await loader.load<ServerEntry>(await loader.stubEntry(id))
+  const { baseURL, rootId, rootTag } = loader.hamur.options.app
+  const overrides: RenderOverrides = {
+    ...(options.state ? { state: options.state } : {}),
+    ...(options.runtimeConfig ? { runtimeConfig: options.runtimeConfig } : {}),
+  }
+  const request = new Request(new URL(underBase(baseURL, route), ORIGIN))
+  const rendered = await renders.run(overrides, () => entry.renderPage(request))
+  return componentResult(rendered, rootTag, rootId)
+}
+
+/** Renders one component as the page of `route`, with no layout and no app root, once its async data settled. */
+export async function renderComponent(
+  component: unknown,
+  options: RenderComponentOptions = {},
+): Promise<RenderedComponent> {
+  checkPlace("renderComponent")
+  const stub = isRouteStub(component) ? component : undefined
+  const route: unknown = options.route ?? stub?.initialURL ?? "/"
+  if (typeof route !== "string" || !route.startsWith("/"))
+    throw new Error(`hamur/test: renderComponent route must be a path starting with "/" (got ${shown(route)})`)
+  if (stub) return renderStub(stub.id, route, options)
+  let load: () => Promise<unknown>
+  if (typeof component === "string") {
+    const rootDir = testRoot()
+    const file = resolve(rootDir, component)
+    if (!existsSync(file))
+      throw new Error(`hamur/test: renderComponent ${JSON.stringify(component)} does not resolve from ${rootDir}`)
+    load = async () => ((await import(file)) as { default?: unknown }).default
+  } else if (typeof component === "function" || (typeof component === "object" && component !== null)) {
+    load = async () => component
+  } else {
+    throw new Error(
+      `hamur/test: renderComponent component must be a module path, a component or a route stub (got ${component === null ? "null" : typeof component})`,
+    )
+  }
+  const url = new URL(route, ORIGIN)
+  const path = componentPath(url.pathname, options.params)
+  const loader = await testLoader()
+  const entry = await loader.load<ServerEntry>(await loader.componentEntry(path))
+  const { baseURL, rootId, rootTag } = loader.hamur.options.app
+  const overrides: RenderOverrides = {
+    component: { load, ...(options.props ? { props: options.props } : {}) },
+    ...(options.state ? { state: options.state } : {}),
+    ...(options.runtimeConfig ? { runtimeConfig: options.runtimeConfig } : {}),
+  }
+  const request = new Request(new URL(underBase(baseURL, route), ORIGIN))
+  const rendered = await renders.run(overrides, () => entry.renderPage(request))
+  return componentResult(rendered, rootTag, rootId)
+}

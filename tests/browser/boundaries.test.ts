@@ -1,0 +1,131 @@
+import { afterAll, beforeAll, describe, expect } from "bun:test"
+import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type ConsoleEntry } from "./runner.ts"
+
+const LIBRARIES = ["angular", "html", "preact", "react", "solid", "svelte", "vue"]
+const PATHS = ["/dash/broken", "/dash/render-broken"]
+const MISMATCH = /mismatch|hydrat/i
+const failedRequest = (entry: ConsoleEntry) =>
+  entry.text.includes("Failed to load resource") || entry.text.startsWith("HamurError: load broke")
+
+browserDescribe("route boundaries in the adapters", () => {
+  for (const library of LIBRARIES) {
+    describe(`boundaries-${library}`, () => {
+      let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+      const target = { label: `${library}-c500`, origin: () => server!.origin, output: () => server?.output() ?? "" }
+      const post = (path: string) => fetch(new URL(path, server!.origin), { method: "POST" })
+
+      beforeAll(async () => {
+        server = await previewFixture(`boundaries-${library}`, "c500")
+        await post("/api/break")
+      }, SERVER_TIMEOUT)
+      afterAll(() => void server?.stop())
+
+      for (const path of PATHS) {
+        browserTest(
+          `${path} answers 500 with the dash nav and the boundary text, and hydrates without a warning`,
+          target,
+          async (page) => {
+            const answer = await fetch(new URL(path, server!.origin), { headers: { accept: "text/html" } })
+            const html = await answer.text()
+            expect(answer.status).toBe(500)
+            expect(html).toContain("Dash nav")
+            expect(html).toContain("Dash boundary 500")
+            expect(html).not.toContain("Render page ok")
+            await page.goto(path)
+            await page.waitForLines(["Dash nav", "Dash boundary 500", "Retry"])
+            await Bun.sleep(300)
+            expect((await page.text()).split("\n")).toEqual(["Dash nav", "Dash boundary 500", "Retry"])
+            expect(page.console.filter((entry) => MISMATCH.test(entry.text))).toEqual([])
+            expect(page.problems(failedRequest)).toEqual([])
+          },
+        )
+
+        browserTest(`a client navigation from / to ${path} shows the same view`, target, async (page) => {
+          await page.goto("/")
+          await page.click(path === "/dash/broken" ? "Dash broken" : "Dash render-broken")
+          await page.waitForLines(["Dash nav", "Dash boundary 500", "Retry"])
+          expect(await page.path()).toBe(path)
+          expect(page.documents).toHaveLength(1)
+          expect(page.problems(failedRequest)).toEqual([])
+        })
+
+        browserTest(
+          `Retry on ${path} shows the page once the cause is fixed, and the boundary again while it is not`,
+          target,
+          async (page) => {
+            await page.goto(path)
+            await page.waitForText("Dash boundary 500")
+            await page.click("Retry")
+            await Bun.sleep(500)
+            expect((await page.text()).split("\n")).toContain("Dash boundary 500")
+            await post("/api/fix")
+            try {
+              await page.click("Retry")
+              await page.waitForLines(
+                ["Dash nav", path === "/dash/broken" ? "Broken page ok" : "Render page ok"],
+                ["Dash boundary 500", "Retry"],
+              )
+              expect(page.documents).toHaveLength(1)
+              expect(page.problems(failedRequest)).toEqual([])
+            } finally {
+              await post("/api/break")
+            }
+          },
+        )
+      }
+    })
+  }
+})
+
+const NOT_FOUND_PAGES = [
+  { path: "/shop/7", lines: ["Shop nav", "Shop not found 404"] },
+  { path: "/unknown", lines: ["Page not found 404"] },
+  { path: "/docs/missing", lines: ["Docs nav", "Docs not found 404"] },
+]
+const notFoundLog = (entry: ConsoleEntry) => failedRequest(entry) || entry.text.startsWith("HamurError: Not Found")
+
+browserDescribe("not-found components in the adapters", () => {
+  for (const library of LIBRARIES) {
+    describe(`boundaries-${library}`, () => {
+      let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+      const target = { label: `${library}-c502`, origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+      beforeAll(async () => {
+        server = await previewFixture(`boundaries-${library}`, "c502")
+      }, SERVER_TIMEOUT)
+      afterAll(() => void server?.stop())
+
+      for (const { path, lines } of NOT_FOUND_PAGES) {
+        browserTest(
+          `${path} answers 404 with ${lines.join(", ")}, and hydrates without a warning`,
+          target,
+          async (page) => {
+            const answer = await fetch(new URL(path, server!.origin), { headers: { accept: "text/html" } })
+            const html = await answer.text()
+            expect(answer.status).toBe(404)
+            for (const line of lines) expect(html).toContain(line)
+            await page.goto(path)
+            await page.waitForLines(lines)
+            await Bun.sleep(300)
+            expect((await page.text()).split("\n")).toEqual(lines)
+            expect(page.console.filter((entry) => MISMATCH.test(entry.text))).toEqual([])
+            expect(page.problems(notFoundLog)).toEqual([])
+          },
+        )
+      }
+
+      browserTest(
+        "a client navigation from / to /shop/7, whose load calls notFound(), shows the shop not-found component in the shop page",
+        target,
+        async (page) => {
+          await page.goto("/")
+          await page.click("Shop 7")
+          await page.waitForLines(["Shop nav", "Shop not found 404"], ["Home"])
+          expect(await page.path()).toBe("/shop/7")
+          expect(page.documents).toHaveLength(1)
+          expect(page.problems(notFoundLog)).toEqual([])
+        },
+      )
+    })
+  }
+})

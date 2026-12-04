@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "pages": [
+    { "name": "index", "path": "/", "file": "app/pages/index.tsx" },
+    {
+      "name": "about",
+      "path": "/about",
+      "file": "app/pages/about.tsx",
+      "loader": "app/pages/about.load.ts",
+      "layout": "default",
+      "middleware": ["auth"]
+    }
+  ],
+  "server": [{ "path": "/api/posts", "method": "GET", "file": "server/posts.ts" }]
+}

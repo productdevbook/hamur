@@ -1,0 +1,35 @@
+"""
+A blog post.
+"""
+type Post {
+  id: ID!
+  title: String!
+  author: User!
+  publishedAt: DateTime
+}
+
+type User {
+  id: ID!
+  name: String!
+}
+
+scalar DateTime
+
+input RenamePostInput {
+  id: ID!
+  title: String!
+}
+
+type Query {
+  post(id: ID!): Post
+  posts(first: Int = 10): [Post!]!
+  viewer: String
+}
+
+type Mutation {
+  renamePost(input: RenamePostInput!): Post!
+}
+
+type Subscription {
+  postAdded(authorId: ID): Post!
+}

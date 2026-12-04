@@ -1,0 +1,11 @@
+export default {
+  framework: "html",
+  preset: "netlify",
+  routeRules: {
+    "/about": { prerender: true },
+    "/about/**": { headers: { "x-hamur-smoke": "static" } },
+    "/api/**": { headers: { "x-hamur-smoke": "api" } },
+    "/news": { isr: 60, cache: { tags: ["news"] } },
+    "/old": { redirect: { to: "/about", status: 308 } },
+  },
+}

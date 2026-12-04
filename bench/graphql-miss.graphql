@@ -1,0 +1,190 @@
+query Feed($first: Int = 20, $id: ID!, $withAuthor: Boolean = true) {
+  feed1: posts(first: $first) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed2: posts(first: 4) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed3: posts(first: 5) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  featured4: post(id: $id) {
+    ...PostCard
+  }
+  feed5: posts(first: 7) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed6: posts(first: 8) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed7: posts(first: 9) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  featured8: post(id: $id) {
+    ...PostCard
+  }
+  feed9: posts(first: 2) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed10: posts(first: 3) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed11: posts(first: 4) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  featured12: post(id: $id) {
+    ...PostCard
+  }
+  feed13: posts(first: 6) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed14: posts(first: 7) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed15: posts(first: 8) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  featured16: post(id: $id) {
+    ...PostCard
+  }
+  feed17: posts(first: 10) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed18: posts(first: 2) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed19: posts(first: 3) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  featured20: post(id: $id) {
+    ...PostCard
+  }
+  feed21: posts(first: 5) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed22: posts(first: 6) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed23: posts(first: 7) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  featured24: post(id: $id) {
+    ...PostCard
+  }
+  feed25: posts(first: 9) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed26: posts(first: 10) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  feed27: posts(first: 2) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+  featured28: post(id: $id) {
+    ...PostCard
+  }
+  feed29: posts(first: 4) {
+    id
+    title
+    author @include(if: $withAuthor) {
+      ...UserCard
+    }
+  }
+}
+
+fragment PostCard on Post {
+  id
+  title
+  author {
+    ...UserCard
+  }
+}
+
+fragment UserCard on User {
+  id
+  name
+}

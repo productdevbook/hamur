@@ -1,0 +1,59 @@
+import type { CollectionDefinition, ContentEntry } from "../types.ts"
+
+/** One chunk of a collection, with the `id` of its first and last entry. */
+export interface StoredChunk {
+  first: string
+  last: string
+  load(): Promise<{ default: ContentEntry[] }>
+}
+
+export interface StoredCollection {
+  type: CollectionDefinition["type"]
+  expose: boolean
+  order?: CollectionDefinition["order"]
+  /** Imports the whole collection as one JSON chunk (`hamur dev`). */
+  load?(): Promise<{ default: ContentEntry[] }>
+  /** The collection's chunks in source order, each imported on the collection's first read. */
+  chunks?: StoredChunk[]
+}
+
+export interface ContentStore {
+  readonly collections: Readonly<Record<string, Omit<StoredCollection, "load">>>
+  /** The collection's entries in source order; its chunks are imported together on the first call in a process. */
+  entries(name: string): Promise<ContentEntry[]>
+}
+
+export interface StoreOptions {
+  /** `false` calls `load` on every read: `hamur dev`'s loader reads the entries as they are now. Default `true`. */
+  cache?: boolean
+}
+
+/** The store the server reads, over the chunks `#hamur/content/store` lists. */
+export function createStore(
+  collections: Record<string, StoredCollection>,
+  { cache = true }: StoreOptions = {},
+): ContentStore {
+  const loaded = new Map<string, Promise<ContentEntry[]>>()
+  const read = async ({ load, chunks = [] }: StoredCollection): Promise<ContentEntry[]> =>
+    load
+      ? (await load()).default
+      : (await Promise.all(chunks.map((chunk) => chunk.load()))).flatMap((chunk) => chunk.default)
+  return {
+    collections: Object.fromEntries(
+      Object.entries(collections).map(([name, { load: _, chunks: __, ...meta }]) => [name, meta]),
+    ),
+    entries(name) {
+      const collection = Object.hasOwn(collections, name) ? collections[name] : undefined
+      if (!collection)
+        return Promise.reject(new TypeError(`content: "${name}" is not a collection of content.config.ts`))
+      if (!cache) return read(collection)
+      let entries = loaded.get(name)
+      if (!entries) {
+        entries = read(collection)
+        loaded.set(name, entries)
+        entries.catch(() => loaded.delete(name))
+      }
+      return entries
+    },
+  }
+}

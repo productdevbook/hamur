@@ -1,0 +1,47 @@
+import { describe, expect, test } from "bun:test"
+import { readFileSync, readdirSync } from "node:fs"
+import { join } from "node:path"
+import { FIRST_PARTY_MODULES } from "./modules.ts"
+
+const packages = join(import.meta.dir, "../../..")
+
+describe("first-party module list", () => {
+  const peersOnHamur = (dir: string): boolean => {
+    try {
+      const manifest = JSON.parse(readFileSync(join(packages, dir, "package.json"), "utf8")) as {
+        peerDependencies?: Record<string, string>
+      }
+      return "hamur" in (manifest.peerDependencies ?? {})
+    } catch {
+      return false
+    }
+  }
+  // A package with no hamur peer, such as @hamur/starters, is not a module and joins no module gate.
+  const names = readdirSync(packages).filter(
+    (dir) => !dir.startsWith("adapter-") && dir !== "hamur" && peersOnHamur(dir),
+  )
+
+  test("lists every module package once", () => {
+    expect(FIRST_PARTY_MODULES.map((item) => item.name).sort()).toEqual([...names].sort())
+  })
+
+  for (const item of FIRST_PARTY_MODULES) {
+    test(item.package + " matches its package and its meta.compatibility", async () => {
+      const manifest = (await Bun.file(join(packages, item.name, "package.json")).json()) as { name: string }
+      expect(manifest.name).toBe(item.package)
+      const source = await Bun.file(join(packages, item.name, "src/module.ts"))
+        .text()
+        .catch(() => "")
+      const declared = /compatibility:\s*\{\s*frameworks:\s*\[([^\]]*)\]/.exec(source)?.[1]
+      if (declared === undefined) expect(item.libraries).toEqual(["html", "preact", "react", "solid", "svelte", "vue"])
+      else
+        expect(item.libraries).toEqual(
+          declared
+            .split(",")
+            .map((part) => part.trim().replace(/["']/g, ""))
+            .filter(Boolean)
+            .sort(),
+        )
+    })
+  }
+})

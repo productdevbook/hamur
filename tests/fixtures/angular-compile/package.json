@@ -1,0 +1,19 @@
+{
+  "name": "angular-compile",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@angular/common": "22.3.2",
+    "@angular/compiler": "22.3.2",
+    "@angular/compiler-cli": "22.3.2",
+    "@angular/core": "22.3.2",
+    "@angular/platform-browser": "22.3.2",
+    "@angular/platform-server": "22.3.2",
+    "@hamur/adapter-angular": "workspace:*",
+    "hamur": "workspace:*",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

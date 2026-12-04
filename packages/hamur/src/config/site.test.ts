@@ -1,0 +1,472 @@
+import { afterEach, describe, expect, test } from "bun:test"
+import { mkdtemp, writeFile, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import type { RenderContext } from "../adapter/types.ts"
+import { createAppContext, siteConfigOf, type AppContext } from "../app/app.ts"
+import { createHead } from "../app/head.ts"
+import { createState } from "../app/state.ts"
+import type { LazyRoute } from "../app/routes.ts"
+import { createAppHandler } from "../runtime/handler.ts"
+import { createEvent } from "../server/event.ts"
+import { useSiteConfig } from "../server/config.ts"
+import { markPrerender } from "../shared/prerender.ts"
+import {
+  bindSite,
+  resolveSite,
+  siteBase,
+  siteFromPayload,
+  siteOfConfig,
+  tenantHost,
+  tenantSites,
+} from "../shared/site.ts"
+import { loadConfig } from "./load.ts"
+import { validateConfig } from "./validate.ts"
+
+const dirs: string[] = []
+afterEach(async () => {
+  await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
+})
+
+async function root(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-site-"))
+  dirs.push(dir)
+  await writeFile(join(dir, "package.json"), JSON.stringify({ dependencies: { "@hamur/adapter-react": "1" } }))
+  return dir
+}
+
+const route = (name: string, path: string): LazyRoute => ({
+  name,
+  path,
+  children: [],
+  component: async () => ({ default: name }),
+})
+
+test("defaults: env is the mode, indexable follows env, no head keys are set, canonicalQuery is empty and headDefaults is on", async () => {
+  const dir = await root()
+  const build = await loadConfig({ rootDir: dir })
+  expect(build.site).toEqual({ env: "production", canonicalQuery: [], headDefaults: true })
+  expect(resolveSite(build.site, {}, "bun")).toEqual({
+    url: undefined,
+    name: undefined,
+    description: undefined,
+    env: "production",
+    indexable: true,
+    canonicalQuery: [],
+    headDefaults: true,
+  })
+  const dev = await loadConfig({ rootDir: dir, dev: true })
+  expect(dev.site.env).toBe("development")
+  expect(resolveSite(dev.site, {}, "bun").indexable).toBe(false)
+  const staging = await loadConfig({ rootDir: dir, mode: "staging" })
+  expect(staging.site.env).toBe("staging")
+  expect(resolveSite(staging.site, {}, "bun").indexable).toBe(false)
+})
+
+test("site.indexable overrides the env rule, and site.env sets the env", () => {
+  expect(resolveSite(siteBase({ env: "staging", indexable: true }, "production"), {}, "bun")).toMatchObject({
+    env: "staging",
+    indexable: true,
+  })
+  expect(resolveSite(siteBase({ indexable: false }, "production"), {}, "bun")).toMatchObject({
+    env: "production",
+    indexable: false,
+  })
+})
+
+test("site.url is normalised to an origin without a trailing slash", async () => {
+  const dir = await root()
+  for (const [value, origin] of [
+    ["https://example.com", "https://example.com"],
+    ["https://example.com/", "https://example.com"],
+    ["https://Example.com/", "https://example.com"],
+    ["http://localhost:3000/", "http://localhost:3000"],
+  ] as const) {
+    expect((await loadConfig({ rootDir: dir, overrides: { site: { url: value } } })).site.url).toBe(origin)
+  }
+})
+
+test("site.url, name, description, env, indexable, canonicalQuery and headDefaults reach the resolved site", async () => {
+  const dir = await root()
+  const build = await loadConfig({
+    rootDir: dir,
+    overrides: {
+      site: {
+        url: "https://example.com",
+        name: "Example",
+        description: "Notes",
+        canonicalQuery: ["page"],
+        headDefaults: false,
+      },
+    },
+  })
+  expect(resolveSite(build.site, {}, "bun")).toEqual({
+    url: "https://example.com",
+    name: "Example",
+    description: "Notes",
+    env: "production",
+    indexable: true,
+    canonicalQuery: ["page"],
+    headDefaults: false,
+  })
+})
+
+test("every site error has its message", () => {
+  const problems = (site: unknown) => validateConfig({ site } as never)
+  expect(problems("x")).toEqual(['site must be an object (got "x")'])
+  expect(problems({ trailingSlash: true })).toEqual(["site.trailingSlash is not an option"])
+  expect(problems({ url: "example.com" })).toEqual([
+    'site.url "example.com" must be an origin such as "https://example.com" (app.baseURL adds the path)',
+  ])
+  expect(problems({ url: "https://example.com/blog" })).toEqual([
+    'site.url "https://example.com/blog" must be an origin such as "https://example.com" (app.baseURL adds the path)',
+  ])
+  expect(problems({ url: "ftp://example.com" })).toEqual([
+    'site.url "ftp://example.com" must be an origin such as "https://example.com" (app.baseURL adds the path)',
+  ])
+  expect(problems({ url: "https://example.com?a=1" })).toEqual([
+    'site.url "https://example.com?a=1" must be an origin such as "https://example.com" (app.baseURL adds the path)',
+  ])
+  expect(problems({ name: 3 })).toEqual(["site.name must be a non-empty string (got 3)"])
+  expect(problems({ description: "" })).toEqual(['site.description must be a non-empty string (got "")'])
+  expect(problems({ env: "" })).toEqual(['site.env must be a non-empty string (got "")'])
+  expect(problems({ indexable: "yes" })).toEqual(['site.indexable must be a boolean (got "yes")'])
+  expect(problems({ headDefaults: 1 })).toEqual(["site.headDefaults must be a boolean (got 1)"])
+  expect(problems({ canonicalQuery: "utm" })).toEqual([
+    'site.canonicalQuery must be an array of query parameter names (got "utm")',
+  ])
+  expect(problems({ canonicalQuery: ["page", ""] })).toEqual([
+    "site.canonicalQuery must be an array of query parameter names (got an array)",
+  ])
+  expect(problems({ url: "https://example.com", name: "Example", canonicalQuery: ["page"] })).toEqual([])
+})
+
+test("site.url failing at load names the config file", async () => {
+  const dir = await root()
+  await expect(loadConfig({ rootDir: dir, overrides: { site: { url: "example.com" } } })).rejects.toThrow(
+    'site.url "example.com" must be an origin such as "https://example.com"',
+  )
+})
+
+test("a runtimeConfig key named like a site variable is a key like any other, since no key reads HAMUR_<KEY>", () => {
+  expect(
+    validateConfig({ runtimeConfig: { siteUrl: "x", siteName: "y", siteEnv: "z", public: { siteUrl: "x" } } } as never),
+  ).toEqual([])
+})
+
+test("env overrides: HAMUR_SITE_URL, HAMUR_SITE_NAME and HAMUR_SITE_ENV win over the config, an empty value is unset", () => {
+  const base = siteBase({ url: "https://example.com", name: "Example", env: "staging" }, "production")
+  expect(
+    resolveSite(
+      base,
+      { HAMUR_SITE_URL: "https://env.example.com/", HAMUR_SITE_NAME: "Env", HAMUR_SITE_ENV: "production" },
+      "bun",
+    ),
+  ).toMatchObject({ url: "https://env.example.com", name: "Env", env: "production", indexable: true })
+  expect(resolveSite(base, { HAMUR_SITE_URL: "", HAMUR_SITE_NAME: "", HAMUR_SITE_ENV: "" }, "bun")).toMatchObject({
+    url: "https://example.com",
+    name: "Example",
+    env: "staging",
+  })
+})
+
+test("a HAMUR_SITE_URL that is not an origin throws", () => {
+  expect(() => resolveSite(siteBase({}, "production"), { HAMUR_SITE_URL: "example.com" }, "bun")).toThrow(
+    'HAMUR_SITE_URL "example.com" must be an origin such as "https://example.com"',
+  )
+})
+
+test("the platform variable sets env on its preset after HAMUR_SITE_ENV and before site.env", () => {
+  const base = siteBase({ env: "production" }, "production")
+  expect(resolveSite(base, { VERCEL_ENV: "preview" }, "vercel")).toMatchObject({ env: "preview", indexable: false })
+  expect(resolveSite(base, { VERCEL_ENV: "preview" }, "bun").env).toBe("production")
+  expect(resolveSite(base, { VERCEL_ENV: "preview", HAMUR_SITE_ENV: "production" }, "vercel")).toMatchObject({
+    env: "production",
+    indexable: true,
+  })
+  expect(resolveSite(base, { CONTEXT: "deploy-preview" }, "netlify").env).toBe("preview")
+  expect(resolveSite(base, { CONTEXT: "dev" }, "netlify").env).toBe("development")
+  expect(resolveSite(base, { CONTEXT: "branch-deploy" }, "netlify").env).toBe("branch-deploy")
+  expect(resolveSite(base, { CONTEXT: "production" }, "netlify")).toMatchObject({ env: "production", indexable: true })
+})
+
+test("the resolved site is frozen", () => {
+  const site = resolveSite(siteBase({ canonicalQuery: ["page"] }, "production"), {}, "bun")
+  expect(Object.isFrozen(site)).toBe(true)
+  expect(Object.isFrozen(site.canonicalQuery)).toBe(true)
+})
+
+test("on a bun build the site is resolved at start from the env the entry read, and useSiteConfig() and useSiteConfig(event) return it", async () => {
+  const renders: RenderContext[] = []
+  const handler = createAppHandler({
+    routes: [route("index", "/")],
+    adapter: { render: async (ctx) => (renders.push(ctx), { body: "" }) },
+    rootId: "r",
+    runtime: { name: "bun" },
+    site: siteBase({ url: "https://example.com", name: "Example" }, "production"),
+    siteEnv: { HAMUR_SITE_URL: "https://env.example.com/", HAMUR_SITE_ENV: "staging" },
+  })
+  const site = useSiteConfig()
+  expect(site).toEqual({
+    url: "https://env.example.com",
+    name: "Example",
+    description: undefined,
+    env: "staging",
+    indexable: false,
+    canonicalQuery: [],
+    headDefaults: true,
+  })
+  await handler.fetch(new Request("http://localhost/"))
+  const app = renders[0]!.app as AppContext
+  expect(siteConfigOf(app)).toEqual(site)
+  expect(siteConfigOf(app)).toBe(siteConfigOf(app))
+  expect(JSON.parse(JSON.stringify(renders[0]!.payload.config)).site).toEqual({
+    url: "https://env.example.com",
+    name: "Example",
+    env: "staging",
+  })
+})
+
+test("on a cloudflare build the site is resolved from the first request's env, and useSiteConfig() throws before it", async () => {
+  const renders: RenderContext[] = []
+  const handler = createAppHandler({
+    routes: [route("index", "/")],
+    adapter: { render: async (ctx) => (renders.push(ctx), { body: "" }) },
+    rootId: "r",
+    runtime: { name: "cloudflare" },
+    lifetime: "request",
+    startup: "request",
+    runtimeConfig: { public: {} },
+    site: siteBase({ url: "https://example.com", name: "Example" }, "production"),
+  })
+  expect(() => useSiteConfig()).toThrow(
+    "useRuntimeConfig() needs the event before the first request on the cloudflare preset",
+  )
+  await handler.fetch(new Request("http://localhost/"), {
+    env: { HAMUR_SITE_URL: "https://worker.example.com", HAMUR_SITE_NAME: "Worker", HAMUR_SITE_ENV: "preview", DB: {} },
+  })
+  expect(useSiteConfig()).toMatchObject({
+    url: "https://worker.example.com",
+    name: "Worker",
+    env: "preview",
+    indexable: false,
+  })
+  const app = renders[0]!.app as AppContext
+  expect(siteConfigOf(app)).toMatchObject({ url: "https://worker.example.com", name: "Worker", env: "preview" })
+})
+
+test("siteConfigOf of a client app context reads config.site from the payload and fills the defaults of a missing one", () => {
+  const context = (site: unknown) =>
+    createAppContext({
+      state: createState(),
+      config: { public: {}, ...(site === undefined ? {} : { site: site as never }) },
+      head: createHead(),
+    })
+  const read = siteConfigOf(
+    context(
+      JSON.parse(
+        JSON.stringify(
+          resolveSite(
+            siteBase({ url: "https://example.com", name: "Example", canonicalQuery: ["page"] }, "production"),
+            {},
+            "bun",
+          ),
+        ),
+      ),
+    ),
+  )
+  expect(read).toEqual({
+    url: "https://example.com",
+    name: "Example",
+    description: undefined,
+    env: "production",
+    indexable: true,
+    canonicalQuery: ["page"],
+    headDefaults: true,
+  })
+  expect(Object.isFrozen(read)).toBe(true)
+  expect(siteConfigOf(context(undefined))).toEqual(siteFromPayload({}))
+  expect(siteConfigOf(context(undefined))).toMatchObject({
+    url: undefined,
+    env: "production",
+    indexable: true,
+    canonicalQuery: [],
+    headDefaults: true,
+  })
+})
+
+test("useSiteConfig(event) reads the site bound to the event's runtime config", () => {
+  const config = { public: {} }
+  const site = resolveSite(siteBase({ name: "Example" }, "production"), { HAMUR_SITE_ENV: "preview" }, "bun")
+  bindSite(config, site)
+  expect(useSiteConfig(createEvent(new Request("http://localhost/"), { runtimeConfig: config }))).toBe(site)
+})
+
+const TENANTS = [
+  { hosts: ["a.com", "www.a.com"], url: "https://a.com/", name: "A" },
+  { hosts: ["b.com"], url: "https://b.com", indexable: false },
+]
+
+test("every site.tenants error has its message", () => {
+  const problems = (tenants: unknown) => validateConfig({ site: { tenants } } as never)
+  expect(problems({})).toEqual(["site.tenants must be an array (got {})"])
+  expect(problems(["a.com"])).toEqual(['site.tenants[0] must be an object with hosts and url (got "a.com")'])
+  expect(problems([{ hosts: ["a.com"] }])).toEqual([
+    'site.tenants[0] must be an object with hosts and url (got {"hosts":["a.com"]})',
+  ])
+  expect(problems([{ hosts: ["a.com"], url: "https://a.com", label: "x" }])).toEqual([
+    "site.tenants[0].label is not an option",
+  ])
+  expect(problems([{ hosts: [], url: "https://a.com" }])).toEqual([
+    "site.tenants[0].hosts must be a non-empty array of host names (got [])",
+  ])
+  for (const host of ["*.a.com", "A.com", "a.com:8080", "a.com.", "a.com/x", "[::1]", ""]) {
+    expect(problems([{ hosts: ["a.com", host], url: "https://a.com" }])).toEqual([
+      `site.tenants[0].hosts[1] ${JSON.stringify(host)} must be a host name in lower case, without a port or wildcard`,
+    ])
+  }
+  expect(
+    problems([
+      { hosts: ["a.com"], url: "https://a.com" },
+      { hosts: ["b.com", "a.com"], url: "https://b.com" },
+    ]),
+  ).toEqual(['site.tenants: host "a.com" is listed twice'])
+  expect(
+    problems([
+      { hosts: ["a.com"], url: "https://a.com" },
+      { hosts: ["b.com"], url: "b.com" },
+    ]),
+  ).toEqual(['site.tenants[1].url "b.com" must be an origin such as "https://b.com"'])
+  expect(problems([{ hosts: ["b.com"], url: "https://b.com/blog" }])).toEqual([
+    'site.tenants[0].url "https://b.com/blog" must be an origin such as "https://b.com"',
+  ])
+  expect(problems([{ hosts: ["a.com"], url: "https://a.com", name: 3 }])).toEqual([
+    "site.tenants[0].name must be a non-empty string (got 3)",
+  ])
+  expect(problems([{ hosts: ["a.com"], url: "https://a.com", indexable: "yes" }])).toEqual([
+    'site.tenants[0].indexable must be a boolean (got "yes")',
+  ])
+  expect(problems(TENANTS)).toEqual([])
+})
+
+test("a tenant host is kept in its URL form, an IDN as punycode", () => {
+  expect(tenantHost("a.com")).toBe("a.com")
+  expect(tenantHost("bücher.de")).toBe("xn--bcher-kva.de")
+  expect(tenantHost("127.0.0.1")).toBe("127.0.0.1")
+  expect(
+    siteBase(
+      { url: "https://example.com", tenants: [{ hosts: ["bücher.de"], url: "https://xn--bcher-kva.de/" }] },
+      "production",
+    ).tenants,
+  ).toEqual([{ hosts: ["xn--bcher-kva.de"], url: "https://xn--bcher-kva.de" }])
+})
+
+test("each tenant is the base site with its url, name and indexable over it, frozen, one object per tenant; HAMUR_SITE_URL sets the base only", () => {
+  const base = siteBase(
+    { url: "https://example.com", name: "Example", description: "Notes", canonicalQuery: ["page"], tenants: TENANTS },
+    "production",
+  )
+  const site = resolveSite(base, { HAMUR_SITE_URL: "https://env.example.com", HAMUR_SITE_NAME: "Env" }, "bun")
+  const hosts = tenantSites(site, base.tenants)
+  expect(hosts.get("a.com")).toEqual({ ...site, url: "https://a.com", name: "A" })
+  expect(hosts.get("www.a.com")).toBe(hosts.get("a.com")!)
+  expect(hosts.get("b.com")).toEqual({ ...site, url: "https://b.com", name: "Env", indexable: false })
+  expect(Object.isFrozen(hosts.get("b.com"))).toBe(true)
+  expect(site.url).toBe("https://env.example.com")
+})
+
+describe("useSiteConfig(event) with tenants", () => {
+  const config = { public: {} }
+  const base = siteBase({ url: "https://example.com", name: "Example", tenants: TENANTS }, "production")
+  const site = resolveSite(base, {}, "bun")
+  bindSite(config, site, tenantSites(site, base.tenants))
+  const read = (
+    url: string,
+    options: { headers?: Record<string, string>; trustProxy?: boolean; allowedHosts?: string[] | true } = {},
+  ) =>
+    useSiteConfig(
+      createEvent(new Request(url, { headers: options.headers }), {
+        runtimeConfig: config,
+        trustProxy: options.trustProxy,
+        allowedHosts: options.allowedHosts,
+      }),
+    )
+
+  test("the request host, lower-cased, without its port or a trailing dot, picks the tenant", () => {
+    expect(read("http://a.com/x")).toMatchObject({ url: "https://a.com", name: "A" })
+    expect(read("http://WWW.A.com:8080/")).toBe(read("http://a.com/"))
+    expect(read("https://b.com./")).toMatchObject({ url: "https://b.com", name: "Example", indexable: false })
+  })
+
+  test("an unlisted, look-alike or IP host, and no host, give the base site", () => {
+    for (const url of [
+      "http://localhost/",
+      "http://evil.test/",
+      "http://a.com.evil.test/",
+      "http://sub.a.com/",
+      "http://127.0.0.1/",
+    ])
+      expect(read(url)).toBe(site)
+    expect(siteOfConfig(config)).toBe(site)
+  })
+
+  test("X-Forwarded-Host is read only under trustProxy, and only for a host server.allowedHosts lists", () => {
+    const forwarded = { "x-forwarded-host": "b.com" }
+    expect(read("http://a.com/", { headers: forwarded })).toMatchObject({ url: "https://a.com" })
+    expect(read("http://evil.test/", { headers: forwarded })).toBe(site)
+    expect(read("http://localhost/", { headers: forwarded, trustProxy: true, allowedHosts: ["b.com"] })).toMatchObject({
+      url: "https://b.com",
+    })
+    expect(read("http://localhost/", { headers: forwarded, trustProxy: true, allowedHosts: ["a.com"] })).toBe(site)
+    expect(
+      read("http://localhost/", {
+        headers: { "x-forwarded-host": "b.com, a.com" },
+        trustProxy: true,
+        allowedHosts: ["b.com"],
+      }),
+    ).toMatchObject({ url: "https://b.com" })
+    expect(read("http://localhost/", { headers: { "x-forwarded-host": "b.com/x" }, trustProxy: true })).toBe(site)
+  })
+
+  test("a prerender request reads the base site", () => {
+    const event = createEvent(markPrerender(new Request("http://a.com/")), { runtimeConfig: config })
+    expect(useSiteConfig(event)).toBe(site)
+  })
+})
+
+test("the handler renders each tenant's head, payload site and noindex rule from the request host", async () => {
+  const renders: RenderContext[] = []
+  const handler = createAppHandler({
+    routes: [route("index", "/")],
+    adapter: { render: async (ctx) => (renders.push(ctx), { body: "" }) },
+    rootId: "r",
+    runtime: { name: "bun" },
+    site: siteBase({ url: "https://example.com", name: "Example", tenants: TENANTS }, "production"),
+    siteEnv: {},
+  })
+  const answer = async (url: string) => {
+    const response = await handler.fetch(new Request(url, { headers: { accept: "text/html" } }))
+    const ctx = renders.at(-1)!
+    await response.text()
+    return {
+      response,
+      html: ctx.head.render().head.join(""),
+      payloadSite: JSON.parse(JSON.stringify(ctx.payload.config)).site,
+      appSite: siteConfigOf(ctx.app as AppContext),
+    }
+  }
+  const a = await answer("http://a.com/?x=1")
+  expect(a.html).toContain('<link rel="canonical" href="https://a.com/" data-hamur-head>')
+  expect(a.payloadSite).toMatchObject({ url: "https://a.com", name: "A" })
+  expect(a.appSite).toMatchObject({ url: "https://a.com", name: "A" })
+  expect(a.response.headers.get("x-robots-tag")).toBeNull()
+  const b = await answer("http://b.com/")
+  expect(b.html).toContain('<link rel="canonical" href="https://b.com/" data-hamur-head>')
+  expect(b.payloadSite).toMatchObject({ url: "https://b.com", name: "Example", indexable: false })
+  expect(b.response.headers.get("x-robots-tag")).toBe("noindex, nofollow")
+  const other = await answer("http://evil.test/")
+  expect(other.html).toContain('<link rel="canonical" href="https://example.com/" data-hamur-head>')
+  expect(other.html).not.toContain("evil.test")
+  expect(other.payloadSite).toEqual({ url: "https://example.com", name: "Example" })
+  expect(JSON.stringify(other.payloadSite)).not.toContain("a.com")
+})

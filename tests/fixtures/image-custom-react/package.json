@@ -1,0 +1,9 @@
+{
+  "name": "image-custom-react",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/image": "workspace:*",
+    "@hamur/adapter-react": "workspace:*"
+  }
+}

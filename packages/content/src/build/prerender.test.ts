@@ -1,0 +1,33 @@
+import { expect, test } from "bun:test"
+import type { ContentConfig, ContentEntry } from "../types.ts"
+import { pagePaths, resolvePrerender } from "./prerender.ts"
+
+test("content.prerender is true by default on the static preset and false elsewhere", () => {
+  expect(resolvePrerender(undefined, "static")).toBe(true)
+  expect(resolvePrerender(undefined, "bun")).toBe(false)
+  expect(resolvePrerender(false, "static")).toBe(false)
+  expect(resolvePrerender(true, "node")).toBe(true)
+})
+
+test("a content.prerender that is not a boolean fails the build", () => {
+  expect(() => resolvePrerender("yes", "static")).toThrow('content.prerender must be a boolean (got "yes")')
+})
+
+test("every page entry of every page collection is a path, drafts and data collections left out", () => {
+  const config: ContentConfig = {
+    collections: {
+      docs: { type: "page", source: "docs/*.md" },
+      blog: { type: "page", source: "blog/*.md" },
+      authors: { type: "data", source: "authors/*.yml" },
+    },
+  }
+  const index = {
+    docs: [
+      { path: "/docs/a", draft: false },
+      { path: "/docs/b", draft: true },
+    ],
+    blog: [{ path: "/blog/x", draft: false }],
+    authors: [{ path: "/not-a-page" }],
+  } as unknown as Record<string, ContentEntry[]>
+  expect(pagePaths(config, index)).toEqual(["/docs/a", "/blog/x"])
+})

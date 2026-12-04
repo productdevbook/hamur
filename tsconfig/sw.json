@@ -1,0 +1,9 @@
+{
+  "extends": "./base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/sw.tsbuildinfo",
+    "lib": ["ESNext", "WebWorker"],
+    "types": []
+  },
+  "include": ["../apps/web/samples/pwa/sw"]
+}

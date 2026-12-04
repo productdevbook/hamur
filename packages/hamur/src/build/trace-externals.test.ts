@@ -1,0 +1,230 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { existsSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { createApp, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
+import { checkPreset, getPreset } from "../presets/index.ts"
+import { build } from "./build.ts"
+import { createContext } from "./context.ts"
+import { externalPackages, nativePackages, packageName, traceExternals } from "./trace-externals.ts"
+
+const TIMEOUT = 120_000
+
+const PACKAGES = {
+  "node_modules/native-ish/package.json": JSON.stringify({
+    name: "native-ish",
+    version: "1.2.3",
+    type: "module",
+    exports: { ".": "./index.js" },
+    dependencies: { "native-dep": "^1.0.0" },
+    optionalDependencies: { "absent-optional": "^1.0.0" },
+  }),
+  "node_modules/native-ish/index.js": `import dep from "native-dep";\nimport { plus } from "./plus.js";\nexport default () => "native-ish" + plus + dep;\n`,
+  "node_modules/native-ish/plus.js": `export const plus = "+";\n`,
+  "node_modules/native-ish/secret.txt": "not exported",
+  "node_modules/native-dep/package.json": JSON.stringify({
+    name: "native-dep",
+    version: "1.0.1",
+    type: "module",
+    main: "index.js",
+  }),
+  "node_modules/native-dep/index.js": `export default "dep";\n`,
+  "data/extra.txt": "extra",
+  "data/skipped.md": "skipped",
+}
+
+const config = (preset: string, build: string) =>
+  `export default { framework: "fake", preset: "${preset}", build: ${build} };`
+const ROUTES = { "/api/native": `import answer from "native-ish";\nexport default () => new Response(answer());` }
+
+describe("traced externals", () => {
+  let app: FakeApp
+  let alone: string
+
+  beforeAll(async () => {
+    app = await createApp(
+      { ...ROUTES, ...PACKAGES },
+      config("bun", `{ external: ["native-ish"], traceInclude: ["data/*.txt"] }`),
+    )
+    await build(await createContext({ rootDir: app.root }))
+    alone = await mkdtemp(join(tmpdir(), "hamur-traced-"))
+    await cp(join(app.root, ".output"), join(alone, ".output"), { recursive: true })
+  }, TIMEOUT)
+
+  afterAll(async () => {
+    await rm(alone, { recursive: true, force: true })
+    await app?.cleanup()
+  })
+
+  test("the package is copied with its dependency; exports limits the copy; the optional dependency that is absent is skipped", () => {
+    const modules = join(alone, ".output/server/node_modules")
+    expect(existsSync(join(modules, "native-ish/index.js"))).toBe(true)
+    expect(existsSync(join(modules, "native-ish/package.json"))).toBe(true)
+    expect(existsSync(join(modules, "native-ish/plus.js"))).toBe(true)
+    expect(existsSync(join(modules, "native-ish/secret.txt"))).toBe(false)
+    expect(existsSync(join(modules, "native-dep/index.js"))).toBe(true)
+    expect(existsSync(join(modules, "absent-optional"))).toBe(false)
+  })
+
+  test("package.json lists the traced top-level packages", async () => {
+    expect(JSON.parse(await readFile(join(alone, ".output/server/package.json"), "utf8"))).toEqual({
+      type: "module",
+      dependencies: { "native-ish": "1.2.3" },
+    })
+  })
+
+  test("traceInclude copies its globs under the same relative path", () => {
+    expect(existsSync(join(alone, ".output/server/data/extra.txt"))).toBe(true)
+    expect(existsSync(join(alone, ".output/server/data/skipped.md"))).toBe(false)
+  })
+
+  test(
+    "the output copied to an empty directory answers a route that uses the package on bun",
+    async () => {
+      const served = await serveOutput(alone, "bun")
+      try {
+        const response = await fetch(`${served.origin}/api/native`)
+        expect([response.status, await response.text()]).toEqual([200, "native-ish+dep"])
+      } finally {
+        await served.stop()
+      }
+    },
+    TIMEOUT,
+  )
+
+  test(
+    "the node preset's output copied to an empty directory answers the same route on node",
+    async () => {
+      await build(await createContext({ rootDir: app.root, overrides: { preset: "node" } }))
+      const nodeAlone = await mkdtemp(join(tmpdir(), "hamur-traced-node-"))
+      await cp(join(app.root, ".output"), join(nodeAlone, ".output"), { recursive: true })
+      const served = await serveOutput(nodeAlone, "node")
+      try {
+        const response = await fetch(`${served.origin}/api/native`)
+        expect([response.status, await response.text()]).toEqual([200, "native-ish+dep"])
+      } finally {
+        await served.stop()
+        await rm(nodeAlone, { recursive: true, force: true })
+      }
+    },
+    TIMEOUT,
+  )
+})
+
+describe("where it applies", () => {
+  test("a browser-target preset fails on an external that is not a node: or cloudflare: module", async () => {
+    const app = await createApp(
+      { "app/pages/index.ts": `export default () => "x";` },
+      config("cloudflare", `{ external: ["pg-native"] }`),
+    )
+    await expect(build(await createContext({ rootDir: app.root }))).rejects.toThrow(
+      'build.external "pg-native" cannot run on the cloudflare preset: it has no node_modules',
+    )
+    const allowed = await createApp(
+      { "app/pages/index.ts": `export default () => "x";` },
+      config("cloudflare", `{ external: ["node:fs", "cloudflare:workers"] }`),
+    )
+    await checkPreset(await createContext({ rootDir: allowed.root }), getPreset("cloudflare"))
+  })
+
+  test(
+    "a build without externals writes no package.json and no node_modules",
+    async () => {
+      const app = await createApp({ "app/pages/index.ts": `export default () => "x";` }, config("node", `{}`))
+      await build(await createContext({ rootDir: app.root }))
+      expect(existsSync(join(app.root, ".output/server/package.json"))).toBe(false)
+      expect(existsSync(join(app.root, ".output/server/node_modules"))).toBe(false)
+    },
+    TIMEOUT,
+  )
+
+  test("build.traceInclude is checked at load", async () => {
+    for (const [value, message] of [
+      [`"a"`, 'build.traceInclude must be an array of globs (got "a")'],
+      [`["../x"]`, 'build.traceInclude "../x" must be relative to the project root and stay inside it'],
+      [`["/etc/*"]`, 'build.traceInclude "/etc/*" must be relative'],
+    ] as const) {
+      const app = await createApp({}, config("node", `{ traceInclude: ${value} }`))
+      await expect(createContext({ rootDir: app.root })).rejects.toThrow(message)
+    }
+  })
+})
+
+describe("the trace", () => {
+  test("package names, externals and .node inputs", () => {
+    expect(packageName("@scope/pkg/sub")).toBe("@scope/pkg")
+    expect(packageName("pkg/sub")).toBe("pkg")
+    expect(externalPackages(["pg-native", "node:fs", "bun:sqlite", "x/*", "@a/b/c"])).toEqual(["pg-native", "@a/b"])
+    const input = (...paths: string[]) => ({
+      bytes: 1,
+      imports: paths.map((path) => ({ path, kind: "require-call" as const })),
+    })
+    const metafile = {
+      inputs: {
+        "/app/server.ts": input(
+          "/app/node_modules/.pnpm/a@1/node_modules/a/build/a.node",
+          "/app/node_modules/@s/b/b.node",
+          "/app/node_modules/c/index.js",
+        ),
+        "/app/node_modules/d/d.node": input(),
+      },
+      outputs: {},
+    }
+    expect(nativePackages(metafile)).toEqual(["@s/b", "a", "d"])
+    expect(nativePackages(undefined)).toEqual([])
+  })
+
+  test("a package without exports and files is copied whole, minus node_modules and a link that leaves it", async () => {
+    const root = await mkdtemp(join(tmpdir(), "hamur-trace-"))
+    const outside = await mkdtemp(join(tmpdir(), "hamur-outside-"))
+    try {
+      await mkdir(join(root, "node_modules/whole/lib"), { recursive: true })
+      await mkdir(join(root, "node_modules/whole/node_modules/nested"), { recursive: true })
+      await writeFile(
+        join(root, "node_modules/whole/package.json"),
+        JSON.stringify({ name: "whole", version: "2.0.0" }),
+      )
+      await writeFile(join(root, "node_modules/whole/lib/a.js"), "a")
+      await writeFile(join(root, "node_modules/whole/node_modules/nested/x.js"), "x")
+      await writeFile(join(outside, "private.txt"), "private")
+      await symlink(join(outside, "private.txt"), join(root, "node_modules/whole/leak.txt"))
+      await traceExternals(root, join(root, "out"), ["whole"], [])
+      expect(existsSync(join(root, "out/node_modules/whole/lib/a.js"))).toBe(true)
+      expect(existsSync(join(root, "out/node_modules/whole/node_modules"))).toBe(false)
+      expect(existsSync(join(root, "out/node_modules/whole/leak.txt"))).toBe(false)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+      await rm(outside, { recursive: true, force: true })
+    }
+  })
+
+  test("a dependency in a different version is nested below the package that needs it, and scoped packages are copied", async () => {
+    const root = await mkdtemp(join(tmpdir(), "hamur-trace-"))
+    const write = (file: string, content: string) =>
+      mkdir(join(root, file, ".."), { recursive: true }).then(() => writeFile(join(root, file), content))
+    try {
+      await write(
+        "node_modules/@s/top/package.json",
+        JSON.stringify({ name: "@s/top", version: "1.0.0", dependencies: { shared: "1", other: "1" } }),
+      )
+      await write("node_modules/shared/package.json", JSON.stringify({ name: "shared", version: "1.0.0" }))
+      await write(
+        "node_modules/other/package.json",
+        JSON.stringify({ name: "other", version: "1.0.0", dependencies: { shared: "2" } }),
+      )
+      await write(
+        "node_modules/other/node_modules/shared/package.json",
+        JSON.stringify({ name: "shared", version: "2.0.0" }),
+      )
+      await traceExternals(root, join(root, "out"), ["@s/top"], [])
+      const version = async (file: string) =>
+        (JSON.parse(await readFile(join(root, file), "utf8")) as { version: string }).version
+      expect(await version("out/node_modules/shared/package.json")).toBe("1.0.0")
+      expect(await version("out/node_modules/other/node_modules/shared/package.json")).toBe("2.0.0")
+      expect(existsSync(join(root, "out/node_modules/@s/top/package.json"))).toBe(true)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+})

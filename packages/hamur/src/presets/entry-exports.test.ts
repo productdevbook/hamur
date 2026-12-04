@@ -1,0 +1,161 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import { createApp, freePort, type FakeApp } from "../../../../tests/utils/app.ts"
+import { track } from "../../../../tests/utils/processes.ts"
+import { build } from "../build/build.ts"
+import { createContext } from "../build/context.ts"
+
+const LOAD_TIMEOUT = 120_000
+
+const FILES: Record<string, string> = {
+  "app/pages/index.ts": `export default () => "<h1>home page</h1>";`,
+  "app/pages/about.ts": `export default () => "<h1>about page</h1>";`,
+  "app/pages/about.load.ts": `export const load = ({ event }) => ({ who: event.context.who ?? "nobody" });`,
+  "app/pages/login.ts": `export default () => "<h1>login</h1>";`,
+  "app/pages/moved.ts": `export default () => "<h1>moved</h1>";`,
+  "app/pages/moved.load.ts": `import { redirect } from "hamur/app"; export const load = () => redirect("/login");`,
+  "app/pages/admin.ts": `export default () => "<h1>admin page</h1>";`,
+  "app/pages/cached.ts": `export default () => "<h1>cached page</h1>";`,
+}
+
+const RULES = `{ "/admin": { ipRestriction: { allow: ["127.0.0.1/32"] } }, "/cached": { cache: { maxAge: 60 } } }`
+
+/** What both drivers check of `renderPage`; `out` is printed as the last line. */
+const RENDER_CHECKS = `
+const about = await entry.renderPage(new Request("http://x/about"), { context: { who: "from-context" } });
+out.about = { status: about.status, text: about.html.includes("about page"), html: about.headers.get("content-type"), data: JSON.stringify(about.payload.data).includes('"who":"from-context"'), redirect: about.redirect ?? null };
+const moved = await entry.renderPage(new Request("http://x/moved"));
+out.moved = { status: moved.status, html: moved.html, redirect: moved.redirect, payload: moved.payload ?? null };
+const missing = await entry.renderPage(new Request("http://x/nowhere"));
+out.missing = { status: missing.status, html: missing.html.length > 0 };
+const refused = await entry.renderPage(new Request("http://x/admin"));
+const allowed = await entry.renderPage(new Request("http://x/admin"), { address: "127.0.0.1" });
+out.admin = { refused: refused.status, allowed: allowed.status, text: allowed.html.includes("admin page") };
+const cached = await entry.renderPage(new Request("http://x/cached"));
+out.cached = { status: cached.status, shared: [...cached.headers].some(([name, value]) => /s-maxage/i.test(value) || /cdn-cache-control/i.test(name)) };
+`
+
+/** Runs on bun: the entry's `fetch` mounted in a `Bun.serve` of the script, `renderPage`, then `listen({ port: 0 })` and its `close()`. */
+const BUN_DRIVER = `const entry = await import(process.env.ENTRY);
+const out = {};
+const mounted = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: entry.fetch });
+const home = await fetch(new URL("/", mounted.url), { headers: { accept: "text/html" } });
+out.mounted = { status: home.status, text: (await home.text()).includes("home page") };
+const admin = await fetch(new URL("/admin", mounted.url), { headers: { accept: "text/html" } });
+out.mountedAdmin = { status: admin.status, text: (await admin.text()).includes("admin page") };
+await mounted.stop(true);
+${RENDER_CHECKS}
+const listening = await entry.listen({ port: 0, host: "127.0.0.1" });
+const answer = await fetch(listening.url, { headers: { accept: "text/html" } });
+out.listened = { url: /^http:\\/\\/127\\.0\\.0\\.1:\\d+\\/$/.test(listening.url), status: answer.status, text: (await answer.text()).includes("home page") };
+await listening.close();
+out.closed = await fetch(listening.url).then(() => "answered", () => "refused");
+console.log(JSON.stringify(out));
+process.exit(0);
+`
+
+/** Runs on node with `PORT` set: the port is closed after the import, open after `listen()`, closed again after `close()`. */
+const NODE_DRIVER = `import { connect } from "node:net";
+const port = Number(process.env.PORT);
+const open = () => new Promise((resolve) => {
+  const socket = connect(port, "127.0.0.1");
+  socket.once("connect", () => (socket.destroy(), resolve(true)));
+  socket.once("error", () => resolve(false));
+});
+const entry = await import(process.env.ENTRY);
+const out = {};
+out.openAfterImport = await open();
+const home = await entry.fetch(new Request("http://x/", { headers: { accept: "text/html" } }));
+out.fetched = { status: home.status, text: (await home.text()).includes("home page") };
+${RENDER_CHECKS}
+const listening = await entry.listen({ host: "127.0.0.1" });
+out.url = listening.url === "http://127.0.0.1:" + port + "/";
+out.openAfterListen = await open();
+const answer = await fetch(listening.url, { headers: { accept: "text/html" } });
+out.listened = { status: answer.status, text: (await answer.text()).includes("home page") };
+out.second = await entry.listen({ host: "127.0.0.1" }).then(() => "listened", (error) => error.code);
+await listening.close();
+out.openAfterClose = await open();
+console.log(JSON.stringify(out));
+process.exit(0);
+`
+
+const RENDERED = {
+  about: { status: 200, text: true, html: "text/html; charset=utf-8", data: true, redirect: null },
+  moved: { status: 302, html: "", redirect: "/login", payload: null },
+  missing: { status: 404, html: true },
+  admin: { refused: 403, allowed: 200, text: true },
+  cached: { status: 200, shared: false },
+}
+
+async function built(preset: "bun" | "node", driver: string): Promise<FakeApp> {
+  const app = await createApp(
+    FILES,
+    `export default { framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: ${RULES} };`,
+  )
+  await build(await createContext({ rootDir: app.root }))
+  await writeFile(join(app.root, "driver.mjs"), driver)
+  return app
+}
+
+async function drive(app: FakeApp, runtime: "bun" | "node", env: Record<string, string> = {}): Promise<unknown> {
+  const child = track(
+    Bun.spawn([runtime, join(app.root, "driver.mjs")], {
+      cwd: app.root,
+      env: { ...process.env, ENTRY: join(app.root, ".output/server/index.mjs"), ...env },
+      stdout: "pipe",
+      stderr: "pipe",
+    }),
+  )
+  const [code, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ])
+  if (code !== 0) throw new Error(`${runtime} driver exited ${code}:\n${stderr}`)
+  return JSON.parse(stdout.trim().split("\n").at(-1)!)
+}
+
+describe("fetch, listen and renderPage of the built entry", () => {
+  const apps: FakeApp[] = []
+  let bunApp: FakeApp
+  let nodeApp: FakeApp
+  beforeAll(async () => {
+    apps.push((bunApp = await built("bun", BUN_DRIVER)), (nodeApp = await built("node", NODE_DRIVER)))
+  }, LOAD_TIMEOUT)
+  afterAll(async () => {
+    for (const app of apps) await app.cleanup()
+  })
+
+  test(
+    "bun: fetch mounted in Bun.serve answers GET /, renderPage renders and redirects, listen({ port: 0 }) answers until close()",
+    async () => {
+      expect(await drive(bunApp, "bun")).toEqual({
+        mounted: { status: 200, text: true },
+        mountedAdmin: { status: 200, text: true },
+        ...RENDERED,
+        listened: { url: true, status: 200, text: true },
+        closed: "refused",
+      })
+    },
+    LOAD_TIMEOUT,
+  )
+
+  test(
+    "node: importing the entry opens no port; listen() opens PORT, a second listen() on it rejects, close() shuts it; fetch and renderPage answer",
+    async () => {
+      expect(await drive(nodeApp, "node", { PORT: String(freePort()) })).toEqual({
+        openAfterImport: false,
+        fetched: { status: 200, text: true },
+        ...RENDERED,
+        url: true,
+        openAfterListen: true,
+        listened: { status: 200, text: true },
+        second: "EADDRINUSE",
+        openAfterClose: false,
+      })
+    },
+    LOAD_TIMEOUT,
+  )
+})

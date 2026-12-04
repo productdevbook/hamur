@@ -1,0 +1,89 @@
+import { expect, test } from "bun:test"
+import {
+  createSourceMapper,
+  hasInlineMap,
+  ignoreListOf,
+  mergeMappings,
+  throughInlineMap,
+  withIgnoreList,
+} from "./sourcemap.ts"
+
+test("maps generated positions of a Bun.build output back to the source", async () => {
+  const dir = `${import.meta.dir}/__sourcemap_fixture__`
+  const source = `export function a() {\n  return 1;\n}\n\nexport function boom() {\n  throw new Error("x");\n}\n`
+  const result = await Bun.build({
+    entrypoints: [`${dir}/entry.ts`],
+    sourcemap: "external",
+    target: "browser",
+    minify: true,
+    files: { [`${dir}/entry.ts`]: source },
+  })
+  const js = await result.outputs.find((output) => output.kind === "entry-point")!.text()
+  const map = JSON.parse(await result.outputs.find((output) => output.kind === "sourcemap")!.text())
+  const lines = js.split("\n")
+  const lineIndex = lines.findIndex((line) => line.includes("throw"))
+  const column = lines[lineIndex]!.indexOf("throw") + 1
+  const position = createSourceMapper(map)(lineIndex + 1, column)
+  expect(position?.line).toBe(6)
+  expect(position?.column).toBe(3)
+  expect(position?.source).toContain("entry.ts")
+  expect(position?.content).toBe(source)
+})
+
+test("decodes negative deltas and several sources", () => {
+  const map = { sources: ["a.ts", "b.ts"], mappings: "AAAA,EAAE;ACCC,KDAK", sourcesContent: ["A", null] }
+  const at = createSourceMapper(map)
+  expect(at(1, 1)).toEqual({ source: "a.ts", line: 1, column: 1, content: "A" })
+  expect(at(1, 3)).toEqual({ source: "a.ts", line: 1, column: 3, content: "A" })
+  expect(at(2, 1)).toEqual({ source: "b.ts", line: 2, column: 4 })
+  expect(at(2, 6)).toEqual({ source: "a.ts", line: 2, column: 9, content: "A" })
+  expect(at(3, 1)).toBeUndefined()
+})
+
+test("mergeMappings joins pieces over one source and shifts each by its generated line and source offset", () => {
+  const mappings = mergeMappings([
+    { map: { mappings: "AAAA,IAAI;AACJ" }, line: 0 },
+    { map: { mappings: "AAAA;AACE" }, line: 3, sourceLine: 10, sourceColumn: 4 },
+  ])
+  const at = createSourceMapper({ sources: ["a.vue"], mappings })
+  expect(at(1, 1)).toMatchObject({ line: 1, column: 1 })
+  expect(at(1, 5)).toMatchObject({ line: 1, column: 5 })
+  expect(at(2, 1)).toMatchObject({ line: 2, column: 1 })
+  expect(at(3, 1)).toBeUndefined()
+  expect(at(4, 1)).toMatchObject({ line: 11, column: 5 })
+  expect(at(5, 1)).toMatchObject({ line: 12, column: 3 })
+})
+
+test("throughInlineMap maps a position of a plugin output to the original, and leaves any other position alone", () => {
+  const original = "<template>\n  <p>{{ boom() }}</p>\n</template>\n"
+  const mappings = mergeMappings([{ map: { mappings: "AAAA" }, line: 2, sourceLine: 1, sourceColumn: 5 }])
+  const inline = Buffer.from(
+    JSON.stringify({ version: 3, sources: ["a.vue"], sourcesContent: [original], names: [], mappings }),
+  ).toString("base64")
+  const output = `const a = 1;\nconst b = 2;\nexport default {};\n//# sourceMappingURL=data:application/json;base64,${inline}\n`
+  const position = { source: "file:///app/a.vue", line: 3, column: 8, content: output }
+  expect(hasInlineMap(output)).toBe(true)
+  expect(throughInlineMap(position)).toEqual({ source: "file:///app/a.vue", line: 2, column: 6, content: original })
+  const plain = { source: "file:///app/b.ts", line: 3, column: 1, content: "x\n//# sourceMappingURL=b.ts.map\n" }
+  expect(hasInlineMap(plain.content)).toBe(false)
+  expect(throughInlineMap(plain)).toBe(plain)
+  const unmapped = { ...position, line: 1 }
+  expect(throughInlineMap(unmapped)).toBe(unmapped)
+  const broken = { ...position, content: "x\n//# sourceMappingURL=data:application/json;base64,e30=\n" }
+  expect(throughInlineMap(broken)).toBe(broken)
+})
+
+test("ignoreListOf lists node_modules and Hamur runtime sources in both path forms", () => {
+  const sources = [
+    "../../app/pages/index.ts",
+    "../../node_modules/react-dom/index.js",
+    "node_modules/hamur/src/runtime/client.ts",
+    "../packages/hamur/src/runtime/head.ts",
+    "../packages/adapter-react/src/runtime/page.ts",
+    "../packages/adapter-react/src/index.ts",
+    "C:\\app\\node_modules\\vue\\index.js",
+    "app/my_node_modules/x.ts",
+  ]
+  expect(ignoreListOf(sources)).toEqual([1, 2, 3, 4, 6])
+  expect(withIgnoreList({ sources: ["a.ts", "node_modules/b.js"] }).x_google_ignoreList).toEqual([1])
+})

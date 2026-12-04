@@ -1,0 +1,6 @@
+{
+  "devDependencies": {
+    "@acme/base": "github:acme/base#v2",
+    "acme-layer": "https://example.com/layer.tar.gz"
+  }
+}

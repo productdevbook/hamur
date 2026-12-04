@@ -1,0 +1,13 @@
+{
+  "name": "hamur-sitemap",
+  "type": "module",
+  "exports": {
+    ".": "./dist/module.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "peerDependencies": {
+    "hamur": "^0.0.1"
+  }
+}

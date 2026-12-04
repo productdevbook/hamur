@@ -1,0 +1,40 @@
+{
+  "rpID": "app.test",
+  "origin": "https://app.test",
+  "challenge": "MuDrM4NIlx3Kqt90lsSBQwDylIA214o04xqluFpibg8",
+  "user": {
+    "userName": "ada",
+    "userHandle": "n8uvsT7vsDx-z4mqz6rwMIItTT1JaBh4LMkWSsO23Mg"
+  },
+  "response": {
+    "id": "a9So911Xq85IN_i84HE2kA",
+    "rawId": "a9So911Xq85IN_i84HE2kA",
+    "type": "public-key",
+    "response": {
+      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiTXVEck00TklseDNLcXQ5MGxzU0JRd0R5bElBMjE0bzA0eHFsdUZwaWJnOCIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+      "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVhx2IMchpgwz4TswgknNmIcQfDm7v18TRN_JoqJP6ddaK1dAAAAAAAAAAAAAAAAAAAAAAAAAAAAEGvUqPddV6vOSDf4vOBxNpCkAQEDJyAGIVggmS2J9IHsFr5wffyEpnPj5cqcp-gxb2wpzSrvURc_KUw",
+      "transports": [
+        "internal"
+      ]
+    },
+    "authenticatorAttachment": "platform",
+    "clientExtensionResults": {}
+  },
+  "credential": {
+    "id": "a9So911Xq85IN_i84HE2kA",
+    "userHandle": "n8uvsT7vsDx-z4mqz6rwMIItTT1JaBh4LMkWSsO23Mg",
+    "publicKey": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "mS2J9IHsFr5wffyEpnPj5cqcp-gxb2wpzSrvURc_KUw"
+    },
+    "algorithm": -8,
+    "counter": 0,
+    "transports": [
+      "internal"
+    ],
+    "backupEligible": true,
+    "backedUp": true,
+    "userVerified": true
+  }
+}

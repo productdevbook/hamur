@@ -1,0 +1,117 @@
+import { lstatSync, readFileSync, unlinkSync } from "node:fs"
+import { connect } from "node:net"
+import type { RenderedPage, RenderPageOptions } from "../runtime/handler.ts"
+
+/** `server.https`: each of `key`, `cert` and `ca` is PEM text, or a path when it does not start with `-----BEGIN`. */
+export interface HttpsConfig {
+  key?: string
+  cert?: string
+  ca?: string
+  passphrase?: string
+}
+
+/** The files read: what `Bun.serve` takes as `tls` and `node:https` as options. */
+export interface TlsMaterial {
+  key: string
+  cert: string
+  ca?: string
+  passphrase?: string
+}
+
+/** What `listen` of the bun and node entries takes; unset values are `PORT` (else 3000) and `HOST`. */
+export interface ListenOptions {
+  port?: number
+  host?: string
+}
+
+/** A server `listen` started; `close` stops it and leaves the process and the app handler running. */
+export interface Listening {
+  url: string
+  close(): Promise<void>
+}
+
+/** The named exports of the bun and node entries beside the default export. */
+export interface EntryExports {
+  fetch(request: Request): Promise<Response>
+  listen(options?: ListenOptions): Promise<Listening>
+  renderPage(request: Request, options?: RenderPageOptions): Promise<RenderedPage>
+}
+
+/** The URL of a server on `host` and `port`; an unset or wildcard host is reached as `localhost`. */
+export function listenUrl(secure: boolean, host: string | undefined, port: number): string {
+  const name =
+    !host || host === "0.0.0.0" || host === "::"
+      ? "localhost"
+      : host.includes(":") && !host.startsWith("[")
+        ? `[${host}]`
+        : host
+  return `${secure ? "https" : "http"}://${name}:${port}/`
+}
+
+/** Where the bun and node entries listen beyond `PORT` and `HOST`: set by `server.https` and `server.unix`. */
+export interface ListenConfig {
+  https?: HttpsConfig
+  unix?: string
+}
+
+function pem(field: "key" | "cert" | "ca", value: string): string {
+  if (value.trimStart().startsWith("-----BEGIN")) return value
+  try {
+    return readFileSync(value, "utf8")
+  } catch (error) {
+    throw new Error(
+      `server.https.${field}: cannot read ${value}: ${error instanceof Error ? error.message : String(error)}`,
+    )
+  }
+}
+
+/** `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` win over `server.https`; one of the two without the other is an error, neither is plain HTTP. */
+export function resolveHttps(env: Record<string, string | undefined>, config?: HttpsConfig): TlsMaterial | undefined {
+  const key = env.HAMUR_SSL_KEY || config?.key
+  const cert = env.HAMUR_SSL_CERT || config?.cert
+  if (!key && !cert) return undefined
+  if (!key || !cert)
+    throw new Error(
+      `server.https needs both a key and a cert (${key ? "cert" : "key"} is missing; set HAMUR_SSL_${key ? "CERT" : "KEY"} or server.https.${key ? "cert" : "key"})`,
+    )
+  return {
+    key: pem("key", key),
+    cert: pem("cert", cert),
+    ...(config?.ca ? { ca: pem("ca", config.ca) } : {}),
+    ...(config?.passphrase !== undefined ? { passphrase: config.passphrase } : {}),
+  }
+}
+
+/** `HAMUR_UNIX_SOCKET` wins over `server.unix`. */
+export function unixSocketPath(env: Record<string, string | undefined>, config?: string): string | undefined {
+  return env.HAMUR_UNIX_SOCKET || config || undefined
+}
+
+/** Removes a socket file nothing listens on; a live one, or a file that is not a socket, is left and rejected. */
+export function claimUnixSocket(path: string): Promise<void> {
+  let stat: ReturnType<typeof lstatSync>
+  try {
+    stat = lstatSync(path)
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? Promise.resolve() : Promise.reject(error)
+  }
+  if (!stat.isSocket()) return Promise.reject(new Error(`unix socket ${path} exists and is not a socket`))
+  return new Promise((resolve, reject) => {
+    const probe = connect(path)
+    probe.once("connect", () => {
+      probe.destroy()
+      reject(new Error(`unix socket ${path} is in use`))
+    })
+    probe.once("error", (error: NodeJS.ErrnoException) => {
+      probe.destroy()
+      if (error.code !== "ECONNREFUSED") return reject(error)
+      try {
+        unlinkSync(path)
+        resolve()
+      } catch (unlinkError) {
+        if ((unlinkError as NodeJS.ErrnoException).code === "ENOENT") resolve()
+        else reject(unlinkError)
+      }
+    })
+  })
+}

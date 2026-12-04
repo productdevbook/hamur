@@ -1,0 +1,5 @@
+.pattern {
+  width: 16px;
+  height: 16px;
+  background-image: url("./pattern.svg");
+}

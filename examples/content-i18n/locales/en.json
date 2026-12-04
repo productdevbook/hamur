@@ -1,0 +1,4 @@
+{
+  "nav": { "home": "Home", "about": "About", "guide": "Guide" },
+  "fallback": "This page is not translated yet; the English page is shown."
+}

@@ -1,0 +1,4 @@
+{
+  "description": "A GraphQL schema, resolvers and a query in a page loader",
+  "libraries": ["react", "html"]
+}

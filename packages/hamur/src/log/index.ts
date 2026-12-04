@@ -1,0 +1,148 @@
+import { formatRecord, toJsonObject, type LogFormat } from "./format.ts"
+import { createSinkSwitch, type LogSinkFactory } from "./sink.ts"
+import {
+  createLogger,
+  isLogLevel,
+  type Logger,
+  type LogLevel,
+  type LogRecord,
+  type LogSink,
+  type RootLogger,
+} from "./logger.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
+
+export { createLogger, isLogLevel, LOG_LEVELS } from "./logger.ts"
+export type { Logger, LoggerOptions, LogFields, LogLevel, LogMethod, LogRecord, LogSink, RootLogger } from "./logger.ts"
+export { formatJson, formatPretty, formatRecord, sanitize, toJsonObject } from "./format.ts"
+export type { LogFormat } from "./format.ts"
+export { defineLogSink } from "./sink.ts"
+export type { LogSinkFactory, LogSinkOptions } from "./sink.ts"
+export { fromWire, logLine, toWire } from "./wire.ts"
+export type { WireError, WireLogRecord } from "./wire.ts"
+export { createRedactor, DEFAULT_REDACT, normalizeKey, REDACTED } from "./redact.ts"
+export type { Redactor } from "./redact.ts"
+
+type Env = Record<string, string | undefined>
+
+const LEVEL_NAMES = "trace, debug, info, warn, error, fatal or silent"
+
+/** `HAMUR_LOG_LEVEL` and `HAMUR_LOG_FORMAT`; a value that is neither is ignored with a warning. */
+export function readLogEnv(env: Env): { level?: LogLevel | "silent"; format?: LogFormat | false; warnings: string[] } {
+  const warnings: string[] = []
+  const out: { level?: LogLevel | "silent"; format?: LogFormat | false; warnings: string[] } = { warnings }
+  const level = env.HAMUR_LOG_LEVEL?.trim().toLowerCase()
+  if (level) {
+    if (isLogLevel(level)) out.level = level
+    else
+      warnings.push(
+        diagnostic(
+          "HAMUR_W2007",
+          `HAMUR_LOG_LEVEL ${JSON.stringify(env.HAMUR_LOG_LEVEL)} is not a level; use ${LEVEL_NAMES}`,
+        ),
+      )
+  }
+  const format = env.HAMUR_LOG_FORMAT?.trim().toLowerCase()
+  if (format) {
+    if (format === "json" || format === "pretty") out.format = format
+    else if (format === "false") out.format = false
+    else
+      warnings.push(
+        diagnostic(
+          "HAMUR_W2007",
+          `HAMUR_LOG_FORMAT ${JSON.stringify(env.HAMUR_LOG_FORMAT)} is not a format; use json, pretty or false`,
+        ),
+      )
+  }
+  return out
+}
+
+/** Colour only on a TTY with `NO_COLOR` unset, and never under `bun test`, whose spies compare the plain line. */
+export function useColor(isTTY: boolean | undefined, env: Env): boolean {
+  return isTTY === true && env.NO_COLOR === undefined && env.NODE_ENV !== "test"
+}
+
+const toStderr = (level: LogLevel) => level === "warn" || level === "error" || level === "fatal"
+
+/**
+ * The core's default sink: `console.log` below `warn`, `console.warn` for `warn`, `console.error` above. With
+ * `objects` a JSON record goes out as its object, which Workers Logs indexes field by field.
+ */
+export function createConsoleSink(
+  format: LogFormat,
+  color: { out: boolean; err: boolean } = { out: false, err: false },
+  objects = false,
+): LogSink {
+  return {
+    write(record: LogRecord) {
+      const line =
+        objects && format === "json"
+          ? toJsonObject(record)
+          : formatRecord(record, format, toStderr(record.level) ? color.err : color.out)
+      if (record.level === "warn") console.warn(line)
+      else if (toStderr(record.level)) console.error(line)
+      else console.log(line)
+    },
+  }
+}
+
+type RuntimeProcess = { env?: Env; stdout?: { isTTY?: boolean }; stderr?: { isTTY?: boolean } }
+const runtimeProcess = (): RuntimeProcess | undefined => (globalThis as unknown as { process?: RuntimeProcess }).process
+
+let root: RootLogger | undefined
+const named = new Map<string, Logger>()
+let defaultBuildSink: LogSink | undefined
+let buildFormat: LogFormat | false = "pretty"
+const buildSwitch = createSinkSwitch(() => defaultBuildSink)
+
+function createBuildLogger(): RootLogger {
+  const proc = runtimeProcess()
+  const env = proc?.env ?? {}
+  const { level, format, warnings } = readLogEnv(env)
+  buildFormat = format ?? "pretty"
+  defaultBuildSink =
+    buildFormat === false
+      ? undefined
+      : createConsoleSink(buildFormat, {
+          out: useColor(proc?.stdout?.isTTY, env),
+          err: useColor(proc?.stderr?.isTTY, env),
+        })
+  const logger = createLogger({ level: level ?? "info", sink: buildSwitch.sink })
+  for (const warning of warnings) logger.child({ name: "hamur" }).warn(warning)
+  return logger
+}
+
+/**
+ * The build logger of the CLI, the build, `hamur dev` and modules: pretty unless `HAMUR_LOG_FORMAT=json`,
+ * level from `HAMUR_LOG_LEVEL` or `--debug`. With a name, its child bound with `name`; without one, the root, whose
+ * lines have no `[name]` prefix.
+ */
+export function buildLogger(name?: string): Logger {
+  root ??= createBuildLogger()
+  if (name === undefined) return root
+  let logger = named.get(name)
+  if (!logger) named.set(name, (logger = root.child({ name })))
+  return logger
+}
+
+/** Adds a sink to the build logger's root and returns its remover; `hamur dev` keeps these lines in the ring buffer behind `/_hamur/logs`. */
+export function addBuildLogSink(sink: LogSink): () => void {
+  root ??= createBuildLogger()
+  return root.addSink(sink)
+}
+
+/** Sets the build logger's level and returns the previous one; `--debug` sets `debug`. */
+export function setBuildLogLevel(level: LogLevel | "silent"): LogLevel | "silent" {
+  root ??= createBuildLogger()
+  const previous = root.level
+  root.setLevel(level)
+  return previous
+}
+
+/**
+ * Replaces the build logger's default sink with the one `factory` makes; `undefined` puts the default back.
+ * Sinks added with `addBuildLogSink` still get every record.
+ */
+export function setBuildLogSink(factory: LogSinkFactory | undefined): void {
+  root ??= createBuildLogger()
+  buildSwitch.set(factory?.({ level: root.level, format: buildFormat, defaultSink: defaultBuildSink }))
+}

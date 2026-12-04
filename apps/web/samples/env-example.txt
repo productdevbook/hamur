@@ -1,0 +1,8 @@
+# string, required
+API_KEY=
+# port (default 3000). Port of the HTTP server
+PORT=
+# string, public, required. Analytics id
+GA_ID=
+# (raw) => raw === "true", public, static (default false)
+SHOW_DEBUG=

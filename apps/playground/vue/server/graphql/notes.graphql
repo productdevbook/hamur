@@ -1,0 +1,19 @@
+"""
+A short note.
+"""
+type Note {
+  id: ID!
+  text: String!
+  likes: Int!
+}
+
+type Query {
+  "Every note."
+  notes: [Note!]!
+  note(id: ID!): Note
+}
+
+type Mutation {
+  "Adds one like to a note."
+  likeNote(id: ID!): Note!
+}

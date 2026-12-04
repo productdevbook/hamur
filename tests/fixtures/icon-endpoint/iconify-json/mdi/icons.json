@@ -1,0 +1,14 @@
+{
+  "prefix": "mdi",
+  "width": 24,
+  "height": 24,
+  "icons": {
+    "home": { "body": "<path fill=\"currentColor\" d=\"M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z\"/>" },
+    "menu": { "body": "<path fill=\"currentColor\" d=\"M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z\"/>" },
+    "arrow-right": { "body": "<path fill=\"currentColor\" d=\"M4 11v2h12l-5.5 5.5 1.4 1.4L19.8 12l-7.9-7.9-1.4 1.4L16 11z\"/>" }
+  },
+  "aliases": {
+    "house": { "parent": "home" },
+    "arrow-left": { "parent": "arrow-right", "hFlip": true }
+  }
+}

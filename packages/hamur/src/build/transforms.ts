@@ -1,0 +1,194 @@
+import { dirname } from "node:path"
+import type { BunPlugin } from "bun"
+import type { AdapterTransform } from "../adapter/types.ts"
+import { shownPath } from "../config/errors.ts"
+import { adapterLabel } from "../adapter/load.ts"
+import { adapterLabelOf, adapterPackageOf, kitState } from "../kit/context.ts"
+import { runtimeName } from "../presets/index.ts"
+import { sqliteGuardStep } from "./assets.ts"
+import { assetUrlStep } from "./asset-url.ts"
+import { asyncDataHandlerStep } from "./async-data-handlers.ts"
+import { callSiteStep, type CallSiteScope } from "./call-sites.ts"
+import type { HamurContext } from "./context.ts"
+import { dynamicImportStep } from "./dynamic-import.ts"
+import { envReadsStep } from "./env-reads.ts"
+import { featuresStep } from "./features.ts"
+import { globStep } from "./glob.ts"
+import type { ImportGuard } from "./import-guard.ts"
+import { islandJsxSteps, islandScope } from "./island-plugins.ts"
+import { adapterContext } from "./shared.ts"
+import { workerStep } from "./workers.ts"
+import {
+  createChainCache,
+  createInspectStore,
+  matches,
+  withChain,
+  type ChainCache,
+  type ChainStep,
+  type InspectStore,
+  type TransformOptions,
+} from "./transform-chain.ts"
+import type { BuildTarget } from "./vfs.ts"
+
+const SCRIPT = /\.[cm]?[jt]sx?$/
+const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
+
+export function callSiteScope(hamur: HamurContext, target: BuildTarget): CallSiteScope {
+  const { serverDoors } = kitState(hamur)
+  const source = adapterPackageOf(hamur)
+  return {
+    target,
+    ...(target === "client" && source !== undefined ? { serverHead: source } : {}),
+    rootDirs: [
+      hamur.options.rootDir,
+      ...hamur.options.layers.map((layer) => layer.rootDir),
+      ...serverDoors.flatMap(({ root, file }) => [root, dirname(file)]),
+    ],
+  }
+}
+
+/** An `addTransform` call as a step: without `filter.id` it sees script files, and compiled `.vue`/`.svelte`, outside `node_modules`. */
+function userStep({ name, filter = {}, version, transform }: TransformOptions): ChainStep {
+  const id = filter.id
+  return {
+    name,
+    files: id ?? SCRIPT,
+    sees(path, namespace, loaded) {
+      const full = namespace === "file" ? path : `${namespace}:${path}`
+      if (id) return matches(id, full)
+      return matches(loaded ? COMPILED : SCRIPT, full) && !full.includes("/node_modules/")
+    },
+    ...(filter.code ? { code: filter.code } : {}),
+    ...(version ? { version } : {}),
+    async transform(code, { id: module, loader, target, dev, rootDir }) {
+      try {
+        return await transform(code, { id: module, loader, target, dev })
+      } catch (error) {
+        throw new Error(
+          `transform ${JSON.stringify(name)} failed on ${shownPath(rootDir, module)}: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error },
+        )
+      }
+    },
+  }
+}
+
+/** An adapter's transform as a loader step, `label` naming the adapter; `scope` limits a second island library to its files. */
+export function adapterStep(
+  { name, filter, version, transform }: AdapterTransform,
+  label: string,
+  scope?: (path: string, namespace: string) => boolean,
+): ChainStep {
+  if (version !== undefined && typeof version !== "function")
+    throw new Error(
+      `${label} transforms(): ${JSON.stringify(name)} version must be a function (got ${version === null ? "null" : typeof version})`,
+    )
+  return {
+    name,
+    files: filter.id,
+    sees: (path, namespace) =>
+      matches(filter.id, namespace === "file" ? path : `${namespace}:${path}`) && (!scope || scope(path, namespace)),
+    ...(version ? { version: (id: string) => version(id) } : {}),
+    transform: (code, { id, loader, target, dev }) => transform(code, { id, loader, target, dev }),
+  }
+}
+
+/** Group (0) after `hamur:functions`: the main adapter's transforms, then, with `islands`, each second island library's, limited to `app/islands/`. */
+function adapterSteps(hamur: HamurContext, target: BuildTarget, islands: boolean): ChainStep[] {
+  const ctx = adapterContext(hamur, target)
+  return [
+    ...(hamur.adapter.transforms?.(ctx) ?? []).map((transform) => adapterStep(transform, adapterLabelOf(hamur))),
+    ...(islands ? (hamur.islandLibraries ?? []) : []).flatMap((adapter) => {
+      const scope = islandScope(hamur, adapter)
+      return [
+        ...(adapter.transforms?.(ctx) ?? []).map((transform) =>
+          adapterStep(transform, adapterLabel(adapter.name), scope.applies),
+        ),
+        ...islandJsxSteps(adapter, scope),
+      ]
+    }),
+  ]
+}
+
+export interface ChainParts {
+  guard: ImportGuard
+  /** The `hamur dev` client: turns on `hamur:env-reads`, which warns through it. */
+  warn?: (message: string) => void
+  /** The second island libraries' steps, in the lists that hold their plugins (`islandLibraryPlugins`). */
+  islands?: boolean
+}
+
+const caches = new WeakMap<HamurContext, ChainCache>()
+const inspections = new WeakMap<HamurContext, InspectStore>()
+
+/** From now on every transform chain built for `hamur` records its steps in the returned store; plugins built earlier do not. */
+export function enableInspect(hamur: HamurContext): InspectStore {
+  let store = inspections.get(hamur)
+  if (!store) inspections.set(hamur, (store = createInspectStore()))
+  return store
+}
+
+export const inspectStoreOf = (hamur: HamurContext): InspectStore | undefined => inspections.get(hamur)
+
+/** `dependents`: forgets `hamur dev`'s chain output of module `file` on both sides, so its next load runs the chain again. */
+export function dropCachedTransforms(hamur: HamurContext, file: string): void {
+  const cache = caches.get(hamur)
+  cache?.delete(`client\0${file}`)
+  cache?.delete(`server\0${file}`)
+}
+
+/**
+ * The transform chain on `plugins` for one build side: (0) the loader steps (`hamur:functions`, the adapters'
+ * transforms), (1) `enforce: "pre"` transforms, (2) transforms without `enforce`, (3) the core transforms
+ * (`hamur:features` in the dev client, `hamur:load-headers` on the client side, `hamur:dynamic-import`, `hamur:glob`, `hamur:worker`
+ * on the client side, `hamur:asset-url`, `hamur:async-data-handlers` in a static client build), (4) call sites, (5) `enforce: "post"` transforms, (6) the checks, each group in registration order.
+ */
+export function withTransforms(
+  hamur: HamurContext,
+  target: BuildTarget,
+  plugins: BunPlugin[],
+  assetUrl: (file: string) => Promise<string>,
+  { guard, warn, islands = false }: ChainParts,
+): BunPlugin[] {
+  const added = kitState(hamur).transforms.filter(
+    (entry) => (entry.target ?? "both") === "both" || entry.target === target,
+  )
+  const group = (enforce?: "pre" | "post") => added.filter((entry) => entry.enforce === enforce).map(userStep)
+  const client = target === "client"
+  const extract =
+    client &&
+    !hamur.options.dev &&
+    hamur.options.build.extractAsyncDataHandlers &&
+    runtimeName(hamur.options.preset) === "static"
+  const checks = [
+    ...(client && !hamur.options.dev ? [sqliteGuardStep(hamur)] : []),
+    ...(warn ? [envReadsStep(hamur.options.rootDir, warn)] : []),
+    guard.importScan,
+  ]
+  const steps = [
+    guard.functions,
+    ...adapterSteps(hamur, target, islands),
+    ...group("pre"),
+    ...group(),
+    ...(hamur.options.dev && client ? [featuresStep(hamur)] : []),
+    ...(guard.loadHeaders ? [guard.loadHeaders] : []),
+    dynamicImportStep(hamur, target),
+    globStep(hamur),
+    ...(client ? [workerStep(hamur)] : []),
+    assetUrlStep(hamur, target, assetUrl),
+    ...(extract ? [asyncDataHandlerStep(hamur)] : []),
+    callSiteStep(callSiteScope(hamur, target)),
+    ...group("post"),
+    ...checks,
+  ]
+  let cache: ChainCache | undefined
+  if (hamur.options.dev) caches.set(hamur, (cache = caches.get(hamur) ?? createChainCache()))
+  const inspect = inspections.get(hamur)
+  return withChain(steps, plugins, {
+    target,
+    dev: hamur.options.dev,
+    rootDir: hamur.options.rootDir,
+    ...(cache ? { cache } : {}),
+    ...(inspect ? { inspect } : {}),
+  })
+}

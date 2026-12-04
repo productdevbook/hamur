@@ -1,0 +1,30 @@
+import { Link, useRoute, useRouter } from "@hamur/adapter-react"
+import { type Framework, FrameworkProvider } from "fumadocs-core/framework"
+import type { ReactNode } from "react"
+
+const framework: Framework = {
+  usePathname() {
+    return useRoute().path
+  },
+  useParams() {
+    return useRoute().params
+  },
+  useRouter,
+  Link({ href, ...props }) {
+    return <Link to={href!} {...props} />
+  },
+}
+
+export interface HamurProviderProps {
+  children: ReactNode
+  Link?: Framework["Link"]
+  Image?: Framework["Image"]
+}
+
+export function HamurProvider({ children, Link: CustomLink, Image: CustomImage }: HamurProviderProps) {
+  return (
+    <FrameworkProvider {...framework} Link={CustomLink ?? framework.Link} Image={CustomImage ?? framework.Image}>
+      {children}
+    </FrameworkProvider>
+  )
+}

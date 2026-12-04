@@ -1,0 +1,179 @@
+import { Readable } from "node:stream"
+import { pipeline } from "node:stream/promises"
+import type { AppHandler } from "./bun.ts"
+import { isText, platformCalls } from "./lambda-shared.ts"
+
+type Values = Record<string, string | undefined | null>
+type MultiValues = Record<string, string[] | undefined | null>
+
+/** The fields of an API Gateway v1 (REST), API Gateway v2 (HTTP API) or Function URL event that the converter reads. */
+export interface LambdaEvent {
+  version?: string
+  httpMethod?: string
+  path?: string
+  rawPath?: string
+  rawQueryString?: string
+  cookies?: string[]
+  headers?: Values | null
+  multiValueHeaders?: MultiValues | null
+  queryStringParameters?: Values | null
+  multiValueQueryStringParameters?: MultiValues | null
+  requestContext?: {
+    domainName?: string
+    http?: { method?: string; sourceIp?: string }
+    identity?: { sourceIp?: string | null }
+  }
+  body?: string | null
+  isBase64Encoded?: boolean
+}
+
+export interface LambdaContext {
+  callbackWaitsForEmptyEventLoop?: boolean
+}
+
+export interface LambdaResult {
+  statusCode: number
+  headers: Record<string, string>
+  multiValueHeaders?: Record<string, string[]>
+  cookies?: string[]
+  body: string
+  isBase64Encoded: boolean
+}
+
+export type EventVersion = "1.0" | "2.0"
+
+interface LambdaMetadata {
+  statusCode: number
+  headers: Record<string, string>
+  cookies?: string[]
+}
+
+interface AwsLambdaGlobal {
+  streamifyResponse<Args extends unknown[]>(
+    handler: (
+      event: LambdaEvent,
+      stream: NodeJS.WritableStream,
+      context: LambdaContext,
+      ...rest: Args
+    ) => Promise<void>,
+  ): unknown
+  HttpResponseStream: { from(stream: NodeJS.WritableStream, metadata: LambdaMetadata): NodeJS.WritableStream }
+}
+
+const NO_BODY = new Set(["GET", "HEAD"])
+
+export function eventVersion(event: LambdaEvent): EventVersion {
+  if (event.version === "2.0" || event.requestContext?.http) return "2.0"
+  if (event.httpMethod !== undefined) return "1.0"
+  throw new Error(
+    "Unsupported Lambda event: expected an API Gateway REST (v1), API Gateway HTTP API (v2) or Function URL event",
+  )
+}
+
+function requestHeaders(event: LambdaEvent, version: EventVersion): Headers {
+  const headers = new Headers()
+  const add = (name: string, value: string) => {
+    try {
+      headers.append(name, value)
+    } catch {
+      // a name or value the Fetch API refuses is dropped, as a gateway would
+    }
+  }
+  if (version === "1.0" && event.multiValueHeaders) {
+    for (const [name, values] of Object.entries(event.multiValueHeaders))
+      for (const value of values ?? []) add(name, value)
+  } else {
+    for (const [name, value] of Object.entries(event.headers ?? {})) if (typeof value === "string") add(name, value)
+  }
+  if (version === "2.0" && event.cookies?.length) headers.set("cookie", event.cookies.join("; "))
+  return headers
+}
+
+function searchOf(event: LambdaEvent, version: EventVersion): string {
+  if (version === "2.0") return (event.rawQueryString ?? "").replace(/^\?/, "")
+  const params = new URLSearchParams()
+  const multi = event.multiValueQueryStringParameters
+  if (multi)
+    for (const [name, values] of Object.entries(multi)) for (const value of values ?? []) params.append(name, value)
+  else
+    for (const [name, value] of Object.entries(event.queryStringParameters ?? {}))
+      if (typeof value === "string") params.append(name, value)
+  return params.toString()
+}
+
+/** The `Request` of an event, and the client address the event carries. */
+export function toRequest(event: LambdaEvent): { request: Request; version: EventVersion; address?: string } {
+  const version = eventVersion(event)
+  const headers = requestHeaders(event, version)
+  const method = ((version === "2.0" ? event.requestContext?.http?.method : event.httpMethod) ?? "GET").toUpperCase()
+  const path = (version === "2.0" ? event.rawPath : event.path) || "/"
+  const host = headers.get("host") ?? event.requestContext?.domainName ?? "localhost"
+  const protocol = headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https"
+  const search = searchOf(event, version)
+  const url = `${protocol}://${host}${path.startsWith("/") ? path : `/${path}`}${search ? `?${search}` : ""}`
+  const init: RequestInit = { method, headers }
+  if (!NO_BODY.has(method) && event.body)
+    init.body = event.isBase64Encoded ? Buffer.from(event.body, "base64") : event.body
+  const address = version === "2.0" ? event.requestContext?.http?.sourceIp : event.requestContext?.identity?.sourceIp
+  return { request: new Request(url, init), version, address: address ?? undefined }
+}
+
+function plainHeaders(headers: Headers): Record<string, string> {
+  const plain: Record<string, string> = {}
+  for (const [name, value] of headers) if (name !== "set-cookie") plain[name] = value
+  return plain
+}
+
+/** The answer in the event's own shape: v2 and Function URLs get `cookies`, v1 gets `multiValueHeaders["set-cookie"]`; a body that is not text goes out base64. */
+export async function fromResponse(response: Response, version: EventVersion): Promise<LambdaResult> {
+  const cookies = response.headers.getSetCookie()
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  const text = isText(response.headers)
+  const result: LambdaResult = {
+    statusCode: response.status,
+    headers: plainHeaders(response.headers),
+    body: !bytes.length ? "" : text ? new TextDecoder().decode(bytes) : Buffer.from(bytes).toString("base64"),
+    isBase64Encoded: bytes.length > 0 && !text,
+  }
+  if (cookies.length) {
+    if (version === "2.0") result.cookies = cookies
+    else result.multiValueHeaders = { "set-cookie": cookies }
+  }
+  return result
+}
+
+function streamed(handler: AppHandler) {
+  const lambda = (globalThis as { awslambda?: AwsLambdaGlobal }).awslambda
+  if (!lambda)
+    throw new Error("awsLambda.streaming needs the awslambda global of Lambda's Node.js runtime, which is not present")
+  return lambda.streamifyResponse(async (event: LambdaEvent, responseStream: NodeJS.WritableStream) => {
+    const { request, address } = toRequest(event)
+    const call = platformCalls(handler, request, address)
+    const response = await call.response
+    const cookies = response.headers.getSetCookie()
+    const metadata: LambdaMetadata = {
+      statusCode: response.status,
+      headers: plainHeaders(response.headers),
+      ...(cookies.length ? { cookies } : {}),
+    }
+    const out = lambda.HttpResponseStream.from(responseStream, metadata)
+    if (response.body) await pipeline(Readable.fromWeb(response.body as never), out as never)
+    else out.end()
+    await call.settle()
+  })
+}
+
+function buffered(handler: AppHandler) {
+  return async (event: LambdaEvent, _context?: LambdaContext): Promise<LambdaResult> => {
+    const { request, version, address } = toRequest(event)
+    const call = platformCalls(handler, request, address)
+    const result = await fromResponse(await call.response, version)
+    await call.settle()
+    return result
+  }
+}
+
+/** The aws-lambda preset entry: `{ handler }`; it serves no public file and opens no listener. */
+export default function serve(handler: AppHandler, options: { awsLambda?: { streaming?: boolean } } = {}) {
+  return { handler: options.awsLambda?.streaming ? streamed(handler) : buffered(handler) }
+}

@@ -1,0 +1,9 @@
+query Posts {
+  posts(first: 20) {
+    id
+    title
+    author {
+      name
+    }
+  }
+}

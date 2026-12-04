@@ -1,0 +1,160 @@
+import { afterAll, expect, test } from "bun:test"
+import { realpathSync } from "node:fs"
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join, resolve } from "node:path"
+import type { AdapterBuildContext, TransformContext } from "hamur/adapter"
+
+const { angularDevProgram, compileStep } = await import("./compile.ts")
+
+const FIXTURE = resolve(import.meta.dir, "../../../tests/fixtures/angular-compile")
+
+const dirs: string[] = []
+afterAll(async () => {
+  for (const dir of dirs) await rm(dir, { recursive: true, force: true })
+})
+
+const context = (rootDir: string, extra: Partial<AdapterBuildContext> = {}): AdapterBuildContext => ({
+  target: "client",
+  dev: true,
+  hmr: true,
+  rootDir,
+  buildDir: join(rootDir, ".hamur"),
+  ...extra,
+})
+
+const load = (id: string): TransformContext => ({ id, loader: "ts", target: "client", dev: true })
+
+async function app(files: Record<string, string>): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "hamur-angular-dev-"))
+  dirs.push(root)
+  await symlink(join(FIXTURE, "node_modules"), join(root, "node_modules"))
+  for (const [file, text] of Object.entries(files)) await put(join(root, file), text)
+  return root
+}
+
+async function put(file: string, text: string): Promise<void> {
+  await mkdir(dirname(file), { recursive: true })
+  await writeFile(file, text)
+}
+
+const page = (name: string, template: string, extra = "") => `import { Component } from "@angular/core"
+
+@Component({ template: \`${template}\`${extra} })
+export default class ${name} {}
+`
+
+async function emitted(step: ReturnType<typeof compileStep>, file: string): Promise<string> {
+  const result = await step.transform(await Bun.file(file).text(), load(file))
+  if (!result || typeof result !== "object") throw new Error(`no emit for ${file}`)
+  return result.code
+}
+
+test("the dev program is built once, and an edit of one of 50 pages builds it again with oldProgram and re-emits that page alone", async () => {
+  const files: Record<string, string> = {}
+  for (let n = 1; n <= 50; n++) files[`app/pages/p${n}.ts`] = page(`P${n}`, `<h1>Page ${n}</h1>`)
+  const root = await app(files)
+  const ctx = context(root)
+  const step = compileStep(ctx)
+  const program = angularDevProgram(ctx)
+  const p1 = join(root, "app/pages/p1.ts")
+  const p7 = join(root, "app/pages/p7.ts")
+
+  await emitted(step, p1)
+  const first = program.emitted
+  for (let n = 1; n <= 50; n++) expect(first).toContain(realpathSync(join(root, `app/pages/p${n}.ts`)))
+  await emitted(step, join(root, "app/pages/p2.ts"))
+  expect(program.emitted).toBe(first)
+
+  await put(p7, page("P7", "<h1>Page seven, edited</h1>"))
+  expect(await emitted(step, p7)).toContain("Page seven, edited")
+  expect(program.emitted).toEqual([realpathSync(p7)])
+  expect(await emitted(step, p1)).toContain("Page 1")
+  expect(program.emitted).toEqual([realpathSync(p7)])
+}, 120_000)
+
+test("a templateUrl or styleUrl edit re-emits the component that uses it with the new text", async () => {
+  const root = await app({
+    "app/pages/index.ts": page("Index", "<p>inline</p>"),
+    "app/components/counter.ts": `import { Component } from "@angular/core"
+
+@Component({ selector: "app-counter", templateUrl: "./counter.html", styleUrl: "./counter.css" })
+export class Counter {}
+`,
+    "app/components/counter.html": `<p class="count">template v1</p>`,
+    "app/components/counter.css": `.count { color: rgb(10, 20, 30); }`,
+  })
+  const ctx = context(root)
+  const step = compileStep(ctx)
+  const program = angularDevProgram(ctx)
+  const counter = join(root, "app/components/counter.ts")
+
+  const before = await emitted(step, counter)
+  expect(before).toContain("template v1")
+  expect(before).toContain("rgb(10, 20, 30)")
+
+  await put(join(root, "app/components/counter.html"), `<p class="count">template v2, edited</p>`)
+  expect(await emitted(step, counter)).toContain("template v2, edited")
+  expect(program.emitted).toEqual([realpathSync(counter)])
+
+  await put(join(root, "app/components/counter.css"), `.count { color: rgb(200, 100, 50); }`)
+  const after = await emitted(step, counter)
+  expect(after).toContain("rgb(200, 100, 50)")
+  expect(after).not.toContain("rgb(10, 20, 30)")
+  expect(program.emitted).toEqual([realpathSync(counter)])
+}, 120_000)
+
+const scssPage = page("X", "<p class='x'>x</p>", `, styleUrl: "./x.scss"`)
+
+test("styleUrl in a style language without @hamur/css fails with the CSS pipeline message", async () => {
+  const root = await app({ "app/pages/x.ts": scssPage, "app/pages/x.scss": "$c: red;\n.x { color: $c; }\n" })
+  await expect(
+    Promise.resolve(compileStep(context(root)).transform(scssPage, load(join(root, "app/pages/x.ts")))),
+  ).rejects.toThrow(
+    `app/pages/x.ts: styleUrl "./x.scss" needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`,
+  )
+}, 60_000)
+
+test("with @hamur/css a styleUrl in a style language goes through preprocessStyle, in dev and in a build", async () => {
+  for (const dev of [true, false]) {
+    const root = await app({ "app/pages/x.ts": scssPage, "app/pages/x.scss": "$c: red;\n.x { color: $c; }\n" })
+    const calls: Array<{ lang: string; code: string; file: string }> = []
+    const ctx = context(root, {
+      dev,
+      hmr: dev,
+      target: "server",
+      preprocessStyle: async (input) => {
+        calls.push(input)
+        return { code: ".x { color: rgb(1, 2, 3); }", dependencies: [] }
+      },
+    })
+    const file = join(root, "app/pages/x.ts")
+    const result = await compileStep(ctx).transform(scssPage, { id: file, loader: "ts", target: "server", dev })
+    if (!result || typeof result !== "object") throw new Error(`no emit for ${file}`)
+    expect(result.code).toContain("rgb(1, 2, 3)")
+    expect(calls).toEqual([
+      { lang: "scss", code: "$c: red;\n.x { color: $c; }\n", file: join(root, "app/pages/x.scss") },
+    ])
+  }
+}, 120_000)
+
+test("a template error throws for its page with file, line, column and NG8002; other pages load; the fix loads again", async () => {
+  const root = await app({
+    "app/pages/index.ts": page("Index", "<h1>Home</h1>"),
+    "app/pages/bad.ts": page("Bad", `<div [foo]="1"></div>`),
+  })
+  const step = compileStep(context(root))
+  const bad = join(root, "app/pages/bad.ts")
+
+  const error = await Promise.resolve(step.transform(await Bun.file(bad).text(), load(bad))).then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  )
+  expect(error).toBeInstanceOf(Error)
+  expect((error as Error).message).toContain("app/pages/bad.ts(3,")
+  expect((error as Error).message).toContain("error NG8002")
+  expect(await emitted(step, join(root, "app/pages/index.ts"))).toContain("Home")
+
+  await put(bad, page("Bad", `<div title="fixed">fixed</div>`))
+  expect(await emitted(step, bad)).toContain("fixed")
+}, 120_000)

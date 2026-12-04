@@ -1,0 +1,14 @@
+<script setup lang="ts">
+import { Link, useFetch, useHead } from "@hamur/adapter-vue"
+
+useHead({ meta: [{ name: "k32" }] })
+const { data } = useFetch<{ hello: string }>("/api/hello")
+</script>
+
+<template>
+  <main>
+    <h1>Head leak</h1>
+    <p>Hello: {{ data?.hello ?? "loading" }}</p>
+    <Link to="/about">About</Link>
+  </main>
+</template>

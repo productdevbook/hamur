@@ -1,0 +1,58 @@
+{
+  "name": "@hamur/og-image",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./template": "./src/template.ts",
+    "./server": "./src/server/door.ts",
+    "./react": "./src/adapters/react.ts",
+    "./vue": "./src/adapters/vue.ts",
+    "./preact": "./src/adapters/preact.ts",
+    "./svelte": "./src/adapters/svelte.ts",
+    "./solid": "./src/adapters/solid.ts",
+    "./html": "./src/adapters/html.ts"
+  },
+  "peerDependencies": {
+    "hamur": "workspace:*",
+    "@hamur/fonts": "workspace:*",
+    "@hamur/adapter-react": "workspace:*",
+    "@hamur/adapter-vue": "workspace:*",
+    "@hamur/adapter-preact": "workspace:*",
+    "@hamur/adapter-svelte": "workspace:*",
+    "@hamur/adapter-solid": "workspace:*",
+    "@hamur/adapter-html": "workspace:*",
+    "vue": "^3.5.44",
+    "solid-js": "^2.0.4"
+  },
+  "peerDependenciesMeta": {
+    "@hamur/fonts": {
+      "optional": true
+    },
+    "@hamur/adapter-react": {
+      "optional": true
+    },
+    "@hamur/adapter-vue": {
+      "optional": true
+    },
+    "@hamur/adapter-preact": {
+      "optional": true
+    },
+    "@hamur/adapter-svelte": {
+      "optional": true
+    },
+    "@hamur/adapter-solid": {
+      "optional": true
+    },
+    "@hamur/adapter-html": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    }
+  }
+}

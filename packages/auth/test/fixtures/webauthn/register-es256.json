@@ -1,0 +1,41 @@
+{
+  "rpID": "app.test",
+  "origin": "https://app.test",
+  "challenge": "HeGXiLFaxVJ_o86JIiKmyFjtGpEVFXfvwGRTsv61s2I",
+  "user": {
+    "userName": "ada",
+    "userHandle": "IKlvYbqMKrAzocmHqQrEFwEU7T143yIMrujeIfaAFx8"
+  },
+  "response": {
+    "id": "3ZA8SRXw7LA_mIxvH4EocQ",
+    "rawId": "3ZA8SRXw7LA_mIxvH4EocQ",
+    "type": "public-key",
+    "response": {
+      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiSGVHWGlMRmF4Vkpfbzg2SklpS215Rmp0R3BFVkZYZnZ3R1JUc3Y2MXMySSIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+      "attestationObject": "o2NmbXRmcGFja2VkZ2F0dFN0bXSiY2FsZyZjc2lnWEcwRQIhAIx45rG4XfoyOCbsE08QO3Khik21H2yAM4pzbS11h93sAiAe1zGMB_JgvUatEyhJx4vCajm6h0lwpvnMvcwFrXmYemhhdXRoRGF0YViU2IMchpgwz4TswgknNmIcQfDm7v18TRN_JoqJP6ddaK1FAAAABQAAAAAAAAAAAAAAAAAAAAAAEN2QPEkV8OywP5iMbx-BKHGlAQIDJiABIVggqSIj056zSzUejgmzM-2NQjwipwKgy_x9nraBxqrbWBAiWCAqPVwpGlghFbWpg7ZZa_0tPviiQzeq1syjFohH8xtbcw",
+      "transports": [
+        "internal"
+      ]
+    },
+    "authenticatorAttachment": "platform",
+    "clientExtensionResults": {}
+  },
+  "credential": {
+    "id": "3ZA8SRXw7LA_mIxvH4EocQ",
+    "userHandle": "IKlvYbqMKrAzocmHqQrEFwEU7T143yIMrujeIfaAFx8",
+    "publicKey": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "qSIj056zSzUejgmzM-2NQjwipwKgy_x9nraBxqrbWBA",
+      "y": "Kj1cKRpYIRW1qYO2WWv9LT74okM3qtbMoxaIR_MbW3M"
+    },
+    "algorithm": -7,
+    "counter": 5,
+    "transports": [
+      "internal"
+    ],
+    "backupEligible": false,
+    "backedUp": false,
+    "userVerified": true
+  }
+}

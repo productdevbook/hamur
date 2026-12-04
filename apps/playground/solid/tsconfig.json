@@ -1,0 +1,7 @@
+{
+  "extends": "./.hamur/tsconfig.json",
+  "compilerOptions": {
+    "jsxImportSource": "@solidjs/web"
+  },
+  "include": ["*.ts", "app", "server", "shared", ".hamur/types"]
+}

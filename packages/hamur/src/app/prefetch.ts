@@ -1,0 +1,174 @@
+import type { DataResult } from "./data.ts"
+import type { HamurError } from "./error.ts"
+
+export interface PrefetchMode {
+  hover: boolean
+  visible: boolean
+  tap: boolean
+  render: boolean
+}
+
+/** `data-hamur-prefetch` value, a space-separated list of `hover`, `visible`, `tap` and `render`, or `none` (or `false`); an empty or unknown value means the default, `hover`. */
+export function prefetchMode(value: string | null): PrefetchMode {
+  const words = (value ?? "").split(/\s+/)
+  const mode = {
+    hover: words.includes("hover"),
+    visible: words.includes("visible"),
+    tap: words.includes("tap"),
+    render: words.includes("render"),
+  }
+  if (mode.hover || mode.visible || mode.tap || mode.render) return mode
+  return { ...mode, hover: !(words.includes("none") || words.includes("false")) }
+}
+
+export type PrefetchOn =
+  | "visibility"
+  | "interaction"
+  | "tap"
+  | "render"
+  | { visibility?: boolean; interaction?: boolean; tap?: boolean; render?: boolean }
+
+export interface PrefetchProps {
+  prefetch?: boolean
+  prefetchOn?: PrefetchOn
+}
+
+/** The `data-hamur-prefetch` value of a `Link`. */
+export function prefetchAttribute({ prefetch, prefetchOn }: PrefetchProps): string {
+  if (prefetch === false) return "none"
+  const on = prefetchOn ?? "interaction"
+  const has = (name: "interaction" | "visibility" | "tap" | "render") =>
+    on === name || (typeof on === "object" && on[name] === true)
+  const words = [
+    has("interaction") && "hover",
+    has("visibility") && "visible",
+    has("tap") && "tap",
+    has("render") && "render",
+  ].filter(Boolean)
+  return words.length ? words.join(" ") : "none"
+}
+
+/** What `prefetch(to, options)` did. */
+export type PrefetchResult =
+  /** The data of the `load` files that ran for this prefetch; a layout or parent route the screen keeps is not run again and is not in it. */
+  | { type: "loaded"; data: Record<string, unknown> }
+  | { type: "redirect"; location: string }
+  | { type: "error"; error: HamurError }
+  | { type: "chunks" }
+  | { type: "skipped" }
+
+export interface PrefetchOptions {
+  /** `false` loads the chunks only and runs no `load`. Default `true`. */
+  data?: boolean
+}
+
+export const DATA_PREFETCH_TTL = 30_000
+
+export interface DataCache {
+  /** Starts `load` for `url` unless a fresh entry exists; resolves to that entry's result. */
+  prefetch(url: string, load: () => Promise<DataResult>): Promise<DataResult>
+  /** Hands out and removes a fresh entry; a navigation uses prefetched data once. */
+  take(url: string): Promise<DataResult> | undefined
+  /** When the fresh entry of `url` was sent, by `now`. */
+  sentAt(url: string): number | undefined
+  clear(): void
+}
+
+export function createDataCache({
+  ttl = DATA_PREFETCH_TTL,
+  now = Date.now,
+}: { ttl?: number; now?: () => number } = {}): DataCache {
+  const entries = new Map<string, { at: number; result: Promise<DataResult> }>()
+
+  function fresh(url: string) {
+    const entry = entries.get(url)
+    if (entry && now() - entry.at < ttl) return entry
+    entries.delete(url)
+    return undefined
+  }
+
+  return {
+    prefetch(url, load) {
+      const held = fresh(url)
+      if (held) return held.result
+      const entry = { at: now(), result: load() }
+      entries.set(url, entry)
+      const drop = () => {
+        if (entries.get(url) === entry) entries.delete(url)
+      }
+      entry.result.then((result) => result.type === "data" || drop(), drop)
+      return entry.result
+    },
+    take(url) {
+      const entry = fresh(url)
+      entries.delete(url)
+      return entry?.result
+    },
+    sentAt: (url) => fresh(url)?.at,
+    clear() {
+      entries.clear()
+    },
+  }
+}
+
+export const VISIBLE_PREFETCH_LIMIT = 4
+
+/** Hover, focus, visible and render prefetches stay off under data-saver, a 2g connection or `prefers-reduced-data: reduce`; `tap` and `prefetch()` itself always run. */
+export function canAutoPrefetch(connection: { saveData?: boolean; effectiveType?: string } | undefined): boolean {
+  if (connection?.saveData === true || connection?.effectiveType?.includes("2g")) return false
+  return typeof matchMedia !== "function" || !matchMedia("(prefers-reduced-data: reduce)").matches
+}
+
+/** `data-hamur-prefetch-delay`, in ms; a missing, negative or unreadable value is 0. */
+export function prefetchDelayOf(value: string | null): number {
+  const delay = Number(value ?? 0)
+  return Number.isFinite(delay) && delay > 0 ? delay : 0
+}
+
+export interface PrefetchQueue<T> {
+  add(item: T): void
+  /** Drops the entries not yet started and returns them. */
+  clear(): T[]
+}
+
+/** Runs at most `limit` at once, the last added first, each batch started when the browser is idle. */
+export function createPrefetchQueue<T>(
+  run: (item: T) => Promise<void>,
+  { limit = VISIBLE_PREFETCH_LIMIT, idle = whenIdle }: { limit?: number; idle?: (fn: () => void) => void } = {},
+): PrefetchQueue<T> {
+  const queue: T[] = []
+  let running = 0
+  let scheduled = false
+
+  function drain(): void {
+    scheduled = false
+    while (running < limit && queue.length) {
+      running++
+      void run(queue.pop()!)
+        .catch(() => {})
+        .finally(() => {
+          running--
+          schedule()
+        })
+    }
+  }
+
+  function schedule(): void {
+    if (scheduled || !queue.length || running >= limit) return
+    scheduled = true
+    idle(drain)
+  }
+
+  return {
+    add(item) {
+      queue.push(item)
+      schedule()
+    },
+    clear: () => queue.splice(0),
+  }
+}
+
+function whenIdle(fn: () => void): void {
+  if (typeof requestIdleCallback === "function") requestIdleCallback(() => fn())
+  else setTimeout(fn, 1)
+}

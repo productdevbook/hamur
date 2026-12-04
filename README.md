@@ -46,6 +46,16 @@ Hamur is full-time work, built in the open. If your team uses it or plans to, **
 
 <a href="https://namespace.so/github-actions/?utm_source=oss&utm_campaign=hamur"><img alt="CI powered by Namespace" src="https://namespace.so/oss/badge.svg" height="28" /></a>
 
+&nbsp;
+
+### Inspired by
+
+- [Nuxt](https://nuxt.com), for how a full-stack framework should feel: file routing, data loading, modules.
+- [Nitro](https://github.com/nitrojs/nitro), for one server that deploys anywhere.
+- [Base UI](https://base-ui.com), for headless components done right.
+
+Thank you to everyone who builds them.
+
 ---
 
 <sub>The UI behavior is ported from <a href="https://github.com/mui/base-ui">Base UI</a> by the MUI team, and its test suite is what every adapter is checked against. Not affiliated with MUI. &nbsp;·&nbsp; MIT</sub>

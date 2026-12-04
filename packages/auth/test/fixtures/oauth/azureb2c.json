@@ -1,0 +1,12 @@
+{
+  "iss": "https://contoso.b2clogin.com/775527ff-9a37-4307-8b3d-cc311f58d925/v2.0/",
+  "sub": "aa1f7d22-5d1e-4b3c-9a1b-2c3d4e5f6a7b",
+  "aud": "b2c-client-id",
+  "name": "Jane Doe",
+  "emails": [
+    "jane@example.com"
+  ],
+  "tfp": "B2C_1_signupsignin",
+  "ver": "1.0",
+  "auth_time": 1762992000
+}

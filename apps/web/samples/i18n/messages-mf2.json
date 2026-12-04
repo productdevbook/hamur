@@ -1,0 +1,7 @@
+{
+  "home.hello": "Hello, {$name}!",
+  "cart.items": ".input {$count :number}\n.match $count\n0   {{Your cart is empty}}\none {{{$count} item in your cart}}\n*   {{{$count} items in your cart}}",
+  "cart.total": ".local $sum = {$total :number minimumFractionDigits=2}\n{{Total: {$sum}}}",
+  "post.at": "Posted on {$at :date length=long} at {$at :time}",
+  "rank": ".input {$n :number select=ordinal}\n.match $n\none {{{$n}st}} two {{{$n}nd}} few {{{$n}rd}} * {{{$n}th}}"
+}

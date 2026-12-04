@@ -1,0 +1,140 @@
+{
+  "name": "hamur",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "hamur": "./bin/hamur.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./app": "./src/app/index.ts",
+    "./server-only": "./src/shared/server-only.ts",
+    "./client-only": "./src/shared/client-only.ts",
+    "./server": "./src/server/index.ts",
+    "./server/http": "./src/server/http/index.ts",
+    "./server/internal": "./src/server/internal.ts",
+    "./pipeline": "./src/pipeline/index.ts",
+    "./kit": "./src/kit/index.ts",
+    "./storage": "./src/storage/index.ts",
+    "./markdown": "./src/markdown/index.ts",
+    "./markdown/highlight": "./src/markdown/highlight/index.ts",
+    "./adapter": "./src/adapter/index.ts",
+    "./adapter/dev": "./src/adapter/dev.ts",
+    "./adapter/build": "./src/adapter/build.ts",
+    "./test": "./src/test/index.ts",
+    "./test/preload": "./src/test/preload.ts",
+    "./test/internal": "./src/test/internal.ts",
+    "./transitions.css": "./src/app/transitions.css"
+  },
+  "hamur": {
+    "docsURL": "https://server.hamur.dev",
+    "starters": [
+      {
+        "name": "basic",
+        "description": "Pages, a layout, a loader and an API route",
+        "libraries": [
+          "react",
+          "vue",
+          "preact",
+          "svelte",
+          "solid",
+          "html",
+          "angular"
+        ]
+      },
+      {
+        "name": "blog",
+        "description": "A blog with Markdown posts and an RSS feed",
+        "libraries": [
+          "react",
+          "html"
+        ]
+      },
+      {
+        "name": "docs",
+        "description": "Documentation pages from Markdown with a sidebar",
+        "libraries": [
+          "react",
+          "html"
+        ]
+      },
+      {
+        "name": "api",
+        "description": "JSON API handlers with input validation, called from a page",
+        "libraries": [
+          "react",
+          "html"
+        ]
+      },
+      {
+        "name": "graphql",
+        "description": "A GraphQL schema, resolvers and a query in a page loader",
+        "libraries": [
+          "react",
+          "html"
+        ]
+      },
+      {
+        "name": "i18n",
+        "description": "Two locales with translated messages and a localized route",
+        "libraries": [
+          "react",
+          "html"
+        ]
+      },
+      {
+        "name": "realtime",
+        "description": "A chat room over a WebSocket",
+        "libraries": [
+          "react",
+          "html"
+        ]
+      },
+      {
+        "name": "saas",
+        "description": "Password sign-in with a session and a protected dashboard",
+        "libraries": [
+          "react",
+          "html"
+        ]
+      }
+    ],
+    "templateVersions": {
+      "hamur": "^0.0.1",
+      "@hamur/adapter-angular": "^0.0.1",
+      "@hamur/adapter-html": "^0.0.1",
+      "@hamur/adapter-preact": "^0.0.1",
+      "@hamur/adapter-react": "^0.0.1",
+      "@hamur/adapter-solid": "^0.0.1",
+      "@hamur/adapter-svelte": "^0.0.1",
+      "@hamur/adapter-vue": "^0.0.1",
+      "@hamur/devtools": "^0.0.1",
+      "@angular/common": "^22.3.0",
+      "@angular/compiler": "^22.3.0",
+      "@angular/compiler-cli": "^22.3.0",
+      "@angular/core": "^22.3.0",
+      "@angular/platform-browser": "^22.3.0",
+      "@angular/platform-server": "^22.3.0",
+      "@babel/core": "^8.1.4",
+      "@babel/preset-typescript": "^8.0.7",
+      "@solidjs/babel-plugin": "^2.0.3",
+      "@solidjs/web": "^2.0.4",
+      "@types/bun": "^1.4.4",
+      "@types/react": "^19.3.0",
+      "@types/react-dom": "^19.3.0",
+      "preact": "^11.0.2",
+      "preact-render-to-string": "^6.8.1",
+      "react": "^19.3.1",
+      "react-dom": "^19.3.1",
+      "rxjs": "^7.8.2",
+      "solid-js": "^2.0.4",
+      "svelte": "^5.57.2",
+      "svelte-check": "^4.7.7",
+      "typescript": "^7.0.2",
+      "typescript6": "~6.0.3",
+      "vue": "^3.5.44",
+      "vue-tsc": "^3.3.13"
+    }
+  }
+}

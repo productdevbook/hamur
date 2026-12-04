@@ -1,0 +1,8 @@
+import { Link } from "@hamur/adapter-html"
+import k78auth401 from "../middleware/k78auth401.ts"
+
+export const meta = { middleware: [k78auth401] }
+
+export default function K78Route401(): string {
+  return `<main><h1>K78 route 401 page</h1><p>${Link({ to: "/k78", children: "K78 hub" })}</p></main>`
+}

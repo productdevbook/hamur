@@ -1,0 +1,22 @@
+{
+  "name": "docs-site",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "scripts": {
+    "dev": "bun ../../packages/hamur/bin/hamur.ts dev .",
+    "build": "bun ../../packages/hamur/bin/hamur.ts generate .",
+    "build:major": "bun scripts/build.ts",
+    "preview": "bun ../../packages/hamur/bin/hamur.ts preview .",
+    "error-codes": "bun scripts/error-codes.ts",
+    "sponsors": "bun scripts/sponsors.ts"
+  },
+  "dependencies": {
+    "@hamur/adapter-html": "workspace:*",
+    "@hamur/content": "workspace:*",
+    "@hamur/seo": "workspace:*",
+    "hamur": "workspace:*"
+  }
+}

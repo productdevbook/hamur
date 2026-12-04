@@ -1,0 +1,15 @@
+{
+  "user": {
+    "id": 35436,
+    "url": "https://example.zendesk.com/api/v2/users/35436.json",
+    "name": "Johnny Agent",
+    "email": "johnny@example.com",
+    "created_at": "2009-07-20T22:55:29Z",
+    "time_zone": "Copenhagen",
+    "locale": "en-US",
+    "role": "agent",
+    "verified": true,
+    "active": true,
+    "photo": null
+  }
+}

@@ -1,0 +1,70 @@
+import { DiagnosticError, addAppPlugin, addServer, addTemplate, createResolver, type HamurContext } from "hamur/kit"
+import type { ContentConfig, ContentOptions } from "../types.ts"
+import { resolveApi, setupRest } from "./api.ts"
+import { DEV_ROUTE } from "./dev-route.ts"
+import { setupGraphQL } from "./graphql.ts"
+import { resolveRaw } from "./raw.ts"
+
+const SERVER = "@hamur/content/server"
+
+/** `content.clientQuery`, `"local"` by default on the `static` preset, which serves no endpoint. */
+export function resolveClientQuery(value: unknown, preset: string): "api" | "local" {
+  if (value === undefined) return preset === "static" ? "local" : "api"
+  if (value !== "api" && value !== "local")
+    throw new DiagnosticError(
+      "HAMUR_E5332",
+      `content.clientQuery must be "api" or "local" (got ${JSON.stringify(value)})`,
+    )
+  if (value === "api" && preset === "static")
+    throw new DiagnosticError("HAMUR_E5333", 'content.clientQuery "api" needs a server; the static preset uses "local"')
+  return value
+}
+
+/** `#hamur/content/client`: every collection's name, type, exposure and order; under `"local"` an exposed one imports its chunk, or in `hamur dev` fetches it from `devLoad`'s module. */
+export function clientModule(config: ContentConfig, mode: "api" | "local", devLoad?: string, raw?: string): string {
+  const collections = Object.entries(config.collections).map(([name, { type, expose = true, order }]) => {
+    const meta = JSON.stringify({ type, expose, ...(order ? { order } : {}) })
+    const loader = devLoad
+      ? `devLoad(${JSON.stringify(`${DEV_ROUTE}/chunks/${name}.json`)})`
+      : `() => import(${JSON.stringify(`#hamur/content/chunks/${name}.json`)})`
+    const load = mode === "local" && expose ? `, load: ${loader} }` : ""
+    return `    ${JSON.stringify(name)}: ${load ? `${meta.slice(0, -1)}${load}` : meta},`
+  })
+  const imports = devLoad && mode === "local" ? [`import { devLoad } from ${JSON.stringify(devLoad)};`, ""] : []
+  return [
+    ...imports,
+    `export default {`,
+    `  mode: ${JSON.stringify(mode)},`,
+    ...(raw === undefined ? [] : [`  raw: ${JSON.stringify(raw)},`]),
+    "  collections: {",
+    ...collections,
+    "  },",
+    "};",
+    "",
+  ].join("\n")
+}
+
+/** The module's one door: `POST /_hamur/content/query` except on `static`, and in `hamur dev` the refresh route. */
+export function doorOf(preset: string, dev: boolean): string {
+  if (dev) return preset === "static" ? "../server/door-dev-static.ts" : "../server/door-dev.ts"
+  return preset === "static" ? "../server/door-static.ts" : "../server/door.ts"
+}
+
+/** The door with `POST /_hamur/content/query` (none on `static`), the store handed to `queryCollection`, and `#hamur/content/client`; with `content.api.rest` the door is generated, and `content.api.graphql` adds the collections' schema. */
+export function setupQuery(options: ContentOptions, config: ContentConfig, hamur: HamurContext): void {
+  const { preset } = hamur.options
+  const mode = resolveClientQuery(options.clientQuery, preset)
+  const client = (hamur.options.build.importProtection.client ??= {})
+  ;(client.deny ??= []).push(SERVER)
+  const api = resolveApi(options.api, preset, hamur.options.server.graphql !== false)
+  if (api.graphql) setupGraphQL(config, hamur)
+  if (api.rest) setupRest(config, hamur)
+  else addServer(createResolver(import.meta.url).resolve(doorOf(preset, hamur.options.dev)))
+  const devLoad = hamur.options.dev ? createResolver(import.meta.url).resolve("../runtime/dev-client.ts") : undefined
+  addAppPlugin({ src: createResolver(import.meta.url).resolve("../runtime/page-plugin.ts"), mode: "all" })
+  addTemplate({
+    filename: "content/client",
+    getContents: () =>
+      clientModule(config, mode, devLoad, resolveRaw(options.raw) ? hamur.options.app.baseURL : undefined),
+  })
+}

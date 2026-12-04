@@ -1,0 +1,8 @@
+{
+  "home": {
+    "title": "Accueil"
+  },
+  "api": {
+    "hello": "Bonjour"
+  }
+}

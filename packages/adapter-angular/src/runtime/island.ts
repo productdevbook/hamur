@@ -1,0 +1,109 @@
+import { APP_ID, CSP_NONCE, ErrorHandler, type ApplicationRef, type Provider } from "@angular/core"
+import {
+  createApplication,
+  provideClientHydration,
+  withEventReplay,
+  withNoHttpTransferCache,
+} from "@angular/platform-browser"
+import { reportClientError, setAdapterInstance } from "hamur/adapter"
+import type { IslandContext } from "hamur/adapter"
+import { HamurApp } from "../app.ts"
+import { createState, hamurProviders, islandHref, setupOf, type HamurState } from "../context.ts"
+import { ClientErrors, documentNonce } from "./client.ts"
+
+const HOST = "hamur-app"
+const ISLAND_ENTRY = "island"
+
+interface Running {
+  appRef?: ApplicationRef
+  state: HamurState
+  component: unknown
+  ctx: IslandContext
+}
+
+const islands = new WeakMap<Element, Running>()
+
+const sourceOf = (component: unknown, props: Record<string, unknown>, ctx: IslandContext) => ({
+  app: ctx.app,
+  route: ctx.route,
+  payload: {},
+  tree: { components: [{ id: ISLAND_ENTRY, component, props }] },
+  baseURL: ctx.baseURL,
+  href: islandHref(ctx.baseURL),
+})
+
+/** `Island`: the island as an application of its own, its `APP_ID` the island's `idPrefix`, as `renderComponent` rendered it. */
+async function start(
+  el: Element,
+  component: unknown,
+  props: Record<string, unknown>,
+  ctx: IslandContext,
+  hydrating: boolean,
+): Promise<void> {
+  islands.get(el)?.appRef?.destroy()
+  const running: Running = { state: createState(sourceOf(component, props, ctx)), component, ctx }
+  islands.set(el, running)
+  const { setup, bootstrapped } = setupOf(ctx.app)
+  await setAdapterInstance(ctx.app, setup)
+  const providers: Provider[] = [
+    { provide: APP_ID, useValue: ctx.idPrefix },
+    { provide: CSP_NONCE, useValue: documentNonce() },
+    { provide: ErrorHandler, useValue: new ClientErrors(ctx.app) },
+    ...hamurProviders(ctx.app, running.state, (error) => reportClientError(ctx.app, error, { render: true })),
+  ]
+  const appRef = await createApplication({
+    providers: [
+      ...(hydrating ? [provideClientHydration(withEventReplay(), withNoHttpTransferCache())] : []),
+      ...providers,
+      ...setup.providers,
+    ],
+  })
+  // An unmountIsland during the awaits found no application yet; starting now would leave one live on a removed element.
+  if (islands.get(el) !== running) return void appRef.destroy()
+  running.appRef = appRef
+  bootstrapped(appRef.injector)
+  let host = el.querySelector(`:scope > ${HOST}`)
+  if (!hydrating || !host) {
+    host?.remove()
+    host = el.appendChild(document.createElement(HOST))
+  }
+  appRef.bootstrap(HamurApp, host)
+  await appRef.whenStable()
+}
+
+/** Hydrates the island's server HTML in `el`; event replay, scoped to `el`, replays the clicks made inside it before. */
+export function hydrateIsland(
+  el: Element,
+  component: unknown,
+  props: Record<string, unknown>,
+  ctx: IslandContext,
+): Promise<void> {
+  return start(el, component, props, ctx, true)
+}
+
+/** Mounts the island into `el` in place of the fallback it holds. */
+export function mountIsland(
+  el: Element,
+  component: unknown,
+  props: Record<string, unknown>,
+  ctx: IslandContext,
+): Promise<void> {
+  el.replaceChildren()
+  return start(el, component, props, ctx, false)
+}
+
+export function unmountIsland(el: Element): void {
+  islands.get(el)?.appRef?.destroy()
+  islands.delete(el)
+}
+
+/** Gives the island's application new props, which keeps its state. */
+export async function updateIsland(el: Element, props: Record<string, unknown>): Promise<void> {
+  const running = islands.get(el)
+  if (!running) return
+  running.state.write(sourceOf(running.component, props, running.ctx))
+  // Still being created: the application bootstraps over the state written here.
+  if (!running.appRef) return
+  running.appRef.tick()
+  await running.appRef.whenStable()
+}

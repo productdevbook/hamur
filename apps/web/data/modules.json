@@ -1,0 +1,182 @@
+[
+  {
+    "name": "alpine",
+    "npm": "@hamur/alpine",
+    "description": "Alpine.js for html apps",
+    "category": "UI",
+    "frameworks": ["html"],
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "auth",
+    "npm": "@hamur/auth",
+    "description": "Sessions, providers and guards",
+    "category": "Security",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "blob",
+    "npm": "@hamur/blob",
+    "description": "File storage with drivers",
+    "category": "Storage",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "content",
+    "npm": "@hamur/content",
+    "description": "Markdown and data collections",
+    "category": "Content",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "css",
+    "npm": "@hamur/css",
+    "description": "CSS compilers and preprocessors",
+    "category": "Styling",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "db",
+    "npm": "@hamur/db",
+    "description": "SQL database and migrations",
+    "category": "Data",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "devtools",
+    "npm": "@hamur/devtools",
+    "description": "Dev panel with tabs from modules",
+    "category": "Development",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "fonts",
+    "npm": "@hamur/fonts",
+    "description": "Font providers and preloading",
+    "category": "Styling",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "i18n",
+    "npm": "@hamur/i18n",
+    "description": "Routing and messages for every library",
+    "category": "Content",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "icon",
+    "npm": "@hamur/icon",
+    "description": "Icon collections as components",
+    "category": "Assets",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "image",
+    "npm": "@hamur/image",
+    "description": "Image optimisation and responsive images",
+    "category": "Assets",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "mail",
+    "npm": "@hamur/mail",
+    "description": "Mail with MIME, transports and an outbox",
+    "category": "Web platform",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "notifications",
+    "npm": "@hamur/notifications",
+    "description": "Notifications by mail and webhook",
+    "category": "Web platform",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "og-image",
+    "npm": "@hamur/og-image",
+    "description": "Open Graph images from a page",
+    "category": "SEO",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "pwa",
+    "npm": "@hamur/pwa",
+    "description": "Web app manifest and service worker",
+    "category": "Web platform",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "scripts",
+    "npm": "@hamur/scripts",
+    "description": "Third-party scripts with a loading policy",
+    "category": "Performance",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "seo",
+    "npm": "@hamur/seo",
+    "description": "Meta tags, sitemap and robots",
+    "category": "SEO",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "tailwind",
+    "npm": "@hamur/tailwind",
+    "description": "Tailwind CSS 4 through Oxide, without PostCSS",
+    "category": "Styling",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "test-utils",
+    "npm": "@hamur/test-utils",
+    "description": "Helpers to test a Hamur app",
+    "category": "Testing",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
+    "name": "vite-compat",
+    "npm": "@hamur/vite-compat",
+    "description": "Run Vite plugins in a Hamur build",
+    "category": "Build",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  }
+]

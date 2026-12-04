@@ -1,0 +1,318 @@
+import { expect, test } from "bun:test"
+import { EventEmitter } from "node:events"
+import { connect } from "node:net"
+import type { ServerResponse } from "node:http"
+import { freePort } from "../../../../tests/utils/app.ts"
+import { createAppHandler } from "../runtime/handler.ts"
+import { eventHandler } from "../server/handler.ts"
+import type { HamurServer } from "../server/plugin.ts"
+import type { ReadonlySpan } from "../server/telemetry/trace.ts"
+import { listenNode, nodeListener, sendResponse } from "./node.ts"
+import { rawRoutes, rootPlugins } from "../../../../tests/utils/route.ts"
+
+test("listenNode keeps connections alive past common load balancer idle timeouts", async () => {
+  const server = listenNode((_req, res) => res.end("ok"), { PORT: String(freePort()), HOST: "127.0.0.1" })
+  try {
+    expect([server.keepAliveTimeout, server.headersTimeout]).toEqual([65_000, 66_000])
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test("listenNode applies the node config limits and keeps Node's requestTimeout by default", async () => {
+  const env = { PORT: String(freePort()), HOST: "127.0.0.1" }
+  const plain = listenNode((_req, res) => res.end("ok"), env)
+  const tuned = listenNode(
+    (_req, res) => res.end("ok"),
+    { ...env, PORT: String(freePort()) },
+    { requestTimeout: 30_000, headersTimeout: 10_000, maxConnections: 100 },
+  )
+  const short = listenNode(
+    (_req, res) => res.end("ok"),
+    { ...env, PORT: String(freePort()) },
+    { requestTimeout: 20_000 },
+  )
+  const none = listenNode((_req, res) => res.end("ok"), { ...env, PORT: String(freePort()) }, { requestTimeout: 0 })
+  try {
+    expect([plain.requestTimeout, plain.headersTimeout, plain.keepAliveTimeout]).toEqual([300_000, 66_000, 65_000])
+    expect(plain.maxConnections).toBeUndefined()
+    expect([tuned.requestTimeout, tuned.headersTimeout, tuned.maxConnections, tuned.keepAliveTimeout]).toEqual([
+      30_000, 10_000, 100, 65_000,
+    ])
+    expect([short.requestTimeout, short.headersTimeout]).toEqual([20_000, 20_000])
+    expect([none.requestTimeout, none.headersTimeout]).toEqual([0, 66_000])
+  } finally {
+    await Promise.all([plain, tuned, short, none].map((server) => new Promise((resolve) => server.close(resolve))))
+  }
+})
+
+class FakeResponse extends EventEmitter {
+  req: { method: string } = { method: "GET" }
+  ended = 0
+  destroyed = false
+  writableFinished = false
+  statusCode = 200
+  statusMessage = ""
+  written: Uint8Array[] = []
+  setHeader() {}
+  write(chunk: Uint8Array) {
+    this.written.push(chunk)
+    return true
+  }
+  end() {
+    this.ended++
+  }
+  destroy() {
+    if (this.destroyed) return
+    this.destroyed = true
+    this.emit("close")
+  }
+}
+
+function countedBody(chunks: string[]) {
+  const counts = { pull: 0, cancel: 0 }
+  const encoder = new TextEncoder()
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        counts.pull++
+        const next = chunks.shift()
+        if (next === undefined) return new Promise<void>(() => {})
+        controller.enqueue(encoder.encode(next))
+      },
+      cancel() {
+        counts.cancel++
+      },
+    },
+    { highWaterMark: 0 },
+  )
+  return { body, counts }
+}
+
+test("sendResponse to a destroyed res cancels the body once without reading or writing it", async () => {
+  const res = new FakeResponse()
+  res.destroy()
+  const { body, counts } = countedBody(["a"])
+  await sendResponse(res as unknown as ServerResponse, new Response(body))
+  await Bun.sleep(0)
+  expect(counts).toEqual({ pull: 0, cancel: 1 })
+  expect(res.written).toEqual([])
+})
+
+test("a res destroyed after the first chunk cancels the reader once", async () => {
+  const res = new FakeResponse()
+  const { body, counts } = countedBody(["a"])
+  const sent = sendResponse(res as unknown as ServerResponse, new Response(body))
+  while (res.written.length === 0) await Bun.sleep(1)
+  res.destroy()
+  await sent
+  await Bun.sleep(0)
+  expect(counts.cancel).toBe(1)
+  expect(res.written.length).toBe(1)
+})
+
+test("a res destroyed while waiting for drain cancels the reader once", async () => {
+  const res = new FakeResponse()
+  res.write = (chunk: Uint8Array) => (res.written.push(chunk), false)
+  const { body, counts } = countedBody(["a", "b"])
+  const sent = sendResponse(res as unknown as ServerResponse, new Response(body))
+  while (res.written.length === 0) await Bun.sleep(1)
+  res.destroy()
+  await sent
+  await Bun.sleep(0)
+  expect(counts.cancel).toBe(1)
+  expect(res.written.length).toBe(1)
+})
+
+test("sendResponse for HEAD ends at once with the headers, cancels the body and never reads it", async () => {
+  const res = new FakeResponse()
+  res.req.method = "HEAD"
+  const headers: Record<string, string> = {}
+  res.setHeader = ((name: string, value: string) => void (headers[name] = value)) as typeof res.setHeader
+  const { body, counts } = countedBody(["a"])
+  await sendResponse(
+    res as unknown as ServerResponse,
+    new Response(body, { status: 200, headers: { "content-length": "42", "content-type": "text/event-stream" } }),
+  )
+  await Bun.sleep(0)
+  expect(counts).toEqual({ pull: 0, cancel: 1 })
+  expect(res.written).toEqual([])
+  expect(res.ended).toBe(1)
+  expect(headers["content-length"]).toBe("42")
+  expect(headers["content-type"]).toBe("text/event-stream")
+})
+
+test("a client that aborts during a slow handler still gets its request span ended and exported, and the waitUntil flush settles", async () => {
+  const spans: ReadonlySpan[] = []
+  const background: Promise<unknown>[] = []
+  let answered!: () => void
+  const handled = new Promise<void>((resolve) => (answered = resolve))
+  const handler = createAppHandler({
+    routes: [],
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    runtime: { name: "vercel" },
+    lifetime: "request",
+    startup: "request",
+    server: { tracing: { sample: 1 } },
+    serverRoot: rootPlugins([
+      {
+        name: "spans",
+        load: async () => ({
+          default: (server: HamurServer) =>
+            void server.addSpanExporter({ export: async (batch) => void spans.push(...batch) }),
+        }),
+      } as never,
+    ]),
+    serverRoutes: rawRoutes([
+      {
+        name: "slow",
+        path: "/api/slow",
+        handler: async () => ({
+          default: eventHandler(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 80))
+            setTimeout(answered, 0)
+            return "late"
+          }),
+        }),
+      },
+    ]),
+  })
+  const withContext = {
+    ...handler,
+    fetch: (request: Request, platform?: Parameters<typeof handler.fetch>[1]) =>
+      handler.fetch(request, { waitUntil: (promise) => void background.push(promise), ...platform }),
+  }
+  const port = freePort()
+  const server = listenNode(nodeListener(withContext), { PORT: String(port), HOST: "127.0.0.1" })
+  try {
+    await new Promise((resolve) => server.once("listening", resolve))
+    const controller = new AbortController()
+    const response = fetch(`http://127.0.0.1:${port}/api/slow`, { signal: controller.signal }).catch(() => undefined)
+    setTimeout(() => controller.abort(), 20)
+    await response
+    await handled
+    const settled = await Promise.race([
+      Promise.all(background).then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), 500)),
+    ])
+    expect(settled).toBe(true)
+    expect(spans.map((span) => span.name)).toContain("GET /api/slow")
+  } finally {
+    await handler.close()
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test("the node listener ends a sampled request span on the response's finish event, after the last chunk was written", async () => {
+  const spans: ReadonlySpan[] = []
+  let lastChunk = 0
+  const slow = () => {
+    let step = 0
+    return new Response(
+      new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          if (step++ === 0) return controller.enqueue(new TextEncoder().encode("a"))
+          await new Promise((resolve) => setTimeout(resolve, 40))
+          lastChunk = performance.timeOrigin + performance.now()
+          controller.enqueue(new TextEncoder().encode("b"))
+          controller.close()
+        },
+      }),
+    )
+  }
+  const handler = createAppHandler({
+    routes: [],
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    server: { tracing: { sample: 1 } },
+    serverRoot: rootPlugins([
+      {
+        name: "spans",
+        load: async () => ({
+          default: (server: HamurServer) =>
+            void server.addSpanExporter({ export: async (batch) => void spans.push(...batch) }),
+        }),
+      } as never,
+    ]),
+    serverRoutes: rawRoutes([
+      { name: "slow", path: "/api/slow", handler: async () => ({ default: eventHandler(slow) }) },
+    ]),
+  })
+  const port = freePort()
+  const server = listenNode(nodeListener(handler), { PORT: String(port), HOST: "127.0.0.1" })
+  try {
+    await new Promise((resolve) => server.once("listening", resolve))
+    const response = await fetch(`http://127.0.0.1:${port}/api/slow`)
+    expect(await response.text()).toBe("ab")
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    await handler.close()
+    const root = spans.find((span) => span.name === "GET /api/slow")
+    expect(root?.endTime).toBeGreaterThanOrEqual(lastChunk)
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test("the node preset writes a 103 Early Hints with the page's Link before the 200, and the 200 carries it too", async () => {
+  const handler = createAppHandler({
+    routes: [{ name: "index", path: "/", children: [], component: async () => ({ default: "index" }) }],
+    adapter: { render: async () => ({ body: "page" }) } as never,
+    rootId: "r",
+    server: { earlyHints: true },
+    manifest: { entry: "/_hamur/entry.js", css: [], routes: { index: { js: ["/_hamur/index.js"], css: [] } } },
+  })
+  const port = freePort()
+  const server = listenNode(nodeListener(handler), { PORT: String(port), HOST: "127.0.0.1" })
+  try {
+    await new Promise((resolve) => server.once("listening", resolve))
+    const raw = await new Promise<string>((resolve, reject) => {
+      const socket = connect(port, "127.0.0.1", () =>
+        socket.write("GET / HTTP/1.1\r\nhost: localhost\r\naccept: text/html\r\nconnection: close\r\n\r\n"),
+      )
+      let text = ""
+      socket.on("data", (chunk) => (text += chunk))
+      socket.on("end", () => resolve(text))
+      socket.on("error", reject)
+    })
+    const early = raw.indexOf("HTTP/1.1 103 Early Hints")
+    const final = raw.indexOf("HTTP/1.1 200")
+    expect(early).toBe(0)
+    expect(final).toBeGreaterThan(early)
+    expect(raw.slice(early, final).toLowerCase()).toContain(
+      "link: </_hamur/entry.js>; rel=modulepreload; crossorigin, </_hamur/index.js>; rel=modulepreload; crossorigin",
+    )
+    expect(raw.slice(final).toLowerCase()).toContain("link: </_hamur/entry.js>; rel=modulepreload; crossorigin")
+  } finally {
+    await handler.close()
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test("with the default the node preset writes no 103", async () => {
+  const handler = createAppHandler({
+    routes: [{ name: "index", path: "/", children: [], component: async () => ({ default: "index" }) }],
+    adapter: { render: async () => ({ body: "page" }) } as never,
+    rootId: "r",
+    manifest: { entry: "/_hamur/entry.js", css: [], routes: { index: { js: [], css: [] } } },
+  })
+  const port = freePort()
+  const server = listenNode(nodeListener(handler), { PORT: String(port), HOST: "127.0.0.1" })
+  try {
+    await new Promise((resolve) => server.once("listening", resolve))
+    const raw = await new Promise<string>((resolve, reject) => {
+      const socket = connect(port, "127.0.0.1", () =>
+        socket.write("GET / HTTP/1.1\r\nhost: localhost\r\naccept: text/html\r\nconnection: close\r\n\r\n"),
+      )
+      let text = ""
+      socket.on("data", (chunk) => (text += chunk))
+      socket.on("end", () => resolve(text))
+      socket.on("error", reject)
+    })
+    expect(raw).not.toContain("103 Early Hints")
+    expect(raw.toLowerCase()).not.toContain("\r\nlink:")
+  } finally {
+    await handler.close()
+    await new Promise((resolve) => server.close(resolve))
+  }
+})

@@ -1,0 +1,182 @@
+import { parse } from "../shared/serialize.ts"
+import type { RedirectFlags } from "./redirect.ts"
+import type { LazyRoute } from "./routes.ts"
+
+export type AsyncEntries = Record<string, { data?: unknown; error?: unknown }>
+
+export type DataResult =
+  | {
+      type: "data"
+      data: Record<string, unknown>
+      deps?: Record<string, string[]>
+      async?: AsyncEntries
+      state?: Record<string, unknown>
+      status?: number
+    }
+  | ({ type: "redirect"; to: string } & RedirectFlags)
+  /** A `load` returned `rewrite()`; `to` is the app path with its query. */
+  | { type: "rewrite"; to: string }
+  | { type: "reload" }
+  /** `route`: the route whose load failed, with `data`, what the routes before it in the chain loaded. */
+  | { type: "error"; error: unknown; route?: string; data?: Record<string, unknown> }
+
+export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>
+
+export function hasLoaders(chain: Pick<LazyRoute, "hasLoader">[]): boolean {
+  return chain.some((route) => route.hasLoader)
+}
+
+let prerenderedData = false
+let cacheDropper: (() => void) | undefined
+
+/** Set by the navigator while it runs: drops its client loader-data cache. */
+export function setCacheDropper(next: (() => void) | undefined): void {
+  cacheDropper = next
+}
+
+export function getCacheDropper(): (() => void) | undefined {
+  return cacheDropper
+}
+
+/** A non-GET `$fetch` in the browser drops every client loader-data cache entry, when it is sent and when it ends. */
+export function dropCachedData(): void {
+  cacheDropper?.()
+}
+
+const cookieListeners = new Set<() => void>()
+
+/** A cookie changed in the browser: drops the loader-data cache and every `useSnapshot` value. */
+export function cookiesChanged(): void {
+  dropCachedData()
+  for (const listener of [...cookieListeners]) listener()
+}
+
+export function onCookieChange(listener: () => void): () => void {
+  cookieListeners.add(listener)
+  return () => void cookieListeners.delete(listener)
+}
+let buildId: string | undefined
+
+/** Set by the client entry of a static build: navigations read the prerendered payload files. */
+export function setPrerenderedData(on: boolean): void {
+  prerenderedData = on
+}
+
+export function isPrerenderedData(): boolean {
+  return prerenderedData
+}
+
+/** Set by `start` from `payload.buildId`; the `_b` query of payload file requests. */
+export function setBuildId(id?: string): void {
+  buildId = id
+}
+
+export function getBuildId(): string | undefined {
+  return buildId
+}
+
+export const DEPLOYMENT_HEADER = "x-deployment-id"
+let deploymentId: string | undefined
+
+/** Set by `start` from `payload.deploymentId`, which only a Vercel build with skew protection writes. */
+export function setDeploymentId(id?: string): void {
+  deploymentId = id
+}
+
+/** The `x-deployment-id` header of one of Hamur's own fetches; none without a deployment id. */
+export function deploymentHeaders(): Record<string, string> {
+  return deploymentId === undefined ? {} : { [DEPLOYMENT_HEADER]: deploymentId }
+}
+
+/** The second argument of a `fetch` that carries `deploymentHeaders()`; none without a deployment id. */
+export function deploymentInit(): [RequestInit] | [] {
+  return deploymentId === undefined ? [] : [{ headers: deploymentHeaders() }]
+}
+
+/** `/` → `_payload.json`, `/blog/a` and `/blog/a/` → `blog/a/_payload.json`. */
+export function payloadFile(path: string): string {
+  const trimmed = path.replace(/^\/+|\/+$/g, "")
+  return trimmed ? `${trimmed}/_payload.json` : "_payload.json"
+}
+
+/** The payload file of `path` with the build id. */
+export function payloadURL(baseURL: string, path: string): string {
+  return `${baseURL.replace(/\/*$/, "/")}${payloadFile(path)}${buildId ? `?_b=${encodeURIComponent(buildId)}` : ""}`
+}
+
+function routeError(value: unknown): unknown {
+  if (typeof value !== "object" || value === null) return undefined
+  const keys = Object.keys(value)
+  const error = (value as { error?: unknown }).error
+  return keys.length === 1 && error instanceof Error ? error : undefined
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
+
+/** The `deps` of an answer, when it has a record of string lists. */
+export function depsOf(value: unknown): { deps?: Record<string, string[]> } {
+  if (!isRecord(value)) return {}
+  const deps: Record<string, string[]> = {}
+  for (const [name, list] of Object.entries(value))
+    if (Array.isArray(list)) deps[name] = list.filter((item): item is string => typeof item === "string")
+  return { deps }
+}
+
+/** The error result a routes body stands for when one of its entries is a route error. */
+function routesError(routes: Record<string, unknown>): DataResult | undefined {
+  const data: Record<string, unknown> = {}
+  for (const [route, value] of Object.entries(routes)) {
+    const error = routeError(value)
+    if (error) return { type: "error", error, route, data }
+    data[route] = value
+  }
+  return undefined
+}
+
+const BROWSER_CHALLENGE = /(?:^|,)\s*(?:basic|digest|negotiate|ntlm)(?=[\s,]|$)/i
+
+/** Fetches a payload file. A 401 with a challenge the browser answers with a login dialog is a `reload`: the document load shows it. Rejects only on a network failure or an abort. */
+export async function fetchData(
+  url: string,
+  signal?: AbortSignal,
+  fetcher: Fetcher = (input, init) => globalThis.fetch(input, init),
+  cache?: RequestCache,
+): Promise<DataResult> {
+  const response = await fetcher(url, {
+    headers: { accept: "application/json", ...deploymentHeaders() },
+    signal,
+    ...(cache ? { cache } : {}),
+  })
+  if (response.status === 401 && BROWSER_CHALLENGE.test(response.headers.get("www-authenticate") ?? ""))
+    return { type: "reload" }
+  if (!/^\s*application\/(?:[^;\s]*\+)?json\b/i.test(response.headers.get("content-type") ?? ""))
+    return { type: "reload" }
+  const text = await response.text()
+  let body: {
+    deps?: unknown
+    status?: unknown
+    data?: Record<string, unknown>
+    state?: Record<string, unknown>
+    buildId?: unknown
+    error?: unknown
+  }
+  try {
+    body = parse(text) as typeof body
+  } catch (error) {
+    return { type: "error", error }
+  }
+  if (!response.ok || !isRecord(body?.data))
+    return { type: "error", error: body?.error ?? new Error(`${response.status} ${url}`) }
+  if (buildId && body.buildId !== buildId) return { type: "reload" }
+  const { $async, $deferred, ...routes } = body.data
+  return (
+    routesError(routes) ?? {
+      type: "data",
+      data: routes,
+      ...depsOf(body.deps),
+      async: isRecord($async) ? ($async as AsyncEntries) : {},
+      state: isRecord(body.state) ? body.state : {},
+      ...(typeof body.status === "number" ? { status: body.status } : {}),
+    }
+  )
+}

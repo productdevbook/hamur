@@ -1,0 +1,7 @@
+{
+  "home": { "title": "Accueil", "bold": "Bonjour <b>{name}</b> !" },
+  "about": { "title": "À propos" },
+  "posts": { "title": "Article", "hello": "Bonjour depuis le loader" },
+  "date": { "label": "Date" },
+  "error": { "notFound": "Page introuvable", "failed": "Une erreur est survenue" }
+}

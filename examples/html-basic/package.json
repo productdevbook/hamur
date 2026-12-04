@@ -1,0 +1,23 @@
+{
+  "name": "html-basic",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "scripts": {
+    "dev": "hamur dev",
+    "build": "hamur build",
+    "preview": "hamur preview",
+    "typecheck": "hamur typegen && tsc --noEmit",
+    "postinstall": "hamur typegen"
+  },
+  "dependencies": {
+    "@hamur/adapter-html": "^0.0.1",
+    "hamur": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,327 @@
+import { expect, test } from "bun:test"
+import type { RenderContext } from "../adapter/types.ts"
+import type { RouteRule } from "../config/types.ts"
+import type { LazyRoute } from "../app/routes.ts"
+import { redirect, rewrite } from "../app/redirect.ts"
+import { defineMiddleware } from "../app/server-function.ts"
+import { getRouteRules } from "../server/route-rules.ts"
+import { getRequestURL } from "../server/utils.ts"
+import { DEFAULT_MAX_BODY_SIZE, eventInternals } from "../server/event.ts"
+import { setReroute } from "../shared/reroute.ts"
+import { parse } from "../shared/serialize.ts"
+import { createAppHandler } from "./handler.ts"
+import type { ServerRootEntry } from "./server-root.ts"
+
+const page = (name: string, path: string, extra: Partial<LazyRoute> = {}): LazyRoute => ({
+  name,
+  path,
+  children: [],
+  component: async () => ({ default: name }),
+  ...extra,
+})
+const guarded = (name: string, path: string, middleware: () => unknown) =>
+  page(name, path, { component: async () => ({ default: name, meta: { middleware: [middleware] } }) })
+const payloadOf = (html: string) =>
+  parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!) as Record<string, unknown>
+
+function setup(
+  options: {
+    routeRules?: Record<string, RouteRule>
+    routes?: LazyRoute[]
+    serverRoot?: ServerRootEntry[]
+    baseURL?: string
+    trailingSlash?: "redirect" | "always"
+    caseSensitive?: boolean
+  } = {},
+) {
+  const renders: RenderContext[] = []
+  const handler = createAppHandler({
+    routes: options.routes ?? [
+      page("index", "/"),
+      page("new-x", "/new/:x"),
+      page("login", "/login"),
+      page("about", "/about"),
+    ],
+    adapter: {
+      render: async (ctx) => (
+        renders.push(ctx),
+        { body: `<p>${ctx.route.name} ${ctx.url.pathname}${ctx.url.search}</p>` }
+      ),
+    },
+    rootId: "r",
+    errorPage: "E",
+    ...(options.routeRules ? { routeRules: options.routeRules } : {}),
+    ...(options.serverRoot ? { serverRoot: options.serverRoot } : {}),
+    ...(options.baseURL ? { baseURL: options.baseURL } : {}),
+    ...(options.trailingSlash ? { trailingSlash: options.trailingSlash } : {}),
+    ...(options.caseSensitive !== undefined ? { caseSensitive: options.caseSensitive } : {}),
+  })
+  const prefix = (options.baseURL ?? "/").replace(/\/+$/, "")
+  const get = (path: string, init?: RequestInit) => handler.fetch(new Request(`http://localhost${prefix}${path}`, init))
+  return { get, renders }
+}
+
+const html = { headers: { accept: "text/html" } }
+
+test("a rewrite rule renders the target page at the URL asked for, with status 200, ** filled in and the query kept", async () => {
+  for (const baseURL of ["/", "/docs/"]) {
+    const { get, renders } = setup({ routeRules: { "/old/**": { rewrite: "/new/**" } }, baseURL })
+    const answer = await get("/old/a?x=1")
+    expect(answer.status).toBe(200)
+    expect(answer.headers.get("location")).toBeNull()
+    const body = await answer.text()
+    expect(body).toContain(`<p>new-x ${baseURL.replace(/\/+$/, "")}/new/a?x=1</p>`)
+    expect(renders.at(-1)!.route).toMatchObject({ name: "new-x", path: "/new/a", params: { x: "a" } })
+    expect(payloadOf(body).rewrite).toBe("/new/a?x=1")
+    expect(payloadOf(await (await get("/new/a")).text())).not.toHaveProperty("rewrite")
+  }
+})
+
+test("the target's query keys go over the request's, and the answer has the headers of the URL asked for, then the target's", async () => {
+  const { get } = setup({
+    routeRules: {
+      "/old/**": { rewrite: "/about?tab=1", headers: { "x-from": "old", "x-both": "old" } },
+      "/about": { headers: { "x-both": "about" }, noindex: true },
+    },
+  })
+  const answer = await get("/old/z?tab=2&y=3")
+  expect(await answer.text()).toContain("<p>about /about?y=3&tab=1</p>")
+  expect([answer.headers.get("x-from"), answer.headers.get("x-both"), answer.headers.get("x-robots-tag")]).toEqual([
+    "old",
+    "about",
+    "noindex",
+  ])
+})
+
+test("a request step returns rewrite() and the target pass renders it; getRequestURL and getRouteRules are the target's; the step runs once", async () => {
+  const seen: string[] = []
+  let runs = 0
+  const tenant = defineMiddleware(({ event }) => {
+    runs++
+    const url = getRequestURL(event)
+    if (url.pathname === "/") return rewrite(`/tenant/${url.hostname}`)
+  })
+  const after = defineMiddleware(({ event, next }) => {
+    seen.push(`${getRequestURL(event).pathname} ${JSON.stringify(getRouteRules(event))}`)
+    return next()
+  })
+  const { get } = setup({
+    routes: [page("index", "/"), page("tenant-host", "/tenant/:host")],
+    routeRules: { "/tenant/**": { noindex: true } },
+    serverRoot: [{ door: "server/index.ts", server: { middleware: [tenant, after] } }],
+  })
+  const answer = await get("/")
+  expect(answer.status).toBe(200)
+  expect(await answer.text()).toContain("<p>tenant-host /tenant/localhost</p>")
+  expect(answer.headers.get("x-robots-tag")).toBe("noindex")
+  expect(runs).toBe(1)
+  expect(seen).toEqual(['/tenant/localhost {"noindex":true}'])
+})
+
+test("route middleware returns rewrite() with a status: the URL stays, the target renders with that status", async () => {
+  const { get, renders } = setup({
+    routes: [page("login", "/login"), guarded("admin", "/admin", () => rewrite("/login", { status: 401 }))],
+  })
+  const answer = await get("/admin", html)
+  expect(answer.status).toBe(401)
+  expect(answer.headers.get("location")).toBeNull()
+  const body = await answer.text()
+  expect(body).toContain("<p>login /login</p>")
+  expect(payloadOf(body)).toMatchObject({ rewrite: "/login", status: 401 })
+  expect(renders.map((ctx) => ctx.route.name)).toEqual(["login"])
+})
+
+test("a load that returns or throws rewrite() renders the target; a named location resolves to its path", async () => {
+  const loading = (name: string, path: string, load: () => unknown) =>
+    page(name, path, { loader: async () => ({ load }) })
+  const { get } = setup({
+    routes: [
+      page("new-x", "/new/:x"),
+      loading("returned", "/returned", () => rewrite("/new/r")),
+      loading("thrown", "/thrown", () => {
+        throw rewrite({ name: "new-x", params: { x: "t" } })
+      }),
+    ],
+  })
+  expect(await (await get("/returned")).text()).toContain("<p>new-x /new/r</p>")
+  expect(await (await get("/thrown")).text()).toContain("<p>new-x /new/t</p>")
+})
+
+test("a rewrite back to a path of the request, or a sixth one, answers 508 naming each app path; JSON unless the request prefers HTML", async () => {
+  const loop = setup({ routeRules: { "/a": { rewrite: "/b" }, "/b": { rewrite: "/a" } } })
+  const json = await loop.get("/a", { headers: { accept: "application/json" } })
+  expect(json.status).toBe(508)
+  expect(await json.json()).toMatchObject({ status: 508, message: "Rewrite loop: /a → /b → /a" })
+  const shown = await loop.get("/a", html)
+  expect(shown.status).toBe(508)
+  expect(shown.headers.get("content-type")).toContain("text/html")
+  const chain = setup({
+    routeRules: Object.fromEntries(Array.from({ length: 7 }, (_, n) => [`/s${n}`, { rewrite: `/s${n + 1}` }])),
+  })
+  const long = await chain.get("/s0", { headers: { accept: "application/json" } })
+  expect(long.status).toBe(508)
+  expect((await long.json()).message).toBe("Rewrite loop: /s0 → /s1 → /s2 → /s3 → /s4 → /s5 → /s6")
+  const five = setup({
+    routes: [page("end", "/s5")],
+    routeRules: Object.fromEntries(Array.from({ length: 5 }, (_, n) => [`/s${n}`, { rewrite: `/s${n + 1}` }])),
+  })
+  expect((await five.get("/s0")).status).toBe(200)
+})
+
+test("a redirect rule of the target is not applied in its target pass; a redirect from the target's middleware is", async () => {
+  const { get } = setup({
+    routes: [page("about", "/about"), guarded("guarded", "/guarded", () => redirect("/about"))],
+    routeRules: {
+      "/old": { rewrite: "/about" },
+      "/about": { redirect: "/elsewhere" },
+      "/to-guarded": { rewrite: "/guarded" },
+    },
+  })
+  const old = await get("/old")
+  expect([old.status, await old.text()]).toEqual([200, expect.stringContaining("<p>about /about</p>")])
+  const moved = await get("/to-guarded", html)
+  expect([moved.status, moved.headers.get("location")]).toEqual([302, "/about"])
+})
+
+test("an external target from rewrite() is a TypeError at the call; a rule's bad target answers 500 at run time", async () => {
+  expect(() => rewrite("https://example.com/x" as never)).toThrow(
+    "rewrite target must be an app path; use a proxy rule for https://example.com/x",
+  )
+  const { get } = setup({ routeRules: { "/a": { rewrite: "https://example.com/x" } } })
+  expect((await get("/a", { headers: { accept: "application/json" } })).status).toBe(500)
+})
+
+test("a ** rest with an empty segment answers 400 and never makes //host the request's host", async () => {
+  const hosts: string[] = []
+  const seen = defineMiddleware(({ event, next }) => {
+    hosts.push(getRequestURL(event).host)
+    return next()
+  })
+  const { get } = setup({
+    routes: [page("index", "/"), page("x", "/x")],
+    routeRules: { "/en/**": { rewrite: "/**" } },
+    serverRoot: [{ door: "server/index.ts", server: { middleware: [seen] } }],
+  })
+  const answer = await get("/en//evil.com/x", { headers: { accept: "application/json" } })
+  expect(answer.status).toBe(400)
+  expect((await get("/en/x")).status).toBe(200)
+  expect(hosts).toEqual(["localhost"])
+})
+
+test("a rewrite() target that resolves outside app.baseURL is refused, not run without the access rules", async () => {
+  const outside = defineMiddleware(({ event }) => {
+    if (getRequestURL(event).pathname === "/docs/out") return rewrite("/../admin")
+  })
+  const { get, renders } = setup({
+    baseURL: "/docs/",
+    routes: [page("index", "/"), page("out", "/out"), page("admin", "/admin")],
+    serverRoot: [{ door: "server/index.ts", server: { middleware: [outside] } }],
+  })
+  const answer = await get("/out", { headers: { accept: "application/json" } })
+  expect(answer.status).toBe(500)
+  expect(renders.map((ctx) => ctx.route.name)).not.toContain("admin")
+})
+
+test("a cached target page keys by its source path too: the rewritten copy keeps its mask and payload.rewrite, the target's own copy has none", async () => {
+  const { get, renders } = setup({ routeRules: { "/old/**": { rewrite: "/new/**" }, "/new/**": { swr: 60 } } })
+  const own = await (await get("/new/a")).text()
+  expect(payloadOf(own)).not.toHaveProperty("rewrite")
+  const rewritten = await (await get("/old/a")).text()
+  expect(payloadOf(rewritten).rewrite).toBe("/new/a")
+  expect(renders.at(-1)!.route.mask).toBe("/old/a")
+  const again = await (await get("/old/a")).text()
+  expect(payloadOf(again).rewrite).toBe("/new/a")
+  expect(payloadOf(await (await get("/new/a")).text())).not.toHaveProperty("rewrite")
+  expect(renders).toHaveLength(2)
+})
+
+test("a target pass runs no case or trailing-slash redirect, so the target never shows in a location", async () => {
+  const slash = setup({
+    trailingSlash: "redirect",
+    caseSensitive: false,
+    routeRules: { "/legacy": { rewrite: "/about/" }, "/up": { rewrite: "/NEW/up" } },
+  })
+  const legacy = await slash.get("/legacy", html)
+  expect([legacy.status, legacy.headers.get("location")]).toEqual([200, null])
+  expect(await legacy.text()).toContain("<p>about /about/</p>")
+  const up = await slash.get("/up", html)
+  expect([up.status, up.headers.get("location")]).toEqual([200, null])
+  expect(await up.text()).toContain("<p>new-x /NEW/up</p>")
+  expect((await slash.get("/about/", html)).status).toBe(308)
+  expect((await slash.get("/NEW/up", html)).status).toBe(301)
+})
+
+test("a target pass has the target rule's bodyLimit, else server.maxBodySize, never the larger limit of the URL asked for", async () => {
+  const limits: Record<string, number> = {}
+  const record = defineMiddleware(({ event, next }) => {
+    limits[getRequestURL(event).pathname] = eventInternals(event).maxBodySize
+    return next()
+  })
+  const { get } = setup({
+    routes: [page("plain", "/plain"), page("small", "/small")],
+    routeRules: {
+      "/big": { bodyLimit: 50_000_000, rewrite: "/plain" },
+      "/big-small": { bodyLimit: 50_000_000, rewrite: "/small" },
+      "/small": { bodyLimit: 3 },
+    },
+    serverRoot: [{ door: "server/index.ts", server: { middleware: [record] } }],
+  })
+  await get("/big")
+  await get("/big-small")
+  expect(limits).toEqual({ "/plain": DEFAULT_MAX_BODY_SIZE, "/small": 3 })
+})
+
+test("the reroute file's input rewrites once per request, keeps the query and the URL as mask; an unchanged result, nothing and a rule rewrite on its target all work", async () => {
+  try {
+    for (const baseURL of ["/", "/docs/"]) {
+      const calls: string[] = []
+      setReroute({
+        input(url) {
+          calls.push(url.pathname)
+          if (url.pathname.endsWith("/de/ueber-uns")) return "/about"
+          if (url.pathname.endsWith("/same")) return "/same"
+          if (url.pathname.endsWith("/via-rule")) return "/old/a"
+        },
+      })
+      const { get, renders } = setup({
+        routeRules: { "/old/**": { rewrite: "/new/**" } },
+        baseURL,
+        routes: [page("index", "/"), page("new-x", "/new/:x"), page("about", "/about"), page("same", "/same")],
+      })
+      const prefix = baseURL.replace(/\/+$/, "")
+      const answer = await get("/de/ueber-uns?x=1", html)
+      expect(answer.status).toBe(200)
+      const body = await answer.text()
+      expect(body).toContain(`<p>about ${prefix}/about?x=1</p>`)
+      expect(payloadOf(body).rewrite).toBe("/about?x=1")
+      expect(renders.at(-1)!.route).toMatchObject({ name: "about", path: "/about" })
+      expect(calls).toEqual([`${prefix}/de/ueber-uns`])
+      expect(await (await get("/via-rule", html)).text()).toContain("new-x")
+      expect(payloadOf(await (await get("/same", html)).text())).not.toHaveProperty("rewrite")
+      expect(payloadOf(await (await get("/", html)).text())).not.toHaveProperty("rewrite")
+    }
+  } finally {
+    setReroute(undefined)
+  }
+})
+
+test("an input that returns a URL on another origin or outside baseURL, or throws, answers 500 with the message", async () => {
+  try {
+    const answers: Record<string, () => unknown> = {
+      "/other": () => new URL("https://other.example/x"),
+      "/outside": () => new URL("http://localhost/elsewhere"),
+      "/throws": () => {
+        throw new Error("input refused")
+      },
+      "/inside": () => new URL("http://localhost/docs/about?y=2"),
+    }
+    setReroute({ input: (url) => answers[url.pathname.replace("/docs", "")]?.() as never })
+    const { get } = setup({ baseURL: "/docs/" })
+    for (const path of ["/other", "/outside", "/throws"]) expect((await get(path, html)).status).toBe(500)
+    const inside = await get("/inside", html)
+    expect(inside.status).toBe(200)
+    expect(await inside.text()).toContain("<p>about /docs/about?y=2</p>")
+  } finally {
+    setReroute(undefined)
+  }
+})

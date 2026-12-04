@@ -1,0 +1,3 @@
+query EmptyPost($ref: PostRef!) {
+  post(ref: $ref) {}
+}

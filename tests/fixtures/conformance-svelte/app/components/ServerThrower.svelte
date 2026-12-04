@@ -1,0 +1,5 @@
+<script lang="ts">
+  if (typeof window === "undefined") throw new Error("SSR_ONLY_C611")
+</script>
+
+<p>client-content</p>

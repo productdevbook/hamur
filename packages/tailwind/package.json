@@ -1,0 +1,15 @@
+{
+  "name": "@hamur/tailwind",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "hamur": "workspace:*",
+    "tailwindcss": "^4.3.5",
+    "@tailwindcss/node": "^4.3.5",
+    "@tailwindcss/oxide": "^4.3.5"
+  }
+}

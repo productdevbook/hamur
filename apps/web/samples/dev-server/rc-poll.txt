@@ -1,0 +1,2 @@
+# ~/.hamurrc
+devServer.watch.poll=300

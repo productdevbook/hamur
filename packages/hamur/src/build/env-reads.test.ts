@@ -1,0 +1,100 @@
+import { expect, test } from "bun:test"
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { envReadMessage, envReadsStep, findEnvReads, scanEnvReads } from "./env-reads.ts"
+import { runChain, type ChainStep, type StepContext } from "./transform-chain.ts"
+
+test("finds a dotted and a bracketed read with its line and column, and skips NODE_ENV", () => {
+  const source = `const a = process.env.NODE_ENV;\nconst b = process.env.API_KEY;\n  const c = process.env["TOKEN"] + process.env['OTHER'];\n`
+  expect(scanEnvReads(source)).toEqual([
+    { name: "API_KEY", line: 2, column: 11 },
+    { name: "TOKEN", line: 3, column: 13 },
+    { name: "OTHER", line: 3, column: 36 },
+  ])
+})
+
+test("a read behind a typeof process test is guarded, in a conditional or in a block", () => {
+  expect(scanEnvReads(`const a = typeof process !== "undefined" ? process.env.A : "";`)).toEqual([])
+  expect(scanEnvReads(`if (typeof process !== "undefined") {\n  const o = { k: process.env.B };\n}`)).toEqual([])
+  expect(scanEnvReads(`const a = typeof process !== "undefined" && process.env.C;`)).toEqual([])
+  expect(scanEnvReads(`if (typeof process !== "undefined") { x(); }\nconst d = process.env.D;`)).toEqual([
+    { name: "D", line: 2, column: 11 },
+  ])
+})
+
+test("an import.meta.server branch is guarded only when asked, and a negated one never", () => {
+  expect(scanEnvReads(`if (import.meta.server) { use(process.env.A); }`)).toHaveLength(1)
+  expect(scanEnvReads(`if (import.meta.server) { use(process.env.A); }`, { server: true })).toEqual([])
+  expect(scanEnvReads(`if (!import.meta.server) { use(process.env.A); }`, { server: true })).toHaveLength(1)
+})
+
+test("a read inside a comment is not a read", () => {
+  expect(scanEnvReads(`// process.env.A\n/* process.env.B */\nconst c = 1;`)).toEqual([])
+})
+
+test("findEnvReads reports a read the chunk of its input still holds, and none from a chunk without process.env", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "hamur-env-reads-")))
+  try {
+    const kept = join(dir, "kept.ts")
+    const defined = join(dir, "defined.ts")
+    await writeFile(kept, `export const key = process.env.API_KEY;\n`)
+    await writeFile(defined, `export const url = process.env.PUBLIC_URL;\n`)
+    await writeFile(join(dir, "a.js"), `const key = process.env.API_KEY;\n`)
+    await writeFile(join(dir, "b.js"), `const url = "https://example.test";\n`)
+    const output = (input: string) => ({
+      bytes: 0,
+      inputs: { [input]: { bytesInOutput: 0 } },
+      imports: [],
+      exports: [],
+    })
+    const metafile = {
+      inputs: {},
+      outputs: { "a.js": output(kept), "b.js": output(defined) },
+    } as unknown as Bun.BuildMetafile
+    expect(await findEnvReads(metafile, { rootDir: dir, outdir: dir })).toEqual([
+      { file: kept, name: "API_KEY", line: 1, column: 20 },
+    ])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("hamur:env-reads warns once per location, at the line and column of the file as written", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "hamur-env-reads-")))
+  try {
+    const file = join(dir, "app/pages/index.ts")
+    const source = `const a = process.env.API_KEY;\nconst b = process.env["TOKEN"];\n`
+    const warnings: string[] = []
+    const step = envReadsStep(dir, (message) => warnings.push(message))
+    const ctx: StepContext = {
+      id: file,
+      path: file,
+      namespace: "file",
+      loader: "ts",
+      target: "client",
+      dev: true,
+      rootDir: dir,
+      source,
+    }
+    const moved: ChainStep[] = [
+      { name: "moved", files: /\.ts$/, sees: () => true, transform: (code: string) => `// moved\n// down\n${code}` },
+      step,
+    ]
+    await runChain(moved, source, ctx)
+    await runChain(moved, source, ctx)
+    await runChain([step], source, ctx)
+    expect(warnings).toEqual([
+      envReadMessage(dir, { file, name: "API_KEY", line: 1, column: 11 }),
+      envReadMessage(dir, { file, name: "TOKEN", line: 2, column: 11 }),
+    ])
+    expect(warnings[0]).toStartWith("app/pages/index.ts:1:11: process.env.API_KEY reaches the client bundle")
+    await runChain([step], `${source}const c = process.env.OTHER;\n`, {
+      ...ctx,
+      source: `${source}const c = process.env.OTHER;\n`,
+    })
+    expect(warnings).toHaveLength(3)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

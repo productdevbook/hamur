@@ -1,0 +1,132 @@
+import { expect, test } from "bun:test"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fromComponent } from "./component.ts"
+import {
+  checkConfig,
+  defineCollection,
+  defineContentConfig,
+  defineLiveCollection,
+  defineTransformer,
+  setupConfig,
+} from "./config.ts"
+
+test("defineContentConfig and defineCollection return what they are given", () => {
+  const blog = defineCollection({ type: "page", source: "blog/**/*.md", expose: false, order: ["date", "DESC"] })
+  expect(blog).toEqual({ type: "page", source: "blog/**/*.md", expose: false, order: ["date", "DESC"] })
+  expect(defineContentConfig({ collections: { blog } }).collections.blog).toBe(blog)
+})
+
+test("a collection name must match [a-z][A-Za-z0-9]*", () => {
+  expect(() => checkConfig({ collections: { "my-blog": { type: "page", source: "x" } } })).toThrow(
+    'content.config.ts: collection name "my-blog" must match [a-z][A-Za-z0-9]*',
+  )
+  expect(checkConfig({ collections: { myBlog: { type: "page", source: "x" } } }).collections.myBlog).toBeDefined()
+})
+
+test("a collection sets exactly one of source and loader, and a type", () => {
+  expect(() => checkConfig({ collections: { blog: { type: "page", source: "x", loader: {} } } })).toThrow(
+    'content.config.ts: collection "blog" sets source and loader; set one',
+  )
+  expect(() => checkConfig({ collections: { blog: { type: "page" } } })).toThrow(
+    'content.config.ts: collection "blog" sets neither source nor loader',
+  )
+  expect(() => checkConfig({ collections: { blog: { type: "pages", source: "x" } } })).toThrow(
+    'content.config.ts: collection "blog": type must be "page" or "data" (got "pages")',
+  )
+})
+
+test("a loader is { name, load }", () => {
+  const loader = { name: "cms", load: async () => {} }
+  expect(checkConfig({ collections: { blog: { type: "data", loader } } }).collections.blog).toEqual({
+    type: "data",
+    loader,
+  })
+  expect(() => checkConfig({ collections: { blog: { type: "data", loader: { name: "cms" } } } })).toThrow(
+    'content.config.ts: collection "blog": loader must be { name: string, load(ctx) }',
+  )
+})
+
+test("defineLiveCollection marks the collection live; checkConfig moves it from collections to live", () => {
+  const loader = { name: "cms", loadCollection: () => ({ entries: [] }), loadEntry: () => undefined }
+  const posts = defineLiveCollection({ loader })
+  expect(posts).toEqual({ live: true, loader })
+  const blog = defineCollection({ type: "page", source: "blog/*.md" })
+  const checked = checkConfig(defineContentConfig({ collections: { blog, posts } }))
+  expect(checked.collections).toEqual({ blog })
+  expect(checked.live).toEqual({ posts })
+})
+
+test("a live loader is { name?, loadCollection, loadEntry } and a live schema a Standard Schema", () => {
+  const message =
+    'content.config.ts: live collection "posts": loader must be { name?: string, loadCollection(filter), loadEntry(filter) }'
+  expect(() => checkConfig({ collections: { posts: { live: true, loader: { loadCollection() {} } } } })).toThrow(
+    message,
+  )
+  expect(() =>
+    checkConfig({ collections: { posts: { live: true, loader: { name: 1, loadCollection() {}, loadEntry() {} } } } }),
+  ).toThrow(message)
+  expect(() =>
+    checkConfig({
+      collections: { posts: { live: true, loader: { loadCollection() {}, loadEntry() {} }, schema: {} } },
+    }),
+  ).toThrow('content.config.ts: live collection "posts": schema must be a Standard Schema')
+  expect(() =>
+    checkConfig({ collections: { "my-posts": { live: true, loader: { loadCollection() {}, loadEntry() {} } } } }),
+  ).toThrow('content.config.ts: collection name "my-posts" must match [a-z][A-Za-z0-9]*')
+  expect(() =>
+    checkConfig({
+      collections: {
+        posts: {
+          live: true,
+          loader: { loadCollection() {}, loadEntry() {} },
+          schema: fromComponent("#app/components/Hero"),
+        },
+      },
+    }),
+  ).toThrow(
+    'content.config.ts: live collection "posts": fromComponent is build-time only; pass the component\'s propsSchema itself',
+  )
+})
+
+test("content.config.ts is required in the root and its default export is read", async () => {
+  const root = await mkdtemp(join(tmpdir(), "hamur-content-config-"))
+  try {
+    await expect(setupConfig(root)).rejects.toThrow(`@hamur/content needs content.config.ts in ${root}`)
+    await writeFile(
+      join(root, "content.config.ts"),
+      'export default { collections: { blog: { type: "page", source: "blog/*.md" } } };\n',
+    )
+    expect((await setupConfig(root)).collections).toEqual({ blog: { type: "page", source: "blog/*.md" } })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test("defineTransformer returns what it is given, and transformers are checked", () => {
+  const adoc = defineTransformer({ name: "adoc", extensions: [".adoc"], parse: () => ({}) })
+  const collections = { blog: { type: "page", source: "x" } }
+  expect(checkConfig({ collections, transformers: [adoc] }).transformers).toEqual([adoc])
+  expect(() => checkConfig({ collections, transformers: {} })).toThrow(
+    "content.config.ts: transformers must be an array of defineTransformer({ … })",
+  )
+  expect(() => checkConfig({ collections, transformers: [{ extensions: [".a"] }] })).toThrow(
+    "content.config.ts: transformers[0]: name must be a non-empty string",
+  )
+  expect(() => checkConfig({ collections, transformers: [{ name: "a", extensions: ["adoc"] }] })).toThrow(
+    'content.config.ts: transformers[0] "a": extensions must be an array of extensions with a dot, like [".adoc"]',
+  )
+  expect(() => checkConfig({ collections, transformers: [{ name: "a", extensions: [".a"], parse: 1 }] })).toThrow(
+    'content.config.ts: transformers[0] "a": parse must be a function',
+  )
+  expect(() =>
+    checkConfig({ collections, transformers: [{ name: "a", extensions: [".md"], parse: () => ({}) }] }),
+  ).toThrow('content.config.ts: transformers[0] "a": .md is a built-in content format')
+  expect(() => checkConfig({ collections, transformers: [adoc, { ...adoc, name: "b" }] })).toThrow(
+    'content.config.ts: transformers[1] "b": .adoc is already parsed by transformer "adoc"',
+  )
+  expect(() => checkConfig({ collections, transformers: [adoc, adoc] })).toThrow(
+    'content.config.ts: transformers[1]: name "adoc" is listed twice',
+  )
+})

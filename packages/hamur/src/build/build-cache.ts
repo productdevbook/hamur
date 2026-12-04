@@ -1,0 +1,423 @@
+import { existsSync, type Dirent } from "node:fs"
+import { mkdir, readdir, rename, rm, stat, utimes } from "node:fs/promises"
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import pkg from "../../package.json" with { type: "json" }
+import { findConfigFile } from "../config/load.ts"
+import { PROBE_FILE } from "../dev/watch.ts"
+import { publicSources } from "../kit/assets.ts"
+import { kitState } from "../kit/context.ts"
+import { buildLogger } from "../log/index.ts"
+import { moduleFiles } from "../kit/module.ts"
+import { getPreset, presetSource } from "../presets/index.ts"
+import type { HamurContext } from "./context.ts"
+import { realPath } from "./paths.ts"
+import { vercelDeploymentId } from "./skew-protection.ts"
+import { queryInputs } from "./query.ts"
+import { serverAssetMounts } from "./server-assets.ts"
+import { serverBundles } from "./server-bundles.ts"
+import { workerInputs } from "./workers.ts"
+
+/** What the build writes before the prerender, relative to `outputDir`. */
+const OUTPUTS = ["public", "server", "server-edge", ".hamur-license.md"]
+const KEEP = 10
+const LOCKFILES = ["bun.lock", "bun.lockb", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"]
+const ROOT_FILES = ["package.json", "tsconfig.json", "jsconfig.json", "bunfig.toml", ".hamurignore"]
+const LOADERS: Record<string, Bun.JavaScriptLoader> = {
+  ".ts": "ts",
+  ".mts": "ts",
+  ".cts": "ts",
+  ".tsx": "tsx",
+  ".js": "js",
+  ".mjs": "js",
+  ".cjs": "js",
+  ".jsx": "jsx",
+}
+
+export const buildCacheDir = (cacheDir: string): string => join(cacheDir, "build")
+
+interface StoredInputs {
+  parts: Record<string, string>
+  files: string[]
+  inputs: Record<string, string>
+}
+
+export interface BuildCache {
+  key: string
+  /** Extracts the archive into `outputDir` when every stored input hashes as before and the listed files are the stored ones; else says why not. */
+  restore(): Promise<{ restored: true } | { restored: false; reason: string }>
+  store(metafiles: Array<Bun.BuildMetafile | undefined>): Promise<void>
+}
+
+/**
+ * A stable text of a config value: object keys sorted, a function by its source, a value with `toJSON` by what it returns. A function's
+ * closure is not seen, which is why the config files and the files they import are inputs too.
+ */
+export function canonical(value: unknown, stack: object[] = []): string {
+  if (value === undefined) return "undefined"
+  if (value === null || typeof value === "boolean" || typeof value === "string") return JSON.stringify(value)
+  if (typeof value === "number") return Number.isFinite(value) ? JSON.stringify(value) : String(value)
+  if (typeof value === "bigint") return `${value}n`
+  if (typeof value === "symbol") return String(value)
+  if (typeof value === "function") return `fn:${JSON.stringify(Function.prototype.toString.call(value))}`
+  if (value instanceof RegExp) return `re:${String(value)}`
+  if (stack.includes(value)) return "cycle"
+  stack.push(value)
+  try {
+    const toJSON = (value as { toJSON?: unknown }).toJSON
+    if (typeof toJSON === "function") return `json:${canonical(toJSON.call(value), stack)}`
+    if (Array.isArray(value)) return `[${value.map((item) => canonical(item, stack)).join(",")}]`
+    if (value instanceof Map)
+      return `map[${[...value].map(([key, item]) => `${canonical(key, stack)}:${canonical(item, stack)}`).join(",")}]`
+    if (value instanceof Set) return `set[${[...value].map((item) => canonical(item, stack)).join(",")}]`
+    if (ArrayBuffer.isView(value))
+      return `bytes:${new Bun.CryptoHasher("sha256").update(new Uint8Array(value.buffer, value.byteOffset, value.byteLength)).digest("hex")}`
+    if (value instanceof ArrayBuffer) return `bytes:${new Bun.CryptoHasher("sha256").update(value).digest("hex")}`
+    const record = value as Record<string, unknown>
+    const keys = Object.keys(record).toSorted()
+    const prototype: unknown = Object.getPrototypeOf(value)
+    const name =
+      prototype === Object.prototype || prototype === null
+        ? ""
+        : ((value as { constructor?: { name?: string } }).constructor?.name ?? "?")
+    const own = keys.map((key) => `${JSON.stringify(key)}:${canonical(record[key], stack)}`).join(",")
+    return `${name}{${own}}${name && !keys.length ? String(value) : ""}`
+  } finally {
+    stack.pop()
+  }
+}
+
+const sha256 = (data: string | Uint8Array): string => new Bun.CryptoHasher("sha256").update(data).digest("hex")
+
+async function hashFile(file: string): Promise<string> {
+  try {
+    return sha256(await Bun.file(file).bytes())
+  } catch {
+    return ""
+  }
+}
+
+async function hashFiles(files: Iterable<string>): Promise<Map<string, string>> {
+  const list = [...new Set(files)]
+  const hashes = new Map<string, string>()
+  for (let start = 0; start < list.length; start += 64) {
+    const batch = list.slice(start, start + 64)
+    const values = await Promise.all(batch.map(hashFile))
+    batch.forEach((file, index) => hashes.set(file, values[index]!))
+  }
+  return hashes
+}
+
+async function lockfileHash(rootDir: string): Promise<string> {
+  for (let dir = rootDir; ; dir = dirname(dir)) {
+    const found = LOCKFILES.map((name) => join(dir, name)).filter((file) => existsSync(file))
+    if (found.length)
+      return (await Promise.all(found.map(async (file) => `${basename(file)}:${await hashFile(file)}`))).join(",")
+    if (dirname(dir) === dir) return ""
+  }
+}
+
+/** The hashed parts of the key: each top-level config key, the preset, the mode, the build's env values, Bun's and Hamur's versions and the lockfile. */
+export async function buildCacheKeyParts(hamur: HamurContext): Promise<Record<string, string>> {
+  const { options } = hamur
+  const parts: Record<string, string> = {}
+  for (const name of Object.keys(options).toSorted())
+    parts[`config.${name}`] = sha256(canonical((options as unknown as Record<string, unknown>)[name]))
+  Object.assign(parts, {
+    preset: sha256(canonical(getPreset(options.preset))),
+    mode: sha256(canonical(options.mode)),
+    env: sha256(canonical(hamur.env)),
+    routes: sha256(canonical(hamur.routeFilter?.patterns ?? null)),
+    bun: sha256(`${Bun.version}+${Bun.revision}`),
+    hamur: sha256(pkg.version),
+    lockfile: sha256(await lockfileHash(options.rootDir)),
+  })
+  const deploymentId = vercelDeploymentId(hamur)
+  if (deploymentId) parts.deployment = sha256(deploymentId)
+  return parts
+}
+
+const transpilers = new Map<Bun.JavaScriptLoader, Bun.Transpiler>()
+
+/** The files `entries` import, followed through relative and workspace imports; a package under `node_modules` is the lockfile's. */
+async function localImports(entries: string[]): Promise<string[]> {
+  const seen = new Set<string>()
+  const queue = [...entries]
+  while (queue.length) {
+    const file = queue.pop()!
+    if (seen.has(file)) continue
+    seen.add(file)
+    const loader = LOADERS[extname(file)]
+    if (!loader) continue
+    let transpiler = transpilers.get(loader)
+    if (!transpiler) transpilers.set(loader, (transpiler = new Bun.Transpiler({ loader })))
+    let imports: Bun.Import[]
+    try {
+      imports = transpiler.scanImports(await Bun.file(file).text())
+    } catch {
+      continue
+    }
+    for (const { path } of imports) {
+      let target: string
+      try {
+        target = realPath(Bun.resolveSync(path, dirname(file)))
+      } catch {
+        continue
+      }
+      if (isAbsolute(target) && !target.split(sep).includes("node_modules")) queue.push(target)
+    }
+  }
+  return [...seen]
+}
+
+function presetFile(spec: string | undefined, rootDir: string): string[] {
+  if (!spec) return []
+  if (spec.startsWith("./") || spec.startsWith("../") || isAbsolute(spec)) return [resolve(rootDir, spec)]
+  try {
+    return [Bun.resolveSync(spec, rootDir)]
+  } catch {
+    return []
+  }
+}
+
+/** Files the build reads that no metafile lists: the config files, modules and a preset with what they import, `addWatchFile` paths and the root's package and compiler files. */
+async function fixedInputs(hamur: HamurContext): Promise<string[]> {
+  const { options } = hamur
+  const roots = [options.rootDir, ...options.layers.map((layer) => layer.rootDir)]
+  const layerConfigs = await Promise.all(options.layers.map((layer) => findConfigFile(layer.rootDir)))
+  const configs = [options.configFile, ...layerConfigs].filter((file): file is string => typeof file === "string")
+  const entries = [
+    ...configs,
+    ...moduleFiles(options.modules),
+    ...presetFile(presetSource(options.preset), options.rootDir),
+  ]
+  const files = [
+    ...(await localImports(entries)),
+    ...kitState(hamur).watchFiles,
+    ...roots.flatMap((root) => ROOT_FILES.map((name) => join(root, name))),
+  ]
+  return [...new Set(files)].filter((file) => existsSync(file))
+}
+
+/** The files under `srcDir`, `serverDir`, `publicDir`, `shared/` of the app and of each layer, the server asset dirs and the `addPublicAssets` files; sorted. */
+async function listedFiles(hamur: HamurContext): Promise<string[]> {
+  const { options } = hamur
+  const sources = [
+    { rootDir: options.rootDir, srcDir: options.srcDir, serverDir: options.serverDir, publicDir: options.publicDir },
+    ...options.layers,
+  ]
+  const dirs = new Set([
+    ...sources.flatMap((source) => [source.srcDir, source.serverDir, source.publicDir, join(source.rootDir, "shared")]),
+    ...serverAssetMounts(hamur).flatMap((mount) => mount.dirs),
+  ])
+  const skipped = [options.outputDir, options.buildDir, options.cacheDir]
+  const inside = (file: string, dir: string) => file === dir || file.startsWith(`${dir}${sep}`)
+  const files = new Set<string>()
+  for (const dir of dirs) {
+    const entries: Dirent[] = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])
+    for (const entry of entries) {
+      if (!entry.isFile() && !entry.isSymbolicLink()) continue
+      const file = join(entry.parentPath, entry.name)
+      if (entry.name === PROBE_FILE || skipped.some((skip) => inside(file, skip))) continue
+      const segments = relative(dir, entry.parentPath).split(sep)
+      if (
+        segments.some((segment) => segment === "node_modules" || (segment.startsWith(".") && segment !== ".well-known"))
+      )
+        continue
+      files.add(file)
+    }
+  }
+  for (const source of (await publicSources(hamur)).values())
+    if (source.kind === "dir" && source.file) files.add(source.file)
+  return [...files].toSorted()
+}
+
+/** Every file of the client, server and worker builds' metafile inputs and queried imports, with the nearest `package.json` of each. */
+function builtInputs(hamur: HamurContext, metafiles: Array<Bun.BuildMetafile | undefined>): string[] {
+  const { rootDir } = hamur.options
+  const bundles = serverBundles(hamur)
+  const bases = [rootDir, process.cwd(), ...(bundles ? [bundles.dir] : [])]
+  const files = new Set<string>()
+  for (const metafile of metafiles) {
+    for (const input of Object.keys(metafile?.inputs ?? {})) {
+      if (/^[\w-]+:/.test(input) && !/^[A-Za-z]:[\\/]/.test(input)) continue
+      const path = input.split("?")[0]!
+      const found = bases.map((base) => resolve(base, path)).find((file) => existsSync(file))
+      if (found) files.add(found)
+    }
+  }
+  for (const file of [...workerInputs(hamur), ...queryInputs(hamur)]) if (existsSync(file)) files.add(file)
+  const manifests = new Map<string, string | undefined>()
+  const nearest = (dir: string): string | undefined => {
+    if (manifests.has(dir)) return manifests.get(dir)
+    const own = join(dir, "package.json")
+    const found = existsSync(own) ? own : dirname(dir) === dir ? undefined : nearest(dirname(dir))
+    manifests.set(dir, found)
+    return found
+  }
+  for (const file of [...files]) {
+    const manifest = nearest(dirname(file))
+    if (manifest) files.add(manifest)
+  }
+  return [...files]
+}
+
+const isHashes = (value: unknown): value is Record<string, string> =>
+  typeof value === "object" &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.values(value).every((hash) => typeof hash === "string")
+
+function isStored(value: unknown): value is StoredInputs {
+  if (typeof value !== "object" || value === null) return false
+  const { parts, files, inputs } = value as Record<string, unknown>
+  return isHashes(parts) && Array.isArray(files) && files.every((file) => typeof file === "string") && isHashes(inputs)
+}
+
+async function readStored(file: string): Promise<StoredInputs | undefined> {
+  try {
+    const value: unknown = await Bun.file(file).json()
+    return isStored(value) ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Why no archive has this key: the first key part that differs from the newest stored one. */
+async function keyMiss(dir: string, parts: Record<string, string>): Promise<string> {
+  const names = await readdir(dir).catch((): string[] => [])
+  const archives = await Promise.all(
+    names
+      .filter((name) => name.endsWith(".tar"))
+      .map(async (name) => ({ name, at: (await stat(join(dir, name)).catch(() => undefined))?.mtimeMs ?? 0 })),
+  )
+  for (const { name } of archives.toSorted((a, b) => b.at - a.at)) {
+    const stored = await readStored(join(dir, `${name.slice(0, -".tar".length)}.inputs.json`))
+    if (!stored) continue
+    const changed = [...new Set([...Object.keys(parts), ...Object.keys(stored.parts)])]
+      .toSorted()
+      .find((part) => parts[part] !== stored.parts[part])
+    return changed ? `the key part ${changed} differs from the newest archive's` : "no archive has this key"
+  }
+  return "no archive has this key"
+}
+
+async function outputFiles(outputDir: string): Promise<Record<string, Blob>> {
+  const entries: Record<string, Blob> = {}
+  for (const owned of OUTPUTS) {
+    const path = join(outputDir, owned)
+    const info = await stat(path).catch(() => undefined)
+    if (info?.isFile()) entries[owned] = new Blob([await Bun.file(path).bytes()])
+    if (!info?.isDirectory()) continue
+    const found: Dirent[] = await readdir(path, { recursive: true, withFileTypes: true })
+    for (const entry of found) {
+      const file = join(entry.parentPath, entry.name)
+      if (!entry.isFile() && !(entry.isSymbolicLink() && (await stat(file).catch(() => undefined))?.isFile())) continue
+      entries[relative(outputDir, file).split(sep).join("/")] = new Blob([await Bun.file(file).bytes()])
+    }
+  }
+  return entries
+}
+
+/** Keeps the `keep` newest archives by modification time, with their `.inputs.json`, and drops an index without its archive. */
+export async function pruneBuildCache(dir: string, keep = KEEP): Promise<void> {
+  const names = await readdir(dir).catch((): string[] => [])
+  const archives = await Promise.all(
+    names
+      .filter((name) => name.endsWith(".tar"))
+      .map(async (name) => ({ name, at: (await stat(join(dir, name)).catch(() => undefined))?.mtimeMs ?? 0 })),
+  )
+  const kept = new Set(
+    archives
+      .toSorted((a, b) => b.at - a.at)
+      .slice(0, keep)
+      .map(({ name }) => name.slice(0, -".tar".length)),
+  )
+  for (const name of names) {
+    const key = name.endsWith(".tar")
+      ? name.slice(0, -".tar".length)
+      : name.endsWith(".inputs.json")
+        ? name.slice(0, -".inputs.json".length)
+        : undefined
+    if (key !== undefined && !kept.has(key)) await rm(join(dir, name), { force: true })
+  }
+}
+
+/** The build cache of this build, its key and the hashes of the files known before the bundlers run. */
+export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
+  const { options } = hamur
+  const dir = buildCacheDir(options.cacheDir)
+  const parts = await buildCacheKeyParts(hamur)
+  const key = sha256(canonical(parts))
+  const archive = join(dir, `${key}.tar`)
+  const index = join(dir, `${key}.inputs.json`)
+  const shown = (file: string) => relative(options.rootDir, file).split(sep).join("/")
+  const listed = await listedFiles(hamur)
+  const known = await hashFiles([...listed, ...(await fixedInputs(hamur))])
+  const generated = [options.outputDir, options.buildDir, options.cacheDir]
+  const isGenerated = (file: string) => generated.some((dir) => file === dir || file.startsWith(`${dir}${sep}`))
+  const miss = (reason: string) => ({ restored: false as const, reason })
+  return {
+    key,
+    async restore() {
+      const stored = await readStored(index)
+      if (!stored || !(await Bun.file(archive).exists())) return miss(await keyMiss(dir, parts))
+      const files = new Set(listed.map(shown))
+      const added = [...files].find((file) => !stored.files.includes(file))
+      if (added) return miss(`${added} was added`)
+      const removed = stored.files.find((file) => !files.has(file))
+      if (removed) return miss(`${removed} was removed`)
+      for (const file of known.keys())
+        if (!Object.hasOwn(stored.inputs, shown(file))) return miss(`${shown(file)} is a new input`)
+      for (const [name, hash] of Object.entries(stored.inputs)) {
+        const file = resolve(options.rootDir, name)
+        const now = known.get(file) ?? (await hashFile(file))
+        if (now !== hash) return miss(now === "" ? `the input ${name} is gone` : `the input ${name} changed`)
+      }
+      try {
+        await new Bun.Archive(await Bun.file(archive).bytes()).extract(options.outputDir)
+      } catch (error) {
+        for (const owned of OUTPUTS) await rm(join(options.outputDir, owned), { recursive: true, force: true })
+        return miss(`the archive did not extract (${error instanceof Error ? error.message : String(error)})`)
+      }
+      const now = new Date()
+      await utimes(archive, now, now).catch(() => {})
+      return { restored: true as const }
+    },
+    async store(metafiles) {
+      const hashes = new Map(known)
+      // a file under the output, build or cache directory is written by a build; what it is made from is in the key or the inputs
+      for (const [file, hash] of await hashFiles(
+        builtInputs(hamur, metafiles).filter((file) => !known.has(file) && !isGenerated(file)),
+      ))
+        hashes.set(file, hash)
+      const inputs = Object.fromEntries(
+        [...hashes]
+          .filter(([, hash]) => hash !== "")
+          .map(([file, hash]) => [shown(file), hash] as const)
+          .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+      )
+      const suffix = `${process.pid}-${Math.random().toString(36).slice(2)}`
+      try {
+        await mkdir(dir, { recursive: true })
+        // the old index goes first: a new archive beside it would pass the old index's checks
+        await rm(index, { force: true })
+        await Bun.Archive.write(`${archive}.tmp-${suffix}`, await outputFiles(options.outputDir))
+        await rename(`${archive}.tmp-${suffix}`, archive)
+        await Bun.write(
+          `${index}.tmp-${suffix}`,
+          `${JSON.stringify({ parts, files: listed.map(shown), inputs } satisfies StoredInputs)}\n`,
+        )
+        await rename(`${index}.tmp-${suffix}`, index)
+      } catch (error) {
+        buildLogger("hamur").warn(
+          `Build cache: the build was not stored (${error instanceof Error ? error.message : String(error)})`,
+        )
+        return
+      } finally {
+        await rm(`${archive}.tmp-${suffix}`, { force: true })
+        await rm(`${index}.tmp-${suffix}`, { force: true })
+      }
+      await pruneBuildCache(dir)
+    },
+  }
+}

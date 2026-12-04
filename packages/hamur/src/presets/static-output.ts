@@ -1,0 +1,55 @@
+import { cp, rm } from "node:fs/promises"
+import { join } from "node:path"
+import type { HamurContext } from "../build/context.ts"
+import { buildLogger } from "../log/index.ts"
+import {
+  appWranglerConfig,
+  cloudflareStaticAssets,
+  compatibilityDate,
+  projectName,
+  selectEnvironment,
+  vercelRoutes,
+  WRANGLER_DEPLOY,
+} from "./output.ts"
+import { finalizeStatic, warnStatic } from "./static.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
+
+/** `.vercel/output/` with `config.json` (`version: 3`, the header and redirect routes) and `static/`, no function. */
+export async function finalizeVercelStatic(hamur: HamurContext): Promise<void> {
+  const out = join(hamur.options.rootDir, ".vercel/output")
+  await rm(out, { recursive: true, force: true })
+  await cp(join(hamur.options.outputDir, "public"), join(out, "static"), { recursive: true })
+  await Bun.write(
+    join(out, "config.json"),
+    `${JSON.stringify({ version: 3, routes: vercelRoutes(hamur, new Map(), true) }, null, 2)}\n`,
+  )
+  await warnStatic(hamur)
+  buildLogger("hamur").info("Vercel output directory: .vercel/output (deploy with: vercel deploy --prebuilt)")
+}
+
+/** The `static` output with `_headers` and `_redirects` copied to `dist/`, the directory `netlify` publishes; no function. */
+export async function finalizeNetlifyStatic(hamur: HamurContext): Promise<void> {
+  await finalizeStatic(hamur, false)
+  const dist = join(hamur.options.rootDir, "dist")
+  await rm(dist, { recursive: true, force: true })
+  await cp(join(hamur.options.outputDir, "public"), dist, { recursive: true })
+  buildLogger("hamur").info("Publish directory: dist")
+}
+
+/** The `static` output with `_headers` and `_redirects` in `.output/public/`, which Pages publishes; no `_worker.js`. */
+export async function finalizeCloudflarePagesStatic(hamur: HamurContext): Promise<void> {
+  await finalizeStatic(hamur)
+  buildLogger("hamur").info("Pages output directory: .output/public")
+}
+
+/** The `static` output and `.output/wrangler.json` for `wrangler deploy`: the app's wrangler config without `main`, over a Workers assets block with `html_handling` from `app.trailingSlash`. */
+export async function finalizeCloudflareStatic(hamur: HamurContext): Promise<void> {
+  await finalizeStatic(hamur)
+  const own = { ...selectEnvironment(appWranglerConfig(hamur.options.rootDir), hamur.options.cloudflare.env) }
+  delete own.main
+  const { assets, warnings } = cloudflareStaticAssets(hamur, own)
+  for (const warning of warnings) buildLogger("hamur").warn(diagnostic("HAMUR_W2060", warning))
+  const config = { name: await projectName(hamur), ...own, compatibility_date: compatibilityDate(own), assets }
+  await Bun.write(join(hamur.options.outputDir, "wrangler.json"), `${JSON.stringify(config, null, 2)}\n`)
+  buildLogger("hamur").info(`Deploy with: ${WRANGLER_DEPLOY}`)
+}

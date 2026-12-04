@@ -1,0 +1,356 @@
+import { expect, test } from "bun:test"
+import { createAppContext, type AppContext } from "./app.ts"
+import { createHead } from "./head.ts"
+import { beginIslandPage, markIsland, renderedIslands, renderIsland } from "./island.ts"
+import { createState } from "./state.ts"
+import { parse } from "../shared/serialize.ts"
+
+const appContext = (): AppContext =>
+  createAppContext({ state: createState(), config: { public: {} }, head: createHead() })
+
+function islandPage(
+  checks: {
+    taint?: (value: object | string, path: () => string) => void
+    checkText?: (text: string) => void
+    directives?: string[]
+  } = {},
+) {
+  const app = appContext()
+  const calls: Array<{ props: Record<string, unknown>; idPrefix: string }> = []
+  beginIslandPage(app, {
+    file: "app/pages/blog/[slug].tsx",
+    library: "react",
+    render: async (_component, props, ctx) => {
+      calls.push({ props, idPrefix: ctx.idPrefix })
+      return { html: `<b>${String(props.start)}</b>`, head: '<link rel="stylesheet" href="/x.css">' }
+    },
+    context: { app, url: new URL("http://localhost/blog/a"), route: {} as never, baseURL: "/" },
+    ...checks,
+  })
+  return { app, calls }
+}
+
+function Counter() {
+  return null
+}
+markIsland(Counter, "islands/Counter")
+
+test("an island renders as its own root with the props the browser parses, under a uid in render order", async () => {
+  const { app, calls } = islandPage()
+  const first = renderIsland(app, ":r0:", Counter, { start: 2, when: new Date(0) }, "visible")
+  const second = renderIsland(app, ":r1:", Counter, { start: 3 })
+  expect(first.attributes).toEqual({
+    uid: "i0",
+    component: "#hamur-chunk/islands/Counter",
+    library: "react",
+    on: "visible",
+    props: first.attributes.props!,
+    ssr: "",
+  })
+  expect(parse(first.attributes.props!)).toEqual({ start: 2, when: new Date(0) })
+  expect(second.uid).toBe("i1")
+  expect(await first.html).toBe("<b>2</b>")
+  expect(renderIsland(app, ":r0:", Counter, { start: 2, when: new Date(0) }, "visible")).toBe(first)
+  expect(calls.map((call) => call.idPrefix)).toEqual(["i0", "i1"])
+  expect(calls[0]!.props.when).toBeInstanceOf(Date)
+  await second.html
+  expect(renderedIslands(app)).toEqual({
+    keys: ["islands/Counter", "island-directives/visible"],
+    lazy: [],
+    head: ['<link rel="stylesheet" href="/x.css">', '<link rel="stylesheet" href="/x.css">'],
+  })
+  expect(renderedIslands(appContext())).toBeUndefined()
+})
+
+test("an island on a full page, a component outside app/islands/ and a function prop each throw", () => {
+  expect(() => renderIsland(appContext(), ":r0:", Counter)).toThrow(
+    `Island Counter on a fully hydrated page: use defineLazyHydrationComponent for a component that hydrates later, or set meta.hydrate: "islands"`,
+  )
+  const { app } = islandPage()
+  expect(() => renderIsland(app, ":r0:", function Plain() {})).toThrow(
+    "Island component of app/pages/blog/[slug].tsx is not in app/islands/; move it there",
+  )
+  expect(() => renderIsland(app, ":r0:", Counter, { start: 1, onClick: () => {} })).toThrow(
+    `Island prop "onClick" of Counter cannot be serialized`,
+  )
+})
+
+test("island props pass the request's taint check and the dev secret check before they reach the HTML", () => {
+  const secret = { token: "s3cret" }
+  const texts: string[] = []
+  const { app } = islandPage({
+    taint: (value, path) => {
+      if (value === secret)
+        throw Object.assign(new Error(`server-only: ${path()} must not reach the client`), { status: 500 })
+    },
+    checkText: (text) => void texts.push(text),
+  })
+  expect(() => renderIsland(app, ":r0:", Counter, { user: secret })).toThrow(
+    "server-only: props.user must not reach the client",
+  )
+  renderIsland(app, ":r1:", Counter, { start: 1 })
+  expect(texts.map((text) => parse(text))).toEqual([{ start: 1 }])
+})
+
+function Other() {
+  return null
+}
+markIsland(Other, "islands/Other")
+
+test("an island under a directive is lazy and names its directive module; load and only islands are not", async () => {
+  const { app, calls } = islandPage()
+  renderIsland(app, ":r0:", Counter, { start: 1 }, { media: "(max-width: 600px)" })
+  renderIsland(app, ":r1:", Other, {}, "idle")
+  renderIsland(app, ":r2:", Other, {}, "load")
+  renderIsland(app, ":r3:", Counter, {}, { time: 50 })
+  expect(renderedIslands(app)).toMatchObject({
+    keys: [
+      "islands/Counter",
+      "island-directives/media",
+      "islands/Other",
+      "island-directives/idle",
+      "island-directives/time",
+    ],
+    lazy: ["islands/Counter"],
+  })
+  expect(calls).toHaveLength(4)
+  const only = islandPage()
+  const island = renderIsland(only.app, ":r0:", Counter, { start: 4 }, "only")
+  expect(island.attributes).toEqual({
+    uid: "i0",
+    component: "#hamur-chunk/islands/Counter",
+    library: "react",
+    on: "only",
+    props: island.attributes.props!,
+  })
+  expect(island.html).toBeUndefined()
+  expect(only.calls).toEqual([])
+  expect(renderedIslands(only.app)).toMatchObject({ keys: ["islands/Counter"], lazy: [] })
+})
+
+test("each directive writes its on attribute, and never, an unknown name and a bad value throw", () => {
+  const { app } = islandPage()
+  let n = 0
+  const on = (value: unknown) => renderIsland(app, `:r${n++}:`, Counter, {}, value as "load").attributes.on
+  expect(["load", "idle", "visible", "interaction", "only"].map(on)).toEqual([
+    "load",
+    "idle",
+    "visible",
+    "interaction",
+    "only",
+  ])
+  expect(on({ media: "(max-width: 600px)" })).toBe("media:(max-width: 600px)")
+  expect(on({ time: 0 })).toBe("time:0")
+  expect(() => on("never")).toThrow(
+    new TypeError('Island Counter has on="never", which ships no code; render the component without Island'),
+  )
+  expect(() => on("hover")).toThrow(new TypeError('Island Counter has on="hover", which no module adds'))
+  expect(() => on({ hover: { delay: 1 } })).toThrow(
+    new TypeError('Island Counter has on="hover", which no module adds'),
+  )
+  expect(() => on({ time: -1 })).toThrow(
+    new TypeError("Island Counter: time must be a number of milliseconds (got -1)"),
+  )
+  expect(() => on({ time: "5" })).toThrow(
+    new TypeError('Island Counter: time must be a number of milliseconds (got "5")'),
+  )
+  expect(() => on({ media: 3 })).toThrow(new TypeError("Island Counter: media must be a media query string (got 3)"))
+  expect(() => on({ media: "a", time: 1 })).toThrow(
+    new TypeError(
+      'Island Counter has on={"media":"a","time":1}; use load, idle, visible, interaction, only, { media } or { time }',
+    ),
+  )
+  expect(() => on({ visible: true })).toThrow(
+    new TypeError(
+      'Island Counter has on={"visible":true}; use load, idle, visible, interaction, only, { media } or { time }',
+    ),
+  )
+  expect(() => on(5)).toThrow(
+    new TypeError("Island Counter has on=5; use load, idle, visible, interaction, only, { media } or { time }"),
+  )
+})
+
+test("an island's children render first as a root of their own under s<uid>, and the island gets their HTML as slots.default", async () => {
+  const app = appContext()
+  const calls: Array<{ component: unknown; idPrefix: string; slots?: { default?: string } }> = []
+  function Children() {
+    return null
+  }
+  beginIslandPage(app, {
+    file: "app/pages/post.tsx",
+    library: "react",
+    render: async (component, _props, ctx) => {
+      calls.push({ component, idPrefix: ctx.idPrefix, ...(ctx.slots ? { slots: ctx.slots } : {}) })
+      return component === Children
+        ? { html: "<p>children</p>", head: '<link rel="stylesheet" href="/children.css">' }
+        : { html: `<b>${ctx.slots?.default ?? ""}</b>` }
+    },
+    context: { app, url: new URL("http://localhost/post"), route: {} as never, baseURL: "/" },
+  })
+  const island = renderIsland(app, ":r0:", Counter, {}, "load", { component: Children })
+  expect(island.attributes["slot-uid"]).toBe("si0")
+  expect(await island.html).toBe("<b><p>children</p></b>")
+  expect(calls).toEqual([
+    { component: Children, idPrefix: "si0" },
+    { component: Counter, idPrefix: "i0", slots: { default: "<p>children</p>" } },
+  ])
+  expect(renderedIslands(app)?.head).toEqual(['<link rel="stylesheet" href="/children.css">'])
+  const plain = renderIsland(app, ":r1:", Counter, {})
+  expect(plain.attributes).not.toHaveProperty("slot-uid")
+  await plain.html
+  expect(calls[2]).toEqual({ component: Counter, idPrefix: "i1" })
+})
+
+test("children on an only island throw, as it has no server HTML to hold them", () => {
+  const { app } = islandPage()
+  expect(() => renderIsland(app, ":r0:", Counter, {}, "only", { component: Counter })).toThrow(
+    new TypeError(
+      `Island Counter has children and on="only"; children need the island's server HTML, so give it another directive`,
+    ),
+  )
+})
+
+test("a module's directive is taken as a name or as the one key of an object, its options in the serializer's text, and its module is the island's directive chunk", () => {
+  const { app } = islandPage({ directives: ["hover"] })
+  const plain = renderIsland(app, ":r0:", Counter, {}, "hover" as "load")
+  const given = renderIsland(app, ":r1:", Other, {}, { hover: { delay: 200, since: new Date(0) } } as unknown as "load")
+  const bare = renderIsland(app, ":r2:", Other, {}, { hover: undefined } as unknown as "load")
+  expect(plain.attributes.on).toBe("hover")
+  expect(plain.attributes.ssr).toBe("")
+  expect(given.attributes.on!.startsWith("hover:")).toBe(true)
+  expect(parse(given.attributes.on!.slice("hover:".length))).toEqual({ delay: 200, since: new Date(0) })
+  expect(bare.attributes.on).toBe("hover")
+  expect(renderedIslands(app)).toMatchObject({
+    keys: ["islands/Counter", "island-directives/hover", "islands/Other"],
+    lazy: ["islands/Counter", "islands/Other"],
+  })
+  expect(() => renderIsland(app, ":r3:", Counter, {}, "swipe" as "load")).toThrow(
+    new TypeError('Island Counter has on="swipe", which no module adds'),
+  )
+  expect(() => renderIsland(app, ":r4:", Counter, {}, { hover: () => {} } as unknown as "load")).toThrow(
+    new TypeError("Island Counter: the options of on.hover cannot be serialized"),
+  )
+})
+
+test("persist and persistProps are written on the element, also for an only island", () => {
+  const { app } = islandPage()
+  const kept = renderIsland(app, ":r0:", Counter, { start: 1 }, "visible", undefined, {
+    persist: "player",
+    persistProps: true,
+  })
+  expect(kept.attributes).toEqual({
+    uid: "i0",
+    component: "#hamur-chunk/islands/Counter",
+    library: "react",
+    on: "visible",
+    props: kept.attributes.props!,
+    ssr: "",
+    persist: "player",
+    "persist-props": "",
+  })
+  const only = renderIsland(app, ":r1:", Other, {}, "only", undefined, { persist: "menu" })
+  expect(only.attributes).toEqual({
+    uid: "i1",
+    component: "#hamur-chunk/islands/Other",
+    library: "react",
+    on: "only",
+    props: only.attributes.props!,
+    persist: "menu",
+  })
+  expect(
+    renderIsland(app, ":r2:", Other, {}, "load", undefined, { persistProps: false }).attributes,
+  ).not.toHaveProperty("persist")
+})
+
+test("a render pass that runs an island again keeps its persist id; a second island with that id, a bad id and persistProps alone throw", () => {
+  const { app } = islandPage()
+  const first = renderIsland(app, ":r0:", Counter, { start: 1 }, "load", undefined, { persist: "player" })
+  expect(renderIsland(app, ":r0:", Counter, { start: 1 }, "load", undefined, { persist: "player" })).toBe(first)
+  expect(() => renderIsland(app, ":r1:", Other, {}, "load", undefined, { persist: "player" })).toThrow(
+    new Error('Island persist id "player" is used twice'),
+  )
+  expect(() => renderIsland(app, ":r2:", Other, {}, "load", undefined, { persist: "" })).toThrow(
+    new TypeError('Island Other: persist must be a non-empty string (got "")'),
+  )
+  expect(() => renderIsland(app, ":r3:", Other, {}, "load", undefined, { persist: 3 as unknown as string })).toThrow(
+    new TypeError("Island Other: persist must be a non-empty string (got 3)"),
+  )
+  expect(() => renderIsland(app, ":r4:", Other, {}, "load", undefined, { persistProps: true })).toThrow(
+    new TypeError("Island Other has persistProps but no persist id"),
+  )
+})
+
+test("an island marked with a second library renders through that library's renderComponent and carries its name", async () => {
+  const app = appContext()
+  const seen: string[] = []
+  beginIslandPage(app, {
+    file: "app/pages/index.ts",
+    library: "html",
+    render: async () => (seen.push("html"), { html: "<i>html</i>" }),
+    context: { app, url: new URL("http://localhost/"), route: {} as never, baseURL: "/" },
+  })
+  function Like() {}
+  markIsland(Like, "islands/Like", "svelte", {
+    renderComponent: async (_component, _props, ctx) => (
+      seen.push(`svelte ${ctx.idPrefix}`),
+      { html: "<i>svelte</i>" }
+    ),
+  })
+  function Own() {}
+  markIsland(Own, "islands/Own")
+  const like = renderIsland(app, "a", Like, {})
+  const own = renderIsland(app, "b", Own, {})
+  expect(like.attributes.library).toBe("svelte")
+  expect(own.attributes.library).toBe("html")
+  expect([await like.html, await own.html, ...seen]).toEqual(["<i>svelte</i>", "<i>html</i>", "svelte i0", "html"])
+})
+
+test("a second-library island of a library the page's render does not hold fails", () => {
+  const { app } = islandPage()
+  function Like() {}
+  markIsland(Like, "islands/Like", "svelte")
+  expect(() => renderIsland(app, "a", Like, {})).toThrow(
+    "Island Like is a svelte island, but experimental.islands.libraries does not list svelte",
+  )
+})
+
+test("an island marked with its library's server entry renders through it, and its chunk is one of the page's", async () => {
+  const app = appContext()
+  beginIslandPage(app, {
+    file: "app/pages/index.ts",
+    library: "html",
+    render: async () => ({ html: "<i>html</i>" }),
+    context: { app, url: new URL("http://localhost/"), route: {} as never, baseURL: "/" },
+  })
+  function Like() {}
+  markIsland(Like, "islands/Like", "svelte", { renderComponent: async () => ({ html: "<i>svelte</i>" }) })
+  function Own() {}
+  markIsland(Own, "islands/Own")
+  const like = renderIsland(app, "a", Like, {}, "visible")
+  const own = renderIsland(app, "b", Own, {})
+  expect(await like.html).toBe("<i>svelte</i>")
+  expect(renderedIslands(app)).toEqual({
+    keys: ["islands/Like", "island-libraries/svelte", "island-directives/visible", "islands/Own"],
+    lazy: ["islands/Like", "island-libraries/svelte"],
+    head: [],
+  })
+  expect(own.attributes.library).toBe("html")
+})
+
+test("the library chunk of an island that waits for a directive waits too, unless another island of the library loads at once", () => {
+  const app = appContext()
+  beginIslandPage(app, {
+    file: "app/pages/index.ts",
+    library: "html",
+    render: async () => ({ html: "" }),
+    context: { app, url: new URL("http://localhost/"), route: {} as never, baseURL: "/" },
+  })
+  function Like() {}
+  markIsland(Like, "islands/Like", "svelte", { renderComponent: async () => ({ html: "" }) })
+  function Other() {}
+  markIsland(Other, "islands/Other", "svelte", { renderComponent: async () => ({ html: "" }) })
+  renderIsland(app, "a", Like, {}, "interaction")
+  expect(renderedIslands(app)!.lazy).toEqual(["islands/Like", "island-libraries/svelte"])
+  renderIsland(app, "b", Other, {})
+  expect(renderedIslands(app)!.lazy).toEqual(["islands/Like"])
+})

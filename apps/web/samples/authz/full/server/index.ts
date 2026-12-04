@@ -1,0 +1,6 @@
+export { lockDocuments } from "./checks.ts"
+export { getDetails } from "./details.ts"
+export { renameDocument } from "./documents.ts"
+export { listDocuments } from "./list.ts"
+export { shareDocument } from "./share.ts"
+export { getDocument } from "./show.ts"

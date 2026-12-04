@@ -1,0 +1,57 @@
+import { eventInternals, type HamurEvent } from "../event.ts"
+
+/** The header each platform sets itself and a client cannot forge there. */
+export const PLATFORM_REQUEST_ID_HEADERS: Readonly<Record<string, string>> = {
+  cloudflare: "cf-ray",
+  vercel: "x-vercel-id",
+  netlify: "x-nf-request-id",
+}
+
+export const DEFAULT_REQUEST_ID_HEADER = "x-request-id"
+
+const VALID = /^[A-Za-z0-9._:@/+=-]{1,200}$/
+
+const callers = new WeakMap<Request, HamurEvent>()
+
+/** An in-process call of the request-bound fetch: the inner event takes the caller's id. */
+export function linkRequest(request: Request, caller: HamurEvent): void {
+  callers.set(request, caller)
+}
+
+/** The event of the request an in-process call or a cache fork was made for, `undefined` for a request from outside. */
+export function callerOf(request: Request): HamurEvent | undefined {
+  return callers.get(request)
+}
+
+/** The header name the event's handler reads and answers. */
+export function requestIdHeader(event: HamurEvent): string {
+  return eventInternals(event).telemetry?.requestIdHeader ?? DEFAULT_REQUEST_ID_HEADER
+}
+
+/** The id when something already read it, else `undefined`; makes none. */
+export function peekRequestId(event: HamurEvent): string | undefined {
+  return eventInternals(event).requestId
+}
+
+function trusted(value: string | null): string | undefined {
+  return value !== null && VALID.test(value) ? value : undefined
+}
+
+function fromRequest(event: HamurEvent): string | undefined {
+  const state = eventInternals(event)
+  const { headers } = event.request
+  const caller = callers.get(event.request)
+  if (caller) return getRequestId(caller)
+  if (state.trustProxy) {
+    const id = trusted(headers.get(requestIdHeader(event)))
+    if (id) return id
+  }
+  const platform = PLATFORM_REQUEST_ID_HEADERS[event.runtime.name]
+  return platform ? trusted(headers.get(platform)) : undefined
+}
+
+/** Made on first read, then fixed for the event. */
+export function getRequestId(event: HamurEvent): string {
+  const state = eventInternals(event)
+  return (state.requestId ??= fromRequest(event) ?? crypto.randomUUID())
+}

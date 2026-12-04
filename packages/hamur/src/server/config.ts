@@ -1,0 +1,53 @@
+import type { HamurRuntimeConfig } from "../app/registry.ts"
+import { isPrerender } from "../shared/prerender.ts"
+import { resolveSite, siteBase, siteOfConfig, type SiteConfig } from "../shared/site.ts"
+import { eventInternals, type HamurEvent } from "./event.ts"
+import { setRuntimePreset } from "./runtime-env.ts"
+import { getRequestURL } from "./utils.ts"
+
+export type ServerRuntimeConfig = HamurRuntimeConfig & Record<string, unknown>
+
+const server: { config?: ServerRuntimeConfig; preset?: string } = {}
+
+/** Called by the app handler: the resolved config on bun, node and dev at start, else the preset name so the error before the first request can say it. */
+export function setServerRuntimeConfig(config: ServerRuntimeConfig | undefined, preset?: string): void {
+  server.config = config
+  server.preset = preset
+  setRuntimePreset(preset)
+}
+
+/** The preset the app handler runs on, once one was made. */
+export function serverPreset(): string | undefined {
+  return server.preset
+}
+
+/** Freezes the config and everything nested in it, so a plugin cannot change what the server reads. */
+export function freezeRuntimeConfig<T>(value: T): T {
+  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
+    Object.freeze(value)
+    for (const child of Object.values(value)) freezeRuntimeConfig(child)
+  }
+  return value
+}
+
+/** The full runtime config, public and private, with every `env("NAME")` resolved at server start. Server only: the payload carries `public` alone. Without an event it is the process's config. */
+export function useRuntimeConfig(event?: HamurEvent): ServerRuntimeConfig {
+  if (event) return (eventInternals(event).runtimeConfig ?? { public: {} }) as ServerRuntimeConfig
+  if (server.config) return server.config
+  throw new Error(
+    `useRuntimeConfig() needs the event before the first request on the ${server.preset ?? "this"} preset; pass the event, or read it in a server plugin`,
+  )
+}
+
+const NO_SITE = resolveSite(siteBase(undefined, "production"), {}, "")
+
+/** The host `site.tenants` is matched against: the one `getRequestURL` trusts, without a trailing dot; none for a prerender request, whose host is a placeholder. */
+export function tenantRequestHost(event: HamurEvent): string | undefined {
+  if (isPrerender(event.request)) return undefined
+  return getRequestURL(event).hostname.replace(/\.$/, "")
+}
+
+/** The resolved `site`, frozen, or the tenant the request's host names; without an event it is the process's base site, with the same rule as `useRuntimeConfig()` before the first request. */
+export function useSiteConfig(event?: HamurEvent): SiteConfig {
+  return siteOfConfig(useRuntimeConfig(event), event && (() => tenantRequestHost(event))) ?? NO_SITE
+}

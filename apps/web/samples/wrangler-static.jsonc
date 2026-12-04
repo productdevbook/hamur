@@ -1,0 +1,5 @@
+{
+  "name": "my-site",
+  "routes": [{ "pattern": "example.com", "custom_domain": true }],
+  "vars": { "ENVIRONMENT": "production" },
+}

@@ -1,0 +1,75 @@
+{
+  "tags": ["todos"],
+  "operationId": "getApiTodos",
+  "parameters": [
+    {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+        "type": "string",
+        "maxLength": 1024
+      }
+    },
+    {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 20
+      }
+    }
+  ],
+  "responses": {
+    "200": {
+      "description": "OK",
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "required": ["items", "nextCursor"],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "done": {
+                      "type": "integer"
+                    },
+                    "created_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "title", "done", "created_at"]
+                }
+              },
+              "nextCursor": {
+                "type": ["string", "null"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "400": {
+      "description": "Validation failed",
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/HamurValidationError"
+          }
+        }
+      }
+    }
+  }
+}

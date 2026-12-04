@@ -1,0 +1,245 @@
+import { expect, test } from "bun:test"
+import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib"
+import { acceptedCodings, compressing, negotiate } from "./encode.ts"
+import { markBufferedBody } from "../server/handler.ts"
+import type { AppHandler } from "./bun.ts"
+
+const OPTIONS = { threshold: 1024, encodings: ["zstd", "br", "gzip"] as Array<"zstd" | "br" | "gzip" | "deflate"> }
+const HTML = `<html><body>${"hello world ".repeat(300)}</body></html>`
+
+function served(make: (request: Request) => Response, options = OPTIONS) {
+  const seen: Request[] = []
+  const handler: AppHandler = { fetch: async (request) => (seen.push(request), make(request)) }
+  const app = compressing(handler, options)
+  return {
+    seen,
+    get: (headers: Record<string, string> = {}, method = "GET") =>
+      app.fetch(new Request("http://x/", { method, headers })),
+  }
+}
+
+const html = (body: BodyInit = HTML, headers: Record<string, string> = {}) =>
+  new Response(body, { headers: { "content-type": "text/html; charset=utf-8", ...headers } })
+const buffered = (body: string, headers: Record<string, string> = {}) => markBufferedBody(html(body, headers))
+const text = async (response: Response, decode: (bytes: Uint8Array) => Uint8Array) =>
+  new TextDecoder().decode(decode(new Uint8Array(await response.arrayBuffer())))
+
+test("q-values rank nothing, they only accept or refuse; * covers the codings not listed", () => {
+  expect(negotiate("br", ["zstd", "br", "gzip"])).toBe("br")
+  expect(negotiate("gzip, br", ["zstd", "br", "gzip"])).toBe("br")
+  expect(negotiate("br;q=0, gzip", ["zstd", "br", "gzip"])).toBe("gzip")
+  expect(negotiate("*", ["br", "gzip"])).toBe("br")
+  expect(negotiate("*;q=0, gzip", ["br", "gzip"])).toBe("gzip")
+  expect(negotiate("identity;q=0", ["br", "gzip"])).toBeUndefined()
+  expect(negotiate("identity", ["br", "gzip"])).toBeUndefined()
+  expect(negotiate("deflate", ["br", "gzip"])).toBeUndefined()
+  expect(negotiate("GZIP;Q=0.5", ["br", "gzip"])).toBe("gzip")
+  expect(negotiate("gzip;q=abc", ["gzip"])).toBeUndefined()
+  expect(negotiate(null, ["gzip"])).toBeUndefined()
+  expect(acceptedCodings("br;q=0.5, *;q=0.1").quality("gzip")).toBe(0.1)
+})
+
+test("GET with Accept-Encoding: br answers content-encoding br that decodes to the same HTML, with Vary and no content-length", async () => {
+  const response = await served(() => html(HTML, { "content-length": String(HTML.length) })).get({
+    "accept-encoding": "br",
+  })
+  expect(response.headers.get("content-encoding")).toBe("br")
+  expect(response.headers.get("vary")).toBe("Accept-Encoding")
+  expect(response.headers.has("content-length")).toBe(false)
+  expect(await text(response, brotliDecompressSync)).toBe(HTML)
+})
+
+test("gzip and deflate decode to the same body; the first coding of encodings the client accepts wins", async () => {
+  const gzip = await served(() => html()).get({ "accept-encoding": "gzip, deflate" })
+  expect(gzip.headers.get("content-encoding")).toBe("gzip")
+  expect(await text(gzip, gunzipSync)).toBe(HTML)
+  const deflate = await served(() => html(), { threshold: 1024, encodings: ["deflate"] }).get({
+    "accept-encoding": "gzip, deflate",
+  })
+  expect(deflate.headers.get("content-encoding")).toBe("deflate")
+  expect(await text(deflate, inflateSync)).toBe(HTML)
+  const server = await served(() => html()).get({ "accept-encoding": "gzip, br" })
+  expect(server.headers.get("content-encoding")).toBe("br")
+})
+
+test("Vary joins an existing Vary and is not repeated", async () => {
+  const joined = await served(() => html(HTML, { vary: "Cookie" })).get({ "accept-encoding": "gzip" })
+  expect(joined.headers.get("vary")).toBe("Cookie, Accept-Encoding")
+  const kept = await served(() => html(HTML, { vary: "accept-encoding" })).get({ "accept-encoding": "gzip" })
+  expect(kept.headers.get("vary")).toBe("accept-encoding")
+})
+
+test("a request without an acceptable coding gets the identity body and no Vary", async () => {
+  for (const headers of [
+    {} as Record<string, string>,
+    { "accept-encoding": "identity" },
+    { "accept-encoding": "identity;q=0" },
+    { "accept-encoding": "br;q=0, gzip;q=0, zstd;q=0" },
+  ]) {
+    const response = await served(() => html()).get(headers)
+    expect(response.headers.has("content-encoding")).toBe(false)
+    expect(response.headers.has("vary")).toBe(false)
+    expect(await response.text()).toBe(HTML)
+  }
+})
+
+test("a body under the threshold is not compressed, by content-length or by reading it", async () => {
+  const small = "x".repeat(500)
+  const read = await served(() => buffered(small)).get({ "accept-encoding": "br" })
+  expect(read.headers.has("content-encoding")).toBe(false)
+  expect(read.headers.get("content-length")).toBe("500")
+  expect(await read.text()).toBe(small)
+  const declared = await served(() => html(small, { "content-length": "500" })).get({ "accept-encoding": "br" })
+  expect(declared.headers.has("content-encoding")).toBe(false)
+  expect(await declared.text()).toBe(small)
+  const custom = await served(() => buffered(small), { threshold: 100, encodings: ["gzip"] }).get({
+    "accept-encoding": "gzip",
+  })
+  expect(custom.headers.get("content-encoding")).toBe("gzip")
+})
+
+test("an already encoded answer, no-transform, an event stream and a binary type are left alone and get no Vary", async () => {
+  const encoded = await served(() => html(HTML, { "content-encoding": "gzip" })).get({ "accept-encoding": "br" })
+  expect(encoded.headers.get("content-encoding")).toBe("gzip")
+  expect(encoded.headers.has("vary")).toBe(false)
+  const transform = await served(() => html(HTML, { "cache-control": "public, no-transform" })).get({
+    "accept-encoding": "br",
+  })
+  expect(transform.headers.has("content-encoding")).toBe(false)
+  const sse = await served(() => new Response(HTML, { headers: { "content-type": "text/event-stream" } })).get({
+    "accept-encoding": "br",
+  })
+  expect(sse.headers.has("content-encoding")).toBe(false)
+  expect(sse.headers.has("vary")).toBe(false)
+  const png = await served(() => new Response(HTML, { headers: { "content-type": "image/png" } })).get({
+    "accept-encoding": "br",
+  })
+  expect(png.headers.has("content-encoding")).toBe(false)
+  expect(await png.text()).toBe(HTML)
+})
+
+test("JSON and +json types compress, charset parameters do not matter", async () => {
+  for (const type of ["application/json", "application/problem+json; charset=utf-8", "image/svg+xml", "text/css"]) {
+    const response = await served(() => new Response(HTML, { headers: { "content-type": type } })).get({
+      "accept-encoding": "gzip",
+    })
+    expect(response.headers.get("content-encoding")).toBe("gzip")
+  }
+})
+
+test("a Range request, a 206, HEAD, 204 and 304 are never compressed", async () => {
+  const ranged = served(() => html())
+  const range = await ranged.get({ "accept-encoding": "br", range: "bytes=0-9" })
+  expect(range.headers.has("content-encoding")).toBe(false)
+  const partial = await served(
+    () =>
+      new Response("0123456789", {
+        status: 206,
+        headers: { "content-type": "text/plain", "content-range": "bytes 0-9/5000" },
+      }),
+  ).get({ "accept-encoding": "br" })
+  expect(partial.status).toBe(206)
+  expect(partial.headers.has("content-encoding")).toBe(false)
+  expect(partial.headers.has("vary")).toBe(false)
+  const head = await served(() => html(HTML, { "content-length": String(HTML.length) })).get(
+    { "accept-encoding": "br" },
+    "HEAD",
+  )
+  expect(head.headers.has("content-encoding")).toBe(false)
+  expect(head.headers.get("content-length")).toBe(String(HTML.length))
+  const empty = await served(() => new Response(null, { status: 204 })).get({ "accept-encoding": "br" })
+  expect([empty.status, empty.headers.has("content-encoding")]).toEqual([204, false])
+})
+
+test("a streamed answer stays streamed and arrives compressed chunk by chunk", async () => {
+  const chunks = Array.from({ length: 4 }, (_, index) => `<p>${String(index).repeat(600)}</p>`)
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const encode = new TextEncoder()
+      controller.enqueue(encode.encode(chunks[0]! + chunks[1]!))
+      await gate
+      controller.enqueue(encode.encode(chunks[2]!))
+      controller.enqueue(encode.encode(chunks[3]!))
+      controller.close()
+    },
+  })
+  const response = await served(() => html(body)).get({ "accept-encoding": "br" })
+  expect(response.headers.get("content-encoding")).toBe("br")
+  const reader = response.body!.getReader()
+  const first = await reader.read()
+  expect(first.done).toBe(false)
+  release()
+  const parts = [first.value!]
+  for (let part = await reader.read(); !part.done; part = await reader.read()) parts.push(part.value)
+  expect(parts.length).toBeGreaterThan(1)
+  const whole = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
+  let at = 0
+  for (const part of parts) (whole.set(part, at), (at += part.length))
+  expect(new TextDecoder().decode(brotliDecompressSync(whole))).toBe(chunks.join(""))
+})
+
+test("a streamed answer whose first chunk is under the threshold reaches the client before the stream ends", async () => {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      controller.enqueue(new TextEncoder().encode("<p>shell</p>"))
+      await gate
+      controller.enqueue(new TextEncoder().encode("<p>rest</p>"))
+      controller.close()
+    },
+  })
+  const response = await served(() => html(body)).get({ "accept-encoding": "br" })
+  expect(response.headers.get("content-encoding")).toBe("br")
+  const reader = response.body!.getReader()
+  const first = await reader.read()
+  expect(first.done).toBe(false)
+  release()
+  const parts = [first.value!]
+  for (let part = await reader.read(); !part.done; part = await reader.read()) parts.push(part.value)
+  const whole = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
+  let at = 0
+  for (const part of parts) (whole.set(part, at), (at += part.length))
+  expect(new TextDecoder().decode(brotliDecompressSync(whole))).toBe("<p>shell</p><p>rest</p>")
+})
+
+test("a strong ETag gains -<coding> when compressed; a weak one and an uncompressed answer keep theirs", async () => {
+  const strong = await served(() => html(HTML, { etag: '"abc"' })).get({ "accept-encoding": "br" })
+  expect(strong.headers.get("etag")).toBe('"abc-br"')
+  const weak = await served(() => html(HTML, { etag: 'W/"abc"' })).get({ "accept-encoding": "br" })
+  expect(weak.headers.get("etag")).toBe('W/"abc"')
+  const plain = await served(() => html(HTML, { etag: '"abc"' })).get({})
+  expect(plain.headers.get("etag")).toBe('"abc"')
+  const small = await served(() => buffered("tiny", { etag: '"abc"' })).get({ "accept-encoding": "br" })
+  expect(small.headers.get("etag")).toBe('"abc"')
+})
+
+test("If-None-Match with the compressed form reaches the handler without the suffix, and the 304 carries the compressed form and Vary", async () => {
+  const app = served((request) =>
+    request.headers.get("if-none-match")?.split(", ").includes('"abc"')
+      ? new Response(null, { status: 304, headers: { etag: '"abc"', "cache-control": "max-age=0" } })
+      : html(HTML, { etag: '"abc"' }),
+  )
+  const response = await app.get({ "accept-encoding": "br", "if-none-match": '"abc-br", "other"' })
+  expect(response.status).toBe(304)
+  expect(response.headers.get("etag")).toBe('"abc-br"')
+  expect(response.headers.get("vary")).toBe("Accept-Encoding")
+  expect(app.seen[0]!.headers.get("if-none-match")).toBe('"abc-br", "other", "abc"')
+  const identity = await app.get({ "accept-encoding": "br", "if-none-match": '"abc"' })
+  expect([identity.status, identity.headers.get("etag")]).toEqual([304, '"abc"'])
+  const mismatch = await app.get({ "accept-encoding": "gzip", "if-none-match": '"abc-br"' })
+  expect(mismatch.status).toBe(200)
+})
+
+test("an answer whose headers are immutable and a set-cookie list survive", async () => {
+  const response = await served(() => {
+    const answer = html()
+    answer.headers.append("set-cookie", "a=1")
+    answer.headers.append("set-cookie", "b=2")
+    return answer
+  }).get({ "accept-encoding": "gzip" })
+  expect(response.headers.getSetCookie()).toEqual(["a=1", "b=2"])
+  expect(response.headers.get("content-encoding")).toBe("gzip")
+})

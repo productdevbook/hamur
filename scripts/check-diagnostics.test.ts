@@ -1,0 +1,232 @@
+import { afterEach, expect, test } from "bun:test"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { checkDiagnostics, PAGES } from "./check-diagnostics.ts"
+
+const roots: string[] = []
+const TABLE = "packages/hamur/src/shared/diagnostics.ts"
+
+function table(rows: string[]): string {
+  return `export const DIAGNOSTICS = {\n${rows.map((row) => `  ${row},`).join("\n")}\n} as const satisfies Record<string, DiagnosticRow>;\n`
+}
+
+function tree(files: Record<string, string>): string {
+  const root = mkdtempSync(join(tmpdir(), "hamur-diagnostics-"))
+  roots.push(root)
+  for (const [path, content] of Object.entries(files)) {
+    const full = join(root, path)
+    mkdirSync(dirname(full), { recursive: true })
+    writeFileSync(full, content)
+  }
+  return root
+}
+
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+})
+
+const report = (root: string, pending: string[] = []) =>
+  checkDiagnostics(root, pending, false).map((v) => `${v.file}:${v.line} ${v.detail}`)
+
+const TWO_ROWS = table([
+  'HAMUR_E0001: { title: "More than one adapter is installed", cause: "The cause.", fix: "The fix." }',
+  'HAMUR_E0002: { title: "No adapter is installed", cause: "The cause.", fix: "The fix." }',
+])
+const USES_BOTH = `throw new ConfigError("HAMUR_E0001", "a");\nthrow new ConfigError(\n  "HAMUR_E0002",\n  "b",\n);\n`
+
+test("a table whose rows are all used, in order and with distinct titles, passes", () => {
+  const root = tree({ [TABLE]: TWO_ROWS, "packages/hamur/src/config/a.ts": USES_BOTH })
+  expect(report(root)).toEqual([])
+})
+
+test("a coded class thrown without a code literal fails", () => {
+  const root = tree({
+    [TABLE]: TWO_ROWS,
+    "packages/hamur/src/config/a.ts": USES_BOTH,
+    "packages/hamur/src/build/b.ts": `const code = pick();\nthrow new ScanError(code, "x");\nthrow new DiagnosticError(\`no code\`);\n`,
+    "packages/hamur/src/build/b.test.ts": `throw new ScanError("no code");\n`,
+  })
+  expect(report(root)).toEqual([
+    "packages/hamur/src/build/b.ts:2 new ScanError() needs a code literal as its first argument, so this check can read it",
+    "packages/hamur/src/build/b.ts:3 new DiagnosticError() needs a code literal as its first argument, so this check can read it",
+  ])
+})
+
+test("two codes with one title fail, whatever the case", () => {
+  const root = tree({
+    [TABLE]: table([
+      'HAMUR_E0001: { title: "More than one adapter is installed", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_E0002: { title: "More than one Adapter is installed", cause: "The cause.", fix: "The fix." }',
+    ]),
+    "packages/hamur/src/config/a.ts": USES_BOTH,
+  })
+  expect(report(root)).toEqual([
+    `${TABLE}:3 "HAMUR_E0002" has the same title as "HAMUR_E0001" (line 2); one problem has one code`,
+  ])
+})
+
+test("a gap in a block fails, so a deleted row shows", () => {
+  const root = tree({
+    [TABLE]: table([
+      'HAMUR_E0001: { title: "One", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_E0003: { title: "Three", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_E1002: { title: "Scan", cause: "The cause.", fix: "The fix." }',
+    ]),
+    "packages/hamur/src/config/a.ts": `new ConfigError("HAMUR_E0001", "a");\nnew ConfigError("HAMUR_E0003", "b");\nnew ScanError("HAMUR_E1002", "c");\n`,
+  })
+  expect(report(root)).toEqual([
+    `${TABLE}:3 "HAMUR_E0003" breaks the order of its block; the next code after "HAMUR_E0001" is HAMUR_E0002`,
+    `${TABLE}:4 "HAMUR_E1002" breaks the order of its block; its first code is HAMUR_E1001`,
+  ])
+})
+
+test("a retired row stays in the table, keeps its place and is used by nothing", () => {
+  const root = tree({
+    [TABLE]: table([
+      'HAMUR_E0001: { title: "One", cause: "The cause.", fix: "The fix.", retired: true }',
+      'HAMUR_W0002: { title: "Two", cause: "The cause.", fix: "The fix." }',
+    ]),
+    "packages/hamur/src/build/a.ts": `logger.warn(diagnostic("HAMUR_W0002", "x"));\n`,
+  })
+  expect(report(root)).toEqual([])
+})
+
+test("a warning written through diagnostic() without a code literal fails", () => {
+  const root = tree({
+    [TABLE]: table(['HAMUR_W0001: { title: "One", cause: "The cause.", fix: "The fix." }']),
+    "packages/hamur/src/build/a.ts": `logger.warn(diagnostic("HAMUR_W0001", "x"));\nlogger.warn(diagnostic(code, "y"));\nlogger.warn(\n  diagnostic(\n    "HAMUR_W0001",\n    "z",\n  ),\n);\n`,
+  })
+  expect(report(root)).toEqual([
+    "packages/hamur/src/build/a.ts:2 diagnostic() needs a code literal as its first argument, so this check can read it",
+  ])
+})
+
+test("a code outside the table, retired, of another package's block, of the wrong letter or of the wrong form fails", () => {
+  const root = tree({
+    [TABLE]: table([
+      'HAMUR_E0001: { title: "One", cause: "The cause.", fix: "The fix.", retired: true }',
+      'HAMUR_W0002: { title: "Two", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_E0003: { title: "Three", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_E5801: { title: "I18n", cause: "The cause.", fix: "The fix." }',
+    ]),
+    "packages/hamur/src/build/a.ts": [
+      `new ScanError("HAMUR_E0001", "a");`,
+      `new ScanError("HAMUR_W0002", "b");`,
+      `diagnostic("HAMUR_E0003", "c");`,
+      `new ScanError("HAMUR_E0009", "d");`,
+      `const key = "HAMUR_E12"; const env = "HAMUR_KEY";`,
+      `new ScanError("HAMUR_E5801", "e");`,
+    ].join("\n"),
+    "packages/i18n/src/b.ts": `new DiagnosticError("HAMUR_E0003", "f");\nnew DiagnosticError("HAMUR_E5801", "g");\n`,
+  })
+  expect(report(root)).toEqual([
+    `packages/hamur/src/build/a.ts:5 "HAMUR_E12" is not HAMUR_E or HAMUR_W and four digits`,
+    `packages/hamur/src/build/a.ts:2 "HAMUR_W0002" is a warning code; an error takes a HAMUR_E code`,
+    `packages/hamur/src/build/a.ts:3 diagnostic("HAMUR_E0003", …) writes a warning; give it a HAMUR_W code, or throw a DiagnosticError`,
+    `packages/hamur/src/build/a.ts:1 "HAMUR_E0001" is retired; give this message a new code`,
+    `packages/hamur/src/build/a.ts:4 "HAMUR_E0009" is not in ${TABLE}`,
+    `packages/hamur/src/build/a.ts:6 "HAMUR_E5801" is outside the numbers of hamur (0001 – 3999)`,
+    `packages/i18n/src/b.ts:1 "HAMUR_E0003" is outside the numbers of i18n (5801 – 5900)`,
+  ])
+})
+
+test("an unused row fails until it is retired", () => {
+  const root = tree({ [TABLE]: TWO_ROWS, "packages/hamur/src/config/a.ts": `new ConfigError("HAMUR_E0001", "a");\n` })
+  expect(report(root)).toEqual([`${TABLE}:3 "HAMUR_E0002" is used nowhere; set retired: true`])
+})
+
+test("a plain Error in src/config, src/scan or src/cli fails unless its file is pending", () => {
+  const root = tree({
+    [TABLE]: TWO_ROWS,
+    "packages/hamur/src/config/a.ts": USES_BOTH,
+    "packages/hamur/src/scan/b.ts": `throw new Error("x");\n`,
+    "packages/hamur/src/cli/c.ts": `throw new Error("y");\n`,
+    "packages/hamur/src/build/d.ts": `throw new Error("a fault in Hamur");\n`,
+  })
+  expect(report(root)).toEqual([
+    "packages/hamur/src/cli/c.ts:1 a plain Error in src/cli/; throw CliError with a code",
+    "packages/hamur/src/scan/b.ts:1 a plain Error in src/scan/; throw ScanError with a code",
+  ])
+  expect(report(root, ["scan/b.ts", "cli/c.ts", "config/a.ts", "config/gone.ts"])).toEqual([
+    "packages/hamur/src/config/a.ts:1 has no plain Error left; remove it from PENDING in scripts/check-diagnostics.ts",
+    "packages/hamur/src/config/gone.ts:1 does not exist; remove it from PENDING in scripts/check-diagnostics.ts",
+  ])
+})
+
+const withPages = (root: string) => checkDiagnostics(root).map((v) => `${v.file}:${v.line} ${v.detail}`)
+
+test("an override names a code of the table and has no heading of its own; a code with no override passes", () => {
+  const root = tree({
+    [TABLE]: TWO_ROWS,
+    "packages/hamur/src/config/a.ts": USES_BOTH,
+    [`${PAGES}/HAMUR_E0001.md`]: "## Cause\n\nA longer cause.\n",
+    [`${PAGES}/HAMUR_E0002.md`]: "# HAMUR_E0002: No adapter is installed\n\n## Cause\n",
+    [`${PAGES}/HAMUR_E0009.md`]: "## Fix\n",
+  })
+  expect(withPages(root)).toEqual([
+    `${PAGES}/HAMUR_E0002.md:1 ${PAGES}/HAMUR_E0002.md starts with its own heading; the heading is generated from the title`,
+    `${PAGES}/HAMUR_E0009.md:1 ${PAGES}/HAMUR_E0009.md has no row in ${TABLE}`,
+  ])
+})
+
+test("a cause or a fix that is missing, empty, over two lines or starts a heading, list or fence fails", () => {
+  const rows = [
+    'HAMUR_E0001: { title: "One", fix: "The fix." }',
+    'HAMUR_E0002: { title: "Two", cause: "The cause.", fix: " " }',
+    'HAMUR_E0003: { title: "Three", cause: "First line.\\nSecond line.", fix: "# Fix" }',
+    'HAMUR_E0004: { title: "Four", cause: "- a list", fix: "1. a list" }',
+    'HAMUR_E0005: { title: "Five", cause: "```ts", fix: "The fix, which is #1 and - fine." }',
+  ]
+  const root = tree({
+    [TABLE]: table(rows),
+    "packages/hamur/src/config/a.ts": rows.map((_, at) => `new ConfigError("HAMUR_E000${at + 1}", "x");`).join("\n"),
+  })
+  expect(report(root)).toEqual([
+    `${TABLE}:2 "HAMUR_E0001" has no cause`,
+    `${TABLE}:3 "HAMUR_E0002" has no fix`,
+    `${TABLE}:4 "HAMUR_E0003" has no cause`,
+    `${TABLE}:4 "HAMUR_E0003" has no fix`,
+    `${TABLE}:5 "HAMUR_E0004" has no cause`,
+    `${TABLE}:5 "HAMUR_E0004" has no fix`,
+    `${TABLE}:6 "HAMUR_E0005" has no cause`,
+  ])
+})
+
+test("a cause that repeats the title, or a fix that repeats the cause, fails whatever its case and punctuation", () => {
+  const root = tree({
+    [TABLE]: table([
+      'HAMUR_E0001: { title: "meta.path is not a literal string", cause: "`meta.path` is not a literal string.", fix: "Write a string literal." }',
+      'HAMUR_E0002: { title: "Two", cause: "Set `framework`.", fix: "set framework" }',
+    ]),
+    "packages/hamur/src/config/a.ts": USES_BOTH,
+  })
+  expect(report(root)).toEqual([
+    `${TABLE}:2 "HAMUR_E0001" has a cause that repeats its title`,
+    `${TABLE}:3 "HAMUR_E0002" has a fix that repeats its cause`,
+  ])
+})
+
+test("a row over several lines is read by its fields, whatever its strings hold", () => {
+  const rows = [
+    "export const DIAGNOSTICS = {",
+    "  HAMUR_E0001: {",
+    '    title: "One",',
+    '    messages: ["a { b: 1 }, title: \\"x\\"", "c"],',
+    '    cause: "Set `{ fix: 1 }` or `retired: true` here.",',
+    '    fix: "Write { title: \\"Two\\" }.",',
+    "  },",
+    "  HAMUR_E0002: {",
+    '    title: "Two",',
+    '    cause: "The cause.",',
+    "  },",
+    "} as const satisfies Record<string, DiagnosticRow>;",
+    "",
+  ].join("\n")
+  const root = tree({ [TABLE]: rows, "packages/hamur/src/config/a.ts": USES_BOTH })
+  expect(report(root)).toEqual([`${TABLE}:8 "HAMUR_E0002" has no fix`])
+})
+
+test("the tree passes", () => {
+  expect(checkDiagnostics(join(import.meta.dir, ".."))).toEqual([])
+})

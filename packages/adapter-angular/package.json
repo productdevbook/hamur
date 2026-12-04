@@ -1,0 +1,30 @@
+{
+  "name": "@hamur/adapter-angular",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./adapter": "./src/adapter.ts",
+    "./error-page": "./src/error-page.ts",
+    "./runtime/server": "./src/runtime/server.ts",
+    "./runtime/client": "./src/runtime/client.ts",
+    "./runtime/island": "./src/runtime/island.ts",
+    "./runtime/keepalive": "./src/keepalive.ts"
+  },
+  "peerDependencies": {
+    "@angular/core": "^22.3.0",
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/platform-server": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.0",
+    "rxjs": "^7.8.2",
+    "typescript": "~6.0.3",
+    "hamur": "workspace:*"
+  },
+  "devDependencies": {
+    "@angular/forms": "22.3.2",
+    "typescript": "6.0.3"
+  }
+}

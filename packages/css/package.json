@@ -1,0 +1,34 @@
+{
+  "name": "@hamur/css",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "hamur": "workspace:*",
+    "sass": "^1.71.0",
+    "sass-embedded": "^1.71.0",
+    "less": "^4.2.0",
+    "stylus": "^0.64.0",
+    "postcss": "^8.4.0"
+  },
+  "peerDependenciesMeta": {
+    "sass": {
+      "optional": true
+    },
+    "sass-embedded": {
+      "optional": true
+    },
+    "less": {
+      "optional": true
+    },
+    "stylus": {
+      "optional": true
+    },
+    "postcss": {
+      "optional": true
+    }
+  }
+}

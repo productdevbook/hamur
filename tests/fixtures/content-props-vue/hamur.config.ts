@@ -1,0 +1,4 @@
+import { defineConfig } from "hamur"
+import content from "@hamur/content"
+
+export default defineConfig({ framework: "vue", modules: [content] })

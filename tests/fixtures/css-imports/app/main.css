@@ -1,0 +1,7 @@
+@import "#app/styles/base.css";
+@import "./styles/a.css";
+@import "modern-normalize/modern-normalize.css";
+
+.hero {
+  background: url("./assets/bg.png");
+}

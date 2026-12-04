@@ -1,0 +1,8 @@
+{
+  "name": "content-props-vue",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  }
+}

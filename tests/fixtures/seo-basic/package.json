@@ -1,0 +1,9 @@
+{
+  "name": "seo-basic",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/seo": "workspace:*",
+    "@hamur/adapter-html": "workspace:*"
+  }
+}

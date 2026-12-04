@@ -1,0 +1,13 @@
+{
+  "sub": "00uid4BxXw6I6TV4m0g3",
+  "name": "John Doe",
+  "nickname": "Jimmy",
+  "given_name": "John",
+  "family_name": "Doe",
+  "preferred_username": "john.doe@example.com",
+  "email": "john.doe@example.com",
+  "email_verified": true,
+  "locale": "en-US",
+  "zoneinfo": "America/Los_Angeles",
+  "updated_at": 1762992000
+}

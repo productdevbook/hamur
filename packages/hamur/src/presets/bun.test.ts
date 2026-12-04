@@ -1,0 +1,622 @@
+import { afterAll, describe, expect, spyOn, test } from "bun:test"
+import type { AdapterServerEntry } from "../adapter/types.ts"
+import { createAppHandler } from "../runtime/handler.ts"
+import type { ErrorContext } from "../server/error-context.ts"
+import type { HamurServer } from "../server/plugin.ts"
+import { setHeader } from "../server/utils.ts"
+import { createEventStream } from "../server/stream.ts"
+import {
+  publish,
+  socketHandlers,
+  type PlatformSocket,
+  type SocketBinding,
+  type WebSocketHooks,
+  type WebSocketOptions,
+  type WebSocketPeer,
+} from "../server/websocket.ts"
+import { bunServe, startCron, unpublishServer, type CronRuntime } from "./bun.ts"
+import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
+
+const closed: { code: number; reason: string; id: string }[] = []
+const errors: unknown[] = []
+const streamClosed: string[] = []
+
+const chat = socket({
+  open(peer) {
+    peer.send(`hello ${peer.params.room} ${peer.context.user}`)
+  },
+  message(peer, message) {
+    if (message === "boom") throw new Error("boom")
+    if (message === "bye") return peer.close(4000, "done")
+    peer.send(typeof message === "string" ? `echo ${message}` : new Uint8Array([...message].reverse()))
+  },
+  close(peer, code, reason) {
+    closed.push({ code, reason, id: peer.id })
+  },
+  error(_peer: WebSocketPeer, error) {
+    errors.push(error)
+  },
+})
+
+const bare = socket({
+  message() {
+    throw new Error("no error hook")
+  },
+})
+
+const livePeers = new Set<WebSocketPeer>()
+const slowRoom = socket({
+  async open(peer) {
+    await Bun.sleep(300)
+    livePeers.add(peer)
+  },
+  close(peer) {
+    livePeers.delete(peer)
+  },
+})
+
+const room = socket({
+  message(peer, message) {
+    if (message === "join") return (peer.subscribe("room"), peer.send("joined"))
+    if (message === "ping") return peer.send("pong")
+    if (typeof message === "string" && message.startsWith("say "))
+      peer.publish("room", `${peer.params.who}: ${message.slice(4)}`)
+  },
+})
+
+const reported: Array<{ error: unknown; context: ErrorContext }> = []
+
+const handler = createAppHandler({
+  routes: [],
+  serverRoot: rootPlugins([
+    {
+      name: "report",
+      load: async () =>
+        ({
+          default: (server: HamurServer) =>
+            void server.hooks.hook("error", (error, _event, context) => void reported.push({ error, context })),
+        }) as never,
+    },
+  ]),
+  adapter: { render: async () => ({ body: "" }) } as unknown as AdapterServerEntry,
+  rootId: "r",
+  serverMiddleware: [
+    {
+      name: "user",
+      handler: async () => ({
+        default: (event: { context: Record<string, unknown> } & Parameters<typeof setHeader>[0]) => {
+          event.context.user = "ada"
+          setHeader(event, "x-from-middleware", "1")
+        },
+      }),
+    },
+  ],
+  serverRoutes: rawRoutes([
+    { name: "ws-room", path: "/ws/:room", websocket: true, handler: async () => ({ default: chat }) },
+    { name: "ws-slow", path: "/slow", websocket: true, handler: async () => ({ default: slowRoom }) },
+    { name: "ws-bare", path: "/bare", websocket: true, handler: async () => ({ default: bare }) },
+    { name: "ws-topics", path: "/topics/:who", websocket: true, handler: async () => ({ default: room }) },
+    {
+      name: "announce",
+      path: "/announce",
+      handler: async () => ({ default: async () => (await publish("room", { news: 1 }), "sent") }),
+    },
+    {
+      name: "events",
+      path: "/events",
+      handler: async () => ({
+        default: (event: Parameters<typeof createEventStream>[0]) => {
+          const stream = createEventStream(event)
+          let n = 0
+          const timer = setInterval(() => stream.push({ n: ++n }), 5)
+          event.request.signal.addEventListener("abort", () => {
+            clearInterval(timer)
+            streamClosed.push("aborted")
+          })
+          stream.push("first\nline")
+          return stream.send()
+        },
+      }),
+    },
+  ]),
+})
+
+const server = Bun.serve({ port: 0, ...bunServe(handler, { maxPayloadLength: 1024 }) })
+const base = `localhost:${server.port}`
+afterAll(() => server.stop(true))
+
+function connect(
+  path: string,
+): Promise<{ ws: WebSocket; messages: unknown[]; next(): Promise<unknown>; closed: Promise<CloseEvent> }> {
+  const ws = new WebSocket(`ws://${base}${path}`)
+  ws.binaryType = "arraybuffer"
+  const messages: unknown[] = []
+  const waiting: ((value: unknown) => void)[] = []
+  ws.onmessage = (event) => {
+    const resolve = waiting.shift()
+    if (resolve) resolve(event.data)
+    else messages.push(event.data)
+  }
+  const closedPromise = new Promise<CloseEvent>((resolve) => (ws.onclose = resolve))
+  return new Promise((resolve, reject) => {
+    ws.onopen = () =>
+      resolve({
+        ws,
+        messages,
+        next: () => (messages.length ? Promise.resolve(messages.shift()) : new Promise((r) => waiting.push(r))),
+        closed: closedPromise,
+      })
+    ws.onerror = () => reject(new Error(`could not connect to ${path}`))
+  })
+}
+
+function fakeSocket(hooks: WebSocketHooks): PlatformSocket {
+  const data = {
+    hooks,
+    event: { request: new Request("http://localhost/"), params: {}, context: {} },
+  } as unknown as SocketBinding
+  return { data, send: () => 0, close: () => {} }
+}
+
+describe("WebSocket hook queue", () => {
+  test("message and close wait for an async open, in the order they arrived", async () => {
+    const log: string[] = []
+    const socket = fakeSocket({
+      async open() {
+        log.push("open:start")
+        await Bun.sleep(50)
+        log.push("open")
+      },
+      message: () => void log.push("message"),
+      close: () => void log.push("close"),
+    })
+    const events = socketHandlers()
+    await Promise.all([events.open(socket), events.message(socket, "hi"), events.close(socket, 1000, "")])
+    expect(log).toEqual(["open:start", "open", "message", "close"])
+  })
+
+  test("an open that rejects reaches error, then message and close still run", async () => {
+    const log: string[] = []
+    const socket = fakeSocket({
+      async open() {
+        await Bun.sleep(10)
+        throw new Error("no")
+      },
+      message: () => void log.push("message"),
+      close: () => void log.push("close"),
+      error: (_peer, error) => void log.push(`error:${(error as Error).message}`),
+    })
+    const events = socketHandlers()
+    await Promise.all([events.open(socket), events.message(socket, "hi"), events.close(socket, 1000, "")])
+    expect(log).toEqual(["error:no", "message", "close"])
+  })
+
+  test("a slow open on one socket does not delay another socket", async () => {
+    const log: string[] = []
+    const slow = fakeSocket({
+      async open() {
+        await Bun.sleep(100)
+        log.push("slow")
+      },
+    })
+    const fast = fakeSocket({ open: () => void log.push("fast") })
+    const events = socketHandlers()
+    await Promise.all([events.open(slow), events.open(fast)])
+    expect(log).toEqual(["fast", "slow"])
+  })
+
+  test("clients closing before a 300 ms open finishes leave no peer in the app's set", async () => {
+    const clients = await Promise.all(Array.from({ length: 20 }, () => connect("/slow")))
+    for (const client of clients) client.ws.close()
+    await Promise.all(clients.map((client) => client.closed))
+    await Bun.sleep(400)
+    expect(livePeers.size).toBe(0)
+  })
+})
+
+describe("WebSockets on Bun.serve", () => {
+  test("open, message and close run with the route params and the middleware context", async () => {
+    const client = await connect("/ws/lobby")
+    expect(await client.next()).toBe("hello lobby ada")
+    client.ws.send("hi")
+    expect(await client.next()).toBe("echo hi")
+    client.ws.send(new Uint8Array([1, 2, 3]))
+    expect(new Uint8Array((await client.next()) as ArrayBuffer)).toEqual(new Uint8Array([3, 2, 1]))
+    client.ws.send("bye")
+    const event = await client.closed
+    expect(event.code).toBe(4000)
+    expect(event.reason).toBe("done")
+    await Bun.sleep(10)
+    expect(closed.at(-1)).toMatchObject({ code: 4000, reason: "done" })
+  })
+
+  test("a hook that throws reaches error and the socket stays open", async () => {
+    const client = await connect("/ws/x")
+    await client.next()
+    client.ws.send("boom")
+    client.ws.send("after")
+    expect(await client.next()).toBe("echo after")
+    expect(errors).toHaveLength(1)
+    expect((errors[0] as Error).message).toBe("boom")
+    client.ws.close()
+    await client.closed
+  })
+
+  test("a hook error on a route without an error hook reaches the server error hook with phase websocket and handled false", async () => {
+    reported.length = 0
+    const client = await connect("/bare")
+    client.ws.send("anything")
+    while (!reported.length) await Bun.sleep(5)
+    expect(reported).toHaveLength(1)
+    expect((reported[0]!.error as Error).message).toBe("no error hook")
+    expect(reported[0]!.context).toMatchObject({
+      phase: "websocket",
+      handled: false,
+      route: "/bare",
+      masked: { status: 500 },
+    })
+    expect(reported[0]!.context.requestId).toMatch(/^[0-9a-f-]{36}$/)
+    client.ws.close()
+    await client.closed
+  })
+
+  test("headers set by middleware go out with the upgrade response", async () => {
+    const response = await fetch(`http://${base}/ws/x`, {
+      headers: {
+        upgrade: "websocket",
+        connection: "Upgrade",
+        "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
+        "sec-websocket-version": "13",
+      },
+    })
+    expect(response.status).toBe(101)
+    expect(response.headers.get("x-from-middleware")).toBe("1")
+  })
+
+  test("a message above maxPayloadLength closes the socket", async () => {
+    const client = await connect("/ws/x")
+    await client.next()
+    client.ws.send("x".repeat(2048))
+    expect([1006, 1009]).toContain((await client.closed).code)
+  })
+
+  test("a plain GET gets 426, an in-process call 501", async () => {
+    const plain = await fetch(`http://${base}/ws/x`)
+    expect(plain.status).toBe(426)
+    expect(plain.headers.get("upgrade")).toBe("websocket")
+    const inProcess = await handler.fetch(new Request("http://localhost/ws/x", { headers: { upgrade: "websocket" } }))
+    expect(inProcess.status).toBe(501)
+  })
+})
+
+describe("WebSocket topics on Bun.serve", () => {
+  test("of three clients, two in room: a peer's publish reaches the other subscriber only, and a route's publish reaches both", async () => {
+    const [a, b, c] = await Promise.all([connect("/topics/a"), connect("/topics/b"), connect("/topics/c")])
+    for (const client of [a, b]) {
+      client.ws.send("join")
+      expect(await client.next()).toBe("joined")
+    }
+    a.ws.send("say hi")
+    expect(await b.next()).toBe("a: hi")
+    const announced = await fetch(`http://${base}/announce`)
+    expect(announced.status).toBe(200)
+    expect(await a.next()).toBe('{"news":1}')
+    expect(await b.next()).toBe('{"news":1}')
+    c.ws.send("ping")
+    expect(await c.next()).toBe("pong")
+    for (const client of [a, b, c]) {
+      client.ws.close()
+      await client.closed
+    }
+  })
+})
+
+test("publish reaches the server a bunServe fetch saw until unpublishServer, which the preset's stop calls", async () => {
+  const published: string[] = []
+  const stub = {
+    upgrade: () => false,
+    requestIP: () => null,
+    timeout: () => {},
+    publish: (topic: string, data: string) => void published.push(`${topic} ${data}`),
+  } as unknown as Bun.Server<SocketBinding>
+  await bunServe({ fetch: async () => new Response("x") }, { maxPayloadLength: 1024 }).fetch(
+    new Request("http://localhost/"),
+    stub,
+  )
+  await publish("room", "before")
+  unpublishServer(stub)
+  await publish("room", "after")
+  expect(published).toEqual(["room before"])
+})
+
+describe("WebSocket origin check", () => {
+  const opened: string[] = []
+  const seen: Array<[string | null, string]> = []
+  const guarded = (options?: WebSocketOptions) =>
+    socket({ open: (peer) => void opened.push(peer.request.url) }, options)
+  const route = (path: string, handler: unknown) => ({
+    name: path,
+    path,
+    websocket: true as const,
+    handler: async () => ({ default: handler }),
+  })
+  const routes = rawRoutes([
+    route("/default", guarded()),
+    route("/list", guarded({ origin: ["https://a.example"] })),
+    route("/any", guarded({ origin: "any" })),
+    route(
+      "/fn",
+      guarded({
+        origin: (origin, event) => {
+          seen.push([origin, event.url.pathname])
+          return origin === "https://fn.example" || origin === null
+        },
+      }),
+    ),
+  ])
+  const adapter = { render: async () => ({ body: "" }) } as unknown as AdapterServerEntry
+  const serve = (server?: Parameters<typeof createAppHandler>[0]["server"], origin?: string) =>
+    Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      ...bunServe(createAppHandler({ routes: [], adapter, rootId: "r", serverRoutes: routes, server, origin }), {
+        maxPayloadLength: 1024,
+      }),
+    })
+  const plain = serve()
+  const allowing = serve({ originCheck: { allow: ["https://admin.example"] } })
+  const proxied = serve({ trustProxy: true })
+  const pinned = serve({ trustProxy: true }, "https://example.com")
+  afterAll(() => {
+    plain.stop(true)
+    allowing.stop(true)
+    proxied.stop(true)
+    pinned.stop(true)
+  })
+
+  async function upgrade(
+    server: ReturnType<typeof serve>,
+    path: string,
+    headers: Record<string, string> = {},
+  ): Promise<Response> {
+    const response = await fetch(`http://127.0.0.1:${server.port}${path}`, {
+      headers: {
+        upgrade: "websocket",
+        connection: "Upgrade",
+        "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
+        "sec-websocket-version": "13",
+        ...headers,
+      },
+    })
+    await response.body?.cancel()
+    return response
+  }
+  const status = async (
+    server: ReturnType<typeof serve>,
+    path: string,
+    origin?: string,
+    extra: Record<string, string> = {},
+  ) => (await upgrade(server, path, { ...(origin === undefined ? {} : { origin }), ...extra })).status
+  const settle = () => Bun.sleep(30)
+
+  test("by default another origin gets 403 JSON before open; no Origin and the same origin upgrade", async () => {
+    const before = opened.length
+    const refused = await upgrade(plain, "/default", { origin: "https://evil.example" })
+    expect(refused.status).toBe(403)
+    expect(refused.headers.get("content-type")).toContain("application/json")
+    const body = await (
+      await fetch(`http://127.0.0.1:${plain.port}/default`, {
+        headers: { upgrade: "websocket", origin: "https://evil.example" },
+      })
+    ).json()
+    expect(body).toMatchObject({ status: 403, message: "WebSocket origin not allowed" })
+    await settle()
+    expect(opened.length).toBe(before)
+
+    expect(await status(plain, "/default")).toBe(101)
+    expect(await status(plain, "/default", `http://127.0.0.1:${plain.port}`)).toBe(101)
+    expect(await status(plain, "/default", `https://127.0.0.1:${plain.port}`)).toBe(101)
+    expect(await status(plain, "/default", "null")).toBe(403)
+    expect(await status(plain, "/default", `http://127.0.0.1:${plain.port! + 1}`)).toBe(403)
+    await settle()
+    expect(opened.length).toBe(before + 3)
+  })
+
+  test("server.originCheck.allow adds origins to the default", async () => {
+    expect(await status(allowing, "/default", "https://admin.example")).toBe(101)
+    expect(await status(allowing, "/default", "https://other.example")).toBe(403)
+    expect(await status(plain, "/default", "https://admin.example")).toBe(403)
+  })
+
+  test("an origin list passes exactly those origins and an absent Origin", async () => {
+    expect(await status(plain, "/list", "https://a.example")).toBe(101)
+    expect(await status(plain, "/list", "https://b.example")).toBe(403)
+    expect(await status(plain, "/list", `http://127.0.0.1:${plain.port}`)).toBe(403)
+    expect(await status(plain, "/list")).toBe(101)
+  })
+
+  test('"any" passes every origin', async () => {
+    expect(await status(plain, "/any", "https://evil.example")).toBe(101)
+    expect(await status(plain, "/any", "null")).toBe(101)
+  })
+
+  test("a function receives (origin, event) and decides", async () => {
+    seen.length = 0
+    expect(await status(plain, "/fn", "https://fn.example")).toBe(101)
+    expect(await status(plain, "/fn", "https://evil.example")).toBe(403)
+    expect(await status(plain, "/fn")).toBe(101)
+    expect(seen).toEqual([
+      ["https://fn.example", "/fn"],
+      ["https://evil.example", "/fn"],
+      [null, "/fn"],
+    ])
+  })
+
+  test("with server.trustProxy the forwarded host is the host of the page", async () => {
+    expect(await status(proxied, "/default", "https://app.test", { "x-forwarded-host": "app.test" })).toBe(101)
+    expect(await status(proxied, "/default", "https://other.test", { "x-forwarded-host": "app.test" })).toBe(403)
+    expect(await status(plain, "/default", "https://app.test", { "x-forwarded-host": "app.test" })).toBe(403)
+  })
+
+  test("with a public origin only that exact origin upgrades; another scheme, port or the request's own host gets 403", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      expect(await status(pinned, "/default", "https://example.com")).toBe(101)
+      expect(await status(pinned, "/default", "http://example.com")).toBe(403)
+      expect(await status(pinned, "/default", "https://example.com:8443")).toBe(403)
+      expect(await status(pinned, "/default", "http://127.0.0.1:" + pinned.port)).toBe(403)
+      expect(
+        await status(pinned, "/default", "https://evil.test", {
+          "x-forwarded-host": "evil.test",
+          "x-forwarded-proto": "https",
+        }),
+      ).toBe(403)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  test("a refused origin is logged once per process", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      for (let i = 0; i < 3; i++) expect(await status(plain, "/default", "https://log-once.example")).toBe(403)
+      expect(await status(plain, "/default", "https://log-twice.example")).toBe(403)
+      const lines = warn.mock.calls.map((call) => String(call[0]))
+      expect(lines.filter((line) => line.includes("https://log-once.example"))).toHaveLength(1)
+      expect(lines.filter((line) => line.includes("https://log-twice.example"))).toHaveLength(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+})
+
+describe("server-sent events on Bun.serve", () => {
+  test("events stream to the client and a disconnect aborts the request", async () => {
+    const controller = new AbortController()
+    const response = await fetch(`http://${base}/events`, { signal: controller.signal })
+    expect(response.headers.get("content-type")).toBe("text/event-stream; charset=utf-8")
+    const reader = response.body!.getReader()
+    const decoder = new TextDecoder()
+    let text = ""
+    while (!text.includes('data: {"n":2}')) text += decoder.decode((await reader.read()).value)
+    expect(text.startsWith("data: first\ndata: line\n\n")).toBe(true)
+    expect(text).toContain('data: {"n":1}\n\n')
+    controller.abort()
+    for (let i = 0; i < 50 && streamClosed.length === 0; i++) await Bun.sleep(10)
+    expect(streamClosed).toEqual(["aborted"])
+  })
+})
+
+describe("idle timeout", () => {
+  test("an event stream turns the request's idle timeout off; other responses keep it", async () => {
+    const calls: [Request, number][] = []
+    const stub = {
+      upgrade: () => false,
+      requestIP: () => null,
+      publish: () => 0,
+      timeout: (request: Request, seconds: number) => void calls.push([request, seconds]),
+    } as unknown as Bun.Server<SocketBinding>
+    const reply = (type: string) =>
+      bunServe(
+        { fetch: async () => new Response("x", { headers: { "content-type": type } }) },
+        { maxPayloadLength: 1024 },
+      )
+    const sse = new Request("http://localhost/events")
+    await reply("text/event-stream; charset=utf-8").fetch(sse, stub)
+    expect(calls).toEqual([[sse, 0]])
+    await reply("text/html; charset=utf-8").fetch(new Request("http://localhost/"), stub)
+    expect(calls).toHaveLength(1)
+  })
+})
+
+test("startCron gives each schedule one Bun.cron in UTC, unref'd; scheduledTime is the minute it fires in, also when the last run settled a hair before a boundary, else the planned time", async () => {
+  const at = (h: number, m: number, s = 0, ms = 0) => Date.UTC(2026, 10, 2, h, m, s, ms)
+  const iso = (time: number) => new Date(time).toISOString()
+  let now = at(10, 0, 30)
+  const jobs: Array<{ schedule: string; fire: () => unknown; tz: string; unref: boolean; stopped: boolean }> = []
+  const runs: Array<[string, string[], string]> = []
+  let settle = () => {}
+  const runtime: CronRuntime = {
+    cron(schedule, fire, { tz }) {
+      const job = { schedule, fire, tz, unref: false, stopped: false }
+      jobs.push(job)
+      return { stop: () => void (job.stopped = true), unref: () => void (job.unref = true) }
+    },
+    now: () => now,
+    run: (cron, tasks, time) => (
+      runs.push([cron, [...tasks], iso(time)]),
+      new Promise<void>((resolve) => (settle = resolve))
+    ),
+  }
+  const stop = startCron(
+    [
+      { cron: "@hourly", schedule: "0 * * * *", tasks: ["a", "b"] },
+      { cron: "*/15 * * * *", schedule: "*/15 * * * *", tasks: ["c"] },
+    ],
+    runtime,
+  )
+  expect(jobs.map(({ schedule, tz, unref }) => [schedule, tz, unref])).toEqual([
+    ["0 * * * *", "UTC", true],
+    ["*/15 * * * *", "UTC", true],
+  ])
+  const quarter = jobs[1]!
+  now = at(10, 15, 0, 4)
+  let done = quarter.fire() as Promise<void>
+  expect(runs.at(-1)).toEqual(["*/15 * * * *", ["c"], iso(at(10, 15))])
+  now = at(10, 29, 59, 999)
+  settle()
+  await done
+  now = at(10, 45, 0, 5)
+  done = quarter.fire() as Promise<void>
+  expect(runs.at(-1)![2]).toBe(iso(at(10, 45)))
+  now = at(10, 59, 10)
+  settle()
+  await done
+  now = at(11, 1, 30)
+  done = quarter.fire() as Promise<void>
+  expect(runs.at(-1)![2]).toBe(iso(at(11, 0)))
+  settle()
+  await done
+  stop()
+  expect(jobs.map(({ stopped }) => stopped)).toEqual([true, true])
+})
+
+describe("early hints on the bun preset", () => {
+  const page = (server?: { earlyHints?: boolean }) =>
+    Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      ...bunServe(
+        createAppHandler({
+          routes: [{ name: "index", path: "/", children: [], component: async () => ({ default: "index" }) }],
+          adapter: { render: async () => ({ body: "page" }) } as unknown as AdapterServerEntry,
+          rootId: "r",
+          server,
+          manifest: { entry: "/_hamur/entry.js", css: ["/_hamur/app.css"], routes: { index: { js: [], css: [] } } },
+        }),
+        { maxPayloadLength: 1024 },
+      ),
+    })
+
+  test("the answer carries the Link header and no 103 is possible", async () => {
+    const server = page({ earlyHints: true })
+    try {
+      const response = await fetch(`http://127.0.0.1:${server.port}/`, { headers: { accept: "text/html" } })
+      expect(response.headers.get("link")).toBe(
+        "</_hamur/app.css>; rel=preload; as=style, </_hamur/entry.js>; rel=modulepreload; crossorigin",
+      )
+    } finally {
+      server.stop(true)
+    }
+  })
+
+  test("with the default the answer has no Link header", async () => {
+    const server = page()
+    try {
+      const response = await fetch(`http://127.0.0.1:${server.port}/`, { headers: { accept: "text/html" } })
+      expect(response.headers.get("link")).toBeNull()
+    } finally {
+      server.stop(true)
+    }
+  })
+})

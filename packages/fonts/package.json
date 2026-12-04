@@ -1,0 +1,14 @@
+{
+  "name": "@hamur/fonts",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts",
+    "./providers": "./src/providers/index.ts"
+  },
+  "peerDependencies": {
+    "hamur": "workspace:*"
+  }
+}

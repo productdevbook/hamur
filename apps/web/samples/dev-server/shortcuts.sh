@@ -1,0 +1,2 @@
+HAMUR_DEV_SHORTCUTS=1 hamur dev
+HAMUR_DEV_SHORTCUTS=0 hamur dev

@@ -1,0 +1,14 @@
+{
+  "name": "css-postcss",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/css": "workspace:*",
+    "@hamur/adapter-react": "workspace:*",
+    "@hamur/adapter-vue": "workspace:*"
+  },
+  "devDependencies": {
+    "postcss": "8.5.31",
+    "sass": "1.104.1"
+  }
+}

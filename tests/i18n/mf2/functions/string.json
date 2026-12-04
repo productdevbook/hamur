@@ -1,0 +1,88 @@
+{
+  "$comment": "Unicode MessageFormat 2.0 test suite, copied (content unchanged, this comment added) from https://github.com/unicode-org/message-format-wg/blob/LDML48.2/test/tests/functions/string.json at tag LDML48.2 (the newest tag; the repository has none for LDML 49). Pinned specification: UTS #35 Part 9, LDML 49 (06 section 13.20). Copyright Unicode, Inc.; used under the Unicode License v3, see LICENSE in this directory.",
+  "$schema": "../../schemas/v0/tests.schema.json",
+  "scenario": "String function",
+  "description": "The built-in formatter for strings.",
+  "defaultTestProperties": {
+    "bidiIsolation": "none",
+    "locale": "en-US"
+  },
+  "tests": [
+    {
+      "src": ".input {$foo :string} .match $foo |1| {{one}} * {{other}}",
+      "params": [
+        {
+          "name": "foo",
+          "value": "1"
+        }
+      ],
+      "exp": "one"
+    },
+    {
+      "src": ".input {$foo :string} .match $foo 1 {{one}} * {{other}}",
+      "params": [
+        {
+          "name": "foo",
+          "value": "1"
+        }
+      ],
+      "exp": "one"
+    },
+    {
+      "src": ".input {$foo :string} .match $foo 1 {{one}} * {{other}}",
+      "params": [
+        {
+          "name": "foo",
+          "value": "2"
+        }
+      ],
+      "exp": "other"
+    },
+    {
+      "src": ".input {$foo :string} .match $foo 1 {{one}} * {{other}}",
+      "exp": "other",
+      "expErrors": [
+        {
+          "type": "unresolved-variable"
+        }
+      ]
+    },
+    {
+      "description": "NFC: keys are normalized (unquoted)",
+      "src": ".local $x = {Ḍ̇ :string} .match $x Ḍ̇ {{Not normalized}} Ḍ̇ {{Normalized}} * {{Wrong}}",
+      "expErrors": [
+        {
+          "type": "duplicate-variant"
+        }
+      ]
+    },
+    {
+      "description": "NFC: keys are normalized (quoted)",
+      "src": ".local $x = {Ḍ̇ :string} .match $x |Ḍ̇| {{Not normalized}} |Ḍ̇| {{Normalized}} * {{Wrong}}",
+      "expErrors": [
+        {
+          "type": "duplicate-variant"
+        }
+      ]
+    },
+    {
+      "description": "NFC: keys are normalized (mixed)",
+      "src": ".local $x = {Ḍ̇ :string} .match $x Ḍ̇ {{Not normalized}} |Ḍ̇| {{Normalized}} * {{Wrong}}",
+      "expErrors": [
+        {
+          "type": "duplicate-variant"
+        }
+      ]
+    },
+    {
+      "description": "NFC: :string normalizes the comparison value (un-normalized selector, normalized key)",
+      "src": ".local $x = {Ḍ̇ :string} .match $x Ḍ̇ {{Right}} * {{Wrong}}",
+      "exp": "Right"
+    },
+    {
+      "description": "NFC: keys are normalized (normalized selector, un-normalized key)",
+      "src": ".local $x = {Ḍ̇ :string} .match $x Ḍ̇ {{Right}} * {{Wrong}}",
+      "exp": "Right"
+    }
+  ]
+}

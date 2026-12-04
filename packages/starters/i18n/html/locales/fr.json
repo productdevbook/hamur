@@ -1,0 +1,9 @@
+{
+  "nav": { "home": "Accueil", "about": "À propos" },
+  "home": {
+    "title": "Bienvenue",
+    "hello": "Bonjour {name}",
+    "visits": "{count, plural, =0 {Aucune visite} one {# visite} other {# visites}}"
+  },
+  "about": { "title": "À propos", "text": "Cette page est /about en anglais et /fr/a-propos en français." }
+}

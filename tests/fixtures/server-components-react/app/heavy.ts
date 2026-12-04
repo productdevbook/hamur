@@ -1,0 +1,1 @@
+export const HEAVY = "HAMUR_HEAVY_MARKER_594"

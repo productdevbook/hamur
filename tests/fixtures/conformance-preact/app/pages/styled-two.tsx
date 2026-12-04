@@ -1,0 +1,15 @@
+import { Link, useHead } from "@hamur/adapter-preact"
+
+export const meta = { layout: "styled" }
+
+export default function StyledTwo() {
+  useHead({ title: "Styled two", meta: [{ name: "description", content: "Styled two page" }] })
+  return (
+    <main>
+      <h1>Styled two</h1>
+      <p>
+        <Link to="/styled">Styled one</Link>
+      </p>
+    </main>
+  )
+}

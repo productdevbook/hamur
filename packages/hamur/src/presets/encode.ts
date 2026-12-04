@@ -1,0 +1,193 @@
+import { constants, createBrotliCompress, createDeflate, createGzip } from "node:zlib"
+import * as zlib from "node:zlib"
+import type { Transform } from "node:stream"
+import type { CompressCoding, CompressOptions } from "../config/types.ts"
+import { isBufferedBody } from "../server/handler.ts"
+import type { AppHandler } from "./bun.ts"
+
+const COMPRESSIBLE =
+  /^(text\/|application\/(javascript|x-javascript|json|ld\+json|manifest\+json|xml|x-ndjson|wasm|vnd\.ms-fontobject|[\w.-]+\+(json|xml))|image\/(svg\+xml|x-icon|vnd\.microsoft\.icon)|font\/(ttf|otf))/
+const NO_BODY = new Set([101, 204, 205, 206, 304])
+
+type Fetch = AppHandler["fetch"]
+
+type Encoder = Transform & { flush(kind: number, callback: () => void): void; flush(callback: () => void): void }
+
+const zstd = (zlib as unknown as { createZstdCompress?: () => Encoder }).createZstdCompress
+
+function encoder(coding: CompressCoding): Encoder {
+  if (coding === "gzip") return createGzip() as Encoder
+  if (coding === "deflate") return createDeflate() as Encoder
+  if (coding === "zstd") return zstd!()
+  return createBrotliCompress({ params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }) as Encoder
+}
+
+/** The codings of `wanted` this runtime can write. */
+function available(wanted: readonly CompressCoding[]): CompressCoding[] {
+  return wanted.filter((coding) => coding !== "zstd" || typeof zstd === "function")
+}
+
+/** RFC 9110 §12.5.3: the quality of each coding the header lists; a coding it does not list has `*`'s quality, else 0. */
+export function acceptedCodings(header: string | null): { quality(coding: string): number } {
+  const listed = new Map<string, number>()
+  for (const part of (header ?? "").split(",")) {
+    const [name, ...params] = part.trim().toLowerCase().split(";")
+    if (!name) continue
+    let quality = 1
+    for (const param of params) {
+      const [key, value] = param.split("=").map((piece) => piece.trim())
+      if (key === "q") quality = value !== undefined && /^\d(\.\d{0,3})?$/.test(value) ? Number(value) : 0
+    }
+    listed.set(name, quality)
+  }
+  return { quality: (coding) => listed.get(coding) ?? listed.get("*") ?? 0 }
+}
+
+/** The first of `encodings` the header accepts, or `undefined` for the identity form. */
+export function negotiate(header: string | null, encodings: readonly CompressCoding[]): CompressCoding | undefined {
+  if (header === null) return undefined
+  const accepted = acceptedCodings(header)
+  return available(encodings).find((coding) => accepted.quality(coding) > 0)
+}
+
+function appendVary(headers: Headers): void {
+  const vary = headers.get("vary")
+  if (vary === null) headers.set("vary", "Accept-Encoding")
+  else if (vary.trim() !== "*" && !/(^|,)\s*accept-encoding\s*(,|$)/i.test(vary))
+    headers.set("vary", `${vary}, Accept-Encoding`)
+}
+
+function suffixETag(headers: Headers, coding: string): void {
+  const etag = headers.get("etag")
+  if (etag !== null && !etag.startsWith("W/") && etag.endsWith('"') && etag.length > 1)
+    headers.set("etag", `${etag.slice(0, -1)}-${coding}"`)
+}
+
+/** A strong ETag the client got for a compressed form is the handler's own with `-<coding>` removed. */
+function strippedETags(header: string, coding: string): string[] {
+  return [...header.matchAll(new RegExp(`(W/)?"([^"]*)-${coding}"`, "g"))].map(
+    (match) => `${match[1] ?? ""}"${match[2]}"`,
+  )
+}
+
+function compressedStream(source: ReadableStream<Uint8Array>, coding: CompressCoding): ReadableStream<Uint8Array> {
+  const z = encoder(coding)
+  const reader = source.getReader()
+  const flushKind = coding === "gzip" || coding === "deflate" ? constants.Z_SYNC_FLUSH : undefined
+  let produced = false
+  const flush = () =>
+    new Promise<void>((resolve) =>
+      flushKind === undefined ? z.flush(() => resolve()) : z.flush(flushKind, () => resolve()),
+    )
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      z.on("data", (chunk: Buffer) => {
+        produced = true
+        controller.enqueue(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength))
+      })
+      z.on("end", () => controller.close())
+      z.on("error", (error) => {
+        controller.error(error)
+        void reader.cancel(error).catch(() => {})
+      })
+    },
+    async pull() {
+      produced = false
+      while (!produced) {
+        const { done, value } = await reader.read()
+        if (done) return void z.end()
+        z.write(value)
+        await flush()
+      }
+    },
+    cancel(reason) {
+      z.destroy()
+      return reader.cancel(reason)
+    },
+  })
+}
+
+/**
+ * `server.compress` for the bun and node presets. Picks the first of `encodings` the request accepts and
+ * compresses a compressible answer of `threshold` bytes or more when its length is known, and a stream at once, chunk by chunk.
+ */
+export function compressing(handler: AppHandler, options: CompressOptions): { fetch: Fetch } {
+  return {
+    async fetch(request: Request, platform?: Parameters<Fetch>[1]) {
+      const get = request.method === "GET" || request.method === "HEAD"
+      const coding =
+        get && !request.headers.has("range")
+          ? negotiate(request.headers.get("accept-encoding"), options.encodings)
+          : undefined
+      let forwarded = request
+      const ifNoneMatch = request.headers.get("if-none-match")
+      if (get && ifNoneMatch !== null && coding !== undefined) {
+        const stripped = strippedETags(ifNoneMatch, coding)
+        if (stripped.length > 0) {
+          const headers = new Headers(request.headers)
+          headers.set("if-none-match", [ifNoneMatch, ...stripped].join(", "))
+          forwarded = new Request(request, { headers })
+        }
+      }
+      const response = await handler.fetch(forwarded, platform)
+      return encodeResponse(request, response, coding, options)
+    },
+  }
+}
+
+async function encodeResponse(
+  request: Request,
+  response: Response,
+  coding: CompressCoding | undefined,
+  options: CompressOptions,
+): Promise<Response> {
+  if (coding === undefined || request.method === "HEAD" || NO_BODY.has(response.status) || response.body === null) {
+    return response.status === 304 && coding !== undefined ? suffixedNotModified(request, response, coding) : response
+  }
+  const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? ""
+  if (
+    response.headers.has("content-encoding") ||
+    type === "text/event-stream" ||
+    !COMPRESSIBLE.test(type) ||
+    /(^|[\s,])no-transform([\s,;=]|$)/i.test(response.headers.get("cache-control") ?? "")
+  ) {
+    return response
+  }
+  const headers = new Headers(response.headers)
+  const init = { status: response.status, statusText: response.statusText }
+  const length = Number(headers.get("content-length"))
+  if (headers.has("content-length") && Number.isFinite(length) && length < options.threshold) return response
+  let source: ReadableStream<Uint8Array> = response.body
+  if (!headers.has("content-length") && isBufferedBody(response)) {
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    if (bytes.length < options.threshold) {
+      headers.set("content-length", String(bytes.length))
+      return new Response(bytes as BodyInit, { ...init, headers })
+    }
+    source = new Blob([bytes]).stream()
+  }
+  appendVary(headers)
+  headers.set("content-encoding", coding)
+  headers.delete("content-length")
+  headers.delete("accept-ranges")
+  suffixETag(headers, coding)
+  return new Response(compressedStream(source, coding), { ...init, headers })
+}
+
+/** The 304 of a client that holds the compressed form of a strong tag carries that form, unless the handler already answered with the tag the client sent. */
+function suffixedNotModified(request: Request, response: Response, coding: CompressCoding): Response {
+  const etag = response.headers.get("etag")
+  const sent = request.headers.get("if-none-match")
+  if (
+    etag === null ||
+    sent === null ||
+    etag.startsWith("W/") ||
+    sent.includes(etag) ||
+    !sent.includes(`${etag.slice(0, -1)}-${coding}"`)
+  )
+    return response
+  const headers = new Headers(response.headers)
+  appendVary(headers)
+  suffixETag(headers, coding)
+  return new Response(null, { status: 304, statusText: response.statusText, headers })
+}

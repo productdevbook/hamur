@@ -1,0 +1,10 @@
+{
+  "home": { "title": "الرئيسية", "hello": "مرحبا {name}" },
+  "cart": { "items": "{count, plural, zero {# عناصر} one {عنصر} two {عنصران} few {# عناصر} many {# عنصرا} other {# عنصر}}" },
+  "posts": { "at": "نشر في {at, date, long}" },
+  "status": {
+    "pick": "{s, select, open {مفتوح} closed {مغلق} other {غير معروف}}",
+    "open": "مفتوح",
+    "closed": "مغلق"
+  }
+}

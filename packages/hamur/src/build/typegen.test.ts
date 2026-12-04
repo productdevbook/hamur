@@ -1,0 +1,892 @@
+import { afterEach, expect, test } from "bun:test"
+import { mkdir, mkdtemp, readdir, realpath, rm, stat, symlink, utimes } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { addWasm } from "../../../../tests/utils/wasm.ts"
+import { ASSET_EXTENSIONS } from "./assets.ts"
+import { addLayout, addRouteMiddleware } from "../kit/index.ts"
+import { createContext } from "./context.ts"
+import { declaredPluginName, providedKeys } from "./typegen.ts"
+import { writePageTypes } from "./typegen-pages.ts"
+
+const apps: FakeApp[] = []
+afterEach(async () => {
+  await Promise.all(apps.splice(0).map((app) => app.cleanup()))
+})
+
+const config = (body: string) => `export default { framework: "fake", ${body} };`
+const types = async (app: FakeApp) => (await readdir(join(app.root, ".hamur/types"))).sort()
+
+async function typegenApp(files: Record<string, string>, body: string): Promise<FakeApp> {
+  const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files }, config(body))
+  apps.push(app)
+  await createContext({ rootDir: app.root })
+  return app
+}
+
+test("functions.d.ts holds the id table of the door's handlers, each typed from its definition", async () => {
+  const fn = `import { defineHandler } from "hamur/server";\nexport const list = defineHandler({ method: "GET", handler: () => [1] });\nexport type Row = number;\n`
+  const app = await typegenApp(
+    {
+      "server/index.ts": `export { list } from "./admin/users.ts";\n`,
+      "server/admin/users.ts": fn,
+      "server/helpers.ts": `export const x = 1;`,
+    },
+    "",
+  )
+  const id = new Bun.CryptoHasher("sha256").update("#server#list").digest("hex").slice(0, 16)
+  const type = `typeof import("../../server/admin/users")["list"]`
+  expect(await Bun.file(join(app.root, ".hamur/types/functions.d.ts")).text()).toBe(
+    [
+      "interface HamurFunctions {",
+      `  "admin/users.ts#list": { id: "${id}"; input: Parameters<${type}>[0]; output: Awaited<ReturnType<${type}>> };`,
+      "}",
+      "",
+    ].join("\n"),
+  )
+  expect(await Bun.file(join(app.root, ".hamur/types/hamur.d.ts")).text()).toContain(
+    `/// <reference path="./functions.d.ts" />`,
+  )
+})
+
+test("a page of a root with its own door keeps its route name in the app's program, with no import of its file", async () => {
+  const app = await typegenApp(
+    {
+      "server/index.ts": "",
+      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/server/index.ts": "",
+      "layers/base/app/pages/from-layer.ts": `export default () => "layer";`,
+      "layers/base/app/pages/from-layer.load.ts": `export const load = () => ({ a: 1 });`,
+    },
+    `extends: ["./layers/base"]`,
+  )
+  const loaders = await Bun.file(join(app.root, ".hamur/types/loaders.d.ts")).text()
+  const search = await Bun.file(join(app.root, ".hamur/types/search.d.ts")).text()
+  expect(loaders).toContain(`"from-layer": unknown;`)
+  expect(search).toContain(`"from-layer": Record<string, string | string[]>;`)
+  expect(`${loaders}${search}`).not.toContain("layers/base")
+})
+
+test("loaders.d.ts types a blocking = false load's data as a promise of its result, a page's and a layout's", async () => {
+  const app = await typegenApp(
+    {
+      "app/pages/dash.ts": `export default () => "dash";`,
+      "app/pages/dash.load.ts": `export const blocking = false;\nexport const load = async () => ({ stats: 1 });`,
+      "app/pages/plain.ts": `export default () => "plain";`,
+      "app/pages/plain.load.ts": `export const load = () => ({ a: 1 });`,
+      "app/layouts/side.ts": `export default () => "side";`,
+      "app/layouts/side.load.ts": `export const blocking = false;\nexport const load = () => ({ b: 1 });`,
+    },
+    "",
+  )
+  const loaders = await Bun.file(join(app.root, ".hamur/types/loaders.d.ts")).text()
+  expect(loaders).toContain(`"dash": Promise<Awaited<ReturnType<typeof import("../../app/pages/dash.load")["load"]>>>;`)
+  expect(loaders).toContain(`"plain": Awaited<ReturnType<typeof import("../../app/pages/plain.load")["load"]>>;`)
+  expect(loaders).toContain(
+    `"layout:side": Promise<Awaited<ReturnType<typeof import("../../app/layouts/side.load")["load"]>>>;`,
+  )
+})
+
+test("routes.d.ts gives each page, GET server route, public file and proxy or redirect rule its path, and none with typescript.typedPaths false", async () => {
+  const server = [
+    `import { defineHandler } from "hamur/server";`,
+    `export const item = defineHandler({ route: "/api/items/:id", method: "GET", handler: () => 1 });`,
+    `export const create = defineHandler({ route: "/api/items", method: "POST", handler: () => 1 });`,
+    `export const any = defineHandler({ route: "/api/any", method: "*", raw: true, handler: () => 1 });`,
+    "",
+  ].join("\n")
+  const page = `export default () => "x";`
+  const app = await typegenApp(
+    {
+      "app/pages/blog/[slug].ts": page,
+      "app/pages/docs/[...path].ts": page,
+      "app/pages/opt/[[id]].ts": page,
+      "server/items.ts": server,
+      "server/index.ts": `export { any, create, item } from "./items.ts";\n`,
+      "public/favicon.ico": "x",
+      "public/files/a `${b}`.txt": "x",
+    },
+    `app: { linkProtocols: ["https", "web+hamur"] }, routeRules: { "/old/**": { redirect: "/blog/**" }, "/ext/*/x": { proxy: "https://x.test/**" }, "/**": { headers: { a: "1" } } }`,
+  )
+  const routes = await Bun.file(join(app.root, ".hamur/types/routes.d.ts")).text()
+  const block = (name: string) =>
+    routes.slice(
+      routes.indexOf(`  interface ${name} {`),
+      routes.indexOf("  }", routes.indexOf(`  interface ${name} {`)) + 3,
+    )
+  expect(block("HamurRoutePaths")).toBe(
+    [
+      "  interface HamurRoutePaths {",
+      '    "blog-slug": `/blog/${string}`;',
+      '    "docs-path": `/docs/${string}`;',
+      '    "index": `/`;',
+      '    "opt-id": `/opt` | `/opt/${string}`;',
+      '    "server /api/any": `/api/any`;',
+      '    "server /api/items/:id": `/api/items/${string}`;',
+      '    "public /favicon.ico": `/favicon.ico`;',
+      '    "public /files/a `${b}`.txt": `/files/a \\`\\${b}\\`.txt`;',
+      '    "proxy /ext/*/x": `/ext/${string}/x`;',
+      '    "redirect /old/**": `/old` | `/old/${string}`;',
+      "  }",
+    ].join("\n"),
+  )
+  expect(block("HamurLinkProtocols")).toBe(
+    ["  interface HamurLinkProtocols {", '    "https": true;', '    "web+hamur": true;', "  }"].join("\n"),
+  )
+  await createContext({ rootDir: app.root, overrides: { typescript: { typedPaths: false } } })
+  const untyped = await Bun.file(join(app.root, ".hamur/types/routes.d.ts")).text()
+  expect(untyped).toContain(`"blog-slug": { slug: string };`)
+  expect(untyped).not.toContain("HamurRoutePaths")
+  expect(untyped).not.toContain("HamurLinkProtocols")
+})
+
+test("an escaped page name gives a literal URL type, an optional param with text gives its two URLs, and no name or param type holds the escape", async () => {
+  const page = `export default () => "x";`
+  const app = await typegenApp(
+    {
+      "app/pages/smileys/[x+3a]-[x+29].ts": page,
+      "app/pages/[[lang]]-docs.ts": page,
+      "app/pages/t/[x+3a][name].ts": page,
+    },
+    "",
+  )
+  const routes = await Bun.file(join(app.root, ".hamur/types/routes.d.ts")).text()
+  expect(routes).toContain('    "smileys-x+3a-x+29": `/smileys/:-)`;')
+  expect(routes).toContain('    "lang-docs": `/docs` | `/${string}-docs`;')
+  expect(routes).toContain('    "t-x+3aname": `/t/:${string}`;')
+  await createContext({ rootDir: app.root, overrides: { typescript: { typedPaths: false } } })
+  const untyped = await Bun.file(join(app.root, ".hamur/types/routes.d.ts")).text()
+  expect(untyped).toContain('"smileys-x+3a-x+29": {};')
+  expect(untyped).toContain('"lang-docs": { lang?: string };')
+  expect(untyped).toContain('"t-x+3aname": { name: string };')
+})
+
+test("routes.d.ts names each layout of the app, its layers and modules, and no middleware; none writes no interface", async () => {
+  const fn = `export default () => {};`
+  const app = await createApp(
+    {
+      "app/pages/index.ts": fn,
+      "app/layouts/default.ts": fn,
+      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/app/layouts/admin.ts": fn,
+      "app/middleware/myAuth.ts": fn,
+    },
+    config(`extends: ["./layers/base"]`),
+  )
+  apps.push(app)
+  const module = () => {
+    addLayout({ name: "wide", file: "/module/wide.ts" })
+    addRouteMiddleware({ path: "/module/count.ts", global: true })
+  }
+  await createContext({ rootDir: app.root, overrides: { modules: [module] } })
+  const routes = await Bun.file(join(app.root, ".hamur/types/routes.d.ts")).text()
+  const block = (name: string) =>
+    routes.slice(
+      routes.indexOf(`  interface ${name} {`),
+      routes.indexOf("  }", routes.indexOf(`  interface ${name} {`)) + 3,
+    )
+  expect(block("HamurLayouts")).toBe(
+    ["  interface HamurLayouts {", '    "default": true;', '    "admin": true;', '    "wide": true;', "  }"].join("\n"),
+  )
+  expect(routes).not.toContain("Middleware")
+  const bare = await typegenApp({}, "")
+  const none = await Bun.file(join(bare.root, ".hamur/types/routes.d.ts")).text()
+  expect(none).not.toContain("HamurLayouts")
+})
+
+test("typescript.strict and typescript.tsConfig reach .hamur/tsconfig.json and the four contexts; prepare:types changes a context before it is written", async () => {
+  const hook = `hooks: { "prepare:types": (contexts) => { contexts.shared.include.push("../extra"); contexts.app.compilerOptions.types.push("node"); globalThis.__hamurContexts = Object.keys(contexts); } }`
+  const app = await typegenApp(
+    {},
+    `typescript: { strict: false, tsConfig: { noUnusedLocals: true, lib: ["ESNext"], paths: { "$lib/*": ["../lib/*"] }, rootDirs: ["../gen"] } }, ${hook}`,
+  )
+  const read = async (file: string) =>
+    (await Bun.file(join(app.root, ".hamur", file)).json()) as {
+      compilerOptions: Record<string, unknown>
+      include: string[]
+    }
+  expect((globalThis as { __hamurContexts?: string[] }).__hamurContexts).toEqual(["app", "server", "shared", "node"])
+  for (const file of [
+    "tsconfig.json",
+    "tsconfig.app.json",
+    "tsconfig.server.json",
+    "tsconfig.shared.json",
+    "tsconfig.node.json",
+  ]) {
+    const { compilerOptions } = await read(file)
+    expect([file, compilerOptions.strict, compilerOptions.noUnusedLocals, compilerOptions.lib]).toEqual([
+      file,
+      false,
+      true,
+      ["ESNext"],
+    ])
+    const paths = compilerOptions.paths as Record<string, string[] | undefined>
+    expect([file, paths["$lib/*"], paths["~/*"], paths["@/*"], paths["#shared/*"], paths["#hamur/*"]]).toEqual([
+      file,
+      ["../lib/*"],
+      undefined,
+      undefined,
+      undefined,
+      ["./*"],
+    ])
+    expect([file, compilerOptions.rootDirs]).toEqual([
+      file,
+      file === "tsconfig.json" || file === "tsconfig.app.json" ? ["..", "./types/pages", "../gen"] : ["../gen"],
+    ])
+  }
+  expect((await read("tsconfig.shared.json")).include).toEqual(["../shared", "./types-shared", "../extra"])
+  expect((await read("tsconfig.app.json")).compilerOptions.types).toEqual(["bun", "node"])
+  expect((await read("tsconfig.json")).compilerOptions.types).toEqual(["bun"])
+  expect((await read("tsconfig.server.json")).compilerOptions.types).toEqual(["bun"])
+  expect((await readdir(join(app.root, ".hamur/types-server"))).sort()).toEqual(["hamur.d.ts"])
+  expect(await Bun.file(join(app.root, ".hamur/types-server/hamur.d.ts")).text()).not.toContain("imports.d.ts")
+  expect(await Bun.file(join(app.root, ".hamur/types-shared/env.d.ts")).text()).toContain(
+    "    readonly prerender?: boolean;\n    readonly worker: boolean;\n    readonly env: ImportMetaEnv;\n  }",
+  )
+  expect(await Bun.file(join(app.root, ".hamur/types/env.d.ts")).text()).not.toContain("readonly env:")
+  expect(await Bun.file(join(app.root, ".hamur/types/env.d.ts")).text()).toContain(
+    "glob<T = unknown>(patterns: string | string[], options: HamurGlobOptions & { eager: true }): Record<string, T>;",
+  )
+})
+
+test("typegen writes no imports.d.ts in either context and removes any stray file in types/ and types-server/", async () => {
+  const app = await typegenApp(
+    {
+      "app/utils/hello.ts": `export const hello = () => "hi";`,
+      "app/composables/useGreeting.ts": `export const useGreeting = () => "hi";`,
+      "server/utils/clock.ts": `export const now = () => 1;`,
+    },
+    "",
+  )
+  expect(await types(app)).not.toContain("imports.d.ts")
+
+  await Bun.write(join(app.root, ".hamur/types/old.d.ts"), "export {};\n")
+  await Bun.write(
+    join(app.root, ".hamur/types/imports.d.ts"),
+    "export {};\ndeclare global {\n  const hello: () => string;\n}\n",
+  )
+  await mkdir(join(app.root, ".hamur/types/keep"), { recursive: true })
+  await Bun.write(join(app.root, ".hamur/types/keep/inner.d.ts"), "export {};\n")
+  await Bun.write(
+    join(app.root, ".hamur/types-server/imports.d.ts"),
+    "export {};\ndeclare global {\n  const now: () => number;\n}\n",
+  )
+  await Bun.write(join(app.root, ".hamur/types-server/old.d.ts"), "export {};\n")
+  await createContext({ rootDir: app.root })
+
+  expect(await types(app)).toEqual([
+    "assets.d.ts",
+    "config.d.ts",
+    "env.d.ts",
+    "errors.d.ts",
+    "fetch-routes.d.ts",
+    "functions.d.ts",
+    "hamur.d.ts",
+    "keep",
+    "loaders.d.ts",
+    "markdown.d.ts",
+    "pages",
+    "plugins.d.ts",
+    "routes.d.ts",
+    "search.d.ts",
+    "server.d.ts",
+    "tasks.d.ts",
+  ])
+  expect(await Bun.file(join(app.root, ".hamur/types/keep/inner.d.ts")).exists()).toBe(true)
+  expect(await Bun.file(join(app.root, ".hamur/types/hamur.d.ts")).text()).not.toContain("imports.d.ts")
+  expect((await readdir(join(app.root, ".hamur/types-server"))).sort()).toEqual(["hamur.d.ts"])
+  expect(await Bun.file(join(app.root, ".hamur/types-server/hamur.d.ts")).text()).not.toContain("imports.d.ts")
+})
+
+test("graphql.d.ts survives a schema with errors while server.graphql is on and goes when it is off", async () => {
+  const schema = join("server/graphql/schema.graphql")
+  const app = await typegenApp({ [schema]: "type Query { hello: String }\n" }, "server: { graphql: true }")
+  expect(await types(app)).toContain("graphql.d.ts")
+
+  await app.write(schema, "type Query { hello: \n")
+  await createContext({ rootDir: app.root, dev: true })
+  expect(await types(app)).toContain("graphql.d.ts")
+
+  await createContext({ rootDir: app.root, dev: true, overrides: { server: { graphql: false } } })
+  const left = await types(app)
+  expect(left).not.toContain("graphql.d.ts")
+  expect(left).not.toContain("graphql-operations.d.ts")
+})
+
+test("assets.d.ts declares each build.assetsInclude entry as a string module", async () => {
+  const app = await typegenApp({}, `build: { assetsInclude: ["glb", "png"] }`)
+  const assets = await Bun.file(join(app.root, ".hamur/types/assets.d.ts")).text()
+  expect(assets).toContain(`declare module "*.glb" {\n  const url: string;\n  export default url;\n}`)
+  expect(assets.match(/declare module "\*\.png"/g)).toHaveLength(1)
+})
+
+test("assets.d.ts declares every asset extension and *.css as an ambient module, and hamur.d.ts references it after env.d.ts", async () => {
+  const app = await typegenApp({}, "")
+  const assets = await Bun.file(join(app.root, ".hamur/types/assets.d.ts")).text()
+  for (const extension of ASSET_EXTENSIONS)
+    expect(assets).toContain(`declare module "*.${extension}" {\n  const url: string;\n  export default url;\n}`)
+  expect(assets).toContain(`declare module "*.css";`)
+  for (const query of ["raw", "url", "inline"])
+    expect(assets).toContain(`declare module "*?${query}" {\n  const text: string;\n  export default text;\n}`)
+  expect(assets).toContain(
+    `declare module "*?meta" {\n  const meta: import("hamur").ImageMeta;\n  export default meta;\n}`,
+  )
+  expect(assets).toContain(`declare module "*?placeholder" {\n  const url: string;\n  export default url;\n}`)
+  expect(assets).toContain(
+    `declare module "*?worker" {\n  const W: { new (options?: WorkerOptions): Worker };\n  export default W;\n}`,
+  )
+  expect(assets).toContain(
+    `declare module "*?sharedworker" {\n  const W: { new (options?: string | WorkerOptions): SharedWorker };\n  export default W;\n}`,
+  )
+  expect(assets).not.toContain("?component")
+  expect(assets).not.toMatch(/^(import|export)\b/m)
+  const references = (await Bun.file(join(app.root, ".hamur/types/hamur.d.ts")).text()).trim().split("\n")
+  expect(references.indexOf(`/// <reference path="./assets.d.ts" />`)).toBe(
+    references.indexOf(`/// <reference path="./env.d.ts" />`) + 1,
+  )
+})
+
+test("fetch-routes.d.ts keys HamurAppRoutes by exact URL, then lists the dynamic routes as path segments in the order the router tries them", async () => {
+  const handler = (value: string) => `export default () => (${value});`
+  const app = await typegenApp(
+    {
+      "POST /api/posts": handler(`{ created: true }`),
+      "GET /api/posts/:id": handler(`{ id: 1 }`),
+      "GET /api/posts/new": handler(`{ draft: true }`),
+      "/api/search": handler(`{ results: [] }`),
+      "GET /files/**:path": handler(`{ file: 1 }`),
+      "GET /docs/:lang?": handler(`{ docs: 1 }`),
+      "GET /feeds/:name.xml": handler(`{ feed: 1 }`),
+    },
+    "",
+  )
+  const server = await Bun.file(join(app.root, ".hamur/types/fetch-routes.d.ts")).text()
+  const exact = [...server.matchAll(/^ {4}"([^"]+)": \{ (.*) \};$/gm)].map((match) => [
+    match[1],
+    [...match[2]!.matchAll(/(?:^|; )"([^"]+)": \{ data/g)].map((method) => method[1]),
+  ])
+  expect(exact).toEqual([
+    ["/api/posts", ["POST"]],
+    ["/api/posts/new", ["GET"]],
+    ["/api/search", ["*"]],
+    ["/docs", ["GET"]],
+  ])
+  const dynamic = [...server.matchAll(/^ {6}\{ path: (.*?); methods: \{ "([^"]+)"/gm)].map((match) => [
+    match[1],
+    match[2],
+  ])
+  expect(dynamic).toEqual([
+    ['["api", "posts", string]', "GET"],
+    ['["feeds", `${string}.xml`]', "GET"],
+    ['["docs", string]', "GET"],
+    ['["files", string, ...string[]]', "GET"],
+  ])
+})
+
+test("fetch-routes.d.ts splits the dynamic routes into chunks of 500, so a lookup stays under the recursion limit", async () => {
+  const files: Record<string, string> = {}
+  for (let index = 0; index < 501; index++) files[`GET /r${index}/:id`] = `export default () => (${index});`
+  const app = await typegenApp(files, "")
+  const server = await Bun.file(join(app.root, ".hamur/types/fetch-routes.d.ts")).text()
+  const chunks = server.split("\n").filter((line) => line === "    [").length
+  expect(chunks).toBe(2)
+  expect([...server.matchAll(/^ {6}\{ path:/gm)].length).toBe(501)
+})
+
+test("providedKeys reads the top-level keys of a provide literal: shorthand, quoted and method entries, not nested ones", () => {
+  expect(
+    providedKeys(
+      `export default definePlugin(() => ({ provide: { track, "a-b": 1, run() { return { inner: 1 }; }, list: [{ x: 1 }], k: { nested: 1 } } }));`,
+    ),
+  ).toEqual(["track", "a-b", "run", "list", "k"])
+  expect(providedKeys(`export default definePlugin(() => {})`)).toEqual([])
+})
+
+test("declaredPluginName reads the name literal of the exported plugin object, not a nested one", () => {
+  expect(declaredPluginName(`export default definePlugin({ order: 1, name: "analytics", setup() {} });`)).toBe(
+    "analytics",
+  )
+  expect(declaredPluginName(`export default definePlugin<{}>({\n  name: 'a-b',\n})`)).toBe("a-b")
+  expect(declaredPluginName(`export default { setup() { return { provide: { name: "x" } }; } };`)).toBeUndefined()
+  expect(declaredPluginName(`export default definePlugin(() => ({ provide: { name: "x" } }));`)).toBeUndefined()
+  expect(declaredPluginName(`export default definePlugin({ name: pick(), setup() {} });`)).toBeUndefined()
+})
+
+test("plugins.d.ts names each plugin: its name literal, else its file name without the side; none gives an empty module", async () => {
+  const app = await typegenApp(
+    {
+      "app/plugins/auth.ts": `export default { name: "session", setup() {} };`,
+      "app/plugins/analytics.client.ts": `export default () => {};`,
+    },
+    "",
+  )
+  const text = await Bun.file(join(app.root, ".hamur/types/plugins.d.ts")).text()
+  expect(text).toContain(`    "session": true;`)
+  expect(text).toContain(`    "analytics": true;`)
+  expect(text).not.toContain(`"auth"`)
+})
+
+test("plugins.d.ts imports every plugin file and extends HamurAppProvides; none gives an empty module; a provided context key fails with the plugin and key", async () => {
+  const none = await typegenApp({}, "")
+  expect(await Bun.file(join(none.root, ".hamur/types/plugins.d.ts")).text()).toBe("export {};\n")
+  const app = await typegenApp(
+    {
+      "app/plugins/a.ts": `export default () => ({ provide: { track: 1 } });`,
+      "app/plugins/b.client.ts": `export default () => {};`,
+    },
+    "",
+  )
+  expect(await Bun.file(join(app.root, ".hamur/types/plugins.d.ts")).text()).toBe(
+    [
+      `import type { ProvidesOf } from "hamur/app";`,
+      `import type plugin_0 from "../../app/plugins/a";`,
+      `import type plugin_1 from "../../app/plugins/b.client";`,
+      `declare module "hamur/app" {`,
+      `  interface HamurAppProvides extends ProvidesOf<typeof plugin_0>, ProvidesOf<typeof plugin_1> {}`,
+      `  interface HamurPluginNames {`,
+      `    "a": true;`,
+      `    "b": true;`,
+      `  }`,
+      "}",
+      "",
+    ].join("\n"),
+  )
+  const bad = await createApp(
+    {
+      "app/pages/index.ts": `export default () => "home";`,
+      "app/plugins/bad.ts": `export default () => ({ provide: { head: 1 } });`,
+    },
+    config(""),
+  )
+  apps.push(bad)
+  await expect(createContext({ rootDir: bad.root })).rejects.toThrow(`App plugin "bad" provides "head"`)
+})
+
+const REPO = join(import.meta.dir, "../../../..")
+const PAGE = `export default () => "page";`
+
+async function tsc(app: FakeApp, project: string) {
+  // tsc names files by their real path, relative to cwd; on macOS tmpdir() is under /var, a symlink to /private/var.
+  const root = await realpath(app.root)
+  const child = Bun.spawn([join(REPO, "node_modules/.bin/tsc"), "-p", join(root, ".hamur", project)], {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const output = await new Response(child.stdout).text()
+  return {
+    code: await child.exited,
+    errors: output
+      .split("\n")
+      .filter((line) => line.includes("error TS"))
+      .map((line) => line.replace(/^(\S+)\((\d+),\d+\): error (TS\d+).*$/, "$1:$2 $3")),
+  }
+}
+
+test("a route types file per page under types/pages; a deleted page's file and the directories it emptied go, nothing else; an unchanged file is not rewritten; a page's edit is read again", async () => {
+  const app = await typegenApp(
+    {
+      "app/pages/blog.ts": PAGE,
+      "app/pages/blog.load.ts": `export const load = () => ({ a: 1 });`,
+      "app/pages/blog/[slug].ts": PAGE,
+      "app/pages/docs/deep/[[id]].ts": PAGE,
+      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/app/pages/from-layer.ts": PAGE,
+    },
+    `extends: ["./layers/base"]`,
+  )
+  const types = join(app.root, ".hamur/types/pages")
+  const pages = join(types, "app/pages")
+  const slug = join(pages, "blog/+types/[slug].d.ts")
+  expect(await Bun.file(slug).text()).toContain(
+    `  type Matches = readonly [{ name: "blog"; params: {}; data: LoaderData<"blog"> | undefined }, { name: "blog-slug"; params: Params; data: LoaderData<"blog-slug"> | undefined }];\n`,
+  )
+  expect(await Bun.file(join(pages, "docs/deep/+types/[[id]].d.ts")).text()).toContain(
+    `  type Params = { id?: string };\n`,
+  )
+  expect(await Bun.file(join(types, "layers/base/app/pages/+types/from-layer.d.ts")).exists()).toBe(true)
+  expect(JSON.parse(await Bun.file(join(app.root, ".hamur/tsconfig.json")).text()).compilerOptions.rootDirs).toEqual([
+    "..",
+    "./types/pages",
+  ])
+
+  await Bun.write(join(types, "notes.txt"), "mine")
+  await mkdir(join(types, "empty"), { recursive: true })
+  await utimes(slug, new Date(0), new Date(0))
+  await rm(join(app.root, "app/pages/docs"), { recursive: true })
+  const hamur = await createContext({ rootDir: app.root })
+  expect((await readdir(pages)).sort()).toEqual(["+types", "blog"])
+  expect((await readdir(types)).sort()).toEqual(["app", "empty", "layers", "notes.txt"])
+  expect((await stat(slug)).mtimeMs).toBe(0)
+
+  await app.write("app/pages/blog/[slug].ts", `export type Errors = { 404: {} };\n${PAGE}`)
+  await writePageTypes(hamur)
+  expect(await Bun.file(slug).text()).toContain(`  type Errors = import("../[slug].ts").Errors;\n`)
+})
+
+test("ParentData follows the inherited meta.layout, Errors the page's export, rootDirs no layer root: tsc passes the right uses and fails the wrong ones", async () => {
+  const outer = await realpath(await mkdtemp(join(tmpdir(), "hamur-outer-")))
+  try {
+    for (const [file, text] of Object.entries({
+      "hamur.config.ts": `export default { name: "outer" };`,
+      "server/index.ts": "",
+      "app/pages/outer-page.ts": `import type { Route } from "./+types/outer-page";\nexport const name: Route.Name = "outer-page";\n${PAGE}`,
+    }))
+      await Bun.write(join(outer, file), text)
+    const app = await typegenApp(
+      {
+        "server/index.ts": "",
+        "app/layouts/default.ts": PAGE,
+        "app/layouts/default.load.ts": `export const load = () => ({ theme: 1 });`,
+        "app/layouts/alt.ts": PAGE,
+        "app/layouts/alt.load.ts": `export const load = () => ({ user: "u" });`,
+        "app/pages/shop.ts": `export const meta = { layout: "alt" };\n${PAGE}`,
+        "app/pages/shop/item.ts": PAGE,
+        "app/pages/plain.ts": `const gallery = { layout: "masonry" };\nexport default () => gallery;`,
+        "app/pages/off.ts": `export const meta = { layout: false };\n${PAGE}`,
+        "app/pages/off/child.ts": PAGE,
+        "app/pages/blog.ts": PAGE,
+        "app/pages/blog.load.ts": `export const load = () => ({ posts: 1 });`,
+        "app/pages/blog/[slug].ts": PAGE,
+        "app/pages/errors.ts": `export interface Errors { 404: { slug: string } }\n${PAGE}`,
+        "app/pages/commented.ts": `// export type Errors = { 404: {} };\n${PAGE}`,
+        "app/pages/over.ts": `import { helper } from "../utils/helper";\nexport default () => helper;`,
+        "layers/base/hamur.config.ts": "export default {};",
+        "layers/base/server/index.ts": "",
+        "layers/base/app/utils/helper.ts": `export const helper = "h";`,
+        "layers/base/app/pages/from-layer.ts": `import type { Route } from "./+types/from-layer";\nexport const name: Route.Name = "from-layer";\n${PAGE}`,
+      },
+      `extends: ["./layers/base", ${JSON.stringify(outer)}]`,
+    )
+    await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
+    await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
+    const header = [
+      `import type { Route as Item } from "../pages/shop/+types/item";`,
+      `import type { Route as Plain } from "../pages/+types/plain";`,
+      `import type { Route as Child } from "../pages/off/+types/child";`,
+      `import type { Route as Slug } from "../pages/blog/+types/[slug]";`,
+      `import type { Route as Errs } from "../pages/+types/errors";`,
+      `import type { Route as Commented } from "../pages/+types/commented";`,
+    ]
+    await app.write(
+      "app/checks/ok.ts",
+      [
+        ...header,
+        `export const item = (async (ctx) => (await ctx.parent())?.user.toUpperCase()) satisfies Item.Load;`,
+        `export const plain = (async (ctx) => (await ctx.parent())?.theme) satisfies Plain.Load;`,
+        `export const child = (async (ctx) => { const none: undefined = await ctx.parent(); return none; }) satisfies Child.Load;`,
+        `export const slug = (async (ctx) => (await ctx.parent())?.posts) satisfies Slug.Load;`,
+        `export const status: Errs.Errors[404]["slug"] = "x";`,
+        `export const nothing: Commented.Errors = {};`,
+        "",
+      ].join("\n"),
+    )
+    await app.write(
+      "app/checks/wrong.ts",
+      [
+        ...header,
+        `export const item = (async (ctx) => (await ctx.parent())?.theme) satisfies Item.Load;`,
+        `export const child = (async (ctx) => (await ctx.parent())?.theme) satisfies Child.Load;`,
+        `export const slug = (async (ctx) => (await ctx.parent())?.user) satisfies Slug.Load;`,
+        `export const status: Errs.Errors[404]["nope"] = "x";`,
+        `export const declared: Commented.Errors[404] = {};`,
+        "",
+      ].join("\n"),
+    )
+    expect(await tsc(app, "tsconfig.json")).toEqual({
+      code: 1,
+      errors: [
+        "app/checks/wrong.ts:7 TS2339",
+        "app/checks/wrong.ts:8 TS2339",
+        "app/checks/wrong.ts:9 TS2339",
+        "app/checks/wrong.ts:10 TS2339",
+        "app/checks/wrong.ts:11 TS2339",
+        "app/pages/over.ts:1 TS2307",
+      ],
+    })
+    expect(await tsc(app, "tsconfig.layers-base.json")).toEqual({ code: 0, errors: [] })
+    expect(await tsc(app, "tsconfig.layers-outer.json")).toEqual({ code: 0, errors: [] })
+    await app.write(
+      "layers/base/app/pages/from-layer.ts",
+      `import type { Route } from "./+types/from-layer";\nexport const name: Route.Name = "nope";\n${PAGE}`,
+    )
+    expect((await tsc(app, "tsconfig.layers-base.json")).errors).toEqual([
+      "layers/base/app/pages/from-layer.ts:2 TS2322",
+    ])
+    await Bun.write(
+      join(outer, "app/pages/outer-page.ts"),
+      `import type { Route } from "./+types/outer-page";\nexport const name: Route.Name = "nope";\n${PAGE}`,
+    )
+    const wrongOuter = (await tsc(app, "tsconfig.layers-outer.json")).errors
+    expect(wrongOuter).toHaveLength(1)
+    expect(wrongOuter[0]).toEndWith("app/pages/outer-page.ts:2 TS2322")
+  } finally {
+    await rm(outer, { recursive: true, force: true })
+  }
+}, 60_000)
+
+test("ParentData follows the route rules' appLayout when meta.layout sets none, every layout a dynamic page may get", async () => {
+  const app = await typegenApp(
+    {
+      "server/index.ts": "",
+      "app/layouts/default.ts": PAGE,
+      "app/layouts/default.load.ts": `export const load = () => ({ theme: 1 });`,
+      "app/layouts/alt.ts": PAGE,
+      "app/layouts/alt.load.ts": `export const load = () => ({ user: "u" });`,
+      "app/pages/admin/settings.ts": PAGE,
+      "app/pages/admin/own.ts": `export const meta = { layout: "default" };\n${PAGE}`,
+      "app/pages/admin/[id].ts": PAGE,
+      "app/pages/plain.ts": PAGE,
+      "app/pages/[...slug].ts": PAGE,
+    },
+    `routeRules: { "/admin/**": { appLayout: "alt" }, "/docs/**": { appLayout: false } }`,
+  )
+  const pages = join(app.root, ".hamur/types/pages/app/pages")
+  const parentData = async (file: string) =>
+    (await Bun.file(join(pages, file)).text()).match(/ {2}type ParentData = (.*);\n/)?.[1]
+  expect(await parentData("admin/+types/settings.d.ts")).toBe(`LoaderData<"layout:alt"> | undefined`)
+  expect(await parentData("admin/+types/own.d.ts")).toBe(`LoaderData<"layout:default"> | undefined`)
+  expect(await parentData("admin/+types/[id].d.ts")).toBe(
+    `LoaderData<"layout:default"> | LoaderData<"layout:alt"> | undefined`,
+  )
+  expect(await parentData("+types/plain.d.ts")).toBe(`LoaderData<"layout:default"> | undefined`)
+  expect(await parentData("+types/[...slug].d.ts")).toBe(
+    `LoaderData<"layout:default"> | LoaderData<"layout:alt"> | undefined`,
+  )
+})
+
+test("entries.ts types each entries export against its route's params, a nested child against its own params, and a wrong key fails tsc", async () => {
+  const app = await typegenApp(
+    {
+      "app/pages/blog/[slug].ts": PAGE,
+      "app/pages/blog/[slug].load.ts": `export const entries = () => [{ slug: "a" }];\n`,
+      "app/pages/shop/[shop].ts": PAGE,
+      "app/pages/shop/[shop].load.ts": `export const entries = () => [{ shop: "x" }];\n`,
+      "app/pages/shop/[shop]/[item].ts": PAGE,
+      "app/pages/shop/[shop]/[item].load.ts": `export const entries = ({ parent }: { parent?: { shop: string } }) => [{ item: parent!.shop }];\n`,
+    },
+    "",
+  )
+  await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
+  await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
+  const text = await Bun.file(join(app.root, ".hamur/types/entries.ts")).text()
+  expect(text).toContain(`satisfies Entries<"blog-slug">;`)
+  expect(text).toMatch(/satisfies Entries<"[^"]+", "[^"]+">;/)
+  expect(await Bun.file(join(app.root, ".hamur/types/hamur.d.ts")).text()).not.toContain("entries.ts")
+  expect(await tsc(app, "tsconfig.json")).toEqual({ code: 0, errors: [] })
+  await app.write("app/pages/blog/[slug].load.ts", `export const entries = () => [{ slg: "a" }];\n`)
+  await createContext({ rootDir: app.root })
+  const wrong = await tsc(app, "tsconfig.json")
+  expect(wrong.code).toBeGreaterThan(0)
+  expect(wrong.errors).toHaveLength(1)
+  expect(wrong.errors[0]).toStartWith(".hamur/types/entries.ts:")
+}, 60_000)
+
+test("a .wasm file gets types/files/<path>/<name>.d.wasm.ts from its exports, reached through rootDirs; tsc types add as (a: number, b: number) => number and the ?init, ?module and ?url forms", async () => {
+  const app = await createApp(
+    {
+      "app/pages/index.ts": [
+        `import { add } from "../add.wasm";`,
+        `import init from "../add.wasm?init";`,
+        `import mod from "../add.wasm?module";`,
+        `import url from "../add.wasm?url";`,
+        `type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;`,
+        `export const typed: Equals<typeof add, (a: number, b: number) => number> = true;`,
+        `export const instance: Promise<WebAssembly.Instance> = init({});`,
+        `export const compiled: WebAssembly.Module = mod;`,
+        `export const href: string = url;`,
+        `// @ts-expect-error add takes numbers`,
+        `export const wrong = add("1", 2);`,
+        `export default () => "home";`,
+        "",
+      ].join("\n"),
+    },
+    config(""),
+  )
+  apps.push(app)
+  await Bun.write(join(app.root, "app/add.wasm"), addWasm())
+  await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
+  await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
+  await createContext({ rootDir: app.root })
+  expect(await Bun.file(join(app.root, ".hamur/types/files/app/add.d.wasm.ts")).text()).toBe(
+    "declare const __wasm0: (a: number, b: number) => number;\nexport { __wasm0 as add };\n",
+  )
+  const options = JSON.parse(await Bun.file(join(app.root, ".hamur/tsconfig.json")).text()).compilerOptions
+  expect(options.rootDirs).toEqual(["..", "./types/pages", "./types/files"])
+  expect(options.allowArbitraryExtensions).toBe(true)
+  expect(
+    JSON.parse(await Bun.file(join(app.root, ".hamur/tsconfig.server.json")).text()).compilerOptions.rootDirs,
+  ).toEqual(["..", "./types/files"])
+  expect(await tsc(app, "tsconfig.json")).toEqual({ code: 0, errors: [] })
+
+  await rm(join(app.root, "app/add.wasm"))
+  await app.write("app/pages/index.ts", `export default () => "home";\n`)
+  await createContext({ rootDir: app.root })
+  expect(await Bun.file(join(app.root, ".hamur/types/files/app/add.d.wasm.ts")).exists()).toBe(false)
+  expect(JSON.parse(await Bun.file(join(app.root, ".hamur/tsconfig.json")).text()).compilerOptions.rootDirs).toEqual([
+    "..",
+    "./types/pages",
+  ])
+}, 60_000)
+
+test("build.features writes the bun:bundle Registry and build.conditions sets customConditions per context", async () => {
+  const app = await typegenApp(
+    {},
+    `build: { features: ["BETA", "DEBUG"], conditions: { client: ["custom"], server: ["workers"] } }`,
+  )
+  const features = await Bun.file(join(app.root, ".hamur/types/features.d.ts")).text()
+  expect(features).toBe(
+    `declare module "bun:bundle" {\n  interface Registry {\n    features: "BETA" | "DEBUG";\n  }\n}\n`,
+  )
+  expect(await Bun.file(join(app.root, ".hamur/types/hamur.d.ts")).text()).toContain(
+    `/// <reference path="./features.d.ts" />`,
+  )
+  const read = async (file: string) => JSON.parse(await Bun.file(join(app.root, ".hamur", file)).text()).compilerOptions
+  expect((await read("tsconfig.app.json")).customConditions).toEqual(["custom"])
+  expect((await read("tsconfig.json")).customConditions).toEqual(["custom"])
+  expect((await read("tsconfig.server.json")).customConditions).toEqual(["workers"])
+  expect((await read("tsconfig.shared.json")).customConditions).toBeUndefined()
+  const bare = await typegenApp({}, "")
+  expect(await Bun.file(join(bare.root, ".hamur/types/features.d.ts")).exists()).toBe(false)
+  expect(
+    JSON.parse(await Bun.file(join(bare.root, ".hamur/tsconfig.app.json")).text()).compilerOptions.customConditions,
+  ).toBeUndefined()
+})
+
+const WORKER = `declare const self: ServiceWorkerGlobalScope;\nself.addEventListener("fetch", (event) => void event.request);\n`
+
+test("an app with app/sw.ts gets .hamur/tsconfig.sw.json with the WebWorker lib, only the worker and its types, and the app contexts leave the worker out", async () => {
+  const hook = `hooks: { "prepare:types": (contexts) => { globalThis.__hamurSwContexts = Object.keys(contexts); } }`
+  const app = await typegenApp({ "app/sw.ts": WORKER, "app/sw/cache.ts": "export {};\n" }, hook)
+  const read = async (file: string) =>
+    (await Bun.file(join(app.root, ".hamur", file)).json()) as {
+      compilerOptions: Record<string, unknown>
+      include: string[]
+      exclude?: string[]
+    }
+  expect((globalThis as { __hamurSwContexts?: string[] }).__hamurSwContexts).toEqual([
+    "app",
+    "server",
+    "shared",
+    "node",
+    "sw",
+  ])
+  const sw = await read("tsconfig.sw.json")
+  expect(sw.compilerOptions.lib).toEqual(["ESNext", "WebWorker"])
+  expect(sw.compilerOptions.types).toEqual([])
+  expect(sw.include).toEqual(["../app/sw.ts", "../app/sw", "./types-sw"])
+  for (const file of ["tsconfig.app.json", "tsconfig.json"])
+    expect((await read(file)).exclude).toEqual(["./types/layers", "../app/sw.ts", "../app/sw"])
+  const declaration = await Bun.file(join(app.root, ".hamur/types-sw/service-worker.d.ts")).text()
+  expect(declaration).toContain('declare module "#hamur/service-worker" {')
+  for (const name of [
+    "buildId: string",
+    "baseURL: string",
+    "revision: string",
+    "immutable: readonly ServiceWorkerFile[]",
+    "publicFiles: readonly ServiceWorkerFile[]",
+    "prerendered: readonly ServiceWorkerFile[]",
+  ])
+    expect(declaration).toContain(`export const ${name};`)
+  expect(declaration).toContain("export interface ServiceWorkerFile { url: string; revision: string; size: number }")
+  expect(await Bun.file(join(app.root, ".hamur/types-sw/env.d.ts")).text()).toContain("readonly worker: boolean;")
+})
+
+test("an app without a worker has no sw context, and a worker that is removed takes its files with it", async () => {
+  const app = await typegenApp({ "app/sw.ts": WORKER }, "")
+  expect(await Bun.file(join(app.root, ".hamur/tsconfig.sw.json")).exists()).toBe(true)
+  await rm(join(app.root, "app/sw.ts"))
+  await createContext({ rootDir: app.root })
+  expect(await Bun.file(join(app.root, ".hamur/tsconfig.sw.json")).exists()).toBe(false)
+  expect(await Bun.file(join(app.root, ".hamur/types-sw/service-worker.d.ts")).exists()).toBe(false)
+  expect(
+    ((await Bun.file(join(app.root, ".hamur/tsconfig.app.json")).json()) as { exclude: string[] }).exclude,
+  ).toEqual(["./types/layers"])
+})
+
+test("the solution tsconfig.json gets the sw reference once", async () => {
+  const solution = `{\n  "extends": "./.hamur/tsconfig.json",\n  "files": [],\n  "include": [],\n  "references": [\n    { "path": "./.hamur/tsconfig.app.json" },\n    { "path": "./.hamur/tsconfig.node.json" }\n  ]\n}\n`
+  const app = await typegenApp({ "app/sw.ts": WORKER, "tsconfig.json": solution }, "")
+  await createContext({ rootDir: app.root })
+  const text = await Bun.file(join(app.root, "tsconfig.json")).text()
+  expect(text.split("tsconfig.sw.json").length - 1).toBe(1)
+  expect(JSON.parse(text).references).toEqual([
+    { path: "./.hamur/tsconfig.app.json" },
+    { path: "./.hamur/tsconfig.node.json" },
+    { path: "./.hamur/tsconfig.sw.json" },
+  ])
+  const plain = await typegenApp(
+    { "app/sw.ts": WORKER, "tsconfig.json": `{ "extends": "./.hamur/tsconfig.json" }\n` },
+    "",
+  )
+  expect(await Bun.file(join(plain.root, "tsconfig.json")).text()).toBe(`{ "extends": "./.hamur/tsconfig.json" }\n`)
+})
+
+const manifestOf = async (app: FakeApp) => Bun.file(join(app.root, ".hamur/routes.json")).text()
+
+test("routes.json lists pages with loader and layout and the server routes, sorted by path, and is rewritten only when its bytes change", async () => {
+  const page = `export default () => "x";`
+  const server = [
+    `import { defineHandler } from "hamur/server";`,
+    `export const item = defineHandler({ route: "/api/items/:id", method: "GET", handler: () => 1 });`,
+    `export const create = defineHandler({ route: "/api/items", method: "POST", handler: () => 1 });`,
+    "",
+  ].join("\n")
+  const app = await typegenApp(
+    {
+      "app/pages/blog/[slug].ts": page,
+      "app/pages/blog/[slug].load.ts": `export const load = () => 1;`,
+      "app/layouts/default.ts": page,
+      "server/items.ts": server,
+      "server/index.ts": `export { create, item } from "./items.ts";\n`,
+    },
+    "",
+  )
+  const text = await manifestOf(app)
+  const shared = { layout: "default" }
+  expect(text).toBe(
+    `${JSON.stringify(
+      {
+        version: 1,
+        pages: [
+          { name: "index", path: "/", file: "app/pages/index.ts", ...shared },
+          {
+            name: "blog-slug",
+            path: "/blog/:slug",
+            file: "app/pages/blog/[slug].ts",
+            loader: "app/pages/blog/[slug].load.ts",
+            ...shared,
+          },
+        ],
+        server: [
+          { path: "/api/items", method: "POST", file: "server/items.ts" },
+          { path: "/api/items/:id", method: "GET", file: "server/items.ts" },
+        ],
+      },
+      null,
+      2,
+    )}\n`,
+  )
+
+  const before = (await stat(join(app.root, ".hamur/routes.json"))).mtimeMs
+  await Bun.sleep(20)
+  await createContext({ rootDir: app.root })
+  expect((await stat(join(app.root, ".hamur/routes.json"))).mtimeMs).toBe(before)
+
+  await app.write("app/pages/about.ts", page)
+  await createContext({ rootDir: app.root })
+  expect(JSON.parse(await manifestOf(app)).pages.map((entry: { path: string }) => entry.path)).toEqual([
+    "/",
+    "/about",
+    "/blog/:slug",
+  ])
+})
+
+test("routes.json lists a path with several params and files with / separators", async () => {
+  const page = `export default () => "x";`
+  const app = await typegenApp({ "app/pages/shop/[a]/[b].ts": page, "app/pages/items/[a]-[b].ts": page }, "")
+  const manifest = JSON.parse(await manifestOf(app))
+  expect(manifest.pages.map((entry: { path: string }) => entry.path)).toEqual(["/", "/items/:a-:b", "/shop/:a/:b"])
+  for (const entry of manifest.pages) expect(entry.file).toMatch(/^app\/pages\/[^\\]+$/)
+})

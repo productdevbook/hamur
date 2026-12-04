@@ -1,0 +1,336 @@
+import { afterAll, beforeAll, expect, test } from "bun:test"
+import { realpathSync } from "node:fs"
+import { chmod, mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import pkg from "../../package.json" with { type: "json" }
+import { diagnostic } from "../shared/diagnostics.ts"
+
+const bin = join(import.meta.dir, "../../bin/hamur.ts")
+let root: string
+
+async function hamur(...args: string[]) {
+  return hamurWith({}, ...args)
+}
+
+async function hamurWith(env: Record<string, string>, ...args: string[]) {
+  const proc = Bun.spawn([process.execPath, bin, ...args], {
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, NO_COLOR: "1", ...env },
+  })
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+  return { stdout, stderr, code }
+}
+
+beforeAll(async () => {
+  root = realpathSync(await mkdtemp(join(tmpdir(), "hamur-cli-")))
+  await writeFile(join(root, "package.json"), JSON.stringify({ dependencies: { "@hamur/adapter-react": "1.0.0" } }))
+  await mkdir(join(root, "node_modules/@hamur/adapter-react"), { recursive: true })
+  await writeFile(
+    join(root, "node_modules/@hamur/adapter-react/package.json"),
+    JSON.stringify({ name: "@hamur/adapter-react", version: "1.2.3", exports: { "./adapter": "./adapter.js" } }),
+  )
+  await mkdir(join(root, "modules"))
+  await writeFile(join(root, "modules/a.ts"), "export default () => {};\n")
+  await writeFile(
+    join(root, "hamur.config.ts"),
+    `import a from "./modules/a.ts";
+export default { preset: "node", modules: [a] };`,
+  )
+})
+afterAll(() => rm(root, { recursive: true, force: true }))
+
+test("--version prints the core version", async () => {
+  const r = await hamur("--version")
+  expect(r.code).toBe(0)
+  expect(r.stdout.trim()).toBe(pkg.version)
+})
+
+test("--help lists every command", async () => {
+  const r = await hamur("--help")
+  expect(r.code).toBe(0)
+  for (const name of [
+    "dev",
+    "build",
+    "preview",
+    "generate",
+    "typegen",
+    "init",
+    "info",
+    "create-key",
+    "warm",
+    "down",
+    "up",
+    "seo",
+    "routes",
+    "inspect",
+    "build-module",
+    "package",
+  ])
+    expect(r.stdout).toContain(name)
+})
+
+test("<command> --help prints its usage", async () => {
+  const r = await hamur("build", "--help")
+  expect(r.code).toBe(0)
+  expect(r.stdout).toContain("hamur build [root]")
+  expect(r.stdout).toContain("--preset")
+  expect(r.stdout).toContain("--force")
+})
+
+test("hamur inspect --help prints the usage with its file, root and --target", async () => {
+  const r = await hamur("inspect", "--help")
+  expect(r.code).toBe(0)
+  expect(r.stdout).toStartWith(
+    "Print a module's final text after the transform chain of a build\n\nUsage: hamur inspect <file> [root] [--target client|server] [--debug]\n",
+  )
+})
+
+test("a command that loads the config lists --config, --set and --log-level in its help; one that does not, none", async () => {
+  for (const command of [
+    "dev",
+    "build",
+    "generate",
+    "preview",
+    "deploy",
+    "typegen",
+    "typecheck",
+    "info",
+    "routes",
+    "inspect",
+    "task",
+    "down",
+    "up",
+    "warm",
+    "cleanup",
+    "db",
+    "i18n",
+  ]) {
+    const r = await hamur(command, "--help")
+    expect(r.stdout, command).toContain("\nOptions of every command that loads the config:\n  --config <file>")
+    expect(r.stdout, command).toContain("  --set <key>=<value>")
+    expect(r.stdout, command).toContain("  --log-level <level>")
+  }
+  expect((await hamur("init", "--help")).stdout).not.toContain("--config")
+}, 60_000)
+
+test("dev, build, generate and preview list --cpu-prof and --cpu-prof-md in their help; info does not", async () => {
+  for (const command of ["dev", "build", "generate", "preview"]) {
+    const r = await hamur(command, "--help")
+    expect(r.stdout, command).toContain("  --cpu-prof ")
+    expect(r.stdout, command).toContain("  --cpu-prof-md ")
+  }
+  expect((await hamur("info", "--help")).stdout).not.toContain("--cpu-prof")
+})
+
+test("hamur dev refuses an --inspect port that is not 1 to 65535, an IPv6 host without brackets and --inspect with --inspect-brk", async () => {
+  for (const [flag, got] of [
+    ["--inspect=abc", "abc"],
+    ["--inspect=127.0.0.1:0", "0"],
+    ["--inspect-brk=70000", "70000"],
+  ] as const) {
+    const r = await hamur("dev", root, flag)
+    expect(r.code, flag).toBe(1)
+    expect(r.stderr, flag).toBe(
+      "error: " +
+        diagnostic(
+          "HAMUR_E0189",
+          flag.slice(0, flag.indexOf("=")) +
+            " port must be an integer from 1 to 65535 (got " +
+            JSON.stringify(got) +
+            ")",
+        ) +
+        "\n",
+    )
+  }
+  const unbracketed = await hamur("dev", root, "--inspect=::1")
+  expect(unbracketed.code).toBe(1)
+  expect(unbracketed.stderr).toBe(
+    `error: ${diagnostic("HAMUR_E0188", '--inspect takes an IPv6 host in brackets, as [::1]:9229 (got "::1")')}\n`,
+  )
+  const noPort = await hamur("dev", root, "--inspect=[::1]")
+  expect(noPort.stderr).toBe(
+    `error: ${diagnostic("HAMUR_E0189", '--inspect port must be an integer from 1 to 65535 (got "")')}\n`,
+  )
+  const both = await hamur("dev", root, "--inspect", "--inspect-brk")
+  expect(both.code).toBe(1)
+  expect(both.stderr).toBe(`error: ${diagnostic("HAMUR_E0187", "--inspect and --inspect-brk cannot be combined")}\n`)
+})
+
+test("unknown flag exits 1 with a message and no stack", async () => {
+  const r = await hamur("info", "--nope")
+  expect(r.code).toBe(1)
+  expect(r.stderr).toContain("error:")
+  expect(r.stderr).toContain("--nope")
+  expect(r.stderr).not.toContain("    at ")
+})
+
+test("--debug shows the stack", async () => {
+  const r = await hamur("info", join(root, "missing-dir-without-adapter"), "--debug")
+  expect(r.code).toBe(1)
+  expect(r.stderr).toContain("    at ")
+})
+
+test("unknown command exits 1", async () => {
+  const r = await hamur("frobnicate")
+  expect(r.code).toBe(1)
+  expect(r.stderr).toContain("Unknown command: frobnicate")
+})
+
+test("init without --framework exits 1 and lists the libraries", async () => {
+  const r = await hamur("init", join(root, "new-app"))
+  expect(r.code).toBe(1)
+  expect(r.stderr).toContain("--framework")
+  expect(r.stderr).toContain("react, vue, preact, svelte, solid, html, angular")
+})
+
+test("info prints versions, library, preset, modules and paths", async () => {
+  const r = await hamur("info", root)
+  expect(r.code).toBe(0)
+  expect(r.stdout).toContain(Bun.version)
+  expect(r.stdout).toContain("@hamur/adapter-react 1.2.3")
+  expect(r.stdout).toContain("node")
+  expect(r.stdout).toContain("Modules:\n  ./modules/a.ts")
+  expect(r.stdout).toContain(join(root, "app"))
+  expect(r.stdout).toContain(join(root, ".output"))
+})
+
+test("info --json prints one object with every key", async () => {
+  const r = await hamur("info", root, "--json")
+  expect(r.code).toBe(0)
+  expect(r.stdout.trimEnd().split("\n")).toHaveLength(1)
+  const report = JSON.parse(r.stdout) as Record<string, unknown>
+  for (const key of [
+    "hamur",
+    "bun",
+    "node",
+    "os",
+    "packageManager",
+    "framework",
+    "adapter",
+    "library",
+    "preset",
+    "experimental",
+    "future",
+    "modules",
+    "layers",
+    "rc",
+    "config",
+    "paths",
+    "warnings",
+  ])
+    expect(report).toHaveProperty(key)
+  expect(report).not.toHaveProperty("compatibilityDate")
+  expect(report.framework).toBe("react")
+  expect(report.adapter).toEqual({ name: "@hamur/adapter-react", version: "1.2.3" })
+  expect(report.rc).toEqual([])
+  expect(report.config).toBe(join(root, "hamur.config.ts"))
+  expect((report.paths as Record<string, string>).rootDir).toBe(root)
+})
+
+test("info --markdown starts with a fence and writes the home folder as ~", async () => {
+  const r = await hamurWith({ HOME: root, USERPROFILE: root }, "info", root, "--markdown")
+  expect(r.code).toBe(0)
+  expect(r.stdout.startsWith("```")).toBe(true)
+  expect(r.stdout).not.toContain(root)
+  expect(r.stdout).toContain("~/app")
+})
+
+test("info --copy sends the block to the first clipboard command on PATH", async () => {
+  const bins = await mkdtemp(join(tmpdir(), "hamur-cli-bin-"))
+  try {
+    const captured = join(bins, "captured.txt")
+    const script = join(bins, "pbcopy")
+    await writeFile(script, `#!/bin/sh\ncat > ${JSON.stringify(captured)}\n`)
+    await chmod(script, 0o755)
+    const r = await hamurWith({ PATH: bins + ":" + process.env.PATH }, "info", root, "--copy")
+    expect(r.code).toBe(0)
+    expect(r.stdout).toContain("Copied to the clipboard")
+    expect(await readFile(captured, "utf8")).toStartWith("```")
+  } finally {
+    await rm(bins, { recursive: true, force: true })
+  }
+})
+
+test("info --json with --markdown or --copy fails", async () => {
+  for (const flag of ["--markdown", "--copy"]) {
+    const r = await hamur("info", root, "--json", flag)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain("--json cannot be combined with --markdown or --copy")
+  }
+})
+
+test("docs prints the topic URL and rejects a bad topic", async () => {
+  expect((await hamur("docs")).stdout.trim()).toBe(pkg.hamur.docsURL)
+  expect((await hamur("docs", "routing")).stdout.trim()).toBe(pkg.hamur.docsURL + "/routing")
+  const bad = await hamur("docs", "../x")
+  expect(bad.code).toBe(1)
+  expect(bad.stderr).toContain('Invalid topic "../x"')
+})
+
+test("docs --open runs the BROWSER command once with the URL, and BROWSER=none runs nothing", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-cli-browser-"))
+  try {
+    const record = join(dir, "record.txt")
+    const script = join(dir, "browser.sh")
+    await writeFile(script, `#!/bin/sh\necho "$1" >> ${JSON.stringify(record)}\n`)
+    await chmod(script, 0o755)
+    expect((await hamurWith({ BROWSER: script }, "docs", "routing", "--open")).code).toBe(0)
+    for (let i = 0; i < 100 && !(await Bun.file(record).exists()); i++) await Bun.sleep(50)
+    expect(await readFile(record, "utf8")).toBe(pkg.hamur.docsURL + "/routing\n")
+    await rm(record)
+    expect((await hamurWith({ BROWSER: "none" }, "docs", "routing", "--open")).code).toBe(0)
+    await Bun.sleep(300)
+    expect(await Bun.file(record).exists()).toBe(false)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("--debug sets the build logger to debug", async () => {
+  const quiet = await hamur("info", root)
+  expect(quiet.stdout).not.toContain("Config loaded")
+  const r = await hamur("info", root, "--debug")
+  expect(r.code).toBe(0)
+  expect(r.stdout).toContain("[hamur] Config loaded file=hamur.config.ts\n")
+})
+
+test("info without an adapter fails", async () => {
+  const empty = await mkdtemp(join(tmpdir(), "hamur-cli-empty-"))
+  try {
+    const r = await hamur("info", empty)
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain("No Hamur adapter found")
+  } finally {
+    await rm(empty, { recursive: true })
+  }
+})
+
+test("create-key prints one base64url line of 32 bytes", async () => {
+  const r = await hamur("create-key")
+  expect(r.code).toBe(0)
+  expect(r.stdout).toMatch(/^[A-Za-z0-9_-]{43}\n$/)
+  expect(Buffer.from(r.stdout.trim(), "base64url")).toHaveLength(32)
+})
+
+test("create-key --env adds one line and the second run says it is set", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-create-key-"))
+  try {
+    const first = await hamur("create-key", dir, "--env")
+    expect(first.code).toBe(0)
+    expect(first.stdout).toBe(`Wrote HAMUR_KEY to ${join(dir, ".env")}\n`)
+    const text = await Bun.file(join(dir, ".env")).text()
+    expect(text).toMatch(/^HAMUR_KEY=[A-Za-z0-9_-]{43}\n$/)
+    const second = await hamur("create-key", dir, "--env")
+    expect(second.code).toBe(0)
+    expect(second.stdout).toBe(`HAMUR_KEY is already set in ${join(dir, ".env")}\n`)
+    expect(await Bun.file(join(dir, ".env")).text()).toBe(text)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

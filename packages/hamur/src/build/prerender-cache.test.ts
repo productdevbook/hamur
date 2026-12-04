@@ -1,0 +1,258 @@
+import { afterEach, expect, test } from "bun:test"
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join, relative } from "node:path"
+import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { addBuildLogSink } from "../log/index.ts"
+import { build } from "./build.ts"
+import { createContext } from "./context.ts"
+import { readPrerenderIndex } from "./prerender-cache.ts"
+
+type Spied = { __loads: string[]; __cacheKeys: Record<string, string>; __slugs: string[] }
+const spied = globalThis as unknown as Spied
+
+const apps: FakeApp[] = []
+const dirs: string[] = []
+afterEach(async () => {
+  await Promise.all(apps.splice(0).map((app) => app.cleanup()))
+  await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
+})
+
+const files = {
+  "app/pages/index.ts": `export default () => '<h1>home</h1><a href="/about">about</a>';`,
+  "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
+  "app/pages/about.load.ts": `export const load = () => { globalThis.__loads.push("about"); return { at: "about" }; };`,
+  "app/pages/blog/[slug].ts": `export default (params) => "<h1>post " + params.slug + "</h1>";`,
+  "app/pages/blog/[slug].load.ts": [
+    `export const entries = () => globalThis.__slugs.map((slug) => ({ params: { slug }, cacheKey: globalThis.__cacheKeys[slug] }));`,
+    `export const load = ({ params }) => { globalThis.__loads.push(params.slug); return { slug: params.slug }; };`,
+  ].join("\n"),
+}
+
+const config = (prerender = `{ cache: true, cacheKey: () => "v1" }`, extra = "") =>
+  `export default { framework: "fake", preset: "static", prerender: ${prerender}${extra} };`
+
+async function app(given: Record<string, string> = files, configText = config()) {
+  const created = await createApp(given, configText)
+  apps.push(created)
+  return created
+}
+
+async function generate(root: string, { force = false, hook = false } = {}) {
+  const lines: string[] = []
+  spied.__loads = []
+  const remove = addBuildLogSink({ write: (record) => void lines.push(record.msg) })
+  try {
+    const hamur = await createContext({ rootDir: root })
+    if (hook) hamur.hooks.hook("prerender:page", () => {})
+    await build(hamur, { force })
+  } finally {
+    remove()
+  }
+  return { lines, loads: spied.__loads.toSorted(), count: lines.findLast((line) => /rendered, \d+ reused$/.test(line)) }
+}
+
+async function publicFiles(root: string): Promise<Record<string, string>> {
+  const dir = join(root, ".output/public")
+  const entries = (await readdir(dir, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile())
+  const names = entries.map((entry) => relative(dir, join(entry.parentPath, entry.name))).toSorted()
+  return Object.fromEntries(
+    await Promise.all(
+      names.map(async (name) => [
+        name,
+        new Bun.CryptoHasher("sha256").update(await Bun.file(join(dir, name)).bytes()).digest("hex"),
+      ]),
+    ),
+  )
+}
+
+const storeIndex = (root: string) => join(root, ".hamur/cache/prerender/index.json")
+
+function reset(slugs = ["a", "b", "c"]) {
+  spied.__slugs = slugs
+  spied.__cacheKeys = Object.fromEntries(slugs.map((slug) => [slug, "1"]))
+}
+
+test("a second generate with unchanged keys renders no page and writes byte-identical output", async () => {
+  reset()
+  const { root } = await app()
+  const first = await generate(root)
+  expect(first.loads).toEqual(["a", "about", "b", "c"])
+  expect(first.count).toBe("Prerender: 5 rendered, 0 reused")
+  const before = await publicFiles(root)
+
+  const second = await generate(root)
+  expect(second.loads).toEqual([])
+  expect(second.count).toBe("Prerender: 0 rendered, 5 reused")
+  expect(await publicFiles(root)).toEqual(before)
+  expect(before["blog/a/_payload.json"]).toBeDefined()
+  expect(before["about/index.html"]).toBeDefined()
+})
+
+test("changing one entry's cacheKey re-renders only that page", async () => {
+  reset()
+  const { root } = await app()
+  await generate(root)
+  spied.__cacheKeys.b = "2"
+  const second = await generate(root)
+  expect(second.loads).toEqual(["b"])
+  expect(second.count).toBe("Prerender: 1 rendered, 4 reused")
+  const index = await readPrerenderIndex(join(root, ".hamur/cache/prerender"))
+  expect(index?.pages["/blog/b"]?.cacheKey).toBe("2")
+  expect(index?.pages["/blog/b"]?.files).toEqual(["blog/b/index.html", "blog/b/_payload.json"])
+})
+
+test("a reused page's stored links are crawled, so a page only it links to is still written", async () => {
+  reset()
+  const { root } = await app()
+  await generate(root)
+  const second = await generate(root)
+  expect(second.loads).toEqual([])
+  expect(await Bun.file(join(root, ".output/public/about/index.html")).text()).toContain("<h1>about</h1>")
+  expect((await readPrerenderIndex(join(root, ".hamur/cache/prerender")))?.pages["/"]?.links).toEqual(["/about"])
+})
+
+test("a changed server bundle re-renders every page", async () => {
+  reset()
+  const created = await app()
+  await generate(created.root)
+  const before = (await readPrerenderIndex(join(created.root, ".hamur/cache/prerender")))?.bundle
+  await created.write("app/pages/blog/[slug].ts", `export default (params) => "<h2>post " + params.slug + "</h2>";`)
+  const second = await generate(created.root)
+  expect(second.loads).toEqual(["a", "about", "b", "c"])
+  expect(second.count).toBe("Prerender: 5 rendered, 0 reused")
+  const after = (await readPrerenderIndex(join(created.root, ".hamur/cache/prerender")))?.bundle
+  expect(after).toBeString()
+  expect(after).not.toBe(before)
+})
+
+test("a path whose cacheKey is undefined is rendered every time", async () => {
+  reset()
+  const { root } = await app(
+    files,
+    config(`{ cache: true, cacheKey: ({ path }) => (path === "/about" ? undefined : "v1") }`),
+  )
+  await generate(root)
+  const second = await generate(root)
+  expect(second.loads).toEqual(["about"])
+  expect(second.count).toBe("Prerender: 1 rendered, 4 reused")
+  expect((await readPrerenderIndex(join(root, ".hamur/cache/prerender")))?.pages["/about"]).toBeUndefined()
+})
+
+test("while a prerender:page hook is registered nothing is reused and the store is left as it was", async () => {
+  reset()
+  const { root } = await app()
+  await generate(root)
+  const stored = await Bun.file(storeIndex(root)).text()
+  const hooked = await generate(root, { hook: true })
+  expect(hooked.lines).toContain("prerender.cache: off while prerender:page is used")
+  expect(hooked.loads).toEqual(["a", "about", "b", "c"])
+  expect(hooked.count).toBe("Prerender: 5 rendered, 0 reused")
+  expect(await Bun.file(storeIndex(root)).text()).toBe(stored)
+  expect((await generate(root)).loads).toEqual([])
+})
+
+test("the log names the module that registered prerender:page", async () => {
+  reset()
+  const { root } = await app(
+    files,
+    config(
+      undefined,
+      `, modules: [{ meta: { name: "page-hook" }, setup(_options, hamur) { hamur.hooks.hook("prerender:page", () => {}); } }]`,
+    ),
+  )
+  const { lines } = await generate(root)
+  expect(lines).toContain("prerender.cache: off while prerender:page is used (by page-hook)")
+})
+
+test("--force renders every page and rewrites the store", async () => {
+  reset()
+  const { root } = await app()
+  await generate(root)
+  spied.__cacheKeys.a = "2"
+  const forced = await generate(root, { force: true })
+  expect(forced.loads).toEqual(["a", "about", "b", "c"])
+  expect(forced.count).toBe("Prerender: 5 rendered, 0 reused")
+  expect((await readPrerenderIndex(join(root, ".hamur/cache/prerender")))?.pages["/blog/a"]?.cacheKey).toBe("2")
+  expect((await generate(root)).loads).toEqual([])
+})
+
+test("a corrupt index renders every page and is replaced", async () => {
+  reset()
+  const { root } = await app()
+  await generate(root)
+  await writeFile(storeIndex(root), "{ not json")
+  const second = await generate(root)
+  expect(second.loads).toEqual(["a", "about", "b", "c"])
+  expect(second.count).toBe("Prerender: 5 rendered, 0 reused")
+  expect(Object.keys((await readPrerenderIndex(join(root, ".hamur/cache/prerender")))?.pages ?? {}).toSorted()).toEqual(
+    ["/", "/about", "/blog/a", "/blog/b", "/blog/c"],
+  )
+})
+
+test("a path no longer written is pruned from the store", async () => {
+  reset()
+  const { root } = await app()
+  await generate(root)
+  reset(["a", "b"])
+  await generate(root)
+  const index = await readPrerenderIndex(join(root, ".hamur/cache/prerender"))
+  expect(index?.pages["/blog/c"]).toBeUndefined()
+  expect(await Bun.file(join(root, ".hamur/cache/prerender/files/blog/c/index.html")).exists()).toBe(false)
+  expect(await Bun.file(join(root, ".hamur/cache/prerender/files/blog/a/index.html")).exists()).toBe(true)
+})
+
+test("without prerender.cache no store is written", async () => {
+  reset()
+  const { root } = await app(files, config(`{ cacheKey: () => "v1" }`))
+  const { count } = await generate(root)
+  expect(count).toBeUndefined()
+  expect(await Bun.file(storeIndex(root)).exists()).toBe(false)
+})
+
+test("an entry's cacheKey must be a string, and an entry with params has no other key", async () => {
+  const failure = async (entries: string) => {
+    const { root } = await app({
+      ...files,
+      "app/pages/blog/[slug].load.ts": `export const entries = () => ${entries};`,
+    })
+    try {
+      await build(await createContext({ rootDir: root }))
+      return ""
+    } catch (error) {
+      return (error as Error).message
+    }
+  }
+  expect(await failure(`[{ params: { slug: "a" }, cacheKey: 1 }]`)).toBe(
+    `entries of app/pages/blog/[slug].load.ts returned cacheKey: 1; a cacheKey is a string`,
+  )
+  expect(await failure(`[{ params: { slug: "a" }, extra: "x" }]`)).toBe(
+    `entries of app/pages/blog/[slug].load.ts returned "extra" next to params; an entry is { params, cacheKey }`,
+  )
+})
+
+test("readPrerenderIndex answers undefined for a missing, corrupt or misshapen index", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-prerender-cache-"))
+  dirs.push(dir)
+  expect(await readPrerenderIndex(dir)).toBeUndefined()
+  await mkdir(dir, { recursive: true })
+  for (const text of [
+    "{",
+    "null",
+    "[]",
+    `{"bundle":1,"crawl":true,"pages":{}}`,
+    `{"bundle":"x","crawl":true,"pages":{"/":{"cacheKey":1,"status":200,"files":[],"links":[]}}}`,
+  ]) {
+    await writeFile(join(dir, "index.json"), text)
+    expect(await readPrerenderIndex(dir)).toBeUndefined()
+  }
+  await writeFile(
+    join(dir, "index.json"),
+    `{"bundle":"x","crawl":true,"pages":{"/":{"cacheKey":"k","status":200,"files":["index.html"],"links":["/a"]}}}`,
+  )
+  expect(await readPrerenderIndex(dir)).toEqual({
+    bundle: "x",
+    crawl: true,
+    pages: { "/": { cacheKey: "k", status: 200, files: ["index.html"], links: ["/a"] } },
+  })
+})

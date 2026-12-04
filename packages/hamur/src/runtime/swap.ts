@@ -1,0 +1,532 @@
+import { noteCall } from "../app/authz.ts"
+import { logClient } from "../app/client-log.ts"
+import { deepActive, focusAfterNavigation, isTextEntry } from "../app/focus.ts"
+import { ISLAND_ELEMENT } from "../app/island.ts"
+import { PARTIAL_ELEMENT, SWAP_ATTRIBUTE } from "../app/partial.ts"
+import { hashId } from "../app/scroll.ts"
+import { trustedAttribute, trustedHTML } from "../app/trusted.ts"
+import { startViewTransition, viewTransitionSupported } from "../app/view-transition.ts"
+import {
+  resolveViewTransition,
+  viewTransitionFromAttribute,
+  VIEW_TRANSITION_ATTRIBUTE,
+  type ViewTransitionCall,
+  type ViewTransitionHandle,
+} from "../app/view-transition-option.ts"
+import { cspNonce } from "../shared/csp.ts"
+import { parse } from "../shared/serialize.ts"
+import { appGlobal, payloadId } from "../shared/app-id.ts"
+import { serverMarked, type SwapHost } from "./islands.ts"
+
+/** The key of a swap's history entries: `{ index, x, y }`, the entry's place in the session and its scroll position. */
+export const SWAP_STATE = appGlobal("Swap")
+
+interface SwapEntry {
+  index: number
+  x: number
+  y: number
+}
+
+interface ClickLike {
+  defaultPrevented: boolean
+  button: number
+  metaKey: boolean
+  ctrlKey: boolean
+  shiftKey: boolean
+  altKey: boolean
+}
+
+interface AnchorLike {
+  getAttribute(name: string): string | null
+  hasAttribute(name: string): boolean
+  closest(selector: string): AnchorLike | null
+}
+
+const flag = (anchor: AnchorLike, name: string): boolean => {
+  const value = anchor.closest(`[${name}]`)?.getAttribute(name)
+  return value !== undefined && value !== null && value !== "false"
+}
+
+/**
+ * The URL a click on `anchor` swaps to, or `undefined` for a click the browser keeps: the closest `data-hamur-swap` element
+ * must be one the server wrote (`marked`) and not `"false"`; the navigator's click rules apply (button, modifier
+ * keys, `target`, `download`, `data-hamur-reload`, `rel="external"`, another origin, outside `baseURL`, a hash on the same page).
+ */
+export function swapTarget(
+  click: ClickLike,
+  anchor: AnchorLike,
+  current: URL,
+  baseURL: string,
+  marked: { has(element: AnchorLike): boolean },
+): URL | undefined {
+  if (click.defaultPrevented || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey)
+    return undefined
+  const carrier = anchor.closest(`[${SWAP_ATTRIBUTE}]`)
+  if (!carrier || carrier.getAttribute(SWAP_ATTRIBUTE) === "false" || !marked.has(carrier)) return undefined
+  const target = anchor.getAttribute("target")
+  if ((target && target !== "_self") || anchor.hasAttribute("download") || flag(anchor, "data-hamur-reload"))
+    return undefined
+  if ((anchor.getAttribute("rel") ?? "").toLowerCase().split(/\s+/).includes("external")) return undefined
+  const href = anchor.getAttribute("href")
+  if (!href) return undefined
+  let url: URL
+  try {
+    url = new URL(href, current)
+  } catch {
+    return undefined
+  }
+  if ((url.protocol !== "http:" && url.protocol !== "https:") || url.origin !== current.origin) return undefined
+  const base = baseURL.replace(/\/+$/, "")
+  if (base !== "" && url.pathname !== base && !url.pathname.startsWith(`${base}/`)) return undefined
+  if (url.pathname === current.pathname && url.search === current.search && url.hash !== "") return undefined
+  return url
+}
+
+interface Named {
+  getAttribute(name: string): string | null
+  parentElement: { closest(selector: string): unknown } | null
+}
+
+/**
+ * The regions of a document by name: each outermost `hamur-partial` outside any island's element whose name no other such
+ * partial has, and that `trusted` holds (the server wrote it); a name two elements claim is no region.
+ */
+export function regionsOf<T extends Named>(partials: Iterable<T>, trusted: (element: T) => boolean): Map<string, T> {
+  const byName = new Map<string, T[]>()
+  for (const element of partials) {
+    const name = element.getAttribute("name")
+    if (name === null || element.parentElement?.closest(`${ISLAND_ELEMENT}, ${PARTIAL_ELEMENT}`)) continue
+    byName.set(name, [...(byName.get(name) ?? []), element])
+  }
+  const regions = new Map<string, T>()
+  for (const [name, elements] of byName)
+    if (elements.length === 1 && trusted(elements[0]!)) regions.set(name, elements[0]!)
+  return regions
+}
+
+/** The names to replace alone when both documents have regions of exactly the same names, else `undefined`: the body is replaced. */
+export function regionPlan(
+  before: ReadonlyMap<string, unknown>,
+  after: ReadonlyMap<string, unknown>,
+): string[] | undefined {
+  if (before.size === 0 || before.size !== after.size) return undefined
+  for (const name of before.keys()) if (!after.has(name)) return undefined
+  return [...before.keys()]
+}
+
+/** The islands kept by `persist` id: each outermost `hamur-island[persist]` whose id no other one has, and that `trusted` holds. */
+export function persistedOf<T extends Named>(islands: Iterable<T>, trusted: (element: T) => boolean): Map<string, T> {
+  const byId = new Map<string, T[]>()
+  for (const element of islands) {
+    const id = element.getAttribute("persist")
+    if (id === null || element.parentElement?.closest(`${ISLAND_ELEMENT}[persist]`)) continue
+    byId.set(id, [...(byId.get(id) ?? []), element])
+  }
+  const kept = new Map<string, T>()
+  for (const [id, elements] of byId) if (elements.length === 1 && trusted(elements[0]!)) kept.set(id, elements[0]!)
+  return kept
+}
+
+const STYLESHEET = /(?:^|\s)stylesheet(?:\s|$)/i
+const isStylesheet = (element: Element): boolean =>
+  element.localName === "style" || (element.localName === "link" && STYLESHEET.test(element.getAttribute("rel") ?? ""))
+
+/** A stylesheet's identity across documents: a `link`'s resolved `href` and `media`, a `style`'s `media` and text. */
+export function stylesheetKey(
+  element: { localName: string; getAttribute(name: string): string | null; textContent: string | null },
+  base: string,
+): string {
+  const media = element.getAttribute("media") ?? ""
+  if (element.localName === "style") return `style ${media} ${element.textContent ?? ""}`
+  let href = element.getAttribute("href") ?? ""
+  try {
+    href = new URL(href, base).href
+  } catch {}
+  return `link ${media} ${href}`
+}
+
+/** Head elements a swap never adds or removes: scripts (the new document's never run), the CSP and its nonce, the base URL. */
+const untouched = (element: Element): boolean =>
+  element.localName === "script" ||
+  element.localName === "base" ||
+  element.localName === "noscript" ||
+  (element.localName === "meta" &&
+    (element.hasAttribute("http-equiv") || element.getAttribute("property") === "csp-nonce"))
+
+function syncAttributes(target: Element, source: Element, keep: (name: string) => boolean = () => false): void {
+  for (const { name } of [...target.attributes])
+    if (!source.hasAttribute(name) && !keep(name)) target.removeAttribute(name)
+  for (const { name, value } of [...source.attributes])
+    if (target.getAttribute(name) !== value)
+      target.setAttribute(name, trustedAttribute(target.localName, name, value) as string)
+}
+
+interface ParentWithMove {
+  moveBefore?: (node: Node, child: Node | null) => void
+  insertBefore(node: Node, child: Node | null): Node
+}
+
+/** Moves a kept island into the new markup; `moveBefore` keeps a playing media element, an iframe and the focus where the browser has it. */
+function move(node: Element, marker: Node): void {
+  const parent = marker.parentNode as unknown as ParentWithMove
+  try {
+    if (typeof parent.moveBefore === "function") return void parent.moveBefore(node, marker)
+  } catch {}
+  parent.insertBefore(node, marker)
+}
+
+function loaded(link: Element, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => resolve()
+    link.addEventListener("load", done, { once: true })
+    link.addEventListener("error", done, { once: true })
+    signal.addEventListener("abort", done, { once: true })
+  })
+}
+
+type SwapKind = "push" | "replace" | "pop"
+
+interface SwapRequest {
+  url: URL
+  kind: SwapKind
+  viewTransition?: ViewTransitionCall
+  keepFocus?: boolean
+  /** The history index of the entry a `pop` lands on. */
+  index?: number
+}
+
+/** The swap module `#hamur/swap`: takes clicks on links inside a server-written `data-hamur-swap` element and back and forward between the entries it made. */
+export default function startSwaps(host: SwapHost): void {
+  const { marked, baseURL } = host
+  const trusted = (element: Element) => marked.has(element)
+  const stateOf = (state: unknown): SwapEntry | undefined => (state as Record<string, SwapEntry> | null)?.[SWAP_STATE]
+  let index = stateOf(history.state)?.index ?? 0
+  let shown = withoutHash(location.href)
+  let controller: AbortController | undefined
+  let running: ViewTransitionHandle | undefined
+  const positions = new Map<number, { x: number; y: number }>()
+  const owners = new Map<Element, AbortSignal>()
+
+  const fullLoad = (request: SwapRequest) => {
+    if (request.kind === "pop") location.reload()
+    else if (request.kind === "replace") location.replace(request.url.href)
+    else location.assign(request.url.href)
+  }
+
+  async function swap(request: SwapRequest): Promise<void> {
+    controller?.abort()
+    try {
+      running?.skipTransition()
+    } catch {}
+    const current = (controller = new AbortController())
+    const { signal } = current
+    const added: Element[] = []
+    const drop = () => {
+      for (const element of added) {
+        if (owners.get(element) !== signal) continue
+        owners.delete(element)
+        element.remove()
+      }
+    }
+    let next: Document | undefined
+    const sent = noteCall()
+    try {
+      next = await fetchDocument(request.url, signal)
+    } catch {
+      if (signal.aborted) return
+    }
+    if (signal.aborted) return
+    if (!next || !sameBuild(document, next)) return fullLoad(request)
+    const head = [...document.head.children]
+    const present = new Map<string, Element>()
+    const keys = new Map<Element, string>()
+    for (const element of head) {
+      if (!isStylesheet(element)) continue
+      const key = stylesheetKey(element, document.baseURI)
+      present.set(key, element)
+      keys.set(element, key)
+    }
+    const wanted = new Set<string>()
+    for (const element of [...next.head.children]) {
+      if (!isStylesheet(element)) continue
+      const key = stylesheetKey(element, next.baseURI)
+      wanted.add(key)
+      const have = present.get(key)
+      if (have) {
+        if (owners.has(have)) owners.set(have, signal)
+        continue
+      }
+      const copy = imported(element)
+      if (copy.localName === "link")
+        copy.setAttribute("href", new URL(element.getAttribute("href") ?? "", next.baseURI).href)
+      owners.set(copy, signal)
+      added.push(copy)
+      document.head.append(copy)
+      present.set(key, copy)
+    }
+    await Promise.all(added.filter((element) => element.localName === "link").map((link) => loaded(link, signal)))
+    if (signal.aborted) return drop()
+
+    let entering: Element[] = []
+    const update = (): boolean => {
+      if (signal.aborted) return false
+      // The URL comes first, so what the new markup loads resolves against its own URL.
+      commit(request)
+      try {
+        entering = apply(next!, wanted, keys, sent)
+      } catch (error) {
+        logClient("error", error)
+        fullLoad({ ...request, kind: request.kind === "pop" ? "pop" : "replace" })
+        return false
+      }
+      for (const element of added) owners.delete(element)
+      scroll(request)
+      return true
+    }
+    const plan = resolveViewTransition(host.viewTransition, undefined, request.viewTransition)
+    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
+    let done = false
+    if (plan && (plan.always || !reduced) && viewTransitionSupported(document)) {
+      const direction = request.kind === "pop" && (request.index ?? 0) < index ? "back" : "forward"
+      const called: { update?: Promise<boolean> } = {}
+      const transition = startViewTransition(
+        document,
+        () => (called.update = Promise.resolve().then(update)),
+        plan.types,
+        direction,
+      )
+      if (transition) {
+        running = transition
+        await transition.updateCallbackDone.catch(() => {})
+        done = called.update ? await called.update : !signal.aborted && update()
+        if (running === transition) running = undefined
+      } else done = update()
+    } else done = update()
+    if (!done) return drop()
+    if (signal.aborted || request.keepFocus) return
+    const active = deepActive()
+    if (active?.isConnected && isTextEntry(active)) return
+    focusAfterNavigation({ mode: "heading", hash: request.url.hash, entering, root: document.body })
+  }
+
+  /** The DOM writes of one swap, all in one task, so a newer swap never sees half of them; returns the elements it put on screen. */
+  function apply(
+    next: Document,
+    wanted: ReadonlySet<string>,
+    keys: ReadonlyMap<Element, string>,
+    sent: number,
+  ): Element[] {
+    const oldRegions = regionsOf(document.querySelectorAll(PARTIAL_ELEMENT), trusted)
+    const newRegions = regionsOf(next.querySelectorAll(PARTIAL_ELEMENT), () => true)
+    const regions = regionPlan(oldRegions, newRegions)
+    const oldParts: Element[] = regions ? regions.map((name) => oldRegions.get(name)!) : [document.body]
+    const newParts: Element[] = regions ? regions.map((name) => newRegions.get(name)!) : [next.body]
+    const kept = persistedOf(document.querySelectorAll(ISLAND_ELEMENT), trusted)
+    const incoming = persistedOf(
+      newParts.flatMap((part) => [...part.querySelectorAll(ISLAND_ELEMENT)]),
+      () => true,
+    )
+    const moves: Array<[Element, Comment]> = []
+    const renewed: Array<[Element, string | null]> = []
+    for (const [id, placeholder] of incoming) {
+      const old = kept.get(id)
+      if (!old || old.getAttribute("component") !== placeholder.getAttribute("component")) continue
+      const marker = next.createComment("")
+      const props = placeholder.getAttribute("props")
+      if (!placeholder.hasAttribute("persist-props") && props !== old.getAttribute("props")) renewed.push([old, props])
+      placeholder.replaceWith(marker)
+      moves.push([old, marker])
+    }
+    for (const element of serverMarked(next)) marked.add(element)
+    host.adopt(next.getElementById(payloadId())?.textContent, sent)
+    oldParts.forEach((old, i) => old.parentNode!.insertBefore(newParts[i]!, old))
+    for (const [old, marker] of moves) {
+      move(old, marker)
+      marker.remove()
+    }
+    for (const old of oldParts) old.remove()
+    for (const [old, props] of renewed) {
+      if (props === null) old.removeAttribute("props")
+      else old.setAttribute("props", props)
+      host.updateIsland?.(old, parse(props ?? "{}") as Record<string, unknown>)
+    }
+    syncAttributes(document.documentElement, next.documentElement, (name) => name === "data-hamur-direction")
+    if (regions) syncAttributes(document.body, next.body)
+    mergeHead(next, wanted, keys)
+    return newParts
+  }
+
+  /** `stylesheets`: the page's stylesheets keyed before the URL changed, against the URL they were loaded from. */
+  function mergeHead(next: Document, wanted: ReadonlySet<string>, stylesheets: ReadonlyMap<Element, string>): void {
+    const incoming = [...next.head.children].filter((element) => !isStylesheet(element) && !untouched(element))
+    const keys = new Set(incoming.map(headKey))
+    const have = new Set<string>()
+    for (const element of [...document.head.children]) {
+      if (!marked.has(element)) continue
+      if (isStylesheet(element)) {
+        if (!wanted.has(stylesheets.get(element) ?? stylesheetKey(element, document.baseURI)) && !owners.has(element))
+          element.remove()
+        continue
+      }
+      if (untouched(element)) continue
+      const key = headKey(element)
+      if (keys.has(key)) have.add(key)
+      else element.remove()
+    }
+    for (const element of incoming) if (!have.has(headKey(element))) document.head.append(imported(element))
+  }
+
+  /** A copy of a head element of the new document, marked as the server's, so a later swap may remove it. */
+  function imported(element: Element): Element {
+    const copy = document.importNode(element, true)
+    // The new document's nonce is not in this page's policy.
+    if (copy.hasAttribute("nonce")) (copy as HTMLElement).nonce = cspNonce(document.head) ?? ""
+    marked.add(copy)
+    return copy
+  }
+
+  function commit(request: SwapRequest): void {
+    if (request.kind === "pop") index = request.index ?? 0
+    else {
+      if (request.kind === "push") index += 1
+      const entry: SwapEntry = { index, x: 0, y: 0 }
+      if (request.kind === "push") history.pushState({ [SWAP_STATE]: entry }, "", request.url.href)
+      else history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: entry }, "", request.url.href)
+    }
+    shown = withoutHash(location.href)
+  }
+
+  function scroll(request: SwapRequest): void {
+    if (request.kind === "pop") {
+      const at = positions.get(index) ?? stateOf(history.state) ?? { x: 0, y: 0 }
+      return scrollTo(at.x, at.y)
+    }
+    const id = hashId(request.url.hash)
+    const target = id ? (document.getElementById(id) ?? document.getElementsByName(id)[0]) : undefined
+    if (target) target.scrollIntoView()
+    else scrollTo(0, 0)
+  }
+
+  const remember = () => {
+    positions.set(index, { x: scrollX, y: scrollY })
+    history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: { index, x: scrollX, y: scrollY } }, "")
+  }
+
+  document.addEventListener("click", (event) => {
+    const anchor = (event.target as Element | null)?.closest?.("a[href]")
+    if (!anchor) return
+    const url = swapTarget(event, anchor, new URL(location.href), baseURL, marked)
+    if (!url) return
+    event.preventDefault()
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual"
+    remember()
+    const viewTransition = viewTransitionFromAttribute(
+      anchor.closest(`[${VIEW_TRANSITION_ATTRIBUTE}]`)?.getAttribute(VIEW_TRANSITION_ATTRIBUTE) ?? null,
+    )
+    const keep = anchor.closest("[data-hamur-keepfocus]")?.getAttribute("data-hamur-keepfocus")
+    void swap({
+      url,
+      kind: url.href === location.href || flag(anchor, "data-hamur-replace") ? "replace" : "push",
+      ...(viewTransition === undefined ? {} : { viewTransition }),
+      ...(keep !== undefined && keep !== null && keep !== "false" ? { keepFocus: true } : {}),
+    }).catch((error: unknown) => logClient("error", error))
+  })
+
+  /** A hash entry of the page on screen: the swap's index of an entry it already stamped, else the next one, written into the entry. */
+  const sameDocument = () => {
+    const entry = hashEntry(history.state, index)
+    index = entry.index
+    if (entry.write)
+      history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: { index, x: scrollX, y: scrollY } }, "")
+  }
+  addEventListener("hashchange", () => {
+    if (withoutHash(location.href) === shown) sameDocument()
+  })
+
+  addEventListener("popstate", () => {
+    controller?.abort()
+    if (withoutHash(location.href) === shown) return sameDocument()
+    positions.set(index, { x: scrollX, y: scrollY })
+    void swap({ url: new URL(location.href), kind: "pop", index: stateOf(history.state)?.index ?? 0 }).catch(
+      (error: unknown) => logClient("error", error),
+    )
+  })
+}
+
+/** A head element's identity across documents: its markup without the `nonce`, which differs per answer and the browser hides. */
+function headKey(element: Element): string {
+  const copy = element.cloneNode(true) as Element
+  copy.removeAttribute("nonce")
+  return copy.outerHTML
+}
+
+/** The index of a hash entry of the page on screen: the one its state holds, else the entry after `index`, which is then written into it. */
+export function hashEntry(state: unknown, index: number): { index: number; write: boolean } {
+  const own = (state as Record<string, { index?: unknown }> | null)?.[SWAP_STATE]?.index
+  return typeof own === "number" ? { index: own, write: false } : { index: index + 1, write: true }
+}
+
+function withoutHash(href: string): string {
+  const at = href.indexOf("#")
+  return at < 0 ? href : href.slice(0, at)
+}
+
+/**
+ * The document at `url`, parsed through the Trusted Types policy, or `undefined` when a load must show it instead: a redirect
+ * (not followed, so one to another origin is the browser's), a status outside 2xx, an answer that is not HTML or comes from another origin.
+ */
+export async function fetchDocument(
+  url: URL,
+  signal: AbortSignal,
+  fetcher: (input: string, init: RequestInit) => Promise<Response> = (input, init) => globalThis.fetch(input, init),
+): Promise<Document | undefined> {
+  const response = await fetcher(url.href, { headers: { accept: "text/html" }, redirect: "manual", signal })
+  if (
+    response.type === "opaqueredirect" ||
+    response.redirected ||
+    !response.ok ||
+    !/^\s*text\/html\b/i.test(response.headers.get("content-type") ?? "")
+  )
+    return undefined
+  if (response.url && new URL(response.url).origin !== url.origin) return undefined
+  const parsed = new DOMParser().parseFromString(trustedHTML(await response.text()) as string, "text/html")
+  if (!parsed.querySelector("base[href]")) {
+    const base = parsed.createElement("base")
+    base.setAttribute("href", url.href)
+    parsed.head.prepend(base)
+  }
+  return parsed
+}
+
+const SCRIPT_TYPE =
+  /^(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/
+
+/** Whether `doc` holds a script the browser would run: no `type`, a JavaScript MIME type or `module`, not data such as JSON. */
+export function executesScript(doc: {
+  querySelectorAll(selector: string): Iterable<{ getAttribute(name: string): string | null }>
+}): boolean {
+  for (const script of doc.querySelectorAll("script")) {
+    const type = (script.getAttribute("type") ?? "").trim().toLowerCase()
+    if (type === "" || SCRIPT_TYPE.test(type)) return true
+  }
+  return false
+}
+
+const importMapOf = (doc: Document): string | undefined =>
+  doc.querySelector('script[type="importmap"]')?.textContent ?? undefined
+
+/**
+ * Whether `next` can be swapped into `current`: an island page of the same build (the same import map, which a page cannot
+ * change once its modules loaded), or a page with no script of its own; a fully hydrated page needs its own load.
+ */
+export function sameBuild(current: Document, next: Document): boolean {
+  const map = importMapOf(next)
+  if (map !== undefined && map !== importMapOf(current)) return false
+  const text = next.getElementById(payloadId())?.textContent
+  if (!text) return map === undefined && !executesScript(next)
+  try {
+    return (parse(text) as { islands?: unknown }).islands === true
+  } catch {
+    return false
+  }
+}

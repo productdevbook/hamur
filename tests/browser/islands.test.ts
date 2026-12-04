@@ -1,0 +1,544 @@
+import { afterAll, beforeAll, expect } from "bun:test"
+import { browserDescribe, browserTest, editFile, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
+
+for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
+  browserDescribe(`island directives · ${library}`, () => {
+    let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+    beforeAll(async () => {
+      server = await previewFixture(`islands-${library}`, `islands-${library}`)
+    }, SERVER_TIMEOUT)
+    afterAll(() => server?.stop())
+    const target = { label: `islands-${library}`, origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+    const chunkURL = (page: Page, name: string) =>
+      page.evaluate<string>(
+        `new URL(JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports[${JSON.stringify(`#hamur-chunk/islands/${name}`)}], location.href).href`,
+      )
+    const requested = (page: Page, url: string) => page.requests.includes(url)
+    const waitRequested = (page: Page, url: string) =>
+      page.waitFor(async () => requested(page, url), Boolean, `a request of ${url}`)
+    const hydrationWarnings = (page: Page) => page.console.filter((entry) => /mismatch|hydrat/i.test(entry.text))
+
+    /** Clicks the island's button until its count leaves 0, which only a hydrated island does. */
+    const waitHydrated = (page: Page, id: string) =>
+      page.waitFor(
+        () =>
+          page.evaluate<string | null>(
+            `(() => { const button = document.getElementById(${JSON.stringify(id)}); if (!button) return null; button.click(); return button.textContent; })()`,
+          ),
+        (text) => text !== null && !text.endsWith(" 0"),
+        `the ${id} island to hydrate`,
+      )
+
+    browserTest("a load island hydrates and an only island mounts over its fallback at once", target, async (page) => {
+      await page.gotoScriptFree("/directives")
+      await waitHydrated(page, "eager")
+      await waitHydrated(page, "only")
+      expect(await page.evaluate<boolean>(`document.getElementById("only-fallback") === null`)).toBe(true)
+      expect(requested(page, await chunkURL(page, "Eager"))).toBe(true)
+      expect(requested(page, await chunkURL(page, "Only"))).toBe(true)
+      expect(hydrationWarnings(page)).toEqual([])
+      expect(page.problems()).toEqual([])
+    })
+
+    browserTest("an idle island hydrates once the browser is idle", target, async (page) => {
+      await page.gotoScriptFree("/directives")
+      await waitRequested(page, await chunkURL(page, "Idle"))
+      await waitHydrated(page, "idle")
+      expect(hydrationWarnings(page)).toEqual([])
+      expect(page.problems()).toEqual([])
+    })
+
+    browserTest("the visible island's chunk is requested only after it scrolls into view", target, async (page) => {
+      await page.gotoScriptFree("/directives")
+      await waitHydrated(page, "eager")
+      const below = await chunkURL(page, "Below")
+      expect(requested(page, below)).toBe(false)
+      await page.evaluate(`document.getElementById("below").scrollIntoView({ block: "center" })`)
+      await waitRequested(page, below)
+      await waitHydrated(page, "below")
+      expect(hydrationWarnings(page)).toEqual([])
+      expect(page.problems()).toEqual([])
+    })
+
+    browserTest("the media island's chunk is not requested at 1200 px width and is at 500 px", target, async (page) => {
+      await page.viewport(1200, 800)
+      await page.gotoScriptFree("/directives")
+      await waitHydrated(page, "eager")
+      const narrow = await chunkURL(page, "Narrow")
+      expect(requested(page, narrow)).toBe(false)
+      await page.viewport(500, 800)
+      await waitRequested(page, narrow)
+      await waitHydrated(page, "narrow")
+      expect(hydrationWarnings(page)).toEqual([])
+      expect(page.problems()).toEqual([])
+    })
+
+    browserTest("at 500 px the media island hydrates on load", target, async (page) => {
+      await page.viewport(500, 800)
+      await page.gotoScriptFree("/directives")
+      await waitRequested(page, await chunkURL(page, "Narrow"))
+      await waitHydrated(page, "narrow")
+      expect(page.problems()).toEqual([])
+    })
+
+    browserTest(
+      "an island inside an island hydrates as its own root and keeps its place in the outer one",
+      target,
+      async (page) => {
+        await page.gotoScriptFree("/nested")
+        await page.waitFor(
+          () =>
+            page.evaluate<string | null>(
+              `(() => { const button = document.getElementById("counter"); if (!button) return null; button.click(); return button.textContent; })()`,
+            ),
+          (text) => text !== null && text !== "Inner 5",
+          "the inner island to hydrate",
+        )
+        expect(await page.evaluate<string | null>(`document.getElementById("where")?.textContent ?? null`)).toBe(
+          library === "html" ? "nested" : "nested|0||0",
+        )
+        expect(await page.evaluate<number>(`document.querySelectorAll("#counter").length`)).toBe(1)
+        expect(hydrationWarnings(page)).toEqual([])
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    if (library === "react")
+      browserTest(
+        "a module's hover directive imports its island's chunk only after mouseenter",
+        target,
+        async (page) => {
+          await page.gotoScriptFree("/hover")
+          await waitHydrated(page, "counter")
+          const directive = await page.evaluate<string>(
+            `new URL(JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports["#hamur-chunk/island-directives/hover"], location.href).href`,
+          )
+          await waitRequested(page, directive)
+          const hover = await chunkURL(page, "Hover")
+          expect(requested(page, hover)).toBe(false)
+          const box = await page.evaluate<{ x: number; y: number }>(
+            `(() => { const rect = document.getElementById("hover").getBoundingClientRect(); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }; })()`,
+          )
+          // The directive module may still be attaching its listener, so the pointer leaves and enters again until the chunk is requested.
+          await page.waitFor(
+            async () => {
+              await page.session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 })
+              await page.session.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...box })
+              return requested(page, hover)
+            },
+            Boolean,
+            `a request of ${hover} after mouseenter`,
+          )
+          await waitHydrated(page, "hover")
+          expect(
+            await page.evaluate<string | null>(
+              `document.querySelector('hamur-island[persist="player"]')?.getAttribute("persist-props") ?? null`,
+            ),
+          ).toBe("")
+          expect(hydrationWarnings(page)).toEqual([])
+          expect(page.problems()).toEqual([])
+        },
+      )
+
+    const text = (page: Page, id: string) =>
+      page.evaluate<string | null>(`document.getElementById(${JSON.stringify(id)})?.textContent ?? null`)
+
+    if (library !== "html")
+      browserTest(
+        'two islands share useState("count"), and the children keep the server\'s nodes',
+        target,
+        async (page) => {
+          await page.gotoScriptFree("/shared")
+          await waitHydrated(page, "count-a")
+          const first = (await text(page, "count-a"))!
+          await page.waitFor(
+            () => text(page, "count-b"),
+            (value) => value === first,
+            "the second island to show the first one's count",
+          )
+          await page.evaluate(`void (window.__slot = document.getElementById("slot"))`)
+          const next = `count ${Number(first.slice("count ".length)) + 1}`
+          await page.evaluate(`void document.getElementById("count-b").click()`)
+          await page.waitFor(
+            () => text(page, "count-a"),
+            (value) => value === next,
+            "the first island to show the second one's increment",
+          )
+          expect(await text(page, "count-b")).toBe(next)
+          expect(
+            await page.evaluate<boolean>(
+              `window.__slot === document.getElementById("slot") && window.__slot.isConnected`,
+            ),
+          ).toBe(true)
+          expect(await text(page, "slot")).toBe("HAMUR_ISLAND_SLOT_MARKER_603 children")
+          expect(await page.evaluate<number>(`document.querySelectorAll("hamur-slot").length`)).toBe(1)
+          expect(hydrationWarnings(page)).toEqual([])
+          expect(page.problems()).toEqual([])
+        },
+      )
+
+    if (library !== "html")
+      browserTest(
+        "children shown again hold the server's HTML, and the island inside them hydrates as one root",
+        target,
+        async (page) => {
+          await toggleChildren(page)
+          expect(hydrationWarnings(page)).toEqual([])
+          expect(page.problems()).toEqual([])
+        },
+      )
+  })
+
+/** Hides and shows the first island's children twice, so the library creates its slot element anew, then clicks the island inside them. */
+async function toggleChildren(page: Page): Promise<void> {
+  const text = (id: string) =>
+    page.evaluate<string | null>(`document.getElementById(${JSON.stringify(id)})?.textContent ?? null`)
+  await page.gotoScriptFree("/shared")
+  await page.waitFor(
+    () =>
+      page.evaluate<string | null>(
+        `(() => { const button = document.getElementById("counter"); if (!button) return null; button.click(); return button.textContent; })()`,
+      ),
+    (value) => value !== null && value !== "Slotted 7",
+    "the island inside the children to hydrate",
+  )
+  for (let round = 0; round < 2; round++) {
+    await page.evaluate(`void document.getElementById("toggle-a").click()`)
+    await page.waitFor(
+      () => text("slot"),
+      (value) => value === null,
+      "the children to hide",
+    )
+    await page.evaluate(`void document.getElementById("toggle-a").click()`)
+    await page.waitFor(
+      () => text("slot"),
+      (value) => value === "HAMUR_ISLAND_SLOT_MARKER_603 children",
+      "the children to show the server's HTML again",
+    )
+  }
+  expect(await page.evaluate<string>(`document.querySelector("hamur-slot").getAttribute("uid")`)).toBe("si0")
+  await page.waitFor(
+    () =>
+      page.evaluate<string | null>(
+        `(() => { const button = document.getElementById("counter"); if (!button) return null; button.click(); return button.textContent; })()`,
+      ),
+    (value) => value !== null && value !== "Slotted 7",
+    "the island inside the children shown again to hydrate",
+  )
+  expect(await page.evaluate<number>(`document.querySelectorAll("#counter").length`)).toBe(1)
+}
+
+/** Records every `securitypolicyviolation` of the page, from before its first script runs. */
+async function watchViolations(page: Page): Promise<() => Promise<string[]>> {
+  await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `window.__csp = []; document.addEventListener("securitypolicyviolation", (event) => window.__csp.push(event.violatedDirective + " " + event.blockedURI + " " + event.sample), true);`,
+  })
+  return () => page.evaluate<string[]>("window.__csp")
+}
+
+for (const library of ["react", "preact", "vue", "svelte"])
+  browserDescribe(`island children under require-trusted-types-for 'script' · ${library}`, () => {
+    let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+    beforeAll(async () => {
+      server = await previewFixture(`islands-${library}`, `islands-${library}-trusted-types`, async (root) => {
+        await editFile(root, "hamur.config.ts", (source) =>
+          source.replace("export default {", "export default { server: { csp: { trustedTypes: true } },"),
+        )
+      })
+    }, SERVER_TIMEOUT)
+    afterAll(() => server?.stop())
+    const target = {
+      label: `islands-${library}-trusted-types`,
+      origin: () => server!.origin,
+      output: () => server?.output() ?? "",
+    }
+
+    browserTest(
+      "children shown again are written through the hamur policy with no securitypolicyviolation",
+      target,
+      async (page) => {
+        const violations = await watchViolations(page)
+        await toggleChildren(page)
+        expect(await violations()).toEqual([])
+        expect(page.problems()).toEqual([])
+      },
+    )
+  })
+
+browserDescribe("html islands", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-html", "islands-html")
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "islands-html", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest(
+    "a page with one island loads that island's chunk and no other, and the counter increments",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/single")
+      const counter = await page.evaluate<string>(
+        `new URL(JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports["#hamur-chunk/islands/Counter"], location.href).href`,
+      )
+      await page.waitFor(async () => page.requests.includes(counter), Boolean, "the request of the Counter chunk")
+      await page.waitFor(
+        () =>
+          page.evaluate<string | null>(
+            `(() => { const button = document.getElementById("counter"); if (!button) return null; button.click(); return button.textContent; })()`,
+          ),
+        (text) => text !== null && text !== "Likes 2",
+        "the counter to increment",
+      )
+      const chunks = await page.evaluate<string[]>(
+        `Object.entries(JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports).filter(([name]) => name.startsWith("#hamur-chunk/islands/")).map(([, url]) => new URL(url, location.href).href)`,
+      )
+      expect(chunks.filter((url) => page.requests.includes(url))).toEqual([counter])
+      expect(page.problems()).toEqual([])
+    },
+  )
+})
+
+browserDescribe("html islands of react and svelte", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-html-mixed", "islands-html-mixed")
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "islands-html-mixed", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  const waitHydrated = (page: Page, id: string, start: string) =>
+    page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const button = document.getElementById(${JSON.stringify(id)}); if (!button) return null; button.click(); return button.textContent; })()`,
+        ),
+      (text) => text !== null && text !== start,
+      `the ${id} island to hydrate`,
+    )
+
+  browserTest("a react island, a svelte island and an html island of one page all hydrate", target, async (page) => {
+    await page.gotoScriptFree("/")
+    await waitHydrated(page, "react-counter", "React 2")
+    await waitHydrated(page, "svelte-counter", "Svelte 3")
+    await waitHydrated(page, "html-counter", "Html 4")
+    expect(page.problems()).toEqual([])
+  })
+})
+
+browserDescribe("html islands of preact and svelte", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-html-preact", "islands-html-preact")
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "islands-html-preact", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  const waitHydrated = (page: Page, id: string, start: string) =>
+    page.waitFor(
+      () =>
+        page.evaluate<string | null>(
+          `(() => { const button = document.getElementById(${JSON.stringify(id)}); if (!button) return null; button.click(); return button.textContent; })()`,
+        ),
+      (text) => text !== null && text !== start,
+      `the ${id} island to hydrate`,
+    )
+
+  browserTest(
+    "a preact island and a svelte island of one page hydrate from their own library chunks",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/")
+      await waitHydrated(page, "preact-counter", "Preact 2")
+      await waitHydrated(page, "svelte-counter", "Svelte 3")
+      expect(page.problems()).toEqual([])
+    },
+  )
+})
+
+/** Records the URL of each `fetch` the page makes from here on. */
+const countFetches = (page: Page) =>
+  page.evaluate(
+    `void (window.__fetches = [], window.fetch = ((fetch) => (input, init) => (window.__fetches.push(new URL(String(input), location.href).href), fetch(input, init)))(window.fetch))`,
+  )
+const heading = (page: Page) => page.evaluate<string | null>(`document.querySelector("h1")?.textContent ?? null`)
+
+browserDescribe("swaps between island pages · react", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-react", "islands-react-swap")
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "islands-react-swap", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest(
+    "a swap makes one fetch and no document load, keeps the persisted island's playing audio and hydrates the new page's island",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/swap-a")
+      const playing = () =>
+        page.evaluate<boolean>(
+          `(() => { const audio = document.getElementById("audio"); return !!audio && !audio.paused && audio.currentTime > 0; })()`,
+        )
+      await page.waitFor(
+        async () => {
+          if (await playing()) return true
+          const label = await page.evaluate<string | null>(`document.getElementById("play")?.textContent ?? null`)
+          if (label) await page.click(label)
+          return false
+        },
+        Boolean,
+        "the persisted player to hydrate and play",
+      )
+      await page.evaluate(`void (window.__audio = document.getElementById("audio"), window.__kept = "kept")`)
+      const before = await page.evaluate<number>(`document.getElementById("audio").currentTime`)
+      const documents = page.documents.length
+      await countFetches(page)
+      await page.click("To B")
+      await page.waitFor(
+        () => heading(page),
+        (text) => text === "Swap B",
+        "the swap to show Swap B",
+      )
+      expect(await page.evaluate<string>("location.pathname")).toBe("/swap-b")
+      expect(page.documents.length).toBe(documents)
+      expect(await page.evaluate<string[]>("window.__fetches")).toEqual([new URL("/swap-b", server!.origin).href])
+      expect(
+        await page.evaluate<boolean>(
+          `window.__kept === "kept" && window.__audio === document.getElementById("audio") && window.__audio.isConnected && !window.__audio.paused`,
+        ),
+      ).toBe(true)
+      await page.waitFor(
+        () => page.evaluate<number>(`document.getElementById("audio").currentTime`),
+        (time) => time > before + 0.3,
+        "the kept audio to keep playing",
+      )
+      expect(await page.evaluate<number>(`document.querySelectorAll('hamur-island[persist="player"]').length`)).toBe(1)
+      await page.waitFor(
+        () =>
+          page.evaluate<string | null>(
+            `(() => { const button = document.getElementById("counter"); if (!button) return null; button.click(); return button.textContent; })()`,
+          ),
+        (text) => text !== null && text !== "B 0",
+        "the new page's counter to hydrate",
+      )
+      await page.back()
+      await page.waitFor(
+        () => heading(page),
+        (text) => text === "Swap A",
+        "back to swap to Swap A",
+      )
+      expect(page.documents.length).toBe(documents)
+      expect(
+        await page.evaluate<boolean>(`window.__audio === document.getElementById("audio") && !window.__audio.paused`),
+      ).toBe(true)
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  const playButton = (page: Page) =>
+    page.evaluate<string | null>(`document.getElementById("play")?.textContent ?? null`)
+  const startedPlayer = async (page: Page) => {
+    await page.gotoScriptFree("/swap-c")
+    await page.waitFor(
+      async () => {
+        const label = await playButton(page)
+        if (label?.startsWith("Player C") && !label.endsWith(" 0")) return label
+        if (label) await page.click(label)
+        return null
+      },
+      (label) => label !== null,
+      "the persisted player to hydrate and count a play",
+    )
+    return page.evaluate<string>(
+      `(window.__player = document.querySelector('hamur-island[persist="player"]'), document.getElementById("play").textContent.split(" ").pop())`,
+    )
+  }
+
+  browserTest("a kept island renders with the new page's props and keeps its state", target, async (page) => {
+    const plays = await startedPlayer(page)
+    await page.click("To D")
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap D",
+      "the swap to show Swap D",
+    )
+    await page.waitFor(
+      () => playButton(page),
+      (text) => text === `Player D ${plays}`,
+      "the kept player to show the new title and keep its count",
+    )
+    expect(
+      await page.evaluate<boolean>(`window.__player === document.querySelector('hamur-island[persist="player"]')`),
+    ).toBe(true)
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest("with persistProps a kept island keeps the old props", target, async (page) => {
+    const plays = await startedPlayer(page)
+    await page.click("To E")
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap E",
+      "the swap to show Swap E",
+    )
+    expect(
+      await page.evaluate<boolean>(`window.__player === document.querySelector('hamur-island[persist="player"]')`),
+    ).toBe(true)
+    expect(await playButton(page)).toBe(`Player C ${plays}`)
+    expect(page.problems()).toEqual([])
+  })
+})
+
+browserDescribe("partial swaps on an html island page", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-html", "islands-html-partials")
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "islands-html-partials", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest(
+    "a swap between pages with the same partials replaces only main; the sidebar node and its island stay",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/partial-a")
+      await page.waitFor(
+        () =>
+          page.evaluate<string | null>(
+            `(() => { const button = document.getElementById("counter"); if (!button) return null; button.click(); return button.textContent; })()`,
+          ),
+        (text) => text !== null && text !== "Side 1",
+        "the sidebar counter to hydrate",
+      )
+      const count = await page.evaluate<string>(`document.getElementById("counter").textContent`)
+      await page.evaluate(
+        `void (window.__sidebar = document.getElementById("sidebar"), window.__main = document.getElementById("main"), window.__style = document.head.appendChild(Object.assign(document.createElement("style"), { textContent: "#sidebar { outline: 0 }" })))`,
+      )
+      const documents = page.documents.length
+      await countFetches(page)
+      await page.click("To B")
+      await page.waitFor(
+        () => heading(page),
+        (text) => text === "Partial B",
+        "the swap to show Partial B",
+      )
+      expect(await page.evaluate<string>("location.pathname")).toBe("/partial-b")
+      expect(page.documents.length).toBe(documents)
+      expect(await page.evaluate<string[]>("window.__fetches")).toEqual([new URL("/partial-b", server!.origin).href])
+      expect(
+        await page.evaluate<boolean>(
+          `window.__sidebar === document.getElementById("sidebar") && window.__sidebar.isConnected`,
+        ),
+      ).toBe(true)
+      expect(
+        await page.evaluate<boolean>(`window.__main !== document.getElementById("main") && !window.__main.isConnected`),
+      ).toBe(true)
+      expect(await page.evaluate<string>(`document.getElementById("counter").textContent`)).toBe(count)
+      expect(await page.evaluate<string | null>(`document.activeElement?.localName ?? null`)).toBe("h1")
+      expect(await page.evaluate<boolean>("window.__style.isConnected")).toBe(true)
+      expect(page.problems()).toEqual([])
+    },
+  )
+})

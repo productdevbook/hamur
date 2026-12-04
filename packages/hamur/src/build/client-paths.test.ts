@@ -1,0 +1,191 @@
+import { afterEach, expect, test } from "bun:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import type { ClientPaths } from "../app/client-paths.ts"
+import { MAX_DIR_FILES, clientPaths, scanPublicFiles } from "./client-paths.ts"
+import { createContext } from "./context.ts"
+import type { ServerRouteRecord } from "../scan/server.ts"
+
+let app: FakeApp | undefined
+afterEach(() => app?.cleanup())
+
+const record = (path: string, method?: string) =>
+  ({ name: path, path, file: "/x.ts", ...(method ? { method } : {}) }) as ServerRouteRecord
+const many = (dir: string, count = MAX_DIR_FILES + 1) =>
+  Array.from({ length: count }, (_, index) => `${dir}/${index}.png`)
+
+test("only server routes that answer GET are listed, once each, sorted; proxy and redirect stay empty", () => {
+  const list = clientPaths(
+    [
+      record("/api/b"),
+      record("/api/a"),
+      record("/api/a", "POST"),
+      record("/api/c", "POST"),
+      record("/api/d", "GET"),
+      record("/api/b", "HEAD"),
+    ],
+    [],
+  )
+  expect(list).toEqual({ server: ["/api/a", "/api/b", "/api/d"], public: [], proxy: [], redirect: [], rules: {} })
+})
+
+test("sockets lists each socket route's pattern, true when its websocket literal sets schema", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-client-paths-"))
+  try {
+    const file = join(dir, "chat.ts")
+    await Bun.write(
+      file,
+      [
+        `import { defineHandler } from "hamur/server";`,
+        `export const chat = defineHandler({ route: "/api/chat", websocket: { schema: { message: text }, message() {} } });`,
+        `export const raw = defineHandler({ route: "/ws/:room", websocket: { message() {} } });`,
+        `export const hidden = defineHandler({ route: "/ws-hidden", websocket: hooks });`,
+        `export const spread = defineHandler({ route: "/ws-spread", websocket: { ...base, schema } });`,
+        `export const unset = defineHandler({ route: "/ws-unset", websocket: { schema: undefined, message() {} } });`,
+        "",
+      ].join("\n"),
+    )
+    const socket = (path: string, name: string) =>
+      ({
+        ...record(path, "GET"),
+        file,
+        fn: { id: name, name, file, export: name, raw: true, websocket: true },
+      }) as ServerRouteRecord
+    const list = clientPaths(
+      [
+        socket("/ws/:room", "raw"),
+        socket("/api/chat", "chat"),
+        socket("/ws-hidden", "hidden"),
+        socket("/ws-spread", "spread"),
+        socket("/ws-unset", "unset"),
+        record("/api/a"),
+      ],
+      [],
+    )
+    expect(list.sockets).toEqual([
+      ["/api/chat", true],
+      ["/ws-hidden", false],
+      ["/ws-spread", false],
+      ["/ws-unset", false],
+      ["/ws/:room", false],
+    ])
+    expect(clientPaths([record("/api/a")], []).sockets).toBeUndefined()
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("synced is the synced state path, present only when it is given", () => {
+  expect(clientPaths([], [], {}, "/live/sync").synced).toBe("/live/sync")
+  expect("synced" in clientPaths([], [])).toBe(false)
+})
+
+test("fallbackProxy is a flag, present only when server.fallbackProxy is set, and never the URL", async () => {
+  expect(clientPaths([], [], {}, undefined, true).fallbackProxy).toBe(true)
+  expect("fallbackProxy" in clientPaths([], [])).toBe(false)
+  app = await createApp(
+    { "app/pages/index.ts": `export default () => "home";` },
+    `export default { framework: "fake", server: { fallbackProxy: "https://legacy.example/private" } };`,
+  )
+  const hamur = await createContext({ rootDir: app.root })
+  const source = await hamur.vfs.source("#hamur/client-paths", "client")
+  expect(source).toContain(`"fallbackProxy":true`)
+  expect(source).not.toMatch(/legacy\.example|private/)
+})
+
+test("proxy and redirect list the route-rule patterns that set them, sorted, and never the targets", () => {
+  const list = clientPaths([], [], {
+    "/old/**": { redirect: "/new/**" },
+    "/a": { redirect: { to: "https://example.com/secret", status: 301 } },
+    "/remote/**": { proxy: "https://upstream.example/private/**" },
+    "/blog/**": { swr: 60, headers: { "x-a": "b" } },
+  })
+  expect(list).toEqual({ server: [], public: [], proxy: ["/remote/**"], redirect: ["/a", "/old/**"], rules: {} })
+  expect(JSON.stringify(list)).not.toMatch(/secret|private|upstream|\/new/)
+})
+
+test("rules list the patterns that set appLayout, with that key only", () => {
+  const list = clientPaths([], [], {
+    "/admin/**": {
+      appLayout: "wide",
+      headers: { "x-secret": "s" },
+      basicAuth: { username: "u", password: "hidden-pass" },
+    },
+    "/blog/**": { swr: 60 },
+  })
+  expect(list.rules).toEqual({ "/admin/**": { appLayout: "wide" } })
+  expect(JSON.stringify(list)).not.toMatch(/secret|hidden-pass/)
+})
+
+test("a small public/ is listed file by file", () => {
+  expect(clientPaths([], ["/favicon.ico", "/img/a.png", "/img/b.png"]).public).toEqual([
+    "/favicon.ico",
+    "/img/a.png",
+    "/img/b.png",
+  ])
+})
+
+test("a directory with more than 50 files, at any depth, is one /<dir>/** entry", () => {
+  const exactly = many("/img", MAX_DIR_FILES)
+  expect(clientPaths([], ["/robots.txt", ...exactly]).public).toEqual([...exactly, "/robots.txt"].sort())
+  const spread = [...many("/assets/a", 30), ...many("/assets/b", 30)]
+  expect(clientPaths([], ["/robots.txt", ...spread, ...many("/fonts")]).public).toEqual([
+    "/assets/**",
+    "/fonts/**",
+    "/robots.txt",
+  ])
+})
+
+test("scanPublicFiles lists nested files and .well-known/ but no other dotfile, and nothing for a missing directory", async () => {
+  app = await createApp({
+    "public/robots.txt": "x",
+    "public/.well-known/security.txt": "x",
+    "public/img/a.png": "x",
+    "public/.env": "x",
+    "public/.git/config": "x",
+    "public/a/.hidden": "x",
+  })
+  expect(await scanPublicFiles(`${app.root}/public`)).toEqual([
+    "/.well-known/security.txt",
+    "/img/a.png",
+    "/robots.txt",
+  ])
+  expect(await scanPublicFiles(`${app.root}/nothing`)).toEqual([])
+})
+
+test("#hamur/client-paths exports the list, and the client entry passes it to start", async () => {
+  app = await createApp({
+    "app/pages/[...slug].ts": "export default () => 'not found';\n",
+    "/api/users/:id": "export default () => ({});\n",
+    "POST /api/echo": "export default () => ({});\n",
+    "/auth/login": "export default () => 'login';\n",
+    "public/robots.txt": "User-agent: *\n",
+  })
+  const hamur = await createContext({ rootDir: app.root })
+  const source = await hamur.vfs.source("#hamur/client-paths", "client")
+  expect(JSON.parse(source.replace(/^export default /, "").replace(/;\s*$/, "")) as ClientPaths).toEqual({
+    server: ["/api/users/:id", "/auth/login"],
+    public: ["/robots.txt"],
+    proxy: [],
+    redirect: [],
+    rules: {},
+  })
+  const entry = await hamur.vfs.source("#hamur/client-entry", "client")
+  expect(entry).toContain('import paths from "#hamur/client-paths"')
+  expect(entry).toMatch(/start\(\{[^}]*\bpaths\b/)
+})
+
+test("rewrite lists each rewrite rule with its target, least specific first; none without a rewrite rule", () => {
+  const list = clientPaths([], [], {
+    "/old/a": { rewrite: "/new/special" },
+    "/old/**": { rewrite: "/new/**" },
+    "/x": { redirect: "/y" },
+  })
+  expect(list.rewrite).toEqual([
+    ["/old/**", "/new/**"],
+    ["/old/a", "/new/special"],
+  ])
+  expect(clientPaths([], [], { "/x": { redirect: "/y" } })).not.toHaveProperty("rewrite")
+})

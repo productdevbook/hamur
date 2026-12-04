@@ -1,0 +1,7 @@
+node_modules
+.hamur
+.output
+.env
+.env.*
+!.env.example
+.data/

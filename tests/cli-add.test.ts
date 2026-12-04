@@ -1,0 +1,295 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { linkPackages } from "./utils/app.ts"
+import { diagnostic, type DiagnosticCode } from "../packages/hamur/src/shared/diagnostics.ts"
+
+const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
+const libraries = ["react", "vue", "preact", "svelte", "solid", "html", "angular"]
+const extensions: Record<string, string> = {
+  react: "tsx",
+  preact: "tsx",
+  solid: "tsx",
+  vue: "vue",
+  svelte: "svelte",
+  html: "ts",
+  angular: "ts",
+}
+let parent: string
+
+async function hamur(cwd: string, ...args: string[]) {
+  const proc = Bun.spawn([process.execPath, bin, ...args], {
+    cwd,
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, NO_COLOR: "1" },
+  })
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+  return { stdout, stderr, code }
+}
+
+async function starter(library: string, name = `${library}-app`): Promise<string> {
+  const dir = join(parent, name)
+  const init = await hamur(parent, "init", dir, "--framework", library)
+  expect(init.code, init.stdout + init.stderr).toBe(0)
+  await linkPackages(dir)
+  return dir
+}
+
+const read = (dir: string, path: string) => readFile(join(dir, path), "utf8")
+const exists = (dir: string, path: string) => Bun.file(join(dir, path)).exists()
+
+beforeAll(async () => {
+  parent = await mkdtemp(join(tmpdir(), "hamur-add-"))
+})
+afterAll(() => rm(parent, { recursive: true, force: true }))
+
+describe("hamur add in a hamur init app", () => {
+  for (const library of libraries) {
+    test(`${library}: page --loader, handler, layer and module are written and the app builds`, async () => {
+      const dir = await starter(library)
+      const ext = extensions[library]!
+
+      const page = await hamur(dir, "add", "page", "users/[id]", "--loader")
+      expect(page.stderr).toBe("")
+      expect(page.code).toBe(0)
+      expect(page.stdout).toBe(`Wrote app/pages/users/[id].${ext}\nWrote app/pages/users/[id].load.ts\n`)
+      const source = await read(dir, `app/pages/users/[id].${ext}`)
+      if (library === "vue") expect(source.startsWith('<script setup lang="ts">\n')).toBe(true)
+      expect(source).toContain(library === "angular" ? "injectData" : "useData")
+      expect(await read(dir, "app/pages/users/[id].load.ts")).toContain("satisfies Load")
+
+      const handler = await hamur(dir, "add", "handler", "todos", "--route", "/api/todos", "--method", "post")
+      expect(handler.stderr).toBe("")
+      expect(handler.code).toBe(0)
+      expect(handler.stdout).toBe("Wrote server/todos.ts\nUpdated server/index.ts\n")
+      expect(await read(dir, "server/todos.ts")).toContain('route: "/api/todos"')
+      expect(await read(dir, "server/todos.ts")).toContain('method: "POST"')
+      expect(await read(dir, "server/index.ts")).toBe(
+        'export { hello } from "./hello.ts"\nexport { todos } from "./todos.ts"\n',
+      )
+
+      expect((await hamur(dir, "add", "layer", "shared")).stdout).toBe(
+        "Wrote layers/shared/hamur.config.ts\nUpdated hamur.config.ts\n",
+      )
+      expect((await hamur(dir, "add", "module", "audit")).stdout).toBe(
+        "Wrote modules/audit.ts\nUpdated hamur.config.ts\n",
+      )
+      const config = await read(dir, "hamur.config.ts")
+      expect(config).toContain('extends: ["./layers/shared"]')
+      expect(config).toContain('import audit from "./modules/audit.ts"\n')
+      expect(config).toContain("modules: [devtools, audit]")
+
+      const build = await hamur(dir, "build")
+      expect(build.code, build.stdout + build.stderr).toBe(0)
+      expect(build.stdout).toMatch(/\/users\/:id/)
+      expect(build.stdout).toMatch(/POST\s+\/api\/todos/)
+    }, 120_000)
+  }
+
+  test("every template writes its file in the form of the library", async () => {
+    const react = await starter("react", "templates-react")
+    for (const args of [
+      ["layout", "wide"],
+      ["middleware", "auth"],
+      ["plugin", "clock"],
+      ["component", "ui/card"],
+      ["error"],
+    ]) {
+      const result = await hamur(react, "add", ...args)
+      expect(result.code, result.stderr).toBe(0)
+    }
+    expect(await read(react, "app/layouts/wide.tsx")).toContain("WideLayout")
+    expect(await read(react, "app/middleware/auth.ts")).toContain("defineRouteMiddleware")
+    expect(await read(react, "app/plugins/clock.ts")).toContain("definePlugin({")
+    expect(await read(react, "app/components/ui/card.tsx")).toContain("function Card()")
+    expect(await read(react, "app/error.tsx")).toContain("useError")
+
+    const vue = await starter("vue", "templates-vue")
+    expect((await hamur(vue, "add", "error")).stdout).toBe("Wrote app/error.vue\n")
+    expect((await hamur(vue, "add", "layout", "wide")).stdout).toBe("Wrote app/layouts/wide.vue\n")
+    expect((await hamur(vue, "add", "middleware", "admin-only")).stdout).toBe(
+      'Wrote app/middleware/admin-only.ts\nImport it where it runs, for every route in app/pages/_meta.ts: import adminOnly from "../middleware/admin-only.ts"; export const meta = { middleware: [adminOnly] }\n',
+    )
+    const page = await hamur(vue, "add", "page", "about-us")
+    expect(page.stdout).toBe("Wrote app/pages/about-us.vue\n")
+    expect(await read(vue, "app/pages/about-us.vue")).toContain('useHead({ title: "About us" })')
+
+    const angular = await starter("angular", "templates-angular")
+    expect((await hamur(angular, "add", "error")).stdout).toBe("Wrote app/error.ts\n")
+    expect((await hamur(angular, "add", "layout", "wide")).stdout).toBe("Wrote app/layouts/wide.ts\n")
+    expect((await hamur(angular, "add", "component", "ui/card")).stdout).toBe("Wrote app/components/ui/card.ts\n")
+    expect(await read(angular, "app/layouts/wide.ts")).toContain("export default class WideLayout {}")
+    expect(await read(angular, "app/components/ui/card.ts")).toContain("export default class Card {}")
+    expect(await read(angular, "app/error.ts")).toContain("input.required<ErrorPageProps>()")
+
+    const html = await starter("html", "templates-html")
+    expect((await hamur(html, "add", "page", "faq")).stdout).toBe("Wrote app/pages/faq.ts\n")
+  }, 60_000)
+
+  test("loader writes beside an existing page and refuses a missing one", async () => {
+    const dir = await starter("react", "loader-app")
+    const missing = await hamur(dir, "add", "loader", "docs")
+    expect(missing.code).toBe(1)
+    expect(missing.stderr).toBe(
+      `error: ${diagnostic("HAMUR_E0181", "app/pages/docs.tsx does not exist; run hamur add page docs first")}\n`,
+    )
+    await hamur(dir, "add", "page", "docs")
+    const loader = await hamur(dir, "add", "loader", "docs")
+    expect(loader.stdout).toBe("Wrote app/pages/docs.load.ts\n")
+  })
+
+  test("tool needs experimental.webmcp", async () => {
+    const dir = await starter("react", "tool-app")
+    const refused = await hamur(dir, "add", "tool", "search")
+    expect(refused.code).toBe(1)
+    expect(refused.stderr).toBe(
+      `error: ${diagnostic("HAMUR_E0178", 'Unknown template "tool"; set experimental.webmcp to add tools')}\n`,
+    )
+    const config = await read(dir, "hamur.config.ts")
+    await writeFile(
+      join(dir, "hamur.config.ts"),
+      config.replace("defineConfig({", "defineConfig({ experimental: { webmcp: true },"),
+    )
+    const written = await hamur(dir, "add", "tool", "search")
+    expect(written.stdout).toBe("Wrote app/tools/search.ts\n")
+    expect(await read(dir, "app/tools/search.ts")).toContain("defineTool")
+  })
+
+  test("an existing file is refused without --force and nothing is written", async () => {
+    const dir = await starter("vue", "exists-app")
+    await hamur(dir, "add", "page", "users/[id]")
+    const before = await read(dir, "app/pages/users/[id].vue")
+    const refused = await hamur(dir, "add", "page", "users/[id]", "--loader")
+    expect(refused.code).toBe(1)
+    expect(refused.stderr).toBe(
+      `error: ${diagnostic("HAMUR_E0182", "app/pages/users/[id].vue exists; pass --force to replace it")}\n`,
+    )
+    expect(await read(dir, "app/pages/users/[id].vue")).toBe(before)
+    expect(await exists(dir, "app/pages/users/[id].load.ts")).toBe(false)
+
+    const forced = await hamur(dir, "add", "page", "users/[id]", "--loader", "--force")
+    expect(forced.code).toBe(0)
+    expect(await read(dir, "app/pages/users/[id].vue")).toContain("useData")
+  })
+
+  test("a second handler of one name fails; --force keeps the door line once", async () => {
+    const dir = await starter("html", "twice-app")
+    await hamur(dir, "add", "handler", "todos/list-all")
+    expect(await read(dir, "server/index.ts")).toBe(
+      'export { hello } from "./hello.ts"\nexport { listAll } from "./todos/list-all.ts"\n',
+    )
+    const again = await hamur(dir, "add", "handler", "todos/list-all")
+    expect(again.code).toBe(1)
+    expect(again.stderr).toBe(
+      `error: ${diagnostic("HAMUR_E0182", "server/todos/list-all.ts exists; pass --force to replace it")}\n`,
+    )
+    const forced = await hamur(dir, "add", "handler", "todos/list-all", "--force")
+    expect(forced.code).toBe(0)
+    expect(forced.stdout).toBe("Wrote server/todos/list-all.ts\n")
+    expect(await read(dir, "server/index.ts")).toBe(
+      'export { hello } from "./hello.ts"\nexport { listAll } from "./todos/list-all.ts"\n',
+    )
+
+    await Bun.write(join(dir, "server/index.ts"), 'export { listAll } from "./other.ts";\n')
+    await rm(join(dir, "server/todos"), { recursive: true })
+    const taken = await hamur(dir, "add", "handler", "todos/list-all")
+    expect(taken.stderr).toBe(`error: ${diagnostic("HAMUR_E0183", 'server/index.ts already exports "listAll"')}\n`)
+  })
+
+  test("a handler makes server/index.ts when it is missing", async () => {
+    const dir = await starter("html", "door-app")
+    await rm(join(dir, "server/index.ts"))
+    expect((await hamur(dir, "add", "handler", "ping")).code).toBe(0)
+    expect(await read(dir, "server/index.ts")).toBe('export { ping } from "./ping.ts"\n')
+  })
+
+  test("the messages of the unknown template, a module name, flags and names", async () => {
+    const dir = await starter("html", "errors-app")
+    const cases: Array<[string[], DiagnosticCode, string]> = [
+      [
+        ["api", "x"],
+        "HAMUR_E0178",
+        'Unknown template "api"; use one of: page, layout, middleware, plugin, component, error, loader, handler, layer, module, tool',
+      ],
+      [["i18n"], "HAMUR_E0178", 'Unknown template "i18n"; to add a module run hamur module add i18n'],
+      [
+        ["app-config"],
+        "HAMUR_E0178",
+        'Unknown template "app-config"; use one of: page, layout, middleware, plugin, component, error, loader, handler, layer, module, tool',
+      ],
+      [["page"], "HAMUR_E0179", "hamur add page needs a name"],
+      [
+        ["handler", "todos", "--method", "put"],
+        "HAMUR_E0177",
+        "--method put needs --route: only GET and POST handlers have no public route",
+      ],
+      [
+        ["handler", "todos", "--route", "todos"],
+        "HAMUR_E0175",
+        '--route must be a path starting with "/" (got "todos")',
+      ],
+      [
+        ["handler", "todos", "--method", "fetch", "--route", "/x"],
+        "HAMUR_E0176",
+        '--method must be one of get, post, put, patch, delete, query (got "fetch")',
+      ],
+      [["page", "x", "--route", "/x"], "HAMUR_E0173", "--route is for the handler template"],
+      [["page", "x", "--method", "get"], "HAMUR_E0173", "--method is for the handler template"],
+      [["layout", "x", "--loader"], "HAMUR_E0174", "--loader is for the page template"],
+      [
+        ["page", "../x"],
+        "HAMUR_E0172",
+        'Invalid name "../x"; use letters, digits and _ - . [ ] ( ) @ separated by "/"',
+      ],
+      [["page", "a b"], "HAMUR_E0172", 'Invalid name "a b"; use letters, digits and _ - . [ ] ( ) @ separated by "/"'],
+    ]
+    for (const [args, code, message] of cases) {
+      const result = await hamur(dir, "add", ...args)
+      expect(result.code, args.join(" ")).toBe(1)
+      expect(result.stderr, args.join(" ")).toBe(`error: ${diagnostic(code, message)}\n`)
+    }
+    expect(await exists(dir, "app/pages/x.ts")).toBe(false)
+    expect(await exists(dir, "server/todos.ts")).toBe(false)
+  })
+
+  test("a symbolic link on the way is refused", async () => {
+    const dir = await starter("html", "link-app")
+    const outside = join(parent, "outside")
+    await mkdir(outside)
+    await symlink(outside, join(dir, "app/pages/linked"))
+    const result = await hamur(dir, "add", "page", "linked/x")
+    expect(result.code).toBe(1)
+    expect(result.stderr).toBe(
+      `error: ${diagnostic("HAMUR_E0159", "app/pages/linked is a symbolic link; hamur add does not write through links")}\n`,
+    )
+    expect(await Bun.file(join(outside, "x.ts")).exists()).toBe(false)
+  })
+
+  test("a config that is not an object literal is refused and nothing is written", async () => {
+    const dir = await starter("html", "odd-config-app")
+    await Bun.write(
+      join(dir, "hamur.config.ts"),
+      'import { defineConfig } from "hamur";\n\nconst config = defineConfig({ framework: "html" });\n\nexport default config;\n',
+    )
+    const result = await hamur(dir, "add", "module", "audit")
+    expect(result.code).toBe(1)
+    expect(result.stderr).toContain(
+      'add audit (import audit from "./modules/audit.ts") to modules in hamur.config.ts yourself',
+    )
+    expect(await exists(dir, "modules/audit.ts")).toBe(false)
+  })
+
+  test("[root] is the last argument", async () => {
+    const dir = await starter("html", "root-app")
+    const result = await hamur(parent, "add", "page", "faq", dir)
+    expect(result.stdout).toBe("Wrote app/pages/faq.ts\n")
+    const error = await hamur(parent, "add", "error", dir)
+    expect(error.stdout).toBe("Wrote app/error.ts\n")
+  })
+})

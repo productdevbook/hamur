@@ -1,0 +1,154 @@
+import { describe, expect, test } from "bun:test"
+import { createPrecacheScope } from "../../../../tests/utils/precache-scope.ts"
+import { createPrecache, type PrecacheManifest } from "./service-worker-precache.ts"
+
+const manifest = (over: Partial<PrecacheManifest> = {}): PrecacheManifest => ({
+  baseURL: "/",
+  revision: "r1r1r1r1r1r1r1r1",
+  immutable: [
+    { url: "/_hamur/app.abc.js", size: 100 },
+    { url: "/_hamur/huge.abc.js", size: 3_000_000 },
+  ],
+  publicFiles: [{ url: "/robots.txt", size: 10 }],
+  prerendered: [{ url: "/" }, { url: "/about" }, { url: "/about/_payload.json" }],
+  ...over,
+})
+
+function start(over: Partial<PrecacheManifest> = {}, options?: { maxFileSize?: number }) {
+  const worker = createPrecacheScope()
+  createPrecache(worker.scope, manifest(over))(options)
+  return worker
+}
+
+const CACHE = "hamur-r1r1r1r1r1r1r1r1"
+const text = async (response: Response | undefined) => (await response?.text()) ?? "(no answer)"
+
+describe("install and activate", () => {
+  test("install caches immutable and public files up to maxFileSize and the home page, nothing else", async () => {
+    const worker = start()
+    await worker.dispatch("install")
+    expect([...worker.stores.get(CACHE)!.keys()].map((key) => new URL(key).pathname).toSorted()).toEqual([
+      "/",
+      "/_hamur/app.abc.js",
+      "/robots.txt",
+    ])
+    const raised = start({}, { maxFileSize: 4_000_000 })
+    await raised.dispatch("install")
+    expect(raised.stores.get(CACHE)!.has("http://localhost/_hamur/huge.abc.js")).toBe(true)
+  })
+
+  test("install does not add the home page when it was not prerendered, and a failed fetch fails the install", async () => {
+    const worker = start({ prerendered: [{ url: "/about" }] })
+    await worker.dispatch("install")
+    expect(worker.stores.get(CACHE)!.has("http://localhost/")).toBe(false)
+    const failing = start()
+    failing.offline = true
+    await expect(failing.dispatch("install")).rejects.toThrow("Failed to fetch")
+  })
+
+  test("under a base URL the home page is <baseURL>", async () => {
+    const worker = start({ baseURL: "/app/", prerendered: [{ url: "/app/" }] })
+    await worker.dispatch("install")
+    expect(worker.stores.get(CACHE)!.has("http://localhost/app/")).toBe(true)
+  })
+
+  test("activate deletes every other hamur-* cache, keeps foreign caches, and claims clients", async () => {
+    const worker = start()
+    for (const name of ["hamur-old", CACHE, "workbox-precache", "hamur"]) worker.stores.set(name, new Map())
+    await worker.dispatch("activate")
+    expect([...worker.stores.keys()].toSorted()).toEqual(["hamur", CACHE, "workbox-precache"])
+    expect(worker.claimed).toBe(true)
+  })
+
+  test("SKIP_WAITING skips waiting and other messages do not", async () => {
+    const worker = start()
+    await worker.dispatch("message", { type: "OTHER" })
+    expect(worker.skipped).toBe(false)
+    await worker.dispatch("message", { type: "SKIP_WAITING" })
+    expect(worker.skipped).toBe(true)
+  })
+
+  test('in dev (revision "dev") only message and activate are listened to', () => {
+    const worker = start({ revision: "dev", immutable: [], publicFiles: [], prerendered: [] })
+    expect([worker.has("message"), worker.has("activate"), worker.has("install"), worker.has("fetch")]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ])
+  })
+})
+
+describe("fetch", () => {
+  test("a precached file is answered cache first and a miss goes to the network", async () => {
+    const worker = start()
+    await worker.dispatch("install")
+    const before = worker.network.length
+    worker.offline = true
+    expect(await text(await worker.request({ url: "/robots.txt" }))).toBe("content of /robots.txt")
+    expect(worker.network.length).toBe(before)
+    worker.stores.get(CACHE)!.delete("http://localhost/robots.txt")
+    await expect(worker.request({ url: "/robots.txt" })).rejects.toThrow("Failed to fetch")
+  })
+
+  test("a navigation is network first, cached when 200, and answered from the cache when the network fails", async () => {
+    const worker = start()
+    await worker.dispatch("install")
+    expect(await text(await worker.request({ url: "/about", mode: "navigate" }))).toBe("content of /about")
+    expect(worker.stores.get(CACHE)!.has("http://localhost/about")).toBe(true)
+    worker.offline = true
+    expect(await text(await worker.request({ url: "/about", mode: "navigate" }))).toBe("content of /about")
+    await expect(worker.request({ url: "/missing", mode: "navigate" })).rejects.toThrow("Failed to fetch")
+  })
+
+  test("a payload file matches ignoring the query, and GET <baseURL>_hamur/fn/ is network first", async () => {
+    const worker = start()
+    await worker.dispatch("install")
+    await worker.request({ url: "/about/_payload.json?_b=aaa" })
+    await worker.request({ url: "/_hamur/fn/abc?x=1" })
+    worker.offline = true
+    expect(await text(await worker.request({ url: "/about/_payload.json?_b=bbb" }))).toBe(
+      "content of /about/_payload.json",
+    )
+    expect(await text(await worker.request({ url: "/_hamur/fn/abc?x=1" }))).toBe("content of /_hamur/fn/abc")
+    await expect(worker.request({ url: "/_hamur/fn/abc?x=2" })).rejects.toThrow("Failed to fetch")
+  })
+
+  test("never answers a non-GET, a range request, sw.js, the version file, other _hamur paths or foreign origins", async () => {
+    const worker = start()
+    await worker.dispatch("install")
+    for (const request of [
+      { url: "/about", method: "POST", mode: "navigate" },
+      { url: "/robots.txt", headers: { range: "bytes=0-1" } },
+      { url: "/sw.js", mode: "navigate" },
+      { url: "/_version.json" },
+      { url: "/_hamur/islands/Counter" },
+      { url: "/_hamur/reports" },
+      { url: "https://other.test/x.js" },
+    ])
+      expect(await worker.request(request)).toBeUndefined()
+  })
+
+  test("never stores a no-store answer or an event stream", async () => {
+    const worker = start()
+    await worker.dispatch("install")
+    const stored = () => [...worker.stores.get(CACHE)!.keys()].map((key) => new URL(key).pathname)
+    worker.answerWith("/nostore", { "cache-control": "no-store" })
+    worker.answerWith("/stream", { "content-type": "text/event-stream" })
+    await worker.request({ url: "/nostore", mode: "navigate" })
+    await worker.request({ url: "/stream", mode: "navigate" })
+    expect(stored()).not.toContain("/nostore")
+    expect(stored()).not.toContain("/stream")
+  })
+
+  test("another GET is stored only when the answer is immutable, then served cache first", async () => {
+    const worker = start()
+    await worker.dispatch("install")
+    worker.answerWith("/_hamur/kept.def.js", { "cache-control": "public, max-age=31536000, immutable" })
+    await worker.request({ url: "/_hamur/kept.def.js" })
+    await worker.request({ url: "/plain.txt" })
+    worker.offline = true
+    expect(await text(await worker.request({ url: "/_hamur/kept.def.js" }))).toBe("content of /_hamur/kept.def.js")
+    await expect(worker.request({ url: "/plain.txt" })).rejects.toThrow("Failed to fetch")
+  })
+})

@@ -1,0 +1,17 @@
+"""
+A blog post.
+"""
+type Post {
+  id: ID!
+  "The headline."
+  title: String!
+}
+
+type Query {
+  "Every post."
+  posts(first: Int = 10): [Post!]!
+}
+
+extend type Query {
+  post(id: ID!): Post
+}

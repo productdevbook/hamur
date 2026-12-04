@@ -1,0 +1,16 @@
+{
+  "account_id": "bbc87d2c-6dc8-4b7e-a7a7-6e19d3e8b5c1",
+  "email": "jane@example.com",
+  "name": "Jane Doe",
+  "link": "https://cdn.livechatinc.com/avatars/default.png",
+  "email_verified": true,
+  "avatar_url": "https://cdn.livechat-files.com/api/file/avatar.png",
+  "organization_id": "390e44e6-f1e6-4e98-9c1b-c3d7a9e1d6f2",
+  "roles": [
+    {
+      "role_id": "owner",
+      "product": "livechat",
+      "type": "product"
+    }
+  ]
+}

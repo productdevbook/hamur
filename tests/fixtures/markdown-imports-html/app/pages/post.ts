@@ -1,0 +1,5 @@
+import post, { frontmatter, headings, html } from "../content/post.md"
+
+export default function Post(): string {
+  return `<main><h1>Imported</h1><p id="title">${frontmatter.title}</p><p id="count">${headings.length}</p><p id="default-count">${post.headings.length}</p><div id="post">${html}</div></main>`
+}

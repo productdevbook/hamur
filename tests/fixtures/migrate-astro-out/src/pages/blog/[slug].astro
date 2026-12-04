@@ -1,0 +1,14 @@
+---
+import Base from "../../layouts/Base.astro";
+import Counter from "../../components/Counter.tsx";
+
+export function getStaticPaths() {
+  return [{ params: { slug: "hello" } }];
+}
+
+const { slug } = Astro.params;
+---
+<Base title={slug}>
+  <h1>Post {slug}</h1>
+  <Counter client:visible />
+</Base>

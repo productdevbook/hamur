@@ -1,0 +1,8 @@
+{
+  "home": {
+    "title": "ENMARK-title",
+    "items": "{count, plural, =0 {ENMARK-none} one {# ENMARK-item} other {# ENMARK-items}}",
+    "greet": "ENMARK-hello {name}",
+    "only": "FALLBACKMARK-{name}"
+  }
+}

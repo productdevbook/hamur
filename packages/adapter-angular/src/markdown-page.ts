@@ -1,0 +1,31 @@
+import { markdownPageCode } from "hamur/adapter/build"
+import type { MarkdownSource } from "hamur/adapter"
+
+/** The decorator is written through a constant so the compile step does not take this file for a component of the package. */
+const COMPONENT = "@Component"
+
+/** The module of a Markdown page, a component rendering `source.document.ast` with `MarkdownRenderer`; it is compiled with the app. */
+function module(source: MarkdownSource): { contents: string; extension: string } {
+  const { imports, value, props, head } = markdownPageCode(source)
+  const names = Object.keys(source.components)
+  const template = `<hamur-markdown [value]="value"${source.html ? ` [raw]="raw"` : ""}${names.length ? ` [components]="components"` : ""} />`
+  const contents = `import { Component } from "@angular/core";
+import { MarkdownRenderer, injectHead } from "@hamur/adapter-angular";
+${imports}
+const value = ${value};
+const props: Record<string, unknown> = ${props};
+
+${COMPONENT}({ imports: [MarkdownRenderer], template: ${JSON.stringify(template)} })
+export default class MarkdownPage {
+  protected readonly value = value as never;
+  protected readonly raw = props["raw"] as never;
+  protected readonly components = props["components"] as never;
+
+  constructor() {
+${head ? `    injectHead(${head});\n` : ""}  }
+}
+`
+  return { contents, extension: ".ts" }
+}
+
+export const markdownComponent = { module }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Two copies on one page must keep their own gradient. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 24 24" width="24" height="24">
+  <defs>
+    <linearGradient id="fill" x1="0" x2="1">
+      <stop offset="0" stop-color="#f60"/>
+      <stop offset="1" stop-color="#06f"/>
+    </linearGradient>
+    <path id="shape" d="M2 2h20v20H2z"/>
+  </defs>
+  <use href="#shape" fill="url(#fill)"/>
+  <circle cx="12" cy="12" r="4" style="fill: url(#fill); stroke-width: 2"/>
+</svg>

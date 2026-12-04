@@ -1,0 +1,30 @@
+{
+  "name": "@hamur/adapter-react",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./adapter": "./src/adapter.ts",
+    "./error-page": "./src/error-page.ts",
+    "./runtime/server": "./src/runtime/server.ts",
+    "./runtime/client": "./src/runtime/client.ts",
+    "./runtime/keepalive": "./src/keepalive.ts",
+    "./runtime/island": "./src/runtime/island.ts"
+  },
+  "imports": {
+    "#renderer": {
+      "bun": "./src/runtime/renderer.bun.ts",
+      "default": "./src/runtime/renderer.ts"
+    }
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "hamur": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0"
+  }
+}

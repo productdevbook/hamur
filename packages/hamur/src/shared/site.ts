@@ -1,0 +1,197 @@
+/** What `site` of the config is, the run-time resolution of its env overrides, and the frozen value `useSiteConfig` returns. */
+export interface SiteConfig {
+  readonly url: string | undefined
+  readonly name: string | undefined
+  readonly description: string | undefined
+  readonly env: string
+  readonly indexable: boolean
+  readonly canonicalQuery: readonly string[]
+  readonly headDefaults: boolean
+}
+
+/** `site` of the config: `ResolvedConfig.site` holds it with `url` normalised and `env` set to the mode when the config has none. */
+export interface SiteBase {
+  url?: string
+  name?: string
+  description?: string
+  env: string
+  /** Only when the config sets it; otherwise `indexable` follows the resolved `env`. */
+  indexable?: boolean
+  canonicalQuery: string[]
+  headDefaults: boolean
+  /** Only when the config lists tenants; `hosts` in their URL form, `url` normalised. */
+  tenants?: SiteTenant[]
+}
+
+/** One entry of `site.tenants`. */
+export interface SiteTenant {
+  hosts: string[]
+  url: string
+  name?: string
+  indexable?: boolean
+}
+
+export interface SiteInput {
+  url?: string
+  name?: string
+  description?: string
+  env?: string
+  indexable?: boolean
+  canonicalQuery?: string[]
+  headDefaults?: boolean
+  tenants?: SiteTenant[]
+}
+
+type Env = Record<string, string | undefined>
+
+/** The origin of `value` when it is an `http:` or `https:` origin with at most one trailing slash, else `undefined`. */
+export function siteOrigin(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return undefined
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return undefined
+  return url.origin.toLowerCase() === value.replace(/\/$/, "").toLowerCase() ? url.origin : undefined
+}
+
+/** The host as a request URL holds it (IDN as punycode) when `value` is a lower-case host name without a port, wildcard or trailing dot, else `undefined`. */
+export function tenantHost(value: unknown): string | undefined {
+  if (
+    typeof value !== "string" ||
+    value === "" ||
+    value !== value.toLowerCase() ||
+    /[\s:*/\\@?#[\]%]/.test(value) ||
+    value.endsWith(".")
+  )
+    return undefined
+  try {
+    return new URL(`http://${value}`).hostname || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** `site` after validation: defaults filled, `url` normalised. */
+export function siteBase(input: SiteInput | undefined, mode: string): SiteBase {
+  const url = siteOrigin(input?.url)
+  return {
+    ...(url === undefined ? {} : { url }),
+    ...(input?.name === undefined ? {} : { name: input.name }),
+    ...(input?.description === undefined ? {} : { description: input.description }),
+    env: input?.env ?? mode,
+    ...(input?.indexable === undefined ? {} : { indexable: input.indexable }),
+    canonicalQuery: [...(input?.canonicalQuery ?? [])],
+    headDefaults: input?.headDefaults ?? true,
+    ...(input?.tenants?.length
+      ? {
+          tenants: input.tenants.map((tenant) => ({
+            hosts: tenant.hosts.map((host) => tenantHost(host) ?? host),
+            url: siteOrigin(tenant.url) ?? tenant.url,
+            ...(tenant.name === undefined ? {} : { name: tenant.name }),
+            ...(tenant.indexable === undefined ? {} : { indexable: tenant.indexable }),
+          })),
+        }
+      : {}),
+  }
+}
+
+const present = (value: string | undefined): string | undefined =>
+  value === undefined || value === "" ? undefined : value
+
+function platformEnv(env: Env, preset: string): string | undefined {
+  if (preset.startsWith("vercel")) return present(env.VERCEL_ENV)
+  if (preset.startsWith("netlify")) {
+    const context = present(env.CONTEXT)
+    return context === "deploy-preview" ? "preview" : context === "dev" ? "development" : context
+  }
+  return undefined
+}
+
+/** `base` with `HAMUR_SITE_URL`, `HAMUR_SITE_NAME`, `HAMUR_SITE_ENV` and the platform's variable applied, then `indexable` derived; the result is frozen. */
+export function resolveSite(base: SiteBase, env: Env, preset: string): SiteConfig {
+  const rawUrl = present(env.HAMUR_SITE_URL)
+  let url = base.url
+  if (rawUrl !== undefined) {
+    url = siteOrigin(rawUrl)
+    if (url === undefined)
+      throw new Error(`HAMUR_SITE_URL ${JSON.stringify(rawUrl)} must be an origin such as "https://example.com"`)
+  }
+  const siteEnv = present(env.HAMUR_SITE_ENV) ?? platformEnv(env, preset) ?? base.env
+  const site: SiteConfig = {
+    url,
+    name: present(env.HAMUR_SITE_NAME) ?? base.name,
+    description: base.description,
+    env: siteEnv,
+    indexable: base.indexable ?? siteEnv === "production",
+    canonicalQuery: Object.freeze([...base.canonicalQuery]),
+    headDefaults: base.headDefaults,
+  }
+  return Object.freeze(site)
+}
+
+/** Each tenant host to `site` with that tenant's `url`, `name` and `indexable` over it, frozen, one object per tenant. */
+export function tenantSites(site: SiteConfig, tenants: readonly SiteTenant[] = []): ReadonlyMap<string, SiteConfig> {
+  const hosts = new Map<string, SiteConfig>()
+  for (const tenant of tenants) {
+    const own = Object.freeze({
+      ...site,
+      url: tenant.url,
+      name: tenant.name ?? site.name,
+      indexable: tenant.indexable ?? site.indexable,
+    })
+    for (const host of tenant.hosts) if (!hosts.has(host)) hosts.set(host, own)
+  }
+  return hosts
+}
+
+/** The keys of `site` that differ from what `siteFromPayload` assumes, or `undefined` when none does: the payload carries nothing for a default site. */
+export function payloadSite(site: SiteConfig): Record<string, unknown> | undefined {
+  const out: Record<string, unknown> = {}
+  if (site.url !== undefined) out.url = site.url
+  if (site.name !== undefined) out.name = site.name
+  if (site.description !== undefined) out.description = site.description
+  if (site.env !== "production") out.env = site.env
+  if (site.indexable !== (site.env === "production")) out.indexable = site.indexable
+  if (site.canonicalQuery.length) out.canonicalQuery = [...site.canonicalQuery]
+  if (!site.headDefaults) out.headDefaults = false
+  return Object.keys(out).length ? out : undefined
+}
+
+const byConfig = new WeakMap<object, { site: SiteConfig; tenants: ReadonlyMap<string, SiteConfig> }>()
+
+/** The server ties the site it resolved, and its tenants, to the runtime config object it resolved with, so `useSiteConfig(event)` finds them through the event's config. */
+export function bindSite(config: object, site: SiteConfig, tenants: ReadonlyMap<string, SiteConfig> = new Map()): void {
+  byConfig.set(config, { site, tenants })
+}
+
+/** The tenant whose hosts hold `host()`, else the base site; `host` is read only when the config has tenants. */
+export function siteOfConfig(config: object, host?: () => string | undefined): SiteConfig | undefined {
+  const bound = byConfig.get(config)
+  if (!bound) return undefined
+  if (!bound.tenants.size || !host) return bound.site
+  const name = host()
+  return (name !== undefined && bound.tenants.get(name)) || bound.site
+}
+
+/** A `SiteConfig` from the payload's `config.site`, which is JSON: missing keys take their defaults. */
+export function siteFromPayload(value: unknown): SiteConfig {
+  const raw = (typeof value === "object" && value !== null ? value : {}) as Partial<Record<keyof SiteConfig, unknown>>
+  const text = (item: unknown) => (typeof item === "string" ? item : undefined)
+  const site: SiteConfig = {
+    url: text(raw.url),
+    name: text(raw.name),
+    description: text(raw.description),
+    env: text(raw.env) ?? "production",
+    indexable: typeof raw.indexable === "boolean" ? raw.indexable : (text(raw.env) ?? "production") === "production",
+    canonicalQuery: Object.freeze(
+      Array.isArray(raw.canonicalQuery)
+        ? raw.canonicalQuery.filter((item): item is string => typeof item === "string")
+        : [],
+    ),
+    headDefaults: raw.headDefaults !== false,
+  }
+  return Object.freeze(site)
+}

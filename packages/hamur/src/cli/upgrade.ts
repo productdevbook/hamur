@@ -1,0 +1,335 @@
+import { rename, rm, stat, writeFile } from "node:fs/promises"
+import { diffLines } from "../dev/inspect.ts"
+import { isFrameworkPackage } from "../shared/packages.ts"
+import { CliError } from "./types.ts"
+
+export const SECTIONS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
+const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
+const PARTIAL = /^(?:\^|~|>=|=)?\s*v?(\d+)(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(-[0-9A-Za-z.-]+)?$/
+const WRITTEN = /(\d+)(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(-[0-9A-Za-z.-]+)?/
+const LITERAL = /true|false|null|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/y
+const CONTEXT = 3
+
+export const isVersion = (text: unknown): text is string => typeof text === "string" && VERSION.test(text)
+export const majorOf = (version: string): number => Number(version.split(".")[0])
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+/** A range of one of `SECTIONS` and the offsets of its JSON string in the file. */
+export interface DependencySpan {
+  section: string
+  name: string
+  range: string
+  start: number
+  end: number
+}
+
+/** The string values of the `SECTIONS` objects in a `package.json` text, so a rewrite keeps every other byte as written. */
+export function dependencySpans(text: string): DependencySpan[] {
+  const spans: DependencySpan[] = []
+  let at = 0
+  const fail = (): never => {
+    throw new SyntaxError(`Unexpected text at offset ${at}`)
+  }
+  const space = () => {
+    while (at < text.length && " \t\n\r".includes(text[at]!)) at++
+  }
+  const string = (): string => {
+    if (text[at] !== '"') fail()
+    const start = at++
+    while (at < text.length && text[at] !== '"') at += text[at] === "\\" ? 2 : 1
+    if (at >= text.length) fail()
+    at++
+    return JSON.parse(text.slice(start, at)) as string
+  }
+  const value = (path: string[]): void => {
+    space()
+    const open = text[at]
+    if (open === "{" || open === "[") {
+      const close = open === "{" ? "}" : "]"
+      at++
+      space()
+      if (text[at] === close) {
+        at++
+        return
+      }
+      for (;;) {
+        space()
+        if (open === "[") value([...path, ""])
+        else {
+          const key = string()
+          space()
+          if (text[at++] !== ":") fail()
+          space()
+          if (path.length === 1 && SECTIONS.includes(path[0]!) && text[at] === '"') {
+            const start = at
+            const range = string()
+            spans.push({ section: path[0]!, name: key, range, start, end: at })
+          } else value([...path, key])
+        }
+        space()
+        if (text[at] === ",") {
+          at++
+          continue
+        }
+        if (text[at++] === close) return
+        fail()
+      }
+    }
+    if (open === '"') {
+      string()
+      return
+    }
+    LITERAL.lastIndex = at
+    const literal = LITERAL.exec(text)
+    if (!literal) fail()
+    at += literal![0].length
+  }
+  value([])
+  return spans
+}
+
+/** `text` with each span's JSON string replaced by `range`. */
+export function rewriteRanges(text: string, edits: Array<{ span: DependencySpan; range: string }>): string {
+  let next = text
+  for (const { span, range } of [...edits].sort((a, b) => b.span.start - a.span.start))
+    next = next.slice(0, span.start) + JSON.stringify(range) + next.slice(span.end)
+  return next
+}
+
+const padded = (match: RegExpExecArray): string => {
+  const part = (value: string | undefined) => (value === undefined || /[xX*]/.test(value) ? "0" : value)
+  return match[1] + "." + part(match[2]) + "." + part(match[3]) + (match[4] ?? "")
+}
+
+/** The lowest version a range admits (`^18.3.1` is `18.3.1`, `~5.1` is `5.1.0`, `>=2 <3` is `2.0.0`); `undefined` for what is not a version range (`workspace:*`, `latest`, a URL). */
+export function lowestVersion(range: string): string | undefined {
+  const versions: string[] = []
+  for (const alternative of range.split("||")) {
+    const [first = "", ...rest] = alternative.trim().split(/\s+/)
+    if (rest.some((comparator) => !comparator.startsWith("<"))) return undefined
+    const match = PARTIAL.exec(first)
+    if (!match) return undefined
+    const version = padded(match)
+    if (!isVersion(version)) return undefined
+    versions.push(version)
+  }
+  return versions.sort((a, b) => Bun.semver.order(a, b))[0]
+}
+
+/** The first version written in a range, padded with `.0` (`^19.3.0` is `19.3.0`, `>=19` is `19.0.0`). */
+export function firstVersion(range: string): string | undefined {
+  const match = WRITTEN.exec(range)
+  if (!match) return undefined
+  const version = padded(match)
+  return isVersion(version) ? version : undefined
+}
+
+/** What `^` keeps fixed: the major, or on 0.x the first non-zero component. */
+const compatible = (version: string): string => {
+  const [major = "0", minor = "0", patch = "0"] = version.split(/[.+-]/)
+  return major !== "0" ? major : minor !== "0" ? "0." + minor : "0.0." + patch
+}
+
+/** A move from `current` to `target` that `^` does not cover: a new major, or a new minor or patch on 0.x. */
+export const isNewMajor = (current: string, target: string): boolean => compatible(current) !== compatible(target)
+
+/**
+ * The range a library range becomes for an adapter peer range: `undefined` when its lowest version satisfies the peer, `^<first>`
+ * when that version is below the peer's first version and the first version satisfies it, else `"check"` (never a downgrade).
+ */
+export function peerRaise(range: string, peer: string): string | "check" | undefined {
+  const lowest = lowestVersion(range)
+  if (lowest && Bun.semver.satisfies(lowest, peer)) return undefined
+  const first = peer.includes("||") ? undefined : firstVersion(peer)
+  if (!lowest || !first || Bun.semver.order(lowest, first) >= 0 || !Bun.semver.satisfies(first, peer)) return "check"
+  return "^" + first
+}
+
+const OVERRIDES: Array<[string, (manifest: Record<string, unknown>) => unknown]> = [
+  ["overrides", (manifest) => manifest.overrides],
+  ["resolutions", (manifest) => manifest.resolutions],
+  ["pnpm.overrides", (manifest) => (isObject(manifest.pnpm) ? manifest.pnpm.overrides : undefined)],
+]
+
+const namesHamur = (key: string): boolean =>
+  key.split(">").some((part) => {
+    const name = part.trim().replace(/(?<=.)@[^/]*$/, "")
+    const found = /(?:^|\/)(hamur|@hamur\/[^/]+)$/.exec(name)
+    return found !== null && isFrameworkPackage(found[1]!)
+  })
+
+/** One line per `overrides`, `resolutions` or `pnpm.overrides` key, at any depth, that names `hamur` or a framework `@hamur/*` package. */
+export function overrideNotes(manifest: unknown): string[] {
+  if (!isObject(manifest)) return []
+  const notes: string[] = []
+  const walk = (field: string, value: unknown): void => {
+    if (!isObject(value)) return
+    for (const [key, inner] of Object.entries(value)) {
+      if (namesHamur(key)) notes.push(field + " " + JSON.stringify(key) + " is left as it is; check it")
+      walk(field, inner)
+    }
+  }
+  for (const [field, read] of OVERRIDES) walk(field, read(manifest))
+  return notes
+}
+
+/** Writes `next` over `file` through a temporary file in its folder, keeping its mode; `false`, and nothing written, when `file` no longer holds `source`. */
+export async function writeAtomically(file: string, source: string, next: string): Promise<boolean> {
+  const current = await Bun.file(file)
+    .text()
+    .catch(() => undefined)
+  if (current !== source) return false
+  const { mode } = await stat(file)
+  const temporary = file + "." + process.pid + "." + crypto.randomUUID() + ".tmp"
+  try {
+    await writeFile(temporary, next, { flag: "wx", mode: mode & 0o777 })
+    await rename(temporary, file)
+  } finally {
+    await rm(temporary, { force: true })
+  }
+  return true
+}
+
+/** A unified diff of two texts with three lines of context, without a line for the final newline. */
+export function unifiedDiff(name: string, before: string, after: string): string[] {
+  const trim = (text: string) => (text.endsWith("\n") ? text.slice(0, -1) : text)
+  const lines = diffLines(trim(before), trim(after))
+  const changed = lines.flatMap((line, index) => (line.kind === "same" ? [] : [index]))
+  if (!changed.length) return []
+  const oldBefore: number[] = []
+  const newBefore: number[] = []
+  let oldCount = 0
+  let newCount = 0
+  for (const line of lines) {
+    oldBefore.push(oldCount)
+    newBefore.push(newCount)
+    if (line.kind !== "add") oldCount++
+    if (line.kind !== "del") newCount++
+  }
+  const output = ["--- " + name, "+++ " + name]
+  for (let first = 0; first < changed.length;) {
+    let last = first
+    while (last + 1 < changed.length && changed[last + 1]! - changed[last]! - 1 <= 2 * CONTEXT) last++
+    const start = Math.max(0, changed[first]! - CONTEXT)
+    const end = Math.min(lines.length - 1, changed[last]! + CONTEXT)
+    const hunk = lines.slice(start, end + 1)
+    const oldLines = hunk.filter((line) => line.kind !== "add").length
+    const newLines = hunk.filter((line) => line.kind !== "del").length
+    const oldStart = oldBefore[start]! + (oldLines ? 1 : 0)
+    const newStart = newBefore[start]! + (newLines ? 1 : 0)
+    output.push("@@ -" + oldStart + "," + oldLines + " +" + newStart + "," + newLines + " @@")
+    for (const line of hunk) output.push((line.kind === "same" ? " " : line.kind === "del" ? "-" : "+") + line.text)
+    first = last + 1
+  }
+  return output
+}
+
+/** The registry to request (`url`) and the same URL without `user:password@` for messages (`shown`). */
+export interface Registry {
+  url: string
+  shown: string
+}
+
+/** `npm_config_registry`, else the npm registry, without a trailing slash. */
+export function registryURL(env: Record<string, string | undefined> = process.env): Registry {
+  const raw = env.npm_config_registry || "https://registry.npmjs.org"
+  let url: URL | undefined
+  try {
+    url = new URL(raw)
+  } catch {
+    url = undefined
+  }
+  if (url) {
+    url.username = ""
+    url.password = ""
+  }
+  if (!url || (url.protocol !== "http:" && url.protocol !== "https:"))
+    throw new CliError(
+      "HAMUR_E0112",
+      "npm_config_registry must be an http or https URL (got " + JSON.stringify(url ? url.href : raw) + ")",
+    )
+  return { url: raw.replace(/\/+$/, ""), shown: url.href.replace(/\/+$/, "") }
+}
+
+/** `GET <registry>/<path>` as JSON; `undefined` for a body that is not JSON. A 404 throws `missing` when it is given. */
+export async function registryJson(
+  registry: Registry,
+  path: string,
+  options: { accept?: string; missing?: string } = {},
+): Promise<unknown> {
+  let response: Response
+  try {
+    response = await fetch(registry.url + "/" + path, {
+      headers: options.accept ? { accept: options.accept } : {},
+      signal: AbortSignal.timeout(30_000),
+    })
+  } catch (error) {
+    throw new CliError(
+      "HAMUR_E0113",
+      "Cannot reach " +
+        registry.shown +
+        ": " +
+        (error instanceof Error ? error.message : String(error)).replaceAll(registry.url, registry.shown),
+    )
+  }
+  if (!response.ok) {
+    await response.body?.cancel()
+    if (response.status === 404 && options.missing) throw new CliError("HAMUR_E0114", options.missing)
+    throw new CliError(
+      "HAMUR_E0113",
+      ("Cannot reach " + registry.shown + ": " + response.status + " " + response.statusText).trimEnd(),
+    )
+  }
+  try {
+    return (await response.json()) as unknown
+  } catch {
+    return undefined
+  }
+}
+
+/** The fields of a registry package document that `hamur upgrade` reads. */
+export interface Packument {
+  versions: Record<string, unknown>
+  "dist-tags": Record<string, unknown>
+}
+
+export function isPackument(doc: unknown, name: string): doc is Packument {
+  return isObject(doc) && doc.name === name && isObject(doc.versions) && isObject(doc["dist-tags"])
+}
+
+/** The `peerDependencies` of a registry version document, or `undefined` when it is not one of `name`. */
+export function peerRanges(doc: unknown, name: string): Record<string, string> | undefined {
+  if (!isObject(doc) || doc.name !== name) return undefined
+  const peers = doc.peerDependencies ?? {}
+  if (!isObject(peers) || Object.values(peers).some((range) => typeof range !== "string")) return undefined
+  return peers as Record<string, string>
+}
+
+/** The version `--to` names: an exact version of the document, or the `latest` or `next` dist-tag; none is `latest`. */
+export function pickTarget(doc: Packument, to: string | undefined, registry: string): string {
+  const wanted = to ?? "latest"
+  const known = (version: string) => Object.hasOwn(doc.versions, version)
+  if (wanted === "latest" || wanted === "next") {
+    const version = doc["dist-tags"][wanted]
+    if (version === undefined) throw new CliError("HAMUR_E0115", 'hamur has no tag "' + wanted + '"')
+    if (!isVersion(version))
+      throw new CliError(
+        "HAMUR_E0116",
+        registry +
+          " answered the " +
+          wanted +
+          " tag of hamur with " +
+          JSON.stringify(version) +
+          ", which is not a version",
+      )
+    if (!known(version)) throw new CliError("HAMUR_E0117", 'hamur has no version "' + version + '"')
+    return version
+  }
+  if (/^\d/.test(wanted)) {
+    if (!isVersion(wanted) || !known(wanted)) throw new CliError("HAMUR_E0117", 'hamur has no version "' + wanted + '"')
+    return wanted
+  }
+  throw new CliError("HAMUR_E0115", 'hamur has no tag "' + wanted + '"')
+}

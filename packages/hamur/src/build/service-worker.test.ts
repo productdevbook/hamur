@@ -1,0 +1,264 @@
+import { afterEach, describe, expect, test } from "bun:test"
+import { readdir, readFile } from "node:fs/promises"
+import { join } from "node:path"
+import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { vercelSource } from "../presets/output.ts"
+import { build } from "./build.ts"
+import { createContext } from "./context.ts"
+import { createPrecacheScope } from "../../../../tests/utils/precache-scope.ts"
+import {
+  checkServiceWorkerImport,
+  registersServiceWorker,
+  unregistersServiceWorker,
+  UNREGISTER_WORKER,
+} from "./service-worker.ts"
+
+const apps: FakeApp[] = []
+afterEach(async () => {
+  await Promise.all(apps.splice(0).map((app) => app.cleanup()))
+})
+
+const SW = `import { reply } from "./sw/reply";\nself.addEventListener("fetch", () => reply("sw-marker"));\n`
+const REPLY = `export const reply = (text: string) => text;\n`
+const IMPORTS = JSON.stringify({
+  name: "fixture",
+  type: "module",
+  imports: { "#app/*": "./app/*", "#shared/*": "./shared/*" },
+})
+
+async function app(files: Record<string, string>, config = `export default { framework: "fake" };`): Promise<FakeApp> {
+  const created = await createApp({ "app/pages/index.ts": `export default () => "<h1>home</h1>";`, ...files }, config)
+  apps.push(created)
+  return created
+}
+
+describe("the import guard", () => {
+  const refusal = (importer: string, specifier: string) =>
+    `app/sw.ts may import only #hamur/service-worker, files in app/sw/ and shared/, and packages other than hamur and its adapters; ${importer} imports "${specifier}"`
+
+  test("refuses hamur, an adapter, another #hamur module, #server, a file of app/ outside sw/ and a file of server/ with the exact message", async () => {
+    const { root } = await app({ "package.json": IMPORTS, "app/sw.ts": SW, "app/sw/reply.ts": REPLY })
+    const hamur = await createContext({ rootDir: root })
+    const importer = join(root, "app/sw/cache.ts")
+    for (const specifier of [
+      "hamur",
+      "hamur/app",
+      "@hamur/adapter-react",
+      "#hamur/routes",
+      "#server",
+      "#server/db",
+      "#app/utils/format",
+      "../pages/index",
+      "../../server/db",
+    ]) {
+      expect(() => checkServiceWorkerImport(hamur, specifier, importer)).toThrow(refusal("app/sw/cache.ts", specifier))
+    }
+  })
+
+  test("lets through #hamur/service-worker, files of app/sw/, shared/ and #shared/*, and packages", async () => {
+    const { root } = await app({ "package.json": IMPORTS, "app/sw.ts": SW, "app/sw/reply.ts": REPLY })
+    const hamur = await createContext({ rootDir: root })
+    const importer = join(root, "app/sw/cache.ts")
+    for (const specifier of [
+      "#hamur/service-worker",
+      "./strategies",
+      "../sw/reply",
+      "../../shared/format",
+      "#shared/format",
+      "workbox-strategies",
+      "@scope/package",
+      "hamurish",
+    ]) {
+      expect(() => checkServiceWorkerImport(hamur, specifier, importer)).not.toThrow()
+    }
+  })
+})
+
+describe("the worker build", () => {
+  test("hamur build bundles app/sw.ts with its app/sw/ helper into .output/public/sw.js as one classic script", async () => {
+    const { root } = await app({ "app/sw.ts": SW, "app/sw/reply.ts": REPLY })
+    await build(await createContext({ rootDir: root }))
+    const text = await readFile(join(root, ".output/public/sw.js"), "utf8")
+    expect(text).toContain("sw-marker")
+    expect(text).not.toMatch(/^\s*(?:import|export)\s/m)
+    expect((await readdir(join(root, ".output/public/_hamur"))).some((file) => file.startsWith("sw"))).toBe(false)
+  }, 60_000)
+
+  test("an import of an app file outside app/sw/ fails the build with the guard's message", async () => {
+    const { root } = await app({
+      "package.json": IMPORTS,
+      "app/sw.ts": `import "./sw/cache";\n`,
+      "app/sw/cache.ts": `import { format } from "#app/utils/format.ts";\nformat();\n`,
+      "app/utils/format.ts": `export const format = () => "";\n`,
+    })
+    await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(
+      `app/sw.ts may import only #hamur/service-worker, files in app/sw/ and shared/, and packages other than hamur and its adapters; app/sw/cache.ts imports "#app/utils/format.ts"`,
+    )
+  }, 60_000)
+
+  test("import() fails the build, since a service worker cannot load code with it", async () => {
+    const { root } = await app({
+      "app/sw.ts": `import "./sw/cache";\n`,
+      "app/sw/cache.ts": `export const load = () => import("./strategies");\n`,
+      "app/sw/strategies.ts": `export default 1;\n`,
+    })
+    await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(
+      `app/sw.ts: a service worker cannot load code with import(); app/sw/cache.ts imports "./strategies" dynamically`,
+    )
+  }, 60_000)
+
+  test("CSS in the worker's graph fails the build", async () => {
+    const { root } = await app({ "app/sw.ts": `import "./sw/x.css";\n`, "app/sw/x.css": `body { color: red; }\n` })
+    await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(
+      "app/sw.ts imports app/sw/x.css; a service worker has no document to style",
+    )
+  }, 60_000)
+
+  test("public/sw.js beside app/sw.ts fails the build, and without app/sw.ts it is an ordinary public file", async () => {
+    const { root } = await app({ "app/sw.ts": SW, "app/sw/reply.ts": REPLY, "public/sw.js": "// own\n" })
+    await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(
+      "public/sw.js and app/sw.ts both define the service worker; keep one",
+    )
+    const plain = await app({ "public/sw.js": "// own\n" })
+    await build(await createContext({ rootDir: plain.root }))
+    expect(await readFile(join(plain.root, ".output/public/sw.js"), "utf8")).toBe("// own\n")
+  }, 60_000)
+})
+
+describe("the headers", () => {
+  test("every preset's route rule table has sw.js revalidating, and the app's own rule for the key wins", async () => {
+    const { root } = await app({ "app/sw.ts": SW, "app/sw/reply.ts": REPLY })
+    expect((await createContext({ rootDir: root })).routeRules["/sw.js"]).toEqual({
+      headers: { "cache-control": "no-cache" },
+    })
+    const own = await app(
+      { "app/sw.ts": SW, "app/sw/reply.ts": REPLY },
+      `export default { framework: "fake", routeRules: { "/sw.js": { headers: { "cache-control": "max-age=60", "x-own": "1" } } } };`,
+    )
+    expect((await createContext({ rootDir: own.root })).routeRules["/sw.js"]).toEqual({
+      headers: { "cache-control": "max-age=60", "x-own": "1" },
+    })
+    const none = await app({})
+    expect((await createContext({ rootDir: none.root })).routeRules["/sw.js"]).toBeUndefined()
+  })
+
+  test("netlify writes sw.js and its no-cache row in _headers, and vercel in config.json, without Service-Worker-Allowed", async () => {
+    const netlify = await app(
+      { "app/sw.ts": SW, "app/sw/reply.ts": REPLY },
+      `export default { framework: "fake", preset: "netlify" };`,
+    )
+    await build(await createContext({ rootDir: netlify.root }))
+    expect(await readFile(join(netlify.root, "dist/sw.js"), "utf8")).toContain("sw-marker")
+    const headers = await readFile(join(netlify.root, "dist/_headers"), "utf8")
+    expect(headers).toContain("/sw.js\n  cache-control: no-cache\n")
+    expect(headers.toLowerCase()).not.toContain("service-worker-allowed")
+    const vercel = await app(
+      { "app/sw.ts": SW, "app/sw/reply.ts": REPLY },
+      `export default { framework: "fake", preset: "vercel" };`,
+    )
+    await build(await createContext({ rootDir: vercel.root }))
+    expect(await readFile(join(vercel.root, ".vercel/output/static/sw.js"), "utf8")).toContain("sw-marker")
+    const config = (await Bun.file(join(vercel.root, ".vercel/output/config.json")).json()) as {
+      routes: Array<{ src?: string; headers?: Record<string, string> }>
+    }
+    expect(
+      config.routes.some(
+        (route) => route.src === vercelSource("/sw.js") && route.headers?.["cache-control"] === "no-cache",
+      ),
+    ).toBe(true)
+  }, 120_000)
+
+  test("under app.baseURL the worker is still at <outputDir>/public/sw.js and its row sits below the base", async () => {
+    const created = await app(
+      { "app/sw.ts": SW, "app/sw/reply.ts": REPLY },
+      `export default { framework: "fake", preset: "netlify", app: { baseURL: "/base/" } };`,
+    )
+    await build(await createContext({ rootDir: created.root }))
+    expect(await readFile(join(created.root, "dist/sw.js"), "utf8")).toContain("sw-marker")
+    expect(await readFile(join(created.root, "dist/_headers"), "utf8")).toContain(
+      "/base/sw.js\n  cache-control: no-cache\n",
+    )
+  }, 60_000)
+})
+
+describe("registration and dev", () => {
+  test("the client entry registers the worker unless serviceWorker.register is false, and in dev only with serviceWorker.dev", async () => {
+    const files = { "app/sw.ts": SW, "app/sw/reply.ts": REPLY }
+    const on = await app(files)
+    expect(registersServiceWorker(await createContext({ rootDir: on.root }))).toBe(true)
+    const off = await app(files, `export default { framework: "fake", serviceWorker: { register: false } };`)
+    expect(registersServiceWorker(await createContext({ rootDir: off.root }))).toBe(false)
+    expect(registersServiceWorker(await createContext({ rootDir: on.root, dev: true }))).toBe(false)
+    const dev = await app(files, `export default { framework: "fake", serviceWorker: { dev: true } };`)
+    expect(registersServiceWorker(await createContext({ rootDir: dev.root, dev: true }))).toBe(true)
+    const none = await app({})
+    expect(registersServiceWorker(await createContext({ rootDir: none.root }))).toBe(false)
+  })
+
+  test("the unregistering worker skips waiting, deletes the hamur-* caches and unregisters", () => {
+    expect(UNREGISTER_WORKER).toContain("skipWaiting()")
+    expect(UNREGISTER_WORKER).toContain(`name.startsWith("hamur-")`)
+    expect(UNREGISTER_WORKER).toContain("self.registration.unregister()")
+  })
+})
+
+describe("serviceWorker.generate", () => {
+  const generated = (generate: string, extra = "") =>
+    `export default { framework: "fake", preset: "static", serviceWorker: { generate: ${JSON.stringify(generate)}${extra} } };`
+
+  test("app/sw.ts beside generate fails the build, and so does public/sw.js beside generate", async () => {
+    const both = await app({ "app/sw.ts": SW, "app/sw/reply.ts": REPLY }, generated("precache"))
+    await expect(build(await createContext({ rootDir: both.root }))).rejects.toThrow(
+      "serviceWorker.generate and app/sw.ts both define the service worker; keep one",
+    )
+    const own = await app({ "public/sw.js": "// own\n" }, generated("precache"))
+    await expect(build(await createContext({ rootDir: own.root }))).rejects.toThrow(
+      "public/sw.js and serviceWorker.generate both define the service worker; keep one",
+    )
+  }, 60_000)
+
+  test("precache writes sw.js that installs hamur-<revision> with the build's files and the home page, answers offline, and deletes other hamur-* caches", async () => {
+    const { root } = await app(
+      { "public/robots.txt": "User-agent: *\n", "public/big.bin": "x".repeat(64) },
+      generated("precache"),
+    )
+    await build(await createContext({ rootDir: root }))
+    const text = await readFile(join(root, ".output/public/sw.js"), "utf8")
+    expect(text).not.toMatch(/^\s*(?:import|export)\s/m)
+    expect((await createContext({ rootDir: root })).routeRules["/sw.js"]).toEqual({
+      headers: { "cache-control": "no-cache" },
+    })
+
+    const scope = createPrecacheScope({ "/robots.txt": "User-agent: *\n", "/big.bin": "x".repeat(64) })
+    new Function("self", text)(scope.scope)
+    scope.stores.set("hamur-old", new Map())
+    scope.stores.set("other-cache", new Map())
+    await scope.dispatch("install")
+    const [name] = [...scope.stores.keys()].filter((key) => key !== "hamur-old" && key !== "other-cache")
+    expect(name).toMatch(/^hamur-[0-9a-f]{16}$/)
+    const cached = [...scope.stores.get(name!)!.keys()].map((key) => new URL(key).pathname)
+    expect(cached).toContain("/robots.txt")
+    expect(cached).toContain("/")
+    expect(cached.some((path) => path.startsWith("/_hamur/"))).toBe(true)
+    await scope.dispatch("activate")
+    expect([...scope.stores.keys()].toSorted()).toEqual([name!, "other-cache"])
+    expect(scope.claimed).toBe(true)
+  }, 60_000)
+
+  test("unregister writes the unregistering worker without app/sw.ts, and the client entry unregisters", async () => {
+    const { root } = await app({}, generated("unregister"))
+    await build(await createContext({ rootDir: root }))
+    expect(await readFile(join(root, ".output/public/sw.js"), "utf8")).toBe(UNREGISTER_WORKER)
+    const hamur = await createContext({ rootDir: root })
+    expect(unregistersServiceWorker(hamur)).toBe(true)
+    expect(registersServiceWorker(hamur)).toBe(false)
+  }, 60_000)
+
+  test("precache registers like app/sw.ts, and in dev only with serviceWorker.dev", async () => {
+    const created = await app({}, generated("precache"))
+    expect(registersServiceWorker(await createContext({ rootDir: created.root }))).toBe(true)
+    expect(registersServiceWorker(await createContext({ rootDir: created.root, dev: true }))).toBe(false)
+    const dev = await app({}, generated("precache", ", dev: true"))
+    expect(registersServiceWorker(await createContext({ rootDir: dev.root, dev: true }))).toBe(true)
+  })
+})

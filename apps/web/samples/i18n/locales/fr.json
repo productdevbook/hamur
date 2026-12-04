@@ -1,0 +1,12 @@
+{
+  "home": { "title": "Accueil", "hello": "Bonjour {name}" },
+  "cart": { "items": "{count, plural, =0 {Votre panier est vide} one {# article} other {# articles}}" },
+  "posts": { "at": "Publié {at, date, long}" },
+  "status": {
+    "pick": "{s, select, open {Ouvert} closed {Fermé} other {Inconnu}}",
+    "open": "Ouvert",
+    "closed": "Fermé"
+  },
+  "api": { "saved": "Enregistré" },
+  "error": { "notFound": "Page introuvable", "failed": "Une erreur est survenue" }
+}

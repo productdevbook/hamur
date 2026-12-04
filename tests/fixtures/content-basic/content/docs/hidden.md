@@ -1,0 +1,7 @@
+---
+navigation: false
+---
+
+# Hidden
+
+Hush.

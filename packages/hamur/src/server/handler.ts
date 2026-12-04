@@ -1,0 +1,206 @@
+import { reasonPhrase, statusText, type HamurError } from "../app/error.ts"
+import type { HamurEvent } from "./event.ts"
+import { isHtmlString } from "./html.ts"
+import { isStreamBody, markStreamBody } from "./telemetry/trace.ts"
+
+export type HandlerFunction<T = unknown> = (event: HamurEvent) => T | Promise<T>
+
+export interface HandlerMeta {
+  summary?: string
+  description?: string
+  tags?: string[]
+  operationId?: string
+  deprecated?: boolean
+  hidden?: boolean
+  security?: Array<Record<string, string[]>>
+  externalDocs?: { url: string; description?: string }
+  requestBody?: Record<string, unknown>
+  responses?: Record<string, Record<string, unknown>>
+  [extension: `x-${string}`]: unknown
+}
+
+export interface HandlerObject<T = unknown> {
+  handler: HandlerFunction<T>
+  /** Runs before `handler`; a value other than `undefined` ends the request with it. */
+  onRequest?: (event: HamurEvent) => unknown
+  /** Runs with the final response; a returned `Response` replaces it. */
+  onBeforeResponse?: (event: HamurEvent, response: Response) => Response | void | Promise<Response | void>
+}
+
+const BRAND = Symbol.for("hamur.handler")
+
+export interface EventHandler<T = unknown> extends HandlerObject<T> {
+  readonly [BRAND]: true
+}
+
+type Part = "params" | "query" | "headers" | "body"
+
+export interface ValidationIssue {
+  in: Part
+  path: (string | number)[]
+  message: string
+}
+
+export function eventHandler<T>(input: HandlerFunction<T> | HandlerObject<T>): EventHandler<T> {
+  if (isEventHandler(input)) return input as EventHandler<T>
+  const definition = typeof input === "function" ? { handler: input } : { ...input }
+  if (typeof definition.handler !== "function")
+    throw new TypeError("a handler needs a function or an object with a `handler` function")
+  return Object.assign(definition, { [BRAND]: true as const })
+}
+
+export function isEventHandler(value: unknown): value is EventHandler {
+  return typeof value === "object" && value !== null && (value as { [BRAND]?: boolean })[BRAND] === true
+}
+
+/** An `eventHandler` result or a plain function as a handler. */
+export function toEventHandler(value: unknown, file: string): EventHandler {
+  if (isEventHandler(value)) return value
+  if (typeof value === "function") return eventHandler(value as HandlerFunction)
+  throw new TypeError(`The default export of ${file} is not a handler; give it a function of the event`)
+}
+
+const JSON_TYPE = "application/json; charset=utf-8"
+const HTML_TYPE = "text/html; charset=utf-8"
+const BYTES_TYPE = "application/octet-stream"
+const NULL_BODY_STATUS = new Set([101, 204, 205, 304])
+
+const buffered = /* @__PURE__ */ new WeakSet<Response>()
+
+/** True for an answer `toResponse` built from a string, bytes, a blob or a JSON value; a stream or a `Response` a handler returned is not. */
+export function isBufferedBody(response: Response): boolean {
+  return buffered.has(response)
+}
+
+const serialized = /* @__PURE__ */ new WeakSet<Response>()
+
+/** True for an answer whose JSON body Hamur serialized from a returned value; a `Response` a handler built is not. */
+export function isSerializedJson(response: Response): boolean {
+  return serialized.has(response)
+}
+
+export function markSerializedJson<R extends Response>(response: R): R {
+  serialized.add(response)
+  return response
+}
+
+export function markBufferedBody<R extends Response>(response: R): R {
+  buffered.add(response)
+  return response
+}
+
+function withHeaders(response: Response, extra: Headers): Response {
+  if (extra.keys().next().done) return response
+  const headers = new Headers(extra)
+  for (const [name, value] of response.headers) if (name !== "set-cookie") headers.set(name, value)
+  const own = new Set(extra.getSetCookie())
+  for (const cookie of response.headers.getSetCookie()) if (!own.has(cookie)) headers.append("set-cookie", cookie)
+  const copy = new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+  if (isSerializedJson(response)) markSerializedJson(copy)
+  return isStreamBody(response) ? markStreamBody(copy) : copy
+}
+
+/** Turns what a handler returned into the response, with the status and headers set on the event. */
+export function toResponse(value: unknown, event: HamurEvent): Response {
+  if (value instanceof Response) return withHeaders(value, event.response.headers)
+  const { status, statusText } = event.response
+  const headers = new Headers(event.response.headers)
+  const init = (type?: string): ResponseInit => {
+    if (type && !headers.has("content-type")) headers.set("content-type", type)
+    return statusText === undefined ? { status, headers } : { status, statusText, headers }
+  }
+
+  if (value === null || value === undefined) {
+    return new Response(null, { ...init(), status: status === 200 ? 204 : status })
+  }
+  let body: BodyInit
+  let type: string | undefined
+  let json = false
+  if (typeof value === "string") [body, type] = [value, HTML_TYPE]
+  else if (isHtmlString(value)) [body, type] = [value.value, HTML_TYPE]
+  else if (value instanceof ReadableStream) body = value
+  else if (value instanceof Blob) [body, type] = [value, value.type || BYTES_TYPE]
+  else if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) [body, type] = [value as BodyInit, BYTES_TYPE]
+  else {
+    ;[body, type] = [JSON.stringify(value), JSON_TYPE]
+    json = true
+  }
+  if (!NULL_BODY_STATUS.has(status) && event.method !== "HEAD") {
+    if (body instanceof ReadableStream) return markStreamBody(new Response(body, init(type)))
+    const answer = markBufferedBody(new Response(body, init(type)))
+    return json ? markSerializedJson(answer) : answer
+  }
+  if (body instanceof ReadableStream) body.cancel().catch(() => {})
+  return new Response(null, init(type))
+}
+
+/**
+ * Runs a handler with its hooks. With `next`, `undefined` from the handler resolves to `undefined` so the
+ * caller goes on (middleware). Errors are thrown to the caller.
+ */
+export function runHandler(handler: EventHandler, event: HamurEvent): Promise<Response>
+export function runHandler(handler: EventHandler, event: HamurEvent, next: "next"): Promise<Response | undefined>
+export async function runHandler(
+  handler: EventHandler,
+  event: HamurEvent,
+  next?: "next",
+): Promise<Response | undefined> {
+  let value = await handler.onRequest?.(event)
+  if (value === undefined) value = await handler.handler(event)
+  if (value === undefined && next) return undefined
+  const response = toResponse(value, event)
+  return (await handler.onBeforeResponse?.(event, response)) ?? response
+}
+
+function mediaQuality(accept: string, type: string): number {
+  const [major] = type.split("/")
+  let best = -1
+  let quality = 0
+  for (const part of accept.split(",")) {
+    const [range = "", ...params] = part.trim().toLowerCase().split(";")
+    const specificity = range === type ? 2 : range === `${major}/*` ? 1 : range === "*/*" ? 0 : -1
+    if (specificity <= best) continue
+    const q = params.map((param) => param.trim()).find((param) => param.startsWith("q="))
+    const value = q ? Number(q.slice(2)) : 1
+    best = specificity
+    quality = Number.isFinite(value) ? value : 0
+  }
+  return quality
+}
+
+/** True when `Accept` ranks `text/html` above `application/json`; a missing header or `*\/*` means JSON. */
+export function prefersHtml(request: Request): boolean {
+  const accept = request.headers.get("accept")
+  if (!accept) return false
+  return mediaQuality(accept, "text/html") > mediaQuality(accept, "application/json")
+}
+
+/** True when `Accept` names `text/html` with a non-zero quality. */
+export function acceptsHtml(request: Request): boolean {
+  const accept = request.headers.get("accept")
+  return accept
+    ? accept.split(",").some((part) => {
+        const [range = "", ...params] = part.trim().toLowerCase().split(";")
+        const q = params.map((param) => param.trim()).find((param) => param.startsWith("q="))
+        return range.trim() === "text/html" && (q === undefined || Number(q.slice(2)) > 0)
+      })
+    : false
+}
+
+/** A `HamurError`'s status text as it goes on the status line: its own when custom, else the HTTP/1.1 reason phrase. */
+export function wireStatusText(error: HamurError): string {
+  return error.statusText === statusText(error.status) ? reasonPhrase(error.status) : error.statusText
+}
+
+/** A thrown `HamurError` as `{ status, message, data }` JSON with its status; `headers` (the event's) go out too, the content type is the error's own. */
+export function errorJson(error: HamurError, headers?: Headers, stack?: string[]): Response {
+  const merged = new Headers(headers)
+  merged.set("content-type", JSON_TYPE)
+  return markSerializedJson(
+    new Response(JSON.stringify(stack?.length && error.status >= 500 ? { ...error.toJSON(), stack } : error.toJSON()), {
+      status: error.status,
+      statusText: wireStatusText(error),
+      headers: merged,
+    }),
+  )
+}

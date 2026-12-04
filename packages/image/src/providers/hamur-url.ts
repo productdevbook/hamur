@@ -1,0 +1,81 @@
+import { localPath, REMOTE } from "../runtime/source.ts"
+import type { ImageFormat, ImageProvider, ImageSources } from "../types.ts"
+
+const SOURCE_FORMATS = new Map<string, ImageFormat>([
+  ["jpg", "jpeg"],
+  ["jpeg", "jpeg"],
+  ["png", "png"],
+  ["webp", "webp"],
+])
+const EXTENSIONS = new Map<ImageFormat, string>([
+  ["jpeg", "jpg"],
+  ["png", "png"],
+  ["webp", "webp"],
+])
+const ROTATIONS = [90, 180, 270]
+const MAX_SIZE = 16384
+
+function extensionOf(path: string): string {
+  const name = path.slice(path.lastIndexOf("/") + 1)
+  const dot = name.lastIndexOf(".")
+  return dot < 0 ? "" : name.slice(dot + 1).toLowerCase()
+}
+
+function integer(key: string, value: number, max: number): string {
+  if (!Number.isInteger(value) || value < 1 || value > max)
+    throw new Error(`image: ${key} must be an integer from 1 to ${max} (got ${value})`)
+  return `${key}_${value}`
+}
+
+/** The built-in `hamur` provider; `sources` is `#hamur/image/sources`. */
+export function createHamurProvider(sources: ImageSources): ImageProvider {
+  return {
+    formats: ["jpeg", "png", "webp"],
+    negotiates: false,
+    fits: ["fill", "inside", "outside"],
+    modifiers: ["rotate", "flip", "flop"],
+    getImage(src, { modifiers: m, baseURL }) {
+      let source: string
+      let own: string
+      let query = ""
+      let v: string | undefined
+      if (REMOTE.test(src)) {
+        const url = new URL(src)
+        const path = url.pathname.slice(1)
+        own = extensionOf(path)
+        source = `${url.protocol === "https:" ? "_https" : "_http"}/${url.host}/${path}`
+        query = url.search
+      } else {
+        const path = localPath(src, baseURL)
+        if (path.startsWith("_https/") || path.startsWith("_http/"))
+          throw new Error(`image: the local source "/${path}" starts with a reserved segment`)
+        own = extensionOf(path)
+        source = path
+        if (!path.startsWith("_hamur/")) v = sources[`/${path}`]?.[3]
+      }
+      const sourceFormat = SOURCE_FORMATS.get(own)
+      if (sourceFormat === undefined) return src
+      const extension = EXTENSIONS.get(m.format ?? sourceFormat)
+      if (extension === undefined) throw new Error(`image: the hamur provider does not make ${m.format}`)
+      const parts: string[] = []
+      if (m.width === undefined && (m.fit !== undefined || m.height !== undefined)) {
+        throw new Error(
+          `image: the hamur provider resizes by width; ${m.fit === undefined ? "height" : `fit "${m.fit}"`} needs width`,
+        )
+      }
+      const boxed = m.fit !== undefined && m.height !== undefined
+      if (boxed) parts.push(`fit_${m.fit}`)
+      if (m.flip === true) parts.push("flip")
+      if (m.flop === true) parts.push("flop")
+      if (boxed) parts.push(integer("h", m.height!, MAX_SIZE))
+      if (m.quality !== undefined) parts.push(integer("q", m.quality, 100))
+      if (m.rotate !== undefined) {
+        if (!ROTATIONS.includes(m.rotate)) throw new Error(`image: rotate must be 90, 180 or 270 (got ${m.rotate})`)
+        parts.push(`rot_${m.rotate}`)
+      }
+      if (v !== undefined) parts.push(`v_${v}`)
+      if (m.width !== undefined) parts.push(integer("w", m.width, MAX_SIZE))
+      return `${baseURL}_hamur/image/${parts.length ? parts.join(",") : "_"}/${source}.${extension}${query}`
+    },
+  }
+}

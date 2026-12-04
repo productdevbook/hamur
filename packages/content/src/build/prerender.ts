@@ -1,0 +1,34 @@
+import type { HamurContext } from "hamur/kit"
+import type { ContentConfig, ContentEntry, ContentOptions, PageEntry } from "../types.ts"
+import { DiagnosticError } from "hamur/kit"
+
+/** `content.prerender`, `true` by default on the `static` preset. */
+export function resolvePrerender(value: unknown, preset: string): boolean {
+  if (value === undefined) return preset === "static"
+  if (typeof value !== "boolean")
+    throw new DiagnosticError("HAMUR_E5334", `content.prerender must be a boolean (got ${JSON.stringify(value)})`)
+  return value
+}
+
+/** The `path` of every entry of every page collection, drafts left out. */
+export function pagePaths(config: ContentConfig, index: Record<string, ContentEntry[]>): string[] {
+  const paths: string[] = []
+  for (const [name, collection] of Object.entries(config.collections)) {
+    if (collection.type !== "page") continue
+    for (const entry of (index[name] ?? []) as PageEntry[]) if (!entry.draft) paths.push(entry.path)
+  }
+  return paths
+}
+
+/** Adds the page paths to the prerender routes, which `hamur generate` then writes. */
+export function setupPrerender(
+  options: ContentOptions,
+  config: ContentConfig,
+  entries: () => Promise<Record<string, ContentEntry[]>>,
+  hamur: HamurContext,
+): void {
+  if (!resolvePrerender(options.prerender, hamur.options.preset)) return
+  hamur.hooks.hook("prerender:routes", async (routes) => {
+    for (const path of pagePaths(config, await entries())) routes.add(path)
+  })
+}

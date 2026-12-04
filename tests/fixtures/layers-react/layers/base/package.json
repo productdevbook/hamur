@@ -1,0 +1,8 @@
+{
+  "name": "@acme/base",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  }
+}

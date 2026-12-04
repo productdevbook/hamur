@@ -1,0 +1,30 @@
+{
+  "name": "data-solid",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*",
+    "#shared/*": "./shared/*"
+  },
+  "scripts": {
+    "dev": "hamur dev",
+    "build": "hamur build",
+    "preview": "hamur preview",
+    "typecheck": "hamur typegen && tsc --noEmit",
+    "postinstall": "hamur typegen"
+  },
+  "dependencies": {
+    "@hamur/adapter-solid": "^0.0.1",
+    "hamur": "^0.0.1"
+  },
+  "devDependencies": {
+    "@babel/core": "^8.1.4",
+    "@babel/preset-typescript": "^8.0.7",
+    "@solidjs/babel-plugin": "^2.0.3",
+    "@solidjs/web": "^2.0.4",
+    "@tanstack/solid-query": "6.0.0-rc.6",
+    "@types/bun": "^1.4.4",
+    "solid-js": "^2.0.4",
+    "typescript": "^7.0.2"
+  }
+}

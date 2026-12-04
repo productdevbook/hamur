@@ -1,0 +1,37 @@
+{
+  "version": "2.0",
+  "routeKey": "$default",
+  "rawPath": "/api/echo",
+  "rawQueryString": "parameter1=value1&parameter1=value2&parameter2=value",
+  "cookies": ["a=1", "b=2"],
+  "headers": {
+    "host": "abc123.lambda-url.us-west-2.on.aws",
+    "x-forwarded-proto": "https",
+    "content-type": "text/plain"
+  },
+  "queryStringParameters": { "parameter1": "value1,value2", "parameter2": "value" },
+  "requestContext": {
+    "accountId": "123456789012",
+    "apiId": "abc123",
+    "authentication": null,
+    "authorizer": null,
+    "domainName": "abc123.lambda-url.us-west-2.on.aws",
+    "domainPrefix": "abc123",
+    "http": {
+      "method": "POST",
+      "path": "/api/echo",
+      "protocol": "HTTP/1.1",
+      "sourceIp": "123.123.123.123",
+      "userAgent": "agent"
+    },
+    "requestId": "e1506fd5-9e7b-434f-bd42-4f8fa224b599",
+    "routeKey": "$default",
+    "stage": "$default",
+    "time": "12/Mar/2020:19:03:58 +0000",
+    "timeEpoch": 1583348638390
+  },
+  "body": "SGVsbG8gZnJvbSBjbGllbnQh",
+  "pathParameters": null,
+  "isBase64Encoded": true,
+  "stageVariables": null
+}

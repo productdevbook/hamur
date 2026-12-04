@@ -1,0 +1,165 @@
+{
+  "$comment": "Unicode MessageFormat 2.0 test suite, copied (content unchanged, this comment added) from https://github.com/unicode-org/message-format-wg/blob/LDML48.2/test/tests/bidi.json at tag LDML48.2 (the newest tag; the repository has none for LDML 49). Pinned specification: UTS #35 Part 9, LDML 49 (06 section 13.20). Copyright Unicode, Inc.; used under the Unicode License v3, see LICENSE in this directory.",
+  "$schema": "../schemas/v0/tests.schema.json",
+  "scenario": "Bidi support",
+  "description": "Tests for correct parsing of messages with bidirectional marks and isolates",
+  "defaultTestProperties": {
+    "bidiIsolation": "default",
+    "locale": "en-US"
+  },
+  "tests": [
+    {
+      "description": "simple-message    = o [simple-start pattern]",
+      "src": "  ؜ Hello world!",
+      "exp": "  ؜ Hello world!"
+    },
+    {
+      "description": "complex-message   = o *(declaration o) complex-body o",
+      "src": "‎ .local $x = {1} {{ {$x}}}",
+      "exp": " ⁨1⁩"
+    },
+    {
+      "description": "complex-message   = o *(declaration o) complex-body o",
+      "src": ".local $x = {1} ‏ {{ {$x}}}",
+      "exp": " ⁨1⁩"
+    },
+    {
+      "description": "complex-message   = o *(declaration o) complex-body o",
+      "src": ".local $x = {1} {{ {$x}}} ⁦",
+      "exp": " ⁨1⁩"
+    },
+    {
+      "description": "input-declaration = input o variable-expression",
+      "src": ".input ⁧ {$x :number} {{hello}}",
+      "params": [
+        {
+          "name": "x",
+          "value": "1"
+        }
+      ],
+      "exp": "hello"
+    },
+    {
+      "description": "local s variable o \"=\" o expression",
+      "src": ".local $x ⁨ = ⁩ {1} {{hello}}",
+      "exp": "hello"
+    },
+    {
+      "description": "local s variable o \"=\" o expression",
+      "src": ".local ⁧ $x = {1} {{hello}}",
+      "exp": "hello"
+    },
+    {
+      "description": "local s variable o \"=\" o expression",
+      "src": ".local⁧ $x = {1} {{hello}}",
+      "exp": "hello"
+    },
+    {
+      "description": "o \"{{\" pattern \"}}\"",
+      "src": "⁧ {{hello}}",
+      "exp": "hello"
+    },
+    {
+      "description": "match-statement s variant *(o variant)",
+      "src": ".local $x = {1 :number}\n.match $x\n1 {{one}}\n؜ * {{other}}",
+      "exp": "one"
+    },
+    {
+      "description": "match-statement s variant *(o variant)",
+      "src": ".local $x = {1 :number}.match $x ؜1 {{one}}* {{other}}",
+      "exp": "one"
+    },
+    {
+      "description": "match-statement s variant *(o variant)",
+      "src": ".local $x = {1 :number}.match $x؜1 {{one}}* {{other}}",
+      "expErrors": [
+        {
+          "type": "syntax-error"
+        }
+      ]
+    },
+    {
+      "description": "variant = key *(s key) quoted-pattern",
+      "src": ".local $x = {1 :number} .local $y = {$x :number}.match $x $y\n1 ‎ 1 {{one}}* * {{other}}",
+      "exp": "one"
+    },
+    {
+      "description": "variant = key *(s key) quoted-pattern",
+      "src": ".local $x = {1 :number} .local $y = {$x :number}.match $x $y\n1‎ 1 {{one}}* * {{other}}",
+      "exp": "one"
+    },
+    {
+      "description": "literal-expression  = \"{\" o literal [s function] *(s attribute) o \"}\"",
+      "src": "{‎ hello ‏}",
+      "exp": "⁨hello⁩"
+    },
+    {
+      "description": "variable-expression = \"{\" o variable [s function] *(s attribute) o \"}\"",
+      "src": ".local $x = {1} {{ {‎ $x ‏} }}",
+      "exp": " ⁨1⁩ "
+    },
+    {
+      "description": "function-expression = \"{\" o function *(s attribute) o \"}\"",
+      "src": "{1 ‎ :number ‏}",
+      "exp": "1"
+    },
+    {
+      "description": "markup = \"{\" o \"#\" identifier *(s option) *(s attribute) o [\"/\"] \"}\"",
+      "src": "{‏ #b ‎ }",
+      "exp": ""
+    },
+    {
+      "description": "markup = \"{\" o \"/\" identifier *(s option) *(s attribute) o \"}\"",
+      "src": "{‏ /b ‎ }",
+      "exp": ""
+    },
+    {
+      "description": "option = identifier o \"=\" o (literal / variable)",
+      "src": "{1 :number minimumFractionDigits‏=‎1 }",
+      "exp": "1.0"
+    },
+    {
+      "description": "attribute      = \"@\" identifier [o \"=\" o (literal / variable)]",
+      "src": "{1 :number @locale‏=‎en }",
+      "exp": "1"
+    },
+    {
+      "description": "name... excludes bidi formatting character U+061C -- this parses as name -> [bidi] name-start *name-char",
+      "src": ".local $؜foo = {1} {{ {$؜foo} }}",
+      "exp": " ⁨1⁩ "
+    },
+    {
+      "description": "name excludes bidi formatting character U+061C",
+      "src": ".local $foo؜bar = {2} {{ }}",
+      "expErrors": [
+        {
+          "type": "syntax-error"
+        }
+      ]
+    },
+    {
+      "description": "name       = [bidi] name-start *name-char [bidi]",
+      "src": ".local $‎foo‏ = {3} {{{$‎foo‏}}}",
+      "exp": "⁨3⁩"
+    },
+    {
+      "description": "name       = [bidi] name-start *name-char [bidi]",
+      "src": ".local $foo = {4} {{{$‎foo‏}}}",
+      "exp": "⁨4⁩"
+    },
+    {
+      "description": "name       = [bidi] name-start *name-char [bidi]",
+      "src": ".local $‎foo‏ = {5} {{{$foo}}}",
+      "exp": "⁨5⁩"
+    },
+    {
+      "description": "name       = [bidi] name-start *name-char [bidi]",
+      "src": ".local $foo‎bar = {5} {{{$foo‎bar}}}",
+      "expErrors": [
+        {
+          "type": "syntax-error"
+        }
+      ]
+    }
+  ]
+}

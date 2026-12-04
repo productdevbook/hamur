@@ -1,0 +1,17 @@
+{
+  "id": 134815,
+  "username": "jdoe",
+  "resource_state": 2,
+  "firstname": "Jane",
+  "lastname": "Doe",
+  "city": "San Francisco",
+  "state": "CA",
+  "country": "US",
+  "sex": "F",
+  "premium": true,
+  "summit": true,
+  "created_at": "2017-11-14T02:30:05Z",
+  "updated_at": "2026-11-01T19:51:46Z",
+  "profile_medium": "https://dgalywyr863hv.cloudfront.net/pictures/athletes/123/medium.jpg",
+  "profile": "https://dgalywyr863hv.cloudfront.net/pictures/athletes/123/large.jpg"
+}

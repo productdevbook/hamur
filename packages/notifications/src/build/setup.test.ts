@@ -1,0 +1,322 @@
+import { afterAll, expect, spyOn, test } from "bun:test"
+import { readdir, readFile } from "node:fs/promises"
+import { join } from "node:path"
+import { diagnostic } from "hamur/kit"
+import { createApp, linkPackages, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
+import { build } from "../../../hamur/src/build/build.ts"
+import { createContext } from "../../../hamur/src/build/context.ts"
+import { adasStream, broadcastApp, broadcastConfig, LIVE_PATH } from "../../test/broadcast-app.ts"
+
+const apps: FakeApp[] = []
+const saved = process.env.MAILGUN_API_KEY
+afterAll(async () => {
+  if (saved === undefined) delete process.env.MAILGUN_API_KEY
+  else process.env.MAILGUN_API_KEY = saved
+  for (const app of apps) await app.cleanup()
+})
+
+const notification = (channels: string) => `import { defineNotification } from "@hamur/notifications/server";
+const input = { "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }) } };
+export default defineNotification({ input, ${channels} });
+`
+
+const route = (options: string) => `import { defineHandler } from "hamur/server";
+import { notify } from "@hamur/notifications/server";
+
+const to = { type: "User", id: "7", email: "ada@x.dev", webhook: { url: "https://127.0.0.1/t0ken", secret: "whsec_c2VjcmV0" } };
+export const send = defineHandler({
+  route: "/send",
+  method: "GET",
+  raw: true,
+  handler: () =>
+    notify(to, "invoice-paid", { invoiceId: "1" }${options}).then(
+      () => new Response("sent"),
+      (error) => new Response(error.message, { status: 500 }),
+    ),
+});
+`
+
+const both = `
+export const both = defineHandler({
+  route: "/both",
+  method: "GET",
+  raw: true,
+  handler: () =>
+    notify([to, { ...to, id: "8", prefs: { choose: () => true } }], "invoice-paid", { invoiceId: "1" }).then(
+      () => new Response("sent"),
+      (error) => new Response(error.message, { status: 500 }),
+    ),
+});
+`
+
+async function buildApp(files: Record<string, string>, config: string): Promise<{ root: string; server: any }> {
+  const app = await createApp(
+    {
+      "app/pages/index.ts": `export default () => "home";`,
+      "server/index.ts": `export { send } from "./send.ts";\n`,
+      ...files,
+    },
+    config,
+  )
+  apps.push(app)
+  await linkPackages(app.root)
+  await build(await createContext({ rootDir: app.root }))
+  return { root: app.root, server: (await import(join(app.root, ".output/server/index.mjs"))).default }
+}
+
+async function outputOf(root: string): Promise<string> {
+  const dir = join(root, ".output/server")
+  const files = (await readdir(dir, { recursive: true })).filter((file) => /\.m?js$/.test(file))
+  return (await Promise.all(files.map((file) => readFile(join(dir, file), "utf8")))).join("\n")
+}
+
+const context = { waitUntil: () => {} }
+
+test("an app without @hamur/mail builds, holds none of it and refuses a private webhook", async () => {
+  const { root, server } = await buildApp(
+    {
+      "server/send.ts": route(", { queue: false }"),
+      "server/notifications/invoice-paid.ts": notification("webhook: (input) => input"),
+    },
+    `import notifications from "@hamur/notifications";
+export default { framework: "fake", preset: "cloudflare", modules: [notifications] };`,
+  )
+  const response: Response = await server.fetch(new Request("http://x/send"), {}, context)
+  expect(await response.text()).toBe(
+    'notify("invoice-paid"): 1 of 1 deliveries failed: webhook to User::"7": the webhook URL is refused: host 127.0.0.1: the last label starts with a digit',
+  )
+  const output = await outputOf(root)
+  expect(output).toContain("webhook-signature")
+  expect(output).not.toMatch(/sendMail|#hamur\/mail|recipient_id|hamur:notifications/)
+  expect(await readFile(join(root, ".hamur/types/notifications.d.ts"), "utf8")).toContain('"invoice-paid":')
+}, 90_000)
+
+test("a queued mail links to the tenant notify was called for, keeps its Message-ID and is retried only when it was refused", async () => {
+  type QueueMessage = { task: string; payload: string }
+  const sent: QueueMessage[] = []
+  const env = {
+    MAILGUN_API_KEY: "mg_s3cret",
+    TASKS_QUEUE: { send: async (message: QueueMessage) => void sent.push(message) },
+  }
+  process.env.MAILGUN_API_KEY = env.MAILGUN_API_KEY
+  const { server } = await buildApp(
+    {
+      "app/env.ts": `import { defineEnv } from "hamur";\nexport default defineEnv({ MAILGUN_API_KEY: {} });\n`,
+      "app/mail/Paid.ts": `export default () => '<p><a href="/dashboard">Paid</a></p>';\n`,
+      "server/index.ts": `export { both, send } from "./send.ts";\n`,
+      "server/send.ts": route("") + both,
+      "server/notifications/invoice-paid.ts": notification(
+        `mail: ({ invoiceId }) => ({ subject: "Invoice " + invoiceId, template: "Paid" })`,
+      ),
+    },
+    `import mail from "@hamur/mail";
+import notifications from "@hamur/notifications";
+import { env } from "hamur";
+export default {
+  framework: "html",
+  preset: "cloudflare",
+  modules: [notifications, mail],
+  site: { url: "https://acme.dev", tenants: [{ hosts: ["beta.dev"], url: "https://beta.dev" }] },
+  tasks: { queue: { name: "jobs" } },
+  mail: { from: "hello@acme.dev", transport: { type: "mailgun", domain: "acme.dev", apiKey: env("MAILGUN_API_KEY") } },
+};`,
+  )
+  const refused: Response = await server.fetch(new Request("http://beta.dev/both"), env, context)
+  expect(await refused.text()).toStartWith('notify("invoice-paid"): mail to User::"8": ')
+  expect(sent).toEqual([])
+  const response: Response = await server.fetch(new Request("http://beta.dev/send"), env, context)
+  expect(await response.text()).toBe("sent")
+  expect(sent.map(({ task }) => task)).toEqual(["notifications:deliver"])
+  expect(sent[0]!.payload).not.toMatch(/s3cret|whsec_|t0ken|<p>/)
+
+  const mails: string[] = []
+  const answers = [503, 502, 200]
+  const provider = spyOn(globalThis, "fetch").mockImplementation((async (_: unknown, init?: RequestInit) => {
+    const message = (init!.body as FormData).get("message") as Blob
+    mails.push((await message.text()).replaceAll("=\r\n", ""))
+    return Response.json({ id: "1" }, { status: answers.shift()! })
+  }) as unknown as typeof fetch)
+  const outcomes: string[] = []
+  try {
+    for (let attempts = 1; attempts <= 3; attempts++) {
+      const delivered = {
+        id: "1",
+        timestamp: new Date(0),
+        body: sent[0],
+        attempts,
+        ack: () => void outcomes.push("ack"),
+        retry: () => void outcomes.push("retry"),
+      }
+      await server.queue({ queue: "jobs", messages: [delivered], ackAll() {}, retryAll() {} }, env, context)
+    }
+  } finally {
+    provider.mockRestore()
+  }
+  expect(outcomes).toEqual(["retry", "ack", "ack"])
+  expect(mails[0]).toContain("Subject: Invoice 1\r\n")
+  expect(mails[0]).toContain("https://beta.dev/dashboard")
+  const ids = mails.map((text) => /^Message-ID: <(.+)>\r$/m.exec(text)?.[1])
+  expect(ids[0]).toEndWith("@beta.dev")
+  expect(new Set(ids).size).toBe(1)
+}, 90_000)
+
+const MIGRATION = `create table inbox (
+  id text primary key, recipient_type text not null, recipient_id text not null, notification text not null,
+  data text not null, read_at text, created_at text not null
+);
+`
+
+const INBOX = `import { listNotifications, markNotificationsRead, notify } from "@hamur/notifications/server";
+import { defineHandler } from "hamur/server";
+export const inbox = defineHandler({
+  route: "/inbox",
+  method: "GET",
+  raw: true,
+  async handler() {
+    const to = { type: "User", id: "7" };
+    await notify([to, { ...to, id: "8" }], "invoice-paid", { invoiceId: "1" }, { queue: false });
+    const { items, nextCursor } = await listNotifications(to);
+    return { data: items.map((row) => row.data), nextCursor, marked: await markNotificationsRead(to, "all") };
+  },
+});
+`
+
+async function databaseApp(files: Record<string, string>, modules: string): Promise<string> {
+  const app = await createApp(
+    {
+      "app/pages/index.ts": `export default () => "home";`,
+      "server/index.ts": `export { inbox } from "./inbox.ts";\n`,
+      "server/inbox.ts": INBOX,
+      ...files,
+    },
+    `import db from "@hamur/db";
+import notifications from "@hamur/notifications";
+export default { framework: "fake", preset: "bun", modules: [${modules}], notifications: { table: "inbox" }${modules.includes("db") ? `, db: { migrate: "start" }` : ""} };`,
+  )
+  apps.push(app)
+  await linkPackages(app.root)
+  await build(await createContext({ rootDir: app.root }))
+  return app.root
+}
+
+const OPEN = `import { useDatabase } from "@hamur/db/server";
+import { listNotifications, notify } from "@hamur/notifications/server";
+import { defineHandler } from "hamur/server";
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export const open = defineHandler({
+  route: "/open",
+  method: "GET",
+  raw: true,
+  async handler() {
+    const to = { type: "User", id: "9" };
+    const refused = await useDatabase().transaction(async () => {
+      await notify(to, "invoice-paid", { invoiceId: "2" });
+      await sleep(200);
+      return notify(to, "invoice-paid", { invoiceId: "3" }, { queue: false }).then(() => "", (error) => error.message);
+    });
+    let items = [];
+    for (let turn = 0; turn < 100 && !items.length; turn++) {
+      await sleep(20);
+      items = (await listNotifications(to)).items;
+    }
+    return { refused, data: items.map((row) => row.data) };
+  },
+});
+`
+
+const buildError = (files: Record<string, string>, modules = "notifications, db"): Promise<string> =>
+  databaseApp(files, modules).then(
+    () => "",
+    (error: Error) => error.message,
+  )
+
+const DATABASE = { "server/notifications/invoice-paid.ts": notification("database: (input) => input") }
+const FILE = "server/db/migrations/0001_inbox.sql"
+
+test("the build names a table or a column that the migrations do not create", async () => {
+  const noTable = diagnostic(
+    "HAMUR_E6805",
+    'server/notifications/invoice-paid.ts: the database channel needs @hamur/db and the table "inbox" in db "default"; add a migration that creates it',
+  )
+  expect(await buildError(DATABASE)).toBe(noTable)
+  expect(await buildError(DATABASE, "notifications")).toBe(noTable)
+  expect(await buildError({ ...DATABASE, [FILE]: MIGRATION.replace("read_at text, ", "") })).toBe(
+    diagnostic("HAMUR_E6809", '@hamur/notifications: table "inbox" has no column "read_at"'),
+  )
+}, 90_000)
+
+test("a built app keeps the notifications of the database channel and lists them, one queued in an open transaction included", async () => {
+  const files = {
+    ...DATABASE,
+    [FILE]: MIGRATION,
+    "server/open.ts": OPEN,
+    "server/index.ts": `export { inbox } from "./inbox.ts";\nexport { open } from "./open.ts";\n`,
+  }
+  const root = await databaseApp(files, "notifications, db")
+  const server = await serveOutput(root, "bun")
+  try {
+    const response = await fetch(`${server.origin}/inbox`)
+    expect(await response.json()).toEqual({ data: [{ invoiceId: "1" }], nextCursor: null, marked: 1 })
+    // the delivery starts while the transaction is still open
+    expect(await (await fetch(`${server.origin}/open`)).json()).toEqual({
+      refused:
+        'notify("invoice-paid"): 1 of 1 deliveries failed: database to User::"9": db.run was called inside db.transaction; use the tx argument',
+      data: [{ invoiceId: "2" }],
+    })
+  } finally {
+    await server.stop()
+  }
+}, 90_000)
+
+test("an app with @hamur/db and without the database channel bundles none of it", async () => {
+  const root = await databaseApp(
+    { "server/notifications/invoice-paid.ts": notification("webhook: (input) => input") },
+    "notifications, db",
+  )
+  expect(await outputOf(root)).not.toContain("recipient_id")
+}, 90_000)
+
+test("the live handler of the docs yields the broadcasts of its own principal, whatever the client sends, and refuses a visitor", async () => {
+  const app = await createApp(await broadcastApp(), broadcastConfig("bun"))
+  apps.push(app)
+  await linkPackages(app.root)
+  await build(await createContext({ rootDir: app.root }))
+  const server = await serveOutput(app.root, "bun")
+  try {
+    const [first, ...messages] = await adasStream(server.origin)
+    expect(first).toBe(null)
+    expect(messages).not.toBeEmpty()
+    for (const message of messages)
+      expect(message).toEqual({ notification: "invoice-paid", data: { invoiceId: "1", for: "ada" } })
+    expect(await (await fetch(server.origin + LIVE_PATH)).text()).toContain("Unauthorized")
+  } finally {
+    await server.stop()
+  }
+}, 90_000)
+
+test("the build refuses a broadcast channel where nothing can be published", async () => {
+  const errorOf = async (config: string): Promise<string> => {
+    const app = await createApp(
+      {
+        "app/pages/index.ts": `export default () => "home";`,
+        "server/notifications/invoice-paid.ts": notification("broadcast: (input) => input"),
+      },
+      config,
+    )
+    apps.push(app)
+    await linkPackages(app.root)
+    const run = async () => build(await createContext({ rootDir: app.root }))
+    return run().then(
+      () => "",
+      (error: Error) => error.message,
+    )
+  }
+  const file = "server/notifications/invoice-paid.ts"
+  expect(await errorOf(broadcastConfig("netlify"))).toBe(
+    diagnostic("HAMUR_E6806", `${file}: the broadcast channel needs a preset that publishes (bun, node, cloudflare)`),
+  )
+  const worker = broadcastConfig("cloudflare").replace("modules:", `cloudflare: { websocket: "worker" }, modules:`)
+  expect(await errorOf(worker)).toBe(
+    diagnostic("HAMUR_E6806", `${file}: the broadcast channel needs cloudflare.websocket: "durable"`),
+  )
+}, 90_000)

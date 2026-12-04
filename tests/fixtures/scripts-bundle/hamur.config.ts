@@ -1,0 +1,15 @@
+import scripts from "@hamur/scripts"
+
+export default {
+  framework: "react",
+  modules: [scripts],
+  app: { buildAssetsDir: "/_assets/" },
+  scripts: {
+    registry: { plausibleAnalytics: [{ domain: "example.com" }, { trigger: "server" }] },
+    globals: {
+      widget: ["https://cdn.example.test/widget.js", { trigger: "server" }],
+      remote: ["https://cdn.example.test/remote.js", { trigger: "server" }],
+    },
+    bundle: ["https://cdn.example.test/widget.js", "plausibleAnalytics"],
+  },
+}

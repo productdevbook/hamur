@@ -1,0 +1,6 @@
+{
+  "name": "my-app",
+  "ai": { "binding": "AI" },
+  "vectorize": [{ "binding": "VECTORIZE", "index_name": "docs" }],
+  "browser": { "binding": "BROWSER" },
+}

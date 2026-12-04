@@ -1,0 +1,116 @@
+import type { Hooks } from "../hooks/index.ts"
+import type { AppErrorSource } from "../shared/client-reports.ts"
+import { logClient } from "./client-log.ts"
+import { isHamurError, toHamurError, type ErrorStore, type HamurError } from "./error.ts"
+import type { AppHooks } from "./hooks.ts"
+
+export interface ClientErrorApp {
+  hooks?: Hooks<AppHooks>
+  error?: ErrorStore
+}
+
+export interface ReportClientErrorOptions {
+  render: boolean
+  /** Defaults to `render` when `render` is true, else `hook`. */
+  source?: AppErrorSource
+}
+
+type RenderFailureHandler = (thrown: unknown) => void
+
+const handlers = new WeakMap<object, RenderFailureHandler>()
+const shown = new WeakSet<object>()
+const reported = new WeakSet<object>()
+let reporting = false
+const listening = new WeakSet<object>()
+
+/** True while `reportClientError` hands an error to `app.error.show`, which must not call `app:error` again. */
+export function isReporting(): boolean {
+  return reporting
+}
+
+/** Marks an error `showError` raised during an adapter's `update`: the navigator shows its page, so a root boundary reporting it again changes nothing. */
+export function markShown(error: object): void {
+  shown.add(error)
+}
+
+export function setRenderFailureHandler(app: object, handler: RenderFailureHandler): void {
+  handlers.set(app, handler)
+}
+
+/** A `HamurError` below 500 is something the app throws on purpose (a 404 from a catch-all page), not a crash. */
+function isExpected(error: unknown): error is HamurError {
+  return isHamurError(error) && error.status < 500
+}
+
+function logExpected(error: HamurError): void {
+  if ((import.meta as { dev?: boolean }).dev) logClient("warn", `[hamur] ${error.status} ${error.message}`)
+}
+
+// `reportError` logs like an uncaught error and reaches the dev overlay's `window` listener.
+export function logRenderFailure(error: unknown): void {
+  if (isExpected(error)) return logExpected(error)
+  if (typeof reportError === "function") reportError(error)
+  else logClient("error", error)
+}
+
+/** Logs an error that is about to be shown on the error page and was not thrown by a render. */
+export function logShownError(error: unknown): void {
+  if (isExpected(error)) return logExpected(error)
+  logClient("error", error)
+}
+
+export function callAppError(app: ClientErrorApp, error: HamurError, source: AppErrorSource): void {
+  reported.add(error)
+  if (typeof error.cause === "object" && error.cause !== null) reported.add(error.cause)
+  void app.hooks?.callHook("app:error", error, { source }).catch((hookError) => logClient("error", hookError))
+}
+
+export function reportClientError(
+  app: ClientErrorApp,
+  thrown: unknown,
+  { render, source = render ? "render" : "hook" }: ReportClientErrorOptions,
+): void {
+  if (typeof thrown === "object" && thrown !== null && shown.has(thrown)) return
+  const error = toHamurError(thrown)
+  callAppError(app, error, source)
+  if (!render) {
+    if (isHamurError(thrown) && thrown.fatal) show(app, error)
+    return
+  }
+  const handler = handlers.get(app)
+  if (handler) return handler(thrown)
+  logRenderFailure(thrown)
+  show(app, error)
+}
+
+/**
+ * Once per page, `window` `error` and `unhandledrejection` call `app:error`; they neither prevent the default nor show the error page. An error `callAppError` already handled is skipped, since `reportError` raises the same event for it.
+ * With `assetBases`, an `appId` app's, only an error whose file or stack lies under one of them is the app's.
+ */
+export function listenForWindowErrors(app: ClientErrorApp, assetBases?: readonly string[]): void {
+  if (listening.has(app)) return
+  listening.add(app)
+  const ours = (...texts: unknown[]) =>
+    !assetBases || texts.some((text) => typeof text === "string" && assetBases.some((base) => text.includes(base)))
+  const call = (thrown: unknown, source: AppErrorSource) => {
+    if (typeof thrown === "object" && thrown !== null && reported.has(thrown)) return
+    callAppError(app, toHamurError(thrown), source)
+  }
+  const stackOf = (thrown: unknown) =>
+    typeof thrown === "object" && thrown !== null ? (thrown as { stack?: unknown }).stack : undefined
+  addEventListener("error", ((event: { error?: unknown; message?: unknown; filename?: unknown }) => {
+    if (ours(event.filename, stackOf(event.error))) call(event.error ?? event.message, "window")
+  }) as (event: Event) => void)
+  addEventListener("unhandledrejection", ((event: { reason?: unknown }) => {
+    if (ours(stackOf(event.reason))) call(event.reason, "rejection")
+  }) as (event: Event) => void)
+}
+
+function show(app: ClientErrorApp, error: HamurError): void {
+  reporting = true
+  try {
+    app.error?.show(error)
+  } finally {
+    reporting = false
+  }
+}

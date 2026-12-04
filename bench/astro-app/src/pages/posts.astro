@@ -1,0 +1,19 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { GET } from "./api/posts.js";
+
+const posts = await (await GET()).json();
+---
+<Layout>
+  <main>
+    <h1>Posts</h1>
+    <ul>
+      {posts.map((post) => (
+        <li>
+          <h2>{post.title}</h2>
+          <p>{post.body}</p>
+        </li>
+      ))}
+    </ul>
+  </main>
+</Layout>

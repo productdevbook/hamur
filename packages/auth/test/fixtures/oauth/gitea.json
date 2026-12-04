@@ -1,0 +1,19 @@
+{
+  "id": 1,
+  "login": "jane",
+  "login_name": "",
+  "full_name": "Jane Doe",
+  "email": "jane@example.com",
+  "avatar_url": "https://gitea.com/avatars/abc",
+  "language": "en-US",
+  "is_admin": false,
+  "created": "2023-01-01T00:00:00Z",
+  "restricted": false,
+  "active": true,
+  "prohibit_login": false,
+  "location": "",
+  "website": "",
+  "description": "",
+  "visibility": "public",
+  "username": "jane"
+}

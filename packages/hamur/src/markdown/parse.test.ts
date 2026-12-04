@@ -1,0 +1,160 @@
+import { expect, test } from "bun:test"
+import { parseMarkdown } from "./parse.ts"
+
+const fixture = (name: string): Promise<string> => Bun.file(`${import.meta.dir}/fixtures/${name}`).text()
+
+test("a fixed Markdown file gives a fixed document", async () => {
+  const document = await parseMarkdown(await fixture("post.md"), { file: "post.md", wikiLinks: true })
+  expect(JSON.parse(JSON.stringify(document))).toEqual(JSON.parse(await fixture("post.json")))
+})
+
+test("markdown.toc.depth picks the depths and nests each under the nearest shallower one", async () => {
+  const { toc } = await parseMarkdown(await fixture("post.md"), { toc: { depth: [3, 4] } })
+  expect(toc).toEqual([
+    { id: "install", text: "Install", depth: 3, children: [] },
+    { id: "install-1", text: "Install", depth: 3, children: [{ id: "deep", text: "Deep", depth: 4, children: [] }] },
+  ])
+  expect((await parseMarkdown("## A\n\n#### B\n\n### C\n", { toc: { depth: [2, 4] } })).toc).toEqual([
+    {
+      id: "a",
+      text: "A",
+      depth: 2,
+      children: [
+        { id: "b", text: "B", depth: 4, children: [] },
+        { id: "c", text: "C", depth: 3, children: [] },
+      ],
+    },
+  ])
+  expect((await parseMarkdown("## A\n", { toc: false })).toc).toEqual([])
+})
+
+test("the excerpt is the root before <!--more-->, which leaves the AST; without it there is none", async () => {
+  const html = await parseMarkdown("One\n\n<!--more-->\n\nTwo\n", { html: true })
+  expect(html.excerpt).toEqual(["root", {}, ["p", {}, "One"]])
+  expect(html.ast).toEqual(["root", {}, ["p", {}, "One"], ["p", {}, "Two"]])
+})
+
+test("without a marker the excerpt is the first root paragraph, and none without a paragraph", async () => {
+  expect((await parseMarkdown("# T\n\nOne\n\nTwo\n")).excerpt).toEqual(["root", {}, ["p", {}, "One"]])
+  expect((await parseMarkdown("# T\n\n- a\n")).excerpt).toBeUndefined()
+})
+
+const words = (count: number): string => Array.from({ length: count }, (_, i) => `w${i}`).join(" ")
+
+test("readingTime is the words outside code blocks over wordsPerMinute, rounded up, at least 1", async () => {
+  const source = `# Title\n\n${words(199)}\n\n<!--more-->\n\n${words(200)}\n`
+  const document = await parseMarkdown(source)
+  expect(document.readingTime).toBe(2)
+  expect(document.excerpt).toEqual(["root", {}, ["h1", { id: "title" }, "Title"], ["p", {}, words(199)]])
+  expect((await parseMarkdown(source, { wordsPerMinute: 100 })).readingTime).toBe(4)
+  expect((await parseMarkdown("")).readingTime).toBe(1)
+  expect((await parseMarkdown(`a b\n\n\`\`\`\n${words(1000)}\n\`\`\`\n`)).readingTime).toBe(1)
+  expect((await parseMarkdown(`${words(200)}\n\n\`\`\`\n${words(1000)}\n\`\`\`\n`)).readingTime).toBe(1)
+  expect((await parseMarkdown(`${words(201)}\n`)).readingTime).toBe(2)
+})
+
+test("markdown.html false reads raw HTML as text, true keeps html nodes", async () => {
+  expect((await parseMarkdown("<div>x</div>\n")).ast).toEqual(["root", {}, ["p", {}, "<div>x</div>"]])
+  expect((await parseMarkdown("<div>x</div>\n", { html: true })).ast).toEqual([
+    "root",
+    {},
+    ["html", {}, "<div>x</div>\n"],
+  ])
+})
+
+test("title is the frontmatter title, else the first h1 unless contentHeading is false", async () => {
+  expect((await parseMarkdown("# Top `x`\n\n# Second\n")).title).toBe("Top x")
+  expect((await parseMarkdown("# Top\n", { contentHeading: false })).title).toBeUndefined()
+  expect((await parseMarkdown("---\ntitle: Front\n---\n# Top\n")).title).toBe("Front")
+})
+
+test("a fence keeps its language, file name, highlighted lines and meta; text skips code", async () => {
+  const document = await parseMarkdown("```js\nlet a\n```\n\n~~~~ {2} [x.ts]\nb\n~~~~\n\n```\n```\n", {
+    highlight: false,
+  })
+  expect(document.ast).toEqual([
+    "root",
+    {},
+    ["pre", { language: "js" }, ["code", {}, "let a\n"]],
+    ["pre", { filename: "x.ts", highlights: [2], meta: "{2} [x.ts]" }, ["code", {}, "b\n"]],
+    ["pre", {}, ["code", {}]],
+  ])
+  expect(document.text).toBe("")
+})
+
+test("GFM autolinks get their scheme", async () => {
+  expect((await parseMarkdown("a@b.co and https://c.d\n")).ast).toEqual([
+    "root",
+    {},
+    ["p", {}, ["a", { href: "mailto:a@b.co" }, "a@b.co"], " and ", ["a", { href: "https://c.d" }, "https://c.d"]],
+  ])
+})
+
+test("invalid frontmatter YAML fails with the file and the line in the file", async () => {
+  const source = "---\ntitle: x\ntags: [a\nnext: 1\n---\nBody\n"
+  await expect(parseMarkdown(source, { file: "post.md" })).rejects.toThrow(/^post\.md:3: frontmatter: \S/)
+})
+
+test("frontmatter that is not a mapping, not closed, or cyclic fails", async () => {
+  await expect(parseMarkdown("---\n- a\n---\n", { file: "post.md" })).rejects.toThrow(
+    "post.md:1: frontmatter must be a mapping (got array)",
+  )
+  await expect(parseMarkdown("---\ntitle: x\n", { file: "post.md" })).rejects.toThrow(
+    "post.md:1: frontmatter is not closed by a --- line",
+  )
+  await expect(parseMarkdown("---\na: &a [*a]\n---\n", { file: "post.md" })).rejects.toThrow(
+    "post.md:1: frontmatter: alias *a makes a cycle; the value must be JSON",
+  )
+  expect((await parseMarkdown("---\n---\nx\n")).frontmatter).toEqual({})
+})
+
+test("parseMarkdown outside Bun throws", async () => {
+  const runtime = Bun as { markdown?: unknown }
+  const markdown = runtime.markdown
+  runtime.markdown = undefined
+  try {
+    await expect(parseMarkdown("# x")).rejects.toThrow("parseMarkdown runs at build or on the bun preset")
+  } finally {
+    runtime.markdown = markdown
+  }
+})
+
+test("externalLinks adds target and rel to absolute links of another origin than siteUrl", async () => {
+  const source = "[a](https://other.dev/x) [b](https://example.com/y) [c](/z) [d](#h) [e](./f) [m](mailto:a@b.co)\n"
+  const { ast } = await parseMarkdown(source, { externalLinks: {}, siteUrl: "https://example.com" })
+  const links = (ast[2] as unknown[]).slice(2).filter((node) => Array.isArray(node)) as [
+    string,
+    Record<string, unknown>,
+  ][]
+  expect(links.map(([, props]) => props)).toEqual([
+    { href: "https://other.dev/x", target: "_blank", rel: "noopener noreferrer" },
+    { href: "https://example.com/y" },
+    { href: "/z" },
+    { href: "#h" },
+    { href: "./f" },
+    { href: "mailto:a@b.co" },
+  ])
+})
+
+test("without siteUrl every absolute http(s) link is external, and target and rel are the options'", async () => {
+  const { ast } = await parseMarkdown("[a](https://example.com/y)\n", {
+    externalLinks: { target: "_top", rel: ["nofollow"] },
+  })
+  expect((ast[2] as [string, unknown, [string, Record<string, unknown>]])[2][1]).toEqual({
+    href: "https://example.com/y",
+    target: "_top",
+    rel: "nofollow",
+  })
+  const none = await parseMarkdown("[a](https://example.com/y)\n", { externalLinks: { rel: [] } })
+  expect((none.ast[2] as [string, unknown, [string, Record<string, unknown>]])[2][1]).toEqual({
+    href: "https://example.com/y",
+    target: "_blank",
+  })
+})
+
+test("externalLinks false leaves links as written", async () => {
+  const { ast } = await parseMarkdown("[a](https://example.com/y)\n", { externalLinks: false })
+  expect((ast[2] as [string, unknown, [string, Record<string, unknown>]])[2][1]).toEqual({
+    href: "https://example.com/y",
+  })
+})

@@ -1,0 +1,36 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      - name: Build the publish copies
+        run: bun scripts/release.ts "${GITHUB_REF_NAME#v}" --skip-git
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file dist-publish/release-notes.md
+      - name: Publish
+        if: vars.HAMUR_PUBLISH == 'true'
+        run: |
+          npm install --global npm@11.5.1
+          for dir in dist-publish/*/; do
+            (cd "$dir" && npm publish --provenance --access public)
+          done

@@ -1,0 +1,8 @@
+{
+  "name": "typegen-contexts",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#shared/*": "./shared/*"
+  }
+}

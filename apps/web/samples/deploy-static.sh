@@ -1,0 +1,1 @@
+hamur generate

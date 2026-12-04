@@ -1,0 +1,11 @@
+{
+  "name": "icon-endpoint",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/icon": "workspace:*",
+    "@hamur/adapter-html": "workspace:*",
+    "@iconify-json/lucide": "*",
+    "@iconify-json/mdi": "*"
+  }
+}

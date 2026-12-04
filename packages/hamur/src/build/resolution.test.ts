@@ -1,0 +1,187 @@
+import { afterEach, expect, test } from "bun:test"
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { build } from "./build.ts"
+import { createContext } from "./context.ts"
+
+const apps: FakeApp[] = []
+const dirs: string[] = []
+afterEach(async () => {
+  await Promise.all([
+    ...apps.splice(0).map((app) => app.cleanup()),
+    ...dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
+  ])
+})
+
+async function built(files: Record<string, string>, buildConfig: string, prepare?: (app: FakeApp) => Promise<void>) {
+  const app = await createApp(files, `export default { framework: "fake", build: ${buildConfig} };`)
+  apps.push(app)
+  await prepare?.(app)
+  const outputs = await build(await createContext({ rootDir: app.root }))
+  const texts = async (dir: string, extension: RegExp) =>
+    (
+      await Promise.all(
+        (await readdir(dir, { recursive: true }))
+          .filter((file) => extension.test(file))
+          .map((file) => Bun.file(join(dir, file)).text()),
+      )
+    ).join("\n")
+  return {
+    outputs,
+    client: await texts(join(app.root, ".output/public/_hamur"), /\.js$/),
+    server: await texts(join(app.root, ".output/server"), /\.mjs$/),
+  }
+}
+
+const store = (name: string, marker: string): Record<string, string> => ({
+  [`${name}/package.json`]: JSON.stringify({ name, version: "1.0.0", type: "module", main: "index.js" }),
+  [`${name}/index.js`]: `export default ${JSON.stringify(marker)};\n`,
+})
+
+async function linkedStore(app: FakeApp): Promise<void> {
+  const outside = await mkdtemp(join(tmpdir(), "hamur-dedupe-"))
+  dirs.push(outside)
+  const write = async (file: string, content: string) => {
+    await mkdir(join(outside, file, ".."), { recursive: true })
+    await writeFile(join(outside, file), content)
+  }
+  await write(
+    "package.json",
+    JSON.stringify({ name: "linked-store", version: "1.0.0", type: "module", main: "index.js" }),
+  )
+  await write("index.js", `import zustand from "zustand";\nexport default () => zustand;\n`)
+  for (const [file, content] of Object.entries(store("zustand", "ZUSTAND_LINKED_COPY")))
+    await write(`node_modules/${file}`, content)
+  for (const [file, content] of Object.entries(store("zustand", "ZUSTAND_APP_COPY")))
+    await app.write(`node_modules/${file}`, content)
+  await symlink(outside, join(app.root, "node_modules/linked-store"))
+}
+
+const PAGE = `import store from "linked-store";\nexport default () => String(store());\n`
+
+test("a linked package that brings its own zustand leaves one copy in the client with build.dedupe", async () => {
+  const without = await built({ "app/pages/index.ts": PAGE }, "{}", linkedStore)
+  expect(without.client).toContain("ZUSTAND_LINKED_COPY")
+
+  const deduped = await built({ "app/pages/index.ts": PAGE }, `{ dedupe: ["zustand"] }`, linkedStore)
+  expect(deduped.client).toContain("ZUSTAND_APP_COPY")
+  expect(deduped.client).not.toContain("ZUSTAND_LINKED_COPY")
+  const copies = Object.keys(deduped.outputs.client.metafile!.inputs).filter((file) =>
+    /(^|\/)node_modules\/zustand\//.test(file),
+  )
+  expect(copies).toHaveLength(1)
+  expect(deduped.server).not.toContain("ZUSTAND_LINKED_COPY")
+}, 60_000)
+
+test("build.conditions.client picks a package's custom export in the client build and not in the server build", async () => {
+  const pick = {
+    "node_modules/pick/package.json": JSON.stringify({
+      name: "pick",
+      version: "1.0.0",
+      type: "module",
+      exports: { ".": { custom: "./custom.js", default: "./default.js" } },
+    }),
+    "node_modules/pick/custom.js": `export default "PICK_CUSTOM";\n`,
+    "node_modules/pick/default.js": `export default "PICK_DEFAULT";\n`,
+    "app/pages/index.ts": `import pick from "pick";\nexport default () => pick;\n`,
+  }
+  const plain = await built(pick, "{}")
+  expect(plain.client).toContain("PICK_DEFAULT")
+  const custom = await built(pick, `{ conditions: { client: ["custom"] } }`)
+  expect(custom.client).toContain("PICK_CUSTOM")
+  expect(custom.client).not.toContain("PICK_DEFAULT")
+  expect(custom.server).toContain("PICK_DEFAULT")
+  expect(custom.server).not.toContain("PICK_CUSTOM")
+  const server = await built(pick, `{ conditions: { server: ["custom"] } }`)
+  expect(server.server).toContain("PICK_CUSTOM")
+  expect(server.client).toContain("PICK_DEFAULT")
+}, 60_000)
+
+test('if (feature("BETA")) is absent from the client and server output without the flag and present with it', async () => {
+  const files = {
+    "app/pages/index.ts": `import { feature } from "bun:bundle";\nexport default () => {\n  if (feature("BETA")) return "BETA_BRANCH_MARKER";\n  return "STABLE";\n};\n`,
+  }
+  const off = await built(files, "{}")
+  expect(off.client).toContain("STABLE")
+  expect(off.client).not.toContain("BETA_BRANCH_MARKER")
+  expect(off.server).not.toContain("BETA_BRANCH_MARKER")
+  const on = await built(files, `{ features: ["BETA"] }`)
+  expect(on.client).toContain("BETA_BRANCH_MARKER")
+  expect(on.server).toContain("BETA_BRANCH_MARKER")
+}, 60_000)
+
+const NOISY = {
+  "app/pages/index.ts": `export default () => {\n  console.log("DROP_LOG");\n  console.debug("DROP_DEBUG");\n  console.error("DROP_ERROR");\n  debugger;\n  return "page";\n};\n`,
+}
+
+test("build.drop.client removes console calls from the client bundle only", async () => {
+  const dropped = await built(NOISY, `{ drop: { client: ["console"] } }`)
+  expect(dropped.client).not.toMatch(/console\./)
+  for (const marker of ["DROP_LOG", "DROP_DEBUG", "DROP_ERROR"]) {
+    expect(dropped.client).not.toContain(marker)
+    expect(dropped.server).toContain(marker)
+  }
+  const some = await built(NOISY, `{ drop: { client: ["console.log", "console.debug"] } }`)
+  expect(some.client).not.toContain("DROP_LOG")
+  expect(some.client).not.toContain("DROP_DEBUG")
+  expect(some.client).toContain("DROP_ERROR")
+  const kept = await built(NOISY, "{}")
+  expect(kept.client).toMatch(/\bdebugger\s*[;}]/)
+  const debuggerless = await built(NOISY, `{ drop: { client: ["debugger"] } }`)
+  expect(debuggerless.client).not.toMatch(/\bdebugger\s*[;}]/)
+  expect(debuggerless.client).toContain("DROP_LOG")
+}, 60_000)
+
+test("build.drop.server removes console.debug from the server bundle only", async () => {
+  const dropped = await built(NOISY, `{ drop: { server: ["console.debug"] } }`)
+  expect(dropped.server).not.toContain("DROP_DEBUG")
+  expect(dropped.server).toContain("DROP_LOG")
+  expect(dropped.client).toContain("DROP_DEBUG")
+}, 60_000)
+
+test("build.drop.server refuses the calls the server logger writes through", async () => {
+  const app = await createApp(
+    { "app/pages/index.ts": `export default () => "page";\n` },
+    `export default { framework: "fake", build: { drop: { server: ["console.warn"] } } };`,
+  )
+  apps.push(app)
+  await expect(createContext({ rootDir: app.root })).rejects.toThrow(
+    `build.drop.server cannot drop "console.warn": the server logger writes through console.log, console.warn and console.error; drop "console.debug" or set server.logLevel`,
+  )
+})
+
+const BARREL = 2000
+
+async function barrelPackage(app: FakeApp): Promise<void> {
+  await app.write(
+    "node_modules/big-icons/package.json",
+    JSON.stringify({ name: "big-icons", version: "1.0.0", type: "module", main: "index.js" }),
+  )
+  const exports: string[] = []
+  for (let i = 0; i < BARREL; i++) {
+    await app.write(`node_modules/big-icons/icons/i${i}.js`, `export default ${JSON.stringify(`ICON_${i}_MARKER`)};\n`)
+    exports.push(`export { default as I${i} } from "./icons/i${i}.js";`)
+  }
+  await app.write("node_modules/big-icons/index.js", `${exports.join("\n")}\n`)
+}
+
+test("build.optimizeImports parses fewer inputs of a 2000-export barrel", async () => {
+  const files = { "app/pages/index.ts": `import { I7 } from "big-icons";\nexport default () => I7;\n` }
+  const inputs = (result: Awaited<ReturnType<typeof built>>) =>
+    Object.keys(result.outputs.client.metafile!.inputs).filter((file) => /node_modules\/big-icons\//.test(file)).length
+  const timed = async (config: string) => {
+    const start = performance.now()
+    const result = await built(files, config, barrelPackage)
+    return { result, ms: Math.round(performance.now() - start) }
+  }
+  const without = await timed("{}")
+  const optimized = await timed(`{ optimizeImports: ["big-icons"] }`)
+  console.log(`timing: without optimizeImports ${without.ms} ms, ${inputs(without.result)} big-icons inputs`)
+  console.log(`timing: with optimizeImports ${optimized.ms} ms, ${inputs(optimized.result)} big-icons inputs`)
+  expect(inputs(without.result)).toBeGreaterThan(BARREL)
+  expect(inputs(optimized.result)).toBeLessThan(inputs(without.result))
+  expect(optimized.result.client).toContain("ICON_7_MARKER")
+  expect(optimized.result.client).not.toContain("ICON_8_MARKER")
+}, 180_000)

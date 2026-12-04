@@ -1,0 +1,4 @@
+[
+  { "from": "/old", "to": "/new" },
+  { "from": "/docs/start", "to": "https://example.com/start", "status": 301 }
+]

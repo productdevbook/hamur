@@ -1,0 +1,5 @@
+{
+  // JSON5 allows comments, unquoted keys and trailing commas
+  name: "json5-name",
+  list: [1, 2, 3],
+}

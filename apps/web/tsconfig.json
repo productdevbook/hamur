@@ -1,0 +1,4 @@
+{
+  "extends": "./.hamur/tsconfig.json",
+  "include": ["*.ts", "app", "build", "lib", "scripts", "server", ".hamur/types"]
+}

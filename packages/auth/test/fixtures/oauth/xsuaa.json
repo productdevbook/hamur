@@ -1,0 +1,11 @@
+{
+  "user_id": "6b3c2f9e-9b1a-4b2c-8d3e-1f2a3b4c5d6e",
+  "user_name": "jane.doe@example.com",
+  "given_name": "Jane",
+  "family_name": "Doe",
+  "email": "jane.doe@example.com",
+  "name": "Jane Doe",
+  "sub": "6b3c2f9e-9b1a-4b2c-8d3e-1f2a3b4c5d6e",
+  "origin": "sap.default",
+  "zid": "f0e1d2c3-b4a5-9687-7869-5a4b3c2d1e0f"
+}

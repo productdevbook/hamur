@@ -1,0 +1,242 @@
+import { join, relative, resolve } from "node:path"
+import { build as runBuild, closingAfter } from "../../build/build.ts"
+import { createContext, type HamurContext } from "../../build/context.ts"
+import { reportVersionWarnings } from "../../build/peers.ts"
+import { assetsPath } from "../../build/shared.ts"
+import { readInsights, type RouteInsight } from "../../build/analyze.ts"
+import { applyRouteFilter, parseRoutePatterns } from "../../build/route-filter.ts"
+import { formatReport, formatRules } from "../../build/route-report.ts"
+import { analyzeChunks, chunkSizeWarning, formatSize, formatTable, listOutput } from "../../build/report.ts"
+import type { HamurConfig } from "../../config/types.ts"
+import { isInside, watchFiles } from "../../dev/watch.ts"
+import { ignoreOf } from "../../scan/ignore.ts"
+import { archiveOutput } from "../archive.ts"
+import { rebuilds } from "../rebuild.ts"
+import { dockerRuntime, writeDockerFiles, type DockerRuntime } from "../docker.ts"
+import { report, typecheck } from "../typecheck.ts"
+import { CliError, type Command, type CommandContext } from "../types.ts"
+
+/** `hamur build` and `hamur generate`: one production build with the given config overrides. */
+export async function buildWith(
+  ctx: CommandContext,
+  overrides: HamurConfig = {},
+  generate = false,
+): Promise<number | void> {
+  if (ctx.values.archive && ctx.values.watch)
+    throw new CliError("HAMUR_E0075", "--archive cannot be combined with --watch")
+  return ctx.values.watch ? watchBuild(ctx, overrides, generate) : buildOnce(ctx, overrides, generate)
+}
+
+const WATCH_ARM_MS = 2000
+
+async function watchBuild(ctx: CommandContext, overrides: HamurConfig, generate: boolean): Promise<number> {
+  if (ctx.values.docker) throw new CliError("HAMUR_E0076", "--docker cannot be combined with --watch")
+  let latest: HamurContext | undefined
+  const first = async () => {
+    const started = performance.now()
+    try {
+      const code = await buildOnce(ctx, overrides, generate, (hamur) => void (latest = hamur))
+      if (code === undefined) ctx.out(`Built in ${Math.round(performance.now() - started)} ms`)
+    } catch (error) {
+      process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`)
+      if (ctx.debug && error instanceof Error && error.stack) process.stderr.write(`${error.stack}\n`)
+    }
+  }
+  await first()
+  let child: Bun.Subprocess | undefined
+  const rerun = async () => {
+    const started = performance.now()
+    const args = [process.argv[1]!, generate ? "generate" : "build", ctx.root]
+    for (const name of ["preset", "dotenv", "mode", "routes"])
+      if (typeof ctx.values[name] === "string") args.push(`--${name}`, ctx.values[name] as string)
+    for (const name of ["typecheck", "force", "json", "debug", "debug-prerender", "check-links"])
+      if (ctx.values[name] === true || (name === "debug" && ctx.debug)) args.push(`--${name}`)
+    for (const name of ["analyze", "insights"])
+      if (typeof ctx.values[name] === "string") args.push(`--${name}=${ctx.values[name] as string}`)
+    if (ctx.config.configFile !== undefined) args.push("--config", ctx.config.configFile)
+    for (const entry of ctx.config.set ?? []) args.push("--set", entry)
+    if (ctx.config.logLevel !== undefined) args.push("--log-level", ctx.config.logLevel)
+    child = Bun.spawn([process.execPath, ...args], { stdin: "ignore", stdout: "inherit", stderr: "inherit" })
+    const code = await child.exited
+    child = undefined
+    if (code === 0) ctx.out(`Rebuilt in ${Math.round(performance.now() - started)} ms`)
+  }
+  const queue = rebuilds(rerun)
+  const dirs = [...new Set([resolve(ctx.root), ...(latest?.options.layers ?? []).map((layer) => layer.rootDir)])]
+  const watcher = watchFiles(
+    dirs,
+    () => queue.trigger(),
+    undefined,
+    (file) =>
+      latest !== undefined && (isInside(file, latest.options.outputDir) || ignoreOf(latest.options).ignored(file)),
+  )
+  await watcher.armed(WATCH_ARM_MS)
+  ctx.out("Watching for changes")
+  await new Promise<void>((done) => {
+    for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, done)
+  })
+  queue.stop()
+  watcher.close()
+  child?.kill()
+  return 0
+}
+
+type AnalyzeMode = "text" | "html" | "json"
+
+function analyzeOf(values: CommandContext["values"]): { mode?: AnalyzeMode; insights?: string } {
+  const mode = values.analyze as string | undefined
+  const insights = values.insights as string | undefined
+  if (mode !== undefined && mode !== "text" && mode !== "html" && mode !== "json")
+    throw new CliError("HAMUR_E0077", `--analyze takes html or json (got ${JSON.stringify(mode)})`)
+  if (insights !== undefined && mode !== "html") throw new CliError("HAMUR_E0078", "--insights needs --analyze=html")
+  return { mode, insights }
+}
+
+async function readInsightsFile(file: string): Promise<RouteInsight[]> {
+  const source = Bun.file(file)
+  if (!(await source.exists())) throw new CliError("HAMUR_E0079", `--insights ${file} does not exist`)
+  try {
+    return readInsights(await source.text(), file)
+  } catch (error) {
+    throw new CliError("HAMUR_E0080", error instanceof Error ? error.message : String(error))
+  }
+}
+
+function routePatterns(value: string | boolean): string[] {
+  const patterns = parseRoutePatterns(typeof value === "string" ? value : "")
+  if (typeof patterns === "string") throw new CliError("HAMUR_E0081", patterns)
+  return patterns
+}
+
+async function buildOnce(
+  { root, values, debug, config, out }: CommandContext,
+  overrides: HamurConfig,
+  generate: boolean,
+  onContext?: (hamur: HamurContext) => void,
+): Promise<number | void> {
+  process.env.NODE_ENV = "production"
+  const analyze = analyzeOf(values)
+  const routes = values.routes === undefined ? undefined : routePatterns(values.routes)
+  const debugPrerender = values["debug-prerender"] === true
+  if (generate && values["check-links"] === true)
+    throw new CliError(
+      "HAMUR_E0082",
+      "--check-links is a hamur build flag; hamur generate checks links while it prerenders",
+    )
+  const insights = analyze.insights === undefined ? undefined : await readInsightsFile(analyze.insights)
+  const hamur = await createContext({
+    rootDir: root,
+    dev: false,
+    dotenv: values.dotenv as string | undefined,
+    mode: values.mode as string | undefined,
+    overrides: {
+      ...overrides,
+      ...(values.preset ? { preset: values.preset as string } : {}),
+      ...(debugPrerender
+        ? {
+            build: { minify: false, sourcemap: "linked" as const },
+            prerender: { concurrency: 1, workers: 1, failOnError: true },
+          }
+        : {}),
+    },
+    generate,
+    debug,
+    ...config,
+  })
+  reportVersionWarnings(hamur.options.rootDir)
+  onContext?.(hamur)
+  let docker = undefined as DockerRuntime | undefined
+  const outputs = await closingAfter(hamur, async () => {
+    docker = values.docker ? dockerRuntime(hamur.options.preset) : undefined
+    if (routes) {
+      const { routes: kept, filter } = applyRouteFilter(hamur.routes, routes)
+      if (filter.served === 0)
+        throw new CliError("HAMUR_E0083", `--routes ${JSON.stringify(values.routes)} matches no page`)
+      hamur.routes = kept
+      hamur.routeFilter = filter
+    }
+    if (values.typecheck || hamur.options.build.typecheck) {
+      const code = report(await typecheck(hamur), out)
+      if (code !== 0) return code
+    }
+    return runBuild(hamur, {
+      force: values.force === true,
+      debug: debugPrerender,
+      checkLinks: values["check-links"] === true,
+      ...(analyze.mode ? { analyze: { mode: analyze.mode, insights } } : {}),
+    })
+  })
+  if (typeof outputs === "number") return outputs
+  for (const line of formatTable(await listOutput(hamur.options.outputDir), {
+    assetsPath: assetsPath(hamur),
+    all: debug,
+  }))
+    out(line)
+  for (const line of formatReport(outputs.report)) out(line)
+  if (debug) for (const line of formatRules(hamur)) out(line)
+  if (values.json) {
+    const file = join(hamur.options.outputDir, "report.json")
+    await Bun.write(file, `${JSON.stringify(outputs.report, null, 2)}\n`)
+    out(`Wrote ${relative(process.cwd(), file) || file}`)
+  }
+  const warning =
+    outputs.client.metafile && chunkSizeWarning(outputs.client.metafile, hamur.options.build.chunkSizeWarningLimit)
+  if (warning) out(warning)
+  if (analyze.mode === "text" && outputs.client.metafile) {
+    out("")
+    out("Largest modules per client chunk:")
+    for (const line of analyzeChunks(outputs.client.metafile, hamur.options.rootDir)) out(line)
+    out("")
+  }
+  for (const file of outputs.analyzed ?? []) out(`Wrote ${relative(process.cwd(), file) || file}`)
+  if (hamur.prerenderSummary) out(hamur.prerenderSummary)
+  if (docker) await writeDockerFiles(hamur.options.rootDir, docker, out)
+  if (values.archive) {
+    const { file, size } = await archiveOutput(hamur.options.outputDir)
+    const shown = (path: string) => relative(hamur.options.rootDir, path) || path
+    out("Archived " + shown(hamur.options.outputDir) + " → " + shown(file) + " (" + formatSize(size) + ")")
+  }
+  out(`Built ${hamur.options.outputDir}`)
+}
+
+export const build: Command = {
+  name: "build",
+  summary: "Build for production into .output/",
+  usage:
+    "hamur build [root] [--preset <id>] [--dotenv <file>] [--mode <name>] [--typecheck] [--analyze[=text|html|json]] [--insights <reports.json>] [--force] [--json] [--docker] [--archive] [--watch] [--routes <patterns>] [--check-links] [--debug]",
+  positional: "root",
+  loadsConfig: true,
+  profiles: true,
+  options: {
+    preset: { type: "string" },
+    dotenv: { type: "string" },
+    mode: { type: "string" },
+    typecheck: { type: "boolean" },
+    analyze: { type: "string" },
+    insights: { type: "string" },
+    force: { type: "boolean" },
+    json: { type: "boolean" },
+    watch: { type: "boolean" },
+    routes: { type: "string" },
+    docker: { type: "boolean" },
+    archive: { type: "boolean" },
+    "check-links": { type: "boolean" },
+    debug: { type: "boolean" },
+  },
+  run: (ctx) => buildWith(ctx),
+}
+
+const { docker: _docker, ...buildOptions } = build.options
+const generateOptions = { ...buildOptions, "debug-prerender": { type: "boolean" } } as const
+
+export const generate: Command = {
+  name: "generate",
+  summary: "Build the static variant of the selected preset and prerender every route",
+  usage:
+    "hamur generate [root] [--preset <id>] [--dotenv <file>] [--mode <name>] [--typecheck] [--analyze[=text|html|json]] [--insights <reports.json>] [--force] [--json] [--archive] [--watch] [--routes <patterns>] [--debug-prerender] [--debug]",
+  positional: "root",
+  loadsConfig: true,
+  profiles: true,
+  options: generateOptions,
+  run: (ctx) => buildWith(ctx, {}, true),
+}

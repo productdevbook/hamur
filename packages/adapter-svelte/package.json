@@ -1,0 +1,19 @@
+{
+  "name": "@hamur/adapter-svelte",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./adapter": "./src/adapter.ts",
+    "./runtime/server": "./src/runtime/server.ts",
+    "./runtime/client": "./src/runtime/client.ts",
+    "./runtime/keepalive": "./src/KeptOutlet.svelte",
+    "./runtime/island": "./src/runtime/island.ts",
+    "./error-page": "./src/DefaultErrorPage.svelte"
+  },
+  "peerDependencies": {
+    "svelte": "^5.57.2",
+    "hamur": "workspace:*"
+  }
+}

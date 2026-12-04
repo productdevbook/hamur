@@ -1,0 +1,7 @@
+{
+  "home": {
+    "title": "ARMARK-title",
+    "items": "{count, plural, zero {ARMARK-zero} one {ARMARK-one} two {ARMARK-two} few {# ARMARK-few} many {# ARMARK-many} other {# ARMARK-other}}",
+    "greet": "ARMARK-marhaba {name}"
+  }
+}

@@ -1,0 +1,174 @@
+import { existsSync, readFileSync, statSync } from "node:fs"
+import { dirname, join, relative, resolve } from "node:path"
+import { isPlainObject } from "../shared/merge.ts"
+
+/** The conditions a target object is read with: Bun runs the build, and every Hamur bundle is ESM. */
+const CONDITIONS = new Set(["bun", "node", "import", "default"])
+
+interface Scope {
+  dir: string
+  imports: Record<string, unknown>
+}
+
+const scopes = new Map<string, { mtime: number; scope: Scope | undefined }>()
+
+/** The nearest `package.json` above `from` (a file or a folder) and its `imports`, as Node reads a package scope. */
+function scopeOf(from: string): Scope | undefined {
+  for (let dir = from; ; dir = dirname(dir)) {
+    const file = join(dir, "package.json")
+    let mtime: number | undefined
+    try {
+      mtime = statSync(file).mtimeMs
+    } catch {}
+    if (mtime !== undefined) {
+      const kept = scopes.get(file)
+      if (kept?.mtime === mtime) return kept.scope
+      let imports: unknown
+      try {
+        imports = (JSON.parse(readFileSync(file, "utf8")) as { imports?: unknown }).imports
+      } catch {}
+      const scope = isPlainObject(imports) ? { dir, imports } : undefined
+      scopes.set(file, { mtime, scope })
+      return scope
+    }
+    if (dirname(dir) === dir) return undefined
+  }
+}
+
+function targetOf(value: unknown): string | undefined {
+  if (typeof value === "string") return value
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = targetOf(item)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  if (!isPlainObject(value)) return undefined
+  for (const [condition, item] of Object.entries(value)) {
+    if (!CONDITIONS.has(condition)) continue
+    const found = targetOf(item)
+    if (found !== undefined) return found
+  }
+  return undefined
+}
+
+export interface ImportMatch {
+  /** The file the specifier names, or the package specifier of a target that is not `./`. */
+  path: string
+  /** The part of the specifier the entry names (`#app/`), and the folder it stands for (`<root>/app/`). */
+  prefix: string
+  base: string
+}
+
+/** `specifier` through the `imports` of the nearest `package.json` above `from`, exact key first, then the `*` key with the longest prefix. */
+export function importsMatch(specifier: string, from: string): ImportMatch | undefined {
+  if (!specifier.startsWith("#") || !from) return undefined
+  const scope = scopeOf(from)
+  if (!scope) return undefined
+  const place = (target: string) => (target.startsWith("./") ? resolve(scope.dir, target) : target)
+  const exact = scope.imports[specifier]
+  if (exact !== undefined && !specifier.includes("*")) {
+    const target = targetOf(exact)
+    return target === undefined ? undefined : { path: place(target), prefix: specifier, base: place(target) }
+  }
+  let best: { key: string; prefix: string; suffix: string } | undefined
+  for (const key of Object.keys(scope.imports)) {
+    const star = key.indexOf("*")
+    if (star === -1 || key.indexOf("*", star + 1) !== -1) continue
+    const prefix = key.slice(0, star)
+    const suffix = key.slice(star + 1)
+    if (!specifier.startsWith(prefix) || specifier.length < key.length || !specifier.endsWith(suffix)) continue
+    if (
+      !best ||
+      prefix.length > best.prefix.length ||
+      (prefix.length === best.prefix.length && key.length > best.key.length)
+    )
+      best = { key, prefix, suffix }
+  }
+  if (!best) return undefined
+  const target = targetOf(scope.imports[best.key])
+  if (target === undefined) return undefined
+  const middle = specifier.slice(best.prefix.length, specifier.length - best.suffix.length)
+  const head = target.slice(0, target.indexOf("*") === -1 ? target.length : target.indexOf("*"))
+  return {
+    path: place(target.replaceAll("*", middle)),
+    prefix: best.prefix,
+    base: head.startsWith("./") ? `${resolve(scope.dir, head)}${head.endsWith("/") ? "/" : ""}` : head,
+  }
+}
+
+/** The file or package `specifier` names through `package.json` `imports`, or `specifier` itself when no entry names it. */
+export const mapImport = (specifier: string, from: string): string => importsMatch(specifier, from)?.path ?? specifier
+
+const REMOVED_ALIAS = /^([~@])\/(.*)$/
+
+/** What replaces a `~/x` or `@/x`, which named `srcDir` until the aliases were removed; `undefined` for any other specifier. */
+export function removedAlias(specifier: string): string | undefined {
+  const match = REMOVED_ALIAS.exec(specifier)
+  return match
+    ? `the ${match[1]} alias was removed: write "#app/${match[2]}" with "#app/*" in package.json imports, or a relative path`
+    : undefined
+}
+
+function lineOf(file: string, specifier: string): number | undefined {
+  let text: string
+  try {
+    text = readFileSync(file, "utf8")
+  } catch {
+    return undefined
+  }
+  const at = ['"', "'", "`", "("].map((quote) => text.indexOf(`${quote}${specifier}`)).filter((index) => index !== -1)
+  if (!at.length) return undefined
+  return text.slice(0, Math.min(...at)).split("\n").length
+}
+
+/** The build error of a `~/` or `@/` specifier, with the importing file and line. */
+export function removedAliasError(specifier: string, importer: string | undefined, rootDir: string): Error {
+  const shown = importer ? (rootDir ? relative(rootDir, importer).replaceAll("\\", "/") : importer) : undefined
+  const line = importer ? lineOf(importer, specifier) : undefined
+  const at = shown ? `${shown}${line === undefined ? "" : `:${line}`} imports` : "Import of"
+  return new Error(`${at} ${JSON.stringify(specifier)}; ${removedAlias(specifier)}`)
+}
+
+/**
+ * A `~/` or `@/` specifier fails with its file and line; a CSS `@import "#…"` resolves through the importer's
+ * `package.json` `imports` (a script's `#…` is Bun's own); the webpack form `@import "~pkg/x.css"` fails; a bare `.css` `@import`
+ * resolves from the importing file. The package step is limited to `.css` specifiers: a filter that matches bare script specifiers
+ * (`react-refresh/runtime/index.js`) changes how Bun resolves them even when the callback returns nothing.
+ */
+export function importsPlugin(rootDir: string): Bun.BunPlugin {
+  return {
+    name: "hamur-imports",
+    setup(build) {
+      build.onResolve({ filter: REMOVED_ALIAS }, ({ path, importer }) => {
+        throw removedAliasError(path, importer, rootDir)
+      })
+      build.onResolve({ filter: /^~[^/]/ }, ({ path, importer, kind }) => {
+        if (kind !== "import-rule") return undefined
+        const from = rootDir && importer ? relative(rootDir, importer) : importer
+        throw new Error(`${from}: remove the ~ from "${path}"`)
+      })
+      build.onResolve({ filter: /^#/ }, ({ path, importer, kind }) => {
+        if (kind !== "import-rule" || !importer) return undefined
+        const target = mapImport(path, dirname(importer))
+        if (target === path) return undefined
+        try {
+          return { path: Bun.resolveSync(target, dirname(importer)) }
+        } catch {
+          return existsSync(target) ? { path: target } : undefined
+        }
+      })
+      build.onResolve({ filter: /^(?![./~#]|[a-zA-Z][a-zA-Z0-9+.-]*:).*\.css$/ }, ({ path, importer, kind }) => {
+        if (kind !== "import-rule" || !importer) return undefined
+        const dir = dirname(importer)
+        if (existsSync(join(dir, path))) return undefined
+        try {
+          return { path: Bun.resolveSync(path, dir) }
+        } catch {
+          return undefined
+        }
+      })
+    },
+  }
+}

@@ -1,0 +1,290 @@
+import { logClient } from "./client-log.ts"
+import { appTarget, assertLinkProtocol, externalTargetError, isExternal, rewriteTarget } from "../shared/url.ts"
+import { createError, type HamurError } from "./error.ts"
+import { locationHref, withBase, type CheckedTarget, type RouteLocation } from "./location.ts"
+import type { Navigator } from "./navigator.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
+
+const BRAND = Symbol.for("hamur.redirect")
+const APP_PATH = Symbol.for("hamur.redirect.appPath")
+
+export interface HamurRedirect {
+  /** The target; `""` while `location` is set, until `resolveRedirect` fills it in. */
+  readonly to: string
+  /** A named route that `resolveRedirect` turns into `to`, where the routes and the base are known. */
+  readonly location?: RouteLocation
+  readonly status: number
+  readonly external: boolean
+  /** The browser loads `to` as a document (`location.assign`), so the answer's cookies are kept and the server renders it. */
+  readonly document?: true
+  /** The browser replaces the history entry: `location.replace` with `document`, `history.replaceState` without. */
+  readonly replace?: true
+  readonly [BRAND]: true
+  /** `to` is an app path that `resolveRedirect` puts under the base. */
+  readonly [APP_PATH]?: true
+}
+
+/** The two fields of a redirect that the data and action answers carry to the browser. */
+export type RedirectFlags = Pick<HamurRedirect, "document" | "replace">
+
+export const redirectFlags = ({ document, replace }: RedirectFlags): RedirectFlags => ({
+  ...(document ? { document } : {}),
+  ...(replace ? { replace } : {}),
+})
+
+interface RedirectOptions {
+  status?: number
+  external?: boolean
+  document?: true
+  replace?: true
+}
+
+/** `to` is checked against the route table; an external target type-checks only with `{ external: true }`, and only as an `http(s)://` URL. */
+export function redirect<T extends string = string, E extends boolean = false>(
+  to: CheckedTarget<T, E, true> | RouteLocation,
+  options?: number | (Omit<RedirectOptions, "external"> & { external?: E }),
+): HamurRedirect
+export function redirect(to: string | RouteLocation, options: number | RedirectOptions = 302): HamurRedirect {
+  const {
+    status = 302,
+    external = false,
+    document,
+    replace,
+  } = typeof options === "number" ? { status: options } : options
+  const flags = redirectFlags({ document, replace })
+  if (typeof to !== "string") return { to: "", location: to, status, external: false, ...flags, [BRAND]: true }
+  return {
+    to: appTarget(to, external),
+    status,
+    external,
+    ...flags,
+    [BRAND]: true,
+    ...(external ? {} : { [APP_PATH]: true as const }),
+  }
+}
+
+export function permanentRedirect<T extends string = string, E extends boolean = false>(
+  to: CheckedTarget<T, E, true> | RouteLocation,
+  options?: Omit<RedirectOptions, "status" | "external"> & { external?: E },
+): HamurRedirect
+export function permanentRedirect(
+  to: string | RouteLocation,
+  options: Omit<RedirectOptions, "status"> = {},
+): HamurRedirect {
+  return redirect(to, { ...options, status: 308 })
+}
+
+/** A redirect to an href that already carries the base, as a server answer gives it. */
+export function hrefRedirect(to: string, flags: RedirectFlags = {}): HamurRedirect {
+  return { to, status: 302, external: false, ...redirectFlags(flags), [BRAND]: true }
+}
+
+/**
+ * Gives a redirect its `to` under `baseURL`: a named route's URL, or `withBase` of an app path,
+ * which leaves a target that does not start with a single `/` alone. The result carries no app path, so a second call returns it
+ * as it is. An unknown name or a missing param throws.
+ */
+export function resolveRedirect<T extends HamurRedirect>(
+  redirect: T,
+  routes: Parameters<typeof locationHref>[0],
+  baseURL: string,
+): T {
+  if (redirect.location) return { ...redirect, to: appTarget(locationHref(routes, redirect.location, baseURL), false) }
+  if (!redirect[APP_PATH]) return redirect
+  const { [APP_PATH]: _, ...rest } = redirect
+  return { ...rest, to: withBase(redirect.to, baseURL) } as T
+}
+
+export function isRedirect(value: unknown): value is HamurRedirect {
+  return typeof value === "object" && value !== null && (value as { [BRAND]?: boolean })[BRAND] === true
+}
+
+const REWRITE = Symbol.for("hamur.rewrite")
+
+/** Another app path rendered while the URL stays. */
+export interface HamurRewrite {
+  /** The app path with its query; `""` while `location` is set, until `rewriteAppPath` resolves it. */
+  readonly to: string
+  readonly location?: RouteLocation
+  /** The document's status on the server; the browser ignores it. */
+  readonly status?: number
+  readonly [REWRITE]: true
+}
+
+/** Return or throw it from a route middleware, a `load` or a request step; a string that is not an app path throws here. */
+export function rewrite<T extends string = string>(
+  to: CheckedTarget<T, false> | RouteLocation,
+  options?: { status?: number },
+): HamurRewrite
+export function rewrite(to: string | RouteLocation, { status }: { status?: number } = {}): HamurRewrite {
+  const shown = status === undefined ? {} : { status }
+  if (typeof to !== "string") return { to: "", location: to, ...shown, [REWRITE]: true }
+  return { to: rewriteTarget(to), ...shown, [REWRITE]: true }
+}
+
+export function isRewrite(value: unknown): value is HamurRewrite {
+  return typeof value === "object" && value !== null && (value as { [REWRITE]?: boolean })[REWRITE] === true
+}
+
+/** The app path with its query a rewrite renders, without a hash; a named location is resolved against `routes`, and an unknown name or a missing param throws. */
+export function rewriteAppPath(rewrite: HamurRewrite, routes: Parameters<typeof locationHref>[0]): string {
+  const to = rewrite.location ? rewriteTarget(locationHref(routes, rewrite.location, "/")) : rewrite.to
+  const hash = to.indexOf("#")
+  return hash === -1 ? to : to.slice(0, hash)
+}
+
+/** A rewrite back to a path of `chain` or a sixth one; 508 on the server, 500 in the browser. */
+export function rewriteLoopError(chain: readonly string[], status: number): HamurError {
+  return createError({
+    status,
+    ...(status === 508 ? { statusText: "Loop Detected" } : {}),
+    message: `Rewrite loop: ${chain.join(" → ")}`,
+  })
+}
+
+/** At most this many rewrites answer one request or navigation. */
+export const MAX_REWRITES = 5
+
+/** The URL a redirect lands on, without the hash, to compare the steps of one navigation. */
+export function redirectKey(to: string, base: string | URL): string {
+  const url = new URL(to, base)
+  return `${url.origin}${url.pathname}${url.search}`
+}
+
+export function redirectLoopError(to: string): HamurError {
+  return createError({ status: 500, message: `Redirect loop: "${to}" was reached twice in one navigation` })
+}
+
+/** Throws when a redirect leads back to the URL being answered. */
+export function assertNotSelf<T extends { to: string }>(redirect: T, url: URL): T {
+  if (redirectKey(redirect.to, url) === redirectKey(url.href, url)) throw redirectLoopError(redirect.to)
+  return redirect
+}
+
+/** Throws a 500 that does not echo the target when a redirect without `external` leaves `origin`. */
+export function assertSameOrigin<T extends HamurRedirect>(redirect: T, origin: string): T {
+  if (redirect.external || !isExternal(redirect.to, origin)) return redirect
+  logClient("error", `Refused a redirect to another origin without { external: true }: ${JSON.stringify(redirect.to)}`)
+  throw createError({ status: 500, message: "Redirect to another origin needs redirect(to, { external: true })" })
+}
+
+export interface NavigateToOptions {
+  /** Replace the history entry instead of pushing one. Client only. */
+  replace?: boolean
+  /** Allow a target on another origin. */
+  external?: boolean
+  /** Load the target as a document (`location.assign`) instead of navigating inside the app. Client only. */
+  document?: true
+  /** Status of the redirect thrown on the server or in a route middleware. Default 302. */
+  redirectCode?: number
+  /** In the browser, `window.open` the target instead of navigating; ignored on the server. */
+  open?: { target: string; windowFeatures?: Record<string, string | number | boolean> }
+}
+
+/** What `navigateTo` navigates with on the client: the navigator, `ClientContext.href` and the page origin or URL. */
+export interface NavigateTarget {
+  navigator: Pick<Navigator, "navigate" | "replace"> & Partial<Pick<Navigator, "refresh">>
+  href(to: string | RouteLocation): string
+  origin: string
+}
+
+let navigateTarget: NavigateTarget | undefined
+let middlewareRuns = 0
+let pageCalls = 0
+
+/** Set by the client entry before a navigator is used; `undefined` where nothing navigates (the server). */
+export function setNavigateTarget(target: NavigateTarget | undefined): void {
+  navigateTarget = target
+}
+
+/** Runs one route middleware step: `navigateTo` called while it runs throws a redirect, which the middleware runner returns. */
+export async function inMiddleware<T>(run: () => Promise<T>): Promise<T> {
+  middlewareRuns++
+  try {
+    return await run()
+  } finally {
+    middlewareRuns--
+  }
+}
+
+/** Runs the start of a data call a page made (`useAsyncData`): a stub called inside it replaces the page when the server answers a redirect, as the page itself redirected. */
+export function asPageCall<T>(start: () => T): T {
+  pageCalls++
+  try {
+    return start()
+  } finally {
+    pageCalls--
+  }
+}
+
+export const madeByPage = (): boolean => pageCalls > 0
+
+/** `window.open(href, target, features)`, each feature `key=value` joined with `,`, `true` as `yes` and `false` as `no`; `noopener` and `noreferrer` unless the features name one of them. */
+function openWindow(
+  to: string | RouteLocation,
+  { target, windowFeatures = {} }: NonNullable<NavigateToOptions["open"]>,
+  external: boolean,
+  { href, origin }: NavigateTarget,
+): Promise<void> {
+  if (typeof to === "string") assertLinkProtocol(to)
+  const url = href(to)
+  if (!external && isExternal(appTarget(url, false), origin)) throw externalTargetError(url)
+  const own = Object.keys(windowFeatures).map((name) => name.toLowerCase())
+  const safe = own.includes("noopener") || own.includes("noreferrer") ? [] : ["noopener=yes", "noreferrer=yes"]
+  const features = [
+    ...safe,
+    ...Object.entries(windowFeatures).map(
+      ([name, value]) => `${name}=${value === true ? "yes" : value === false ? "no" : value}`,
+    ),
+  ]
+  globalThis.open(url, target, features.join(","))
+  return Promise.resolve()
+}
+
+/**
+ * Nuxt's `navigateTo`. On the client: `navigate` or, with `replace`, `replace`. During SSR or in a route
+ * middleware: throws the redirect a middleware `redirect()` returns, status `redirectCode`. A target on another origin
+ * throws without `external: true`.
+ */
+export function navigateTo<T extends string = string, E extends boolean = false>(
+  to: CheckedTarget<T, E> | RouteLocation,
+  options?: Omit<NavigateToOptions, "external"> & { external?: E },
+): Promise<void>
+export function navigateTo(
+  to: string | RouteLocation,
+  { replace = false, external = false, document, redirectCode = 302, open }: NavigateToOptions = {},
+): Promise<void> {
+  if (open && navigateTarget) return openWindow(to, open, external, navigateTarget)
+  if (open && (import.meta as { dev?: boolean }).dev)
+    logClient("warn", `[hamur] ${diagnostic("HAMUR_W3013", "navigateTo() open is ignored on the server")}`)
+  if (middlewareRuns > 0 || !navigateTarget) throw redirect(to, { status: redirectCode, external })
+  const { navigator, href, origin } = navigateTarget
+  if (typeof to === "string") assertLinkProtocol(to)
+  const target = href(to)
+  if (!external && isExternal(appTarget(target, false), origin)) throw externalTargetError(target)
+  const flags = document ? { external, document } : { external }
+  return replace ? navigator.replace(target, flags) : navigator.navigate(target, flags)
+}
+
+/**
+ * `router.refresh(key)` for code outside a component (a module's client plugin): re-runs the loads of the page
+ * on screen that depend on `key` and refreshes the async-data entries of `key`; without `key` it is `router.refresh()`.
+ * Does nothing on the server.
+ */
+export function refreshData(key?: string | readonly string[]): Promise<void> {
+  const navigator = navigateTarget?.navigator
+  if (!navigator?.refresh) return Promise.resolve()
+  return key === undefined ? navigator.refresh() : navigator.refresh(key)
+}
+
+/** Follows the redirect of a server answer, whose `to` already carries the base: as `navigateTo`, without adding the base again. */
+export function navigateToHref(
+  to: string,
+  { replace = false, external = false, document }: { replace?: boolean; external?: boolean; document?: true } = {},
+): Promise<void> {
+  if (middlewareRuns > 0 || !navigateTarget) throw hrefRedirect(to, { document, ...(replace ? { replace: true } : {}) })
+  const { navigator, origin } = navigateTarget
+  if (!external && isExternal(appTarget(to, false), origin)) throw externalTargetError(to)
+  const flags = document ? { external, document } : { external }
+  return replace ? navigator.replace(to, flags) : navigator.navigate(to, flags)
+}
