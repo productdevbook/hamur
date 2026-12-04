@@ -25,6 +25,14 @@ Focus, keyboard, ARIA and state written once, below the framework, with a thin a
 
 ### Server &nbsp;·&nbsp; [server.hamur.dev](https://server.hamur.dev)
 
+<p>
+  <a href="https://www.npmjs.com/package/hamur"><img alt="npm version" src="https://img.shields.io/npm/v/hamur?label=npm&style=flat&labelColor=161616&color=e8590c" /></a>
+  <a href="https://www.npmjs.com/package/hamur"><img alt="npm downloads" src="https://img.shields.io/npm/dm/hamur?label=downloads&style=flat&labelColor=161616&color=e8590c" /></a>
+  <a href="https://github.com/productdevbook/hamur/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/productdevbook/hamur?label=stars&style=flat&labelColor=161616&color=e8590c" /></a>
+  <a href="https://github.com/productdevbook/hamur/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/npm/l/hamur?label=license&style=flat&labelColor=161616&color=e8590c" /></a>
+  <a href="https://discord.hamur.dev"><img alt="Discord" src="https://img.shields.io/badge/Discord-join-e8590c?style=flat&labelColor=161616" /></a>
+</p>
+
 A full-stack web framework for Bun, for React, Vue, Preact, Svelte, Solid and plain HTML: file routing, data loading, server handlers, head and SEO, with zero runtime dependencies. It deploys to Bun, Node, Cloudflare Workers or a static host. See what people build with it on the [Showcase](https://showcase.hamur.dev).
 
 <sub>Early preview, built in public. Follow along on <a href="https://x.com/productdevbook">X</a> and <a href="https://bsky.app/profile/productdevbook.com">Bluesky</a>.</sub>
