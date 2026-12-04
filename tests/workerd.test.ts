@@ -512,6 +512,33 @@ if (!findWorkerd()) {
     })
   }
 
+  describe("a redirect rule with a constraint beside a wider one in workerd", () => {
+    let app: FakeApp
+    let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined
+
+    beforeAll(async () => {
+      app = await createApp(
+        { "app/pages/index.ts": `export default () => "home";` },
+        `export default { framework: "fake", preset: "cloudflare", routeRules: { "/docs/**": { redirect: "/wide" }, "/docs/:page(a|b)/:fw": { redirect: "/narrow" } } };`,
+      )
+      await linkPackages(app.root)
+      await build(await createContext({ rootDir: app.root }))
+      served = await serveWorkerd(app.root)
+    }, 120_000)
+
+    afterAll(async () => {
+      await served?.stop()
+      await app?.cleanup()
+    }, 30_000)
+
+    test("the constrained rule answers its paths and the wide one the others", async () => {
+      const narrow = await fetch(`${served!.origin}/docs/a/next`, { redirect: "manual" })
+      expect(narrow.headers.get("location")).toBe("/narrow")
+      const wide = await fetch(`${served!.origin}/docs/x`, { redirect: "manual" })
+      expect(wide.headers.get("location")).toBe("/wide")
+    }, 30_000)
+  })
+
   describe("server.syncedState in the HamurWebSocket object in workerd", () => {
     let app: FakeApp
     let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined

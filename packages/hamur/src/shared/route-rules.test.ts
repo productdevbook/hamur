@@ -961,6 +961,43 @@ test("rule and file redirects that an access rule may cover stay out of _redirec
   }
 })
 
+test("a redirect line is left out of _redirects when a more specific key that the file cannot hold may match under it", async () => {
+  const routeRules = JSON.stringify({
+    "/docs/**": { redirect: "/wide" },
+    "/docs/:page(a|b)/:fw": { redirect: "/narrow" },
+    "/news/**": { redirect: "/n" },
+    "POST /news/post": { redirect: "/p" },
+    "/blog/**": { redirect: "/b" },
+    "/blog/x": [{ when: { has: [{ type: "header", key: "x-a" }] }, redirect: "/bx" }],
+    "/other/**": { redirect: "/o" },
+  })
+  const entries = [
+    { from: "/docs/a/exact", to: "/e" },
+    { from: "/keep", to: "/k" },
+  ]
+  const read = async (preset: string) => {
+    const app = await createApp(
+      { "app/pages/index.ts": `export default () => "home";`, "redirects.json": JSON.stringify(entries) },
+      `export default { framework: "fake", preset: "${preset}", redirects: "redirects.json", routeRules: ${routeRules} };`,
+    )
+    try {
+      return ruleFiles(await createContext({ rootDir: app.root }))
+    } finally {
+      await app.cleanup()
+    }
+  }
+  for (const preset of ["cloudflare", "cloudflare-pages", "netlify"]) {
+    const { redirects, listed } = await read(preset)
+    expect(redirects).toBe("/other /o 307\n/other/* /o 307\n")
+    expect(listed).toEqual(["/keep /k 307"])
+  }
+  const { redirects, listed } = await read("static")
+  expect(redirects).toContain("/docs/* /wide 307")
+  expect(redirects).toContain("/news/* /n 307")
+  expect(redirects).toContain("/blog/* /b 307")
+  expect(listed).toEqual(["/docs/a/exact /e 307", "/keep /k 307"])
+})
+
 test("isr merges into the cache settings like swr and gives the lifetime over a broader swr, cache or profile", () => {
   const cacheOf = (rules: RouteRuleTable, path: string) => ruleCache(createRouteRules(rules).match(path).rule)
   expect(cacheOf({ "/news": { isr: 2 } }, "/news")).toEqual({ swr: true, maxAge: 2 })
