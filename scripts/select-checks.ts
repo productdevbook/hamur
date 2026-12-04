@@ -14,6 +14,9 @@ const OPTIONAL = [
 /** The jobs that a pull request's full run has passed already when `main` gets the same tree. */
 const TESTED = ["static", "check", "workerd", "wrangler-dev", "conformance", "browser", "webkit"] as const
 
+/** The shards of the job `check` when every test runs. */
+export const SHARDS = [1, 2, 3]
+
 export type Job = (typeof OPTIONAL)[number] | (typeof TESTED)[number]
 
 interface Rule {
@@ -56,7 +59,7 @@ const RULES: Rule[] = [
     tests: [
       "packages/auth/src/server/auth-link-server.test.ts",
       "packages/content/src/build/search.test.ts",
-      "packages/hamur/src/cli/migrate/",
+      "packages/hamur/src/cli/migrate",
     ],
   },
   { paths: ["examples/**"], skip: OPTIONAL, tests: ["tests/examples.test.ts", "tests/examples-types.test.ts"] },
@@ -88,7 +91,7 @@ export function selectChecks(paths: readonly string[] | undefined): Selection {
   const own = [...new Bun.Glob("scripts/**/*.test.ts").scanSync(join(import.meta.dir, ".."))].map((path) =>
     path.replaceAll("\\", "/"),
   )
-  return { skip, tests: [...new Set([...own, "apps/web/", ...rules.flatMap((rule) => rule!.tests!)])].sort() }
+  return { skip, tests: [...new Set([...own, "apps/web", ...rules.flatMap((rule) => rule!.tests!)])].sort() }
 }
 
 /** The paths that differ between two commits, with both names of a renamed file; `undefined` when git cannot tell. */
@@ -100,6 +103,8 @@ function changedPaths(base: string): string[] | undefined {
 if (import.meta.main) {
   const [base, tested] = process.argv.slice(2)
   const { skip, tests } = selectChecks(base ? changedPaths(base) : undefined)
+  // The few selected tests fill one shard.
+  const shards = tests.length ? [1] : SHARDS
   const skipped = tested === "tested" ? [...new Set<Job>([...skip, ...TESTED])] : skip
-  console.log(`skip=${JSON.stringify(skipped)}\ntests=${tests.join(" ")}`)
+  console.log(`skip=${JSON.stringify(skipped)}\ntests=${tests.join(" ")}\nshards=${JSON.stringify(shards)}`)
 }

@@ -50,7 +50,7 @@ test.each([
 ])("%s runs the tests of scripts and apps/web, and no job that builds a package", (path) => {
   const { skip, tests } = selectChecks([path])
   expect(skip).toEqual(LIGHT)
-  expect(tests).toContain("apps/web/")
+  expect(tests).toContain("apps/web")
   expect(tests).toContain("scripts/release.test.ts")
   expect(tests).toContain("scripts/lib/roots.test.ts")
 })

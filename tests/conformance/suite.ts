@@ -30,10 +30,10 @@ function thirdPartyFixture(value: string | undefined): string | undefined {
   return name
 }
 
-const thirdParty = thirdPartyFixture(process.env.HAMUR_CONFORMANCE_ADAPTER || undefined)
+export const thirdParty = thirdPartyFixture(process.env.HAMUR_CONFORMANCE_ADAPTER || undefined)
 const THIRD_PARTY_CHECKS = ["K1 ·", "K2 ·", "K3 ·", "K5 ·", "K12 ·"]
 
-const libraries = thirdParty
+export const libraries = thirdParty
   ? []
   : readdirSync(FIXTURES)
       .filter((name) => name.startsWith("conformance-"))
@@ -287,7 +287,7 @@ const REACT_COMPILER_RUN = {
   options: { config: { experimental: { reactCompiler: true } } } as FixtureOptions,
 }
 
-for (const library of thirdParty ? [thirdParty] : libraries)
+function pages(library: string) {
   for (const run of library === "react" ? [...RUNS, REACT_COMPILER_RUN] : RUNS) {
     describe(`${fixtureDir(library)}${run.label}`, () => {
       const kTest = kTestOf(library)
@@ -2413,8 +2413,9 @@ for (const library of thirdParty ? [thirdParty] : libraries)
       )
     })
   }
+}
 
-for (const library of libraries) {
+function defaultError(library: string) {
   describe.skipIf(!existsSync(join(FIXTURES, `default-error-${library}`)))(`default-error-${library}`, () => {
     let app: Fixture
 
@@ -2442,7 +2443,7 @@ for (const library of libraries) {
   })
 }
 
-for (const library of libraries) {
+function lateBoundary(library: string) {
   kDescribe(
     "K23",
     `conformance-${library} · boundary-late`,
@@ -2475,7 +2476,7 @@ for (const library of libraries) {
   )
 }
 
-for (const library of libraries) {
+function rootId(library: string) {
   kDescribe("K24", `conformance-${library} · app.rootId "app"`, () => {
     let app: Fixture
 
@@ -2493,7 +2494,7 @@ for (const library of libraries) {
   })
 }
 
-for (const library of libraries) {
+function notFoundPage(library: string) {
   kDescribe("K61", `conformance-${library} · app/pages/_not-found`, () => {
     let app: Fixture
 
@@ -2519,7 +2520,7 @@ for (const library of libraries) {
   })
 }
 
-for (const library of libraries) {
+function baseURL(library: string) {
   kDescribe("K26", `conformance-${library} · app.baseURL "/base/"`, () => {
     let app: Fixture
 
@@ -2539,7 +2540,7 @@ for (const library of libraries) {
   })
 }
 
-for (const library of libraries) {
+function trailingSlash(library: string) {
   kDescribe("K106", `conformance-${library} · app.trailingSlash "always"`, () => {
     let app: Fixture
 
@@ -2560,11 +2561,7 @@ for (const library of libraries) {
   })
 }
 
-test.skipIf(thirdParty !== undefined)("at least one conformance fixture exists", () => {
-  expect(libraries.length).toBeGreaterThan(0)
-})
-
-for (const library of libraries.filter((library) => hasPage(library, "boundary-async"))) {
+function asyncBoundary(library: string) {
   kDescribe("K22", `conformance-${library} · late boundary error`, () => {
     let app: Fixture
 
@@ -2587,7 +2584,7 @@ for (const library of libraries.filter((library) => hasPage(library, "boundary-a
   })
 }
 
-for (const library of libraries.filter((library) => hasPage(library, "async-404"))) {
+function localFetchError(library: string) {
   kDescribe("K45", `conformance-${library} · local fetch error`, () => {
     let app: Fixture
 
@@ -2672,7 +2669,7 @@ const hasRequired = (trace: RecordedSpan[]) => REQUIRED_SPANS.every((name) => tr
 const spanNames = (spans: RecordedSpan[]) =>
   JSON.stringify(spans.map((span) => `${span.name} <- ${span.parentSpanId ?? "-"} [${span.traceId.slice(0, 6)}]`))
 
-for (const library of libraries.filter((library) => hasPage(library, "k52"))) {
+function requestLog(library: string) {
   for (const trustProxy of [false, true]) {
     kDescribe("K52", `conformance-${library} · server.requestLog${trustProxy ? " and server.trustProxy" : ""}`, () => {
       let app: Fixture
@@ -2877,7 +2874,7 @@ for (const library of libraries.filter((library) => hasPage(library, "k52"))) {
   })
 }
 
-for (const library of libraries.filter((library) => hasPage(library, "static-fetch"))) {
+function generated(library: string) {
   kDescribe("K48", `conformance-${library} · hamur generate`, () => {
     let root: string
     let serve: (request: Request) => Promise<Response>
@@ -2942,4 +2939,21 @@ for (const library of libraries.filter((library) => hasPage(library, "static-fet
       expect(answer.headers.get("cache-control")).toBe("max-age=0, must-revalidate")
     })
   })
+}
+
+/** Registers the checks of one library's fixture. Each library has its own test file, so that they run in parallel. */
+export function conformance(library: string): void {
+  if (thirdParty !== undefined && library !== thirdParty) return
+  pages(library)
+  if (thirdParty !== undefined) return
+  defaultError(library)
+  lateBoundary(library)
+  rootId(library)
+  notFoundPage(library)
+  baseURL(library)
+  trailingSlash(library)
+  if (hasPage(library, "boundary-async")) asyncBoundary(library)
+  if (hasPage(library, "async-404")) localFetchError(library)
+  if (hasPage(library, "k52")) requestLog(library)
+  if (hasPage(library, "static-fetch")) generated(library)
 }

@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
+import { SHARDS } from "./select-checks.ts"
 
 interface Step {
   id?: string
@@ -242,6 +243,11 @@ jq -r "$4" "${dir}/$file.json"
     }
   })
 
+  test("`check` has the shards of the selection, also in a run without one", () => {
+    const { matrix } = (check.jobs.check as unknown as { strategy: { matrix: { shard: string } } }).strategy
+    expect(matrix.shard).toBe(`\${{ fromJSON(needs.gate.outputs.shards || '${JSON.stringify(SHARDS)}') }}`)
+  })
+
   test("`tested` fails unless every job succeeded or was left out by the selection", async () => {
     const run = (result: string, outputs: Record<string, string> = {}, gate = "success") =>
       runStep(script("tested", "tree"), {
@@ -254,7 +260,7 @@ jq -r "$4" "${dir}/$file.json"
       expect([failed.code, failed.output]).toEqual([1, ""])
       expect(failed.log).toContain(`::error::not successful: static (${result})`)
     }
-    const selected = await run("skipped", { skip: '["browser","static"]', tests: "apps/web/" })
+    const selected = await run("skipped", { skip: '["browser","static"]', tests: "apps/web" })
     expect([selected.code, selected.output]).toEqual([0, ""])
     for (const result of ["failure", "cancelled"])
       expect((await run(result, { skip: '["static"]', tests: "" })).code, result).toBe(1)
@@ -268,7 +274,7 @@ jq -r "$4" "${dir}/$file.json"
         NEEDS: JSON.stringify({ gate: { result: "success", outputs }, static: { result: "success", outputs: {} } }),
       })
     expect(await run({ skip: '["preview"]', tests: "" })).toMatchObject({ code: 0, output: "tree=abc\n" })
-    expect(await run({ skip: "[]", tests: "apps/web/" })).toMatchObject({ code: 0, output: "" })
+    expect(await run({ skip: "[]", tests: "apps/web" })).toMatchObject({ code: 0, output: "" })
   })
 
   test("`gate` counts only a tested tree that a run of this repository's own branch uploaded", async () => {

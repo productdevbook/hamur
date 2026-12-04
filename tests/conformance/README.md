@@ -1,12 +1,13 @@
 # Conformance suite
 
-One app, implemented once per UI library under `tests/fixtures/conformance-<library>/`. `conformance.test.ts` discovers
-every such directory and runs K1–K12 against it through `buildFixture`; K13–K14 are browser steps in `BROWSER.md`.
-Library names: `react`, `vue`, `preact`, `svelte`, `solid`, `html`. A new fixture needs no change to the test file.
+One app, implemented once per UI library under `tests/fixtures/conformance-<library>/`. `suite.ts` runs K1–K12
+against it through `buildFixture`; K13–K14 are browser steps in `BROWSER.md`.
+Library names: `react`, `vue`, `preact`, `svelte`, `solid`, `html`. A new fixture needs its own test file
+`conformance-<library>.test.ts`, two lines that call the suite, so that the libraries run in parallel.
 
 `CONFORMANCE_PRESET=bun|node|static|cloudflare|vercel|netlify` runs the same checks on one preset (`cloudflare` needs `workerd`
 on `PATH`); CI runs every fixture on every preset. A check a preset cannot run is
-listed in the `EXCLUDED` table of `conformance.test.ts` with its reason, and shows as a skipped test that names it.
+listed in the `EXCLUDED` table of `suite.ts` with its reason, and shows as a skipped test that names it.
 
 `HAMUR_CONFORMANCE_ADAPTER=tests/fixtures/<name>` runs only K1, K2, K3, K5 and K12 against that one fixture, the checks a
 third-party adapter passes; `tests/fixtures/adapter-third-party/` is one, an adapter of plain strings registered by
@@ -113,7 +114,7 @@ echo in markup and `$async`; the client switch is in `BROWSER.md` · K26 the fix
 
 ## Module checks
 
-A module adds checks without touching `conformance.test.ts`: a file `modules/<name>.ts` exports `module` (the package, or an
+A module adds checks without touching `suite.ts`: a file `modules/<name>.ts` exports `module` (the package, or an
 absolute path), `checks` (`{ name, path, status?, contains?, excludes?, headers? }`), and optionally `files(library)`, the
 pages written into each fixture before its build, `config`, and `env` (test values for run-time variables, set in the process unless already set; `modules/auth.ts` sets `HAMUR_KEY` to the fixed test key of `tests/auth.test.ts`, never a real secret). `modules.test.ts` builds each of the six fixtures once per
 module with `modules: [module]` and runs the checks; a failure names the module, the library, the path, and what was

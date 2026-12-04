@@ -30,6 +30,7 @@ jobs:
     outputs:
       skip: ${{ steps.select.outputs.skip }}
       tests: ${{ steps.select.outputs.tests }}
+      shards: ${{ steps.select.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,6 +119,10 @@ jobs:
       - nscloud-cache-size-20gb
       - nscloud-container-image-cache
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.gate.outputs.shards || '[1,2,3]') }}
     services:
       postgres:
         image: postgres:17-alpine
@@ -161,7 +166,17 @@ jobs:
       - name: Run the selected tests, or all
         env:
           TESTS: ${{ needs.gate.outputs.tests }}
-        run: bun run test $TESTS
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: bun run test --shard="$SHARD" --update-timings $TESTS
+      - name: Upload how long each file took, for scripts/refresh-timings.ts
+        if: needs.gate.outputs.tests == ''
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: timings-check-${{ matrix.shard }}
+          path: tests/timings/check.json
+          overwrite: true
+          retention-days: 14
 
   check-macos:
     needs: gate
@@ -344,9 +359,9 @@ jobs:
           chmod +x "$RUNNER_TEMP/bin/workerd"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/bin/workerd" --version
-      - run: bun test tests/conformance/conformance.test.ts
+      - run: bun test --parallel=4 --timeout 60000 --timings=tests/timings/check.json tests/conformance/conformance-
       - name: third-party adapter conformance
-        run: bun test tests/conformance/conformance.test.ts
+        run: bun test tests/conformance/conformance-fixtures.test.ts
         env:
           HAMUR_CONFORMANCE_ADAPTER: tests/fixtures/adapter-third-party
 
@@ -363,7 +378,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -380,13 +395,20 @@ jobs:
         run: bash scripts/install-arial.sh
       - name: Run the browser suite
         env:
-          SHARD: ${{ matrix.shard }}
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           CHROME_PATH: /usr/bin/google-chrome
           BUN_CHROME_PATH: /usr/bin/google-chrome
         run: |
           "$CHROME_PATH" --version
-          files=$(find tests/browser -name '*.test.ts' | sort | awk -v shard="$SHARD" 'NR % 4 == shard')
-          bun test --preload ./tests/browser/setup.ts $files
+          bun test --preload ./tests/browser/setup.ts --shard="$SHARD" --timings=tests/timings/browser.json --update-timings tests/browser
+      - name: Upload how long each file took, for scripts/refresh-timings.ts
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: timings-browser-${{ matrix.shard }}
+          path: tests/timings/browser.json
+          overwrite: true
+          retention-days: 14
       - name: Upload the failure screenshots
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
