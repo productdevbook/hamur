@@ -162,9 +162,8 @@ describe("the preview packages", () => {
 describe("the release", () => {
   const { workflow } = workflows.find(({ file }) => file === "release.yml")!
 
-  test("only the publish step reads the npm token, in a job that runs nothing of the repository", () => {
-    const readers = steps.filter(({ step }) => JSON.stringify(step).includes("secrets.NPM_TOKEN"))
-    expect(readers.map(({ at }) => at)).toEqual(["release.yml publish Publish"])
+  test("publishes without a token, in a job that runs nothing of the repository", () => {
+    expect(JSON.stringify(workflow)).not.toMatch(/NPM_TOKEN|_authToken/)
     const { publish } = workflow.jobs
     expect(publish!.permissions).toEqual({ "id-token": "write" })
     expect(publish!.steps.flatMap(({ uses }) => uses?.split("@")[0] ?? [])).toEqual([
