@@ -35,7 +35,7 @@ jobs:
           no-cache: true
       - run: bun install --frozen-lockfile
       - name: Build the docs site
-        run: bun ../../packages/hamur/bin/hamur.ts build . --preset cloudflare
+        run: bun ../../packages/hamur/bin/hamur.ts build . --preset cloudflare-static
         working-directory: apps/web
       - name: Deploy to Cloudflare
         if: env.HAS_CLOUDFLARE == 'true'
@@ -65,22 +65,3 @@ jobs:
             esac
           done
           exit $failed
-      - name: The MCP endpoint lists its tools
-        if: env.HAS_CLOUDFLARE == 'true'
-        run: |
-          for attempt in $(seq 1 6); do
-            body=$(curl -s --max-time 30 https://server.hamur.dev/api/mcp \
-              -H 'content-type: application/json' \
-              -H 'accept: application/json, text/event-stream' \
-              -H 'mcp-protocol-version: 2025-11-25' \
-              -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' || true)
-            missing=""
-            for tool in search_docs get_page list_api; do
-              case "$body" in *"\"name\":\"$tool\""*) ;; *) missing="$missing $tool" ;; esac
-            done
-            [ -z "$missing" ] && { echo "tools/list answers search_docs, get_page and list_api"; exit 0; }
-            sleep 10
-          done
-          echo "::error::tools/list of https://server.hamur.dev/api/mcp is missing:${missing}"
-          echo "$body"
-          exit 1
