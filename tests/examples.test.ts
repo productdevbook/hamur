@@ -805,3 +805,21 @@ describe("observability", () => {
     })
   }, 60_000)
 })
+
+describe("fumadocs", () => {
+  test("builds with fumadocs-mdx as published, renders the MDX body of a docs page and answers the search", async () => {
+    const app = await buildExample("fumadocs")
+    const page = await app.fetch("/docs", { headers: { accept: "text/html" } })
+    expect(page.status).toBe(200)
+    const html = await page.text()
+    expect(html).toContain("Hello World")
+    expect(html).toContain("Fumadocs is the docs framework that also works on Hamur!")
+
+    const missing = await app.fetch("/docs/nobody", { headers: { accept: "text/html" } })
+    expect(missing.status).toBe(404)
+
+    const search = await app.fetch("/api/search?query=hello")
+    expect(search.status).toBe(200)
+    expect(Array.isArray(await search.json())).toBe(true)
+  }, 180_000)
+})

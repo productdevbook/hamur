@@ -17,7 +17,7 @@
     "@hamur/css": "^0.0.2",
     "@hamur/fumadocs": "^0.0.2",
     "fumadocs-core": "16.19.8",
-    "fumadocs-mdx": "15.6.4",
+    "fumadocs-mdx": "15.6.5",
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.8",
     "hamur": "^0.0.2",
     "react": "^19.3.1",
