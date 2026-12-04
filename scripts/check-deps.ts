@@ -129,6 +129,7 @@ export function checkDeps(root: string): Violation[] {
           continue
         }
         if (isAlwaysAllowed(specifier) || ownImports.has(specifier)) continue
+        if (packageName(specifier) === manifest.name) continue
         if (!isCore && peers.has(packageName(specifier))) continue
         violations.push({ file: relative(root, file), line, detail: specifier })
       }

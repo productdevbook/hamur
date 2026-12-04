@@ -176,7 +176,8 @@ declare module "hamur" {
 
 declare module "hamur/app" {
   interface HamurLinkProps {
+    // By the package's name: an installed app's program has this file and its declaration, which must declare one type.
     /** The locale of the link's path, the page's by default; `false` keeps `to` as written. */
-    locale?: HamurLocale | false
+    locale?: import("@hamur/i18n").HamurLocale | false
   }
 }

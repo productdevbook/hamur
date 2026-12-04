@@ -572,6 +572,7 @@
       "name": "@hamur/alpine",
       "version": "0.0.2",
       "peerDependencies": {
+        "@types/alpinejs": "^3",
         "alpinejs": "^3",
         "hamur": "workspace:*",
       },

@@ -39,6 +39,14 @@ test("a clean tree passes", () => {
   expect(checkDeps(root)).toEqual([])
 })
 
+test("a package may import itself by name", () => {
+  const root = tree({
+    "packages/i18n/package.json": { name: "@hamur/i18n", type: "module" },
+    "packages/i18n/src/types.ts": `export type Own = import("@hamur/i18n").HamurLocale;\nimport "@hamur/icon";\n`,
+  })
+  expect(checkDeps(root).map(({ detail }) => detail)).toEqual(["@hamur/icon"])
+})
+
 test("non-empty dependencies fail with the manifest line", () => {
   const root = tree({
     "packages/hamur/package.json": { name: "hamur", type: "module", dependencies: { left: "1.0.0" } },

@@ -120,6 +120,24 @@ test("every relative import of a published source file names a file the package 
   expect(missing).toEqual([])
 })
 
+test("a Vue or Svelte component that a published declaration imports is next to it", () => {
+  const imported: string[] = []
+  for (const dir of publishDirs) {
+    const types = join(dir, "dist/types")
+    if (!existsSync(types)) continue
+    for (const name of readdirSync(types, { recursive: true }) as string[]) {
+      if (!name.endsWith(".d.ts")) continue
+      for (const [, path] of readFileSync(join(types, name), "utf8").matchAll(/from "(\.[^"]+\.(?:vue|svelte))"/g)) {
+        const file = join(types, dirname(name), path!)
+        expect(existsSync(file), file).toBe(true)
+        imported.push(basename(file))
+      }
+    }
+  }
+  expect(imported).toContain("Await.vue")
+  expect(imported).toContain("Await.svelte")
+})
+
 test("the published hamur keeps src/test, the scripts hamur/test spawns, and an adapter drops its test scripts", () => {
   const dir = (name: string) => publishDirs.find((path) => basename(path) === name)!
   for (const file of ["src/test/child.ts", "src/test/serve.mjs", "src/test/setup.ts"])

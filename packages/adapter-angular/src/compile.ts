@@ -11,6 +11,8 @@ const COMPILE_ID = /^(?!.*[\\/]node_modules[\\/]).*\.[cm]?ts$/
 /** Packages of the `@hamur` scope ship their partial-compiled components under the name of the source, `src/<name>.ts`. */
 const LINK_ID = /[\\/]node_modules[\\/](?:.+\.m?js|(?:.+[\\/])?@hamur[\\/][^\\/]+[\\/]src[\\/].+\.ts)$/
 
+/** The generated types reach the sources of installed packages, which are not the program's to emit. */
+const INSTALLED = /[\\/]node_modules[\\/]/
 const SCRIPT = /\.[cm]?ts$/
 const DECORATED = /^\s*@(?:Component|Directive|Pipe|NgModule|Injectable)\s*\(/m
 const ENTRY = /^(?:(pages|layouts)\/.+|(app|error))\.[cm]?ts$/
@@ -155,10 +157,21 @@ function workspaceRoot(rootDir: string, base: ts.CompilerOptions): ts.CompilerOp
   return { rootDir: root, ...(base.rootDirs ? { rootDirs: [...base.rootDirs, root] } : {}) }
 }
 
-/** Every `.ts` file under `app/`, then the package's own components; `server/` is never a root. */
-function rootNames(rootDir: string): string[] {
+/** The generated file that references every other one, so `Route.Name` and the other registered types mean in a build what they mean in `hamur typecheck`. */
+function generatedTypes(buildDir: string): string[] {
+  const file = join(buildDir, "types/hamur.d.ts")
+  return existsSync(file) ? [file] : []
+}
+
+/** Every `.ts` file under `app/`, the package's own components, then the generated types; `server/` is never a root. */
+function rootNames({ rootDir, buildDir }: AdapterBuildContext): string[] {
   const app = join(rootDir, "app")
-  return [...(existsSync(app) ? scripts(app) : []), ...ownComponents(), ...moduleComponents(rootDir)]
+  return [
+    ...(existsSync(app) ? scripts(app) : []),
+    ...ownComponents(),
+    ...moduleComponents(rootDir),
+    ...generatedTypes(buildDir),
+  ]
 }
 
 const shown = (rootDir: string, file: string): string => relative(rootDir, file).split(sep).join("/")
@@ -401,7 +414,7 @@ const programs = new Map<string, { stamp: string; files: Promise<Map<string, Ang
  * find the same roots unchanged and take the same emit; a later build in the process whose roots changed compiles again.
  */
 export function angularProgram(ctx: AdapterBuildContext): Promise<Map<string, AngularEmit>> {
-  const roots = rootNames(ctx.rootDir)
+  const roots = rootNames(ctx)
   const stamp = roots
     .map((file) => {
       const stat = statSync(file)
@@ -420,7 +433,7 @@ export function angularProgram(ctx: AdapterBuildContext): Promise<Map<string, An
       roots,
       compilerOptions(ng.ts, ctx),
       ctx.preprocessStyle,
-      (path) => path.startsWith(app) || own.has(path),
+      (path) => (path.startsWith(app) && !INSTALLED.test(path)) || own.has(path),
       (program) => defaultExportErrors(ng.ts, program, ctx.rootDir, roots),
     ),
   )
@@ -529,7 +542,7 @@ export class AngularDevProgram {
 
   /** As in a build: a load file's `#server` pulls `server/` into the program, whose emit must not replace the server files in the client. */
   private emits(path: string): boolean {
-    return (path.startsWith(this.root) && !path.startsWith(this.server)) || this.own.has(path)
+    return (path.startsWith(this.root) && !path.startsWith(this.server) && !INSTALLED.test(path)) || this.own.has(path)
   }
 
   /** The emit of `path` (a real path) after any build its load calls for; throws the program's errors for that file. */
@@ -650,7 +663,7 @@ export class AngularDevProgram {
   private async build(modified: string[]): Promise<void> {
     const ng = await loadAngular(this.ctx.rootDir)
     const options = (this.options ??= compilerOptions(ng.ts, this.ctx))
-    const roots = rootNames(this.ctx.rootDir)
+    const roots = rootNames(this.ctx)
     const written = new Map<string, AngularEmit>()
     const host = compilerHost(ng, options, {
       rootDir: this.ctx.rootDir,
@@ -735,7 +748,7 @@ function compileGenerated(ctx: AdapterBuildContext, id: string, code: string): P
     const files = await emitProgram(
       ng,
       ctx.rootDir,
-      [path],
+      [path, ...generatedTypes(ctx.buildDir)],
       { ...compilerOptions(ng.ts, ctx), _enableHmr: false },
       ctx.preprocessStyle,
       (file) => file === path,
