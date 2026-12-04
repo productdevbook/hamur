@@ -42,6 +42,6 @@ Without the file, `event.runtime.env` is `Record<string, unknown>` and optional.
 
 ## Without an event
 
-`useRuntimeEnv()` of `hamur/server` reads the platform env at module scope and in server plugins, before any request: the `env` of `cloudflare:workers` on `cloudflare`, `Netlify.env.toObject()` on `netlify` and `netlify-edge`, `process.env` elsewhere. It is not `useRuntimeConfig()`, which merges the `HAMUR_*` variables into your config. In `hamur dev` on `cloudflare` it returns the proxy's bindings once the proxy is up, and `process.env` before that. See [The platform env, without an event](/server#the-platform-env-without-an-event) and [`useRuntimeEnv`](/api-reference/server#useruntimeenv).
+`useRuntimeEnv()` of `hamur/server` reads the platform env at module scope and in server plugins, before any request: the `env` of `cloudflare:workers` on `cloudflare`, `Netlify.env.toObject()` on `netlify` and `netlify-edge`, `process.env` elsewhere. It is not `useRuntimeConfig()`, which merges the `HAMUR_*` variables into your config. In `hamur dev` on `cloudflare` it returns the proxy's bindings once the proxy is up, and `process.env` before that. See [The platform env, without an event](/api-reference/server#useruntimeenv) and [`useRuntimeEnv`](/api-reference/server#useruntimeenv).
 
 Bindings that Hamur writes for you (the D1 database of `@hamur/db`, R2 of `@hamur/blob`, KV and R2 storage mounts) and `run_worker_first` are on the [`cloudflare`](/deploy/presets/cloudflare#bound-resources) page.

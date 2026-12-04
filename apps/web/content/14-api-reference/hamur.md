@@ -306,7 +306,7 @@ One value of `routeRules`. Rules are matched by pattern and the more specific pa
 
 ## `hamur/storage`
 
-The mounts of `storage` and `devStorage`, one function per driver, for `hamur.config.ts`. Each takes the driver's options, typed, so a misspelt key fails the typecheck, and returns a `StorageMount`: plain data that names the driver's file and the presets it runs on, which the build checks against the preset. A text, number or flag option may be `env("NAME")`, read at server start, and every function takes `encrypt` (see [Secrets and `encrypt`](/storage-and-cache#secrets-and-encrypt)). What each driver does and where it runs is in [Storage and cache](/storage-and-cache#drivers).
+The mounts of `storage` and `devStorage`, one function per driver, for `hamur.config.ts`. Each takes the driver's options, typed, so a misspelt key fails the typecheck, and returns a `StorageMount`: plain data that names the driver's file and the presets it runs on, which the build checks against the preset. A text, number or flag option may be `env("NAME")`, read at server start, and every function takes `encrypt` (see [Secrets and `encrypt`](/api-reference/storage-details#secrets-and-encrypt)). What each driver does and where it runs is in [Storage and cache](/api-reference/storage-details#drivers).
 
 ```ts
 import { defineConfig, env } from "hamur"

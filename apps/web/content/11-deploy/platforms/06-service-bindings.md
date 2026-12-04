@@ -16,4 +16,4 @@ The client takes the other app's route table as its type argument, so a literal 
 
 @include samples/server/fetch-binding.ts
 
-The type argument is the route table `hamur typegen` wrote for the other app as `HamurAppRoutes` in its `.hamur/types/fetch-routes.d.ts`; the sample spells the same table out so it stands alone. The headers that are not forwarded (`cookie` and `authorization`), the request's host, `retry`, and the errors for a missing binding or another preset are in [Call another Worker](/server#call-another-worker). `binding` is an option of `createFetch` from `hamur/server` only.
+The type argument is the route table `hamur typegen` wrote for the other app as `HamurAppRoutes` in its `.hamur/types/fetch-routes.d.ts`; the sample spells the same table out so it stands alone. The headers that are not forwarded (`cookie` and `authorization`), the request's host, `retry`, and the errors for a missing binding or another preset are in [Call another Worker](/api-reference/server-details#call-another-worker). `binding` is an option of `createFetch` from `hamur/server` only.

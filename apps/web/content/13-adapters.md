@@ -79,7 +79,7 @@ While a navigation to a link is under way, the navigator sets `aria-busy="true"`
 
 `LoadingIndicator` draws a thin bar fixed at the top of the page while a navigation or a form submission runs: `<LoadingIndicator />` once, in the app's root layout. It shows nothing for a navigation shorter than `throttle` (200 ms), fills toward 100 over `duration` (2000 ms), holds 100 for 500 ms when the navigation ends and fades. It is `aria-hidden`, and it follows `useNavigation().state`, so `refresh()` does not show it. The server writes the element without a `style` attribute, so a strict `style-src` is enough; the browser sets the styles through `element.style`. `useLoadingIndicator()` gives `{ progress, isLoading, error }` (values in React and Preact, refs in Vue, getters in Svelte, accessors in Solid) and `start()`, `finish({ force, error })`, `set(n)` and `clear()` to drive it yourself. There is one bar state per app: the first `LoadingIndicator` or `useLoadingIndicator(options)` sets the options.
 
-`RouteAnnouncer` and `Announcer` render the live regions of [Announcing a page](/routing#announcing-a-page) inside your app, on the server too, so a screen reader finds them before the first message. `useRouteAnnouncer()` and `useAnnouncer()` give `{ message, politeness }` (values in React and Preact, refs in Vue, getters in Svelte and html, accessors in Solid) and `set(message, politeness?)`, `polite(message)` and `assertive(message)`. There is one announcer per app, and on the server the calls do nothing.
+`RouteAnnouncer` and `Announcer` render the live regions of [Announcing a page](/api-reference/navigation-details#announcing-a-page) inside your app, on the server too, so a screen reader finds them before the first message. `useRouteAnnouncer()` and `useAnnouncer()` give `{ message, politeness }` (values in React and Preact, refs in Vue, getters in Svelte and html, accessors in Solid) and `set(message, politeness?)`, `polite(message)` and `assertive(message)`. There is one announcer per app, and on the server the calls do nothing.
 
 ## Page meta
 
@@ -117,7 +117,7 @@ Give the element the same name on both pages. A name that is not a CSS identifie
 
 `useFetch` and `useAsyncData` return `{ data, error, status, refresh }` in every library, in the form of the library's values: plain values in React and Preact, `ComputedRef`s in Vue, accessors in Solid, getters in Svelte, and plain values with `subscribe` in html. Angular's `injectFetch` and `injectAsyncData` return an `AsyncDataResource`, Angular's `Resource` (`value()`, `status()`, `error()`, `isLoading()`) with `refresh()` and `clear()`. `watch` is a list of values in React and Preact, watch sources in Vue, and accessors or getters in Solid and Svelte; html has no `watch`.
 
-The server waits for the data in every library, as the table in [Data](/data) says, so it is in the first HTML.
+The server waits for the data in every library, as the table in [Data details](/api-reference/data-details#server-rendering) says, so it is in the first HTML.
 
 ## Error boundaries
 

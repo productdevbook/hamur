@@ -25,7 +25,7 @@ A link to the current page's path, or to a nested parent's (`route.matched`), is
 
 @include samples/react/api-link.tsx
 
-The options, the prefetch triggers and what each costs, `defineLink`, `useLink` and the custom render are explained with samples in [Navigation](/navigation#links).
+The options, the prefetch triggers and what each costs, `defineLink`, `useLink` and the custom render are explained with samples in [Navigation](/api-reference/navigation-details#links).
 
 ### `MarkdownRenderer`, `MarkdownRendererProps`
 
@@ -446,7 +446,7 @@ assertive("Saved")
 
 ### `ErrorBoundary`, `ErrorBoundaryProps`
 
-Catches render errors, in the browser and on the server, and renders the fallback with `{ error, reset }` (`ErrorBoundaryFallbackProps`). `reset` renders the children again; on the server it does nothing. The limits per library are in [Errors](/errors).
+Catches render errors, in the browser and on the server, and renders the fallback with `{ error, reset }` (`ErrorBoundaryFallbackProps`). `reset` renders the children again; on the server it does nothing. The limits per library are in [Errors details](/api-reference/errors-details#errorboundary).
 
 |                           | React                          | Preact   | Vue                          | Solid    | Svelte             | html                           |
 | ------------------------- | ------------------------------ | -------- | ---------------------------- | -------- | ------------------ | ------------------------------ |
@@ -602,7 +602,7 @@ onBeforeNavigate((navigation) => {
 onAfterNavigate((navigation) => analytics.page(navigation.to?.path))
 ```
 
-The same moments are DOM events on `document` for scripts outside the app: `hamur:beforenavigate` (cancelable, `preventDefault()` is `navigation.cancel()`), `hamur:navigate` and `hamur:afternavigate`, each a `CustomEvent` with `detail` `{ type, from, to, delta?, appId }`, `from` and `to` as full paths, `appId` the config `appId` of the app that navigated. See [Navigation](/navigation#events).
+The same moments are DOM events on `document` for scripts outside the app: `hamur:beforenavigate` (cancelable, `preventDefault()` is `navigation.cancel()`), `hamur:navigate` and `hamur:afternavigate`, each a `CustomEvent` with `detail` `{ type, from, to, delta?, appId }`, `from` and `to` as full paths, `appId` the config `appId` of the app that navigated. See [Navigation](/api-reference/navigation-details#events).
 
 ### `onPageActivated`, `onPageDeactivated`
 
@@ -1458,7 +1458,7 @@ The first `useFetch` overload types `data` like `$fetch`: with the types `hamur 
 | `watch`                   | `readonly unknown[] \| false` | `readonly unknown[] \| false` | `WatchSource[] \| false` | `ReadonlyArray<() => unknown> \| false` | `ReadonlyArray<() => unknown> \| false` | `false`                             |
 | first server HTML         | waits for the data            | waits for the data            | waits for the data       | waits for the data                      | waits for the data                      | waits for the data                  |
 
-[Data](/data) has the details.
+[Data details](/api-reference/data-details) has the details.
 
 @include samples/react/api-async-data.tsx
 

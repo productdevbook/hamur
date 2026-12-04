@@ -475,6 +475,22 @@ export const SECTIONS: Section[] = [
         },
       },
       {
+        title: "Guide details",
+        collapsed: true,
+        pages: {
+          "/api-reference/routing-details": "Routing",
+          "/api-reference/navigation-details": "Navigation",
+          "/api-reference/head-details": "Head",
+          "/api-reference/data-details": "Data",
+          "/api-reference/errors-details": "Errors",
+          "/api-reference/forms-details": "Forms and login",
+          "/api-reference/server-details": "Server",
+          "/api-reference/storage-details": "Storage and cache",
+          "/api-reference/configuration-details": "Configuration",
+          "/api-reference/error-codes": "Error codes",
+        },
+      },
+      {
         title: "Project",
         pages: {
           "/releases": "Releases",

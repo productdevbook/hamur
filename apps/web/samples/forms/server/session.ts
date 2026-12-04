@@ -1,25 +1,12 @@
 import { redirect } from "hamur/app"
 import { defineHandler } from "hamur/server"
+import * as z from "zod"
 import { getSession } from "./utils/auth.ts"
-import { schema } from "./utils/schema.ts"
-
-const login = schema<{ name: string; next?: string }>(
-  {
-    type: "object",
-    properties: { name: { type: "string", minLength: 1 }, next: { type: "string" } },
-    required: ["name"],
-  },
-  (value) => {
-    const { name, next } = value as { name?: unknown; next?: unknown }
-    if (typeof name !== "string" || !name) return { issues: [{ message: "Enter a name", path: ["name"] }] }
-    return { value: typeof next === "string" ? { name, next } : { name } }
-  },
-)
 
 const appPath = (next: string | undefined) => (next && /^\/(?![/\\])/.test(next) ? next : "/account")
 
 export const logIn = defineHandler({
-  input: login,
+  input: z.object({ name: z.string("Enter a name"), next: z.string().optional() }),
   async handler({ name, next }, { event }) {
     const session = await getSession(event)
     await session.regenerate({ data: { user: name } })

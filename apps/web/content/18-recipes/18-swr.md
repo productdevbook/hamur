@@ -4,7 +4,7 @@ Goal: SWR in a React page, with its first data coming from the page's `load` and
 
 When Hamur's own data is enough: `useAsyncData(handler, input)` reads, `useAction` or `Form` changes and refreshes the page, and `router.refresh(key)` re-runs what depends on a key ([Data](/data)). Reach for SWR when you want its cache by key across components, revalidation on focus and reconnect per key, or its small API on top of an existing fetcher. A handler is the function both call.
 
-1. Give SWR a cache for each request. Its default cache is a module-level `Map`, which every request on the server would share. `SWRConfig` with `provider: () => new Map()` makes a fresh one when it mounts, so put it in the root component (`app/app.tsx`, [Root component](/routing#root-component)):
+1. Give SWR a cache for each request. Its default cache is a module-level `Map`, which every request on the server would share. `SWRConfig` with `provider: () => new Map()` makes a fresh one when it mounts, so put it in the root component (`app/app.tsx`, [Root component](/api-reference/routing-details#root-component)):
 
 @include examples/data-react/app/app.tsx
 

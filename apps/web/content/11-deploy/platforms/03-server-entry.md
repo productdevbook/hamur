@@ -37,4 +37,4 @@ Importing the entry starts no server: it listens on import only when it is the s
 
 A request runs a pipeline of stages: public files, route rules, the `middleware` list, handler routes, pages and the 404. `defineServer({ fetch })` replaces it with one composed from the stages of `hamur/pipeline` and any of your own, and the preset wraps that `fetch` instead of the default pipeline. The hooks, the request id, tracing, `Server-Timing`, the security headers, the masking of errors, and the `ipRestriction` and `basicAuth` rules run around any `fetch`.
 
-The stages, the warnings for a stage you leave out, `defaultPipeline` and the samples are in [Your own pipeline](/server#your-own-pipeline) and the [API reference](/api-reference/server#pipeline-stage-pipelinecontext).
+The stages, the warnings for a stage you leave out, `defaultPipeline` and the samples are in [Your own pipeline](/api-reference/server-details#your-own-pipeline) and the [API reference](/api-reference/server#pipeline-stage-pipelinecontext).

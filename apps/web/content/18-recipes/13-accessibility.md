@@ -13,4 +13,4 @@ Goal: a screen reader and a keyboard user learn what a client navigation or an u
 
 4. Check what you built. The Audit tab of the [devtools](/devtools) lists findings on the current page, such as a missing `lang`, an image without `alt`, a button without a name, a duplicate `id` or a skipped heading level, and highlights each element. It does not replace trying the page with a keyboard and a screen reader.
 
-See also: [Navigation](/navigation#focus-and-the-announcement), [Configuration](/configuration), [Adapters](/adapters).
+See also: [Navigation](/api-reference/navigation-details#focus-after-a-navigation), [Configuration](/configuration), [Adapters](/adapters).
