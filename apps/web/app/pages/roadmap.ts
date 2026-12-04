@@ -19,7 +19,7 @@ const phase = (title: string, sub: string, side: string) =>
   `<div class="rm-phase"><h3>${title}</h3><span>${sub}</span><span>${side}</span></div>`
 
 export default function Roadmap(): string {
-  const description = "What is built, what is being built and what is planned before the first public release."
+  const description = "What is built, what is being built and what is planned before 1.0."
   useHead({ title: "Roadmap", meta: [{ name: "description", content: description }] })
   useSocial("Roadmap", description)
   const { milestones, generatedAt } = ROADMAP
@@ -41,7 +41,7 @@ export default function Roadmap(): string {
   <dl class="rm-stats">
     <div><dt>${done.length}/${milestones.length}</dt><dd>milestones done</dd></div>
     <div><dt>${closed}/${total}</dt><dd>items closed</dd></div>
-    <div><dt>2027</dt><dd>1.0, the first public release</dd></div>
+    <div><dt>2027</dt><dd>1.0, the first stable release</dd></div>
   </dl>
   <figure class="rm-figure">
     <div class="rm-ribbon" role="img" aria-label="Every milestone, sized by its items; the filled part is done">${ribbon}</div>
@@ -60,7 +60,7 @@ export default function Roadmap(): string {
     .join("")}</ul>
   ${phase("Planned", "designed, not started", plural(planned.length))}
   <ul class="ds-list rm-planned">${planned.map((milestone) => `<li><span class="ds-row">${id(milestone)}<span class="rm-count">${milestone.total} items</span></span><b>${escapeHtml(milestone.name)}</b></li>`).join("")}</ul>
-  ${phase("1.0", "the first public release, on npm", "2027")}
+  ${phase("1.0", "the first stable release", "2027")}
   <p class="ds-p">All of the above, documented and security-checked.</p>`
 
   return `<main id="main" tabindex="-1" class="ds-main"><div class="ds-page">

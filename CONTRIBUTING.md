@@ -14,7 +14,7 @@ the same command in CI.
 
 ## From a checkout
 
-Try Hamur in an app outside the repository before its first release. `hamur` on npm is a placeholder until then, so do not install it from the registry.
+Try your changes in an app outside the repository.
 
 ```sh
 git clone https://github.com/productdevbook/hamur.git
