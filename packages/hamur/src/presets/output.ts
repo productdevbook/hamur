@@ -1324,6 +1324,28 @@ export function underAccessRule(hamur: HamurContext): (pattern: string) => boole
   }
 }
 
+const staticSegments = (path: string): RuleSegment[] =>
+  path
+    .split("/")
+    .filter(Boolean)
+    .map((text): RuleSegment => ({ kind: "static", text }))
+
+/**
+ * Whether a pattern may match a path that a more specific key answers with `redirect` and `_redirects` cannot hold (a regex
+ * constraint, a method, a condition). The platform reads the file before the function, so such a line would answer for that key;
+ * without a function (the static presets) nothing else can answer, and the line stays.
+ */
+function shadowedByUnheld(hamur: HamurContext): (segments: RuleSegment[], above: number) => boolean {
+  const unheld = routeRuleKeys(hamur.routeRules).flatMap(({ method, pattern, entries }, index) =>
+    entries.some(
+      (entry) => entry.redirect && (entry.when !== undefined || method !== undefined || hasConstraint(pattern)),
+    )
+      ? [{ index, segments: ruleSegments(pattern) }]
+      : [],
+  )
+  return (segments, above) => unheld.some((key) => key.index > above && overlaps(key.segments, segments))
+}
+
 /**
  * For Netlify, Cloudflare and static: `_headers` (immutable build assets, rule `headers`/`noindex`) and the rule lines of `_redirects`.
  * A path appears once in each: the first, most specific redirect wins; header blocks of one path are merged, the more specific value
@@ -1388,6 +1410,8 @@ export function ruleFiles(hamur: HamurContext): {
   const rewrites = runtimeName(hamur.options.preset) === "static"
   const guarded = underAccessRule(hamur)
   const held: string[] = []
+  const shadowed = rewrites ? () => false : shadowedByUnheld(hamur)
+  const order = routeRuleKeys(hamur.routeRules).map(({ key }) => key)
   for (const [pattern, rule] of rules.toReversed()) {
     if (hasConstraint(pattern)) continue
     const redirect =
@@ -1400,6 +1424,7 @@ export function ruleFiles(hamur: HamurContext): {
       held.push(`route rule ${JSON.stringify(pattern)}`)
       continue
     }
+    if (shadowed(ruleSegments(pattern), order.indexOf(pattern))) continue
     checkLine(redirect.to, redirect.status === 200 ? "rewrite" : "redirect")
     if (/\s/.test(redirect.to))
       throw new Error(
@@ -1435,6 +1460,7 @@ export function ruleFiles(hamur: HamurContext): {
       held.push(`${shown} ${JSON.stringify(from)}`)
       return []
     }
+    if (shadowed(staticSegments(from), -1)) return []
     for (const text of [from, to])
       if (/\s/.test(text))
         throw new Error(`redirects: ${JSON.stringify(text)} cannot contain whitespace for _redirects`)
