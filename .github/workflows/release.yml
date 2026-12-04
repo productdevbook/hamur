@@ -68,7 +68,7 @@ jobs:
           path: tarballs
           if-no-files-found: error
 
-  # No checkout and no install: no code of a dependency runs beside the npm token or the OIDC identity.
+  # No checkout and no install: no code of a dependency runs beside the OIDC identity npm trusts.
   publish:
     needs: build
     if: github.ref_type == 'tag' && vars.HAMUR_PUBLISH == 'true'
@@ -87,13 +87,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - name: Publish
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          if [ -n "$NPM_TOKEN" ]; then
-            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
-            echo '//registry.npmjs.org/:_authToken=${NPM_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
-          fi
           for file in tarballs/*.tgz; do
             read -r name version < <(tar -xOf "$file" package/package.json | jq -r '.name + " " + .version')
             if [ -n "$(npm view "$name@$version" version 2>/dev/null)" ]; then
