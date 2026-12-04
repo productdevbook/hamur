@@ -69,7 +69,7 @@ bunx hamur preview --check
 
 Run the app's tests too. Then start `bunx hamur preview` in the background, request the URLs of the part, and stop it: status, redirect and title are those you saved. Commit. Do not start the next part on a red check, and do not make one green with `any`, `@ts-ignore` or a deleted test.
 
-When you do not know a name, search `node_modules/hamur/docs/`. Never carry a name over from the old framework because it looks right.
+When you do not know a name, search `node_modules/hamur/docs/`. Never carry a name over from the old framework because it looks right. When Hamur does not do what its docs say, the skill `report` of this plugin reports it; then go on with a workaround.
 
 ## 5. What goes wrong most
 

@@ -5,17 +5,17 @@ Full-stack web framework in the spirit of Nuxt, written for Bun: ESM only, zero 
 
 ## Layout
 
-| Path                                                    | What                                                                                                                      |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `packages/hamur/`                                       | core package `hamur`                                                                                                      |
-| `packages/adapter-<library>/`                           | adapters `@hamur/adapter-<library>`                                                                                       |
-| `packages/<module>/`                                    | modules `@hamur/<module>` (`auth`, `blob`, `content`, `db`, `i18n`, `image`, `seo`, ...)                                  |
-| `apps/web/`                                             | the docs, a Hamur app on the html adapter: `content/` (the Markdown), `samples/` (every code sample, type-checked)        |
-| `apps/playground/<library>/`                            | hand-run apps, one per UI library                                                                                         |
-| `examples/`                                             | small apps, each built in CI                                                                                              |
-| `tests/fixtures/`, `tests/conformance/`, `tests/utils/` | fixture apps, the conformance suite, the build-and-serve harness                                                          |
-| `plugins/hamur/`                                        | the plugin for Claude Code and Codex: the skills `migrate`, `ask` and `improve`; `.claude-plugin/` and `.agents/` list it |
-| `scripts/`, `bench/`                                    | repository checks, release scripts, benchmarks                                                                            |
+| Path                                                    | What                                                                                                                                |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/hamur/`                                       | core package `hamur`                                                                                                                |
+| `packages/adapter-<library>/`                           | adapters `@hamur/adapter-<library>`                                                                                                 |
+| `packages/<module>/`                                    | modules `@hamur/<module>` (`auth`, `blob`, `content`, `db`, `i18n`, `image`, `seo`, ...)                                            |
+| `apps/web/`                                             | the docs, a Hamur app on the html adapter: `content/` (the Markdown), `samples/` (every code sample, type-checked)                  |
+| `apps/playground/<library>/`                            | hand-run apps, one per UI library                                                                                                   |
+| `examples/`                                             | small apps, each built in CI                                                                                                        |
+| `tests/fixtures/`, `tests/conformance/`, `tests/utils/` | fixture apps, the conformance suite, the build-and-serve harness                                                                    |
+| `plugins/hamur/`                                        | the plugin for Claude Code and Codex: the skills `migrate`, `ask`, `improve` and `report`; `.claude-plugin/` and `.agents/` list it |
+| `scripts/`, `bench/`                                    | repository checks, release scripts, benchmarks                                                                                      |
 
 ## Check
 
