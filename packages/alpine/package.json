@@ -9,6 +9,7 @@
   },
   "peerDependencies": {
     "hamur": "workspace:*",
+    "@types/alpinejs": "^3",
     "alpinejs": "^3"
   }
 }

@@ -1,7 +1,6 @@
 interface ImportMeta {
   readonly dev?: boolean
   readonly server?: boolean
-  readonly hot?: unknown
 }
 
 declare module "#hamur/icon/options" {

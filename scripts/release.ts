@@ -446,10 +446,19 @@ async function declarations(root: string, pkgDir: string, outdir: string, isCore
     const emitted = [scratch, join(scratch, basename(pkgDir))].find((dir) => existsSync(join(dir, "src")))
     if (!emitted) fail(`tsc emitted no declarations for ${basename(pkgDir)}`)
     cpSync(emitted, join(outdir, "types"), { recursive: true })
+    copyComponents(pkgDir, outdir)
   } finally {
     rmSync(config, { force: true })
     rmSync(scratch, { recursive: true, force: true })
   }
+}
+
+/** `tsc` declares no `.vue` or `.svelte` file: a checker reads a component's props from the component, next to the declarations that import it. */
+function copyComponents(pkgDir: string, outdir: string): void {
+  const src = join(pkgDir, "src")
+  for (const name of readdirSync(src, { recursive: true }) as string[])
+    if (/\.(?:vue|svelte)$/.test(name) && existsSync(join(outdir, "types/src", dirname(name))))
+      cpSync(join(src, name), join(outdir, "types/src", name))
 }
 
 /** An adapter's `src/test/` holds the repo's browser test scripts; the core's is `hamur/test`, which ships. */

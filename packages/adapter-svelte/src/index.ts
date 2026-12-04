@@ -781,7 +781,7 @@ export function useSearch<S>(select?: (search: RouteValue["search"]) => S): {
   return {
     get value() {
       const search = read().route.search
-      if (shown?.search === search) return shown.value
+      if (shown && shown.search === search) return shown.value
       const next = select ? select(search) : search
       shown = { search, value: shown && equalSearch(shown.value, next) ? shown.value : next }
       return shown.value
