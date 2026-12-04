@@ -1,6 +1,6 @@
-import type { Load } from "hamur/app"
+import type { Route } from "./+types/[slug]"
 
 export const load = (({ params }) => ({
   title: `Post ${params.slug}`,
   loadedAt: new Date().toISOString(),
-})) satisfies Load
+})) satisfies Route.Load

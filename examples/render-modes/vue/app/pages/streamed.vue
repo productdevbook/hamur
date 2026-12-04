@@ -4,8 +4,9 @@ export const meta = { rules: { stream: true } }
 
 <script setup lang="ts">
 import { Await, useData } from "@hamur/adapter-vue"
+import type { Route } from "./+types/streamed"
 
-const data = useData<{ title: string; reviews: Promise<string[]> }>()
+const data = useData<Route.Name>()
 </script>
 
 <template>

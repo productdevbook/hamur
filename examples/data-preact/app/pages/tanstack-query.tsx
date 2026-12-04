@@ -1,11 +1,11 @@
 import { useState } from "preact/hooks"
 import { useData } from "@hamur/adapter-preact"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/preact-query"
-import type { Todo } from "../../shared/todo.ts"
 import { addTodo, listTodos } from "#server"
+import type { Route } from "./+types/tanstack-query"
 
 export default function Todos() {
-  const { todos: seed } = useData<{ todos: Todo[] }>()
+  const { todos: seed } = useData<Route.Name>()
   const queryClient = useQueryClient()
   const [title, setTitle] = useState("")
   const todos = useQuery({ queryKey: ["todos"], queryFn: () => listTodos(), initialData: seed, staleTime: 30_000 })

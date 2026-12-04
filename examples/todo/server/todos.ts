@@ -1,5 +1,4 @@
 import { createError, defineHandler, setHeader } from "hamur/server"
-import type { Todo, TodosData } from "../shared/todo.ts"
 import {
   idInput,
   issueToken,
@@ -9,13 +8,14 @@ import {
   removeTodo as removeOne,
   titleInput,
   todoId,
+  type Todo,
   visitor,
   writeTodo,
 } from "./utils/todos.ts"
 
 export const loadTodos = defineHandler({
   method: "GET",
-  async handler(_, { event }): Promise<TodosData> {
+  async handler(_, { event }) {
     setHeader(event, "cache-control", "private, no-store")
     const { session, token } = await issueToken(event)
     return { todos: await listOf(session.id), csrf: token }

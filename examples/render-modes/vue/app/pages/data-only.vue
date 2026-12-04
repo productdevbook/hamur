@@ -4,8 +4,9 @@ export const meta = { ssr: "data-only" }
 
 <script setup lang="ts">
 import { useData } from "@hamur/adapter-vue"
+import type { Route } from "./+types/data-only"
 
-const data = useData<{ rows: Array<{ id: number; label: string }> }>()
+const data = useData<Route.Name>()
 </script>
 
 <template>

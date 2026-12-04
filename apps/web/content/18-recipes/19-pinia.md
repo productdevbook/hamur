@@ -6,7 +6,7 @@ When Hamur's own state is enough: `useState(key, init)` is state shared by key t
 
 1. Make the store as pinia documents it. The file is plain TypeScript, so a page, a plugin and a test import the same one:
 
-@include examples/data-vue/shared/visitor.ts
+@include examples/data-vue/app/stores/visitor.ts
 
 2. Install pinia and carry its state in an app plugin. `app:adapter` runs before the first render on the server and in the browser, and gives Vue's `App` ([App setup per adapter](/plugins-and-hooks#app-setup-per-adapter)). `useHydration(app, key, get, set)` stores what `get()` returns in the page payload after the render, and calls `set(value)` in the browser when the plugin runs, before `app:adapter` and the first render ([Handing a value from the server to the browser](/state#handing-a-value-from-the-server-to-the-browser)). Here `get` returns pinia's root state and `set` puts it back:
 

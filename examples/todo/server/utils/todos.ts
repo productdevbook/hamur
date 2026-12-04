@@ -1,6 +1,5 @@
 import { createError, csrf, useSession, useStorage } from "hamur/server"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
-import type { Todo } from "../../shared/todo.ts"
 
 const DEV_SESSION_SECRET = "todo-dev-only-session-secret-0123456789"
 const DEV_CSRF_SECRET = "todo-dev-only-csrf-secret-9876543210"
@@ -52,6 +51,13 @@ export async function protect(event: HamurEvent) {
 export function todoId(raw: string | string[] | undefined): string {
   if (typeof raw !== "string" || !ID.test(raw)) throw createError({ status: 404, message: "Todo not found" })
   return raw
+}
+
+export interface Todo {
+  id: string
+  title: string
+  done: boolean
+  createdAt: number
 }
 
 const store = () => useStorage("todos")

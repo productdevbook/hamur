@@ -1,7 +1,8 @@
 import { Await, useData } from "@hamur/adapter-solid"
+import type { Route } from "./+types/streamed"
 
 export default function Streamed() {
-  const data = useData<{ title: string; reviews: Promise<string[]> }>()
+  const data = useData<Route.Name>()
   return (
     <main>
       <h1>{data().title}</h1>

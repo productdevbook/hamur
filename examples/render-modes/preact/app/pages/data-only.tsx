@@ -1,9 +1,10 @@
 import { useData } from "@hamur/adapter-preact"
+import type { Route } from "./+types/data-only"
 
 export const meta = { ssr: "data-only" }
 
 export default function DataOnly() {
-  const { rows } = useData<{ rows: Array<{ id: number; label: string }> }>()
+  const { rows } = useData<Route.Name>()
   return (
     <main>
       <h1>data-only</h1>

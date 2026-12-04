@@ -1,11 +1,11 @@
 import { createSignal, For } from "solid-js"
 import { useData } from "@hamur/adapter-solid"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/solid-query"
-import type { Todo } from "../../shared/todo.ts"
 import { addTodo, listTodos } from "#server"
+import type { Route } from "./+types/tanstack-query"
 
 export default function Todos() {
-  const seed = useData<{ todos: Todo[] }>()
+  const seed = useData<Route.Name>()
   const queryClient = useQueryClient()
   const [title, setTitle] = createSignal("")
   const todos = useQuery(() => ({

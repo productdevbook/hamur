@@ -1,7 +1,7 @@
 import { definePlugin, useHydration } from "hamur/app"
 import { createPinia } from "pinia"
 import type { App } from "vue"
-import { useVisitor } from "../../shared/visitor.ts"
+import { useVisitor } from "../stores/visitor.ts"
 
 export default definePlugin((app) => {
   const pinia = createPinia()
