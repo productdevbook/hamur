@@ -1,4 +1,5 @@
 import { DiagnosticError, emitPublicAsset, type HamurContext } from "hamur/kit"
+import { accessRuleOf } from "hamur/server/internal"
 import { rawPath } from "../runtime/raw-path.ts"
 import { runQuery, type QueryClause, type QueryCondition } from "../runtime/query.ts"
 import type { ContentConfig, ContentEntry, ContentOptions, LlmsOptions, PageEntry } from "../types.ts"
@@ -130,10 +131,12 @@ export function setupRaw(
       const file = index.file(entry.collection, entry.id)
       return file === undefined ? undefined : Bun.file(file).text()
     }
+    const ruleOf = accessRuleOf(hamur.routeRules)
     if (raw) {
       for (const [name, collection] of Object.entries(config.collections)) {
         if (collection.type !== "page") continue
         for (const entry of (entries[name] ?? []) as PageEntry[]) {
+          if (ruleOf(entry.path, rawPath(entry.path))) continue
           const source = await text(entry)
           if (source !== undefined) emitPublicAsset(rawPath(entry.path), source)
         }
@@ -146,7 +149,7 @@ export function setupRaw(
       const sources: string[] = []
       for (const entry of sections.flatMap((section) => section.entries)) {
         const key = `${entry.collection}\0${entry.id}`
-        if (seen.has(key)) continue
+        if (seen.has(key) || ruleOf(entry.path, "/llms-full.txt")) continue
         seen.add(key)
         const source = await text(entry)
         if (source !== undefined) sources.push(source.trimEnd())

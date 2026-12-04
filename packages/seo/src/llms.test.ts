@@ -209,6 +209,29 @@ describe("seo-llms on a server preset", () => {
   })
 })
 
+test("the Markdown of a page under an access rule is as protected as the page", async () => {
+  const basicAuth = { username: "admin", password: "a-literal-password" }
+  const { fixture } = await build({
+    config: {
+      prerender: { routes: ["/about", "/plain"] },
+      routeRules: {
+        "/about": { basicAuth },
+        "/docs/intro": { basicAuth },
+        "/plain": { ipRestriction: { deny: ["0.0.0.0/0", "::/0"] } },
+      },
+    } as never,
+  })
+  try {
+    for (const path of ["/about.md", "/docs/intro.md", "/plain.md", "/llms-full.txt"]) {
+      const text = await (await fixture.fetch(path)).text()
+      for (const secret of ["We make", "Welcome to the docs.", "No main here."])
+        expect(text, path).not.toContain(secret)
+    }
+  } finally {
+    await fixture.close()
+  }
+})
+
 describe("a request path that names another host", () => {
   test("never reaches the network and falls through to the app", async () => {
     const { fixture } = await build()

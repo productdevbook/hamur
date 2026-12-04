@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { addTemplate, createRouteRules, type HamurContext } from "hamur/kit"
-import { absoluteUrl } from "hamur/server/internal"
+import { absoluteUrl, accessRuleOf } from "hamur/server/internal"
 import { htmlToMarkdown } from "../runtime/markdown.ts"
 import { checkOwner, resolveLlms, type ResolvedLlms } from "../llms/options.ts"
 import { markdownPath } from "../llms/paths.ts"
@@ -62,6 +62,7 @@ export function setupLlms(llms: ResolvedLlms | undefined, hamur: HamurContext): 
     )
       return
     if (excluded?.match(page.path).matches.length) return
+    if (accessRuleOf(hamur.routeRules)(page.path, markdownPath(page.path))) return
     const origin = hamur.options.site.url ?? process.env.HAMUR_SITE_URL ?? "http://localhost"
     const text = htmlToMarkdown(page.body, { base: absoluteUrl(origin, baseURL, page.path), rootId })
     if (text !== "") converted.set(markdownPath(page.path), text)
