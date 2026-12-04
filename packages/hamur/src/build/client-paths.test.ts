@@ -210,6 +210,21 @@ test("payloadPatterns lists the keys whose merged rule prerenders, and ends it f
   expect(payloadPatterns({ "/a/**": { prerender: true, basicAuth }, "/a/b": { basicAuth: false } })).toEqual(["/a/b"])
 })
 
+test("payloadPatterns leaves out a page whose file an access rule names", () => {
+  const basicAuth = { username: "u", password: "hidden-pass" }
+  for (const [guard, path] of [
+    ["/a.html", "/a"],
+    ["/a/index.html", "/a"],
+    ["/:x/b.html", "/a/b"],
+    ["/a/:name(.*\\.html)", "/a/b"],
+    ["/index.html", "/"],
+  ] as const) {
+    const rules = { "/**": { prerender: true }, [guard]: { basicAuth } }
+    const paths = { ...clientPaths([], [], rules), prerender: payloadPatterns(rules) }
+    expect([guard, hasPayloadFile(path, paths), hasPayloadFile("/other/page", paths)]).toEqual([guard, false, true])
+  }
+})
+
 test("payloadPatterns leaves out the pages an access rule covers inside a prerendered pattern", () => {
   const basicAuth = { username: "u", password: "hidden-pass" }
   const reads = (rules: Parameters<typeof payloadPatterns>[0], path: string) =>
