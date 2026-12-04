@@ -1,26 +1,12 @@
 import { redirect } from "hamur/app"
 import { defineHandler } from "hamur/server"
-import { schema } from "./utils/schema.ts"
-
-const contact = schema<{ email: string; message: string }>(
-  {
-    type: "object",
-    properties: { email: { type: "string" }, message: { type: "string" } },
-    required: ["email", "message"],
-  },
-  (value) => {
-    const { email, message } = value as { email?: unknown; message?: unknown }
-    const issues = []
-    if (typeof email !== "string" || !email.includes("@"))
-      issues.push({ message: "Enter an email address", path: ["email"] })
-    if (typeof message !== "string" || message.length < 10)
-      issues.push({ message: "Write at least 10 characters", path: ["message"] })
-    return issues.length ? { issues } : { value: { email: email as string, message: message as string } }
-  },
-)
+import * as z from "zod"
 
 export const sendContact = defineHandler({
-  input: contact,
+  input: z.object({
+    email: z.email("Enter an email address"),
+    message: z.string("Write a message").min(10, "Write at least 10 characters"),
+  }),
   handler({ email }, { event }) {
     event.log.info("contact message", { email })
     return redirect("/contact?sent")

@@ -18,7 +18,7 @@ List it in `server/index.ts` as `export default defineServer({ middleware: [tena
 
 Links between tenant pages use `external`. The pages sit at `/tenants/[tenant]/…` but the address is `/about`, which no page has, so a client navigation would find nothing; `external` makes it a document request and the middleware rewrites it. A mapping the browser should apply to its own navigations belongs in a rule or the reroute file ([Rewrites](/route-rules#rewrites)).
 
-4. Cache by host. Every default cache key of Hamur holds the host: a route rule's `swr` and `cache`, a `GET` handler's `cache` and the fetch cache. `acme.test/about` and `globex.test/about` are two entries, so one tenant never gets the other's page. The cached page also runs without the visitor's cookie, so a page that depends on the signed-in user needs `varies: ["cookie"]` ([Route rules in the cache](/storage-and-cache#route-rules)):
+4. Cache by host. Every default cache key of Hamur holds the host: a route rule's `swr` and `cache`, a `GET` handler's `cache` and the fetch cache. `acme.test/about` and `globex.test/about` are two entries, so one tenant never gets the other's page. The cached page also runs without the visitor's cookie, so a page that depends on the signed-in user needs `varies: ["cookie"]` ([Route rules in the cache](/api-reference/storage-details#route-rules)):
 
 @include samples/recipes/multi-tenant-cache-config.ts
 

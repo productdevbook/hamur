@@ -53,6 +53,7 @@
     "../apps/web/samples/rendering/*.ts",
     "../apps/web/samples/auth",
     "../apps/web/samples/env-private.d.ts",
+    "../apps/web/samples/zod.d.ts",
     "../apps/web/samples/recipes/react",
     "../apps/web/samples/security",
     "../apps/web/samples/image/react",

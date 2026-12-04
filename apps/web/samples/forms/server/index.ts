@@ -9,12 +9,14 @@ export { addNote } from "./notes.ts"
 export { sendContact } from "./contact.ts"
 export { getAccount, getDashboard, listOrders } from "./dashboard.ts"
 export { getWeather, serverTime } from "./cached.ts"
-export { checksum, report, upload } from "./files.ts"
+export { checksum, report } from "./files.ts"
 export { getComments, getPost, listPosts, renamePost } from "./posts.ts"
 export { hello } from "./hello.ts"
+export { getProfile } from "./profile.ts"
 export { logIn, logOut, whoami } from "./session.ts"
 export { countdown } from "./stream.ts"
 export { addTodo, listTodos, removeTodo } from "./todos.ts"
+export { upload } from "./upload.ts"
 
 export default defineServer({
   plugins: [timer],

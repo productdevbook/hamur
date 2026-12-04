@@ -475,6 +475,16 @@ export const SECTIONS: Section[] = [
         },
       },
       {
+        title: "Guide details",
+        collapsed: true,
+        pages: {
+          "/api-reference/configuration-details": "Configuration details",
+          "/api-reference/forms-details": "Form details",
+          "/api-reference/server-details": "Server details",
+          "/api-reference/storage-details": "Storage details",
+        },
+      },
+      {
         title: "Project",
         pages: {
           "/releases": "Releases",
