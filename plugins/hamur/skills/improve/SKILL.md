@@ -7,12 +7,12 @@ description: Clean up an app that runs on Hamur, the full-stack web framework (n
 
 Change how the code is written, never what the app does. Do the four kinds below and nothing else.
 
-`docs/…` below is in `node_modules/hamur/docs/`, the docs of the installed version. Read `docs/agents/hamur.md` and `docs/typescript.md` first.
+`docs/…` below is in `node_modules/hamur/docs/`, the docs of the installed version; install the packages first if the folder is missing. Read `docs/agents/hamur.md` and `docs/typescript.md` first.
 
 ## 1. Start clean
 
 1. Run `git status`. If there are uncommitted changes, show them, ask the user to commit them, and wait. Never run `git stash`, `git reset` or `git clean`.
-2. Run the checks: `bunx hamur typecheck`, `bunx hamur build`, `bunx hamur preview --check`, and the app's own tests and lint. If one is red now, say so and stop; you could not tell your own mistakes from it.
+2. Run the checks: `bunx hamur typecheck`, `bunx hamur build`, `bunx hamur preview --check`, and the app's own tests and lint. An app with a local development database needs its tables first: `bunx hamur db migrate` with `@hamur/db`, never against a remote database. If a check is red now, say so and stop; you could not tell your own mistakes from it. Only formatting or import order is red: offer to fix that first, in its own commit.
 3. Create a branch.
 
 ## 2. Show the list, then ask
