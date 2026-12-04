@@ -1,0 +1,1402 @@
+import { afterAll, expect, setSystemTime, test } from "bun:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import type { RouteRule } from "../config/types.ts"
+import type { LazyRoute } from "../app/routes.ts"
+import type { Manifest } from "../build/context.ts"
+import type { Loader } from "../app/loader.ts"
+import { AsyncLocalStorage } from "node:async_hooks"
+import {
+  cacheLife,
+  cacheTag,
+  defineCachedFunction,
+  cachedHandler,
+  invalidateRouteCache,
+  noStore,
+  revalidatePath,
+  revalidateTag,
+  type CacheSeed,
+} from "../server/cache.ts"
+import { getCookie } from "../server/cookie.ts"
+import { eventHandler } from "../server/handler.ts"
+import { createEventStream } from "../server/stream.ts"
+import { fsDriver } from "../server/storage/drivers/fs.ts"
+import { memoryDriver } from "../server/storage/drivers/memory.ts"
+import { mountStorage, unmountStorage, useStorage } from "../server/storage/index.ts"
+import { createAppHandler } from "./handler.ts"
+import type { RequestStore } from "../server/context.ts"
+import { collectCacheTags, markPrerender } from "../shared/prerender.ts"
+import { rawRoutes, socket } from "../../../../tests/utils/route.ts"
+import { diagnostic } from "../shared/diagnostics.ts"
+
+const typedLoad = <T>(load: Loader<T>) => load
+
+const dirs: string[] = []
+afterAll(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true }))))
+
+const page = (name: string, path: string): LazyRoute => ({
+  name,
+  path,
+  children: [],
+  component: async () => ({ default: name }),
+})
+const routes = [page("about", "/about"), page("blog-slug", "/blog/:slug")]
+
+let runs = 0
+
+function setup(
+  routeRules: Record<string, RouteRule>,
+  respond: (count: number) => Response | object,
+  options: {
+    cdnCacheHeader?: string
+    cdnTagHeader?: string
+    runtime?: { name: string }
+    isrSeeds?: (path: string) => Promise<CacheSeed | undefined>
+    writeLine?: (level: string, line: string) => void
+  } = {},
+) {
+  const calls = { count: 0 }
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async () => ({ body: "<p>x</p>" }) },
+    rootId: "r",
+    serverRoutes: rawRoutes([
+      { name: "count", path: "/api/count", handler: async () => ({ default: () => respond(++calls.count) }) as never },
+    ]),
+    routeRules,
+    ...options,
+  })
+  const get = (path: string, init?: RequestInit) =>
+    handler.fetch(new Request(path.startsWith("http") ? path : `http://localhost${path}`, init))
+  return { get, calls }
+}
+
+test("a GET server route under swr runs once; a cookie and cache: false run each time", async () => {
+  const { get, calls } = setup({ "/api/count": { swr: 60 } }, (n) => ({ n }))
+  expect(await (await get("/api/count?once")).json()).toEqual({ n: 1 })
+  expect(await (await get("/api/count?once")).json()).toEqual({ n: 1 })
+  expect(calls.count).toBe(1)
+  expect((await get("/api/count?once", { method: "HEAD" })).status).toBe(200)
+  expect((await get("/api/count?once", { method: "HEAD" })).status).toBe(200)
+  expect(calls.count).toBe(2)
+
+  const cookie = setup(
+    { "/api/count": { swr: 60 } },
+    (n) => new Response(String(n), { headers: { "set-cookie": "a=b" } }),
+  )
+  expect(await (await cookie.get("/api/count?cookie")).text()).toBe("1")
+  expect(await (await cookie.get("/api/count?cookie")).text()).toBe("2")
+
+  const off = setup({ "/api/count": { cache: false } }, (n) => ({ n }))
+  await off.get("/api/count")
+  await off.get("/api/count")
+  expect(off.calls.count).toBe(2)
+})
+
+test("a caching rule adds a CDN Cache-Control, fresh or cached; own cache-control and cookies keep their headers", async () => {
+  const run = async (rules: Record<string, RouteRule>, respond: (n: number) => Response | object = (n) => ({ n })) => {
+    const { get } = setup(rules, respond)
+    const path = `/api/count?run=${++runs}`
+    const fresh = await get(path)
+    const cached = await get(path)
+    expect(cached.headers.get("cache-control")).toBe(fresh.headers.get("cache-control"))
+    return fresh.headers
+  }
+  expect((await run({ "/api/count": { swr: 60 } })).get("cache-control")).toBe(
+    "public, s-maxage=60, stale-while-revalidate=31536000",
+  )
+  expect((await run({ "/api/count": { cache: { maxAge: 10, swr: false } } })).get("cache-control")).toBe(
+    "public, s-maxage=10",
+  )
+  expect((await run({ "/api/count": { cache: { maxAge: 10, staleMaxAge: 30 } } })).get("cache-control")).toBe(
+    "public, s-maxage=10, stale-while-revalidate=30",
+  )
+  expect((await run({ "/api/count": { cache: { maxAge: 10, varies: ["accept-language"] } } })).get("vary")).toContain(
+    "accept-language",
+  )
+  const priv = await run(
+    { "/api/count": { swr: 60 } },
+    () => new Response("x", { headers: { "cache-control": "private" } }),
+  )
+  expect(priv.get("cache-control")).toBe("private")
+  const cookie = await run({ "/api/count": { swr: 60 } }, () => new Response("x", { headers: { "set-cookie": "a=b" } }))
+  expect(cookie.get("cache-control")).toBeNull()
+  expect(
+    (await run({ "/api/count": { swr: 60, headers: { "cache-control": "max-age=1" } } })).get("cache-control"),
+  ).toBe("max-age=1")
+  expect((await run({})).get("cache-control")).toBeNull()
+})
+
+test("pages carry the CDN Cache-Control; cdnCacheHeader repeats it", async () => {
+  const { get } = setup({ "/about": { swr: 5 }, "/blog/**": { swr: 7 } }, () => ({}), {
+    cdnCacheHeader: "netlify-cdn-cache-control",
+  })
+  const value = "public, s-maxage=5, stale-while-revalidate=31536000"
+  for (const path of ["/about", "/about"]) {
+    const response = await get(path)
+    expect([response.headers.get("cache-control"), response.headers.get("netlify-cdn-cache-control")]).toEqual([
+      value,
+      value,
+    ])
+  }
+  expect((await get("/blog/x")).headers.get("cache-control")).toBe(
+    "public, s-maxage=7, stale-while-revalidate=31536000",
+  )
+})
+
+test("a rule's cache.maxResolveTime ends a fill that does not settle with a 504; the next request runs again", async () => {
+  const { get, calls } = setup(
+    { "/api/count": { cache: { maxAge: 60, maxResolveTime: 0.05 } } },
+    () => new Promise<never>(() => {}) as never,
+  )
+  const answers = await Promise.all([get("/api/count?slow"), get("/api/count?slow")])
+  expect(answers.map((answer) => answer.status)).toEqual([504, 504])
+  expect(calls.count).toBe(1)
+  expect((await get("/api/count?slow")).status).toBe(504)
+  expect(calls.count).toBe(2)
+})
+
+test("a Range request is neither read from nor written to a rule cache and gets no CDN header", async () => {
+  const { get, calls } = setup({ "/api/count": { swr: 60 }, "/about": { cache: { maxAge: 60 } } }, (n) => ({ n }))
+  expect(await (await get("/api/count?range")).json()).toEqual({ n: 1 })
+  const partial = await get("/api/count?range", { headers: { range: "bytes=0-3" } })
+  expect(await partial.json()).toEqual({ n: 2 })
+  expect(partial.headers.get("cache-control")).toBeNull()
+  expect(await (await get("/api/count?range")).json()).toEqual({ n: 1 })
+  expect(calls.count).toBe(2)
+  const ranged = await get("/about?range", { headers: { range: "bytes=0-3" } })
+  expect(ranged.status).toBe(200)
+  expect(ranged.headers.get("cache-control")).toBeNull()
+  expect((await get("/about?range")).headers.get("cache-control")).toContain("s-maxage=60")
+})
+
+test("a request with authorization is neither read from nor written to the cache and gets no CDN header, unless varies lists authorization", async () => {
+  const user = (name: string) => ({ headers: { authorization: name } })
+  const plain = setup({ "/api/count": { swr: 60 } }, (n) => ({ n }))
+  await plain.get("/api/count?auth-plain")
+  const a = await plain.get("/api/count?auth-plain", user("a"))
+  const b = await plain.get("/api/count?auth-plain", user("b"))
+  expect([await a.json(), await b.json()]).toEqual([{ n: 2 }, { n: 3 }])
+  expect([a.headers.get("cache-control"), b.headers.get("cache-control")]).toEqual([null, null])
+  expect(await (await plain.get("/api/count?auth-plain")).json()).toEqual({ n: 1 })
+
+  const keyed = setup({ "/api/count": { cache: { maxAge: 60, varies: ["Authorization"] } } }, (n) => ({ n }))
+  const first = await keyed.get("/api/count?auth-keyed", user("a"))
+  expect(await (await keyed.get("/api/count?auth-keyed", user("a"))).json()).toEqual({ n: 1 })
+  expect(await (await keyed.get("/api/count?auth-keyed", user("b"))).json()).toEqual({ n: 2 })
+  expect(first.headers.get("cache-control")).toBeNull()
+
+  const pages = setup({ "/about": { swr: 5 }, "/blog/**": { swr: 7 } }, () => ({}))
+  for (const path of ["/about", "/blog/auth"]) {
+    expect((await pages.get(path, user("a"))).headers.get("cache-control")).toBeNull()
+  }
+})
+
+function sessionApp(
+  routeRules: Record<string, RouteRule>,
+  extra: Partial<Parameters<typeof createAppHandler>[0]> = {},
+) {
+  const renders = { count: 0, loads: 0 }
+  const visitor = (name: string, path: string, file?: string): LazyRoute => ({
+    name,
+    path,
+    ...(file ? { file } : {}),
+    children: [],
+    component: async () => ({ default: name }),
+    loader: async () => ({
+      load: typedLoad(({ event }) => {
+        renders.loads++
+        return getCookie(event, "session") ?? event.request.headers.get("authorization") ?? "logged out"
+      }),
+    }),
+  })
+  const handler = createAppHandler({
+    routes: [
+      visitor("dashboard", "/dashboard"),
+      visitor("blog-slug", "/blog/:slug", "app/pages/blog/[slug].tsx"),
+      visitor("blogger", "/blogger"),
+      page("about", "/about"),
+    ],
+    adapter: {
+      render: async ({ payload }) => {
+        renders.count++
+        return { body: `<p>${String(Object.values(payload.data as Record<string, unknown>)[0] ?? "")}</p>` }
+      },
+    },
+    rootId: "r",
+    routeRules,
+    ...extra,
+  })
+  const get = (path: string, init?: RequestInit) => handler.fetch(new Request(`http://localhost${path}`, init))
+  return { handler, get, renders }
+}
+
+test("a page under a caching rule renders on a cache fork: the session never reaches it; authorization runs uncached on the real event", async () => {
+  const { get, renders } = sessionApp({ "/dashboard": { swr: 60 } })
+  const first = await (await get("/dashboard?fork", { headers: { cookie: "session=alice" } })).text()
+  const next = await (await get("/dashboard?fork")).text()
+  expect(first).toContain("<p>logged out</p>")
+  expect(next).toContain("<p>logged out</p>")
+  expect(renders.count).toBe(1)
+  expect(await (await get("/dashboard?fork", { headers: { authorization: "Bearer bob" } })).text()).toContain(
+    "<p>Bearer bob</p>",
+  )
+})
+
+test("an event stream under a caching rule answers its first frame at once and gets no cache-control", async () => {
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    serverRoutes: rawRoutes([
+      {
+        name: "events",
+        path: "/api/events",
+        handler: async () =>
+          ({
+            default: (event: never) => {
+              const stream = createEventStream(event)
+              stream.push("hello")
+              return stream.send()
+            },
+          }) as never,
+      },
+    ]),
+    routeRules: { "/api/**": { swr: 60 } },
+  })
+  const controller = new AbortController()
+  const response = await Promise.race([
+    handler.fetch(new Request("http://localhost/api/events", { signal: controller.signal })),
+    Bun.sleep(200).then(() => undefined),
+  ])
+  expect(response).toBeDefined()
+  expect(response!.headers.get("cache-control")).toBe("no-cache")
+  const reader = response!.body!.getReader()
+  const frame = await Promise.race([reader.read(), Bun.sleep(200).then(() => undefined)])
+  expect(new TextDecoder().decode(frame?.value)).toContain("data: hello")
+  await reader.cancel()
+  controller.abort()
+})
+
+test("a WebSocket route and upgrade requests skip the route-rule caches", async () => {
+  let upgrades = 0
+  let renders = 0
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async () => ({ body: String(++renders) }) },
+    rootId: "r",
+    serverRoutes: rawRoutes([
+      { name: "ws", path: "/api/ws", websocket: true, handler: async () => ({ default: socket() }) as never },
+    ]),
+    routeRules: { "/api/**": { swr: 60 }, "/about": { swr: 60 } },
+  })
+  const upgrade = () => (++upgrades, true)
+  const upgrading = () =>
+    new Request("http://localhost/api/ws", { headers: { upgrade: "websocket", connection: "Upgrade" } })
+  await handler.fetch(upgrading(), { upgrade })
+  await handler.fetch(upgrading(), { upgrade })
+  expect(upgrades).toBe(2)
+
+  await handler.fetch(new Request("http://localhost/about?ws"))
+  await handler.fetch(new Request("http://localhost/about?ws", { headers: { upgrade: "WebSocket" } }))
+  expect(renders).toBe(2)
+})
+
+test("page keys hold the build id: a stored page is a miss under another manifest and a hit under the same one", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-route-cache-"))
+  dirs.push(dir)
+  mountStorage("route-cache-build", fsDriver({ base: dir }))
+  const manifest = (entry: string): Manifest => ({ entry, css: [], routes: {} })
+  const rules = { "/about": { cache: { maxAge: 60, base: "route-cache-build" } } }
+  const a = sessionApp(rules, { manifest: manifest("/_hamur/a.js") })
+  const b = sessionApp(rules, { manifest: manifest("/_hamur/b.js") })
+  const again = sessionApp(rules, { manifest: manifest("/_hamur/a.js") })
+  expect(await (await a.get("/about")).text()).toContain("/_hamur/a.js")
+  expect(await (await b.get("/about")).text()).toContain("/_hamur/b.js")
+  expect(b.renders.count).toBe(1)
+  expect(await (await again.get("/about")).text()).toContain("/_hamur/a.js")
+  expect(again.renders.count).toBe(0)
+})
+
+test("a rule's cache.base list writes every tier and answers from a later tier when an earlier one lost the entry", async () => {
+  const mem = memoryDriver()
+  const redis = memoryDriver()
+  mountStorage("route-cache-mem", mem)
+  mountStorage("route-cache-redis", redis)
+  const { get, calls } = setup(
+    { "/api/count": { cache: { maxAge: 60, base: ["route-cache-mem", "route-cache-redis"] } } },
+    (n) => ({ n }),
+  )
+  expect(await (await get("/api/count?tiers")).json()).toEqual({ n: 1 })
+  expect([mem.size, redis.size]).toEqual([1, 1])
+  await useStorage("route-cache-mem").clear("")
+  expect(await (await get("/api/count?tiers")).json()).toEqual({ n: 1 })
+  expect(calls.count).toBe(1)
+})
+
+test("invalidateRouteCache drops one page and keeps the others", async () => {
+  const { get, renders } = sessionApp({ "/blog/**": { swr: 60 } })
+  await get("/blog/post-1")
+  await get("/blog/post-2")
+  expect([renders.count, renders.loads]).toEqual([2, 2])
+  await invalidateRouteCache("http://localhost/blog/post-1")
+  await get("/blog/post-1")
+  await get("/blog/post-2")
+  expect([renders.count, renders.loads]).toEqual([3, 3])
+  await invalidateRouteCache("http://localhost/about")
+  await get("/blog/post-2")
+  expect([renders.count, renders.loads]).toEqual([3, 3])
+})
+
+test("only an answer from the cached path gets the public CDN header: a middleware answer does not", async () => {
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    serverMiddleware: [
+      {
+        name: "me",
+        handler: async () =>
+          ({
+            default: (event: never) =>
+              new URL((event as { request: Request }).request.url).pathname === "/api/me"
+                ? { user: getCookie(event, "s") }
+                : undefined,
+          }) as never,
+      },
+    ],
+    routeRules: { "/api/**": { swr: 60 } },
+  })
+  const me = await handler.fetch(new Request("http://localhost/api/me", { headers: { cookie: "s=alice" } }))
+  expect(await me.json()).toEqual({ user: "alice" })
+  expect(me.headers.get("cache-control")).toBeNull()
+})
+
+test("invalidateRouteCache drops a cached server route", async () => {
+  const { get, calls } = setup({ "/api/count": { swr: 60 } }, (n) => ({ n }))
+  await get("/api/count?purge")
+  await get("/api/count?purge")
+  expect(calls.count).toBe(1)
+  await invalidateRouteCache("http://localhost/api/count?purge")
+  await get("/api/count?purge")
+  expect(calls.count).toBe(2)
+})
+
+const userMiddleware = [
+  {
+    name: "user",
+    handler: async () => ({ default: eventHandler((event) => void (event.context.user = getCookie(event, "user"))) }),
+  },
+]
+
+test("a page under swr renders without the context server middleware set for the visitor who filled it", async () => {
+  mountStorage("cache", memoryDriver())
+  const greeting: LazyRoute = {
+    name: "greeting",
+    path: "/greeting",
+    children: [],
+    component: async () => ({ default: "greeting" }),
+    loader: async () => ({ load: typedLoad(({ event }) => String(event.context.user ?? "guest")) }),
+  }
+  const app = (routeRules: Record<string, RouteRule>) =>
+    createAppHandler({
+      routes: [greeting],
+      adapter: {
+        render: async ({ payload }) => ({
+          body: `<p>${String(Object.values(payload.data as Record<string, unknown>)[0])}</p>`,
+        }),
+      },
+      rootId: "r",
+      serverMiddleware: userMiddleware,
+      routeRules,
+    })
+  const as = async (handler: ReturnType<typeof createAppHandler>, user: string) =>
+    (
+      await handler.fetch(
+        new Request("http://localhost/greeting", { headers: { accept: "text/html", cookie: `user=${user}` } }),
+      )
+    ).text()
+  const cached = app({ "/greeting": { swr: 60 } })
+  expect(await as(cached, "alice")).toContain("<p>guest</p>")
+  const second = await as(cached, "bob")
+  expect(second).toContain("<p>guest</p>")
+  expect(second).not.toContain("alice")
+  expect(await as(app({}), "alice")).toContain("<p>alice</p>")
+})
+
+test("event.context.cacheVariant keys a page rule's entries, and the fork that renders one sees it", async () => {
+  mountStorage("cache", memoryDriver())
+  let renders = 0
+  const greeting: LazyRoute = {
+    name: "greeting",
+    path: "/greeting",
+    children: [],
+    component: async () => ({ default: "greeting" }),
+    loader: async () => ({ load: typedLoad(({ event }) => String(event.context.cacheVariant ?? "none")) }),
+  }
+  const variant = [
+    {
+      name: "locale",
+      handler: async () => ({
+        default: eventHandler(
+          (event) => void (event.context.cacheVariant = "locale:" + (getCookie(event, "lang") ?? "en")),
+        ),
+      }),
+    },
+  ]
+  const handler = createAppHandler({
+    routes: [greeting],
+    adapter: {
+      render: async ({ payload }) => ({
+        body: `<p>${String(Object.values(payload.data as Record<string, unknown>)[0])} ${++renders}</p>`,
+      }),
+    },
+    rootId: "r",
+    serverMiddleware: variant,
+    routeRules: { "/greeting": { swr: 60 } },
+  })
+  const as = async (lang: string) =>
+    (
+      await handler.fetch(
+        new Request("http://localhost/greeting", { headers: { accept: "text/html", cookie: `lang=${lang}` } }),
+      )
+    ).text()
+  expect(await as("fr")).toContain("<p>locale:fr 1</p>")
+  expect(await as("en")).toContain("<p>locale:en 2</p>")
+  expect(await as("fr")).toContain("<p>locale:fr 1</p>")
+  expect(await as("en")).toContain("<p>locale:en 2</p>")
+  const entries = (await useStorage("cache").getKeys()).filter((key) => !key.startsWith("tags:"))
+  expect(entries).toHaveLength(2)
+  const answer = await handler.fetch(
+    new Request("http://localhost/greeting", { headers: { accept: "text/html", cookie: "lang=fr" } }),
+  )
+  expect(answer.headers.get("cache-control")).toBe("private")
+})
+
+test("a rule's headers.vary adds its names to the Vary a middleware set", async () => {
+  const vary = [
+    {
+      name: "vary",
+      handler: async () => ({
+        default: eventHandler((event) => void event.response.headers.append("vary", "Cookie, Accept-Language")),
+      }),
+    },
+  ]
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async () => ({ body: "<p>x</p>" }) },
+    rootId: "r",
+    serverMiddleware: vary,
+    routeRules: { "/about": { headers: { vary: "accept-language, X-Theme" } } },
+  })
+  const response = await handler.fetch(new Request("http://localhost/about", { headers: { accept: "text/html" } }))
+  const names = (response.headers.get("vary") ?? "").split(",").map((name) => name.trim().toLowerCase())
+  expect(["cookie", "accept-language", "x-theme"].map((name) => names.filter((have) => have === name).length)).toEqual([
+    1, 1, 1,
+  ])
+})
+
+test("a cachedHandler route runs without the context server middleware set for the visitor who filled it", async () => {
+  mountStorage("cache", memoryDriver())
+  let fills = 0
+  const me = cachedHandler((event) => ({ run: ++fills, user: event.context.user ?? null }), { maxAge: 60 })
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    serverMiddleware: userMiddleware,
+    serverRoutes: rawRoutes([{ name: "me", path: "/api/me", handler: async () => ({ default: me }) }]),
+  })
+  const as = async (user: string) =>
+    (await handler.fetch(new Request("http://localhost/api/me", { headers: { cookie: `user=${user}` } }))).json()
+  expect(await as("alice")).toEqual({ run: 1, user: null })
+  expect(await as("bob")).toEqual({ run: 1, user: null })
+})
+
+test("a request with an app nonce renders on its own with no-store, fresh or stale, and leaves the stored page in place", async () => {
+  mountStorage("cache", memoryDriver())
+  const N = "Tk9OQ0Utbm9uY2Utbm9uY2UtMTI="
+  const csp = [
+    {
+      name: "csp",
+      handler: async () => ({
+        default: eventHandler((event) => void (event.request.headers.has("x-nonce") && (event.context.nonce = N))),
+      }),
+    },
+  ]
+  const { get, renders } = sessionApp({ "/about": { cache: { maxAge: 1 } } }, { serverMiddleware: csp })
+  const withNonce = async () => {
+    const response = await get("/about", { headers: { "x-nonce": "1" } })
+    expect(response.headers.get("cache-control")).toBe("no-store")
+    expect(await response.text()).toContain(`nonce="${N}"`)
+  }
+  const T0 = Date.now()
+  const entries = async () => (await useStorage("cache").getKeys()).filter((key) => !key.startsWith("tags:"))
+  try {
+    setSystemTime(new Date(T0))
+    const plain = await get("/about")
+    expect(plain.headers.get("cache-control")).toStartWith("public, s-maxage=1")
+    expect(await plain.text()).not.toContain("nonce=")
+    const stored = await entries()
+    expect(stored.length).toBe(1)
+    await withNonce()
+    expect(renders.count).toBe(2)
+    await get("/about")
+    expect(renders.count).toBe(2)
+    setSystemTime(new Date(T0 + 5000))
+    await withNonce()
+    expect(renders.count).toBe(3)
+    await Bun.sleep(0)
+    expect(await entries()).toEqual(stored)
+  } finally {
+    setSystemTime()
+  }
+})
+
+test("revalidateTag reaches a page under a caching rule by its path:, route: and layout: tags, and a server route by path: and layout:", async () => {
+  mountStorage("cache", memoryDriver())
+  const { get, renders } = sessionApp({ "/blog/**": { swr: 60 } })
+  const both = async () => {
+    await get("/blog/tag-a")
+    await get("/blog/tag-b?page=2")
+  }
+  await both()
+  await both()
+  expect(renders.count).toBe(2)
+  await revalidateTag("path:/blog/tag-a")
+  await both()
+  expect(renders.count).toBe(3)
+  await revalidateTag("route:blog-slug")
+  await both()
+  expect(renders.count).toBe(5)
+  await revalidateTag("layout:/blog")
+  await both()
+  expect(renders.count).toBe(7)
+  await revalidateTag(["layout:/about", "route:about", "path:/blog"])
+  await both()
+  expect(renders.count).toBe(7)
+
+  const api = setup({ "/api/count": { cache: { maxAge: 60, tags: ["counts"] } } }, (n) => ({ n }))
+  const count = async () => (await (await api.get("/api/count?tags")).json()) as { n: number }
+  expect(await count()).toEqual({ n: 1 })
+  expect(await count()).toEqual({ n: 1 })
+  await revalidateTag("counts")
+  expect(await count()).toEqual({ n: 2 })
+  await revalidateTag("layout:/api")
+  expect(await count()).toEqual({ n: 3 })
+  await revalidateTag("path:/api/count")
+  expect(await count()).toEqual({ n: 4 })
+  expect(await count()).toEqual({ n: 4 })
+})
+
+test("cacheTag in a load tags the page entry; outside a cached render it tags nothing", async () => {
+  mountStorage("cache", memoryDriver())
+  let loads = 0
+  const post: LazyRoute = {
+    name: "post",
+    path: "/post",
+    children: [],
+    component: async () => ({ default: "post" }),
+    loader: async () => ({
+      load: typedLoad(({ event }) => {
+        cacheTag(event, "post-1")
+        return ++loads
+      }),
+    }),
+  }
+  const app = (routeRules: Record<string, RouteRule>) =>
+    createAppHandler({
+      routes: [post],
+      adapter: { render: async () => ({ body: "<p>post</p>" }) },
+      rootId: "r",
+      routeRules,
+    })
+  const cached = app({ "/post": { swr: 60 } })
+  const get = (handler: ReturnType<typeof createAppHandler>) =>
+    handler.fetch(new Request("http://localhost/post", { headers: { accept: "text/html" } }))
+  await get(cached)
+  await get(cached)
+  expect(loads).toBe(1)
+  await revalidateTag("post-1")
+  await get(cached)
+  expect(loads).toBe(2)
+  expect((await get(app({}))).status).toBe(200)
+  expect(loads).toBe(3)
+})
+
+test("revalidatePath drops a concrete path for every query, a page by its pattern, and a layout prefix with its children but no sibling", async () => {
+  mountStorage("cache", memoryDriver())
+  const { get, renders } = sessionApp({ "/blog/**": { swr: 60 }, "/blogger": { swr: 60 }, "/about": { swr: 60 } })
+  const all = async () => {
+    await get("/blog/a?x=1")
+    await get("/blog/a?x=2")
+    await get("/blog/b")
+    await get("/blogger")
+    await get("/about")
+  }
+  await all()
+  await all()
+  expect(renders.count).toBe(5)
+
+  await revalidatePath("/blog/a")
+  await all()
+  expect(renders.count).toBe(7)
+
+  await revalidatePath("/blog/a/")
+  await all()
+  expect(renders.count).toBe(9)
+
+  await revalidatePath("/blog/[slug]", "page")
+  await all()
+  expect(renders.count).toBe(12)
+
+  await revalidatePath("/blog", "layout")
+  await all()
+  expect(renders.count).toBe(15)
+
+  await revalidatePath("/blog/", "layout")
+  await all()
+  expect(renders.count).toBe(18)
+
+  await revalidatePath("/", "layout")
+  await all()
+  expect(renders.count).toBe(23)
+
+  await expect(revalidatePath("/blog/[id]", "page")).rejects.toThrow(
+    'revalidatePath("/blog/[id]", "page"): no page has that pattern',
+  )
+})
+
+test("revalidatePath reaches a server route by its path and its layout prefix", async () => {
+  mountStorage("cache", memoryDriver())
+  const api = setup({ "/api/count": { cache: { maxAge: 60 } } }, (n) => ({ n }))
+  const count = async () => (await (await api.get("/api/count?path")).json()) as { n: number }
+  expect(await count()).toEqual({ n: 1 })
+  await revalidatePath("/api/count")
+  expect(await count()).toEqual({ n: 2 })
+  await revalidatePath("/api", "layout")
+  expect(await count()).toEqual({ n: 3 })
+  expect(await count()).toEqual({ n: 3 })
+})
+
+test("revalidatePath writes the tag of a path with a comma as the implicit tag does", async () => {
+  mountStorage("cache", memoryDriver())
+  const api = setup({ "/api/**": { cache: { maxAge: 60 } } }, (n) => ({ n }))
+  const count = async () => (await (await api.get("/api/count?x")).json()) as { n: number }
+  expect(await count()).toEqual({ n: 1 })
+  await revalidatePath("/api/a,b")
+  expect(await count()).toEqual({ n: 1 })
+  await revalidatePath("/api/count")
+  expect(await count()).toEqual({ n: 2 })
+})
+
+test("profiles, cacheLife and server.cache.defaults reach a page rule", async () => {
+  const T0 = new Date("2026-01-01T00:00:00Z").getTime()
+  const at = (seconds: number) => setSystemTime(new Date(T0 + seconds * 1000))
+  const settle = () => Bun.sleep(20)
+  const setupPage = (
+    routeRules: Record<string, RouteRule>,
+    server: NonNullable<Parameters<typeof createAppHandler>[0]["server"]>,
+    shorten = false,
+  ) => {
+    mountStorage("cache", memoryDriver())
+    const count = { loads: 0 }
+    const post: LazyRoute = {
+      name: "post",
+      path: "/post",
+      children: [],
+      component: async () => ({ default: "post" }),
+      loader: async () => ({
+        load: typedLoad(({ event }) => {
+          if (shorten) cacheLife(event, "seconds")
+          return ++count.loads
+        }),
+      }),
+    }
+    const handler = createAppHandler({
+      routes: [post],
+      adapter: { render: async () => ({ body: "<p>post</p>" }) },
+      rootId: "r",
+      routeRules,
+      server,
+    })
+    return {
+      count,
+      get: () => handler.fetch(new Request("http://localhost/post", { headers: { accept: "text/html" } })),
+    }
+  }
+  try {
+    at(0)
+    const short = setupPage({ "/post": { cache: "hours" } }, {}, true)
+    await short.get()
+    at(0.5)
+    await short.get()
+    await settle()
+    expect(short.count.loads).toBe(1)
+    at(2)
+    const fromEntry = await short.get()
+    await settle()
+    expect(short.count.loads).toBe(2)
+    expect(fromEntry.headers.get("cache-control")).toBe("public, s-maxage=1, stale-while-revalidate=59")
+
+    at(0)
+    const kept = setupPage({ "/post": { cache: "hours" } }, {})
+    await kept.get()
+    at(2)
+    await kept.get()
+    await settle()
+    expect(kept.count.loads).toBe(1)
+
+    at(0)
+    const defaults = setupPage({ "/post": { swr: true } }, { cache: { defaults: { maxAge: 30 } } })
+    const first = await defaults.get()
+    expect(first.headers.get("cache-control")).toBe("public, s-maxage=30, stale-while-revalidate=31536000")
+    at(29)
+    await defaults.get()
+    await settle()
+    expect(defaults.count.loads).toBe(1)
+    at(31)
+    await defaults.get()
+    await settle()
+    expect(defaults.count.loads).toBe(2)
+
+    at(0)
+    const client = setupPage(
+      { "/post": { swr: "blog" } },
+      { cache: { profiles: { blog: { maxAge: 60, staleMaxAge: 120, clientMaxAge: 10 } } } },
+    )
+    expect((await client.get()).headers.get("cache-control")).toBe(
+      "public, max-age=10, s-maxage=60, stale-while-revalidate=120",
+    )
+    expect((await client.get()).headers.get("cache-control")).toBe(
+      "public, max-age=10, s-maxage=60, stale-while-revalidate=120",
+    )
+  } finally {
+    setSystemTime()
+  }
+})
+
+test("on netlify an isr answer gets Netlify's durable CDN header and the function keeps no cache; vercel keeps none either", async () => {
+  const netlify = setup({ "/api/count": { isr: 60 }, "/about": { isr: true } }, (n) => ({ n }), {
+    cdnCacheHeader: "netlify-cdn-cache-control",
+    runtime: { name: "netlify" },
+  })
+  const first = await netlify.get("/api/count")
+  expect(await first.json()).toEqual({ n: 1 })
+  expect(first.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate")
+  expect(first.headers.get("netlify-cdn-cache-control")).toBe(
+    "public, durable, s-maxage=60, stale-while-revalidate=31536000",
+  )
+  expect(await (await netlify.get("/api/count")).json()).toEqual({ n: 2 })
+  const page = await netlify.get("/about")
+  expect(page.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate")
+  expect(page.headers.get("netlify-cdn-cache-control")).toBe(
+    "public, durable, s-maxage=31536000, stale-while-revalidate=31536000",
+  )
+  const ranged = await netlify.get("/api/count", { headers: { range: "bytes=0-3" } })
+  expect(ranged.headers.get("netlify-cdn-cache-control")).toBeNull()
+
+  const vercel = setup({ "/api/count": { isr: 60 } }, (n) => ({ n }), { runtime: { name: "vercel" } })
+  await vercel.get("/api/count")
+  expect(await (await vercel.get("/api/count")).json()).toEqual({ n: 2 })
+
+  const bun = setup({ "/api/count": { isr: 60 } }, (n) => ({ n }), { runtime: { name: "bun" } })
+  const kept = await bun.get("/api/count?bun")
+  expect(kept.headers.get("cache-control")).toBe("public, s-maxage=60, stale-while-revalidate=31536000")
+  expect(await (await bun.get("/api/count?bun")).json()).toEqual({ n: 1 })
+})
+
+test("a seed answers a miss under the request's key, ages from its mtime, and revalidatePath reaches it", async () => {
+  mountStorage("cache", memoryDriver())
+  const body = new TextEncoder().encode('{"n":"seed"}')
+  const asked: string[] = []
+  const isrSeeds = async (path: string): Promise<CacheSeed | undefined> => {
+    asked.push(path)
+    return path === "/api/count"
+      ? { status: 200, headers: [["content-type", "application/json"]], body, mtime: Date.now() - 10_000 }
+      : undefined
+  }
+  const { get, calls } = setup({ "/api/count": { isr: 5 } }, (n) => ({ n }), { runtime: { name: "bun" }, isrSeeds })
+  const settled = async (host: string) => {
+    let value: unknown
+    for (let tries = 0; tries < 400; tries++) {
+      value = await (await get(`http://${host}/api/count`)).json()
+      if ((value as { n: unknown }).n !== "seed") break
+      await Bun.sleep(5)
+    }
+    return value
+  }
+  expect(await (await get("http://a.example/api/count")).json()).toEqual({ n: "seed" })
+  expect(await settled("a.example")).toEqual({ n: 1 })
+  expect(await (await get("http://b.example/api/count")).json()).toEqual({ n: "seed" })
+  expect(await settled("b.example")).toEqual({ n: 2 })
+  expect(await (await get("http://a.example/api/count?q=1")).json()).toEqual({ n: 3 })
+  expect(calls.count).toBe(3)
+  expect(asked).toEqual(["/api/count", "/api/count"])
+  await revalidatePath("/api/count")
+  const before = calls.count
+  const fresh = await (await get("http://b.example/api/count")).json()
+  expect(fresh).toEqual({ n: before + 1 })
+})
+
+function seeded(tags?: string[], mtime = Date.now() - 10_000) {
+  const asked: string[] = []
+  const isrSeeds = async (path: string): Promise<CacheSeed | undefined> => {
+    asked.push(path)
+    return {
+      status: 200,
+      headers: [["content-type", "application/json"]],
+      body: new TextEncoder().encode('{"n":"seed"}'),
+      mtime,
+      ...(tags ? { tags } : {}),
+    }
+  }
+  return { asked, isrSeeds }
+}
+
+test("a key is seeded once: concurrent first requests read one seed, and a refresh that failed and evicted is not replaced by the seed", async () => {
+  mountStorage("cache", memoryDriver())
+  const { asked, isrSeeds } = seeded(undefined, Date.now())
+  let failing = false
+  const { get } = setup(
+    { "/api/count": { isr: 60 } },
+    (n) => (failing ? new Response("down", { status: 500 }) : { n }),
+    { runtime: { name: "bun" }, isrSeeds },
+  )
+  await Promise.all([get("http://once.example/api/count"), get("http://once.example/api/count")])
+  expect(asked).toEqual(["/api/count"])
+  await revalidatePath("/api/count")
+  failing = true
+  expect((await get("http://once.example/api/count")).status).toBe(500)
+  failing = false
+  const after = await (await get("http://once.example/api/count")).json()
+  expect(after).not.toEqual({ n: "seed" })
+  expect(asked).toEqual(["/api/count"])
+})
+
+test("a seed carries the tags of its prerender, and revalidateTag of one reaches it", async () => {
+  mountStorage("cache", memoryDriver())
+  const { isrSeeds } = seeded(["posts"], Date.now())
+  const { get, calls } = setup({ "/api/count": { isr: 60 } }, (n) => ({ n }), { runtime: { name: "bun" }, isrSeeds })
+  expect(await (await get("http://tags.example/api/count")).json()).toEqual({ n: "seed" })
+  expect(await (await get("http://tags.example/api/count")).json()).toEqual({ n: "seed" })
+  await revalidateTag("posts")
+  expect(await (await get("http://tags.example/api/count")).json()).toEqual({ n: calls.count })
+  expect(calls.count).toBe(1)
+})
+
+test("the prerender of an isr page renders on a cache fill and hands over the tags its load added", async () => {
+  const post: LazyRoute = {
+    name: "post",
+    path: "/post",
+    children: [],
+    component: async () => ({ default: "post" }),
+    loader: async () => ({
+      load: typedLoad(({ event }) => {
+        cacheTag(event, "post-1")
+        return 1
+      }),
+    }),
+  }
+  const handler = createAppHandler({
+    routes: [post],
+    adapter: { render: async () => ({ body: "<p>post</p>" }) },
+    rootId: "r",
+    routeRules: { "/post": { isr: 60 } },
+  })
+  const asked = markPrerender(new Request("http://localhost/post", { headers: { accept: "text/html" } }))
+  const tags = collectCacheTags(asked)
+  expect((await handler.fetch(asked)).status).toBe(200)
+  expect(tags).toEqual(["post-1"])
+})
+
+test("a request with a header the rule varies on, or one a when condition tests, never reads the seed", async () => {
+  mountStorage("cache", memoryDriver())
+  const varied = seeded(undefined, Date.now())
+  const one = setup({ "/api/count": { isr: 60, cache: { varies: ["accept-language"] } } }, (n) => ({ n }), {
+    runtime: { name: "bun" },
+    isrSeeds: varied.isrSeeds,
+  })
+  expect(
+    await (await one.get("http://varies.example/api/count", { headers: { "accept-language": "de" } })).json(),
+  ).toEqual({ n: 1 })
+  expect(varied.asked).toEqual([])
+  expect(await (await one.get("http://varies.example/api/count")).json()).toEqual({ n: "seed" })
+  expect(varied.asked).toEqual(["/api/count"])
+
+  const tested = seeded(undefined, Date.now())
+  const two = setup(
+    {
+      "/api/count": [{ when: { has: [{ type: "cookie", key: "beta" }] }, headers: { "x-beta": "1" } }],
+      "/api/**": { isr: 60 },
+    } as never,
+    (n) => ({ n }),
+    { runtime: { name: "bun" }, isrSeeds: tested.isrSeeds },
+  )
+  expect(await (await two.get("http://when.example/api/count", { headers: { cookie: "session=a" } })).json()).toEqual({
+    n: 1,
+  })
+  expect(tested.asked).toEqual([])
+})
+
+test("a seed whose tag was revalidated after its build is not planted; the request renders", async () => {
+  mountStorage("cache", memoryDriver())
+  const { asked, isrSeeds } = seeded(undefined, Date.now() - 10_000)
+  const { get } = setup({ "/api/count": { isr: 60 } }, (n) => ({ n }), { runtime: { name: "bun" }, isrSeeds })
+  await revalidatePath("/api/count")
+  expect(await (await get("http://early.example/api/count")).json()).toEqual({ n: 1 })
+  expect(asked).toEqual(["/api/count"])
+})
+
+test("a cached answer carries its entry's tags in the preset's tag header, explicit first and the deepest layout first", async () => {
+  mountStorage("cache", memoryDriver())
+  const api = setup(
+    { "/api/count": { cache: { maxAge: 60, tags: ["counts"] } }, "/about": { cache: { maxAge: 60, tags: ["pages"] } } },
+    (n) => ({ n }),
+    { cdnTagHeader: "netlify-cache-tag", runtime: { name: "netlify" } },
+  )
+  const tagged = "counts,path:/api/count,layout:/api/count,layout:/api,layout:/"
+  expect((await api.get("/api/count?c624")).headers.get("netlify-cache-tag")).toBe(tagged)
+  expect((await api.get("/api/count?c624")).headers.get("netlify-cache-tag")).toBe(tagged)
+  expect((await api.get("/about?c624")).headers.get("netlify-cache-tag")).toBe(
+    "pages,path:/about,route:about,layout:/about,layout:/",
+  )
+  expect((await api.get("/api/count?c624", { method: "HEAD" })).headers.get("netlify-cache-tag")).toBe(tagged)
+  const bare = setup({ "/api/count": { cache: { maxAge: 60 } } }, (n) => ({ n }))
+  expect((await bare.get("/api/count?c624-bare")).headers.has("netlify-cache-tag")).toBe(false)
+})
+
+test("an answer from no cache, one that sets a cookie and a private one carry no tag header", async () => {
+  mountStorage("cache", memoryDriver())
+  const options = { cdnTagHeader: "netlify-cache-tag", runtime: { name: "netlify" } }
+  expect((await setup({}, (n) => ({ n }), options).get("/api/count?c624-none")).headers.has("netlify-cache-tag")).toBe(
+    false,
+  )
+  const cookie = setup(
+    { "/api/count": { cache: { maxAge: 60, tags: ["counts"] } } },
+    () => new Response("x", { headers: { "set-cookie": "a=b" } }),
+    options,
+  )
+  expect((await cookie.get("/api/count?c624-cookie")).headers.has("netlify-cache-tag")).toBe(false)
+  const personal = setup(
+    { "/api/count": { cache: { maxAge: 60, tags: ["counts"] }, headers: { "cache-control": "private, max-age=60" } } },
+    (n) => ({ n }),
+    options,
+  )
+  const answer = await personal.get("/api/count?c624-private")
+  expect([answer.headers.get("cache-control"), answer.headers.has("netlify-cache-tag")]).toEqual([
+    "private, max-age=60",
+    false,
+  ])
+})
+
+test("tags past the host's limit are cut from the end with one warning per route", async () => {
+  mountStorage("cache", memoryDriver())
+  const lines: string[] = []
+  const tags = Array.from({ length: 130 }, (_, i) => `t${i}`)
+  const api = setup({ "/api/count": { cache: { maxAge: 60, tags } } }, (n) => ({ n }), {
+    cdnTagHeader: "vercel-cache-tag",
+    runtime: { name: "vercel" },
+    writeLine: (_level, line) => lines.push(line),
+  })
+  const first = await api.get("/api/count?c624-a")
+  await api.get("/api/count?c624-b")
+  expect(first.headers.get("vercel-cache-tag")!.split(",")).toEqual(tags.slice(0, 128))
+  const warned = lines.filter((line) => line.includes("Cache tags of"))
+  expect(warned).toHaveLength(1)
+  expect(warned[0]).toContain(
+    diagnostic("HAMUR_W2024", "Cache tags of /api/count pass the vercel limit of 128; the last 6 are not sent"),
+  )
+})
+
+test("an isr page on netlify, which only the CDN keeps, carries its implicit tags and those its load added", async () => {
+  mountStorage("cache", memoryDriver())
+  let loads = 0
+  const posts = defineCachedFunction(async () => ["a"], { maxAge: 60, tags: ["posts"] })
+  const post: LazyRoute = {
+    name: "post",
+    path: "/post",
+    children: [],
+    component: async () => ({ default: "post" }),
+    loader: async () => ({
+      load: typedLoad(async ({ event }) => {
+        cacheTag(event, "post-1")
+        loads++
+        return await posts()
+      }),
+    }),
+  }
+  const handler = createAppHandler({
+    routes: [post],
+    adapter: { render: async () => ({ body: "<p>post</p>" }) },
+    rootId: "r",
+    routeRules: { "/post": { isr: 60 } },
+    runtime: { name: "netlify" },
+    cdnTagHeader: "netlify-cache-tag",
+    asyncContext: () => new AsyncLocalStorage<RequestStore>(),
+  })
+  const get = () => handler.fetch(new Request("http://localhost/post", { headers: { accept: "text/html" } }))
+  for (let i = 1; i <= 2; i++) {
+    const response = await get()
+    expect(response.headers.get("netlify-cdn-cache-control")).toContain("durable")
+    expect(response.headers.get("netlify-cache-tag")).toBe("post-1,posts,path:/post,route:post,layout:/post,layout:/")
+    expect(loads).toBe(i)
+  }
+})
+
+test("an isr answer on vercel carries no vercel-cache-tag, since Vercel reads no ISR answer's headers; a swr answer there does", async () => {
+  mountStorage("cache", memoryDriver())
+  const options = { cdnTagHeader: "vercel-cache-tag", runtime: { name: "vercel" } }
+  const isr = setup({ "/api/count": { isr: 60 } }, (n) => ({ n }), options)
+  expect((await isr.get("/api/count?c624-isr")).headers.has("vercel-cache-tag")).toBe(false)
+  const swr = setup({ "/api/count": { swr: 60 } }, (n) => ({ n }), options)
+  expect((await swr.get("/api/count?c624-swr")).headers.get("vercel-cache-tag")).toBe(
+    "path:/api/count,layout:/api/count,layout:/api,layout:/",
+  )
+})
+
+test("the cache status header: MISS, HIT, BYPASS for range and authorization, no header on a POST, and none when it is off", async () => {
+  const withStatus = (rules: Record<string, RouteRule>, statusHeader: boolean | string | undefined = true) => {
+    const calls = { count: 0 }
+    const handler = createAppHandler({
+      routes,
+      adapter: { render: async () => ({ body: "<p>x</p>" }) },
+      rootId: "r",
+      serverRoutes: rawRoutes([
+        {
+          name: "count",
+          path: "/api/count",
+          handler: async () => ({ default: () => ({ n: ++calls.count }) }) as never,
+        },
+      ]),
+      routeRules: rules,
+      server: statusHeader === undefined ? {} : { cache: { statusHeader } },
+    })
+    return (path: string, init?: RequestInit) => handler.fetch(new Request(`http://localhost${path}`, init))
+  }
+  const status = (response: Response, name = "x-hamur-cache") => response.headers.get(name)
+
+  const on = withStatus({ "/api/count": { swr: 60 }, "/about": { swr: 60 } })
+  expect(status(await on("/api/count?status"))).toBe("MISS")
+  expect(status(await on("/api/count?status"))).toBe("HIT")
+  expect(status(await on("/api/count?status", { method: "HEAD" }))).toBe("MISS")
+  expect(status(await on("/api/count?status", { method: "HEAD" }))).toBe("HIT")
+  expect(status(await on("/api/count?status", { headers: { range: "bytes=0-3" } }))).toBe("BYPASS")
+  expect(status(await on("/api/count?status", { headers: { authorization: "a" } }))).toBe("BYPASS")
+  expect(status(await on("/api/count?status", { method: "POST" }))).toBeNull()
+  expect(status(await on("/about?status", { headers: { accept: "text/html" } }))).toBe("MISS")
+  expect(status(await on("/about?status", { headers: { accept: "text/html" } }))).toBe("HIT")
+  expect(status(await on("/about?status", { headers: { accept: "text/html", range: "bytes=0-3" } }))).toBe("BYPASS")
+
+  const keyed = withStatus({ "/api/count": { cache: { maxAge: 60, varies: ["Authorization"] } } })
+  expect(status(await keyed("/api/count?keyed", { headers: { authorization: "a" } }))).toBe("MISS")
+
+  const uncached = withStatus({ "/api/count": {} })
+  expect(status(await uncached("/api/count?none"))).toBeNull()
+
+  const off = withStatus({ "/api/count": { swr: 60 } }, false)
+  expect(status(await off("/api/count?off"))).toBeNull()
+  expect(status(await off("/api/count?off", { headers: { range: "bytes=0-3" } }))).toBeNull()
+
+  const rule = withStatus({ "/api/count": { cache: { maxAge: 60, statusHeader: "x-rule" } } }, false)
+  expect(status(await rule("/api/count?rule"), "x-rule")).toBe("MISS")
+  expect(status(await rule("/api/count?rule"))).toBeNull()
+})
+
+test("sendCacheControl sends the Cache-Control a route rule with the same options sends, on GET and HEAD alike", async () => {
+  mountStorage("cache", memoryDriver())
+  const build = (send: boolean | undefined, body: () => Response | object = () => ({ ok: true })) => {
+    const cached = cachedHandler(() => body(), {
+      maxAge: 60,
+      swr: true,
+      staleMaxAge: 30,
+      ...(send === undefined ? {} : { sendCacheControl: send }),
+      varies: ["accept-language"],
+    })
+    const handler = createAppHandler({
+      routes,
+      adapter: { render: async () => ({ body: "" }) },
+      rootId: "r",
+      serverRoutes: rawRoutes([{ name: "c", path: "/api/c", handler: async () => ({ default: cached }) }]),
+      cdnCacheHeader: "netlify-cdn-cache-control",
+    })
+    return (init?: RequestInit) => handler.fetch(new Request(`http://localhost/api/c?c631=${++runs}`, init))
+  }
+  const rule = setup(
+    { "/api/count": { cache: { maxAge: 60, swr: true, staleMaxAge: 30, varies: ["accept-language"] } } },
+    () => ({}),
+    { cdnCacheHeader: "netlify-cdn-cache-control" },
+  )
+  const expected = await rule.get("/api/count?c631-rule")
+  const value = "public, s-maxage=60, stale-while-revalidate=30"
+  expect(expected.headers.get("cache-control")).toBe(value)
+
+  const on = build(true)
+  for (const method of ["GET", "HEAD", "GET"]) {
+    const response = await on({ method })
+    expect(response.headers.get("cache-control")).toBe(expected.headers.get("cache-control"))
+    expect(response.headers.get("netlify-cdn-cache-control")).toBe(expected.headers.get("netlify-cdn-cache-control"))
+    expect(response.headers.get("vary")).toBe(expected.headers.get("vary"))
+  }
+
+  expect((await build(undefined)()).headers.get("cache-control")).toBeNull()
+  expect((await build(false)()).headers.get("cache-control")).toBeNull()
+  expect(
+    (await build(true, () => new Response("x", { headers: { "cache-control": "private" } }))()).headers.get(
+      "cache-control",
+    ),
+  ).toBe("private")
+  expect(
+    (await build(true, () => new Response("x", { headers: { "set-cookie": "a=b" } }))()).headers.get("cache-control"),
+  ).toBeNull()
+  expect((await build(true, () => new Response("x", { status: 404 }))()).headers.get("cache-control")).toBeNull()
+  expect((await on({ headers: { range: "bytes=0-1" } })).headers.get("cache-control")).toBeNull()
+})
+
+test("a rule's cache.allowQuery and cache.allowCookies key the entry, strip the rest and send Vary: Cookie on GET and HEAD alike", async () => {
+  mountStorage("cache", memoryDriver())
+  const seen: string[] = []
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    serverRoutes: rawRoutes([
+      {
+        name: "k",
+        path: "/api/k",
+        handler: async () => ({
+          default: eventHandler(
+            (event) => (
+              seen.push(`${event.url.search}|${event.request.headers.get("cookie") ?? ""}`),
+              { n: seen.length }
+            ),
+          ),
+        }),
+      },
+    ]),
+    routeRules: { "/api/k": { cache: { maxAge: 60, allowQuery: ["page"], allowCookies: ["theme"] } } },
+  })
+  const get = (path: string, init?: RequestInit) => handler.fetch(new Request(`http://localhost${path}`, init))
+  const first = await get("/api/k?page=2&utm=x", { headers: { cookie: "session=a; theme=dark" } })
+  const second = await get("/api/k?utm=y&page=2", { headers: { cookie: "theme=dark; session=b" } })
+  expect(await second.json()).toEqual(await first.json())
+  expect(seen).toEqual(["?page=2|theme=dark"])
+  const head = await get("/api/k?page=2", { method: "HEAD", headers: { cookie: "theme=dark" } })
+  const again = await get("/api/k?page=2", { headers: { cookie: "theme=dark" } })
+  for (const name of ["vary", "cache-control"]) expect(head.headers.get(name)).toBe(again.headers.get(name))
+  expect(again.headers.get("vary")).toBe("Cookie")
+  expect(seen).toHaveLength(2)
+  await get("/api/k?page=2", { headers: { cookie: "theme=light" } })
+  expect(seen).toEqual(["?page=2|theme=dark", "?page=2|theme=dark", "?page=2|theme=light"])
+})
+
+test("a page rule's allowQuery shares one rendered page between queries that differ in other parameters", async () => {
+  mountStorage("cache", memoryDriver())
+  let renders = 0
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async () => ({ body: `<p>${++renders}</p>` }) },
+    rootId: "r",
+    routeRules: { "/about": { cache: { maxAge: 60, allowQuery: ["page"] } } },
+  })
+  const get = (path: string) => handler.fetch(new Request(`http://localhost${path}`))
+  await get("/about?page=1&utm=a")
+  await get("/about?utm=b&page=1")
+  expect(renders).toBe(1)
+  await get("/about?page=2")
+  expect(renders).toBe(2)
+})
+
+test("with cache:pages on fs, page entries land in fs and function entries in memory; revalidatePath reaches the page there", async () => {
+  mountStorage("cache", memoryDriver())
+  const dir = await mkdtemp(join(tmpdir(), "hamur-cache-pages-"))
+  dirs.push(dir)
+  mountStorage("cache:pages", fsDriver({ base: dir }))
+  try {
+    const { get, renders } = sessionApp({ "/blog/**": { swr: 60 } })
+    const posts = defineCachedFunction(async () => ["a"], { maxAge: 60 })
+    await get("/blog/kinds")
+    await posts()
+    expect((await useStorage("cache:pages").getKeys("handlers")).length).toBe(1)
+    expect(await useStorage("cache").getKeys("handlers")).toEqual([])
+    expect(await useStorage("cache").getKeys("functions")).toEqual(await posts.resolveKeys())
+    await get("/blog/kinds")
+    expect(renders.count).toBe(1)
+    await revalidatePath("/blog/kinds")
+    await get("/blog/kinds")
+    expect(renders.count).toBe(2)
+  } finally {
+    await unmountStorage("cache:pages")
+  }
+})
+
+test("a test driver on cache:handlers records the set of a cached server route; pages stay on cache", async () => {
+  mountStorage("cache", memoryDriver())
+  const inner = memoryDriver()
+  const sets: string[] = []
+  mountStorage("cache:handlers", {
+    getItem: (key) => inner.getItem(key),
+    setItem: (key, value, expires) => (sets.push(key), inner.setItem(key, value, expires)),
+    hasItem: (key) => inner.hasItem(key),
+    removeItem: (key) => inner.removeItem(key),
+    getKeys: (prefix) => inner.getKeys(prefix),
+    clear: (prefix) => inner.clear(prefix),
+  })
+  try {
+    const { get, calls } = setup({ "/api/count": { swr: 60 }, "/about": { swr: 60 } }, (n) => ({ n }))
+    expect(await (await get("/api/count?recorded")).json()).toEqual({ n: 1 })
+    expect(await (await get("/api/count?recorded")).json()).toEqual({ n: 1 })
+    expect(calls.count).toBe(1)
+    expect(sets.filter((key) => key.startsWith("handlers:"))).toHaveLength(1)
+    await get("/about")
+    expect(sets.filter((key) => key.startsWith("handlers:"))).toHaveLength(1)
+    expect((await useStorage("cache").getKeys("handlers")).length).toBe(1)
+    await invalidateRouteCache("http://localhost/api/count?recorded")
+    expect(await useStorage("cache:handlers").getKeys("handlers")).toEqual([])
+  } finally {
+    await unmountStorage("cache:handlers")
+  }
+})
+
+test("an swr page whose load calls noStore() renders on each request and answers private, no-store with no rule, CDN or tag header", async () => {
+  mountStorage("cache", memoryDriver())
+  let loads = 0
+  const post: LazyRoute = {
+    name: "post",
+    path: "/post",
+    children: [],
+    component: async () => ({ default: "post" }),
+    loader: async () => ({ load: typedLoad(() => (noStore(), ++loads)) }),
+  }
+  const handler = createAppHandler({
+    routes: [post],
+    adapter: { render: async () => ({ body: "<p>post</p>" }) },
+    rootId: "r",
+    routeRules: { "/post": { swr: 60, headers: { "cache-control": "public, max-age=600" } } },
+    cdnCacheHeader: "cdn-cache-control",
+    cdnTagHeader: "cache-tag",
+    asyncContext: () => new AsyncLocalStorage<RequestStore>(),
+  })
+  for (let i = 1; i <= 2; i++) {
+    const response = await handler.fetch(new Request("http://localhost/post", { headers: { accept: "text/html" } }))
+    expect([
+      response.status,
+      response.headers.get("cache-control"),
+      response.headers.get("cdn-cache-control"),
+      response.headers.get("cache-tag"),
+    ]).toEqual([200, "private, no-store", null, null])
+    expect(loads).toBe(i)
+  }
+})
+
+test("noStore in a cached function a load reads leaves an swr page unstored and a page with no rule private, no-store", async () => {
+  mountStorage("cache", memoryDriver())
+  const runs = { loads: 0, reads: 0 }
+  const latest = defineCachedFunction(async () => (noStore(), ++runs.reads), { maxAge: 60 })
+  const post: LazyRoute = {
+    name: "post",
+    path: "/post",
+    children: [],
+    component: async () => ({ default: "post" }),
+    loader: async () => ({ load: typedLoad(async () => (++runs.loads, await latest())) }),
+  }
+  const app = (routeRules: Record<string, RouteRule>) =>
+    createAppHandler({
+      routes: [post],
+      adapter: { render: async () => ({ body: "<p>post</p>" }) },
+      rootId: "r",
+      routeRules,
+      asyncContext: () => new AsyncLocalStorage<RequestStore>(),
+    })
+  const get = async (handler: ReturnType<typeof createAppHandler>) =>
+    (await handler.fetch(new Request("http://localhost/post", { headers: { accept: "text/html" } }))).headers.get(
+      "cache-control",
+    )
+  const cached = app({ "/post": { swr: 60 } })
+  expect([await get(cached), await get(cached)]).toEqual(["private, no-store", "private, no-store"])
+  expect(runs).toEqual({ loads: 2, reads: 2 })
+  expect(await get(app({}))).toBe("private, no-store")
+  expect(runs).toEqual({ loads: 3, reads: 3 })
+})
+
+test("the prerender of a page whose load calls noStore fails", async () => {
+  const post: LazyRoute = {
+    name: "post",
+    path: "/post",
+    children: [],
+    component: async () => ({ default: "post" }),
+    loader: async () => ({ load: typedLoad(({ event }) => (noStore(event), 1)) }),
+  }
+  const handler = createAppHandler({
+    routes: [post],
+    adapter: { render: async () => ({ body: "<p>post</p>" }) },
+    rootId: "r",
+    server: { logLevel: "silent" },
+  })
+  const response = await handler.fetch(
+    markPrerender(new Request("http://localhost/post", { headers: { accept: "text/html" } })),
+  )
+  expect(response.status).toBe(500)
+  await response.body?.cancel()
+})
+
+test("a rule's cache.staleIfError and a sendCacheControl handler's staleIfError add stale-if-error to Cache-Control", async () => {
+  mountStorage("cache", memoryDriver())
+  const rule = setup({ "/api/count": { cache: { maxAge: 10, staleIfError: 600 } } }, () => ({}))
+  for (const path of ["/api/count?c642", "/api/count?c642"])
+    expect((await rule.get(path)).headers.get("cache-control")).toBe(
+      "public, s-maxage=10, stale-while-revalidate=31536000, stale-if-error=600",
+    )
+  const plain = setup({ "/api/count": { cache: { maxAge: 10 } } }, () => ({}))
+  expect((await plain.get("/api/count?c642-plain")).headers.get("cache-control")).toBe(
+    "public, s-maxage=10, stale-while-revalidate=31536000",
+  )
+
+  const cached = cachedHandler(() => ({ ok: true }), {
+    maxAge: 60,
+    staleMaxAge: 30,
+    staleIfError: 600,
+    sendCacheControl: true,
+  })
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    serverRoutes: rawRoutes([{ name: "c", path: "/api/c", handler: async () => ({ default: cached }) }]),
+  })
+  expect((await handler.fetch(new Request("http://localhost/api/c?c642"))).headers.get("cache-control")).toBe(
+    "public, s-maxage=60, stale-while-revalidate=30, stale-if-error=600",
+  )
+})
+
+test("an entry staleIfError serves for a failed fill is sent with s-maxage=0, keeping stale-if-error", async () => {
+  mountStorage("cache", memoryDriver())
+  const T0 = Date.UTC(2026, 0, 1)
+  try {
+    setSystemTime(new Date(T0))
+    const { get, calls } = setup(
+      { "/api/count": { cache: { maxAge: 10, swr: false, staleIfError: 600, statusHeader: true } } },
+      (n) => {
+        if (n > 1) throw new Error("down")
+        return { n }
+      },
+    )
+    const first = await get("/api/count?c642-rescue")
+    expect([first.headers.get("x-hamur-cache"), first.headers.get("cache-control")]).toEqual([
+      "MISS",
+      "public, s-maxage=10, stale-if-error=600",
+    ])
+    setSystemTime(new Date(T0 + 11000))
+    const rescued = await get("/api/count?c642-rescue")
+    expect([
+      rescued.status,
+      await rescued.json(),
+      rescued.headers.get("x-hamur-cache"),
+      rescued.headers.get("cache-control"),
+    ]).toEqual([200, { n: 1 }, "STALE", "public, s-maxage=0, stale-if-error=600"])
+    expect(calls.count).toBe(2)
+  } finally {
+    setSystemTime()
+  }
+})

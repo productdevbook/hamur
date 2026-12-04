@@ -1,0 +1,38 @@
+import { defineComponent, h, inject, useId } from "vue"
+import type { PropType } from "vue"
+import { SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
+import { AppKey } from "./context.ts"
+
+const isServer = typeof document === "undefined"
+
+export interface ServerIslandProps {
+  /** The name of a component under `app/server-islands/`. */
+  name: string
+  props?: Record<string, unknown>
+}
+
+/**
+ * A component rendered on the server in its own request; the page holds the `fallback` slot, the core swaps the answer in,
+ * and Vue never renders or hydrates it.
+ */
+export const ServerIsland = defineComponent({
+  name: "ServerIsland",
+  props: {
+    name: { type: String, required: true },
+    props: { type: Object as PropType<ServerIslandProps["props"]>, default: undefined },
+  },
+  setup(props, { slots }) {
+    const app = inject(AppKey, null)
+    if (!app) throw new Error("ServerIsland must be rendered inside a Hamur app")
+    const id = useId()
+    if (isServer)
+      return renderServerIsland(app, id, props.name, props.props).attributes.then(
+        (attributes) => () => h(SERVER_ISLAND_ELEMENT, attributes, slots.fallback?.()),
+      )
+    // While hydrating, the server's element keeps its attributes and nodes: Vue patches every prop of a custom element, so it has none, and no children to compare.
+    if (app.asyncData.hydrating) return () => h(SERVER_ISLAND_ELEMENT)
+    const given =
+      props.props && Object.keys(props.props).length ? { props: serverIslandProps(props.name, props.props) } : {}
+    return () => h(SERVER_ISLAND_ELEMENT, { name: props.name, ...given }, slots.fallback?.())
+  },
+})

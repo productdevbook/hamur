@@ -1,0 +1,67 @@
+name: docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-4x8
+    timeout-minutes: 15
+    env:
+      HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      - name: Build the docs site
+        run: bun ../../packages/hamur/bin/hamur.ts build . --preset cloudflare-static
+        working-directory: apps/web
+      - name: Deploy to Cloudflare
+        if: env.HAS_CLOUDFLARE == 'true'
+        run: bunx wrangler@4.152.0 deploy --config .output/wrangler.json
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Every built page answers 200
+        if: env.HAS_CLOUDFLARE == 'true'
+        working-directory: apps/web/.output/public
+        run: |
+          # A first deploy creates the custom domain; its DNS record takes a while to resolve.
+          for attempt in $(seq 1 30); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' https://server.hamur.dev/ || true)" = 200 ] && break
+            sleep 10
+          done
+          failed=0
+          for file in $(find . -name index.html | sort); do
+            path="${file#.}"; path="${path%index.html}"; path="${path%/}"; path="${path:-/}"
+            status=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 2 --retry-all-errors "https://server.hamur.dev${path}" || true)
+            echo "$status $path"
+            case "$status" in
+              200) ;;
+              3??) echo "::error::${path} answered ${status}, a redirect: pages are linked and served without a trailing slash"; failed=1 ;;
+              *) failed=1 ;;
+            esac
+          done
+          exit $failed

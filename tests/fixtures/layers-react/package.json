@@ -1,0 +1,9 @@
+{
+  "name": "layers-react",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*",
+    "#base/*": "./layers/base/app/*"
+  }
+}

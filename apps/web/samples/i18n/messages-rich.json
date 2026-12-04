@@ -1,0 +1,5 @@
+{
+  "home": { "bold": "Hello <b>{name}</b>!" },
+  "rate": "{ratio, number, ::percent}",
+  "distance": "{km, number, ::unit/kilometer unit-width-short}"
+}

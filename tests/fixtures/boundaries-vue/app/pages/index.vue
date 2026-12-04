@@ -1,0 +1,12 @@
+<script setup lang="ts">
+import { Link } from "@hamur/adapter-vue"
+</script>
+
+<template>
+  <main>
+    <h1>Home</h1>
+    <Link to="/dash/broken">Dash broken</Link>
+    <Link to="/dash/render-broken">Dash render-broken</Link>
+    <Link to="/shop/7">Shop 7</Link>
+  </main>
+</template>

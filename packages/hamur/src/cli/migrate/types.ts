@@ -1,0 +1,82 @@
+import type { Edit } from "../../build/source-scan.ts"
+
+export type Status = "same" | "manual" | "none"
+
+export type Match =
+  | { kind: "import"; from: string; name?: string }
+  | { kind: "global"; name: string; side?: "app" | "server" }
+  | { kind: "call"; name: string }
+  | { kind: "element"; name: string }
+  | { kind: "attribute"; name: string }
+  | { kind: "config"; key: string }
+  | { kind: "module"; name: string }
+  | { kind: "file"; glob: string }
+  | { kind: "dependency"; name: string }
+  | { kind: "export"; name: string }
+  | { kind: "directive"; name: string }
+
+export type Rewrite =
+  | { kind: "rename"; to: string }
+  | { kind: "import"; from: string; name?: string }
+  | { kind: "add-import"; from: string }
+  | { kind: "key"; to: string }
+  | { kind: "move"; to: string }
+  | { kind: "transform"; name: string }
+
+export interface MigrationRow {
+  match: Match
+  /** The report's Hamur cell, as Markdown; `–` for `none`. */
+  hamur: string
+  status: Status
+  /** Required for `manual` and `none`: one sentence without a full stop. */
+  note?: string
+  /** Never on a `none` row. */
+  rewrite?: Rewrite
+  /** For `none`: the item that would add it. */
+  issue?: `C-${number}`
+}
+
+export interface MigrationSource {
+  id: "nuxt" | "next" | "sveltekit" | "astro"
+  /** The report's heading: "Nuxt", "Next.js", "SvelteKit", "Astro". */
+  name: string
+  /** Config file names; the first that exists wins. */
+  config: string[]
+  /** A dependency that recognises the app. */
+  packages: string[]
+  /** The directories, and root files, that are read besides the config and `package.json`. */
+  dirs: string[]
+  skip: string[]
+  /** The import specifiers, and the package names, the source owns. */
+  specifiers: RegExp
+  rows: MigrationRow[]
+  /** Globs of files that `--write` reports and never rewrites. */
+  leave?: string[]
+  transforms?: Record<string, (file: SourceFile) => FixResult>
+  /** Rewrites that run over every code file `--write` may change, with no row to name them: a prop the source and Hamur spell differently. */
+  renames?: Record<string, (file: SourceFile) => FixResult>
+}
+
+export interface SourceFile {
+  /** Relative to `dir`, with `/`. */
+  path: string
+  source: string
+  /** The code ranges masked with `mask`, a template's comments and styles blanked, everything else as in `source`. */
+  masked: string
+  code: Array<{ start: number; end: number; lang: "ts" | "js" }>
+  /** `.vue`, `.svelte` and `.astro` only. */
+  template: Array<{ start: number; end: number }>
+}
+
+export interface FixResult {
+  edits: Edit[]
+  left: Array<{ at: number; reason: string }>
+  /** Names the rewritten file now exports for the door, `server/index.ts`, which `--write` re-exports there. */
+  door?: string[]
+  /** Names the rewritten file now imports, merged into its imports as a row's are. */
+  imports?: Array<{ from: string; name: string }>
+  /** Imports the rewrite leaves unused, by the offset of their statement: the binding `name`, or the whole statement. */
+  unused?: Array<{ at: number; name?: string }>
+  /** Files the rewrite creates, relative to `dir`, each with the names it exports for the door. */
+  files?: Array<{ path: string; text: string; door?: string[] }>
+}

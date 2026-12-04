@@ -1,0 +1,339 @@
+import "../server/app-side.ts"
+import { AsyncLocalStorage } from "node:async_hooks"
+import { existsSync, readFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { createHooks } from "../hooks/index.ts"
+import { createHookStats } from "./hook-stats.ts"
+import { postingExporter } from "./spans.ts"
+import type { AppHooks } from "../app/hooks.ts"
+import type { RootLogger } from "../log/index.ts"
+import { logLine, toWire, type WireLogRecord } from "../log/wire.ts"
+import { openInEditorEndpoint, REQUEST_ID_META } from "../runtime/overlay.ts"
+import "../presets/node-handler.ts"
+import { createAppHandler, type AppHandlerOptions } from "../runtime/handler.ts"
+import { createPageProbe } from "../app/client-paths.ts"
+import { createLinkCheck } from "../app/link-check.ts"
+import { setLinkCheck } from "../app/link.ts"
+import { requestStore } from "../server/context.ts"
+import { bunRedis, startCron } from "../presets/bun.ts"
+import type { ScheduledTask } from "../server/cron.ts"
+import { useLogger } from "../server/event.ts"
+import { pubsubUrl, startPubsub } from "../server/pubsub.ts"
+import { cancelTaskRun, runOnStart, watchEnqueued, watchTaskRuns } from "../server/task.ts"
+import { escapeHtml } from "../shared/escape.ts"
+import type { ServerHooks } from "../server/plugin.ts"
+import { addPublisher, socketHandlers, type PlatformSocket, type SocketBinding } from "../server/websocket.ts"
+import { setRuntimeEnv } from "../server/runtime-env.ts"
+import { absentBindings, declaredBindings, startDevBindings, type DevBindingsOptions } from "./bindings.ts"
+import { devServerRoutes } from "./server-routes.ts"
+import { createTaskRunPoster } from "./task-runs.ts"
+import { LOG_BUFFER } from "./logs.ts"
+import { OVERLAY_HOOK_SOURCE, mappedStack, overlayWorthy, serverOverlayInfo, withOverlay } from "./overlay.ts"
+import {
+  applyPublicPatches,
+  PUBLIC_PATCH_FILE,
+  type RunnerMessage,
+  type SocketCommand,
+  type WorkerMessage,
+  type WorkerRequest,
+  type WorkerResponse,
+} from "./protocol.ts"
+
+const post = (message: WorkerMessage) => process.send!(message)
+/** `ssr-process.ts` gets the build's entry as its first argument; the chunks and their maps sit next to it. */
+const chunkDir = process.argv[2] ? dirname(process.argv[2]) : undefined
+
+const OVERLAY_LOG_LINES = 50
+
+const LINK = /<link\b[^>]*>/gi
+const ATTRIBUTE = /([^\s"'<>/=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
+
+/** The `href` of each `<link rel="stylesheet">` in the dev client tags, once each, in order. */
+export function stylesheetHrefs(tags: string): string[] {
+  const found = new Set<string>()
+  for (const link of tags.match(LINK) ?? []) {
+    const attributes: Record<string, string> = {}
+    for (const [, name, double, single] of link.matchAll(ATTRIBUTE))
+      attributes[name!.toLowerCase()] = (double ?? single)!
+    if (attributes.rel?.toLowerCase().split(/\s+/).includes("stylesheet") && attributes.href)
+      found.add(attributes.href.replaceAll("&quot;", '"').replaceAll("&amp;", "&"))
+  }
+  return [...found]
+}
+
+async function withRequestIdMeta(response: Response, id: string): Promise<Response> {
+  if (!response.headers.get("content-type")?.startsWith("text/html")) return response
+  const html = await response.text()
+  const end = html.indexOf("</head>")
+  const meta = `<meta name="${REQUEST_ID_META}" content="${escapeHtml(id)}">`
+  const headers = new Headers(response.headers)
+  headers.delete("content-length")
+  return new Response(end === -1 ? html : `${html.slice(0, end)}${meta}${html.slice(end)}`, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}
+
+/** A generation's schedules start once its plugins are ready and the runner says it serves (after the one before stopped its own), and stop at retire. */
+export function devSchedules(
+  schedules: readonly ScheduledTask[],
+  start: (schedules: readonly ScheduledTask[]) => () => void = startCron,
+) {
+  let ready = false
+  let serving = false
+  let retired = false
+  let stop: (() => void) | undefined
+  const begin = () => {
+    if (ready && serving && !retired && !stop && schedules.length) stop = start(schedules)
+  }
+  return {
+    ready() {
+      ready = true
+      begin()
+    },
+    serve() {
+      serving = true
+      begin()
+    },
+    retire() {
+      retired = true
+      stop?.()
+      stop = undefined
+    },
+  }
+}
+
+/** Runs the app handler inside the dev SSR process; the dev client tags of each request go into `<head>`. `schedules` (with `devServer.tasks`) run once it is ready, until a newer generation serves; `startTasks` (`tasks.runOnStart`) run when the runner says this is its first generation. */
+export function listen(
+  {
+    devBindings,
+    devSpans,
+    devFetchLog,
+    ...options
+  }: Omit<AppHandlerOptions, "hooks" | "files" | "devLinkCheck"> & {
+    devRoot?: string
+    devBindings?: DevBindingsOptions
+    devSpans?: boolean
+  },
+  schedules: readonly ScheduledTask[] = [],
+  startTasks: readonly string[] = [],
+): void {
+  const hookStats = createHookStats()
+  const hooks = createHooks<ServerHooks & AppHooks>({ wrap: hookStats.wrap })
+  const clientTags = new AsyncLocalStorage<{ tags: string; error?: unknown }>()
+  hooks.hook("render:html", (parts) => {
+    const tags = clientTags.getStore()?.tags
+    if (tags) parts.head.push(tags)
+  })
+  hooks.hook("error", (error) => {
+    const store = clientTags.getStore()
+    if (store) store.error = error
+  })
+  const root = options.devRoot?.replace(/\/+$/, "")
+  const devLinkCheck: AppHandlerOptions["devLinkCheck"] = (table, paths, baseURL, warn) => {
+    const pageFile = (): string | undefined => {
+      const event = requestStore()?.event
+      if (!event) return undefined
+      try {
+        const file = table.match(event.url.pathname)?.chain.at(-1)?.file
+        return file && root && file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file
+      } catch {
+        return undefined
+      }
+    }
+    setLinkCheck(
+      createLinkCheck({
+        baseURL,
+        paths,
+        matchPage: createPageProbe(table, paths, baseURL),
+        rendered: pageFile,
+        report: warn,
+      }).check,
+    )
+  }
+  const patchFile = chunkDir && join(chunkDir, PUBLIC_PATCH_FILE)
+  if (patchFile && existsSync(patchFile))
+    applyPublicPatches(
+      [options.runtimeConfig?.public as Record<string, unknown> | undefined, options.config?.public],
+      JSON.parse(readFileSync(patchFile, "utf8")),
+    )
+  const own = devSpans && !options.server?.tracing
+  const tracing = devSpans
+    ? {
+        ...(own ? { server: { ...options.server, tracing: { propagate: false, otlp: false } as const } } : {}),
+        lifetime: "request" as const,
+        spanExporters: [postingExporter((spans) => post({ spans }))],
+      }
+    : {}
+  const handler = createAppHandler({
+    ...options,
+    ...tracing,
+    hooks,
+    devLinkCheck,
+    ...(devFetchLog ? { devFetchLog } : {}),
+    devScripts: [OVERLAY_HOOK_SOURCE],
+    asyncContext: () => new AsyncLocalStorage(),
+    errorStack: (error) => mappedStack(error, chunkDir, process.cwd()),
+    globalCss: () => stylesheetHrefs(clientTags.getStore()?.tags ?? ""),
+  })
+  const recent: WireLogRecord[] = []
+  let logQueue = Promise.resolve()
+  // `setServerLogger` holds the handler's root logger. The default sink prints nothing here (the runner sets HAMUR_LOG_FORMAT=false); the runner prints and keeps every record.
+  ;(useLogger() as RootLogger).addSink({
+    write(record) {
+      const wire = toWire(record)
+      recent.push(wire)
+      if (recent.length > LOG_BUFFER) recent.splice(0, recent.length - LOG_BUFFER)
+      const { err } = record
+      logQueue = logQueue
+        .then(
+          async () =>
+            void post({
+              log: err instanceof Error ? toWire(record, (await serverOverlayInfo(err, chunkDir)).stack) : wire,
+            }),
+        )
+        .catch(() => {})
+    },
+  })
+  const idHeader = (options.server?.requestIdHeader ?? "x-request-id").toLowerCase()
+  const events = socketHandlers()
+  addPublisher((topic, data, json) => events.topics.publish(topic, data, undefined, json))
+  const pubsub = options.server?.pubsub
+  if (pubsub)
+    startPubsub({ url: pubsubUrl(pubsub, process.env), channelPrefix: pubsub.channelPrefix, connect: bunRedis })
+  const bindings = devBindings
+    ? startDevBindings(devBindings)
+        .then((proxy) => {
+          const absent = absentBindings(declaredBindings(devBindings.configPath, devBindings.environment), proxy.env)
+          if (absent.length) post({ absentBindings: absent })
+          setRuntimeEnv(() => proxy.env as Record<string, unknown>)
+          return proxy
+        })
+        .catch((error) => {
+          useLogger()
+            .child({ name: "hamur" })
+            .error(error instanceof Error ? error.message : String(error))
+          return undefined
+        })
+    : undefined
+  const taskRuns = createTaskRunPoster((runs) => post({ taskRuns: runs }))
+  watchTaskRuns(taskRuns.add)
+  // The runner ends a generation with SIGTERM: the `close` hook and the bindings proxy dispose run once; a hung one does not hold the exit.
+  process.once("SIGTERM", () => {
+    const stopped = Promise.allSettled([handler.close(), bindings?.then((proxy) => proxy?.dispose())]).finally(
+      taskRuns.flush,
+    )
+    void Promise.race([stopped, Bun.sleep(3000)]).finally(() => process.exit(0))
+  })
+  const sockets = new Map<number, PlatformSocket>()
+  const command = (message: SocketCommand) => post(message)
+
+  function relayed(socket: number, data: SocketBinding): PlatformSocket {
+    return {
+      data,
+      send: (payload) => command({ socket, command: "send", data: payload }),
+      close: (code, reason) => command({ socket, command: "close", code, reason }),
+    }
+  }
+
+  async function request(data: WorkerRequest): Promise<void> {
+    const proxy = await bindings
+    const request = new Request(data.url, { method: data.method, headers: data.headers, body: data.body })
+    const store: { tags: string; error?: unknown } = { tags: data.clientTags }
+    let upgrade: WorkerResponse["upgrade"]
+    const platform = {
+      address: data.address,
+      ...(proxy ? { env: proxy.env, ctx: proxy.ctx, caches: proxy.caches } : {}),
+      upgrade: (binding: unknown, headers: Headers) => {
+        sockets.set(data.id, relayed(data.id, binding as SocketBinding))
+        upgrade = { socket: data.id, headers: [...headers] }
+        return true
+      },
+    }
+    let response = await clientTags.run(store, () => handler.fetch(request, platform))
+    const id = response.headers.get(idHeader)
+    let error: WorkerResponse["error"]
+    if (store.error !== undefined) {
+      const lines = id
+        ? recent
+            .filter((record) => record.bindings.reqId === id)
+            .slice(-OVERLAY_LOG_LINES)
+            .map(logLine)
+        : []
+      response = await withOverlay(
+        response,
+        store.error,
+        chunkDir,
+        lines,
+        data.build,
+        openInEditorEndpoint(options.baseURL ?? "/"),
+      )
+      if (overlayWorthy(store.error)) {
+        const { message, file, line, column, frame } = await serverOverlayInfo(store.error, chunkDir)
+        error = { message, ...(file !== undefined ? { file, line, column } : {}), ...(frame ? { frame } : {}) }
+      }
+    }
+    if (id) response = await withRequestIdMeta(response, id)
+    const body = await response.arrayBuffer()
+    const message: WorkerResponse = {
+      id: data.id,
+      status: response.status,
+      headers: [...response.headers],
+      body,
+      ...(upgrade ? { upgrade } : {}),
+      ...(error ? { error } : {}),
+    }
+    post(message)
+  }
+
+  watchEnqueued((enqueued) => post({ enqueued }))
+  const scheduler = devSchedules(schedules)
+  process.on("message", async (data: RunnerMessage) => {
+    if ("cancelTaskRun" in data) {
+      const cancelled = cancelTaskRun(data.cancelTaskRun)
+      taskRuns.flush()
+      return post({ taskRunCancelled: { id: data.cancelTaskRun, cancelled } })
+    }
+    if ("hooks" in data) return post({ hooks: hookStats.snapshot() })
+    if ("serverRoutes" in data)
+      return post({
+        serverRoutes: await devServerRoutes(
+          options.serverRoutes ?? [],
+          options.serverMiddleware ?? [],
+          options.baseURL ?? "/",
+        ),
+      })
+    if ("runtimeConfig" in data) {
+      try {
+        return post({
+          runtimeConfig: JSON.parse(JSON.stringify(options.runtimeConfig ?? { public: options.config?.public ?? {} })),
+        })
+      } catch (error) {
+        return post({ runtimeConfigError: error instanceof Error ? error.message : String(error) })
+      }
+    }
+    if ("serve" in data) {
+      if (data.start) void runOnStart(startTasks).then(() => post({ startDone: true }))
+      return scheduler.serve()
+    }
+    if ("retire" in data) {
+      scheduler.retire()
+      return post({ retired: true })
+    }
+    if (!("event" in data)) return request(data)
+    const socket = sockets.get(data.socket)
+    if (!socket) return
+    if (data.event === "open") return events.open(socket)
+    if (data.event === "message") return events.message(socket, data.data)
+    sockets.delete(data.socket)
+    return events.close(socket, data.code, data.reason)
+  })
+  // A plugin that rejects is reported by every request, as before; one that never settles is reported by the runner.
+  void Promise.all([handler.ready(), bindings])
+    .then(
+      () => scheduler.ready(),
+      () => {},
+    )
+    .then(() => post({ ready: true }))
+}

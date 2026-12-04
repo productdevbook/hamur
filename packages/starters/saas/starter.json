@@ -1,0 +1,4 @@
+{
+  "description": "Password sign-in with a session and a protected dashboard",
+  "libraries": ["react", "html"]
+}

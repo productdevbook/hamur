@@ -1,0 +1,29 @@
+{
+  "name": "todo-db",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*",
+    "#shared/*": "./shared/*"
+  },
+  "scripts": {
+    "dev": "hamur dev",
+    "build": "hamur build",
+    "preview": "hamur preview",
+    "typecheck": "hamur typegen && tsc --noEmit",
+    "postinstall": "hamur typegen"
+  },
+  "dependencies": {
+    "@hamur/db": "^0.0.1",
+    "@hamur/adapter-react": "^0.0.1",
+    "hamur": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2"
+  }
+}

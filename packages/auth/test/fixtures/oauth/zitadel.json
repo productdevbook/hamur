@@ -1,0 +1,11 @@
+{
+  "sub": "217413812342412312",
+  "name": "Jane Doe",
+  "given_name": "Jane",
+  "family_name": "Doe",
+  "locale": "en",
+  "updated_at": 1762992000,
+  "preferred_username": "jane@example.zitadel.cloud",
+  "email": "jane@example.com",
+  "email_verified": true
+}

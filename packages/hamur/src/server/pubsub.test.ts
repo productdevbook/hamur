@@ -1,0 +1,437 @@
+import { afterEach, expect, spyOn, test } from "bun:test"
+import { defineCachedFunction, revalidateTag, sha256 } from "./cache.ts"
+import { createEvent } from "./event.ts"
+import { MAX_MESSAGE, MAX_PAYLOAD, pubsubUrl, shownUrl, startPubsub, type Pubsub, type PubsubClient } from "./pubsub.ts"
+import { presence } from "./presence.ts"
+import { memoryDriver } from "./storage/drivers/memory.ts"
+import { mountStorage, useStorage } from "./storage/index.ts"
+import {
+  addPublisher,
+  publish,
+  socketHandlers,
+  subscribe,
+  type PlatformSocket,
+  type WebSocketData,
+  type WebSocketPeer,
+} from "./websocket.ts"
+
+/** A Redis server in memory: a message published by one client reaches every client that listens on the channel. */
+class Hub {
+  down = false
+  /** While set, a SUBSCRIBE is acknowledged only once it resolves. */
+  gate: Promise<void> | undefined
+  readonly clients = new Set<FakeRedis>()
+  readonly published: Array<[channel: string, message: string]> = []
+
+  send(channel: string, message: string): void {
+    for (const client of this.clients) client.listeners.get(channel)?.(message, channel)
+  }
+
+  /** Ends every open connection, as a Redis restart does. */
+  drop(): void {
+    for (const client of [...this.clients]) client.lose()
+  }
+}
+
+class FakeRedis implements PubsubClient {
+  connected = false
+  readonly listeners = new Map<string, (message: string, channel: string) => void>()
+  readonly commands: string[] = []
+
+  constructor(
+    private readonly hub: Hub,
+    private readonly closed: (error?: Error) => void,
+  ) {}
+
+  async connect(): Promise<void> {
+    if (this.hub.down) throw new Error("connect ECONNREFUSED")
+    this.connected = true
+    this.hub.clients.add(this)
+  }
+
+  async publish(channel: string, message: string): Promise<number> {
+    this.hub.published.push([channel, message])
+    this.hub.send(channel, message)
+    return 1
+  }
+
+  async subscribe(channel: string, listener: (message: string, channel: string) => void): Promise<number> {
+    this.commands.push(`subscribe ${channel}`)
+    this.listeners.set(channel, listener)
+    await this.hub.gate
+    return 1
+  }
+
+  async unsubscribe(channel: string): Promise<void> {
+    this.commands.push(`unsubscribe ${channel}`)
+    this.listeners.delete(channel)
+  }
+
+  close(): void {
+    this.connected = false
+    this.hub.clients.delete(this)
+  }
+
+  lose(): void {
+    this.close()
+    this.closed(new Error("connection lost"))
+  }
+}
+
+const started: Pubsub[] = []
+const removers: Array<() => void> = []
+afterEach(() => {
+  for (const pubsub of started.splice(0)) pubsub.close()
+  for (const remove of removers.splice(0)) remove()
+})
+
+function start(hub: Hub, retries?: Array<() => void>, delays?: number[]): Pubsub {
+  const pubsub = startPubsub({
+    url: "redis://:secret@cache:6379/2",
+    channelPrefix: "hamur:",
+    connect: (_url, closed) => new FakeRedis(hub, closed),
+    ...(retries ? { delay: (ms: number, retry: () => void) => (delays?.push(ms), retries.push(retry), () => {}) } : {}),
+  })
+  started.push(pubsub)
+  return pubsub
+}
+
+/** The local deliveries of `publish`, through a publisher as a preset registers one; `next()` resolves with the next one. */
+function localPeers() {
+  const got: Array<[string, WebSocketData]> = []
+  const waiting: Array<(value: [string, WebSocketData]) => void> = []
+  removers.push(
+    addPublisher((topic, data) => {
+      const resolve = waiting.shift()
+      if (resolve) resolve([topic, data])
+      else got.push([topic, data])
+    }),
+  )
+  return {
+    next: () =>
+      got.length
+        ? Promise.resolve(got.shift()!)
+        : new Promise<[string, WebSocketData]>((resolve) => waiting.push(resolve)),
+  }
+}
+
+/** A local peer subscribed to `topics`, so the instance subscribes to their channels: a message from another instance reaches an instance only on a topic one of its peers holds. */
+async function hold(...topics: string[]): Promise<void> {
+  const socket: PlatformSocket = {
+    data: { event: createEvent(new Request("http://localhost/ws")), hooks: {} },
+    send() {},
+    close() {},
+  }
+  await socketHandlers().open(socket)
+  for (const topic of topics) socket.data.peer!.subscribe(topic)
+}
+
+const other = (body: Record<string, unknown>) => JSON.stringify({ i: "another-instance", ...body })
+
+test("url falls back to REDIS_URL, neither fails the start, and the logged URL has no password", () => {
+  expect(pubsubUrl({ url: "redis://a:6379" }, { REDIS_URL: "redis://b:6379" })).toBe("redis://a:6379")
+  expect(pubsubUrl({}, { REDIS_URL: "redis://b:6379" })).toBe("redis://b:6379")
+  expect(() => pubsubUrl({}, {})).toThrow(new Error("server.pubsub needs url or REDIS_URL"))
+  expect(() => pubsubUrl({}, { REDIS_URL: "http://b" })).toThrow(
+    new Error("REDIS_URL must be a redis:// or rediss:// URL"),
+  )
+  expect(shownUrl("redis://:secret@cache:6379/2")).toBe("redis://cache:6379/2")
+  expect(shownUrl("rediss://user:secret@cache")).toBe("rediss://user@cache")
+})
+
+test("publish sends { i, t } for text, { i, b } for bytes and { i, t, j: true } for a value on <prefix>ws:<topic>, and still reaches the local peers", async () => {
+  const hub = new Hub()
+  const pubsub = start(hub)
+  await pubsub.ready()
+  const local = localPeers()
+  await publish("room", "hi")
+  expect(await local.next()).toEqual(["room", "hi"])
+  await publish("room", new Uint8Array([0, 1, 255]))
+  await publish("room", { n: 1 })
+  expect(hub.published).toEqual([
+    ["hamur:ws:room", JSON.stringify({ i: pubsub.id, t: "hi" })],
+    ["hamur:ws:room", JSON.stringify({ i: pubsub.id, b: "AAH/" })],
+    ["hamur:ws:room", JSON.stringify({ i: pubsub.id, t: '{"n":1}', j: true })],
+  ])
+})
+
+test("a message from another instance reaches the local peers once, text or bytes; one with this instance's id is skipped", async () => {
+  const hub = new Hub()
+  const pubsub = start(hub)
+  await pubsub.ready()
+  const events = socketHandlers()
+  removers.push(addPublisher((topic, data) => events.topics.publish(topic, data)))
+  const sent: WebSocketData[] = []
+  const socket: PlatformSocket = {
+    data: { event: createEvent(new Request("http://localhost/ws")), hooks: {} },
+    send: (data) => void sent.push(data),
+    close() {},
+  }
+  await events.open(socket)
+  const peer = socket.data.peer as WebSocketPeer
+  peer.subscribe("room")
+  const local = localPeers()
+  hub.send("hamur:ws:room", JSON.stringify({ i: pubsub.id, t: "mine" }))
+  hub.send("hamur:ws:room", other({ t: "theirs" }))
+  hub.send("hamur:ws:room", other({ b: "AAH/" }))
+  expect(await local.next()).toEqual(["room", "theirs"])
+  expect(await local.next()).toEqual(["room", new Uint8Array([0, 1, 255])])
+  expect(sent).toEqual(["theirs", new Uint8Array([0, 1, 255])])
+})
+
+test("the instance subscribes to a topic's channel while a local peer holds the topic, and leaves it with the last one", async () => {
+  const hub = new Hub()
+  const pubsub = start(hub)
+  await pubsub.ready()
+  const events = socketHandlers()
+  const open = async () => {
+    const socket: PlatformSocket = {
+      data: { event: createEvent(new Request("http://localhost/ws")), hooks: {} },
+      send() {},
+      close() {},
+    }
+    await events.open(socket)
+    return socket
+  }
+  const [a, b] = await Promise.all([open(), open()])
+  a.data.peer!.subscribe("room")
+  b.data.peer!.subscribe("room")
+  a.data.peer!.unsubscribe("room")
+  const subscriber = [...hub.clients].find((client) => client.commands.length)!
+  expect(subscriber.commands).toEqual(["subscribe hamur:cache:invalidate", "subscribe hamur:ws:room"])
+  await events.close(b, 1000, "")
+  expect(subscriber.commands).toEqual([
+    "subscribe hamur:cache:invalidate",
+    "subscribe hamur:ws:room",
+    "unsubscribe hamur:ws:room",
+  ])
+})
+
+test("revalidateTag on a memory tag index sends { i, call, args }; the same call from another instance moves the local counter and sends nothing back", async () => {
+  mountStorage("cache", memoryDriver())
+  const hub = new Hub()
+  const pubsub = start(hub)
+  await pubsub.ready()
+  await revalidateTag("posts")
+  expect(hub.published).toEqual([
+    ["hamur:cache:invalidate", JSON.stringify({ i: pubsub.id, call: "revalidateTag", args: [["posts"], "expire"] })],
+  ])
+  const counter = async () => (await useStorage("cache").getItem(`tags:${await sha256("news")}`)) ?? null
+  expect(await counter()).toBeNull()
+  await hold("done")
+  const local = localPeers()
+  hub.send("hamur:cache:invalidate", other({ call: "revalidateTag", args: [["news"], "expire"] }))
+  hub.send("hamur:ws:done", other({ t: "after" }))
+  await local.next()
+  expect(typeof (await counter())).toBe("number")
+  expect(hub.published).toHaveLength(1)
+})
+
+test("an expire from another instance marks this instance's memory entry expired, without sending it again", async () => {
+  mountStorage("cache-pubsub", memoryDriver())
+  const hub = new Hub()
+  const pubsub = start(hub)
+  await pubsub.ready()
+  let runs = 0
+  const cached = defineCachedFunction(
+    async function pubsubRemoteExpire() {
+      return ++runs
+    },
+    { maxAge: 3600, swr: false, base: "cache-pubsub" },
+  )
+  await hold("done")
+  expect(await cached()).toBe(1)
+  await cached.expire()
+  const [channel, message] = hub.published.at(-1)!
+  expect(channel).toBe("hamur:cache:invalidate")
+  const { call, args } = JSON.parse(message) as { call: string; args: unknown[] }
+  expect(call).toBe("expire")
+  expect(await cached()).toBe(2)
+  expect(await cached()).toBe(2)
+  const sent = hub.published.length
+  const local = localPeers()
+  hub.send("hamur:cache:invalidate", other({ call, args }))
+  hub.send("hamur:ws:done", other({ t: "after" }))
+  await local.next()
+  expect(await cached()).toBe(3)
+  expect(hub.published).toHaveLength(sent)
+})
+
+test("a 13 MiB binary publish reaches another instance, whose envelope is larger than the payload; one over 16 MiB stays local", async () => {
+  const hub = new Hub()
+  const pubsub = start(hub)
+  await pubsub.ready()
+  const local = localPeers()
+  await hold("room")
+  const large = new Uint8Array(13 * 1024 * 1024).fill(7)
+  await publish("room", large)
+  await local.next()
+  expect(hub.published).toHaveLength(1)
+  const [channel, message] = hub.published[0]!
+  expect(message.length).toBeGreaterThan(MAX_PAYLOAD)
+  expect(message.length).toBeLessThanOrEqual(MAX_MESSAGE)
+  const remote = message.replace(pubsub.id, "another-instance")
+  hub.send(channel, remote)
+  const [topic, data] = await local.next()
+  expect(topic).toBe("room")
+  expect((data as Uint8Array).byteLength).toBe(large.byteLength)
+  await publish("room", new Uint8Array(MAX_PAYLOAD + 1))
+  await local.next()
+  expect(hub.published).toHaveLength(1)
+})
+
+test("a message it cannot read is dropped with one warning: bad JSON, no id, an unknown call, bad arguments, bad base64", async () => {
+  const hub = new Hub()
+  const pubsub = start(hub)
+  await pubsub.ready()
+  await hold("room")
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    const local = localPeers()
+    hub.send("hamur:ws:room", "{not json")
+    hub.send("hamur:ws:room", JSON.stringify({ t: "no id" }))
+    hub.send("hamur:cache:invalidate", other({ call: "process.exit", args: [] }))
+    hub.send("hamur:cache:invalidate", other({ call: "revalidateTag", args: ["posts", "expire"] }))
+    hub.send("hamur:ws:room", other({ b: "not base64!" }))
+    hub.send("hamur:ws:room", other({ t: "x".repeat(MAX_PAYLOAD + 1) }))
+    hub.send("hamur:ws:room", "x".repeat(MAX_MESSAGE + 1))
+    hub.send("hamur:ws:room", other({ t: "fine" }))
+    expect(await local.next()).toEqual(["room", "fine"])
+    expect(
+      warn.mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => line.includes("server.pubsub dropped a message it cannot read")),
+    ).toHaveLength(1)
+  } finally {
+    warn.mockRestore()
+  }
+})
+
+test("a lost connection retries from 100 ms doubling to 5 s with one warning per outage, and publish meanwhile reaches local peers only", async () => {
+  const hub = new Hub()
+  const retries: Array<() => void> = []
+  const delays: number[] = []
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    const pubsub = start(hub, retries, delays)
+    await pubsub.ready()
+    hub.down = true
+    hub.drop()
+    const local = localPeers()
+    await publish("room", "while down")
+    expect(await local.next()).toEqual(["room", "while down"])
+    expect(hub.published).toEqual([])
+    for (let i = 0; i < 8; i++) {
+      retries.shift()!()
+      while (!retries.length) await Promise.resolve()
+    }
+    expect(delays).toEqual([100, 200, 400, 800, 1600, 3200, 5000, 5000, 5000])
+    hub.down = false
+    const ready = pubsub.ready()
+    retries.shift()!()
+    await ready
+    await publish("room", "back")
+    expect(hub.published.map(([channel]) => channel)).toEqual(["hamur:ws:room"])
+    hub.drop()
+    while (!retries.length) await Promise.resolve()
+    expect(delays.at(-1)).toBe(100)
+    const lines = warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes("server.pubsub lost"))
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toContain("server.pubsub lost redis://cache:6379/2; retrying")
+    expect(lines[0]).not.toContain("secret")
+  } finally {
+    warn.mockRestore()
+  }
+})
+
+test("a subscribe reader holds the topic's channel while it reads and gets each kind from another instance; a value that is not JSON is dropped", async () => {
+  const hub = new Hub()
+  const pubsub = start(hub)
+  await pubsub.ready()
+  const stop = new AbortController()
+  const messages = subscribe("doc:7", { signal: stop.signal })[Symbol.asyncIterator]()
+  const subscriber = [...hub.clients].find((client) => client.commands.length)!
+  expect(subscriber.commands).toEqual(["subscribe hamur:cache:invalidate", "subscribe hamur:ws:doc:7"])
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    hub.send("hamur:ws:doc:7", other({ t: "{not json", j: true }))
+    hub.send("hamur:ws:doc:7", other({ t: '{"n":1}', j: true }))
+    hub.send("hamur:ws:doc:7", other({ t: '{"n":1}' }))
+    hub.send("hamur:ws:doc:7", other({ b: "AAH/" }))
+    expect((await messages.next()).value).toEqual({ n: 1 })
+    expect((await messages.next()).value).toBe('{"n":1}')
+    expect((await messages.next()).value).toEqual(new Uint8Array([0, 1, 255]))
+  } finally {
+    warn.mockRestore()
+  }
+  stop.abort()
+  expect(subscriber.commands.at(-1)).toBe("unsubscribe hamur:ws:doc:7")
+})
+
+test("presence sends this instance's members on <prefix>presence:<topic>, asking at the first join; another instance's members merge and an empty list drops them", async () => {
+  const hub = new Hub()
+  const pubsub = start(hub)
+  await pubsub.ready()
+  const stop = new AbortController()
+  const lists = presence("room:9", { id: "ada" }, { signal: stop.signal })[Symbol.asyncIterator]()
+  expect((await lists.next()).value).toEqual([{ id: "ada" }])
+  await Bun.sleep(1)
+  const subscriber = [...hub.clients].find((client) => client.commands.length)!
+  expect(subscriber.commands).toEqual(["subscribe hamur:cache:invalidate", "subscribe hamur:presence:room:9"])
+  expect(hub.published).toEqual([
+    ["hamur:presence:room:9", JSON.stringify({ i: pubsub.id, m: [{ id: "ada" }], s: true })],
+  ])
+  hub.send("hamur:presence:room:9", other({ m: [{ id: "bob", data: 1 }], s: true }))
+  expect((await lists.next()).value).toEqual([{ id: "ada" }, { id: "bob", data: 1 }])
+  expect(hub.published.at(-1)).toEqual(["hamur:presence:room:9", JSON.stringify({ i: pubsub.id, m: [{ id: "ada" }] })])
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    hub.send("hamur:presence:room:9", other({ m: [{ name: "eve" }] }))
+    hub.send("hamur:presence:room:9", other({ m: "eve" }))
+    hub.send("hamur:presence:room:9", other({ m: Array.from({ length: 1001 }, (_, i) => ({ id: `m${i}` })) }))
+    hub.send("hamur:presence:room:9", other({ m: [] }))
+    expect((await lists.next()).value).toEqual([{ id: "ada" }])
+  } finally {
+    warn.mockRestore()
+  }
+  stop.abort()
+  expect(hub.published.at(-1)).toEqual(["hamur:presence:room:9", JSON.stringify({ i: pubsub.id, m: [] })])
+  expect(subscriber.commands.at(-1)).toBe("unsubscribe hamur:presence:room:9")
+})
+
+test("the join request goes out only once the presence channel is subscribed, and again with the members after a reconnect", async () => {
+  const hub = new Hub()
+  const retries: Array<() => void> = []
+  const pubsub = start(hub, retries)
+  await pubsub.ready()
+  let acknowledge!: () => void
+  hub.gate = new Promise<void>((resolve) => (acknowledge = resolve))
+  const stop = new AbortController()
+  const lists = presence("room:10", { id: "ada" }, { signal: stop.signal })[Symbol.asyncIterator]()
+  expect((await lists.next()).value).toEqual([{ id: "ada" }])
+  await Bun.sleep(1)
+  expect(hub.published).toEqual([])
+  hub.gate = undefined
+  acknowledge()
+  await Bun.sleep(1)
+  const request: [string, string] = [
+    "hamur:presence:room:10",
+    JSON.stringify({ i: pubsub.id, m: [{ id: "ada" }], s: true }),
+  ]
+  expect(hub.published).toEqual([request])
+
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    hub.drop()
+    expect(retries.length).toBe(1)
+    retries[0]!()
+    await pubsub.ready()
+    await Bun.sleep(1)
+  } finally {
+    warn.mockRestore()
+  }
+  expect(hub.published).toEqual([request, request])
+  const subscriber = [...hub.clients].find((client) => client.commands.length)!
+  expect(subscriber.commands).toContain("subscribe hamur:presence:room:10")
+  stop.abort()
+})

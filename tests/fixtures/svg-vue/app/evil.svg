@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" onload="window.svgEvil = 1">
+  <script>window.svgEvil = 2</script>
+  <style>main { display: none }</style>
+  <foreignObject width="10" height="10"><div xmlns="http://www.w3.org/1999/xhtml">foreign</div></foreignObject>
+  <a href="javascript:window.svgEvil = 3"><set attributeName="href" to="javascript:window.svgEvil = 5"/><rect class="cover" width="10" height="10" onclick="window.svgEvil = 4"/></a>
+</svg>

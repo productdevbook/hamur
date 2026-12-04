@@ -1,0 +1,79 @@
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes hamur-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes hamur-fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes hamur-slide-in {
+    from {
+      opacity: 0;
+      transform: translateX(2rem);
+    }
+  }
+  @keyframes hamur-slide-out {
+    to {
+      opacity: 0;
+      transform: translateX(-2rem);
+    }
+  }
+  @keyframes hamur-slide-in-back {
+    from {
+      opacity: 0;
+      transform: translateX(-2rem);
+    }
+  }
+  @keyframes hamur-slide-out-back {
+    to {
+      opacity: 0;
+      transform: translateX(2rem);
+    }
+  }
+
+  ::view-transition-old(root) {
+    animation: hamur-fade-out 200ms ease both;
+  }
+  ::view-transition-new(root) {
+    animation: hamur-fade-in 200ms ease both;
+  }
+  :root:active-view-transition-type(slide)::view-transition-old(root) {
+    animation-name: hamur-slide-out;
+  }
+  :root:active-view-transition-type(slide)::view-transition-new(root) {
+    animation-name: hamur-slide-in;
+  }
+  html[data-hamur-direction="back"]:active-view-transition-type(slide)::view-transition-old(root) {
+    animation-name: hamur-slide-out-back;
+  }
+  html[data-hamur-direction="back"]:active-view-transition-type(slide)::view-transition-new(root) {
+    animation-name: hamur-slide-in-back;
+  }
+
+  .fade-enter-active,
+  .fade-leave-active {
+    transition: opacity 200ms ease;
+  }
+  .fade-enter-from,
+  .fade-leave-to {
+    opacity: 0;
+  }
+
+  .slide-enter-active,
+  .slide-leave-active {
+    transition:
+      opacity 200ms ease,
+      transform 200ms ease;
+  }
+  .slide-enter-from {
+    opacity: 0;
+    transform: translateX(2rem);
+  }
+  .slide-leave-to {
+    opacity: 0;
+    transform: translateX(-2rem);
+  }
+}

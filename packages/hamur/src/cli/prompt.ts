@@ -1,0 +1,207 @@
+export class PromptCancel extends Error {
+  constructor() {
+    super("Cancelled")
+  }
+}
+
+type Listener = (chunk: Uint8Array | string) => void
+
+export interface PromptInput {
+  setRawMode?(mode: boolean): unknown
+  resume(): unknown
+  pause(): unknown
+  on(event: string, listener: Listener): unknown
+  off(event: string, listener: Listener): unknown
+}
+
+export interface PromptOutput {
+  write(text: string): unknown
+}
+
+export interface PromptIO {
+  input: PromptInput
+  output: PromptOutput
+  /** Read for `NO_COLOR`; the process environment when unset. */
+  env?: Record<string, string | undefined>
+}
+
+export interface Choice {
+  value: string
+  label?: string
+  hint?: string
+}
+
+type Key = "up" | "down" | "enter" | "space" | "cancel" | "other" | (string & {})
+
+const decoder = new TextDecoder()
+
+/** Splits one chunk of terminal input into keys; a chunk may carry several (a paste, or keys typed faster than the read). */
+function keysOf(chunk: Uint8Array | string): Key[] {
+  const text = typeof chunk === "string" ? chunk : decoder.decode(chunk)
+  const keys: Key[] = []
+  for (let at = 0; at < text.length; at++) {
+    const char = text[at]!
+    if (char === "\x1b") {
+      const next = text[at + 1]
+      if (next === "[" || next === "O") {
+        let end = at + 2
+        while (end < text.length && !/[\x40-\x7e]/.test(text[end]!)) end++
+        const final = text[end]
+        keys.push(final === "A" ? "up" : final === "B" ? "down" : "other")
+        at = end
+      } else keys.push("other")
+    } else if (char === "\x03" || char === "\x04") keys.push("cancel")
+    else if (char === "\r") {
+      keys.push("enter")
+      if (text[at + 1] === "\n") at++
+    } else if (char === "\n") keys.push("enter")
+    else if (char === " ") keys.push("space")
+    else keys.push(char)
+  }
+  return keys
+}
+
+interface Question<T> {
+  frame(): string[]
+  /** Returns the answer once there is one. */
+  key(key: Key): { value: T; summary: string } | undefined
+}
+
+function palette(io: PromptIO) {
+  const env = io.env ?? process.env
+  const plain = (env.NO_COLOR ?? "") !== ""
+  const wrap = (code: string) => (text: string) => (plain ? text : "\x1b[" + code + "m" + text + "\x1b[0m")
+  return { accent: wrap("36"), dim: wrap("2") }
+}
+
+async function ask<T>(io: PromptIO, question: Question<T>): Promise<T> {
+  const { input, output } = io
+  let shown = 0
+  const draw = (lines: string[]) => {
+    output.write((shown ? "\x1b[" + shown + "A\r\x1b[J" : "") + lines.map((line) => line + "\n").join(""))
+    shown = lines.length
+  }
+  const clear = () => {
+    if (shown) output.write("\x1b[" + shown + "A\r\x1b[J")
+    shown = 0
+  }
+  let onData: Listener | undefined
+  let onEnd: Listener | undefined
+  input.setRawMode?.(true)
+  input.resume()
+  output.write("\x1b[?25l")
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      let settled = false
+      onEnd = () => {
+        if (settled) return
+        settled = true
+        reject(new PromptCancel())
+      }
+      onData = (chunk) => {
+        for (const key of keysOf(chunk)) {
+          if (settled) return
+          if (key === "cancel") {
+            settled = true
+            clear()
+            output.write("\n")
+            reject(new PromptCancel())
+            return
+          }
+          const answer = question.key(key)
+          if (answer) {
+            settled = true
+            clear()
+            output.write(answer.summary + "\n")
+            resolve(answer.value)
+            return
+          }
+          draw(question.frame())
+        }
+      }
+      input.on("data", onData)
+      input.on("end", onEnd)
+      draw(question.frame())
+    })
+  } finally {
+    if (onData) input.off("data", onData)
+    if (onEnd) input.off("end", onEnd)
+    input.setRawMode?.(false)
+    input.pause()
+    output.write("\x1b[?25h")
+  }
+}
+
+const labelOf = (choice: Choice) => choice.label ?? choice.value
+
+/** One of `choices`: Up and Down move, Enter picks. */
+export function select(io: PromptIO, message: string, choices: Choice[]): Promise<string> {
+  if (!choices.length) return Promise.reject(new Error("select needs at least one choice"))
+  const { accent, dim } = palette(io)
+  let at = 0
+  return ask<string>(io, {
+    frame: () => [
+      "? " + message,
+      ...choices.map((choice, index) => {
+        const hint = choice.hint ? dim("  " + choice.hint) : ""
+        return index === at ? accent("> " + labelOf(choice)) + hint : "  " + labelOf(choice) + hint
+      }),
+    ],
+    key(key) {
+      if (key === "up") at = (at + choices.length - 1) % choices.length
+      else if (key === "down") at = (at + 1) % choices.length
+      else if (key === "enter")
+        return { value: choices[at]!.value, summary: "? " + message + " " + accent(labelOf(choices[at]!)) }
+      return undefined
+    },
+  })
+}
+
+/** Any number of `choices`, none included: Space toggles, Up and Down move, Enter confirms. */
+export function multiselect(io: PromptIO, message: string, choices: Choice[]): Promise<string[]> {
+  const { accent, dim } = palette(io)
+  const chosen = new Set<number>()
+  let at = 0
+  if (!choices.length) return Promise.resolve([])
+  return ask<string[]>(io, {
+    frame: () => [
+      "? " + message + dim("  (Space selects, Enter confirms)"),
+      ...choices.map((choice, index) => {
+        const mark = chosen.has(index) ? "[x] " : "[ ] "
+        const hint = choice.hint ? dim("  " + choice.hint) : ""
+        return index === at ? accent("> " + mark + labelOf(choice)) + hint : "  " + mark + labelOf(choice) + hint
+      }),
+    ],
+    key(key) {
+      if (key === "up") at = (at + choices.length - 1) % choices.length
+      else if (key === "down") at = (at + 1) % choices.length
+      else if (key === "space") {
+        if (!chosen.delete(at)) chosen.add(at)
+      } else if (key === "enter") {
+        const picked = choices.filter((_, index) => chosen.has(index))
+        return {
+          value: picked.map((choice) => choice.value),
+          summary: "? " + message + " " + accent(picked.length ? picked.map(labelOf).join(", ") : "none"),
+        }
+      }
+      return undefined
+    },
+  })
+}
+
+/** Yes or no: `y` and `n` answer, Enter takes `initial`. */
+export function confirm(io: PromptIO, message: string, initial = false): Promise<boolean> {
+  const { accent } = palette(io)
+  const hint = initial ? "(Y/n)" : "(y/N)"
+  const answer = (value: boolean) => ({ value, summary: "? " + message + " " + accent(value ? "yes" : "no") })
+  return ask<boolean>(io, {
+    frame: () => ["? " + message + " " + hint],
+    key(key) {
+      const lower = key.toLowerCase()
+      if (lower === "y") return answer(true)
+      if (lower === "n") return answer(false)
+      if (key === "enter") return answer(initial)
+      return undefined
+    },
+  })
+}

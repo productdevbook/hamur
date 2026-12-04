@@ -1,0 +1,74 @@
+import { afterAll, beforeAll, describe, expect } from "bun:test"
+import { join } from "node:path"
+import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
+
+/** Records every `securitypolicyviolation` of the page, from before its first script runs. */
+async function watchViolations(page: Page): Promise<() => Promise<string[]>> {
+  await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `window.__csp = []; document.addEventListener("securitypolicyviolation", (event) => window.__csp.push(event.violatedDirective + " " + event.blockedURI), true);`,
+  })
+  return () => page.evaluate<string[]>("window.__csp")
+}
+
+browserDescribe("app.cdnURL", () => {
+  describe("tests/fixtures/cdn · preview, its client output served by a second local server as the CDN, under server.csp: {}", () => {
+    let root: string | undefined
+    const served: string[] = []
+    let cdn: ReturnType<typeof Bun.serve> | undefined
+    let cdnOrigin = ""
+    let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+    const target = { label: "cdn", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+    beforeAll(async () => {
+      cdn = Bun.serve({
+        port: 0,
+        hostname: "127.0.0.1",
+        async fetch(request) {
+          const { pathname } = new URL(request.url)
+          served.push(pathname)
+          const file =
+            root && pathname.startsWith("/_hamur/") ? Bun.file(join(root, ".output/public", pathname)) : undefined
+          const headers = { "access-control-allow-origin": "*" }
+          if (!file || !(await file.exists())) return new Response("Not found", { status: 404, headers })
+          return new Response(file, { headers })
+        },
+      })
+      cdnOrigin = `http://127.0.0.1:${cdn.port}`
+      const config =
+        'export default { framework: "html", preset: "bun", app: { cdnURL: ' +
+        JSON.stringify(`${cdnOrigin}/`) +
+        " }, server: { csp: {} } };\n"
+      server = await previewFixture("cdn", "cdn", async (at) => {
+        root = at
+        await Bun.write(join(at, "hamur.config.ts"), config)
+      })
+    }, SERVER_TIMEOUT)
+    afterAll(() => cdn?.stop(true))
+
+    browserTest(
+      "/ hydrates from the CDN and navigates to /about, with no request to the app origin under /_hamur/ and no CSP violation",
+      target,
+      async (page) => {
+        const violations = await watchViolations(page)
+        await page.goto("/")
+        await page.waitForPage("Home", "/")
+        expect(
+          await page.evaluate<boolean>(
+            `document.getElementById("logo").complete && document.getElementById("logo").naturalWidth > 0`,
+          ),
+        ).toBe(true)
+        await page.click("About")
+        await page.waitForPage("About", "/about")
+        await page.waitForText("Hello from the load")
+        await page.click("Home")
+        await page.waitForPage("Home", "/")
+        expect(page.documents).toHaveLength(1)
+        expect(page.requests.filter((url) => url.startsWith(`${server!.origin}/_hamur/`))).toEqual([])
+        expect(page.requests.some((url) => url.startsWith(`${cdnOrigin}/_hamur/`))).toBe(true)
+        expect(served.filter((path) => !path.startsWith("/_hamur/"))).toEqual([])
+        expect(await violations()).toEqual([])
+        expect(page.problems()).toEqual([])
+      },
+    )
+  })
+})

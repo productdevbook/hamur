@@ -1,0 +1,7 @@
+{
+  "home": {
+    "title": "FRMARK-title",
+    "items": "{count, plural, =0 {FRMARK-none} one {# FRMARK-item} other {# FRMARK-items}}",
+    "greet": "FRMARK-bonjour {name}"
+  }
+}

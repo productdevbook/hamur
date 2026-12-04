@@ -1,0 +1,23 @@
+{
+  "name": "@hamur/adapter-solid",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./adapter": "./src/adapter.ts",
+    "./runtime/server": "./src/runtime/server.ts",
+    "./runtime/client": "./src/runtime/client.ts",
+    "./runtime/keepalive": "./src/keepalive.ts",
+    "./runtime/island": "./src/runtime/island.ts",
+    "./error-page": "./src/error-page.ts"
+  },
+  "peerDependencies": {
+    "solid-js": "^2.0.4",
+    "@solidjs/web": "^2.0.4",
+    "@solidjs/babel-plugin": "^2.0.3",
+    "@babel/core": "^8.1.4",
+    "@babel/preset-typescript": "^8.0.7",
+    "hamur": "workspace:*"
+  }
+}

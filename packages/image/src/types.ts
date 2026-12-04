@@ -1,0 +1,177 @@
+export type ImageFormat = "avif" | "webp" | "jpeg" | "png"
+export type ImageFit = "cover" | "contain" | "fill" | "inside" | "outside"
+
+/** The provider-neutral transform request. */
+export interface ImageModifiers {
+  /** CSS pixels times density, rounded up to `image.widths`. */
+  width?: number
+  /** Sent only with `fit`. */
+  height?: number
+  fit?: ImageFit
+  format?: ImageFormat
+  /** 1 to 100. */
+  quality?: number
+  rotate?: 90 | 180 | 270
+  /** Mirror about the x-axis. */
+  flip?: boolean
+  /** Mirror about the y-axis. */
+  flop?: boolean
+  /** A provider's own keys. */
+  [provider: string]: string | number | boolean | undefined
+}
+
+export interface ImageProviderContext {
+  /** After the modifier rules are applied. */
+  modifiers: ImageModifiers
+  /** `image.providers.<name>.options`. */
+  options: Record<string, unknown>
+  /** `app.baseURL` with one trailing slash. */
+  baseURL: string
+}
+
+/** Turns a source and image modifiers into a URL. */
+export interface ImageProvider {
+  /** The output formats a URL can ask for; `[]` when the service only negotiates. */
+  formats: readonly ImageFormat[]
+  /** True when omitting the format makes the service pick one from `Accept`. */
+  negotiates: boolean
+  /** The fits it makes; others degrade. */
+  fits: readonly ImageFit[]
+  /** The transforms beyond width, height, fit, format and quality it takes: `rotate`, `flip`, `flop` and its own keys. */
+  modifiers: readonly string[]
+  getImage(src: string, ctx: ImageProviderContext): string
+}
+
+/** Provider name → `true`, filled by typegen. */
+export interface HamurImageProviders {}
+/** Preset name → `true`, filled by typegen. */
+export interface HamurImagePresets {}
+
+/** A provider the build bundles; `string` while typegen has not run. */
+export type HamurImageProvider = keyof HamurImageProviders extends never ? string : keyof HamurImageProviders & string
+/** A preset of `image.presets`; `string` while typegen has not run. */
+export type HamurImagePreset = keyof HamurImagePresets extends never ? string : keyof HamurImagePresets & string
+
+export interface ImageSizes {
+  src: string
+  srcset?: string
+  sizes?: string
+  width?: number
+  height?: number
+}
+
+export interface ImageProviderConfig {
+  /** A built-in provider name (default: the key) or the path of a custom provider file. */
+  provider?: string
+  options?: Record<string, unknown>
+}
+
+export interface ImagePreset {
+  provider?: string
+  modifiers: ImageModifiers
+}
+
+export interface ImageOptions {
+  /** `"auto"` (default), `"hamur"`, `"none"`, a built-in provider or a key of `providers`. */
+  provider?: string
+  providers?: Record<string, ImageProviderConfig>
+  presets?: Record<string, ImagePreset>
+  /** Breakpoint names of `sizes`, in CSS pixels; default `{ sm: 640, md: 768, lg: 1024, xl: 1280, "2xl": 1536 }`. */
+  screens?: Record<string, number>
+  /** Pixel densities, each from 1 to 4; default `[1, 2]`. */
+  densities?: number[]
+  /** The allowed widths; default every screen times every density, plus 64, 128, 256, 384. */
+  widths?: number[]
+  /** Output formats in order of preference; default `["webp"]`. */
+  format?: ImageFormat[]
+  /** Default `quality` modifier, 1 to 100; unset sends none. */
+  quality?: number
+  /** Remote sources allowed: host patterns (`https` only) or URL patterns. */
+  domains?: string[]
+  /** A `src` starting with a key is that URL plus the rest. */
+  alias?: Record<string, string>
+  /** Where local sources are read from; default the public dirs. */
+  dir?: string
+  maxPixels?: number
+  maxBytes?: number
+  prerender?: string[]
+  sources?: { blob?: { prefix: string } }
+}
+
+export interface ResolvedProvider {
+  /** The built-in provider's name; absent for a custom file. */
+  builtIn?: string
+  /** The custom provider's file as written in the config. */
+  file?: string
+  options: Record<string, unknown>
+}
+
+export interface ResolvedImageOptions {
+  provider: string
+  providers: Record<string, ResolvedProvider>
+  presets: Record<string, ImagePreset>
+  screens: Record<string, number>
+  densities: number[]
+  widths: number[]
+  format: ImageFormat[]
+  quality?: number
+  domains: string[]
+  alias: Record<string, string>
+  /** Absolute directories local sources are read from, highest priority first. */
+  dirs: string[]
+  maxPixels: number
+  maxBytes: number
+  prerender: string[]
+  sources: { blob?: { prefix: string } }
+}
+
+declare const resolvedName: unique symbol
+
+/** A provider name `auto` has been resolved to; `resolveProvider` makes it. */
+export type ImageProviderName = string & { readonly [resolvedName]: true }
+
+/** The options the build's setup steps take: `provider` is never `auto`. */
+export interface ImageBuildOptions extends Omit<ResolvedImageOptions, "provider"> {
+  provider: ImageProviderName
+}
+
+/** What `#hamur/image/options` holds: the part of the resolved options a URL needs. */
+export interface ImageRuntimeOptions {
+  baseURL: string
+  /** Never `auto`: the build wrote the name it resolved to. */
+  provider: string
+  providers: Record<string, { file?: string; options: Record<string, unknown> }>
+  presets: Record<string, ImagePreset>
+  screens: Record<string, number>
+  densities: number[]
+  widths: number[]
+  format: ImageFormat[]
+  quality?: number
+  domains: string[]
+  alias: Record<string, string>
+  /** Where the `hamur` provider transforms at build, which reads no blob: `providers` are the keys naming it. */
+  blobUntransformed?: { prefix: string; providers: string[] }
+}
+
+/** `#hamur/image/sources`: `"/<path>"` to `[width, height, format, v, animated?]`. */
+export type ImageSources = Record<string, [width: number, height: number, format: string, v: string, animated?: true]>
+
+/** What `#hamur/image/endpoint` holds: the endpoint's own settings, written where transforms run at run time. */
+export interface ImageEndpointOptions {
+  /** `hamur dev`: sources are read live from `dirs` and answered `no-cache`. */
+  dev: boolean
+  /** The absolute source dirs, under `hamur dev` only. */
+  dirs: string[]
+  /** `image.dir` outside the public dirs: a built server reads sources from the `assets:image` mount. */
+  assets: boolean
+  maxPixels: number
+  /** The most bytes read from a remote source. */
+  maxBytes: number
+  /** `image.sources.blob.prefix`. */
+  blobPrefix?: string
+}
+
+/** Declared here, since `@hamur/image` does not depend on `@hamur/blob`. */
+export interface ImageBlobStore {
+  get(pathname: string): Promise<Blob | undefined>
+}

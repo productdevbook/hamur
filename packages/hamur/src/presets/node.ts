@@ -1,0 +1,417 @@
+import cluster from "node:cluster"
+import { createServer, type IncomingMessage, type RequestListener, type Server, type ServerResponse } from "node:http"
+import { createServer as createSecureServer } from "node:https"
+import { Readable, type Duplex } from "node:stream"
+import type { CompressOptions } from "../config/types.ts"
+import { blockedHostHeader, blockedHostResponse, previewHosts, withPreviewHosts } from "../dev/hosts.ts"
+import { startSchedules, type ScheduledTask } from "../server/cron.ts"
+import { useLogger } from "../server/event.ts"
+import { runScheduled } from "../server/task.ts"
+import type { AppHandler, EntryHandler } from "./bun.ts"
+import { bounded, drainOnSignal, isMain } from "./drain.ts"
+import {
+  claimUnixSocket,
+  listenUrl,
+  resolveHttps,
+  unixSocketPath,
+  type EntryExports,
+  type ListenConfig,
+  type TlsMaterial,
+} from "./listen.ts"
+import { clusterSize, drainOnMessage, isHamurWorker, runPrimary } from "./node-cluster.ts"
+import { compressing } from "./encode.ts"
+import { nodeWebSockets, writeRawResponse } from "./node-ws.ts"
+
+export const HOST_HEADER = /^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/
+
+/** A Web `Request` for a `node:http` request; `signal` aborts when the client goes away. */
+export function toRequest(req: IncomingMessage, signal: AbortSignal, cap?: BodyCap, origin?: string): Request {
+  const host = req.headers.host && HOST_HEADER.test(req.headers.host) ? req.headers.host : "localhost"
+  const base = origin ?? `http://${host}`
+  const target = req.url ?? "/"
+  const url = target.startsWith("/") ? `${base}${target}` : new URL(target, base).href
+  const headers = new Headers()
+  for (let i = 0; i < req.rawHeaders.length; i += 2) headers.append(req.rawHeaders[i]!, req.rawHeaders[i + 1]!)
+  const method = req.method ?? "GET"
+  const hasBody = method !== "GET" && method !== "HEAD"
+  return new Request(url, {
+    method,
+    headers,
+    signal,
+    ...(hasBody
+      ? {
+          body: cap ? cappedBody(req, cap) : (Readable.toWeb(req) as unknown as ReadableStream<Uint8Array>),
+          duplex: "half",
+        }
+      : {}),
+  } as RequestInit)
+}
+
+/** Bytes a request body may have; `onExceed` runs once, when the bytes read pass `limit`. */
+export interface BodyCap {
+  limit: number
+  onExceed: () => void
+}
+
+/** The request body as a Web stream that errors, without destroying the socket, once more than `cap.limit` bytes were read. */
+function cappedBody(req: IncomingMessage, cap: BodyCap): ReadableStream<Uint8Array> {
+  const reader = (Readable.toWeb(req) as unknown as ReadableStream<Uint8Array>).getReader()
+  let seen = 0
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await reader.read()
+      if (done) return controller.close()
+      seen += value.byteLength
+      if (seen > cap.limit) {
+        cap.onExceed()
+        return controller.error(new RangeError("Request body too large"))
+      }
+      controller.enqueue(value)
+    },
+    cancel: (reason) => reader.cancel(reason),
+  })
+}
+
+function payloadTooLarge(req: IncomingMessage, res: ServerResponse): void {
+  res.statusCode = 413
+  res.setHeader("content-type", "text/plain; charset=utf-8")
+  res.setHeader("connection", "close")
+  res.end("Payload Too Large", () => req.destroy())
+}
+
+function writable(res: ServerResponse): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      res.off("drain", done)
+      res.off("close", done)
+      resolve()
+    }
+    res.on("drain", done)
+    res.on("close", done)
+  })
+}
+
+/** Writes a Web `Response` to a `node:http` response, streaming the body with backpressure. */
+export async function sendResponse(res: ServerResponse, response: Response): Promise<void> {
+  res.statusCode = response.status
+  if (response.statusText) res.statusMessage = response.statusText
+  for (const [name, value] of response.headers) if (name !== "set-cookie") res.setHeader(name, value)
+  const cookies = response.headers.getSetCookie()
+  if (cookies.length) res.setHeader("set-cookie", cookies)
+  if (!response.body) return void res.end()
+  if (res.req?.method === "HEAD") {
+    void response.body.cancel().catch(() => {})
+    return void res.end()
+  }
+  if (res.destroyed) return void response.body.cancel().catch(() => {})
+  const reader = response.body.getReader()
+  let settled = false
+  const cancel = () => {
+    if (settled) return
+    settled = true
+    void reader.cancel().catch(() => {})
+  }
+  res.on("close", cancel)
+  try {
+    while (!res.destroyed) {
+      const { done, value } = await reader.read()
+      if (done) {
+        settled = true
+        break
+      }
+      if (!res.write(value)) await writable(res)
+    }
+    cancel()
+    res.end()
+  } catch (error) {
+    if (!res.destroyed) useLogger().child({ name: "hamur" }).error(error)
+    cancel()
+    res.destroy()
+  } finally {
+    res.off("close", cancel)
+  }
+}
+
+/** A `node:http` request listener that runs the app handler; a client disconnect aborts `request.signal`. */
+export function nodeListener(
+  handler: AppHandler,
+  options: {
+    address?: (req: IncomingMessage) => string | undefined
+    maxRequestBodySize?: number
+    fallthrough?: (req: IncomingMessage, res: ServerResponse) => void
+  } = {},
+) {
+  const addressOf = options.address ?? ((req: IncomingMessage) => req.socket.remoteAddress)
+  const limit = options.maxRequestBodySize
+  return async (req: IncomingMessage, res: ServerResponse) => {
+    if (limit !== undefined && Number(req.headers["content-length"]) > limit) return payloadTooLarge(req, res)
+    const controller = new AbortController()
+    res.on("close", () => {
+      if (!res.writableFinished) controller.abort()
+    })
+    let exceeded!: () => void
+    let tooLarge = false
+    const overflow = new Promise<undefined>((resolve) => (exceeded = () => ((tooLarge = true), resolve(undefined))))
+    let response: Response | undefined
+    try {
+      const request = toRequest(req, controller.signal, limit === undefined ? undefined : { limit, onExceed: exceeded })
+      const afterSend = (end: () => void) =>
+        res.writableFinished || res.destroyed ? end() : void res.once("finish", end).once("close", end)
+      const earlyHints = (link: string[]) => {
+        // node checks each value against one link; a joined list fails that check
+        if (!res.headersSent) res.writeEarlyHints({ link })
+      }
+      const pending = handler.fetch(request, {
+        address: addressOf(req),
+        afterSend,
+        earlyHints,
+        ...(options.fallthrough ? { fallthrough: true } : {}),
+      })
+      pending.catch(() => {})
+      response = await Promise.race([pending, overflow])
+    } catch (error) {
+      useLogger().child({ name: "hamur" }).error(error)
+      response = new Response("Internal Server Error", {
+        status: 500,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      })
+    }
+    if (!response && !tooLarge && options.fallthrough) return options.fallthrough(req, res)
+    if (!response) {
+      controller.abort()
+      return payloadTooLarge(req, res)
+    }
+    // An unread body stays on the socket and stalls the next request on this connection; draining it would read what an attacker chose to send.
+    if (response.status === 413 && !req.readableEnded) {
+      res.setHeader("connection", "close")
+      res.once("finish", () => req.destroy())
+    }
+    await sendResponse(res, response)
+  }
+}
+
+/** An `upgrade` listener that runs the app handler with the platform upgrade of `sockets`; any other answer is written raw and ends the connection. */
+export function nodeUpgradeListener(
+  handler: AppHandler,
+  sockets: ReturnType<typeof nodeWebSockets>,
+  options: {
+    address?: (req: IncomingMessage) => string | undefined
+    refuse?: (req: IncomingMessage) => Response | undefined
+  } = {},
+) {
+  const addressOf = options.address ?? ((req: IncomingMessage) => req.socket.remoteAddress)
+  return async (req: IncomingMessage, stream: Duplex, head: Uint8Array) => {
+    stream.on("error", () => stream.destroy())
+    const refused = options.refuse?.(req)
+    if (refused) return writeRawResponse(stream, refused)
+    const controller = new AbortController()
+    const abort = () => controller.abort()
+    stream.once("close", abort)
+    const pending = sockets.accept(req, stream, head)
+    let response: Response
+    try {
+      response = await handler.fetch(toRequest(req, controller.signal), {
+        upgrade: pending.upgrade,
+        address: addressOf(req),
+      })
+    } catch (error) {
+      useLogger().child({ name: "hamur" }).error(error)
+      response = new Response("Internal Server Error", {
+        status: 500,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      })
+    }
+    stream.off("close", abort)
+    await pending.finish(response)
+  }
+}
+
+/** The `node` config key: limits of the server this preset starts; unset values keep Node's defaults. */
+export interface NodeServerOptions {
+  /** Ms a request may take to arrive whole; 0 = no timeout. Default 300000. */
+  requestTimeout?: number
+  /** Ms the request headers may take to arrive. Default 66000, or `requestTimeout` when that is smaller and above 0. */
+  headersTimeout?: number
+  /** Open connections accepted at once. Default unlimited. */
+  maxConnections?: number
+  /** Workers forked with `node:cluster`; `"auto"` is `os.availableParallelism()`. `HAMUR_CLUSTER_WORKERS` wins. */
+  cluster?: number | "auto"
+}
+
+/** What the node preset entry receives from the server entry. */
+export interface NodeEntryOptions extends ListenConfig {
+  maxBodySize?: number
+  /** `server.maxRequestBodySize`: 413 above it, before the handler (`Content-Length`) or while the body is read (chunked). */
+  maxRequestBodySize?: number
+  node?: NodeServerOptions
+  /** `server.compress`: compresses dynamic answers; `false` or unset leaves them alone. */
+  compress?: false | CompressOptions
+  /** The schedules, started after the server listens and stopped at drain. */
+  scheduledTasks?: ScheduledTask[]
+}
+
+function isWebSocketUpgrade(req: IncomingMessage): boolean {
+  return (
+    req.method === "GET" && typeof req.headers.upgrade === "string" && req.headers.upgrade.toLowerCase() === "websocket"
+  )
+}
+
+/** Where `listenNode` listens: `unix` instead of `PORT` and `HOST`, `tls` over HTTPS. */
+export interface Transport {
+  tls?: TlsMaterial
+  unix?: string
+  /** Whether the stale socket file has been dealt with already; a cluster worker's primary did it. */
+  claimed?: boolean
+}
+
+/** iisnode passes `PORT` as the name of a Windows named pipe. */
+const NAMED_PIPE = /^\\\\[.?]\\pipe\\/
+
+/** A `node:http` (`node:https` with `tls`) server that has not listened yet, with keep-alive above common load balancer idle timeouts. */
+function createNodeServer(listener: RequestListener, options: NodeServerOptions, tls: TlsMaterial | undefined): Server {
+  const { requestTimeout, maxConnections } = options
+  const headersTimeout =
+    options.headersTimeout ??
+    (requestTimeout !== undefined && requestTimeout > 0 && requestTimeout < 66_000 ? requestTimeout : 66_000)
+  const limits = {
+    ...(requestTimeout !== undefined ? { requestTimeout } : {}),
+    headersTimeout,
+    shouldUpgradeCallback: (req: IncomingMessage) => server.listenerCount("upgrade") > 0 && isWebSocketUpgrade(req),
+  }
+  const server: Server = tls
+    ? (createSecureServer({ ...limits, ...tls }, listener) as unknown as Server)
+    : createServer(limits, listener)
+  server.keepAliveTimeout = 65_000
+  if (maxConnections !== undefined) server.maxConnections = maxConnections
+  return server
+}
+
+/** Starts a `node:http` (`node:https` with `tls`) server on `PORT || 3000` and `HOST` or on a Unix socket, with keep-alive above common load balancer idle timeouts. */
+export function listenNode(
+  listener: RequestListener,
+  env: Record<string, string | undefined>,
+  options: NodeServerOptions = {},
+  transport: Transport = {},
+): Server {
+  const server = createNodeServer(listener, options, transport.tls)
+  const { unix } = transport
+  if (!unix)
+    return env.PORT && NAMED_PIPE.test(env.PORT)
+      ? server.listen(env.PORT)
+      : server.listen(Number(env.PORT) || 3000, env.HOST || undefined)
+  const listen = () => void server.listen(unix)
+  const failed = (error: unknown) => {
+    useLogger().child({ name: "hamur" }).error(error)
+    process.exit(1)
+  }
+  if (transport.claimed) listen()
+  else claimUnixSocket(unix).then(listen, failed)
+  return server
+}
+
+/** The request and upgrade listeners of the app on `node:http`, with the preview hosts of `hamur preview` refused on the raw `Host`. */
+function appListeners(handler: AppHandler, options: NodeEntryOptions) {
+  const hosts = previewHosts(process.env)
+  const served = options.compress ? compressing(handler, options.compress) : handler
+  const app = nodeListener(served, { maxRequestBodySize: options.maxRequestBodySize })
+  // The Host is checked raw: `toRequest` turns a malformed one into "localhost".
+  const refuse = (req: IncomingMessage) => {
+    const hostname = hosts ? blockedHostHeader(req.headers.host, hosts) : undefined
+    return hostname === undefined ? undefined : blockedHostResponse(hostname)
+  }
+  const listener: RequestListener = (req, res) => {
+    const refused = refuse(req)
+    return refused ? sendResponse(res, refused) : app(req, res)
+  }
+  const sockets = nodeWebSockets({ maxPayload: options.maxBodySize ?? 1_048_576 })
+  return { listener, sockets, upgrade: nodeUpgradeListener(served, sockets, { refuse }) }
+}
+
+/** `stop` stops accepting and resolves once every connection is closed; a keep-alive connection is closed once its answer is sent. */
+function stoppable(server: Server, sockets: ReturnType<typeof nodeWebSockets>, before: () => void = () => {}) {
+  let draining = false
+  // `close()` closes only the connections idle at the time; a keep-alive request answered later would hold it open.
+  server.on("request", (_req: IncomingMessage, res: ServerResponse) =>
+    res.on("finish", () => draining && setImmediate(() => server.closeIdleConnections())),
+  )
+  return () =>
+    new Promise<void>((resolve) => ((draining = true), before(), sockets.closeAll(), server.close(() => resolve())))
+}
+
+/**
+ * The node preset entry: `node .output/server/index.mjs` listens on `PORT` and `HOST` and drains on `SIGTERM`/`SIGINT`; with a cluster size
+ * it is the primary that forks the workers, and each worker listens. An `import` only gets `fetch`.
+ */
+export default function serve(handler: AppHandler, options: NodeEntryOptions = {}) {
+  const size =
+    isMain() && cluster.isPrimary ? clusterSize(process.env.HAMUR_CLUSTER_WORKERS, options.node?.cluster) : undefined
+  const tls = isMain() ? resolveHttps(process.env, options.https) : undefined
+  const unix = isMain() ? unixSocketPath(process.env, options.unix) : undefined
+  if (size) {
+    const fork = () => runPrimary(size, handler, options.scheduledTasks)
+    if (!unix) fork()
+    else
+      claimUnixSocket(unix).then(fork, (error) => {
+        useLogger().child({ name: "hamur" }).error(error)
+        process.exit(1)
+      })
+  } else if (isMain()) {
+    const { listener, sockets, upgrade } = appListeners(handler, options)
+    const server = listenNode(listener, process.env, options.node, { tls, unix, claimed: isHamurWorker() })
+    server.on("upgrade", upgrade)
+    const schedules = isHamurWorker() ? [] : (options.scheduledTasks ?? [])
+    let scheduler: { stop(): void } | undefined
+    if (schedules.length)
+      server.once(
+        "listening",
+        () =>
+          (scheduler = startSchedules(schedules, (schedule, time) =>
+            runScheduled(schedule.cron, schedule.tasks, time),
+          )),
+      )
+    const stop = stoppable(server, sockets, () => scheduler?.stop())
+    drainOnMessage(
+      drainOnSignal({ stop, closeAll: () => (server.closeAllConnections(), sockets.destroyAll()) }, handler),
+    )
+  }
+  return { fetch: (request: Request) => handler.fetch(request) }
+}
+
+/**
+ * The named exports of the node entry. `fetch` is the handler the server runs; `listen` starts one `node:http` server in
+ * this process (no cluster, no schedules) and installs no signal handler, since the host owns the process.
+ */
+export function entryExports(handler: EntryHandler, options: NodeEntryOptions = {}): EntryExports {
+  const served = withPreviewHosts(options.compress ? compressing(handler, options.compress) : handler, process.env)
+  return {
+    fetch: (request) => served.fetch(request),
+    async listen({ port, host } = {}) {
+      const tls = resolveHttps(process.env, options.https)
+      const hostname = host ?? (process.env.HOST || undefined)
+      const { listener, sockets, upgrade } = appListeners(handler, options)
+      const server = createNodeServer(listener, options.node ?? {}, tls)
+      server.on("upgrade", upgrade)
+      const stop = stoppable(server, sockets)
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", (error) => (sockets.destroyAll(), reject(error)))
+        server.listen(
+          { port: port ?? (Number(process.env.PORT) || 3000), ...(hostname ? { host: hostname } : {}) },
+          () => (server.off("error", reject), resolve()),
+        )
+      })
+      const address = server.address()
+      return {
+        url: listenUrl(tls !== undefined, hostname, typeof address === "object" && address ? address.port : 0),
+        async close() {
+          const stopped = stop()
+          server.closeIdleConnections()
+          await bounded(stopped)
+          server.closeAllConnections()
+          sockets.destroyAll()
+          await stopped
+        },
+      }
+    },
+    renderPage: (request, renderOptions) => handler.renderPage(request, renderOptions),
+  }
+}

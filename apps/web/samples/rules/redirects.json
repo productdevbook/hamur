@@ -1,0 +1,4 @@
+[
+  { "from": "/about-us", "to": "/about", "status": 301 },
+  { "from": "/jobs", "to": "https://jobs.example.com/" }
+]

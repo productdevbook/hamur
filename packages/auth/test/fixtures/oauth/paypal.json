@@ -1,0 +1,8 @@
+{
+  "user_id": "https://www.paypal.com/webapps/auth/identity/user/WmN0N4Kc6fGkzjWb7ah5TGDnHaRkQ8Xq9Y6P0vZ",
+  "sub": "https://www.paypal.com/webapps/auth/identity/user/WmN0N4Kc6fGkzjWb7ah5TGDnHaRkQ8Xq9Y6P0vZ",
+  "name": "Jane Doe",
+  "email": "jane@example.com",
+  "verified": "true",
+  "email_verified": true
+}

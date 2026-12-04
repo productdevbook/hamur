@@ -1,0 +1,5 @@
+entity Role;
+entity User in [Role];
+entity Document { owner: User, title: String, public: Bool, locked: Bool };
+
+action view, update, share, viewNote appliesTo { principal: [User], resource: [Document] };

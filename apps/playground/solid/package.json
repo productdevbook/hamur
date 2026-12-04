@@ -1,0 +1,33 @@
+{
+  "name": "playground-solid",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "scripts": {
+    "dev": "bun ../../../packages/hamur/bin/hamur.ts dev .",
+    "build": "bun ../../../packages/hamur/bin/hamur.ts build .",
+    "start": "bun run build && bun ../../../packages/hamur/bin/hamur.ts preview ."
+  },
+  "dependencies": {
+    "@babel/core": "^8.1.4",
+    "@babel/preset-typescript": "^8.0.7",
+    "@hamur/adapter-solid": "workspace:*",
+    "@hamur/content": "workspace:*",
+    "@hamur/css": "workspace:*",
+    "@hamur/db": "workspace:*",
+    "@hamur/devtools": "workspace:*",
+    "@hamur/fonts": "workspace:*",
+    "@hamur/i18n": "workspace:*",
+    "@hamur/icon": "workspace:*",
+    "@hamur/image": "workspace:*",
+    "@hamur/og-image": "workspace:*",
+    "@hamur/scripts": "workspace:*",
+    "@hamur/seo": "workspace:*",
+    "@solidjs/babel-plugin": "^2.0.3",
+    "@solidjs/web": "^2.0.4",
+    "hamur": "workspace:*",
+    "solid-js": "^2.0.4"
+  }
+}

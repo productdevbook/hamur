@@ -1,0 +1,658 @@
+import { isAbsolute, join, relative } from "node:path"
+import { adapterLabel, loadAdapter, loadIslandLibraries } from "../adapter/load.ts"
+import type { Adapter } from "../adapter/types.ts"
+import type { ManifestRoute } from "../app/route-manifest.ts"
+import { loadConfig, type ConfigFlags } from "../config/load.ts"
+import type { HamurConfig, ResolvedConfig } from "../config/types.ts"
+import { mountShapeProblems, unknownHookWarnings, unknownKeyWarnings } from "../config/validate.ts"
+import { ConfigError } from "../config/errors.ts"
+import { createHooks, type HookWrap, type Hooks } from "../hooks/index.ts"
+import { createHookStats } from "../dev/hook-stats.ts"
+import { buildLogger } from "../log/index.ts"
+import { checkHighlightLanguages } from "./markdown-pages.ts"
+import {
+  adapterLabelOf,
+  kitState,
+  registeredAdapter,
+  withAdapter,
+  withHamur,
+  type RunningHook,
+} from "../kit/context.ts"
+import {
+  addKitSources,
+  mergeModuleTools,
+  applyKit,
+  reportPageRules,
+  routeRuleTable,
+  writeDoorTemplates,
+  writeTemplates,
+} from "../kit/kit.ts"
+import { addConfigPublicAssets } from "../kit/assets.ts"
+import { installModules, modulePackages } from "../kit/module.ts"
+import { doorOf, doorRoots, handlerRouteRecords } from "./functions.ts"
+import { checkServerRoutes, type ServerRouteRecord } from "../scan/server.ts"
+import type {
+  AppPlugin,
+  DocumentFile,
+  Layout,
+  MiddlewareEntry,
+  PageToolEntry,
+  ParamMatcherEntry,
+  RouteRecord,
+  ToolEntry,
+} from "../scan/types.ts"
+import { scanAppEvents, type AppEventsScan } from "../scan/events.ts"
+import { compileAuthz, type AuthzState } from "./authz.ts"
+import type { TaskRecord } from "../scan/tasks.ts"
+import { checkFormTools } from "../scan/form-tools.ts"
+import { scanPageTools } from "../scan/page-tools.ts"
+import { ignoreOf } from "../scan/ignore.ts"
+import {
+  scanClientComponents,
+  scanServerComponents,
+  scanServerIslands,
+  type ComponentEntry,
+} from "../scan/components.ts"
+import type { FixedParamsTable } from "../shared/fixed-params.ts"
+import type { ShellTable } from "../shared/shells.ts"
+import type { HighlightBlock, HighlightHookResult } from "../markdown/highlight/blocks.ts"
+import type { RouteRuleTable } from "../shared/route-rules.ts"
+import type { BuildReport } from "./route-report.ts"
+import type { PrerenderPage, PrerenderRun, PrerenderedPage } from "./prerender.ts"
+import type { RouteFilter } from "./route-filter.ts"
+import { scanAllTasks, scheduledTaskTable } from "./tasks.ts"
+import { applyRouteTable } from "./route-table.ts"
+import {
+  checkRemovedAppConfig,
+  checkRemovedMiddlewareNames,
+  scanLayeredAppRoot,
+  scanLayeredDocuments,
+  scanLayeredLayouts,
+  scanLayeredPages,
+  scanLayeredParams,
+  scanLayeredPlugins,
+  scanLayeredRootNotFound,
+  scanLayeredTools,
+  sourceDirs,
+} from "./layers.ts"
+import { refreshGraphQL, type GraphQLState } from "./graphql.ts"
+import { loadEnv, type EnvState } from "./env.ts"
+import { registerVirtualModules } from "./modules.ts"
+import { checkServerOnlyPages, checkServerOnlyRules } from "./server-only-pages.ts"
+import { checkMarkdownPages } from "../scan/markdown-pages.ts"
+import { checkIslandPages, checkIslandRules, islandLibraryNames, scanIslandFiles } from "./islands.ts"
+import type { IslandEntry } from "../scan/islands.ts"
+import { typegen } from "./typegen.ts"
+import { createVfs, unlistedGenerator, virtualFileName, type Vfs } from "./vfs.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
+
+export interface Template {
+  filename: string
+  getContents(hamur: HamurContext): string | Promise<string>
+  /** `#hamur/<filename>` is for server code only; the client build's import guard refuses it. */
+  server?: boolean
+}
+
+export type { AppPlugin, Layout, MiddlewareEntry }
+
+export interface Manifest {
+  /** The prefix every URL here starts with, the CDN URL's or `app.baseURL`'s; absent in dev. */
+  publicPath?: string
+  entry: string
+  /** The global CSS: `app.css`. */
+  css: string[]
+  /** Assets of the `#hamur/app-modules` chunk; absent in dev. */
+  app?: { js: string[]; css: string[] }
+  routes: Record<string, { js: string[]; css: string[] }>
+  layouts?: Record<string, { js: string[]; css: string[] }>
+  /** The assets of the route boundary covering each route, by route name. */
+  boundaries?: Record<string, { js: string[]; css: string[] }>
+  /** The assets of the route template of each route's folder, by route name. */
+  templates?: Record<string, { js: string[]; css: string[] }>
+  /** The assets of the not-found component covering each route, by route name, and of `app/pages/_not-found.<ext>` under `":not-found"`. */
+  notFound?: Record<string, { js: string[]; css: string[] }>
+  /** The assets of the not-found component a parent page renders in its `Outlet` under `app.notFoundMode: "fuzzy"`, by route name. */
+  outletNotFound?: Record<string, { js: string[]; css: string[] }>
+  /** The assets of the folder configs covering each route, by route name; no CSS. */
+  folderConfig?: Record<string, { js: string[]; css: string[] }>
+  /** The assets of the pending component covering each route, by route name. */
+  pending?: Record<string, { js: string[]; css: string[] }>
+  /** The chunks of the app plugins that run in the browser before the app mounts, with their static imports; every page preloads them. Only when a plugin has its own chunk. */
+  plugins?: { js: string[]; css: string[] }
+  /** The chunk of each shared loader (`x.load.ts`) the browser awaits at hydration, by route name and `layout:<name>` for a layout's; no CSS. */
+  loaders?: Record<string, { js: string[]; css: string[] }>
+  /** Assets of `app/app.<ext>`; present only when the app has one. */
+  root?: { js: string[]; css: string[] }
+  /** The islands runtime `#hamur/islands` and its static imports, and the assets of each island chunk (`islands/Counter`) and directive module (`island-directives/visible`) by key; only when an island page and an island exist. */
+  islands?: { runtime: string; js: string[]; chunks: Record<string, { js: string[]; css: string[] }> }
+  /** Each chunk specifier and the URL of its file, the entry first; absent in dev. */
+  importMap?: Record<string, string>
+  /** The text of each stylesheet of at most `build.inlineStyles` bytes by its URL, which the document writes as `<style data-hamur-href>`; only with that key. */
+  inline?: Record<string, string>
+  /** The `integrity` value (`sha384-<base64>`) of each client JS and CSS file by its URL, over the bytes served; only with `build.sri`. */
+  integrity?: Record<string, string>
+  /** Under `app.routeDiscovery: "lazy"`, the records of each route manifest file by its segment. */
+  routeManifest?: Record<string, ManifestRoute[]>
+  /** The Vercel deployment id of a build with skew protection; the server pins every URL here to it, and the build id leaves it out. */
+  deploymentId?: string
+}
+
+export interface BuildOutputs {
+  client: Bun.BuildOutput
+  server: Bun.BuildOutput
+  /** The files `--analyze=html` or `--analyze=json` wrote. */
+  analyzed?: string[]
+  /** The route report. */
+  report: BuildReport
+}
+
+/** One generated tsconfig of a type context, as `prepare:types` gets it to change before it is written. */
+export interface TsConfigFile {
+  compilerOptions: Record<string, unknown> & {
+    lib?: string[]
+    types?: string[]
+    paths?: Record<string, string[]>
+    rootDirs?: string[]
+  }
+  include: string[]
+  exclude: string[]
+  /** Only the app context of an angular app has it. */
+  angularCompilerOptions?: Record<string, unknown>
+}
+
+/** One watched file event of `hamur dev`; a `dev:change` hook sets the two flags. */
+export interface DevChange {
+  readonly type: "add" | "change" | "unlink"
+  readonly file: string
+  readonly relative: string
+  reload: boolean
+  rebuildServer: boolean
+  /** Absolute paths of modules whose output depends on `file`; `hamur dev` drops their cache entries and loads them again. */
+  dependents: string[]
+}
+
+export interface HamurHooks {
+  "config:resolved": (options: ResolvedConfig) => void | Promise<void>
+  "modules:done": () => void | Promise<void>
+  "pages:extend": (routes: RouteRecord[]) => void | Promise<void>
+  "server:extend": (serverRoutes: ServerRouteRecord[]) => void | Promise<void>
+  "templates:extend": (templates: Template[]) => void | Promise<void>
+  "prepare:types": (contexts: {
+    app: TsConfigFile
+    server: TsConfigFile
+    shared: TsConfigFile
+    node: TsConfigFile
+    sw?: TsConfigFile
+  }) => void | Promise<void>
+  "build:before": () => void | Promise<void>
+  "build:client:config": (config: Bun.BuildConfig) => void | Promise<void>
+  "build:server:config": (config: Bun.BuildConfig) => void | Promise<void>
+  "build:done": (outputs: BuildOutputs) => void | Promise<void>
+  "prerender:routes": (routes: Set<string>) => void | Promise<void>
+  "prerender:page": (page: PrerenderPage) => void | Promise<void>
+  "prerender:done": (pages: PrerenderedPage[], run: PrerenderRun) => void | Promise<void>
+  "dev:ready": (info: { url: string }) => void | Promise<void>
+  ready: (hamur: HamurContext) => void | Promise<void>
+  "build:manifest": (manifest: Manifest) => void | Promise<void>
+  "build:error": (error: unknown) => void | Promise<void>
+  restart: () => void | Promise<void>
+  "dev:change": (change: DevChange) => void | Promise<void>
+  /** Once per code block of a Markdown page or `.md` import; the first result that is not `undefined` replaces the tokenizer. */
+  "markdown:highlight": (block: HighlightBlock) => HighlightHookResult | Promise<HighlightHookResult>
+  close: () => void | Promise<void>
+}
+
+export interface HamurContext {
+  options: ResolvedConfig
+  /** The build's route rule table, the config's rules over those modules add with `addRouteRules`; what every reader of the rules reads. */
+  routeRules: Readonly<RouteRuleTable>
+  hooks: Hooks<HamurHooks>
+  routes: RouteRecord[]
+  /** The `app/params/<name>.ts` matchers of the app and its layers. */
+  params: ParamMatcherEntry[]
+  serverRoutes: ServerRouteRecord[]
+  layouts: Layout[]
+  /** `app/documents/*.html` of the app and its layers. */
+  documents: DocumentFile[]
+  /** `app/app.<ext>`, the root component. */
+  appRoot?: string
+  /** `app/pages/_not-found.<ext>`, which answers a URL no page matches. */
+  notFound?: string
+  /** `app/components/**\/<Name>.server.<ext>`; absent or empty when the adapter has no `serverComponent`. */
+  serverComponents?: ComponentEntry[]
+  /** `app/components/**\/<Name>.client.<ext>`; absent or empty when the adapter has no `clientComponent`. */
+  clientComponents?: ComponentEntry[]
+  /** `app/server-islands/**`, the components `/_hamur/islands/<Name>` renders. */
+  serverIslands?: ComponentEntry[]
+  /** `app/islands/**`; empty without `experimental.islands` or an adapter `islandEntry`. */
+  islands?: IslandEntry[]
+  /** The adapters of `experimental.islands.libraries`, in the order listed; empty for any other app. */
+  islandLibraries?: Adapter[]
+  /** The modules' route middleware for every route (kit `addRouteMiddleware`); the app's own are imported by its pages. */
+  middleware: MiddlewareEntry[]
+  plugins: AppPlugin[]
+  /** Empty while `experimental.webmcp` is off. */
+  tools: ToolEntry[]
+  /** The pages whose module exports `tools`; empty while `experimental.webmcp` is off. */
+  pageTools: PageToolEntry[]
+  /** `server/tasks/**` of the app and its layers, and the modules' `addTask`. */
+  tasks: TaskRecord[]
+  /** `server/events.ts` and `server/listeners/**` of the app and its layers. */
+  appEvents: AppEventsScan
+  /** `server/policies/` of the app and its layers, compiled; absent when none has a policy or schema file. */
+  authz?: AuthzState
+  templates: Template[]
+  adapter: Adapter
+  vfs: Vfs
+  manifest: Manifest
+  /** Door handlers a build found no client code to reach; `undefined` in dev, where every export stays live. */
+  closedHandlers?: Set<string>
+  /** The `<n> prerendered, <m> on demand` line of the last build on a preset without `prerender`; `hamur build` prints it after the size table. */
+  prerenderSummary?: string
+  /** Route name to the param sets of a `dynamicParams = false` page, set by the prerender and written by `writeFixedParams`. */
+  fixedParams?: FixedParamsTable
+  /** App path to the shell of a `prerender: "shell"` page, set by the prerender and written by `writeShells`. */
+  shells?: ShellTable
+  /** Set while `server.graphql` is on. */
+  graphql?: GraphQLState
+  /** `app/env.ts` of the app and its layers, read at `createContext`. */
+  env?: EnvState
+  /** `--routes`; `routes` holds only the pages it keeps. */
+  routeFilter?: RouteFilter
+  debug: boolean
+}
+
+export interface CreateContextOptions extends ConfigFlags {
+  rootDir?: string
+  dev?: boolean
+  dotenv?: string
+  mode?: string
+  overrides?: HamurConfig
+  generate?: boolean
+  debug?: boolean
+}
+
+export function emptyManifest(): Manifest {
+  return { entry: "", css: [], routes: {} }
+}
+
+function shown(rootDir: string, file: string): string {
+  const path = relative(rootDir, file)
+  return path.startsWith("..") || isAbsolute(path) ? file : path
+}
+
+/** Every server route, the app's, the layers' and the modules', parses and clashes with no other; the error names both and their doors. */
+function checkRoutes(hamur: HamurContext, serverRoutes: ServerRouteRecord[]): void {
+  const { rootDir } = hamur.options
+  const roots = doorRoots(hamur)
+  checkServerRoutes(
+    serverRoutes,
+    (route) => `${shown(rootDir, route.file)}#${route.fn.export}, door ${doorOf(roots, route.file).shown}`,
+  )
+}
+
+/** `hamur dev` restarts through the runner once it exists; a build has no process to replace. */
+async function requestRestart(hamur: HamurContext): Promise<void> {
+  if (!hamur.options.dev) {
+    buildLogger("hamur").debug("restart requested by a module; a build does not restart")
+    return
+  }
+  const state = kitState(hamur)
+  if (state.restart) await state.restart()
+  else state.restartRequested = true
+}
+
+/** Each adapter's `hooks`, in order, so a kit call in one names its adapter; an unknown name warns as a module's does. */
+function registerAdapterHooks(
+  hamur: HamurContext,
+  adapters: Array<[Adapter, string]>,
+  moduleHooks: readonly string[],
+): void {
+  for (const [adapter, label] of adapters) {
+    const names = Object.keys(adapter.hooks ?? {})
+    for (const warning of unknownHookWarnings(names, moduleHooks)) buildLogger("hamur").warn(warning)
+    for (const [name, fns] of Object.entries(adapter.hooks ?? {}))
+      for (const fn of Array.isArray(fns) ? fns : [fns])
+        hamur.hooks.hook(
+          name as keyof HamurHooks,
+          ((...args: unknown[]) => withAdapter(label, () => (fn as (...args: unknown[]) => unknown)(...args))) as never,
+        )
+  }
+}
+
+/** Runs the build hooks inside the kit context and waits for the work kit calls started for them. */
+function runHooksInContext(hamur: HamurContext, hooks: Hooks<HamurHooks>): void {
+  for (const method of ["callHook", "callHookParallel"] as const) {
+    const original = hooks[method] as (name: keyof HamurHooks, ...args: unknown[]) => Promise<void>
+    ;(hooks as unknown as Record<string, unknown>)[method] = async (name: keyof HamurHooks, ...args: unknown[]) => {
+      const running: RunningHook = { name, args, pending: [] }
+      await withHamur(
+        hamur,
+        async () => {
+          await original(name, ...args)
+          await Promise.all(running.pending)
+        },
+        running,
+      )
+    }
+  }
+}
+
+function scanServerComponentFiles(options: ResolvedConfig, adapter: Adapter): Promise<ComponentEntry[]> {
+  if (!adapter.serverComponent) return Promise.resolve([])
+  return scanServerComponents({
+    componentsDir: join(options.srcDir, "components"),
+    extensions: adapter.extensions,
+    rootDir: options.rootDir,
+    ignore: ignoreOf(options),
+  })
+}
+
+function scanClientComponentFiles(
+  options: ResolvedConfig,
+  adapter: Adapter,
+  serverComponents: ComponentEntry[],
+): Promise<ComponentEntry[]> {
+  if (!adapter.clientComponent) return Promise.resolve([])
+  return scanClientComponents({
+    componentsDir: join(options.srcDir, "components"),
+    extensions: adapter.extensions,
+    rootDir: options.rootDir,
+    serverComponents,
+    ignore: ignoreOf(options),
+  })
+}
+
+function scanServerIslandFiles(options: ResolvedConfig, adapter: Adapter): Promise<ComponentEntry[]> {
+  return scanServerIslands({
+    islandsDir: join(options.srcDir, "server-islands"),
+    extensions: adapter.extensions,
+    rootDir: options.rootDir,
+    enabled: !!options.experimental.islands,
+    ignore: ignoreOf(options),
+  })
+}
+
+async function scanAgain(hamur: HamurContext) {
+  const { options, adapter, hooks } = hamur
+  const params = await scanLayeredParams(options)
+  const scanned = await scanLayeredPages(options, adapter.extensions)
+  await hooks.callHook("pages:extend", scanned)
+  const routes = await applyRouteTable(options, scanned)
+  checkServerOnlyPages(routes, adapter, options.framework, options.rootDir)
+  checkMarkdownPages(routes, adapter, adapterLabelOf(hamur))
+  checkIslandPages(routes, adapter, options)
+  const layouts = await scanLayeredLayouts(options, adapter.extensions)
+  const documents = await scanLayeredDocuments(options)
+  await checkRemovedAppConfig(options)
+  await checkRemovedMiddlewareNames(options)
+  const appRoot = await scanLayeredAppRoot(options, adapter.extensions)
+  const notFound = await scanLayeredRootNotFound(options, adapter.extensions)
+  const serverComponents = await scanServerComponentFiles(options, adapter)
+  const clientComponents = await scanClientComponentFiles(options, adapter, serverComponents)
+  const serverIslands = await scanServerIslandFiles(options, adapter)
+  const islands = await scanIslandFiles(options, adapter, hamur.islandLibraries)
+  const plugins = await scanLayeredPlugins(options)
+  const serverRoutes = handlerRouteRecords(hamur)
+  await hooks.callHook("server:extend", serverRoutes)
+  checkRoutes(hamur, serverRoutes)
+  const appEvents = await scanAppEventsOf(hamur)
+  const tasks = await scanAllTasks(hamur, appEvents)
+  scheduledTaskTable({ ...hamur, tasks })
+  return {
+    routes,
+    params,
+    layouts,
+    documents,
+    appRoot,
+    notFound,
+    serverComponents,
+    clientComponents,
+    serverIslands,
+    islands,
+    plugins,
+    serverRoutes,
+    tasks,
+    appEvents,
+  }
+}
+
+function scanAppEventsOf(hamur: HamurContext): Promise<AppEventsScan> {
+  return scanAppEvents({
+    serverDirs: sourceDirs(hamur.options).map(({ serverDir }) => serverDir),
+    rootDir: hamur.options.rootDir,
+  })
+}
+
+/**
+ * Scans pages, layouts, route middleware, app plugins, server routes and tasks again (hamur dev, files added or removed), keeping what
+ * modules added and rewriting the `write` templates. Nothing is replaced unless the whole scan and the server route check pass.
+ */
+export async function rescanSources(hamur: HamurContext): Promise<void> {
+  const state = kitState(hamur)
+  const next = state.ruleScan.live + 1
+  state.ruleScan.filling = next
+  const scanned = await scanAgain(hamur).catch((error: unknown) => {
+    state.routeRules = state.routeRules.filter(({ scan }) => scan !== next)
+    state.ruleScan.filling = state.ruleScan.live
+    throw error
+  })
+  state.routeRules = state.routeRules.filter(({ scan }) => scan === undefined || scan === next)
+  state.ruleScan.live = next
+  Object.assign(hamur, scanned, { routeRules: routeRuleTable(hamur, scanned.routes) })
+  reportPageRules(hamur)
+  checkServerOnlyRules(hamur)
+  checkIslandRules(hamur)
+  addKitSources(hamur)
+  await writeTemplates(hamur)
+  await refreshGraphQL(hamur)
+}
+
+async function resolveConfig(options: CreateContextOptions) {
+  const hookStats = options.dev ? createHookStats() : undefined
+  const call: HookWrap = (name, run) => (hookStats ? hookStats.wrap(name, run) : run())
+  // `debug.hooks`: read at each call, since the hooks exist before the config that turns it on.
+  const wrap: HookWrap = async (name, run) => {
+    if (!(hamur.options as ResolvedConfig | undefined)?.debug.hooks) return call(name, run)
+    const started = performance.now()
+    try {
+      await call(name, run)
+    } finally {
+      buildLogger("hamur").info("hook " + name + " " + Math.round(performance.now() - started) + " ms")
+    }
+  }
+  const hooks = createHooks<HamurHooks>({ wrap })
+  const debug = options.debug ?? false
+  // Filled in below; modules get it in `setup` while only `options` and `hooks` are final.
+  const hamur = {
+    hooks,
+    routeRules: {},
+    routes: [],
+    params: [],
+    serverRoutes: [],
+    serverComponents: [],
+    clientComponents: [],
+    serverIslands: [],
+    islands: [],
+    layouts: [],
+    documents: [],
+    middleware: [],
+    plugins: [],
+    tools: [],
+    pageTools: [],
+    tasks: [],
+    appEvents: { files: [], listeners: [] },
+    templates: [],
+    manifest: emptyManifest(),
+    debug,
+  } as unknown as HamurContext
+  runHooksInContext(hamur, hooks)
+  hooks.hook("restart", () => requestRestart(hamur))
+  if (hookStats) kitState(hamur).hookStats = hookStats
+
+  let moduleKeys: string[] = []
+  let moduleHooks: string[] = []
+  let userKeys: string[] = []
+  const resolved = await loadConfig({
+    rootDir: options.rootDir,
+    dev: options.dev,
+    dotenv: options.dotenv,
+    mode: options.mode,
+    overrides: options.overrides,
+    generate: options.generate,
+    configFile: options.configFile,
+    set: options.set,
+    logLevel: options.logLevel,
+    debug,
+    async onResolved(config, info) {
+      userKeys = info.userKeys
+      for (const [name, fn] of Object.entries(config.hooks)) hooks.hook(name as keyof HamurHooks, fn as never)
+      if (config.hooks["prerender:page"]) kitState(hamur).prerenderPageBy.push("hamur.config.ts")
+      hamur.options = config
+      await hooks.callHook("config:resolved", config)
+      await addConfigPublicAssets(hamur)
+      const installed = await installModules(hamur)
+      const mounts = mountShapeProblems(hamur.options)
+      if (mounts.length)
+        throw new ConfigError(
+          "HAMUR_E0018",
+          `Invalid config (modules):\n${mounts.map((line) => `  ${line}`).join("\n")}`,
+        )
+      moduleKeys = installed.keys
+      moduleHooks = installed.hooks
+      return installed.hooks
+    },
+  })
+  return { hamur, hooks, debug, resolved, moduleKeys, moduleHooks, userKeys }
+}
+
+/** The Bun plugins `@hamur/css` registered for `rootDir`, from the config and modules alone; the `?inline` child process cannot take them from the parent. */
+export async function loadStylePlugins(rootDir: string): Promise<Bun.BunPlugin[]> {
+  const { resolved } = await resolveConfig({ rootDir })
+  return resolved.build.plugins.filter((plugin) => plugin.name === "hamur-css")
+}
+
+/** The compiled policies of `rootDir` and its layers, from the config alone; no scan, no write. */
+export async function loadAuthz(rootDir: string): Promise<AuthzState | undefined> {
+  const { resolved } = await resolveConfig({ rootDir })
+  return compileAuthz(resolved)
+}
+
+/** The modules that run for `rootDir`, in install order with their versions, and the adapters they registered, for `hamur info`; no scan, no write. */
+export async function loadInstalledModules(
+  rootDir: string,
+  flags: ConfigFlags = {},
+): Promise<{ modules: Array<{ name: string; version?: string }>; adapters: Array<{ name: string; from: string }> }> {
+  const { hamur } = await resolveConfig({ rootDir, ...flags })
+  const state = kitState(hamur)
+  return {
+    modules: state.modules.map(({ name, version }) => ({ name, ...(version === undefined ? {} : { version }) })),
+    adapters: state.adapters.map(({ name, from }) => ({ name, from })),
+  }
+}
+
+export async function createContext(options: CreateContextOptions = {}): Promise<HamurContext> {
+  const { hamur, hooks, debug, resolved, moduleKeys, moduleHooks, userKeys } = await resolveConfig(options)
+
+  hamur.routeRules = routeRuleTable(hamur)
+
+  const added = registeredAdapter(hamur)
+  const adapter = await loadAdapter(resolved.rootDir, resolved.framework, {
+    from: added?.from,
+    base: added?.base,
+    registered: kitState(hamur).adapters.map(({ name }) => name),
+  })
+  const islandLibraries = await loadIslandLibraries(resolved.rootDir, islandLibraryNames(resolved))
+  registerAdapterHooks(
+    hamur,
+    [
+      [adapter, adapterLabelOf(hamur)],
+      ...islandLibraries.map((library): [Adapter, string] => [library, adapterLabel(library.name)]),
+    ],
+    moduleHooks,
+  )
+
+  const vfs = createVfs({
+    async onSource(id, source, target) {
+      if (!debug) return
+      const dir =
+        target === "server" ? join(resolved.buildDir, "virtual", "server") : join(resolved.buildDir, "virtual")
+      await Bun.write(join(dir, virtualFileName(id, vfs.loader(id))), source)
+    },
+    generator: (id) => unlistedGenerator(id, hamur.options.rootDir, modulePackages(hamur.options.modules)),
+  })
+
+  await hooks.callHook("modules:done")
+  checkHighlightLanguages(hamur)
+  for (const warning of unknownKeyWarnings(userKeys, moduleKeys)) buildLogger("hamur").warn(warning)
+
+  const params = await scanLayeredParams(resolved)
+  const scanned = await scanLayeredPages(resolved, adapter.extensions)
+  await hooks.callHook("pages:extend", scanned)
+  const routes = await applyRouteTable(resolved, scanned)
+  checkServerOnlyPages(routes, adapter, resolved.framework, resolved.rootDir)
+  checkMarkdownPages(routes, adapter, adapterLabelOf(hamur))
+  checkIslandPages(routes, adapter, resolved)
+  const layouts = await scanLayeredLayouts(resolved, adapter.extensions)
+  const documents = await scanLayeredDocuments(resolved)
+  await checkRemovedAppConfig(resolved)
+  await checkRemovedMiddlewareNames(resolved)
+  const appRoot = await scanLayeredAppRoot(resolved, adapter.extensions)
+  const notFound = await scanLayeredRootNotFound(resolved, adapter.extensions)
+  const serverComponents = await scanServerComponentFiles(resolved, adapter)
+  const clientComponents = await scanClientComponentFiles(resolved, adapter, serverComponents)
+  const serverIslands = await scanServerIslandFiles(resolved, adapter)
+  const islands = await scanIslandFiles(resolved, adapter, islandLibraries)
+  const plugins = await scanLayeredPlugins(resolved)
+  const tools = resolved.experimental.webmcp ? await mergeModuleTools(hamur, await scanLayeredTools(resolved)) : []
+  const pageTools = resolved.experimental.webmcp
+    ? await scanPageTools({ rootDir: resolved.rootDir, routes, tools })
+    : []
+  if (resolved.experimental.webmcp)
+    for (const warning of checkFormTools({ rootDir: resolved.rootDir, routes, layouts, appRoot, tools }))
+      buildLogger("hamur").warn(diagnostic("HAMUR_W1203", warning))
+  await writeDoorTemplates(hamur)
+  hamur.authz = await compileAuthz(resolved)
+  const serverRoutes = handlerRouteRecords(hamur)
+  await hooks.callHook("server:extend", serverRoutes)
+  checkRoutes(hamur, serverRoutes)
+
+  const templates: Template[] = []
+  await hooks.callHook("templates:extend", templates)
+
+  Object.assign(hamur, {
+    options: resolved,
+    routes,
+    params,
+    serverRoutes,
+    layouts,
+    documents,
+    appRoot,
+    notFound,
+    serverComponents,
+    clientComponents,
+    serverIslands,
+    islands,
+    islandLibraries,
+    plugins,
+    tools,
+    pageTools,
+    templates,
+    adapter,
+    vfs,
+    env: await loadEnv(resolved),
+  })
+  hamur.routeRules = routeRuleTable(hamur)
+  reportPageRules(hamur)
+  await applyKit(hamur)
+  checkServerOnlyRules(hamur)
+  checkIslandRules(hamur)
+  hamur.appEvents = await scanAppEventsOf(hamur)
+  hamur.tasks = await scanAllTasks(hamur, hamur.appEvents)
+  scheduledTaskTable(hamur)
+  await refreshGraphQL(hamur)
+  await registerVirtualModules(hamur)
+  await typegen(hamur)
+  await hooks.callHook("ready", hamur)
+  return hamur
+}

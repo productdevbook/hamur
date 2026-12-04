@@ -1,0 +1,388 @@
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
+import { diagnostic } from "hamur/kit"
+import { defineHandler } from "hamur/server"
+import { build } from "../../../hamur/src/build/build.ts"
+import { createContext } from "../../../hamur/src/build/context.ts"
+import { createApp, linkPackages, serveOutput, type FakeApp, type ServedOutput } from "../../../../tests/utils/app.ts"
+import type { User } from "../index.ts"
+import type { requireAccessToken } from "../middleware.ts"
+
+const TIMEOUT = 120_000
+const KEY = Buffer.from(new Uint8Array(32).fill(4)).toString("base64url")
+const MIGRATION = `create table access_tokens (
+  id text primary key, user_id text not null, name text not null, token_hash text not null, scopes text not null,
+  expires_at text, last_used_at text, created_at text not null
+);
+`
+
+const FILES: Record<string, string> = {
+  "server/db/migrations/0001_access_tokens.sql": MIGRATION,
+  "server/token-user.ts": `export default async (id) => (id === "gone" ? null : { id, role: "member" });\n`,
+  "server/policies/schema.cedarschema": `entity User;
+entity Report;
+action read appliesTo { principal: [User], resource: [Report], context: { scopes: Set<String> } };
+`,
+  "server/policies/reports.cedar": `permit (principal, action == Action::"read", resource)
+when { context.scopes.contains("reports:read") };
+`,
+  "server/policies/entities.ts": `import { getUserSession } from "@hamur/auth/server";
+import { defineEntities } from "hamur/server";
+export default defineEntities({
+  async principal(event) {
+    const { accessToken, user } = event.context;
+    const id = accessToken ? user.id : (await getUserSession(event)).user?.id;
+    return id ? { type: "User", id } : null;
+  },
+  sources: { Report: (ids) => ids.map((id) => ({ id, attrs: {} })) },
+});
+`,
+  "app/pages/guarded.ts": `export default () => "guarded";`,
+  "app/pages/guarded.load.ts": `export const blocking = false;
+export const load = async ({ event, fetch }) => {
+  globalThis.loaded = { load: await globalThis.identity(event), fetch: await fetch("/who") };
+  return "done";
+};
+`,
+  "server/guard.ts": `export { requireAccessToken as guard } from "@hamur/auth/middleware";\n`,
+  "server/steps.ts": `import { defineMiddleware, getPrincipal } from "hamur/server";
+export const early = defineMiddleware(async ({ event }) => void (await getPrincipal(event)));
+export const promote = defineMiddleware(({ event, next }) => {
+  event.context.user = { ...event.context.user, id: event.context.user.id + "+" };
+  return next();
+});
+`,
+  "server/expose.ts": `import { definePlugin } from "hamur/server";
+import { identity } from "./tokens.ts";
+export default definePlugin(() => void (globalThis.identity = identity));
+`,
+  "server/index.ts": `import { requireAccessToken } from "@hamur/auth/middleware";
+import { defineServer } from "hamur/server";
+import expose from "./expose.ts";
+import { early } from "./steps.ts";
+export { act, cached, loaded, ruled, me, report, rows, rpc, rpcSocket, session, who } from "./tokens.ts";
+export default defineServer({
+  plugins: [expose],
+  middleware: [{ route: "/report", handler: early }, { route: "/guarded", handler: requireAccessToken }],
+});
+`,
+  "server/tokens.ts": `import { requireAccessToken } from "@hamur/auth/middleware";
+import { createAccessToken, getUserSession, revokeAccessToken, setUserSession } from "@hamur/auth/server";
+import { useDatabase } from "@hamur/db/server";
+import { defineHandler, getPrincipal } from "hamur/server";
+import { guard } from "./guard.ts";
+import { promote } from "./steps.ts";
+
+export const identity = async (event) => ({
+  token: event.context.user?.id ?? null,
+  session: (await getUserSession(event)).user?.id ?? null,
+  principal: (await getPrincipal(event))?.id ?? null,
+});
+export const withToken = defineHandler({ middleware: [requireAccessToken], handler: (_, { event }) => identity(event) });
+export const promoted = defineHandler({ middleware: [requireAccessToken, promote], handler: (_, { event }) => identity(event) });
+export const ruled = defineHandler({ route: "/ruled", method: "GET", middleware: [guard], handler: () => "ruled" });
+export const withoutToken = defineHandler({ handler: (_, { event }) => identity(event) });
+export const rpc = defineHandler({ route: "/rpc", jsonRpc: { methods: { withToken, promoted, withoutToken } } });
+export const rpcSocket = defineHandler({ route: "/rpc/ws", websocket: { origin: "any" }, jsonRpc: { methods: { withToken, promoted, withoutToken } } });
+export const who = defineHandler({ route: "/who", method: "GET", raw: true, handler: (_, { event }) => identity(event) });
+export const loaded = defineHandler({ route: "/loaded", method: "GET", raw: true, handler: () => globalThis.loaded ?? {} });
+export const act = defineHandler({ route: "/act", method: "POST", raw: true, async handler(_, { event }) {
+  const { login, create, revoke, expire } = await event.request.json();
+  if (login) await setUserSession(event, { user: { id: login } });
+  if (create) return createAccessToken(event, create);
+  if (revoke) await revokeAccessToken(event, revoke);
+  if (expire) await useDatabase().run\`update access_tokens set expires_at = \${new Date(Date.now() - 1).toISOString()} where id = \${expire}\`;
+  return { done: true };
+} });
+export const rows = defineHandler({ route: "/rows", method: "GET", raw: true, handler: () => useDatabase().sql\`select * from access_tokens\` });
+export const me = defineHandler({ route: "/me", method: "GET", raw: true, middleware: [requireAccessToken], handler: (_, { context }) => context });
+export const cached = defineHandler({ route: "/cached", method: "GET", middleware: [guard], cache: { maxAge: 60, varies: ["authorization"] }, handler: () => "secret" });
+export const session = defineHandler({ route: "/session", method: "POST", raw: true, middleware: [requireAccessToken], async handler(_, { event, context }) {
+  const wrote = await setUserSession(event, { user: context.user }).then(() => "written", (error) => error.message);
+  return { wrote, user: (await getUserSession(event)).user ?? null };
+} });
+export const report = defineHandler({ route: "/report", method: "GET", raw: true, middleware: [requireAccessToken], authorize: {
+  action: "read",
+  resource: () => ({ type: "Report", id: "1" }),
+  context: (_, event) => ({ scopes: event.context.accessToken.scopes }),
+}, handler: (_, { event }) => identity(event) });
+`,
+}
+
+async function appOf(files: Record<string, string>, modules = "auth, db"): Promise<FakeApp> {
+  const app = await createApp(
+    { "app/pages/index.ts": `export default () => "home";`, ...files },
+    `import auth from "@hamur/auth";
+import db from "@hamur/db";
+export default { framework: "fake", preset: "bun", routeRules: { "/ruled": { swr: 60 } }, modules: [${modules}], auth: { accessTokens: { user: "server/token-user.ts" } }${modules.includes("db") ? `, db: { migrate: "start" }` : ""} };`,
+  )
+  await linkPackages(app.root)
+  return app
+}
+
+describe("access tokens in a built app", () => {
+  let app: FakeApp
+  let server: ServedOutput
+  beforeAll(async () => {
+    app = await appOf(FILES)
+    await build(await createContext({ rootDir: app.root }))
+    server = await serveOutput(app.root, "bun", { HAMUR_KEY: KEY })
+  }, TIMEOUT)
+  afterAll(async () => {
+    await server?.stop()
+    await app?.cleanup()
+  })
+
+  const act = (body: unknown, headers: Record<string, string> = {}) =>
+    fetch(`${server.origin}/act`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(body),
+    })
+  const login = async (id: string) =>
+    (await act({ login: id })).headers
+      .getSetCookie()
+      .map((cookie) => cookie.split(";")[0])
+      .join("; ")
+  const create = async (cookie: string, options: Record<string, unknown> = {}) =>
+    (await (await act({ create: { name: "script", ...options } }, { cookie })).json()) as { id: string; token: string }
+  const get = (path: string, token: string, headers: Record<string, string> = {}) =>
+    fetch(server.origin + path, { headers: { authorization: `Bearer ${token}`, ...headers } })
+  const rows = async () => (await (await fetch(`${server.origin}/rows`)).json()) as Array<Record<string, string | null>>
+
+  test("a token works once created, is stored as a hash and writes last_used_at once a minute", async () => {
+    const { id, token } = await create(await login("u1"), { scopes: ["reports:read"] })
+    expect(token).toMatch(new RegExp(`^hamur_${id}_[A-Za-z0-9_-]{43}$`))
+    const secret = token.slice(`hamur_${id}_`.length)
+    const answer = await get("/me", token)
+    expect([answer.status, answer.headers.get("cache-control"), await answer.json()]).toEqual([
+      200,
+      "private, no-store",
+      { accessToken: { id, scopes: ["reports:read"] }, user: { id: "u1", role: "member" } },
+    ])
+    const used = (await rows()).find((row) => row.id === id)!
+    expect(used.token_hash).toBe(new Bun.CryptoHasher("sha256").update(secret).digest("hex"))
+    expect(used.last_used_at).toBeString()
+    await get("/me", token)
+    expect((await rows()).find((row) => row.id === id)).toEqual(used)
+    expect(JSON.stringify(await rows())).not.toContain(secret)
+    expect(server.output()).not.toContain(secret)
+  })
+
+  test("a revoked, expired, unknown, changed or malformed token and one without a user get the same 401", async () => {
+    const cookie = await login("u1")
+    const [revoked, expired, changed] = [
+      await create(cookie),
+      await create(cookie, { expiresIn: 60 }),
+      await create(cookie),
+    ]
+    const userless = await create(await login("gone"))
+    expect((await get("/me", revoked.token)).status).toBe(200)
+    expect((await get("/me", expired.token)).status).toBe(200)
+    await act({ revoke: revoked.id }, { cookie })
+    await act({ expire: expired.id })
+    const answers = []
+    for (const token of [
+      revoked.token,
+      expired.token,
+      changed.token.slice(0, -2) + (changed.token.endsWith("AA") ? "BB" : "AA"),
+      `hamur_${crypto.randomUUID()}_${"a".repeat(43)}`,
+      "hamur_x",
+      userless.token,
+    ]) {
+      const answer = await get("/me", token, { accept: "application/json" })
+      answers.push([
+        answer.status,
+        answer.headers.get("www-authenticate"),
+        answer.headers.get("cache-control"),
+        await answer.text(),
+      ])
+    }
+    expect(answers[0]!.slice(0, 2)).toEqual([401, 'Bearer error="invalid_token"'])
+    for (const answer of answers) expect(answer).toEqual(answers[0]!)
+  })
+
+  test("a user revokes only their own tokens", async () => {
+    const { id, token } = await create(await login("u1"))
+    await act({ revoke: id }, { cookie: await login("u2") })
+    expect((await get("/me", token)).status).toBe(200)
+    expect((await act({ revoke: id })).status).toBe(401)
+  })
+
+  test("a session cookie does not replace the token, and the token does not become a session", async () => {
+    const cookie = await login("u2")
+    const missing = await fetch(`${server.origin}/me`, { headers: { cookie } })
+    expect([missing.status, missing.headers.get("www-authenticate")]).toEqual([401, "Bearer"])
+    const { token } = await create(await login("u1"))
+    const bearer = { authorization: `Bearer ${token}` }
+    expect((await act({ create: { name: "more" } }, bearer)).status).toBe(401)
+    const answer = await fetch(`${server.origin}/session`, { method: "POST", headers: { ...bearer, cookie } })
+    expect(answer.headers.getSetCookie()).toEqual([])
+    expect(await answer.json()).toEqual({
+      wrote: "@hamur/auth: a request with an access token has no user session to write",
+      user: null,
+    })
+  })
+
+  test("context.scopes reaches a policy through authorize.context", async () => {
+    const cookie = await login("u1")
+    const statuses = []
+    for (const scopes of [["reports:read"], ["reports:write"], []])
+      statuses.push((await get("/report", (await create(cookie, { scopes })).token)).status)
+    expect(statuses).toEqual([200, 403, 403])
+  })
+
+  const AS_TOKEN = { token: "u1", session: null, principal: "u1" }
+  const AS_COOKIE = { token: null, session: "u2", principal: "u2" }
+  const call = (id: number, method: string) => ({ jsonrpc: "2.0", id, method })
+
+  test("a JSON-RPC batch gives the token's user only to the method that requires the token", async () => {
+    const cookie = await login("u2")
+    const { token } = await create(await login("u1"))
+    const answer = await fetch(`${server.origin}/rpc`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}`, cookie },
+      body: JSON.stringify([call(1, "withToken"), call(2, "withoutToken"), call(3, "withToken")]),
+    })
+    expect(((await answer.json()) as Array<{ result: unknown }>).map(({ result }) => result)).toEqual([
+      AS_TOKEN,
+      AS_COOKIE,
+      AS_TOKEN,
+    ])
+  })
+
+  test("a JSON-RPC socket checks the token again for each frame, and a frame leaves no identity to the next", async () => {
+    const owner = await login("u1")
+    const { id, token } = await create(owner)
+    const headers = { authorization: `Bearer ${token}`, cookie: await login("u2") }
+    const socket = new WebSocket(`${server.origin.replace("http", "ws")}/rpc/ws`, { headers } as unknown as string[])
+    const opened = Promise.withResolvers<unknown>()
+    socket.onopen = opened.resolve
+    socket.onerror = opened.reject
+    await opened.promise
+    const ask = async (method: string) => {
+      const answered = Promise.withResolvers<{ result?: unknown; error?: unknown }>()
+      socket.onmessage = ({ data }) => answered.resolve(JSON.parse(String(data)))
+      socket.send(JSON.stringify(call(1, method)))
+      return answered.promise
+    }
+    try {
+      expect((await ask("withToken")).result).toEqual(AS_TOKEN)
+      expect((await ask("withoutToken")).result).toEqual(AS_COOKIE)
+      expect((await ask("promoted")).result).toEqual({ ...AS_TOKEN, token: "u1+", principal: "u1+" })
+      expect((await ask("withoutToken")).result).toEqual(AS_COOKIE)
+      await act({ revoke: id }, { cookie: owner })
+      const refused = await ask("withToken")
+      expect([refused.result, typeof refused.error]).toEqual([undefined, "object"])
+    } finally {
+      socket.close()
+    }
+  })
+
+  test("a principal resolved before the token was checked does not decide for it", async () => {
+    const { token } = await create(await login("u1"), { scopes: ["reports:read"] })
+    for (const headers of [{}, { cookie: await login("u2") }] as Array<Record<string, string>>) {
+      const answer = await get("/report", token, headers)
+      expect([answer.status, await answer.json()]).toEqual([200, AS_TOKEN])
+    }
+  })
+
+  test("a blocking = false load keeps the token's user, and its in-process request sends no cookie", async () => {
+    const { token } = await create(await login("u1"))
+    const page = await get("/guarded", token, { accept: "text/html", cookie: await login("u2") })
+    expect(page.status).toBe(200)
+    await page.text()
+    expect(await (await fetch(`${server.origin}/loaded`)).json()).toEqual({
+      load: AS_TOKEN,
+      fetch: { token: null, session: null, principal: null },
+    })
+  })
+
+  test("under a caching route rule a missing token is a 401, whatever name the middleware has", async () => {
+    const missing = await fetch(`${server.origin}/ruled`)
+    expect([missing.status, missing.headers.get("www-authenticate")]).toEqual([401, "Bearer"])
+    expect((await get("/ruled", (await create(await login("u1"))).token)).status).toBe(200)
+    expect((await fetch(`${server.origin}/ruled`)).status).toBe(401)
+  })
+
+  test("a cached handler whose middleware the build cannot read is refused at its first call", async () => {
+    const { token } = await create(await login("u1"))
+    expect((await get("/cached", token)).status).toBe(500)
+    const message = "requireAccessToken cannot be used with cache or prerender"
+    for (let i = 0; i < 100 && !server.output().includes(message); i++) await Bun.sleep(20)
+    expect(server.output()).toContain(message)
+  })
+})
+
+describe("the build checks of auth.accessTokens", () => {
+  const apps: FakeApp[] = []
+  afterEach(async () => {
+    for (const app of apps.splice(0)) await app.cleanup()
+  })
+  const USER = { "server/token-user.ts": FILES["server/token-user.ts"]! }
+  async function buildError(files: Record<string, string>, modules?: string): Promise<string> {
+    const app = await appOf(files, modules)
+    apps.push(app)
+    return createContext({ rootDir: app.root })
+      .then(build)
+      .then(
+        () => "",
+        (error: Error) => error.message,
+      )
+  }
+
+  test(
+    "the table, its columns, @hamur/db and the user file must be there",
+    async () => {
+      const migration = "server/db/migrations/0001_access_tokens.sql"
+      expect(await buildError({ ...USER, [migration]: MIGRATION.replace("user_id text not null, ", "") })).toBe(
+        diagnostic("HAMUR_E5109", '@hamur/auth: table "access_tokens" has no column "user_id"'),
+      )
+      expect(await buildError(USER)).toBe(
+        diagnostic("HAMUR_E5109", '@hamur/auth: no migration of "default" creates table "access_tokens"'),
+      )
+      expect(await buildError(USER, "auth")).toBe(
+        diagnostic("HAMUR_E5108", "@hamur/auth: auth.accessTokens needs @hamur/db in modules"),
+      )
+      const cached = `import { requireAccessToken } from "@hamur/auth/middleware";
+import { defineHandler } from "hamur/server";
+export const list = defineHandler({ method: "GET", route: "/list", middleware: [requireAccessToken], cache: { maxAge: 60 }, handler: () => 1 });
+`
+      expect(
+        await buildError({
+          ...USER,
+          [migration]: MIGRATION,
+          "server/list.ts": cached,
+          "server/index.ts": `export { list } from "./list.ts";\n`,
+        }),
+      ).toContain(
+        'export "list": requireAccessToken cannot be used with cache or prerender: a stored answer is not checked',
+      )
+      const own = {
+        ...USER,
+        [migration]: MIGRATION,
+        "server/own.ts": `import { defineMiddleware } from "hamur/server";\nexport const requireAccessToken = defineMiddleware(({ next }) => next());\n`,
+        "server/list.ts": cached.replace("@hamur/auth/middleware", "./own.ts"),
+        "server/index.ts": `export { list } from "./list.ts";\n`,
+      }
+      expect(await buildError(own)).toBe("")
+      expect(await buildError({})).toBe(
+        diagnostic("HAMUR_E5101", 'Cannot find auth.accessTokens.user "server/token-user.ts"'),
+      )
+    },
+    TIMEOUT,
+  )
+})
+
+test("requireAccessToken types ctx.context and event.context", () => {
+  const typed = (middleware: typeof requireAccessToken) =>
+    defineHandler({
+      middleware: [middleware],
+      handler(_, { context, event }) {
+        const user: User = context.user
+        const scopes: string[] = context.accessToken.scopes
+        const same: string[] | undefined = event.context.accessToken?.scopes
+        return { user, scopes, same }
+      },
+    })
+  expect(typeof typed).toBe("function")
+})

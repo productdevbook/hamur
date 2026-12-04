@@ -1,0 +1,9 @@
+{
+  "name": "image-endpoint",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/image": "workspace:*",
+    "@hamur/adapter-html": "workspace:*"
+  }
+}

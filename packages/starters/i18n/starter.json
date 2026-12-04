@@ -1,0 +1,4 @@
+{
+  "description": "Two locales with translated messages and a localized route",
+  "libraries": ["react", "html"]
+}

@@ -1,0 +1,336 @@
+import { applyCacheInvalidation, setCacheBroadcast, type CacheInvalidation } from "./cache.ts"
+import { reportError, useLogger } from "./event.ts"
+import { MAX_MEMBERS, presenceReady, receivePresence, setPresenceRelay, type PresenceMember } from "./presence.ts"
+import { isRedisUrl } from "./storage/resp.ts"
+import { checkTopic, deliverLocal, setTopicRelay, type WebSocketData } from "./websocket.ts"
+
+/** What the pub/sub driver calls: Bun's `RedisClient` has this shape. */
+export interface PubsubClient {
+  readonly connected: boolean
+  connect(): Promise<void>
+  publish(channel: string, message: string): Promise<unknown>
+  subscribe(channel: string, listener: (message: string, channel: string) => void): Promise<unknown>
+  unsubscribe(channel: string): Promise<unknown>
+  close(): void
+}
+
+/** Makes a client of `url` that neither reconnects nor queues commands on its own; `closed` is called when its connection ends. */
+export type PubsubConnect = (url: string, closed: (error?: Error) => void) => PubsubClient
+
+export interface PubsubOptions {
+  url: string
+  channelPrefix: string
+  connect: PubsubConnect
+  /** Runs `retry` after `ms`; returns the canceller. Tests pass their own. */
+  delay?: (ms: number, retry: () => void) => () => void
+}
+
+export interface Pubsub {
+  /** The random id of this instance, which its messages carry as `i`. */
+  readonly id: string
+  /** Resolves once both connections are up and the channels are subscribed; at once when they are. */
+  ready(): Promise<void>
+  /** Stops the retries, closes both connections and leaves `publish` and the cache local again. */
+  close(): void
+}
+
+/** The first retry after a lost connection; each next one waits twice as long, up to `MAX_RETRY`. */
+const FIRST_RETRY = 100
+const MAX_RETRY = 5000
+/** A publish the driver has not taken by then resolves anyway, so a stalled connection never holds a request. */
+const SEND_TIMEOUT = 1000
+/** The largest topic payload carried between instances, in bytes (text as UTF-8): Bun's own largest WebSocket message, 16 MiB. */
+export const MAX_PAYLOAD = 16 * 1024 * 1024
+/** The longest message read or sent, in characters: a payload at `MAX_PAYLOAD` as base64, plus room for the envelope, so parsing stays bounded. */
+export const MAX_MESSAGE = Math.ceil(MAX_PAYLOAD / 3) * 4 + 64 * 1024
+
+const utf8 = new TextEncoder()
+
+/** The URL `server.pubsub` connects to, `url` else `REDIS_URL`; neither set fails the start. */
+export function pubsubUrl(config: { url?: string }, env: Record<string, string | undefined>): string {
+  const url = config.url ?? env.REDIS_URL
+  if (!url) throw new Error("server.pubsub needs url or REDIS_URL")
+  if (!isRedisUrl(url))
+    throw new Error(
+      `${config.url === undefined ? "REDIS_URL" : "server.pubsub.url"} must be a redis:// or rediss:// URL`,
+    )
+  return url
+}
+
+/** The URL as a log may show it: without its password. */
+export function shownUrl(url: string): string {
+  const parsed = new URL(url)
+  parsed.password = ""
+  return parsed.href
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = ""
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(binary)
+}
+
+function fromBase64(text: string): Uint8Array<ArrayBuffer> | undefined {
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(text) || text.length % 4 !== 0) return undefined
+  const binary = atob(text)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
+}
+
+const payloadSize = (data: WebSocketData) =>
+  typeof data === "string" ? (data.length > MAX_PAYLOAD ? data.length : utf8.encode(data).length) : data.byteLength
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+const isMembers = (value: unknown): value is PresenceMember[] =>
+  Array.isArray(value) &&
+  value.length <= MAX_MEMBERS &&
+  value.every((member) => isObject(member) && typeof member.id === "string")
+
+let dropWarned = false
+
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const timeoutDelay = (ms: number, retry: () => void) => {
+  const timer = setTimeout(retry, ms)
+  return () => clearTimeout(timer)
+}
+
+/**
+ * One client publishes and one subscribes (a subscribed connection takes no other command). Topic messages go on
+ * `<prefix>ws:<topic>` as `{ i, t }`, `{ i, t, j: true }` (the JSON text of a value) or `{ i, b }` (base64), invalidations on `<prefix>cache:invalidate` as `{ i, call, args }`
+ * and an instance's members of a presence topic on `<prefix>presence:<topic>` as `{ i, m }`, or `{ i, m, s: true }` to have the others answer at once;
+ * a message with this instance's `i` is skipped, and a remote invalidation runs here without being sent again. Messages are
+ * handled one after the other, in the order they arrived. A lost connection is retried from 100 ms, doubling to 5 s, with one
+ * `warn` per outage; meanwhile `publish` reaches the local peers only.
+ */
+export function startPubsub(options: PubsubOptions): Pubsub {
+  const id = crypto.randomUUID()
+  const prefix = options.channelPrefix
+  const delay = options.delay ?? timeoutDelay
+  const cacheChannel = `${prefix}cache:invalidate`
+  const topicPrefix = `${prefix}ws:`
+  const presencePrefix = `${prefix}presence:`
+  const shown = shownUrl(options.url)
+  const log = useLogger().child({ name: "hamur" })
+  const topics = new Set<string>()
+  const presenceTopics = new Set<string>()
+  let clients: PubsubClient[] = []
+  let publisher: PubsubClient | undefined
+  let subscriber: PubsubClient | undefined
+  let generation = 0
+  let retries = 0
+  let outage = false
+  let closed = false
+  let cancelRetry: (() => void) | undefined
+  let waiting: Array<() => void> = []
+  let queue = Promise.resolve()
+
+  const dropped = (channel: string) => {
+    if (dropWarned) return
+    dropWarned = true
+    log.warn(`server.pubsub dropped a message it cannot read on ${JSON.stringify(channel.slice(0, 200))}`)
+  }
+
+  async function handle(message: string, channel: string): Promise<void> {
+    if (message.length > MAX_MESSAGE) return dropped(channel)
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(message)
+    } catch {
+      return dropped(channel)
+    }
+    if (!isObject(parsed) || typeof parsed.i !== "string") return dropped(channel)
+    const { i, call, args, t, b, j, m, s } = parsed
+    if (i === id) return
+    if (channel === cacheChannel) {
+      if (typeof call !== "string" || !Array.isArray(args)) return dropped(channel)
+      try {
+        await applyCacheInvalidation(call, args)
+      } catch (error) {
+        if (error instanceof TypeError) dropped(channel)
+        else await reportError(undefined, error, "cache", { handled: false })
+      }
+      return
+    }
+    if (channel.startsWith(presencePrefix)) {
+      const topic = channel.slice(presencePrefix.length)
+      try {
+        checkTopic(topic)
+      } catch {
+        return dropped(channel)
+      }
+      if (!isMembers(m)) return dropped(channel)
+      return receivePresence(i, topic, m, s === true)
+    }
+    if (!channel.startsWith(topicPrefix)) return
+    const topic = channel.slice(topicPrefix.length)
+    try {
+      checkTopic(topic)
+    } catch {
+      return dropped(channel)
+    }
+    const data = typeof t === "string" ? t : typeof b === "string" ? fromBase64(b) : undefined
+    if (data === undefined || payloadSize(data) > MAX_PAYLOAD) return dropped(channel)
+    const value = j === true && typeof data === "string"
+    if (value && !isJson(data)) return dropped(channel)
+    await deliverLocal(topic, data, value).catch(() => {})
+  }
+
+  const receive = (message: string, channel: string) => {
+    queue = queue.then(() => handle(message, channel)).catch(() => {})
+  }
+
+  function closeClients(): void {
+    publisher = subscriber = undefined
+    for (const client of clients.splice(0)) {
+      try {
+        client.close()
+      } catch {
+        // a client whose connection already ended may throw on close; it holds nothing more
+      }
+    }
+  }
+
+  function lost(): void {
+    if (closed) return
+    generation++
+    closeClients()
+    if (!outage) {
+      outage = true
+      log.warn(`server.pubsub lost ${shown}; retrying`)
+    }
+    const wait = Math.min(FIRST_RETRY * 2 ** retries, MAX_RETRY)
+    retries++
+    cancelRetry = delay(wait, () => {
+      cancelRetry = undefined
+      void link()
+    })
+  }
+
+  async function link(): Promise<void> {
+    if (closed) return
+    const own = ++generation
+    const ended = () => {
+      if (own === generation) lost()
+    }
+    try {
+      const [sending, listening] = (clients = [
+        options.connect(options.url, ended),
+        options.connect(options.url, ended),
+      ]) as [PubsubClient, PubsubClient]
+      await Promise.all([sending.connect(), listening.connect()])
+      if (own !== generation) return
+      subscriber = listening
+      await Promise.all(
+        [
+          cacheChannel,
+          ...[...topics].map((topic) => topicPrefix + topic),
+          ...[...presenceTopics].map((topic) => presencePrefix + topic),
+        ].map((channel) => listening.subscribe(channel, receive)),
+      )
+      if (own !== generation) return
+      publisher = sending
+    } catch {
+      if (own === generation) lost()
+      return
+    }
+    retries = 0
+    outage = false
+    for (const topic of presenceTopics) presenceReady(topic)
+    for (const resolve of waiting.splice(0)) resolve()
+  }
+
+  async function send(channel: string, body: string): Promise<void> {
+    const client = publisher
+    if (!client?.connected) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      await Promise.race([
+        client.publish(channel, body),
+        new Promise<void>((resolve) => (timer = setTimeout(resolve, SEND_TIMEOUT))),
+      ])
+    } catch {
+      // the connection is going; `closed` of the client starts the retry, and this message reaches the local peers only
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  const relay = {
+    async send(topic: string, data: WebSocketData, value: boolean) {
+      if (payloadSize(data) > MAX_PAYLOAD) return
+      const body = JSON.stringify(
+        typeof data === "string"
+          ? value
+            ? { i: id, t: data, j: true }
+            : { i: id, t: data }
+          : { i: id, b: toBase64(data instanceof ArrayBuffer ? new Uint8Array(data) : data) },
+      )
+      if (body.length <= MAX_MESSAGE) await send(topicPrefix + topic, body)
+    },
+    use(topic: string, used: boolean) {
+      if (used) topics.add(topic)
+      else topics.delete(topic)
+      const client = subscriber
+      if (!client) return
+      ;(used ? client.subscribe(topicPrefix + topic, receive) : client.unsubscribe(topicPrefix + topic)).catch(() => {})
+    },
+  }
+  const presenceRelay = {
+    send(topic: string, members: PresenceMember[], sync: boolean) {
+      let body: string
+      try {
+        body = JSON.stringify(sync ? { i: id, m: members, s: true } : { i: id, m: members })
+      } catch {
+        return
+      }
+      if (body.length <= MAX_MESSAGE) void send(presencePrefix + topic, body)
+    },
+    use(topic: string, used: boolean) {
+      if (used) presenceTopics.add(topic)
+      else presenceTopics.delete(topic)
+      const client = subscriber
+      if (!client) return
+      if (!used) return void client.unsubscribe(presencePrefix + topic).catch(() => {})
+      client
+        .subscribe(presencePrefix + topic, receive)
+        .then(() => {
+          // before `publisher` is set, `link` calls `presenceReady` for every topic once it is
+          if (client === subscriber && publisher && presenceTopics.has(topic)) presenceReady(topic)
+        })
+        .catch(() => {})
+    },
+  }
+  const broadcast = (call: CacheInvalidation, args: unknown[]) =>
+    send(cacheChannel, JSON.stringify({ i: id, call, args }))
+  setTopicRelay(relay)
+  setCacheBroadcast(broadcast)
+  setPresenceRelay(presenceRelay)
+  void link()
+
+  return {
+    id,
+    ready: () => (publisher ? Promise.resolve() : new Promise<void>((resolve) => waiting.push(resolve))),
+    close() {
+      if (closed) return
+      closed = true
+      generation++
+      cancelRetry?.()
+      closeClients()
+      waiting = []
+      setTopicRelay(undefined)
+      setCacheBroadcast(undefined)
+      setPresenceRelay(undefined)
+    },
+  }
+}

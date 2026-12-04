@@ -1,0 +1,66 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "react", "promise", "node", "vue"],
+  "categories": {
+    "correctness": "error"
+  },
+  "env": {
+    "builtin": true
+  },
+  "ignorePatterns": [
+    "**/.hamur/**",
+    "**/.output/**",
+    "**/.data/**",
+    "**/dist/**",
+    "**/dist-publish/**",
+    "**/generated/**"
+  ],
+  "rules": {
+    "no-unused-vars": [
+      "error",
+      {
+        "args": "none",
+        "caughtErrors": "none",
+        "ignoreRestSiblings": true,
+        "varsIgnorePattern": "^_"
+      }
+    ],
+    "no-control-regex": "off",
+    "no-unused-expressions": "off",
+    "typescript/triple-slash-reference": "off",
+    "typescript/no-this-alias": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-thenable": "off",
+    "unicorn/no-new-array": "off",
+    "promise/no-callback-in-promise": "off",
+    "react/no-children-prop": "off",
+    "react-hooks/exhaustive-deps": "off",
+    "react/immutability": "off",
+    "react/refs": "off",
+    "react/globals": "off",
+    "react/purity": "off",
+    "react/set-state-in-effect": "off",
+    "react/use-memo": "off"
+  },
+  "overrides": [
+    {
+      "files": ["**/solid/**", "**/*-solid/**", "**/solid-*/**"],
+      "rules": {
+        "react/jsx-key": "off",
+        "no-unassigned-vars": "off"
+      }
+    },
+    {
+      "files": ["tests/fixtures/**"],
+      "rules": {
+        "no-unreachable": "off"
+      }
+    },
+    {
+      "files": ["tests/fixtures/*/types/**", "**/expect-errors.ts"],
+      "rules": {
+        "no-unused-vars": "off"
+      }
+    }
+  ]
+}

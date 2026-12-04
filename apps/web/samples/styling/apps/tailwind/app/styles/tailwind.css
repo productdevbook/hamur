@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #0b5fff;
+}
+
+.pin {
+  @apply -inset-s-4;
+}

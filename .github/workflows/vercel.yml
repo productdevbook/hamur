@@ -1,0 +1,203 @@
+name: vercel
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/hamur/src/presets/vercel*"
+      - "packages/hamur/src/build/**"
+      - "tests/fixtures/vercel-smoke/**"
+      - "tests/fixtures/vercel-smoke-bun/**"
+      - "tests/fixtures/vercel-smoke-edge/**"
+      - "tests/vercel-smoke.ts"
+      - "tests/vercel-smoke-bun.ts"
+      - "tests/vercel-smoke-edge.ts"
+      - ".github/workflows/vercel.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vercel-smoke
+  cancel-in-progress: false
+
+jobs:
+  vercel-deploy:
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-4x8
+    timeout-minutes: 15
+    env:
+      HAS_VERCEL: ${{ secrets.VERCEL_TOKEN != '' }}
+      VERCEL_CLI_VERSION: 65.16.0
+      PROJECT_NAME: hamur-ci-smoke
+    steps:
+      - name: Skip without a Vercel token
+        if: env.HAS_VERCEL != 'true'
+        run: echo "::notice::VERCEL_TOKEN is empty; the Vercel smoke test is skipped"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.HAS_VERCEL == 'true'
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: env.HAS_VERCEL == 'true'
+        with:
+          bun-version: 1.4.5
+          no-cache: true
+      - name: Install
+        if: env.HAS_VERCEL == 'true'
+        run: bun install --frozen-lockfile
+      - name: Link the workspace packages into the fixture
+        if: env.HAS_VERCEL == 'true'
+        run: FIXTURE=tests/fixtures/vercel-smoke bun -e 'const { linkPackages } = await import("./tests/utils/app.ts"); await linkPackages(`${process.cwd()}/${process.env.FIXTURE}`)'
+      - name: Build the fixture with the vercel preset
+        if: env.HAS_VERCEL == 'true'
+        run: bun ../../../packages/hamur/bin/hamur.ts build . --preset vercel
+        working-directory: tests/fixtures/vercel-smoke
+      - name: Show the build output
+        if: env.HAS_VERCEL == 'true'
+        working-directory: tests/fixtures/vercel-smoke
+        run: |
+          find .vercel/output -maxdepth 4 | sort
+          echo "== config.json"
+          cat .vercel/output/config.json
+          find .vercel/output/functions -name '*.prerender-config.json' | sort | while read -r file; do
+            echo "== $file"
+            jq 'if has("bypassToken") then .bypassToken = "***" else . end' "$file"
+          done
+      - name: Ensure the project exists, without Deployment Protection
+        if: env.HAS_VERCEL == 'true'
+        working-directory: tests/fixtures/vercel-smoke
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          api() { curl -sS --fail-with-body -H "authorization: Bearer $VERCEL_TOKEN" -H "content-type: application/json" "$@"; }
+          team=$(api https://api.vercel.com/v2/user | jq -r '.user.defaultTeamId // empty')
+          [ -n "$team" ] || { echo "::error::the Vercel token has no default team"; exit 1; }
+          echo "::add-mask::$team"
+          echo "VERCEL_TEAM=$team" >> "$GITHUB_ENV"
+          status=$(curl -sS -o project.json -w '%{http_code}' -H "authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v9/projects/$PROJECT_NAME?teamId=$team")
+          if [ "$status" = 404 ]; then
+            api -X POST "https://api.vercel.com/v11/projects?teamId=$team" -d "{\"name\":\"$PROJECT_NAME\"}" > project.json
+          elif [ "$status" != 200 ]; then
+            echo "::error::Vercel answered $status to the project lookup"
+            exit 1
+          fi
+          project=$(jq -r .id project.json)
+          echo "::add-mask::$project"
+          api -X PATCH "https://api.vercel.com/v9/projects/$PROJECT_NAME?teamId=$team" -d '{"ssoProtection":null,"autoExposeSystemEnvs":true}' > /dev/null
+          mkdir -p .vercel
+          jq -n --arg orgId "$team" --arg projectId "$project" '{orgId: $orgId, projectId: $projectId}' > .vercel/project.json
+          rm project.json
+      - name: Deploy the prebuilt output
+        if: env.HAS_VERCEL == 'true'
+        id: deploy
+        working-directory: tests/fixtures/vercel-smoke
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          bunx vercel@"$VERCEL_CLI_VERSION" deploy --prebuilt --yes --token "$VERCEL_TOKEN" --scope "$VERCEL_TEAM" > "$RUNNER_TEMP/deploy-url" 2> "$RUNNER_TEMP/deploy.log" || { sed -e "s/$VERCEL_TOKEN/***/g" "$RUNNER_TEMP/deploy.log"; exit 1; }
+          url=$(tail -n 1 "$RUNNER_TEMP/deploy-url")
+          echo "deployment: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Smoke test the deployment
+        if: env.HAS_VERCEL == 'true'
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.url }}
+        run: bun tests/vercel-smoke.ts "$DEPLOYMENT_URL"
+      - name: Delete the deployment
+        if: always() && env.HAS_VERCEL == 'true' && steps.deploy.outputs.url != ''
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          host="${DEPLOYMENT_URL#https://}"
+          id=$(curl -sS --fail-with-body -H "authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/$host?teamId=$VERCEL_TEAM" | jq -r .id)
+          curl -sS --fail-with-body -X DELETE -H "authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/$id?teamId=$VERCEL_TEAM" > /dev/null
+          echo "deleted deployment $id"
+      - name: Link the workspace packages into the bun fixture
+        if: env.HAS_VERCEL == 'true'
+        run: FIXTURE=tests/fixtures/vercel-smoke-bun bun -e 'const { linkPackages } = await import("./tests/utils/app.ts"); await linkPackages(`${process.cwd()}/${process.env.FIXTURE}`)'
+      - name: Build the bun fixture with vercel.runtime "bun"
+        if: env.HAS_VERCEL == 'true'
+        run: |
+          bun ../../../packages/hamur/bin/hamur.ts build . --preset vercel
+          cat .vercel/output/functions/__hamur.func/.vc-config.json
+          mkdir -p .vercel
+          cp ../vercel-smoke/.vercel/project.json .vercel/project.json
+        working-directory: tests/fixtures/vercel-smoke-bun
+      - name: Deploy the bun output as a preview
+        if: env.HAS_VERCEL == 'true'
+        id: deploy-bun
+        working-directory: tests/fixtures/vercel-smoke-bun
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          bunx vercel@"$VERCEL_CLI_VERSION" deploy --prebuilt --yes --token "$VERCEL_TOKEN" --scope "$VERCEL_TEAM" > "$RUNNER_TEMP/deploy-bun-url" 2> "$RUNNER_TEMP/deploy-bun.log" || { echo "::error::Vercel refused the bun deployment; its answer follows"; sed -e "s/$VERCEL_TOKEN/***/g" "$RUNNER_TEMP/deploy-bun.log"; exit 1; }
+          url=$(tail -n 1 "$RUNNER_TEMP/deploy-bun-url")
+          echo "deployment: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Smoke test the bun deployment
+        if: env.HAS_VERCEL == 'true'
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy-bun.outputs.url }}
+        run: bun tests/vercel-smoke-bun.ts "$DEPLOYMENT_URL"
+      - name: Delete the bun deployment
+        if: always() && env.HAS_VERCEL == 'true' && steps.deploy-bun.outputs.url != ''
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          DEPLOYMENT_URL: ${{ steps.deploy-bun.outputs.url }}
+        run: |
+          host="${DEPLOYMENT_URL#https://}"
+          id=$(curl -sS --fail-with-body -H "authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/$host?teamId=$VERCEL_TEAM" | jq -r .id)
+          curl -sS --fail-with-body -X DELETE -H "authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/$id?teamId=$VERCEL_TEAM" > /dev/null
+          echo "deleted deployment $id"
+      - name: Link the workspace packages into the edge fixture
+        if: env.HAS_VERCEL == 'true'
+        run: FIXTURE=tests/fixtures/vercel-smoke-edge bun -e 'const { linkPackages } = await import("./tests/utils/app.ts"); await linkPackages(`${process.cwd()}/${process.env.FIXTURE}`)'
+      - name: Build the edge fixture with vercel.runtime "edge"
+        if: env.HAS_VERCEL == 'true'
+        run: |
+          bun ../../../packages/hamur/bin/hamur.ts build . --preset vercel
+          cat .vercel/output/functions/__hamur.func/.vc-config.json
+          mkdir -p .vercel
+          cp ../vercel-smoke/.vercel/project.json .vercel/project.json
+        working-directory: tests/fixtures/vercel-smoke-edge
+      - name: Deploy the edge output as a preview
+        if: env.HAS_VERCEL == 'true'
+        id: deploy-edge
+        working-directory: tests/fixtures/vercel-smoke-edge
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          bunx vercel@"$VERCEL_CLI_VERSION" deploy --prebuilt --yes --token "$VERCEL_TOKEN" --scope "$VERCEL_TEAM" > "$RUNNER_TEMP/deploy-edge-url" 2> "$RUNNER_TEMP/deploy-edge.log" || { echo "::error::Vercel refused the edge deployment; its answer follows"; sed -e "s/$VERCEL_TOKEN/***/g" "$RUNNER_TEMP/deploy-edge.log"; exit 1; }
+          url=$(tail -n 1 "$RUNNER_TEMP/deploy-edge-url")
+          echo "deployment: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Smoke test the edge deployment
+        if: env.HAS_VERCEL == 'true'
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy-edge.outputs.url }}
+        run: bun tests/vercel-smoke-edge.ts "$DEPLOYMENT_URL"
+      - name: Print the edge deployment's runtime logs
+        if: failure() && env.HAS_VERCEL == 'true' && steps.deploy-edge.outputs.url != ''
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          DEPLOYMENT_URL: ${{ steps.deploy-edge.outputs.url }}
+        run: |
+          # GET /v1/projects/{projectId}/deployments/{deploymentId}/runtime-logs streams application/stream+json lines and does not end by itself
+          host="${DEPLOYMENT_URL#https://}"
+          id=$(curl -sS --fail-with-body -H "authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/$host?teamId=$VERCEL_TEAM" | jq -r .id)
+          curl -sS --max-time 25 -H "authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v1/projects/$PROJECT_NAME/deployments/$id/runtime-logs?teamId=$VERCEL_TEAM" | sed -e "s/$VERCEL_TOKEN/***/g" | head -c 20000 || true
+      - name: Delete the edge deployment
+        if: always() && env.HAS_VERCEL == 'true' && steps.deploy-edge.outputs.url != ''
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          DEPLOYMENT_URL: ${{ steps.deploy-edge.outputs.url }}
+        run: |
+          host="${DEPLOYMENT_URL#https://}"
+          id=$(curl -sS --fail-with-body -H "authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/$host?teamId=$VERCEL_TEAM" | jq -r .id)
+          curl -sS --fail-with-body -X DELETE -H "authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/$id?teamId=$VERCEL_TEAM" > /dev/null
+          echo "deleted deployment $id"

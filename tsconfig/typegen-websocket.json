@@ -1,0 +1,7 @@
+{
+  "extends": "./base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/typegen-websocket.tsbuildinfo"
+  },
+  "include": ["../tests/fixtures/typegen-websocket"]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@hamur/adapter-html",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./adapter": "./src/adapter.ts",
+    "./runtime/server": "./src/runtime/server.ts",
+    "./runtime/client": "./src/runtime/client.ts",
+    "./runtime/island": "./src/runtime/island.ts",
+    "./error-page": "./src/error-page.ts"
+  },
+  "peerDependencies": {
+    "hamur": "workspace:*"
+  }
+}

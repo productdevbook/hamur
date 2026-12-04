@@ -1,0 +1,44 @@
+import { resolve } from "node:path"
+import { DiagnosticError, addTemplate, hasModule, type HamurContext } from "hamur/kit"
+import type { ResolvedAuthOptions } from "../types.ts"
+import { moduleEntry } from "./module-entry.ts"
+
+const TABLE = {
+  table: "access_tokens",
+  columns: ["id", "user_id", "name", "token_hash", "scopes", "expires_at", "last_used_at", "created_at"],
+}
+
+type TableProblem = (hamur: HamurContext, options: typeof TABLE) => Promise<string | undefined>
+
+/** The database and the user file the access tokens read, and the build check of their table. */
+export function setupAccessTokens({ accessTokens }: ResolvedAuthOptions, hamur: HamurContext): void {
+  let contents = "export const accessTokens = undefined;\n"
+  addTemplate({ filename: "auth/access-tokens", getContents: () => contents })
+  if (!accessTokens) return
+  let cli: string
+  hamur.hooks.hook("modules:done", () => {
+    if (!hasModule("@hamur/db"))
+      throw new DiagnosticError("HAMUR_E5108", "@hamur/auth: auth.accessTokens needs @hamur/db in modules")
+    cli = moduleEntry(hamur, "db", "@hamur/db/cli")
+    const { rootDir } = hamur.options
+    let user: string
+    try {
+      user = Bun.resolveSync(resolve(rootDir, accessTokens.user), rootDir)
+    } catch {
+      throw new DiagnosticError(
+        "HAMUR_E5101",
+        `Cannot find auth.accessTokens.user ${JSON.stringify(accessTokens.user)}`,
+      )
+    }
+    contents = `export const accessTokens = {
+  loadDb: () => import(${JSON.stringify(moduleEntry(hamur, "db", "@hamur/db/server"))}),
+  loadUser: () => import(${JSON.stringify(user)}),
+};
+`
+  })
+  hamur.hooks.hook("build:before", async () => {
+    const { tableProblem } = (await import(cli)) as { tableProblem: TableProblem }
+    const problem = await tableProblem(hamur, TABLE)
+    if (problem) throw new DiagnosticError("HAMUR_E5109", `@hamur/auth: ${problem}`)
+  })
+}

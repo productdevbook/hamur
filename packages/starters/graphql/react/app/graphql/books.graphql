@@ -1,0 +1,7 @@
+query Books($first: Int) {
+  books(first: $first) {
+    id
+    title
+    author
+  }
+}

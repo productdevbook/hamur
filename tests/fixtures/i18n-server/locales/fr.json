@@ -1,0 +1,5 @@
+{
+  "api": { "saved": "Enregistré" },
+  "error": { "notFound": "Page introuvable", "failed": "Une erreur est survenue" },
+  "blog": { "title": "Blogue" }
+}

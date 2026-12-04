@@ -1,0 +1,26 @@
+{
+  "name": "{{name}}",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*",
+    "#shared/*": "./shared/*"
+  },
+  "scripts": {
+    "dev": "hamur dev",
+    "build": "hamur build",
+    "preview": "hamur preview",
+    "typecheck": "hamur typecheck",
+    "test": "bun test",
+    "postinstall": "hamur typegen"
+  },
+  "dependencies": {
+    "@hamur/adapter-html": "^0.0.1",
+    "@hamur/auth": "^0.0.1",
+    "hamur": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,195 @@
+import type { AppContext, AppContextBase } from "./app.ts"
+import type { AppHooks } from "./hooks.ts"
+import { watchSlow } from "./dev-warn.ts"
+import type { HamurPluginNames } from "./registry.ts"
+import { timed } from "./timing.ts"
+
+/** What a plugin may provide: any key the app context does not already have. */
+export type AppProvides = Record<string, unknown> & { [K in keyof AppContextBase]?: never }
+
+export interface AppPluginResult<P extends AppProvides = AppProvides> {
+  provide?: P
+}
+
+export type AppPlugin<P extends AppProvides = {}> = (
+  app: AppContext,
+) => void | AppPluginResult<P> | Promise<void | AppPluginResult<P>>
+
+/** The object form of a plugin. */
+export interface AppPluginObject<P extends AppProvides = {}> {
+  name?: string
+  order?: number
+  parallel?: boolean
+  dependsOn?: ([keyof HamurPluginNames] extends [never] ? string : keyof HamurPluginNames)[]
+  hooks?: { [K in keyof AppHooks]?: AppHooks[K] }
+  setup?(app: AppContext): void | AppPluginResult<P> | Promise<void | AppPluginResult<P>>
+}
+
+/** What a plugin provides, `{}` for one that provides nothing. */
+export type ProvidesOf<T> = T extends AppPlugin<infer P> ? P : T extends AppPluginObject<infer P> ? P : {}
+
+/** A `#hamur/plugins` entry; one without `load` is a plugin of the other side, kept so `dependsOn` may name it. */
+export interface AppPluginRecord {
+  name: string
+  file?: string
+  module?: true
+  load?: () => Promise<{ default?: unknown }>
+}
+
+export function definePlugin<P extends AppProvides = {}>(plugin: AppPlugin<P>): AppPlugin<P>
+export function definePlugin<P extends AppProvides = {}>(plugin: AppPluginObject<P>): AppPluginObject<P>
+export function definePlugin<P extends AppProvides = {}>(
+  plugin: AppPlugin<P> | AppPluginObject<P>,
+): AppPlugin<P> | AppPluginObject<P> {
+  return plugin
+}
+
+interface Entry {
+  name: string
+  named: boolean
+  module: boolean
+  shown: string
+  order: number
+  parallel: boolean
+  dependsOn: string[]
+  hooks: AppPluginObject["hooks"] | undefined
+  setup: ((app: AppContext) => unknown) | undefined
+}
+
+function entryOf(record: AppPluginRecord, plugin: unknown): Entry {
+  const base = { name: record.name, named: false, module: record.module === true, shown: record.file ?? record.name }
+  if (typeof plugin === "function")
+    return { ...base, order: 0, parallel: false, dependsOn: [], hooks: undefined, setup: plugin as AppPlugin }
+  if (typeof plugin !== "object" || plugin === null)
+    throw new TypeError(`The default export of app plugin "${record.name}" is not a plugin; wrap it in definePlugin()`)
+  const object = plugin as AppPluginObject
+  const named = typeof object.name === "string"
+  return {
+    ...base,
+    name: named ? object.name! : record.name,
+    named,
+    order: typeof object.order === "number" ? object.order : 0,
+    parallel: object.parallel === true,
+    dependsOn: Array.isArray(object.dependsOn) ? object.dependsOn : [],
+    hooks: object.hooks,
+    setup: typeof object.setup === "function" ? (app) => object.setup!(app) : undefined,
+  }
+}
+
+/** `order` ascending, ties in list order, then each `dependsOn` moves a plugin after the plugins it names. */
+function ordered(found: Entry[], elsewhere: Set<string>): Entry[] {
+  const byName = new Map<string, Entry[]>()
+  for (const entry of found) byName.set(entry.name, [...(byName.get(entry.name) ?? []), entry])
+  const wanted = new Set(found.flatMap((entry) => entry.dependsOn))
+  for (const [name, same] of byName) {
+    const ambiguous =
+      wanted.has(name) || same.some((entry) => entry.named) || same.filter((entry) => !entry.module).length > 1
+    if (same.length > 1 && ambiguous)
+      throw new Error(`Two app plugins are named "${name}": ${same[0]!.shown} and ${same[1]!.shown}`)
+  }
+  for (const entry of found) {
+    for (const name of entry.dependsOn)
+      if (!byName.has(name) && !elsewhere.has(name))
+        throw new Error(`App plugin "${entry.name}" depends on "${name}", which is not registered`)
+  }
+  const entries = found.map((entry) => ({ ...entry, dependsOn: entry.dependsOn.filter((name) => byName.has(name)) }))
+  const named = new Map<string, Entry[]>()
+  for (const entry of entries) named.set(entry.name, [...(named.get(entry.name) ?? []), entry])
+  const remaining = entries
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => a.entry.order - b.entry.order || a.index - b.index)
+    .map(({ entry }) => entry)
+  const placed = new Set<Entry>()
+  const result: Entry[] = []
+  while (remaining.length) {
+    const next = remaining.findIndex((entry) =>
+      entry.dependsOn.every((name) => named.get(name)!.every((dependency) => placed.has(dependency))),
+    )
+    if (next === -1) throw new Error(`App plugins depend on each other: ${cycle(remaining, named).join(" → ")}`)
+    const [entry] = remaining.splice(next, 1)
+    placed.add(entry!)
+    result.push(entry!)
+  }
+  return result
+}
+
+function cycle(remaining: Entry[], byName: Map<string, Entry[]>): string[] {
+  const left = new Set(remaining)
+  const path: Entry[] = []
+  let entry = remaining[0]!
+  while (!path.includes(entry)) {
+    path.push(entry)
+    entry = entry.dependsOn.flatMap((name) => byName.get(name)!).find((dependency) => left.has(dependency))!
+  }
+  return [...path.slice(path.indexOf(entry)), entry].map(({ name }) => name)
+}
+
+/** Runs the plugins of one side in plugin order; the first failure is thrown at once and no plugin starts after it. */
+export async function runAppPlugins(records: AppPluginRecord[], app: AppContext): Promise<void> {
+  const here = records.filter((record) => record.load)
+  const elsewhere = new Set(records.filter((record) => !record.load).map((record) => record.name))
+  const modules = await Promise.all(here.map((record) => record.load!()))
+  const entries = ordered(
+    here.map((record, index) => entryOf(record, modules[index]!.default)),
+    elsewhere,
+  )
+  for (const { hooks } of entries) {
+    for (const [name, fn] of Object.entries(hooks ?? {}) as [keyof AppHooks, AppHooks[keyof AppHooks] | undefined][])
+      if (typeof fn === "function") app.hooks.hook(name, fn)
+  }
+  const rank = new Map(entries.map((entry, index) => [entry, index]))
+  const provided = new Map<string, Entry>()
+  const errors: unknown[] = []
+  let failed!: () => void
+  const failure = new Promise<void>((resolve) => (failed = resolve))
+  const fail = (error: unknown) => {
+    if (!errors.includes(error)) errors.push(error)
+    failed()
+  }
+  const provide = (entry: Entry, result: AppPluginResult | undefined) => {
+    for (const [key, value] of Object.entries(result?.provide ?? {})) {
+      const other = provided.get(key)
+      const blamed = other && rank.get(other)! > rank.get(entry)! ? other : entry
+      if (key in app)
+        throw new Error(`App plugin "${blamed.name}" provides "${key}", which the app context already has`)
+      provided.set(key, entry)
+      ;(app as unknown as Record<string, unknown>)[key] = value
+    }
+  }
+  const start = async (entry: Entry, dependencies: Promise<void>[]): Promise<void> => {
+    if (dependencies.length) await Promise.all(dependencies)
+    const setup = entry.setup
+    if (errors.length || !setup) return
+    try {
+      provide(
+        entry,
+        (await watchSlow("plugin", entry.name, undefined, () => timed("plugin", entry.name, () => setup(app)))) as
+          AppPluginResult | undefined,
+      )
+    } catch (error) {
+      fail(error)
+    }
+  }
+  const runs = new Map<Entry, Promise<void>>()
+  const parallel: Promise<void>[] = []
+  for (const entry of entries) {
+    if (errors.length) break
+    const run = start(
+      entry,
+      entry.dependsOn
+        .flatMap((name) => entries.filter((other) => other.name === name))
+        .map((other) => runs.get(other)!),
+    )
+    runs.set(entry, run)
+    if (!entry.parallel) await Promise.race([run, failure])
+    else {
+      parallel.push(run)
+      // One turn lets an immediate rejection of this setup land before the next plugin starts.
+      await Promise.resolve()
+    }
+  }
+  if (!errors.length) await Promise.race([Promise.all(parallel), failure])
+  if (errors.length > 1) throw new AggregateError([...errors], `${errors.length} app plugins failed`)
+  if (errors.length) throw errors[0]
+  await app.hooks.callHook("app:created", app)
+}

@@ -1,0 +1,257 @@
+import { rm } from "node:fs/promises"
+import { DiagnosticError } from "../shared/diagnostics.ts"
+import { join, resolve } from "node:path"
+import { importsPlugin } from "./imports.ts"
+import { buildAssetPlugin, buildAssetUrl, loaderGuard, preprocessorGuard, sqliteGuardStep } from "./assets.ts"
+import { queryGuard, queryPlugin } from "./query.ts"
+import { wasmPlugin } from "./wasm.ts"
+import { pluginsFor } from "../scan/plugins.ts"
+import type { RouteRecord } from "../scan/types.ts"
+import type { HamurContext, Manifest } from "./context.ts"
+import { warnComputedImports } from "./dynamic-import.ts"
+import { envReadMessage, findEnvReads } from "./env-reads.ts"
+import { hashCssFiles, MODULE_PRELOAD_ERROR, stableChunks, withoutIdentifiers } from "./chunks.ts"
+import {
+  CLIENT_ENTRY_INPUT,
+  chunkSpecifiers,
+  clientIntegrity,
+  createManifest,
+  cssImportMap,
+  entryCssError,
+  inlineStyleTexts,
+  ROUTE_CHUNKS_INPUT,
+} from "./manifest.ts"
+import { discoversLazily } from "./route-manifest.ts"
+import { assetsPath, defines, plugins, publicPath, runBuild } from "./shared.ts"
+import { pageComponentFile } from "./server-only-pages.ts"
+import { islandChunkEntries } from "./islands.ts"
+import { buildWorkers } from "./workers.ts"
+import {
+  bundlesOnce,
+  checkBundleWorkers,
+  hashSingleBundle,
+  islandsBundleError,
+  singleManifest,
+} from "./client-bundle.ts"
+import { chainPlugin } from "./transform-chain.ts"
+import { importScanOf } from "./import-guard.ts"
+
+export interface ClientBuild {
+  output: Bun.BuildOutput
+  manifest: Manifest
+  /** Under `app.routeDiscovery: "lazy"`, the chunk specifier of each file by its real path, for `routeManifest`. */
+  specifiers?: Map<string, string>
+}
+
+export function clientOutDir(hamur: HamurContext): string {
+  return join(hamur.options.outputDir, "public", assetsPath(hamur))
+}
+
+/** Deletes the entry's CSS bundle, which holds the CSS of every chunk, with its map. */
+async function dropEntryCss(metafile: Bun.BuildMetafile, outdir: string): Promise<void> {
+  const outputs = metafile.outputs
+  const entry = Object.values(outputs).find((output) => output.entryPoint === CLIENT_ENTRY_INPUT && output.cssBundle)
+  const bundle = entry?.cssBundle
+  if (!entry || !bundle) return
+  delete entry.cssBundle
+  if (Object.values(outputs).some((output) => output.cssBundle === bundle)) return
+  delete outputs[bundle]
+  const file = join(outdir, bundle.replace(/^\.\//, ""))
+  await Promise.all([rm(file, { force: true }), rm(`${file}.map`, { force: true })])
+}
+
+function flatten(routes: RouteRecord[]): RouteRecord[] {
+  return routes.flatMap((route) => [
+    route,
+    ...flatten(route.children),
+    ...Object.values(route.slots ?? {}).flatMap((slot) => [...flatten(slot.routes), ...flatten(slot.intercepts)]),
+  ])
+}
+
+/** The files whose chunks, with the entry, get the compile hint. */
+function compileHintFiles(hamur: HamurContext): string[] {
+  const routes = flatten(hamur.routes)
+  return [
+    ...routes.map((route) => route.file),
+    ...hamur.layouts.map((layout) => layout.file),
+    ...(hamur.appRoot ? [hamur.appRoot] : []),
+  ].map((file) => resolve(process.cwd(), file))
+}
+
+/** The entries of a script-free build are the files that can carry CSS; the scripts they bundle to are deleted afterwards. */
+function styleEntries(hamur: HamurContext): string[] {
+  return [
+    "#hamur/app-modules",
+    ...flatten(hamur.routes).map((route) => route.file),
+    ...flatten(hamur.routes).flatMap((route) =>
+      Object.values(route.slots ?? {}).flatMap((slot) => (slot.default ? [slot.default] : [])),
+    ),
+    ...new Set(
+      flatten(hamur.routes).flatMap((route) =>
+        [route.error, route.notFound, route.outletNotFound, route.pending].filter(
+          (file): file is string => file !== undefined,
+        ),
+      ),
+    ),
+    ...new Set(flatten(hamur.routes).flatMap((route) => (route.template ? [route.template] : []))),
+    ...new Set(flatten(hamur.routes).flatMap((route) => route.folderConfig ?? [])),
+    ...(hamur.notFound ? [hamur.notFound] : []),
+    ...hamur.layouts.map((layout) => layout.file),
+    ...(hamur.appRoot ? [hamur.appRoot] : []),
+  ]
+}
+
+/** `#hamur/route-chunks` only made the build emit a chunk for every page the client entry no longer imports; its own file is deleted. */
+async function dropRouteChunks(
+  metafile: Bun.BuildMetafile,
+  importMap: Record<string, string>,
+  outdir: string,
+  base: string,
+): Promise<void> {
+  for (const [path, output] of Object.entries(metafile.outputs)) {
+    if (output.entryPoint !== ROUTE_CHUNKS_INPUT || !path.endsWith(".js")) continue
+    const name = path.replace(/^\.\//, "")
+    for (const [specifier, url] of Object.entries(importMap)) if (url === `${base}${name}`) delete importMap[specifier]
+    delete metafile.outputs[path]
+    await Promise.all([rm(join(outdir, name), { force: true }), rm(join(outdir, `${name}.map`), { force: true })])
+  }
+}
+
+async function dropScripts(metafile: Bun.BuildMetafile, outdir: string): Promise<void> {
+  for (const path of Object.keys(metafile.outputs)) {
+    if (!path.endsWith(".js")) continue
+    const file = join(outdir, path.replace(/^\.\//, ""))
+    delete metafile.outputs[path]
+    await Promise.all([rm(file, { force: true }), rm(`${file}.map`, { force: true })])
+  }
+}
+
+export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
+  const { options, adapter } = hamur
+  const stylesOnly = !options.app.scripts
+  const lazy = discoversLazily(hamur)
+  const islands = stylesOnly ? [] : islandChunkEntries(hamur)
+  const once = !stylesOnly && bundlesOnce(hamur)
+  if (once && islands.length) throw new Error(islandsBundleError(hamur))
+  const inline = once && options.build.clientBundle === "inline"
+  const assetUrl = buildAssetUrl(hamur)
+  const config: Bun.BuildConfig = {
+    entrypoints: stylesOnly
+      ? styleEntries(hamur)
+      : [
+          "#hamur/client-entry",
+          ...(lazy ? ["#hamur/route-chunks"] : []),
+          ...(islands.length ? ["#hamur/islands", ...islands.map((island) => island.file)] : []),
+        ],
+    root: options.rootDir,
+    outdir: clientOutDir(hamur),
+    target: "browser",
+    format: "esm",
+    splitting: !once,
+    minify: options.build.minify,
+    naming: { entry: "[name]-[hash].[ext]", chunk: "chunk-[hash].[ext]", asset: "[name]-[hash].[ext]" },
+    sourcemap: inline && options.build.sourcemap !== "none" ? "inline" : options.build.sourcemap,
+    define: defines(hamur, "client"),
+    plugins: [
+      queryPlugin(hamur, assetUrl, "client"),
+      wasmPlugin(hamur, assetUrl, "client"),
+      buildAssetPlugin(hamur),
+      ...plugins(hamur, "client", assetUrl),
+      importsPlugin(hamur.options.rootDir),
+    ],
+    publicPath: publicPath(hamur),
+    metafile: true,
+    modulePreload: false,
+    ...(options.build.minChunkSize && !once ? { minChunkSize: options.build.minChunkSize } : {}),
+  }
+  if (adapter.jsx) config.jsx = adapter.jsx
+  const conditions = [...(options.dev ? [] : ["browser", "production"]), ...(options.build.conditions.client ?? [])]
+  if (conditions.length) config.conditions = conditions
+
+  const listed = new Set(config.plugins)
+  const importScan = importScanOf(config.plugins ?? [])
+  await hamur.hooks.callHook("build:client:config", config)
+  const checks = [sqliteGuardStep(hamur), ...(importScan ? [importScan] : [])]
+  // A plugin the hook added is outside the chain; the checks still read every file it loads.
+  const checked = (plugin: Bun.BunPlugin) =>
+    listed.has(plugin)
+      ? plugin
+      : chainPlugin(checks, plugin, { target: "client", dev: options.dev, rootDir: options.rootDir })
+  config.plugins = [...(config.plugins ?? []).map(checked), preprocessorGuard(), loaderGuard(hamur), queryGuard(hamur)]
+  if (config.modulePreload !== false) throw new Error(MODULE_PRELOAD_ERROR)
+  const output = await runBuild(
+    once ? config : { ...config, minify: withoutIdentifiers(config.minify) },
+    "client",
+    hamur,
+  )
+  if (stylesOnly) {
+    await hashCssFiles(hamur, output.metafile!, config.outdir!)
+    const manifest = createManifest({
+      metafile: output.metafile!,
+      routes: hamur.routes,
+      layouts: hamur.layouts,
+      root: hamur.appRoot,
+      notFound: hamur.notFound,
+      publicPath: publicPath(hamur),
+      stylesOnly,
+    })
+    await dropScripts(output.metafile!, config.outdir!)
+    output.outputs = output.outputs.filter((artifact) => !/\.js(\.map)?$/.test(artifact.path))
+    if (options.build.sri)
+      manifest.integrity = await clientIntegrity(output.metafile!, config.outdir!, publicPath(hamur), options.build.sri)
+    if (options.build.inlineStyles)
+      manifest.inline = await inlineStyleTexts(manifest, config.outdir!, publicPath(hamur), options.build.inlineStyles)
+    return { output, manifest }
+  }
+  const envReads = await findEnvReads(output.metafile!, { rootDir: options.rootDir, outdir: config.outdir! })
+  if (envReads.length)
+    throw new DiagnosticError(
+      "HAMUR_E1179",
+      `The client build failed:\n${envReads.map((read) => envReadMessage(options.rootDir, read)).join("\n")}`,
+    )
+  warnComputedImports(hamur, output.metafile!)
+  if (once) {
+    await checkBundleWorkers(hamur, output.metafile!, config.outdir!)
+    const workers = await buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! })
+    await hashSingleBundle(hamur, output.metafile!, { outdir: config.outdir!, sourcemap: config.sourcemap, workers })
+    await hashCssFiles(hamur, output.metafile!, config.outdir!)
+    const manifest = singleManifest(hamur, output.metafile!)
+    if (Object.keys(options.app.importMap).length) manifest.importMap = { ...options.app.importMap }
+    if (options.build.sri)
+      manifest.integrity = await clientIntegrity(output.metafile!, config.outdir!, publicPath(hamur), options.build.sri)
+    const inlined = inline ? Number.MAX_SAFE_INTEGER : options.build.inlineStyles
+    if (inlined) manifest.inline = await inlineStyleTexts(manifest, config.outdir!, publicPath(hamur), inlined)
+    return { output, manifest }
+  }
+  const cssError = entryCssError(output.metafile!, options.rootDir)
+  if (cssError) throw new Error(cssError)
+  await dropEntryCss(output.metafile!, config.outdir!)
+  const workers = await buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! })
+  const { metafile, importMap } = await stableChunks(hamur, output, {
+    outdir: config.outdir!,
+    sourcemap: config.sourcemap,
+    minify: config.minify,
+    workers,
+    ...(options.build.compileHints ? { compileHintFiles: compileHintFiles(hamur) } : {}),
+  })
+  output.metafile = metafile
+  await hashCssFiles(hamur, metafile, config.outdir!)
+  if (lazy) await dropRouteChunks(metafile, importMap, config.outdir!, publicPath(hamur))
+  const manifest = createManifest({
+    metafile,
+    routes: hamur.routes,
+    layouts: hamur.layouts,
+    root: hamur.appRoot,
+    notFound: hamur.notFound,
+    publicPath: publicPath(hamur),
+    pageFile: (route) => pageComponentFile(hamur, route, "client"),
+    islands,
+    plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
+  })
+  manifest.importMap = { ...hamur.options.app.importMap, ...importMap, ...cssImportMap(manifest, hamur.options.appId) }
+  if (options.build.sri)
+    manifest.integrity = await clientIntegrity(metafile, config.outdir!, publicPath(hamur), options.build.sri)
+  if (options.build.inlineStyles)
+    manifest.inline = await inlineStyleTexts(manifest, config.outdir!, publicPath(hamur), options.build.inlineStyles)
+  return { output, manifest, ...(lazy ? { specifiers: chunkSpecifiers(metafile, importMap, publicPath(hamur)) } : {}) }
+}

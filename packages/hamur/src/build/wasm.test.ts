@@ -1,0 +1,210 @@
+import { afterEach, describe, expect, test } from "bun:test"
+import { readdir, readFile } from "node:fs/promises"
+import { join } from "node:path"
+import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
+import { addWasm, quadWasm, shapesWasm } from "../../../../tests/utils/wasm.ts"
+import { findWorkerd, serveWorkerd } from "../../../../tests/utils/workerd.ts"
+import { parse } from "../shared/serialize.ts"
+import { assetName, sha256Hex } from "./assets.ts"
+import { build } from "./build.ts"
+import { createContext } from "./context.ts"
+import { findWasmFiles, readWasmInterface, wasmDeclarations } from "./wasm.ts"
+
+const DEFAULT_IMPORT = `app/pages/index.ts: "../add.wasm" has no default export; import its exports by name, or use ?init or ?module`
+
+const apps: FakeApp[] = []
+const servers: ServedOutput[] = []
+afterEach(async () => {
+  await Promise.all(servers.splice(0).map((server) => server.stop()))
+  await Promise.all(apps.splice(0).map((app) => app.cleanup()))
+})
+
+async function wasmApp(
+  files: Record<string, string>,
+  preset: string,
+  binaries: Record<string, Uint8Array> = { "app/add.wasm": addWasm() },
+): Promise<FakeApp> {
+  const app = await createApp(
+    { "app/pages/index.ts": `export default () => "home";`, ...files },
+    `export default { framework: "fake", preset: ${JSON.stringify(preset)} };`,
+  )
+  apps.push(app)
+  for (const [file, bytes] of Object.entries(binaries)) await Bun.write(join(app.root, file), bytes)
+  return app
+}
+
+const SERVER_FILES: Record<string, string> = {
+  "app/wasm/host.ts": `export const double = (n: number): number => n * 2;\n`,
+  "app/pages/index.load.ts": `import init from "../add.wasm?init";\nexport const load = async () => ({ sum: ((await init()).exports.add as (a: number, b: number) => number)(1, 2) });\n`,
+  "GET /add": `import { add } from "../../app/add.wasm";\nexport default () => String(add(1, 2));`,
+  "GET /module": `import mod from "../../app/add.wasm?module";\nexport default () => String(mod instanceof WebAssembly.Module);`,
+  "GET /quad": `import { quad } from "../../app/wasm/quad.wasm";\nexport default () => String(quad(3));`,
+  "GET /url": `import url from "../../app/add.wasm?url";\nexport default () => url;`,
+}
+const SERVER_BINARIES = () => ({ "app/add.wasm": addWasm(), "app/wasm/quad.wasm": quadWasm("./host.ts") })
+const payload = (html: string) =>
+  parse(html.match(/<script type="application\/json" id="__hamur_payload">([\s\S]*?)<\/script>/)![1]!) as {
+    data: Record<string, unknown>
+  }
+const ADD_NAME = assetName("add.wasm", sha256Hex(addWasm()))
+
+describe("readWasmInterface", () => {
+  test("reads add's signature from the type, function and export sections", () => {
+    expect(readWasmInterface(addWasm())).toEqual({
+      imports: [],
+      exports: [{ name: "add", kind: "function", type: { params: ["i32", "i32"], results: ["i32"] } }],
+    })
+  })
+
+  test("an imported function is typed and counts first in the function index space", () => {
+    expect(readWasmInterface(quadWasm("./host.ts"))).toEqual({
+      imports: [{ module: "./host.ts", name: "double", kind: "function", type: { params: ["i32"], results: ["i32"] } }],
+      exports: [{ name: "quad", kind: "function", type: { params: ["i32"], results: ["i32"] } }],
+    })
+  })
+
+  test("the declarations type i64 as bigint, several results as a tuple, none as void, a memory and a global as their objects", () => {
+    expect(wasmDeclarations(readWasmInterface(shapesWasm()))).toBe(
+      [
+        "declare const __wasm0: (a: bigint, b: number) => [number, number];",
+        "export { __wasm0 as split };",
+        "declare const __wasm1: () => void;",
+        "export { __wasm1 as none };",
+        "declare const __wasm2: WebAssembly.Memory;",
+        "export { __wasm2 as memory };",
+        "declare const __wasm3: WebAssembly.Global;",
+        "export { __wasm3 as count };",
+        "declare const __wasm4: () => void;",
+        `export { __wasm4 as "my-name" };`,
+        "",
+      ].join("\n"),
+    )
+    expect(wasmDeclarations(readWasmInterface(addWasm()))).toBe(
+      "declare const __wasm0: (a: number, b: number) => number;\nexport { __wasm0 as add };\n",
+    )
+  })
+
+  test("a file that is not WebAssembly fails with the bad magic number", () => {
+    expect(() => readWasmInterface(new TextEncoder().encode("not wasm at all"))).toThrow(
+      "not a WebAssembly module (bad magic number)",
+    )
+    expect(() => readWasmInterface(addWasm().slice(0, 12))).toThrow("not a WebAssembly module (truncated)")
+  })
+})
+
+test("an app with no shared/ and no server/ directory gets no wasm declarations and no error; node_modules and dot directories are not walked", async () => {
+  const app = await wasmApp({}, "bun", { "app/node_modules/pkg/x.wasm": addWasm(), "app/.cache/y.wasm": addWasm() })
+  const hamur = await createContext({ rootDir: app.root })
+  expect(await Bun.file(join(app.root, "shared")).exists()).toBe(false)
+  expect(await findWasmFiles(hamur)).toEqual([])
+  expect(await Bun.file(join(app.root, ".hamur/types/files")).exists()).toBe(false)
+  expect(
+    JSON.parse(await Bun.file(join(app.root, ".hamur/tsconfig.json")).text()).compilerOptions.allowArbitraryExtensions,
+  ).toBeUndefined()
+  await Bun.write(join(app.root, "app/add.wasm"), addWasm())
+  expect(await findWasmFiles(hamur)).toEqual([join(app.root, "app/add.wasm")])
+})
+
+for (const runtime of ["bun", "node"] as const) {
+  test(`on ${runtime}, ?init gives 3 in an SSR loader, import { add } and an import resolved from the file's directory work, ?module is a WebAssembly.Module, and the file is copied to .output/server/wasm/`, async () => {
+    const { root } = await wasmApp(SERVER_FILES, runtime, SERVER_BINARIES())
+    await build(await createContext({ rootDir: root }))
+    expect((await readdir(join(root, ".output/server/wasm"))).sort()).toEqual(
+      [ADD_NAME, assetName("quad.wasm", sha256Hex(quadWasm("./host.ts")))].sort(),
+    )
+    const served = await serveOutput(root, runtime)
+    servers.push(served)
+    expect(payload(await (await fetch(`${served.origin}/`)).text()).data.index).toEqual({ sum: 3 })
+    expect(await (await fetch(`${served.origin}/add`)).text()).toBe("3")
+    expect(await (await fetch(`${served.origin}/module`)).text()).toBe("true")
+    expect(await (await fetch(`${served.origin}/quad`)).text()).toBe("12")
+    expect(await (await fetch(`${served.origin}/url`)).text()).toBe(`/_hamur/${ADD_NAME}`)
+  }, 120_000)
+}
+
+test("the client compiles the asset URL with compileStreaming whatever build.assetsInlineLimit is, and ?url names the same file", async () => {
+  const { root } = await wasmApp(
+    {
+      "app/pages/index.ts": `import { add } from "../add.wasm";\nimport init from "../add.wasm?init";\nimport url from "../add.wasm?url";\nif (typeof window !== "undefined") Object.assign(window, { sums: () => [add(1, 2), init, url] });\nexport default () => "home";`,
+      "hamur.config.ts": `export default { framework: "fake", preset: "bun", build: { assetsInlineLimit: 1000000 } };`,
+    },
+    "bun",
+  )
+  await build(await createContext({ rootDir: root }))
+  const dir = join(root, ".output/public/_hamur")
+  expect(await readdir(dir)).toContain(ADD_NAME)
+  expect(await Bun.file(join(dir, ADD_NAME)).bytes()).toEqual(addWasm())
+  const client = (
+    await Promise.all(
+      (await readdir(dir)).filter((file) => file.endsWith(".js")).map((file) => readFile(join(dir, file), "utf8")),
+    )
+  ).join("\n")
+  expect(client).toContain(`WebAssembly.compileStreaming(fetch("/_hamur/${ADD_NAME}"))`)
+  expect(client).not.toContain("data:application/wasm")
+}, 120_000)
+
+test("a default import of the plain form fails with the message; ?init of a file that is not .wasm fails", async () => {
+  const plain = await wasmApp(
+    { "app/pages/index.ts": `import add from "../add.wasm";\nexport default () => String(add);` },
+    "bun",
+  )
+  await expect(build(await createContext({ rootDir: plain.root }))).rejects.toThrow(DEFAULT_IMPORT)
+  const named = await wasmApp(
+    { "app/pages/index.ts": `import { default as add } from "../add.wasm";\nexport default () => String(add);` },
+    "bun",
+  )
+  await expect(build(await createContext({ rootDir: named.root }))).rejects.toThrow(DEFAULT_IMPORT)
+  const query = await wasmApp(
+    {
+      "app/pages/index.ts": `import init from "../x.json?init";\nexport default () => String(init);`,
+      "app/x.json": "{}",
+    },
+    "bun",
+  )
+  await expect(build(await createContext({ rootDir: query.root }))).rejects.toThrow(
+    `app/pages/index.ts: "../x.json?init": ?init takes .wasm files`,
+  )
+})
+
+test("a .wasm that is not WebAssembly and an import module name that does not resolve fail with their messages", async () => {
+  const bad = await wasmApp(
+    { "app/pages/index.ts": `import { add } from "../add.wasm";\nexport default () => String(add);` },
+    "bun",
+    { "app/add.wasm": new TextEncoder().encode("hello") },
+  )
+  await expect(createContext({ rootDir: bad.root })).rejects.toThrow(
+    "app/add.wasm: not a WebAssembly module (bad magic number)",
+  )
+  const missing = await wasmApp(
+    { "app/pages/index.ts": `import { quad } from "../quad.wasm";\nexport default () => String(quad);` },
+    "bun",
+    { "app/quad.wasm": quadWasm("./host.js") },
+  )
+  await expect(build(await createContext({ rootDir: missing.root }))).rejects.toThrow(
+    `app/quad.wasm imports "./host.js", which does not resolve from app/`,
+  )
+})
+
+if (!findWorkerd()) {
+  test.skip("workerd not found; skipping (CI installs it)", () => {})
+} else {
+  test("a cloudflare build imports the .wasm natively: a route calling add answers 3, ?module is a WebAssembly.Module and ?init instantiates it, on workerd", async () => {
+    const app = await wasmApp(
+      {
+        "GET /add": `import { add } from "../../app/add.wasm";\nexport default () => String(add(1, 2));`,
+        "GET /module": `import mod from "../../app/add.wasm?module";\nexport default () => String(mod instanceof WebAssembly.Module);`,
+        "GET /init": `import init from "../../app/add.wasm?init";\nexport default async () => String(((await init()).exports.add as (a: number, b: number) => number)(1, 2));`,
+      },
+      "cloudflare",
+    )
+    await linkPackages(app.root)
+    await build(await createContext({ rootDir: app.root }))
+    expect(await readdir(join(app.root, ".output/server/wasm"))).toEqual([ADD_NAME])
+    expect(await readFile(join(app.root, ".output/server/index.mjs"), "utf8")).toContain(`"./wasm/${ADD_NAME}"`)
+    const served = await serveWorkerd(app.root)
+    servers.push(served)
+    expect(await (await fetch(`${served.origin}/add`)).text()).toBe("3")
+    expect(await (await fetch(`${served.origin}/module`)).text()).toBe("true")
+    expect(await (await fetch(`${served.origin}/init`)).text()).toBe("3")
+  }, 120_000)
+}

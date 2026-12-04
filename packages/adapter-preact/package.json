@@ -1,0 +1,20 @@
+{
+  "name": "@hamur/adapter-preact",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./adapter": "./src/adapter.ts",
+    "./error-page": "./src/error-page.ts",
+    "./runtime/server": "./src/runtime/server.ts",
+    "./runtime/client": "./src/runtime/client.ts",
+    "./runtime/keepalive": "./src/keepalive.ts",
+    "./runtime/island": "./src/runtime/island.ts"
+  },
+  "peerDependencies": {
+    "preact": "^11.0.2",
+    "preact-render-to-string": "^6.8.1",
+    "hamur": "workspace:*"
+  }
+}

@@ -1,0 +1,261 @@
+import { afterAll, expect, test } from "bun:test"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { planApp } from "./engine.ts"
+import { sveltekit } from "./sveltekit.ts"
+import type { MigrationRow } from "./types.ts"
+
+const PAGE = "apps/web/content/15.7-migrating-from-sveltekit.md"
+const page = await Bun.file(join(import.meta.dir, "../../../../..", PAGE)).text()
+const made: string[] = []
+
+afterAll(async () => {
+  for (const dir of made) await rm(dir, { recursive: true, force: true })
+})
+
+async function tree(files: Record<string, string>): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-migrate-sveltekit-"))
+  made.push(dir)
+  const all = { "package.json": '{ "dependencies": { "@sveltejs/kit": "^2.0.0" } }\n', ...files }
+  for (const [path, text] of Object.entries(all)) {
+    await mkdir(dirname(join(dir, path)), { recursive: true })
+    await writeFile(join(dir, path), text)
+  }
+  return dir
+}
+
+interface PageRow {
+  line: number
+  sveltekit: string
+  hamur: string
+  /** In a table whose columns are SvelteKit, then Hamur. */
+  mapping: boolean
+}
+
+function pageRows(): PageRow[] {
+  const rows: PageRow[] = []
+  let header: string[] | undefined
+  page.split("\n").forEach((text, index) => {
+    if (!text.startsWith("|")) {
+      header = undefined
+      return
+    }
+    const cells = text
+      .replace(/^\|/, "")
+      .replace(/\|$/, "")
+      .split(/(?<!\\)\|/)
+      .map((cell) => cell.trim())
+    if (!header) header = cells
+    else if (!/^:?-+:?$/.test(cells[0]!))
+      rows.push({
+        line: index + 1,
+        sveltekit: cells[0]!,
+        hamur: cells[1] ?? "",
+        mapping: header[0]!.startsWith("SvelteKit") && (header[1] ?? "").startsWith("Hamur"),
+      })
+  })
+  return rows
+}
+
+const spans = (cell: string): string[] => [...cell.matchAll(/`([^`]+)`/g)].map((found) => found[1]!)
+/** A SvelteKit cell that is only names, such as "`goto`, `invalidate`"; a cell with prose around them describes a case, not the name. */
+const ONLY_NAMES = /^`[^`]+`(?:(?:,\s+and\s+|,\s*|\s+and\s+)`[^`]+`)*$/
+
+/** The name a code span of a SvelteKit cell stands for: `invalidateAll()` is `invalidateAll`. */
+function nameOf(span: string): string {
+  const call = /^([\w$.@/-]+)\(([\w$?,.\s]*)\)$/.exec(span)
+  return call ? call[1]! : span
+}
+
+function nameOfRow(row: MigrationRow): string {
+  const { match } = row
+  switch (match.kind) {
+    case "import":
+      return match.name ?? match.from
+    case "element":
+      return `<${match.name}>`
+    case "config":
+      return match.key
+    case "file":
+      return match.glob
+    case "directive":
+      return JSON.stringify(match.name)
+    default:
+      return match.name
+  }
+}
+
+function agrees(row: MigrationRow, hamur: string, name: string): boolean {
+  const none = /^none\b/i.test(hamur)
+  if (row.status === "none" || none) return row.status === "none" && none
+  const target = /`([^`]+)`/.exec(row.hamur)?.[1] ?? row.hamur
+  return hamur.includes(target) || (target === name && /^(?:the )?same\b/i.test(hamur))
+}
+
+test(`every row of ${PAGE} that names a SvelteKit name of the table agrees with it`, () => {
+  const disagreements: string[] = []
+  for (const row of pageRows().filter((candidate) => candidate.mapping && ONLY_NAMES.test(candidate.sveltekit))) {
+    for (const name of spans(row.sveltekit).map(nameOf)) {
+      const named = sveltekit.rows.filter((candidate) => nameOfRow(candidate) === name)
+      if (named.length && !named.some((candidate) => agrees(candidate, row.hamur, name))) {
+        disagreements.push(
+          `${PAGE}:${row.line} ${name}: the page says "${row.hamur}", cli/migrate/sveltekit.ts says ${[...new Set(named.map((candidate) => `${candidate.status} ${candidate.hamur}`))].join(" or ")}`,
+        )
+      }
+    }
+  }
+  expect(disagreements).toEqual([])
+})
+
+test(`every name of the table is in a table of ${PAGE}`, () => {
+  const named = pageRows().flatMap((row) => spans(row.sveltekit).map(nameOf))
+  const missing = [...new Set(sveltekit.rows.map(nameOfRow))].filter((name) => !named.includes(name))
+  expect(missing).toEqual([])
+})
+
+test("a row has the fields its status needs", () => {
+  for (const row of sveltekit.rows) {
+    const at = `${row.match.kind} ${nameOfRow(row)}`
+    if (row.status !== "same") expect(`${at}: ${typeof row.note}`).toBe(`${at}: string`)
+    if (row.status === "none") expect(`${at}: ${row.hamur} ${row.rewrite === undefined}`).toBe(`${at}: – true`)
+    if (row.note !== undefined) expect(`${at}: ${row.note.endsWith(".")}`).toBe(`${at}: false`)
+    if (row.status === "same") expect(`${at}: ${row.rewrite !== undefined}`).toBe(`${at}: true`)
+  }
+})
+
+const route = (...files: string[]) => Object.fromEntries(files.map((path) => [path, ""]))
+
+test("a page moves under app/pages with its folders, a group's own page becomes its index, and the root page is index", async () => {
+  const dir = await tree(
+    route(
+      "src/routes/+page.svelte",
+      "src/routes/docs/[...rest]/+page.svelte",
+      "src/routes/shop/[[lang]]/+page.svelte",
+      "src/routes/(app)/dashboard/+page.svelte",
+      "src/routes/(app)/+page.svelte",
+      "src/routes/a/(g)/+page.svelte",
+      "src/routes/+layout.svelte",
+    ),
+  )
+  const { changes } = await planApp(dir, sveltekit)
+  expect(changes.map((change) => `${change.path} -> ${change.to}`)).toEqual([
+    "src/routes/(app)/dashboard/+page.svelte -> app/pages/(app)/dashboard.svelte",
+    "src/routes/+layout.svelte -> app/layouts/default.svelte",
+    "src/routes/+page.svelte -> app/pages/index.svelte",
+    "src/routes/a/(g)/+page.svelte -> app/pages/a/(g)/index.svelte",
+    "src/routes/docs/[...rest]/+page.svelte -> app/pages/docs/[...rest].svelte",
+    "src/routes/shop/[[lang]]/+page.svelte -> app/pages/shop/[[lang]].svelte",
+  ])
+})
+
+test("a nested +layout.svelte is reported and not moved", async () => {
+  const dir = await tree(route("src/routes/blog/+layout.svelte", "src/routes/blog/+page.svelte"))
+  const { migration, changes } = await planApp(dir, sveltekit)
+  expect(changes.map((change) => `${change.path} -> ${change.to}`)).toEqual([
+    "src/routes/blog/+page.svelte -> app/pages/blog.svelte",
+  ])
+  expect(migration.uses.find((use) => use.path === "src/routes/blog/+layout.svelte")).toMatchObject({
+    source: "src/routes/**/+layout.svelte",
+    status: "manual",
+    rewrite: false,
+  })
+})
+
+test("a load reading only params becomes a GET handler and a load file, and the file stays", async () => {
+  const dir = await tree({
+    "src/routes/blog/[slug]/+page.server.ts":
+      'import { db } from "../../../db.ts";\n\nexport async function load({ params }) {\n  return { post: await db.get(params.slug) };\n}\n',
+  })
+  const { changes } = await planApp(dir, sveltekit)
+  const created = Object.fromEntries(changes.map((change) => [change.path, change.after]))
+  expect(created["app/pages/blog/[slug].load.ts"]).toContain(
+    "export const load = (({ params, query }) => loadBlogSlug({ params, query })) satisfies Load;",
+  )
+  expect(created["server/pages/blog/[slug].ts"]).toBe(
+    'import { defineHandler } from "hamur/server";\nimport { db } from "../../../src/db.ts";\n\nasync function load({ params }) {\n  return { post: await db.get(params.slug) };\n}\n\nexport const loadBlogSlug = defineHandler({ method: "GET", handler: load });\n',
+  )
+  expect(created["server/index.ts"]).toBe('export { loadBlogSlug } from "./pages/blog/[slug].ts";\n')
+  expect(changes.some((change) => change.path === "src/routes/blog/[slug]/+page.server.ts")).toBe(false)
+})
+
+test("a load that reads more than params, or uses a name of @sveltejs/kit, is left with its reason", async () => {
+  const dir = await tree({
+    "src/routes/a/+page.server.ts":
+      "export const load = async ({ params, cookies }) => {\n  return { id: params.id, c: cookies.get('x') };\n};\n",
+    "src/routes/b/+page.server.ts":
+      'import { error } from "@sveltejs/kit";\n\nexport const load = ({ params }) => {\n  if (!params.id) error(404);\n  return {};\n};\n',
+    "src/routes/c/+page.server.ts": "export const actions = {};\n",
+  })
+  const { migration, changes } = await planApp(dir, sveltekit)
+  expect(changes).toEqual([])
+  const notes = migration.uses
+    .filter((use) => use.source === "src/routes/**/+page.server.*")
+    .map((use) => `${use.path}: ${use.note}`)
+  expect(notes).toEqual([
+    "src/routes/a/+page.server.ts: reads `cookies` of the event; read the request from `event` in a handler by hand",
+    "src/routes/b/+page.server.ts: uses `error` of `@sveltejs/kit`; move it to a handler by hand",
+    "src/routes/c/+page.server.ts: has no `load`; its other exports have rows of their own",
+  ])
+})
+
+test("+server.ts becomes one raw handler for each method, with the route of its folder", async () => {
+  const dir = await tree({
+    "src/routes/api/items/[id]/+server.ts":
+      'import { json } from "@sveltejs/kit";\n\nexport const GET = ({ params }) => {\n  return json({ id: params.id });\n};\n\nexport async function DELETE({ params, request }) {\n  return new Response(params.id + request.method);\n}\n',
+    "src/routes/files/[...path]/+server.ts":
+      "export const GET = ({ params }) => {\n  return new Response(String(params.path));\n};\n",
+    "src/routes/maybe/[[x]]/+server.ts": "export const GET = () => {\n  return new Response('x');\n};\n",
+  })
+  const { changes, migration } = await planApp(dir, sveltekit)
+  const created = Object.fromEntries(changes.map((change) => [change.path, change.after]))
+  expect(created["server/routes/api/items/[id].ts"]).toBe(
+    [
+      'import { defineHandler } from "hamur/server";',
+      "",
+      "const GET = ({ params }) => {",
+      "  return Response.json({ id: params.id });",
+      "};",
+      "",
+      "export const getApiItemsId = defineHandler({",
+      '  route: "/api/items/:id",',
+      '  method: "GET",',
+      "  raw: true,",
+      "  handler: (_, { event }) => GET({ params: event.params, url: event.url, request: event.request }),",
+      "});",
+      "",
+      "async function DELETE({ params, request }) {",
+      "  return new Response(params.id + request.method);",
+      "}",
+      "",
+      "export const deleteApiItemsId = defineHandler({",
+      '  route: "/api/items/:id",',
+      '  method: "DELETE",',
+      "  raw: true,",
+      "  handler: (_, { event }) => DELETE({ params: event.params, url: event.url, request: event.request }),",
+      "});",
+      "",
+    ].join("\n"),
+  )
+  expect(created["server/routes/files/[...path].ts"]).toContain('route: "/files/**:path"')
+  expect(created["server/routes/maybe/[[x]].ts"]).toBeUndefined()
+  expect(
+    migration.uses.find(
+      (use) => use.path === "src/routes/maybe/[[x]]/+server.ts" && use.source === "src/routes/**/+server.*",
+    )?.note,
+  ).toBe("the folder name is not a route Hamur can write; write `defineHandler({ route, raw: true })` by hand")
+  expect(created["server/index.ts"]).toBe(
+    'export { deleteApiItemsId } from "./routes/api/items/[id].ts";\nexport { getApiItemsId } from "./routes/api/items/[id].ts";\nexport { getFilesPath } from "./routes/files/[...path].ts";\n',
+  )
+})
+
+test("goto of $app/navigation becomes navigateTo of the Svelte adapter, uses renamed", async () => {
+  const dir = await tree({
+    "src/routes/x/+page.svelte":
+      '<script lang="ts">\n  import { goto } from "$app/navigation";\n\n  const go = () => goto("/y");\n</script>\n\n<button onclick={go}>Go</button>\n',
+  })
+  const { changes } = await planApp(dir, sveltekit)
+  expect(changes.find((change) => change.to === "app/pages/x.svelte")?.after).toBe(
+    '<script lang="ts">\n  import { navigateTo } from "@hamur/adapter-svelte";\n\n  const go = () => navigateTo("/y");\n</script>\n\n<button onclick={go}>Go</button>\n',
+  )
+})

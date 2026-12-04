@@ -1,0 +1,5 @@
+{
+  // JSONC allows comments and trailing commas
+  "name": "jsonc-name",
+  "list": [4, 5, 6],
+}

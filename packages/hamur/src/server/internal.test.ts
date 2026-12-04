@@ -1,0 +1,132 @@
+import { expect, test } from "bun:test"
+import * as internal from "hamur/server/internal"
+import type { HamurPurpose } from "hamur/server/internal"
+import { readEnv, setEnvValues } from "../runtime/env.ts"
+import { createEvent } from "./event.ts"
+import { memoryDriver } from "./storage/drivers/memory.ts"
+import { mountConfigured, mountStorage, unmountStorage } from "./storage/index.ts"
+
+test("hamur/server/internal exports exactly DiagnosticError, absoluteUrl, attemptQueued, cdata, createSqlFragment, createTableSource, defaultCallKeys, diagnostic, envValue, escapeXml, explainAs, formatLinkFindings, fromBase64Url, hostProblem, identityOf, isCacheFork, isEnvRef, isPrerender, listedRequestHost, namedDriver, originCheckPasses, perCaller, pinnedFetch, prepareEnqueue, privateAddress, publishTopic, readImageMeta, readSecret, reasonPhrase, resolveUrl, sealFor, setQueueSender, sha256Hex, signV4, slashForm, sqlFragment, storageMountDriver, storageMounts, tasksReady, timingSafeEqual, toBase64Url, unsealFor, urlProblem, watchDecisions, withIdentity and the type HamurPurpose", () => {
+  expect(Object.keys(internal).sort()).toEqual([
+    "DiagnosticError",
+    "absoluteUrl",
+    "attemptQueued",
+    "cdata",
+    "createSqlFragment",
+    "createTableSource",
+    "defaultCallKeys",
+    "diagnostic",
+    "envValue",
+    "escapeXml",
+    "explainAs",
+    "formatLinkFindings",
+    "fromBase64Url",
+    "hostProblem",
+    "identityOf",
+    "isCacheFork",
+    "isEnvRef",
+    "isPrerender",
+    "listedRequestHost",
+    "namedDriver",
+    "originCheckPasses",
+    "perCaller",
+    "pinnedFetch",
+    "prepareEnqueue",
+    "privateAddress",
+    "publishTopic",
+    "readImageMeta",
+    "readSecret",
+    "reasonPhrase",
+    "resolveUrl",
+    "sealFor",
+    "setQueueSender",
+    "sha256Hex",
+    "signV4",
+    "slashForm",
+    "sqlFragment",
+    "storageMountDriver",
+    "storageMounts",
+    "tasksReady",
+    "timingSafeEqual",
+    "toBase64Url",
+    "unsealFor",
+    "urlProblem",
+    "watchDecisions",
+    "withIdentity",
+  ])
+  const reserved: HamurPurpose = "hamur-oauth"
+  // @ts-expect-error an app purpose is not a HamurPurpose
+  const app: HamurPurpose = "app-x"
+  expect<string[]>([reserved, app]).toEqual(["hamur-oauth", "app-x"])
+})
+
+test("envValue and readSecret keep the text of an entry without a schema, so a 19-digit id is not rounded", () => {
+  const { envValue, isEnvRef, readSecret } = internal
+  setEnvValues(readEnv({}, ["DISCORD_CLIENT_ID", "FLAG"], { DISCORD_CLIENT_ID: "1234567890123456789", FLAG: "12" }))
+  try {
+    expect(envValue("DISCORD_CLIENT_ID")).toBe("1234567890123456789")
+    expect(envValue("FLAG")).toBe("12")
+    expect(envValue("MISSING")).toBeUndefined()
+    expect(isEnvRef({ "~env": "FLAG" })).toBe(true)
+    expect(readSecret({ "~env": "DISCORD_CLIENT_ID" }, "oauthDiscord clientId")).toBe("1234567890123456789")
+  } finally {
+    setEnvValues({})
+  }
+})
+
+test("listedRequestHost is true only for a host a server.allowedHosts list names; the default true and no list name none", () => {
+  const { listedRequestHost } = internal
+  const at = (allowedHosts?: string[] | true) =>
+    createEvent(new Request("https://app.example/"), allowedHosts === undefined ? {} : { allowedHosts })
+  expect(listedRequestHost(at([".example.com", "app.example"]), "app.example")).toBe(true)
+  expect(listedRequestHost(at([".example.com"]), "a.example.com")).toBe(true)
+  expect(listedRequestHost(at([".example.com"]), "evil.example")).toBe(false)
+  expect(listedRequestHost(at(true), "app.example")).toBe(false)
+  expect(listedRequestHost(at(), "app.example")).toBe(false)
+})
+
+test("listedRequestHost is true for the public origin's host name, with or without an allowedHosts list", () => {
+  const { listedRequestHost } = internal
+  const at = (allowedHosts?: string[] | true) =>
+    createEvent(new Request("http://127.0.0.1:3000/"), {
+      origin: "https://example.com",
+      ...(allowedHosts === undefined ? {} : { allowedHosts }),
+    })
+  expect(listedRequestHost(at(), "example.com")).toBe(true)
+  expect(listedRequestHost(at(true), "example.com")).toBe(true)
+  expect(listedRequestHost(at(["other.test"]), "example.com")).toBe(true)
+  expect(listedRequestHost(at(), "127.0.0.1")).toBe(false)
+  expect(listedRequestHost(at(), "evil.example.com")).toBe(false)
+})
+
+test("storageMountDriver names the driver a mount writes through and whether encrypt seals it; undefined without a mount", async () => {
+  const { storageMountDriver } = internal
+  await unmountStorage("c437-mount")
+  expect(await storageMountDriver("c437-mount")).toBeUndefined()
+  mountStorage("c437-mount", memoryDriver())
+  expect(await storageMountDriver("c437-mount")).toEqual({ driver: "memory", encrypt: false })
+  mountStorage("c437-mount", { ...memoryDriver() })
+  expect(await storageMountDriver("c437-mount")).toEqual({ driver: "custom", encrypt: false })
+  setEnvValues({ C437_KEY: "k".repeat(32) })
+  try {
+    mountConfigured("c437-mount", { encrypt: { "~env": "C437_KEY" } }, () => memoryDriver())
+    expect(await storageMountDriver("c437-mount")).toEqual({ driver: "memory", encrypt: true })
+  } finally {
+    setEnvValues({})
+    await unmountStorage("c437-mount")
+  }
+})
+
+test("storageMounts lists the live mounts, sorted, and drops one once it is unmounted", async () => {
+  const { storageMounts } = internal
+  mountStorage("c864-b", memoryDriver())
+  mountStorage("c864-a", memoryDriver())
+  try {
+    const names = storageMounts().filter((name) => name.startsWith("c864-"))
+    expect(names).toEqual(["c864-a", "c864-b"])
+  } finally {
+    await unmountStorage("c864-a")
+  }
+  expect(storageMounts().filter((name) => name.startsWith("c864-"))).toEqual(["c864-b"])
+  await unmountStorage("c864-b")
+})

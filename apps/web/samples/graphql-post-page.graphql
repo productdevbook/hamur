@@ -1,0 +1,23 @@
+query PostPage($id: ID!) {
+  post(id: $id) {
+    title
+    author {
+      name
+    }
+    publishedAt
+  }
+}
+
+mutation RenamePost($id: ID!, $title: String!) {
+  renamePost(input: { id: $id, title: $title }) {
+    id
+    title
+  }
+}
+
+subscription PostAdded($authorId: ID) {
+  postAdded(authorId: $authorId) {
+    id
+    title
+  }
+}

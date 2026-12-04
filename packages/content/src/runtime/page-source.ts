@@ -1,0 +1,22 @@
+import type { CollectionQueryBuilder } from "./query.ts"
+import type { PageEntry } from "../types.ts"
+
+export interface PageSource {
+  /** `queryCollection`, handed over so the adapters import no `#hamur/content/*` module an app without the content module lacks. */
+  query(name: string): CollectionQueryBuilder<PageEntry>
+  /** The type of each collection of `content.config.ts`. */
+  types: Record<string, "page" | "data">
+  /** `app.baseURL` when `content.raw` is on: the pages then have a Markdown copy at `<path>.md`. */
+  rawBase?: string
+}
+
+let current: PageSource | undefined
+
+export function setPageSource(source: PageSource): void {
+  current = source
+}
+
+export function pageSource(): PageSource {
+  if (!current) throw new Error("useContentPage: add @hamur/content to modules")
+  return current
+}

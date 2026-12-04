@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "name": "index",
+      "path": "/",
+      "file": "app/pages/index.ts"
+    },
+    {
+      "name": "blog-slug",
+      "path": "/blog/:slug",
+      "file": "app/pages/blog/[slug].ts",
+      "loader": "app/pages/blog/[slug].load.ts"
+    },
+    {
+      "name": "docs-path",
+      "path": "/docs/**:path",
+      "file": "app/pages/docs/[...path].ts"
+    },
+    {
+      "name": "posts-id",
+      "path": "/posts/:id",
+      "file": "app/pages/posts/[id].ts",
+      "loader": "app/pages/posts/[id].load.ts"
+    },
+    {
+      "name": "search",
+      "path": "/search",
+      "file": "app/pages/search.ts"
+    }
+  ],
+  "server": [
+    {
+      "path": "/api/cached",
+      "method": "GET",
+      "file": "server/api/cached.get.ts"
+    },
+    {
+      "path": "/api/items",
+      "method": "GET",
+      "file": "server/api/items.get.ts"
+    },
+    {
+      "path": "/api/posts",
+      "method": "POST",
+      "file": "server/api/posts/index.post.ts"
+    },
+    {
+      "path": "/api/posts/:id",
+      "method": "GET",
+      "file": "server/api/posts/[id].get.ts"
+    },
+    {
+      "path": "/api/posts/new",
+      "method": "GET",
+      "file": "server/api/posts/new.get.ts"
+    },
+    {
+      "path": "/api/search",
+      "method": "GET",
+      "file": "server/api/search.get.ts"
+    },
+    {
+      "path": "/v1/bulk",
+      "method": "POST",
+      "file": "server/posts.ts"
+    },
+    {
+      "path": "/v1/hooks/:source",
+      "method": "*",
+      "file": "server/posts.ts"
+    },
+    {
+      "path": "/v1/posts/:id",
+      "method": "GET",
+      "file": "server/posts.ts"
+    },
+    {
+      "path": "/v1/posts/:id",
+      "method": "PATCH",
+      "file": "server/posts.ts"
+    },
+    {
+      "path": "/v1/refused",
+      "method": "GET",
+      "file": "server/posts.ts"
+    }
+  ]
+}

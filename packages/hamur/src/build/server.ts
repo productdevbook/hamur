@@ -1,0 +1,130 @@
+import { rm } from "node:fs/promises"
+import { join } from "node:path"
+import { getPreset, runtimeName, serverTargetOf } from "../presets/index.ts"
+import { wasSet } from "../config/explicit.ts"
+import { importsPlugin } from "./imports.ts"
+import { buildAssetPlugin, buildAssetUrl, loaderGuard, preprocessorGuard } from "./assets.ts"
+import { queryGuard, queryPlugin } from "./query.ts"
+import { relinkWasm, wasmPlugin } from "./wasm.ts"
+import type { HamurContext } from "./context.ts"
+import { serverBundles, writeServerBundleEntries } from "./server-bundles.ts"
+import { defines, plugins, runBuild } from "./shared.ts"
+import { chainPlugin } from "./transform-chain.ts"
+import { cssModulesPlugin } from "./css-modules.ts"
+import { importScanOf } from "./import-guard.ts"
+import { externalPackages, nativePackages, traceExternals } from "./trace-externals.ts"
+
+/** An app's Durable Object class imports `cloudflare:workers`, a module only workerd has. */
+const workersModules: Bun.BunPlugin = {
+  name: "hamur-workers-modules",
+  setup(build) {
+    build.onResolve({ filter: /^cloudflare:/ }, ({ path }) => ({ path, external: true }))
+  },
+}
+
+export const dropCss: Bun.BunPlugin = {
+  name: "hamur-server-drop-css",
+  setup(build) {
+    build.onLoad({ filter: /\.css$/, namespace: "file" }, () => ({ contents: "", loader: "js" }))
+  },
+}
+
+/** A chunk of a bun-preset build runs before the entry's own statements, so every output file starts with the check. */
+const BUN_ONLY = `if (typeof Bun === "undefined") { console.error("This server was built with the bun preset; run it with bun (bun .output/server/index.mjs) or build with --preset node"); process.exit(1); }`
+
+export function serverOutDir(hamur: HamurContext): string {
+  return join(hamur.options.outputDir, "server")
+}
+
+/** Where the second bundle of a vercel build with `function: { runtime: "edge" }` rules goes. */
+export function edgeOutDir(hamur: HamurContext): string {
+  return join(hamur.options.outputDir, "server-edge")
+}
+
+/** With `edge`, the browser-target bundle of the `function: { runtime: "edge" }` rules of a vercel build: one file, no branches. */
+export async function buildServer(hamur: HamurContext, edge = false, metafile = false): Promise<Bun.BuildOutput> {
+  const { options, adapter } = hamur
+  const target = edge ? "browser" : serverTargetOf(options)
+  const bundles = edge ? undefined : serverBundles(hamur)
+  const branched = bundles?.branches.size ? bundles : undefined
+  if (branched) await writeServerBundleEntries(branched)
+
+  const assetUrl = buildAssetUrl(hamur)
+  const conditions = [
+    ...(target === "browser" ? ["workerd", "worker"] : []),
+    ...(options.build.conditions.server ?? []),
+  ]
+  const config: Bun.BuildConfig = {
+    entrypoints: branched
+      ? [branched.main, ...[...branched.branches.values()].map((branch) => branch.entry)]
+      : [edge ? "#hamur/server-entry-edge" : "#hamur/server-entry"],
+    // The entry naming's [dir] is relative to root, which puts each branch at <id>/index.mjs
+    root: branched ? branched.dir : options.rootDir,
+    outdir: edge ? edgeOutDir(hamur) : serverOutDir(hamur),
+    target,
+    format: "esm",
+    // A Worker is one file unless it has branches: they are uploaded beside it as modules
+    splitting: target !== "browser" || !!branched,
+    // Workers resolve "workerd" and "worker" before "browser", which UI libraries map to their client builds
+    ...(conditions.length ? { conditions } : {}),
+    // keepNames: defineCachedFunction reads `fn.name`, which the syntax pass drops from a function expression
+    minify: options.build.minify ? { whitespace: true, syntax: true, identifiers: false, keepNames: true } : false,
+    naming: {
+      entry: branched ? "[dir]/[name].mjs" : "index.mjs",
+      chunk: "chunks/[hash].mjs",
+      asset: "assets/[name]-[hash].[ext]",
+    },
+    ...(!edge && options.preset === "bun" ? { banner: BUN_ONLY } : {}),
+    sourcemap: options.dev || !wasSet(options, "build.sourcemap") ? "linked" : options.build.sourcemap,
+    define: defines(hamur, "server"),
+    plugins: [
+      queryPlugin(hamur, assetUrl, "server"),
+      wasmPlugin(hamur, assetUrl, "server"),
+      buildAssetPlugin(hamur),
+      cssModulesPlugin(hamur, "server"),
+      dropCss,
+      ...(runtimeName(options.preset) === "cloudflare" ? [workersModules] : []),
+      ...plugins(hamur, "server", assetUrl),
+      importsPlugin(hamur.options.rootDir),
+    ],
+    external: options.build.external,
+  }
+  if (adapter.jsx) config.jsx = adapter.jsx
+
+  const listed = new Set(config.plugins)
+  const importScan = importScanOf(config.plugins ?? [])
+  await hamur.hooks.callHook("build:server:config", config)
+  // A plugin the hook added is outside the chain; the import scan still reads every file it loads.
+  const checked = (plugin: Bun.BunPlugin) =>
+    listed.has(plugin) || !importScan
+      ? plugin
+      : chainPlugin([importScan], plugin, { target: "server", dev: options.dev, rootDir: options.rootDir })
+  config.plugins = [...(config.plugins ?? []).map(checked), preprocessorGuard(), loaderGuard(hamur), queryGuard(hamur)]
+  // a preset that prerenders drops the server directory, and `bun-compile` embeds what it bundles
+  const trace =
+    !edge &&
+    !options.dev &&
+    target !== "browser" &&
+    !getPreset(options.preset).prerender &&
+    options.preset !== "bun-compile"
+  const license = options.build.license
+  if (trace || metafile || (!edge && license && license !== true && license.includeServer)) config.metafile = true
+  let output = await runBuild(config, "server", hamur)
+  let traced = options.build.external
+  if (trace) {
+    const native = nativePackages(output.metafile).filter((name) => !externalPackages(traced).includes(name))
+    if (native.length) {
+      // the first pass only finds which packages hold a `.node` file; it is built again with them left bare
+      await rm(serverOutDir(hamur), { recursive: true, force: true })
+      traced = [...traced, ...native.flatMap((name) => [name, `${name}/*`])]
+      output = await runBuild({ ...config, external: traced }, "server", hamur)
+    }
+    const names = externalPackages(traced)
+    if (names.length || options.build.traceInclude.length)
+      await traceExternals(options.rootDir, serverOutDir(hamur), names, options.build.traceInclude)
+  }
+  if (target === "browser") await relinkWasm(config.outdir!)
+  if (branched)
+    await Bun.write(join(serverOutDir(hamur), "bundles.json"), `${JSON.stringify(branched.table, null, 2)}\n`)
+  return output
+}

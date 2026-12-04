@@ -1,0 +1,53 @@
+interface Node {
+  id: ID!
+}
+
+type Post implements Node {
+  id: ID!
+  title: String!
+  author: User!
+  tags: [String!]!
+  status: Status!
+  publishedAt: DateTime
+}
+
+type User implements Node {
+  id: ID!
+  name: String!
+}
+
+union SearchResult = Post | User
+
+enum Status {
+  DRAFT
+  PUBLISHED
+}
+
+scalar DateTime
+
+input RenamePostInput {
+  id: ID!
+  title: String!
+  note: String
+}
+
+input PostRef @oneOf {
+  id: ID
+  slug: String
+}
+
+type Query {
+  post(ref: PostRef!): Post
+  posts(first: Int = 10, status: Status): [Post!]!
+  search(text: String!): [SearchResult!]!
+  node(id: ID!): Node
+}
+
+type Mutation {
+  renamePost(input: RenamePostInput!): Post!
+}
+
+type Subscription {
+  postRenamed(id: ID!): Post!
+  count: Int!
+}

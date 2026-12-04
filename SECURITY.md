@@ -1,0 +1,43 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Report vulnerabilities privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability**
+(<https://github.com/productdevbook/hamur/security/advisories/new>). Do not open a public issue or pull request for a
+vulnerability.
+
+You get a first answer within 72 hours. We then agree on a fix and a disclosure date with you in the advisory, and credit you
+in the release notes if you want.
+
+## Supported versions
+
+Until 1.0 only the latest `0.x` release gets fixes. Hamur's packages are released in lock-step, and a version number promises what the
+[Releases](https://github.com/productdevbook/hamur/blob/main/apps/web/content/16.5-releases.md) page says.
+
+| Version                                                      | Gets                     | Until                                  |
+| ------------------------------------------------------------ | ------------------------ | -------------------------------------- |
+| Latest 1.x minor                                             | Fixes and security fixes | The next minor, or 2.0                 |
+| Last 1.x minor, once 2.0 exists                              | Security fixes           | 6 months after the release date of 2.0 |
+| Older minors of a supported major; every 0.x once 1.0 exists | None                     | –                                      |
+
+| Runtime or platform              | Status                                      |
+| -------------------------------- | ------------------------------------------- |
+| Bun ≥ 1.4.4                      | Dev, build, run                             |
+| Node ≥ 24                        | Run (a Node LTS is dropped only in a major) |
+| Cloudflare Workers, static hosts | Run                                         |
+| Linux, macOS                     | Supported, required in CI                   |
+| Windows                          | Dev supported, CI best effort               |
+
+The latest minor of the current major gets fixes. When 2.0 ships, the last 1.x minor gets security fixes, and nothing else, for 6
+months. A runtime minimum, Bun or Node, rises only in a major. Windows is a best-effort platform: `hamur dev` and `hamur build` are
+supported there, and a Windows-only CI failure does not block a release.
+
+## Scope
+
+In scope: `hamur`, `create-hamur`, the adapters (`@hamur/adapter-react`, `@hamur/adapter-vue`, `@hamur/adapter-preact`,
+`@hamur/adapter-svelte`, `@hamur/adapter-solid`, `@hamur/adapter-angular`, `@hamur/adapter-html`) and the modules `@hamur/alpine`,
+`@hamur/auth`, `@hamur/blob`, `@hamur/content`, `@hamur/css`, `@hamur/db`, `@hamur/devtools`, `@hamur/fonts`, `@hamur/fumadocs`,
+`@hamur/i18n`, `@hamur/icon`, `@hamur/image`, `@hamur/mail`, `@hamur/notifications`, `@hamur/og-image`, `@hamur/pwa`, `@hamur/scripts`,
+`@hamur/seo`, `@hamur/starters`, `@hamur/tailwind`, `@hamur/test-utils` and `@hamur/vite-compat`.
+
+Out of scope: `apps/playground/`, `examples/`, `tests/fixtures/` and `apps/web/`.

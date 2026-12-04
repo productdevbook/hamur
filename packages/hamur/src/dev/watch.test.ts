@@ -1,0 +1,314 @@
+import { afterEach, describe, expect, mock, test } from "bun:test"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { mkdtemp, mkdir, rm, unlink, utimes, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { createIgnore } from "../scan/ignore.ts"
+import { parseRules } from "../shared/glob.ts"
+import { validateConfig } from "../config/validate.ts"
+import { FileSet, isIgnored, watchFiles, wslPollNotice, type Watcher } from "./watch.ts"
+
+describe("isIgnored", () => {
+  test.each([
+    ".git/config",
+    ".data/kv/a.data",
+    "app/.data/kv/a/b.data",
+    "node_modules/x/index.js",
+    "app/pages/.index.tsx.swp",
+    "app/pages/sedAb12Cd",
+    "app/pages/a.tsx~",
+    "app/pages/a.swp",
+    "app/pages/a.swx",
+    "app/pages/a.tmp",
+    "app/pages/.hidden",
+    ".env.swp",
+    ".eslintrc",
+  ])("ignores %s", (path) => expect(isIgnored(path)).toBe(true))
+
+  test.each([
+    "app/pages/index.tsx",
+    "app/pages/sed.tsx",
+    "app/pages/sedAb12.tsx",
+    "app/pages/sedAb12CdE",
+    ".env",
+    ".env.local",
+    ".env.development",
+  ])("keeps %s", (path) => expect(isIgnored(path)).toBe(false))
+})
+
+async function until(done: () => boolean, ms = 10_000): Promise<void> {
+  const end = Date.now() + ms
+  while (!done() && Date.now() < end) await Bun.sleep(20)
+}
+
+function inotifyWatches(): number {
+  let count = 0
+  for (const fd of readdirSync("/proc/self/fdinfo")) {
+    try {
+      count += readFileSync(`/proc/self/fdinfo/${fd}`, "utf8")
+        .split("\n")
+        .filter((line) => line.startsWith("inotify wd:")).length
+    } catch {}
+  }
+  return count
+}
+
+describe("watchFiles", () => {
+  let dir = ""
+  let watcher: Watcher | undefined
+
+  afterEach(async () => {
+    watcher?.close()
+    watcher = undefined
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  test("editor and tool temp files trigger no change, a page does", async () => {
+    dir = await mkdtemp(join(tmpdir(), "hamur-watch-"))
+    await mkdir(join(dir, "app/pages"), { recursive: true })
+    const batches: string[][] = []
+    watcher = watchFiles([dir], (files) => batches.push(files))
+    expect(await watcher.armed(5_000)).toBe(true)
+    expect(existsSync(join(dir, ".hamur-probe")) || existsSync(join(dir, "app/.hamur-probe"))).toBe(false)
+    // macOS FSEvents can report the directories created above, seconds late.
+    const preexisting = new Set([join(dir, "app"), join(dir, "app/pages")])
+    const reported = () => batches.flat().filter((file) => !preexisting.has(file))
+    for (const name of ["sedAb12Cd", "index.tsx~", ".index.tsx.swp", "a.swx", "a.tmp", ".hidden"])
+      await writeFile(join(dir, "app/pages", name), "x")
+    const page = join(dir, "app/pages/about.tsx")
+    await writeFile(page, "x")
+    // Events arrive in order, so once the page is reported every temp file write before it has been delivered too.
+    await until(() => reported().includes(page))
+    await Bun.sleep(100)
+    expect(reported()).toEqual([page])
+  })
+
+  test("an edit under an ignored path calls no rescan, a page edit calls it once", async () => {
+    dir = await mkdtemp(join(tmpdir(), "hamur-watch-"))
+    await mkdir(join(dir, "app/pages"), { recursive: true })
+    const ignore = createIgnore("_", [{ root: dir, rules: parseRules(["**/*.draft.*", "app/pages/wip"], "glob") }])
+    const rescan = mock((_files: string[]) => {})
+    watcher = watchFiles(
+      [dir],
+      (files) => rescan(files),
+      undefined,
+      (file) => ignore.ignored(file),
+    )
+    expect(await watcher.armed(5_000)).toBe(true)
+    await mkdir(join(dir, "app/pages/wip"))
+    await writeFile(join(dir, "app/pages/about.draft.ts"), "x")
+    await writeFile(join(dir, "app/pages/about.draft.load.ts"), "x")
+    await writeFile(join(dir, "app/pages/wip/a.ts"), "x")
+    const page = join(dir, "app/pages/about.ts")
+    await writeFile(page, "x")
+    await until(() => rescan.mock.calls.some(([files]) => files.includes(page)))
+    await Bun.sleep(150)
+    const reported = rescan.mock.calls
+      .flatMap(([files]) => files)
+      .filter((file) => file !== join(dir, "app") && file !== join(dir, "app/pages"))
+    expect(reported).toEqual([page])
+  }, 30_000)
+
+  test("stale probe files in the watched directories are removed before the watches open", async () => {
+    dir = await mkdtemp(join(tmpdir(), "hamur-watch-"))
+    await mkdir(join(dir, "app/pages"), { recursive: true })
+    const stale = [join(dir, ".hamur-probe"), join(dir, "app/.hamur-probe")]
+    for (const file of stale) await writeFile(file, "")
+    watcher = watchFiles([dir], () => {})
+    expect(stale.filter((file) => existsSync(file))).toEqual([])
+  })
+
+  test("node_modules, .git and .output get no watch; a top-level directory created later does", async () => {
+    dir = await mkdtemp(join(tmpdir(), "hamur-watch-"))
+    await mkdir(join(dir, "app/pages"), { recursive: true })
+    await mkdir(join(dir, ".git/objects"), { recursive: true })
+    await mkdir(join(dir, ".output/server"), { recursive: true })
+    await Promise.all(
+      Array.from({ length: 1500 }, (_, index) =>
+        mkdir(join(dir, `node_modules/pkg${index}/lib/dist`), { recursive: true }),
+      ),
+    )
+    const linux = process.platform === "linux"
+    const before = linux ? inotifyWatches() : 0
+    const batches: string[][] = []
+    watcher = watchFiles([dir], (files) => batches.push(files))
+    expect(watcher.watched().sort((a, b) => a.dir.localeCompare(b.dir))).toEqual([
+      { dir, recursive: false },
+      { dir: join(dir, "app"), recursive: true },
+    ])
+    if (linux) expect(inotifyWatches() - before).toBeLessThan(100)
+
+    expect(await watcher.armed(5_000)).toBe(true)
+    await mkdir(join(dir, "server"))
+    await until(() => watcher!.watched().some((entry) => entry.dir === join(dir, "server")))
+    expect(await watcher.armed(5_000)).toBe(true)
+    const route = join(dir, "server/hello.ts")
+    await writeFile(route, "x")
+    await until(() => batches.flat().includes(route))
+    expect(batches.flat()).toContain(route)
+    expect(watcher.watched()).toContainEqual({ dir: join(dir, "server"), recursive: true })
+  }, 30_000)
+})
+
+describe("watchFiles with poll", () => {
+  let dir = ""
+  let watcher: Watcher | undefined
+
+  afterEach(async () => {
+    watcher?.close()
+    watcher = undefined
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  test("opens no fs.watch; an edit, an add and a delete are reported within 300 ms", async () => {
+    dir = await mkdtemp(join(tmpdir(), "hamur-poll-"))
+    await mkdir(join(dir, "app/pages"), { recursive: true })
+    const page = join(dir, "app/pages/index.ts")
+    const gone = join(dir, "app/pages/gone.ts")
+    await writeFile(page, "a")
+    await writeFile(gone, "a")
+    const events: string[] = []
+    watcher = watchFiles(
+      [dir],
+      () => {},
+      (file) => events.push(file),
+      undefined,
+      100,
+    )
+    expect(await watcher.armed(5_000)).toBe(true)
+    expect(watcher.watched()).toEqual([])
+    const added = join(dir, "app/pages/added.ts")
+    const started = Date.now()
+    await writeFile(page, "bb")
+    await until(() => events.includes(page), 300)
+    expect(events).toContain(page)
+    expect(Date.now() - started).toBeLessThan(400)
+    await writeFile(added, "x")
+    await unlink(gone)
+    await until(() => events.includes(added) && events.includes(gone), 300)
+    expect(events).toContain(added)
+    expect(events).toContain(gone)
+  })
+
+  test("a change made with utimes alone is reported", async () => {
+    dir = await mkdtemp(join(tmpdir(), "hamur-poll-"))
+    const file = join(dir, "a.ts")
+    await writeFile(file, "x")
+    const events: string[] = []
+    watcher = watchFiles(
+      [dir],
+      () => {},
+      (changed) => events.push(changed),
+      undefined,
+      100,
+    )
+    await watcher.armed(5_000)
+    const later = new Date(Date.now() + 5_000)
+    await utimes(file, later, later)
+    await until(() => events.includes(file), 300)
+    expect(events).toEqual([file])
+  })
+
+  test("touch does not report its own change", async () => {
+    dir = await mkdtemp(join(tmpdir(), "hamur-poll-"))
+    const file = join(dir, "a.ts")
+    await writeFile(file, "x")
+    const events: string[] = []
+    watcher = watchFiles(
+      [dir],
+      () => {},
+      (changed) => events.push(changed),
+      undefined,
+      50,
+    )
+    await watcher.armed(5_000)
+    expect(await watcher.touch(file)).toBe(true)
+    await Bun.sleep(250)
+    expect(events).toEqual([])
+  })
+
+  test("a file under a top-level ignore glob raises no event", async () => {
+    dir = await mkdtemp(join(tmpdir(), "hamur-poll-"))
+    const ignore = createIgnore("_", [{ root: dir, rules: parseRules(["**/*.draft.*"], "glob") }])
+    const events: string[] = []
+    watcher = watchFiles(
+      [dir],
+      () => {},
+      (file) => events.push(file),
+      (file) => ignore.ignored(file),
+      50,
+    )
+    await watcher.armed(5_000)
+    const page = join(dir, "about.ts")
+    await writeFile(join(dir, "about.draft.ts"), "x")
+    await writeFile(page, "x")
+    await until(() => events.includes(page), 1_000)
+    await Bun.sleep(150)
+    expect(events).toEqual([page])
+  })
+
+  test("poll: 10 fails validation, 300 and false pass", () => {
+    expect(validateConfig({ devServer: { watch: { poll: 10 } } } as never)).toEqual([
+      "devServer.watch.poll must be an integer of at least 50 milliseconds or false (got 10)",
+    ])
+    expect(validateConfig({ devServer: { watch: { poll: 300 } } })).toEqual([])
+    expect(validateConfig({ devServer: { watch: { poll: false } } })).toEqual([])
+  })
+})
+
+describe("wslPollNotice", () => {
+  const microsoft = () => "Linux version 5.15.0-microsoft-standard-WSL2"
+
+  test("names the drive of a /mnt path under WSL when no poll is set", () => {
+    expect(wslPollNotice("/mnt/d/app", false, microsoft)).toBe(
+      "Files under /mnt/d are not watched reliably from WSL; set devServer.watch.poll: 300",
+    )
+  })
+
+  test("stays silent for a Linux path, a poll, or a kernel that is not WSL", () => {
+    expect(wslPollNotice("/home/app", false, microsoft)).toBeUndefined()
+    expect(wslPollNotice("/mnt/d/app", 300, microsoft)).toBeUndefined()
+    expect(wslPollNotice("/mnt/d/app", false, () => "Linux version 6.8.0-generic")).toBeUndefined()
+  })
+})
+
+describe("FileSet", () => {
+  test("update names the paths under which a file was added or removed", async () => {
+    const root = await mkdtemp(join(tmpdir(), "hamur-fileset-"))
+    try {
+      await mkdir(join(root, "public"))
+      await mkdir(join(root, "app/pages"), { recursive: true })
+      const set = new FileSet([join(root, "public"), join(root, "app/pages")])
+      await set.scan()
+      const png = join(root, "public/added.png")
+      const page = join(root, "app/pages/about.ts")
+      await writeFile(png, "x")
+      await writeFile(page, "x")
+      expect(await set.update([png, page, join(root, "elsewhere.txt")])).toEqual([png, page])
+      expect(await set.update([png])).toEqual([])
+      await rm(png)
+      expect(await set.update([png])).toEqual([png])
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  test("a new directory above a tracked one counts the files below it, and its removal drops them", async () => {
+    const root = await mkdtemp(join(tmpdir(), "hamur-fileset-"))
+    try {
+      const app = join(root, "app")
+      const set = new FileSet([join(app, "pages"), join(app, "app.ts")])
+      await set.scan()
+      await mkdir(join(app, "pages"), { recursive: true })
+      await writeFile(join(app, "pages/index.ts"), "x")
+      await writeFile(join(app, "other.ts"), "x")
+      expect(await set.update([app])).toEqual([app])
+      expect(await set.update([app, join(app, "pages"), join(app, "pages/index.ts")])).toEqual([])
+      await rm(app, { recursive: true })
+      expect(await set.update([app])).toEqual([app])
+      expect(await set.update([join(root, "server")])).toEqual([])
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+})

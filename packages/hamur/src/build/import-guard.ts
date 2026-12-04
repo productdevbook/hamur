@@ -1,0 +1,995 @@
+import { existsSync, readFileSync } from "node:fs"
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import type { HamurContext } from "./context.ts"
+import { formatPosition, shownPath } from "../config/errors.ts"
+import { mapImport } from "./imports.ts"
+import { packageNames } from "./call-sites.ts"
+import { sourceDirs } from "./layers.ts"
+import { DEFINE } from "./door.ts"
+import {
+  clientStubModule,
+  doorModule,
+  doorOf,
+  doorRoots,
+  doorTable,
+  isFile,
+  middlewareFileCheck,
+  serverNaming,
+  serverRootOrder,
+  type DoorTable,
+} from "./functions.ts"
+import { fromRealPath, realPath } from "./paths.ts"
+import { ENV_PRIVATE, ENV_PUBLIC } from "./env.ts"
+import { AUTHZ_POLICIES_MODULE } from "./authz.ts"
+import type { ChainStep } from "./transform-chain.ts"
+import { VIRTUAL_NAMESPACE, type BuildTarget } from "./vfs.ts"
+import type { ComponentEntry } from "../scan/components.ts"
+import { writeGenerated } from "./server-only-pages.ts"
+import { islandServerDir, islandServerFile } from "./islands.ts"
+import type { IslandEntry } from "../scan/islands.ts"
+import { isServiceWorkerFile, SERVICE_WORKER_MODULE } from "../scan/service-worker.ts"
+
+/** Bun's own browser polyfills (`node:timers` imports `node:timers/promises`) load from this tree; it is not app code. */
+const BUN_POLYFILLS = "/bun-vfs$$/"
+const SERVER_ONLY = /\.server(\.[^./\\]+)?$/i
+const RESOLVED_KINDS = new Set<string>(["import-statement", "require-call", "dynamic-import", "require-resolve"])
+const SERVER_MARKERS = ["hamur/server-only", "server-only"]
+const CLIENT_MARKERS = ["hamur/client-only", "client-only"]
+const SERVER_MARKER_FILE = join(import.meta.dir, "../shared/server-only.ts")
+const CLIENT_MARKER_FILE = join(import.meta.dir, "../shared/client-only.ts")
+const CLIENT_NAMESPACE = "hamur-client-stub"
+const INTERNAL_ENTRY = "hamur/server/internal"
+const INTERNAL_RULE = "internal entry"
+const HAMUR_PACKAGE = /^(?:hamur|@hamur\/[^/]+)$/
+const SERVER_ROOT = /^#hamur\/server-root-(\d+)$/
+/** The endpoint table, which imports each server-only component file itself. */
+export const SERVER_COMPONENTS_MODULE = "#hamur/server-components"
+const FROM_SERVER_COMPONENT = "a server-only component"
+let internalFileSet: Set<string> | undefined
+
+/** The files `hamur/server/internal` resolves to in this copy of hamur: the export's target and `src/server/internal.ts`. */
+function internalFiles(): Set<string> {
+  if (internalFileSet) return internalFileSet
+  internalFileSet = new Set([realPath(join(import.meta.dir, "../server/internal.ts"))])
+  try {
+    const resolved = Bun.resolveSync(INTERNAL_ENTRY, import.meta.dir)
+    internalFileSet.add(realPath(resolved))
+    for (let dir = dirname(resolved); dirname(dir) !== dir; dir = dirname(dir)) {
+      if (!existsSync(join(dir, "package.json"))) continue
+      const source = join(dir, "src/server/internal.ts")
+      if (existsSync(source)) internalFileSet.add(realPath(source))
+      break
+    }
+  } catch {}
+  return internalFileSet
+}
+const SCANNABLE = /\.([cm]?[jt]sx?)$/
+const LOADERS: Record<string, "js" | "jsx" | "ts" | "tsx"> = {
+  js: "js",
+  mjs: "js",
+  cjs: "js",
+  jsx: "jsx",
+  ts: "ts",
+  mts: "ts",
+  cts: "ts",
+  tsx: "tsx",
+}
+const CLIENT_EXTENSIONS = ["ts", "tsx", "js", "jsx", "mts", "cts", "mjs", "cjs", "vue", "svelte"]
+const scanner = new Bun.Transpiler({ loader: "tsx" })
+const LOAD_FILE = /\.load\.[cm]?[jt]s$/
+const withoutHeaders = new Bun.Transpiler({
+  loader: "ts",
+  exports: { eliminate: ["headers"] },
+  trimUnusedImports: true,
+})
+const SCANNED = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
+const SCRIPT_LOADERS = new Set<Bun.Loader>(["js", "jsx", "ts", "tsx"])
+const importScanners = new Map<Bun.Loader, Bun.Transpiler>()
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+const stem = (file: string) => basename(file).replace(/\.[^.]*$/, "")
+
+/** The last segments, without the extension, an import of one of `files` can end in: an `index` file also by its folder. */
+function stemsOf(files: Iterable<string>): string[] {
+  const stems = new Set<string>()
+  for (const file of files) {
+    if (!isAbsolute(file)) continue
+    stems.add(stem(file))
+    if (stem(file) === "index") stems.add(basename(dirname(file)))
+  }
+  return [...stems]
+}
+
+/** A `*.client.<ext>` module on the server: the same names, each `undefined`. */
+function clientOnlyStub(code: string, script: boolean): string {
+  const exported = [...new Set(script ? scanner.scan(code).exports : ["default"])].filter((name) => name !== "default")
+  return [...exported.map((name) => `export const ${name} = undefined;`), "export default undefined;"].join("\n")
+}
+
+/** The imports of a module's final code, as the chain hands it to Bun. */
+function scanImports(code: string, loader: Bun.Loader): Bun.Import[] {
+  if (!SCRIPT_LOADERS.has(loader)) return []
+  let transpiler = importScanners.get(loader)
+  if (!transpiler)
+    importScanners.set(loader, (transpiler = new Bun.Transpiler({ loader: loader as Bun.JavaScriptLoader })))
+  try {
+    return transpiler.scanImports(code)
+  } catch {
+    return []
+  }
+}
+
+/** The first import, dynamic import or `export … from` of `specifier` in `source`, with its 1-based line and column and its line's text. */
+function importPosition(
+  source: string,
+  specifier: string,
+): { line: number; column: number; lineText: string } | undefined {
+  const escaped = specifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const found = new RegExp(`(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*)(["'\`])${escaped}\\1`).exec(source)
+  if (!found) return undefined
+  const at = found.index + found[0].length - specifier.length - 2
+  const before = source.slice(0, at)
+  const lineStart = before.lastIndexOf("\n") + 1
+  const lineEnd = source.indexOf("\n", at)
+  return {
+    line: before.split("\n").length,
+    column: at - lineStart + 1,
+    lineText: source.slice(lineStart, lineEnd === -1 ? undefined : lineEnd).replace(/\r$/, ""),
+  }
+}
+
+/** Bun 1.4.4 refuses a plugin's `path` that holds ".." (a file named `[...rest].ts`) with "must be absolute"; a path it resolves itself is left to it. */
+function bunResolves(specifier: string, result: Bun.OnResolveResult | undefined): Bun.OnResolveResult | undefined {
+  if (result?.path === undefined || result.namespace !== undefined || !result.path.includes("..")) return result
+  return specifier.startsWith(".") || isAbsolute(specifier) ? undefined : result
+}
+
+/** The `node:` built-ins whose browser module works under Bun's `target: "browser"`. */
+export const CLIENT_NODE_BUILTINS: ReadonlySet<string> = new Set([
+  "node:assert",
+  "node:buffer",
+  "node:events",
+  "node:os",
+  "node:path",
+  "node:process",
+  "node:querystring",
+  "node:sys",
+  "node:timers",
+  "node:url",
+  "node:util",
+])
+
+/** The specifiers client code may not import whatever they resolve to; `client` lets the working `node:` built-ins through. */
+function clientSpecifierReason(path: string, client = false): string | undefined {
+  if (path === "bun:bundle") return undefined
+  if (path === "hamur/server" || path.startsWith("hamur/server/")) return "hamur/server"
+  if (path.startsWith("node:")) return client && CLIENT_NODE_BUILTINS.has(path) ? undefined : "node built-in"
+  if (path.startsWith("bun:")) return "bun built-in"
+  return undefined
+}
+
+function matches(deny: ReadonlyArray<string | RegExp>, specifier: string): boolean {
+  return deny.some((entry) => {
+    if (typeof entry === "string") return specifier === entry || specifier.startsWith(`${entry}/`)
+    entry.lastIndex = 0
+    return entry.test(specifier)
+  })
+}
+
+function inside(file: string, dir: string): string | undefined {
+  const path = relative(dir, file)
+  return path !== "" && !path.startsWith("..") && !isAbsolute(path) ? path : undefined
+}
+
+/** `inside` without case, lower-cased: a case-insensitive disk (macOS, Windows) reaches `Server/` through `server/`. */
+function insideFolded(file: string, dir: string): string | undefined {
+  return inside(file.toLowerCase(), dir.toLowerCase())
+}
+
+function serverOnlyReason(
+  file: string,
+  path: string,
+  serverDirs: readonly string[],
+  baseDirs: readonly string[],
+): string | undefined {
+  if (SERVER_ONLY.test(file) || SERVER_ONLY.test(path)) return ".server file"
+  for (const serverDir of serverDirs) if (insideFolded(file, serverDir) !== undefined) return "server/"
+  for (const base of baseDirs) {
+    const rel = insideFolded(file, base)
+    if (
+      rel !== undefined &&
+      rel
+        .split(sep)
+        .slice(0, -1)
+        .some((segment) => segment === "server" || segment === ".server")
+    )
+      return "server folder"
+  }
+  return undefined
+}
+
+/**
+ * Whether `file` belongs to a dependency, whose `.server` name is its own business (its `exports` conditions pick the side): under
+ * `node_modules`, or in a package with a `package.json` of its own, whether the install links it or the app's workspace holds it. The app's
+ * and the layers' directories are not, a layer shipped as a package included.
+ */
+function packageFiles(roots: readonly string[], appDirs: readonly string[]): (file: string) => boolean {
+  const nameOf = packageNames([...roots, ...appDirs].map((dir) => `${dir}${sep}`))
+  return (file) => {
+    if (appDirs.some((dir) => inside(file, dir) !== undefined)) return false
+    const own = roots.some((root) => {
+      const rel = inside(file, root)
+      return rel !== undefined && !rel.split(sep).includes("node_modules")
+    })
+    return (!own && file.split(sep).includes("node_modules")) || nameOf(file) !== undefined
+  }
+}
+
+/** Whether the import guard treats `file` as server-only: a `.server` file, a file under `serverDir`, or one in a `server` folder of `srcDir` or `shared`. */
+export function serverOnlyFile(hamur: HamurContext): (file: string) => boolean {
+  const dirs = sourceDirs(hamur.options)
+  const serverDirs = [...new Set([hamur.options.serverDir, ...dirs.map(({ serverDir }) => serverDir)])]
+  const roots = [hamur.options.rootDir, ...hamur.options.layers.map((layer) => layer.rootDir)]
+  const baseDirs = [...dirs.map(({ srcDir }) => srcDir), ...roots.map((root) => join(root, "shared"))]
+  const appPath = fromRealPath([...roots, ...baseDirs, ...serverDirs])
+  const packageFile = packageFiles(roots, [...baseDirs, ...serverDirs])
+  return (file) => {
+    const app = appPath(file)
+    return !packageFile(app) && serverOnlyReason(app, file, serverDirs, baseDirs) !== undefined
+  }
+}
+
+/** What an import is refused for: the reason in the message, and where the refusal reads the module from. */
+interface Refusal {
+  reason: string
+  /** The file or specifier the message names. */
+  label: string
+  /** The file whose import line the message points at. */
+  importer: string | undefined
+  /** The import the position is looked up for. */
+  specifier: string
+  /** Whose code the module is, when that is not the build's opposite (a `.server` file in the server build). */
+  only?: "server" | "client"
+  /** The `importProtection` list that refused it: the message names the rule instead of a side. */
+  rule?: string
+  /** The virtual module that imports it, when no file does: the chain ends with it. */
+  virtual?: string
+  /** What imports it, when that is not the build's code: a server-only component's import graph. */
+  from?: string
+  /** The message before the chain, when it is none of the rules above. */
+  message?: string
+}
+
+/** The guard's plugin and its chain steps: `functions` in group (0), `loadHeaders` in group (4), `importScan` a check. */
+export interface ImportGuard {
+  plugin: Bun.BunPlugin
+  functions: ChainStep
+  /** The client build only. */
+  loadHeaders?: ChainStep
+  importScan: ChainStep
+}
+
+/** One import the guard has seen and not yet resolved: `chain()` resolves it when a refusal names its importers. */
+type Edge = { importer: string } & ({ file: string } | Written)
+/** An import as its importer wrote it. */
+type Written = { specifier: string; resolveDir: string }
+
+const SCAN = Symbol("hamur:import-scan")
+
+/** The import scan of the guard `plugins` hold, which a build puts on plugins it adds after the chain (a worker's, a hook's). */
+export function importScanOf(plugins: readonly Bun.BunPlugin[]): ChainStep | undefined {
+  for (const plugin of plugins) {
+    const scan = (plugin as Bun.BunPlugin & { [SCAN]?: ChainStep })[SCAN]
+    if (scan) return scan
+  }
+  return undefined
+}
+
+/** What an import's text may name that `check` refuses, read once per load (per build when the doors do not change). */
+interface Lexical {
+  names: Set<string>
+  packages: string[]
+}
+
+/**
+ * The import guard. The client build refuses server-only modules (`.server` files, `serverDir`, `server`
+ * folders, `hamur/server`, `node:*`, `bun:*`, `server-only` markers, `build.importProtection.client.deny`); the server
+ * build refuses `client-only` markers and `build.importProtection.server.deny`, and a `.server` file imported from a
+ * file of `srcDir` that is not server-only, and `hamur/server/internal` outside the `hamur` and `@hamur/*` packages;
+ * a `*.client.<ext>` module is an empty module there. A definition a door
+ * reaches is its client stub in the client build and gets its ids appended in the server build. A server-only component
+ * resolves to the adapter's wrapper in both builds, and the app files it reaches keep the client rules in the server build.
+ * The plugin's `onResolve` sees only what the specifier alone refuses or redirects; the rest is refused where the importer loads,
+ * by the check `hamur:import-scan`, which also records the import graph the messages print.
+ */
+export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): ImportGuard {
+  const { rootDir, buildDir, serverDir: appServerDir, dev, build: buildOptions } = hamur.options
+  const dirs = sourceDirs(hamur.options)
+  const srcDirs = dirs.map(({ srcDir }) => srcDir)
+  const serverDirs = [...new Set([appServerDir, ...dirs.map(({ serverDir }) => serverDir)])]
+  const roots = [rootDir, ...hamur.options.layers.map((layer) => layer.rootDir)]
+  const sharedDirs = roots.map((root) => join(root, "shared"))
+  const doorDirs = doorRoots(hamur)
+  const appPath = fromRealPath([
+    ...roots,
+    ...srcDirs,
+    ...serverDirs,
+    ...doorDirs.flatMap(({ root, base }) => [root, base]),
+  ])
+  const deny = buildOptions.importProtection?.[target]?.deny ?? []
+  const refusedMarkers = target === "client" ? SERVER_MARKERS : CLIENT_MARKERS
+  const allowedMarkers = target === "client" ? CLIENT_MARKERS : SERVER_MARKERS
+  const markerFile = target === "client" ? CLIENT_MARKER_FILE : SERVER_MARKER_FILE
+  const side = target === "client" ? "server" : "client"
+  const clientFile = new RegExp(`\\.client\\.(?:${CLIENT_EXTENSIONS.join("|")})$`)
+  const importers = new Map<string, string>()
+  const pending = new Map<string, Edge>()
+  const into = new Map<string, Array<Written & { importer: string }>>()
+  const scanned = new Set<string>()
+  const packageOf = packageNames()
+  const resolutions = new Map<string, string | undefined>()
+  const handlerDirs = doorDirs.flatMap(({ root, base }) => [root, base])
+  const doorBases = doorDirs.map(({ base }) => base)
+  const appDirs = [...srcDirs, ...sharedDirs, ...serverDirs, ...doorBases]
+  const functionFilter = new RegExp(
+    `^(?:${[...new Set(handlerDirs.flatMap((dir) => [dir, realPath(dir)]))].map((dir) => `${dir}${sep}`.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")}).*\\.(?:ts|m?js)$`,
+  )
+  let builtTable: DoorTable | undefined
+  // hamur dev reads the doors on each load: they change while it runs, and a build's plugin lives for one build.
+  const doors = () => (dev ? doorTable(hamur) : (builtTable ??= doorTable(hamur)))
+  const virtual = (name: string) => name.startsWith("#hamur/") || inside(name, buildDir) !== undefined
+
+  // Bun 1.4.4's dev bundler loads a module again on each hot update once an onResolve matched its specifier, and keeps an HTML <script src> it matched unresolved.
+  const scanLoads = dev && target === "client"
+
+  /**
+   * What `check` refuses or redirects by the specifier alone. The `RegExp` deny entries have an `onResolve` each;
+   * the dev client leaves out the redirects, which Bun's dev bundler breaks (oven-sh/bun#19951).
+   */
+  function resolveFilter(): RegExp {
+    const named = [
+      ...SERVER_MARKERS,
+      ...CLIENT_MARKERS,
+      "hamur/server",
+      ENV_PRIVATE,
+      ...(target === "client" ? [...serverTemplates(), AUTHZ_POLICIES_MODULE] : []),
+      ...deny.filter((entry) => typeof entry === "string"),
+    ].map((name) => `${escape(name)}(?:/|$)`)
+    const stems = scanLoads
+      ? []
+      : stemsOf([
+          ...(hamur.adapter?.serverComponent ? componentFiles().keys() : []),
+          ...(target === "server" ? [...islandFiles().keys(), ...internalFiles()] : []),
+        ])
+    const redirected = [
+      ...(target === "server" || hamur.adapter?.clientComponent ? [`.*\\.client(?:\\.[^./\\\\]+)?$`] : []),
+      ...(stems.length ? [`.*(?:^|[\\\\/])(?:${stems.map(escape).join("|")})(?:\\.[^\\\\/]*)?$`] : []),
+    ]
+    return new RegExp(
+      `^(?:(?![\\w@./])|node:|bun:|.*\\.server(?:\\.[^./\\\\]+)?$|${[...named, ...redirected].join("|")})`,
+      "i",
+    )
+  }
+
+  /** The `#hamur/<filename>` of each `addTemplate({ server: true })`. */
+  const serverTemplates = () =>
+    hamur.templates.filter((template) => template.server).map((template) => `#hamur/${template.filename}`)
+
+  const packageFile = packageFiles(roots, appDirs)
+
+  /** A file the import scan reads: the app's own, not a package's, wherever the layer or door that holds it lives. */
+  function appModule(file: string): boolean {
+    if (appDirs.some((dir) => inside(file, dir) !== undefined)) return true
+    return roots.some((root) => {
+      const rel = inside(file, root)
+      return rel !== undefined && !rel.split(sep).includes("node_modules")
+    })
+  }
+
+  let builtLexical: Lexical | undefined
+  /**
+   * The listed middleware files, which `check` reads whatever directory they are in, by name and by package; `undefined`
+   * while the door table cannot be read, so that `check` sees every import and reports the table's own error.
+   */
+  function lexical(): Lexical | undefined {
+    if (builtLexical) return builtLexical
+    let listed: ReadonlySet<string> = new Set()
+    try {
+      if (target === "client") listed = doors().listed
+    } catch {
+      return undefined
+    }
+    const facts = {
+      names: new Set(stemsOf(listed).map((name) => name.toLowerCase())),
+      packages: [...listed]
+        .filter((file) => !roots.some((root) => inside(file, root) !== undefined))
+        .flatMap((file) => packageOf(file) ?? []),
+    }
+    if (!dev) builtLexical = facts
+    return facts
+  }
+
+  /** Whether `check` may refuse `specifier`, read from its text without resolving it. */
+  function mayRefuse(specifier: string, resolveDir: string, facts: Lexical | undefined): boolean {
+    if (!facts || matches(deny, specifier)) return true
+    const query = specifier.indexOf("?")
+    const bare = query === -1 ? specifier : specifier.slice(0, query)
+    const path = mapImport(bare, resolveDir)
+    if (!bare.startsWith(".") && !isAbsolute(bare) && path === bare)
+      return facts.packages.some((name) => bare === name || bare.startsWith(`${name}/`))
+    const file = appPath(resolve(resolveDir, path))
+    if (facts.names.has(stem(file).toLowerCase())) return true
+    return [file, join(file, "index")].some(
+      (candidate) =>
+        fileReason(candidate, candidate) !== undefined || doorBases.some((dir) => inside(candidate, dir) !== undefined),
+    )
+  }
+
+  function resolveFile(path: string, resolveDir: string): string | undefined {
+    if (
+      path.startsWith("node:") ||
+      path.startsWith("bun:") ||
+      path.startsWith("#hamur/") ||
+      path.startsWith("data:") ||
+      /^https?:/.test(path)
+    )
+      return undefined
+    const key = `${resolveDir}\0${path}`
+    if (!dev && resolutions.has(key)) return resolutions.get(key)
+    let file: string | undefined
+    try {
+      file = appPath(Bun.resolveSync(mapImport(path, resolveDir), resolveDir))
+    } catch {}
+    if (!dev) resolutions.set(key, file)
+    return file
+  }
+
+  function reaches(from: string | undefined, file: string): boolean {
+    const seen = new Set<string>()
+    for (let current = from; current !== undefined && !seen.has(current); current = importers.get(current)) {
+      if (current === file) return true
+      seen.add(current)
+    }
+    return false
+  }
+
+  function record(file: string, importer: string | undefined): void {
+    if (importer === undefined || importer === file) return
+    const known = importers.get(file)
+    if (known === undefined || (dev && known !== importer && !reaches(importer, file))) importers.set(file, importer)
+  }
+
+  /** Queues an import for `settle`, in the order the build met it; seen again (a reload in `hamur dev`), it moves to the end. */
+  function link(importer: string | undefined, to: { file: string } | { specifier: string; resolveDir: string }): void {
+    if (importer === undefined) return
+    const key = "file" in to ? `${importer}\0${to.file}` : `${importer}\0${to.resolveDir}\0${to.specifier}`
+    pending.delete(key)
+    pending.set(key, { importer, ...to })
+  }
+
+  /** What an import records as its target, as `check` records it: nothing for a marker or `#server`, a `#hamur/` module by name, else its file. */
+  function edgeTarget(specifier: string, resolveDir: string): string | undefined {
+    if (refusedMarkers.includes(specifier) || allowedMarkers.includes(specifier) || specifier === "#server")
+      return undefined
+    return specifier.startsWith("#hamur/") ? specifier : resolveFile(specifier, resolveDir)
+  }
+
+  function settle(): void {
+    for (const edge of pending.values()) {
+      const file = "file" in edge ? edge.file : edgeTarget(edge.specifier, edge.resolveDir)
+      if (file === undefined) continue
+      record(file, edge.importer)
+      if (!("file" in edge)) written(file, edge)
+    }
+    pending.clear()
+  }
+
+  function written(file: string, edge: Written & { importer: string }): void {
+    const known = into.get(file)
+    if (!known) into.set(file, [edge])
+    else if (!known.some((other) => other.importer === edge.importer && other.specifier === edge.specifier))
+      known.push(edge)
+  }
+
+  /** Finds an importer of `file`, a module the scan does not read (a package's), by reading the packages the known imports reach until one imports it. */
+  function expand(file: string, read: Set<string>): void {
+    const queue = [...importers.keys()].filter((known) => isAbsolute(known) && !scanned.has(known) && !read.has(known))
+    for (const known of queue) read.add(known)
+    for (let index = 0; index < queue.length && !importers.has(file); index++) {
+      const from = queue[index]!
+      const loader = LOADERS[SCANNABLE.exec(from)?.[1] ?? ""]
+      if (!loader) continue
+      let code: string
+      try {
+        code = readFileSync(from, "utf8")
+      } catch {
+        continue
+      }
+      for (const { path: specifier, kind } of scanImports(code, loader)) {
+        const to = RESOLVED_KINDS.has(kind) ? edgeTarget(specifier, dirname(from)) : undefined
+        if (to === undefined) continue
+        record(to, from)
+        written(to, { importer: from, specifier, resolveDir: dirname(from) })
+        if (isAbsolute(to) && !scanned.has(to) && !read.has(to)) {
+          read.add(to)
+          queue.push(to)
+        }
+      }
+    }
+  }
+
+  /** `#hamur/server-root-<n>` holds a door's `server/index.ts` with each import rewritten to its file. */
+  function rootDoor(name: string): string | undefined {
+    const root = SERVER_ROOT.exec(name)
+    return root ? serverRootOrder(doors())[Number(root[1])]?.door.door : undefined
+  }
+
+  /** The importer a refusal names: the door that lists a middleware file, not the definition file whose client stub embeds the import. */
+  function importerOf(file: string): string | undefined {
+    const known = importers.get(file)
+    if (target !== "client" || known === undefined) return known
+    try {
+      const table = doors()
+      if (table.listed.has(file) && table.files.has(known))
+        return (
+          [...table.servers].find(([, server]) => server.handlerMiddleware.some((entry) => entry.file === file))?.[0] ??
+          known
+        )
+    } catch {}
+    return known
+  }
+
+  function chain(importer: string | undefined): string[] {
+    settle()
+    const links: string[] = []
+    const seen = new Set<string>()
+    const read = new Set<string>()
+    for (let current = importer; current !== undefined && !seen.has(current); current = importerOf(current)) {
+      seen.add(current)
+      const file = rootDoor(current) ?? (virtual(current) ? undefined : current)
+      if (file) links.unshift(shownPath(rootDir, file))
+      if (!importers.has(current) && isAbsolute(current) && !scanned.has(current) && !virtual(current))
+        expand(current, read)
+    }
+    return links
+  }
+
+  function refusal(found: Refusal): never {
+    const links = chain(found.importer)
+    const internal = found.rule === INTERNAL_RULE
+    if (!internal && links.at(-1) !== found.label) links.push(found.label)
+    if (internal && found.virtual !== undefined) links.push(found.virtual)
+    const only = found.only ?? side
+    const message = found.message
+      ? `${found.message}: ${links.join(" → ")}`
+      : internal
+        ? `${found.label} is internal to Hamur and cannot be imported outside the hamur and @hamur/* packages: ${links.join(" → ")}`
+        : found.rule
+          ? `${found.label} is refused by ${found.rule} and cannot be imported from ${target} code: ${links.join(" → ")}`
+          : `${found.label} is ${only}-only (${found.reason}) and cannot be imported from ${found.from ?? `${only === "server" ? "client" : "server"} code`}: ${links.join(" → ")}${found.reason === "server/" && !found.from ? `; client code reaches a handler through "#server"` : ""}`
+    if (found.virtual !== undefined) throw new Error(message)
+    let position: ReturnType<typeof importPosition>
+    try {
+      position = found.importer ? importPosition(readFileSync(found.importer, "utf8"), found.specifier) : undefined
+    } catch {}
+    throw new Error(
+      position
+        ? formatPosition(rootDir, message, { file: found.importer, ...position })
+        : `${shownPath(rootDir, found.importer ?? "")}: ${message}`.replace(/^: /, ""),
+    )
+  }
+
+  /** The private env module is refused in client code by name, whatever `importProtection` lists. */
+  function envRefusal(importer: string | undefined): never {
+    const message = `${JSON.stringify(ENV_PRIVATE)} is server-only; read a public variable from ${JSON.stringify(ENV_PUBLIC)}`
+    let position: ReturnType<typeof importPosition>
+    try {
+      position =
+        importer && isAbsolute(importer) ? importPosition(readFileSync(importer, "utf8"), ENV_PRIVATE) : undefined
+    } catch {}
+    if (position) throw new Error(formatPosition(rootDir, message, { file: importer, ...position }))
+    throw new Error(importer ? `${shownPath(rootDir, importer)}: ${message}` : message)
+  }
+
+  function fileReason(file: string, path: string): string | undefined {
+    return packageFile(file) ? undefined : serverOnlyReason(file, path, serverDirs, [...srcDirs, ...sharedDirs])
+  }
+
+  const componentDir = join(buildDir, "server-components")
+  let builtComponents: Map<string, ComponentEntry> | undefined
+  // hamur dev rescans app/components while it runs; a build's plugin lives for one build.
+  const componentFiles = () =>
+    (dev ? undefined : builtComponents) ??
+    (builtComponents = new Map((hamur.serverComponents ?? []).map((entry) => [entry.file, entry])))
+
+  const clientComponentDir = join(buildDir, "client-components")
+  let builtClientComponents: Map<string, ComponentEntry> | undefined
+  const clientComponentFiles = () =>
+    (dev ? undefined : builtClientComponents) ??
+    (builtClientComponents = new Map((hamur.clientComponents ?? []).map((entry) => [entry.file, entry])))
+
+  const islandDir = islandServerDir(hamur)
+  let builtIslands: Map<string, IslandEntry> | undefined
+  const islandFiles = () =>
+    (dev ? undefined : builtIslands) ??
+    (builtIslands = new Map((hamur.islands ?? []).map((entry) => [entry.file, entry])))
+
+  /** The adapter's module for a server-only component in this build, written under `<buildDir>/server-components` so its compile plugin reads it as a file. */
+  function componentModule(entry: ComponentEntry): string {
+    const { contents, extension } = hamur.adapter.serverComponent!.module({
+      name: entry.name,
+      target,
+      ...(target === "server" ? { file: entry.file } : {}),
+    })
+    return writeGenerated(join(componentDir, `${entry.name}-${target}${extension}`), contents)
+  }
+
+  /** The adapter's module for a client-only component in this build, written under `<buildDir>/client-components`. */
+  function clientComponentModule(entry: ComponentEntry): string {
+    const named = SCANNABLE.test(entry.file)
+      ? scanner.scan(readFileSync(entry.file, "utf8")).exports.filter((name) => name !== "default")
+      : []
+    if (named.length)
+      throw new Error(
+        `${shownPath(rootDir, entry.file)} exports ${named.map((name) => JSON.stringify(name)).join(", ")}; a client-only component exports only its default`,
+      )
+    const { contents, extension } = hamur.adapter.clientComponent!.module({
+      name: entry.name,
+      target,
+      ...(target === "client" ? { file: entry.file } : {}),
+    })
+    return writeGenerated(join(clientComponentDir, `${entry.name}-${target}${extension}`), contents)
+  }
+
+  /** An app file a server-only component reaches without passing through server code, whose imports keep the client rules. */
+  function inComponentGraph(importer: string): boolean {
+    const files = componentFiles()
+    if (!files.size || ![...srcDirs, ...sharedDirs].some((dir) => inside(importer, dir) !== undefined)) return false
+    settle()
+    const seen = new Set<string>()
+    for (
+      let current: string | undefined = importer;
+      current !== undefined && !seen.has(current);
+      current = importers.get(current)
+    ) {
+      if (files.has(current)) return true
+      if (serverDirs.some((dir) => insideFolded(current!, dir) !== undefined)) return false
+      seen.add(current)
+    }
+    return false
+  }
+
+  const builtinsScanned = new Set<string>()
+  // Bun's server build takes node: and bun: imports as built-ins before any onResolve sees them, so the component graph's own files are read for them.
+  function refuseBuiltins(file: string): void {
+    const loader = LOADERS[SCANNABLE.exec(file)?.[1] ?? ""]
+    if (!loader || (!dev && builtinsScanned.has(file))) return
+    builtinsScanned.add(file)
+    let imports: Bun.Import[]
+    try {
+      imports = new Bun.Transpiler({ loader }).scanImports(readFileSync(file, "utf8"))
+    } catch {
+      return
+    }
+    for (const { path } of imports) {
+      const reason = clientSpecifierReason(path)
+      if (reason)
+        refusal({ reason, label: path, importer: file, specifier: path, only: "server", from: FROM_SERVER_COMPONENT })
+    }
+  }
+
+  const serverFileRefused = (importer: string | undefined) =>
+    importer !== undefined &&
+    !importer.startsWith("#hamur/") &&
+    !SERVER_ONLY.test(importer) &&
+    srcDirs.some((dir) => importer.startsWith(`${dir}${sep}`))
+
+  /** `hamur/server/internal`, by name or by the file it resolves to, only from the `hamur` and `@hamur/*` packages. */
+  function internalCheck(
+    path: string,
+    file: string | undefined,
+    importer: string | undefined,
+    real: string | undefined,
+  ): void {
+    const named = path === INTERNAL_ENTRY || path.startsWith(`${INTERNAL_ENTRY}/`)
+    if (!named && !(file && internalFiles().has(realPath(file)))) return
+    const door = importer === undefined ? undefined : rootDoor(importer)
+    const owner = door ?? real
+    if (HAMUR_PACKAGE.test((owner && packageOf(owner)) ?? "")) return
+    refusal({
+      reason: INTERNAL_RULE,
+      label: named ? path : INTERNAL_ENTRY,
+      importer: owner ?? importer,
+      specifier: door ? INTERNAL_ENTRY : path,
+      rule: INTERNAL_RULE,
+      ...(owner === undefined ? { virtual: importer ?? "the build entry" } : {}),
+    })
+  }
+
+  function check(path: string, reported: string | undefined, resolveDir: string): Bun.OnResolveResult | undefined {
+    if (reported?.startsWith(BUN_POLYFILLS)) return undefined
+    const importer = reported ? appPath(reported) : undefined
+    const real = importer !== undefined && isAbsolute(importer) ? importer : undefined
+
+    if (refusedMarkers.includes(path)) {
+      if (real)
+        refusal({ reason: `${side}-only marker`, label: shownPath(rootDir, real), importer: real, specifier: path })
+      return undefined
+    }
+    if (allowedMarkers.includes(path)) return { path: markerFile }
+
+    if (path === ENV_PRIVATE && target === "client") envRefusal(real ?? importer)
+    if (path === SERVICE_WORKER_MODULE && real !== undefined && !isServiceWorkerFile(hamur.options, real)) {
+      throw new Error(
+        `${SERVICE_WORKER_MODULE} can be imported only by the service worker (app/sw.ts and app/sw/); ${shownPath(rootDir, real)} imports it`,
+      )
+    }
+    if (target === "client" && serverTemplates().includes(path)) {
+      throw new Error(
+        `${path} is a server template; import it from server code only (${real ? shownPath(rootDir, real) : (importer ?? "the build entry")})`,
+      )
+    }
+    if (target === "client" && path === AUTHZ_POLICIES_MODULE)
+      refusal({ reason: "server-only", label: path, importer: real, specifier: path })
+    if (path.startsWith("#hamur/")) {
+      link(importer, { file: path })
+      return undefined
+    }
+
+    if (path === "#server") {
+      const door = doorOf(doorDirs, real)
+      if (!isFile(door.door))
+        throw new Error(`#server needs ${door.shown}: create it and export the handlers the client may call`)
+      return { path: door.door }
+    }
+    if (
+      target === "server" &&
+      path.startsWith("#server/") &&
+      mapImport(path, resolveDir || rootDir) === path &&
+      !doorDirs.some(({ specifier }) => specifier === path)
+    ) {
+      throw new Error(
+        `${real ? `${shownPath(rootDir, real)}: ` : ""}${path} is not a door; import it by a relative path`,
+      )
+    }
+
+    const specifierReason = target === "client" ? clientSpecifierReason(path, true) : undefined
+    const denied = matches(deny, path) ? `importProtection.${target}.deny` : undefined
+    const file = resolveFile(path, resolveDir)
+    if (file) link(importer, { file })
+    const label =
+      file && (path.startsWith(".") || isAbsolute(path) || mapImport(path, resolveDir) !== path)
+        ? shownPath(rootDir, file)
+        : path
+    if (target === "server") internalCheck(path, file, importer, real)
+    if (specifierReason) refusal({ reason: specifierReason, label, importer: real, specifier: path })
+    if (denied) refusal({ reason: denied, label, importer: real, specifier: path, rule: denied })
+
+    if (target === "server" && file && inComponentGraph(file)) refuseBuiltins(file)
+    const component = file && hamur.adapter?.serverComponent ? componentFiles().get(file) : undefined
+    if (component) {
+      if (
+        target === "server" &&
+        (importer === SERVER_COMPONENTS_MODULE || (real !== undefined && inside(real, componentDir) !== undefined))
+      )
+        return undefined
+      return { path: componentModule(component) }
+    }
+    const clientComponent = file && hamur.adapter?.clientComponent ? clientComponentFiles().get(file) : undefined
+    if (clientComponent) {
+      if (real !== undefined && inside(real, clientComponentDir) !== undefined) return { path: file! }
+      return { path: clientComponentModule(clientComponent) }
+    }
+    // The dev client matches every `.client` specifier by its text (a new file appears while it runs); Bun leaves a match that resolves to nothing unresolved (oven-sh/bun#19951).
+    if (scanLoads && file && hamur.adapter?.clientComponent && clientFile.test(file)) return { path: file }
+    const island = target === "server" && file ? islandFiles().get(file) : undefined
+    if (island && !(real !== undefined && inside(real, islandDir) !== undefined))
+      return { path: islandServerFile(hamur, island) }
+    if (target === "server" && real && inComponentGraph(real)) {
+      const reason =
+        clientSpecifierReason(path) ??
+        (file ? fileReason(file, path) : SERVER_ONLY.test(path) ? ".server file" : undefined)
+      if (reason)
+        refusal({ reason, label, importer: real, specifier: path, only: "server", from: FROM_SERVER_COMPONENT })
+    }
+
+    if (target === "client") {
+      if (file && real && doorDirs.some(({ door }) => door === real)) return { path: file }
+      if (!file && path.startsWith("#server/"))
+        refusal({ reason: "server/", label: path, importer: real, specifier: path })
+      const reason = file ? fileReason(file, path) : SERVER_ONLY.test(path) ? ".server file" : undefined
+      if (
+        file &&
+        /\.(?:ts|m?js)$/.test(file) &&
+        (doors().listed.has(file) || (reason && real && doors().files.has(real)))
+      ) {
+        const text = readFileSync(file, "utf8")
+        const middleware = middlewareFileCheck(text)
+        if (middleware === true) return undefined
+        if (typeof middleware === "number") {
+          const line = text.slice(0, middleware).split("\n").length
+          throw new Error(
+            `${shownPath(rootDir, file)}:${line}: a function middleware file that client code imports may hold only imports and \`export const <name> = defineMiddleware({ server, client })\`; move server code into server/utils`,
+          )
+        }
+      }
+      if (reason) refusal({ reason, label, importer: real, specifier: path })
+    } else {
+      if (SERVER_ONLY.test(file ?? path) && !(file && packageFile(file)) && serverFileRefused(importer))
+        refusal({ reason: ".server file", label, importer: real, specifier: path, only: "server" })
+      if (file && clientFile.test(file)) return { path: file, namespace: CLIENT_NAMESPACE }
+    }
+    return undefined
+  }
+
+  /** A door module, a definition's client stub, or the server naming appended to it; `undefined` for any other file. */
+  function functionModule(file: string, code: string): string | undefined {
+    const { baseURL } = hamur.options.app
+    // A `.client.` file a specifier did not name (a package's export, tsconfig `paths`) reaches the server as itself.
+    if (target === "server" && clientFile.test(file)) return clientOnlyStub(code, SCANNABLE.test(file))
+    if (doorDirs.some(({ door }) => door === file))
+      return doorModule(doors().doors.get(file) ?? [], target, baseURL, hamur.closedHandlers)
+    const found = code.includes(DEFINE) ? doors().files.get(file) : undefined
+    if (!found) return undefined
+    return target === "client" ? clientStubModule(found, baseURL) : `${code}${serverNaming(found, baseURL)}`
+  }
+
+  const functions: ChainStep = {
+    name: "hamur:functions",
+    files: target === "server" ? new RegExp(`${functionFilter.source}|${clientFile.source}`) : functionFilter,
+    sees: (path, namespace) =>
+      namespace === "file" && (functionFilter.test(path) || (target === "server" && clientFile.test(path))),
+    version: (id, code) => Bun.hash(functionModule(appPath(id), code) ?? "").toString(36),
+    transform(code, { path }) {
+      const contents = functionModule(appPath(path), code)
+      return contents === undefined ? undefined : { code: contents, loader: "ts" }
+    },
+  }
+
+  const loadHeaders: ChainStep = {
+    name: "hamur:load-headers",
+    files: LOAD_FILE,
+    sees: (path, namespace) => namespace === "file" && LOAD_FILE.test(path),
+    code: /\bheaders\b/,
+    transform: (code) => ({ code: withoutHeaders.transformSync(code), loader: "js" }),
+  }
+
+  let filter: RegExp | undefined
+
+  /** What `check` replaces `file` with, by its stem: a server-only component's wrapper, an island's server module. */
+  function replaced(file: string): string | undefined {
+    if (hamur.adapter?.serverComponent && componentFiles().has(file)) return "a server-only component"
+    if (hamur.adapter?.clientComponent && clientComponentFiles().has(file)) return "a client-only component"
+    return target === "server" && islandFiles().has(file) ? "an island" : undefined
+  }
+
+  /** Whether `check` may refuse or replace an import that resolves to `file`, by the file's path alone. */
+  function refusedPath(file: string): boolean {
+    if (replaced(file)) return true
+    if (target === "client") return fileReason(file, file) !== undefined
+    if (SERVER_ONLY.test(file) && !packageFile(file)) return true
+    if (stem(file) === "internal" && internalFiles().has(realPath(file))) return true
+    return componentFiles().size > 0 && fileReason(file, file) !== undefined
+  }
+
+  /**
+   * `check` on each import known to reach `file`, for a specifier whose text named none of its rules (a package's name,
+   * tsconfig `paths`, a symlink). A load cannot redirect, so an import `check` would have replaced, and the filter did not see, is refused.
+   */
+  function refuseLoaded(file: string): void {
+    if (!refusedPath(file)) return
+    settle()
+    // The server refuses these only from app files, which the scan reads; Hamur's own imports of its internal files need no search.
+    if (target === "client" && !into.has(file) && !importers.has(file) && !appModule(file)) expand(file, new Set())
+    for (const { importer, specifier, resolveDir } of into.get(file) ?? []) {
+      const result = check(specifier, importer, resolveDir)
+      if (
+        result?.path === undefined ||
+        result.namespace !== undefined ||
+        result.path === file ||
+        (filter ??= resolveFilter()).test(specifier)
+      )
+        continue
+      const kind = replaced(file) ?? "a server-only file"
+      const label = shownPath(rootDir, file)
+      refusal({
+        reason: kind,
+        label,
+        importer: isAbsolute(importer) ? importer : undefined,
+        specifier,
+        message: `${label} is ${kind}, which the build replaces only where the import's last segment names its file, and ${JSON.stringify(specifier)} does not; import it by its path`,
+      })
+    }
+  }
+
+  /**
+   * Records every import of the module unresolved and runs `check` where the text says it may refuse; on the
+   * server only an app file a server-only component reaches can be refused here.
+   */
+  const importScan: ChainStep = {
+    name: "hamur:import-scan",
+    check: true,
+    files: SCANNED,
+    sees: (path, namespace) =>
+      namespace === VIRTUAL_NAMESPACE ||
+      (namespace === "file" && SCANNED.test(path) && (appModule(appPath(path)) || refusedPath(appPath(path)))),
+    transform(code, { path, namespace, loader }) {
+      const file = namespace === "file"
+      const importer = file ? appPath(path) : path
+      const resolveDir = file ? dirname(path) : rootDir
+      if (file) refuseLoaded(importer)
+      if (file && !appModule(importer)) return undefined
+      const imports = scanImports(code, loader).filter(({ kind }) => RESOLVED_KINDS.has(kind))
+      scanned.add(importer)
+      if (dev) {
+        for (const [key, edge] of pending) if (edge.importer === importer && !("file" in edge)) pending.delete(key)
+        for (const edges of into.values())
+          for (let at = edges.length - 1; at >= 0; at--) if (edges[at]!.importer === importer) edges.splice(at, 1)
+      }
+      for (const { path: specifier } of imports) link(importer, { specifier, resolveDir })
+      if (scanLoads && file && inside(importer, buildDir) !== undefined) return undefined
+      const graph = target === "server" && file && inComponentGraph(importer)
+      if (target === "server" && !graph) return undefined
+      const facts = lexical()
+      for (const { path: specifier } of imports) {
+        // Bun's server build takes node: and bun: imports as built-ins before any onResolve sees them.
+        const reason = graph ? clientSpecifierReason(specifier) : undefined
+        if (reason)
+          refusal({ reason, label: specifier, importer, specifier, only: "server", from: FROM_SERVER_COMPONENT })
+        if ((filter ??= resolveFilter()).test(specifier) || mayRefuse(specifier, resolveDir, facts))
+          check(specifier, path, resolveDir)
+      }
+      return undefined
+    },
+  }
+
+  const builtinStubDir = join(buildDir, "builtin-stubs")
+
+  /** A dependency's `import("node:…")` of a refused built-in, as a module that throws where the browser loads it. */
+  function builtinStub(path: string, importer: string, kind: string): Bun.OnResolveResult | undefined {
+    if (
+      target !== "client" ||
+      kind !== "dynamic-import" ||
+      clientSpecifierReason(path, true) !== "node built-in" ||
+      matches(deny, path)
+    )
+      return undefined
+    if (importer.startsWith(BUN_POLYFILLS) || !isAbsolute(importer)) return undefined
+    const file = appPath(importer)
+    if (appModule(file)) return undefined
+    const owner = packageOf(file)
+    const message = `${path} is server-only (node built-in) and cannot be loaded in the browser; ${owner ? `the package ${JSON.stringify(owner)}` : "a dependency"} imports it for code that runs on the server`
+    return {
+      path: writeGenerated(
+        join(builtinStubDir, `${Bun.hash(`${path}\0${owner ?? ""}`).toString(36)}.js`),
+        `throw new Error(${JSON.stringify(message)});\n`,
+      ),
+    }
+  }
+
+  const plugin: Bun.BunPlugin & { [SCAN]: ChainStep } = {
+    [SCAN]: importScan,
+    name: "hamur-server-only-guard",
+    setup(build) {
+      const resolved = ({ path, importer, resolveDir, kind }: Bun.OnResolveArgs) =>
+        RESOLVED_KINDS.has(kind)
+          ? (builtinStub(path, importer, kind) ?? bunResolves(path, check(path, importer, resolveDir)))
+          : undefined
+      build.onResolve({ filter: (filter ??= resolveFilter()) }, resolved)
+      for (const entry of deny)
+        if (entry instanceof RegExp)
+          build.onResolve({ filter: new RegExp(entry.source, entry.flags.replace(/[gy]/g, "")) }, resolved)
+
+      if (target === "server") {
+        build.onLoad({ filter: /.*/, namespace: CLIENT_NAMESPACE }, async ({ path }) => {
+          const script = SCANNABLE.test(path)
+          return {
+            contents: clientOnlyStub(script ? await Bun.file(path).text() : "", script),
+            loader: LOADERS[SCANNABLE.exec(path)?.[1] ?? "js"] ?? "js",
+          }
+        })
+      }
+    },
+  }
+
+  return { plugin, functions, importScan, ...(target === "client" ? { loadHeaders } : {}) }
+}

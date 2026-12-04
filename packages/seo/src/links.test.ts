@@ -1,0 +1,500 @@
+import { afterEach, describe, expect, test } from "bun:test"
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import type { HamurContext, PrerenderPage, PrerenderRun } from "hamur/kit"
+import { addBuildLogSink, type LogRecord } from "../../hamur/src/log/index.ts"
+import { buildFixture } from "../../../tests/utils/app.ts"
+import { createLinkChecker } from "./links/check.ts"
+import { probe, probeAll } from "./links/external.ts"
+import { resolveLinkChecker, type ResolvedLinkChecker } from "./links/options.ts"
+import { scanPage } from "./links/scan.ts"
+
+const options = (over: Partial<ResolvedLinkChecker> = {}): ResolvedLinkChecker => ({
+  failOnError: false,
+  external: false,
+  report: [],
+  exclude: [],
+  rules: {},
+  ...over,
+})
+
+function context(
+  over: {
+    trailingSlash?: string
+    baseURL?: string
+    routeRules?: Record<string, unknown>
+    buildDir?: string
+    url?: string
+  } = {},
+): HamurContext {
+  return {
+    options: {
+      app: { baseURL: over.baseURL ?? "/", trailingSlash: over.trailingSlash ?? "ignore", buildAssetsDir: "/_hamur/" },
+      site: { url: over.url ?? "https://example.com" },
+      buildDir: over.buildDir ?? tmpdir(),
+    },
+    routeRules: over.routeRules ?? {},
+  } as unknown as HamurContext
+}
+
+const html = (path: string, body: string, status = 200, headers: Record<string, string> = {}): PrerenderPage => ({
+  path,
+  status,
+  headers: new Headers({ "content-type": "text/html; charset=utf-8", ...headers }),
+  body,
+  links: [],
+  prerenderRoutes: () => {},
+})
+
+const run = (over: Partial<PrerenderRun> = {}): PrerenderRun => ({
+  checkOnly: false,
+  checkNext: false,
+  failed: [],
+  exists: async () => true,
+  linksReported: false,
+  ...over,
+})
+
+let removers: Array<() => void> = []
+function captured(): string[] {
+  const lines: string[] = []
+  removers.push(
+    addBuildLogSink({ write: (record: LogRecord) => void lines.push(`[${record.bindings.name}] ${record.msg}`) }),
+  )
+  return lines
+}
+afterEach(() => {
+  for (const remove of removers) remove()
+  removers = []
+})
+
+async function check(
+  pages: PrerenderPage[],
+  over: Partial<ResolvedLinkChecker> = {},
+  ctx = context(),
+  result: Partial<PrerenderRun> = {},
+): Promise<string> {
+  const lines = captured()
+  const checker = createLinkChecker(ctx, options(over))
+  for (const page of pages) checker.page(page)
+  await checker.done([], run(result))
+  return lines.join("\n")
+}
+
+describe("scanPage", () => {
+  test("reads each href with its text, label, title and image alt, and every id and <a name>", () => {
+    const scan = scanPage(
+      `<h1 id="top-h">T</h1><a href="/a">Text</a><a href="/b"><img src="x.png" alt="Logo"></a><a href="/c"><img src="x.png" alt=""></a><a href="/d" aria-label="D"></a><a href="/e" title="E"></a><a href="/f" aria-labelledby="x"></a><a name="anchor">n</a><a href=/g>&amp;&nbsp;</a><!-- <a href="/no">x</a> --><script>"<a href='/no2'>x</a>"</script>`,
+    )
+    expect(scan.links).toEqual([
+      { href: "/a", named: true },
+      { href: "/b", named: true },
+      { href: "/c", named: false },
+      { href: "/d", named: true },
+      { href: "/e", named: true },
+      { href: "/f", named: true },
+      { href: "/g", named: true },
+    ])
+    expect([...scan.ids].sort()).toEqual(["anchor", "top-h"])
+  })
+
+  test("an anchor without href is not a link, and an unclosed anchor ends at the next one", () => {
+    expect(scanPage(`<a name="x">x</a><a href="/a">A<a href="/b">B`).links).toEqual([
+      { href: "/a", named: true },
+      { href: "/b", named: true },
+    ])
+  })
+
+  test("an href is decoded and keeps its white space", () => {
+    expect(scanPage(`<a href=" /a?x=1&amp;y=2 ">A</a>`).links[0]!.href).toBe(" /a?x=1&y=2 ")
+  })
+})
+
+describe("resolveLinkChecker", () => {
+  test("true and undefined give the defaults, false turns it off", () => {
+    const defaults = { failOnError: false, external: false, report: [], exclude: [], rules: {} }
+    expect(resolveLinkChecker(undefined)).toEqual(defaults)
+    expect(resolveLinkChecker(true)).toEqual(defaults)
+    expect(resolveLinkChecker(false)).toBeUndefined()
+    expect(resolveLinkChecker({ failOnError: true, rules: { broken: "warning", uppercase: false } })).toEqual({
+      ...defaults,
+      failOnError: true,
+      rules: { broken: "warning", uppercase: false },
+    })
+  })
+
+  test("a wrong value fails with the key's message", () => {
+    expect(() => resolveLinkChecker("yes")).toThrow('seo.linkChecker must be a boolean or an object (got "yes")')
+    expect(() => resolveLinkChecker({ nope: 1 })).toThrow("seo.linkChecker.nope is not an option")
+    expect(() => resolveLinkChecker({ report: ["pdf"] })).toThrow(
+      'seo.linkChecker.report[0] must be "json", "markdown" or "html" (got "pdf")',
+    )
+    expect(() => resolveLinkChecker({ rules: { nope: "error" } })).toThrow(
+      "seo.linkChecker.rules.nope is not a link rule (have: broken, missing-anchor, redirect,",
+    )
+    expect(() => resolveLinkChecker({ rules: { broken: "off" } })).toThrow(
+      'seo.linkChecker.rules.broken must be "error", "warning" or false (got "off")',
+    )
+    expect(() => resolveLinkChecker({ exclude: ["a"] })).toThrow(
+      'seo.linkChecker.exclude[0] must be a route rule pattern starting with "/"',
+    )
+  })
+})
+
+describe("rules", () => {
+  test("broken: an answer of 400 or more and a path no route matches", async () => {
+    const out = await check([html("/a", '<a href="/missing">x</a>')], {}, context(), {
+      failed: [{ path: "/missing", status: 404, from: "/a" }],
+    })
+    expect(out).toContain("error    broken            link to /missing answers 404")
+    const none = await check([html("/a", '<a href="/nowhere">y</a>')], {}, context(), { exists: async () => false })
+    expect(none).toContain("error    broken            link to /nowhere matches no route")
+  })
+
+  test("missing-anchor: a fragment no id holds, on another page and on the page itself; # and #top pass", async () => {
+    const out = await check([
+      html(
+        "/a",
+        '<a href="/b#nope">b</a><a href="#nope">self</a><a href="#">t</a><a href="#top">t</a><a href="/b#here">ok</a>',
+      ),
+      html("/b", '<h1 id="here">B</h1>'),
+    ])
+    expect(out).toContain('warning  missing-anchor    link to /b#nope: /b has no element with id "nope"')
+    expect(out).toContain('link to #nope: /a has no element with id "nope"')
+    expect(out).not.toContain("#here")
+    expect(out).toContain("2 findings on 1 page")
+  })
+
+  test("redirect: a redirect answer and a redirect route rule", async () => {
+    const out = await check(
+      [html("/a", '<a href="/old">o</a><a href="/rule">r</a>'), html("/old", "", 301, { location: "/new" })],
+      {},
+      context({ routeRules: { "/rule": { redirect: "/target" } } }),
+    )
+    expect(out).toContain("warning  redirect          link to /old redirects to /new; link to /new")
+    expect(out).toContain("link to /rule redirects to /target; link to /target")
+  })
+
+  test("trailing-slash: follows app.trailingSlash", async () => {
+    const ignore = await check([html("/a", '<a href="/about/">x</a><a href="/">h</a>')])
+    expect(ignore).toContain('link to /about/ does not follow app.trailingSlash "ignore"; write /about')
+    expect(ignore).toContain("1 finding on 1 page")
+    const always = await check(
+      [html("/a/", '<a href="/about">x</a><a href="/about/">y</a><a href="/logo.png">z</a><a id="s" href="#s">s</a>')],
+      {},
+      context({ trailingSlash: "always" }),
+    )
+    expect(always).toContain('link to /about does not follow app.trailingSlash "always"; write /about/')
+    expect(always).toContain("1 finding on 1 page")
+  })
+
+  test("absolute-site-url: an absolute href on the site URL's origin", async () => {
+    const out = await check([html("/a", '<a href="https://example.com/a">x</a><a href="https://other.test/a">y</a>')])
+    expect(out).toContain("warning  absolute-site-url link to https://example.com/a is absolute on site.url; write /a")
+    expect(out).toContain("1 finding on 1 page")
+  })
+
+  test("javascript-href: an error", async () => {
+    const out = await check([html("/a", '<a href="javascript:x()">run</a>')])
+    expect(out).toContain('error    javascript-href   link href "javascript:x()" runs script; use a button')
+  })
+
+  test("empty-text: no text, aria-label, title or image alt", async () => {
+    const out = await check([
+      html(
+        "/a",
+        '<a href="/b"></a><a href="/c"><img src="x" alt=""></a><a href="/d"><img src="x" alt="D"></a><a href="/e" aria-label="E"></a>',
+      ),
+      html("/b", ""),
+      html("/c", ""),
+      html("/d", ""),
+      html("/e", ""),
+    ])
+    expect(out).toContain("warning  empty-text        link to /b has no text, aria-label or image alt")
+    expect(out).toContain("link to /c has no text")
+    expect(out).toContain("2 findings on 1 page")
+  })
+
+  test("double-slash, uppercase and whitespace", async () => {
+    const out = await check([
+      html(
+        "/a",
+        '<a href="/x//y">d</a><a href="/About">u</a><a href=" /w">w</a><a href="/p q">p</a><a href="/%C3%A7">enc</a>',
+      ),
+    ])
+    expect(out).toContain("warning  double-slash      link to /x//y has a double slash in its path")
+    expect(out).toContain("warning  uppercase         link to /About has upper-case letters in its path")
+    expect(out).toContain('warning  whitespace        link href " /w" holds white space')
+    expect(out).toContain('link href "/p q" holds white space')
+    expect(out).not.toContain("%C3")
+  })
+
+  test("a rule set to false is off, a level can change, exclude skips a link path", async () => {
+    const pages = [html("/a", '<a href="/About">u</a><a href="/Skip/x">s</a><a href="javascript:x()">j</a>')]
+    const out = await check(pages, { rules: { uppercase: false, "javascript-href": "warning" }, exclude: ["/Skip/**"] })
+    expect(out).not.toContain("uppercase")
+    expect(out).not.toContain("/Skip")
+    expect(out).toContain("warning  javascript-href")
+  })
+
+  test("a param route the prerender did not render is not broken", async () => {
+    const out = await check([html("/a", '<a href="/blog/x">x</a>')], {}, context(), {
+      exists: async (path) => path === "/blog/x",
+    })
+    expect(out).toBe("")
+  })
+
+  test("findings follow the link order of a page, pages follow the path order", async () => {
+    const out = await check([
+      html("/b", '<a href="javascript:y()">y</a>'),
+      html("/a", '<a href="/b#nope">b</a><a href="javascript:x()">x</a>'),
+    ])
+    expect(out.indexOf("  /a")).toBeLessThan(out.indexOf("  /b"))
+    expect(out.indexOf("missing-anchor")).toBeLessThan(out.indexOf("javascript-href"))
+  })
+
+  test("with a --check-links pass next the module waits; in the pass with no finding it says so", async () => {
+    const lines = captured()
+    const checker = createLinkChecker(context(), options())
+    checker.page(html("/a", '<a href="javascript:x()">x</a>'))
+    const first = run({ checkNext: true })
+    await checker.done([], first)
+    expect(lines).toEqual([])
+    expect(first.linksReported).toBe(false)
+    checker.page(html("/a", "<p>ok</p>"))
+    const second = run({ checkOnly: true })
+    await checker.done([], second)
+    expect(lines.join("\n")).toBe("[seo] link checker: no findings on 1 page")
+    expect(second.linksReported).toBe(true)
+  })
+
+  test("a page that is not 2xx HTML is not read", async () => {
+    const out = await check([
+      html("/a", '<a href="javascript:x()">x</a>', 301, { location: "/b" }),
+      {
+        ...html("/data.json", '<a href="javascript:x()">x</a>'),
+        headers: new Headers({ "content-type": "application/json" }),
+      },
+    ])
+    expect(out).toBe("")
+  })
+})
+
+describe("external links", () => {
+  const real = globalThis.fetch
+  afterEach(() => {
+    globalThis.fetch = real
+  })
+
+  test("none is fetched unless external is true", async () => {
+    const calls: string[] = []
+    globalThis.fetch = ((url: string) => void calls.push(String(url))) as unknown as typeof fetch
+    await check([html("/a", '<a href="https://x.test/a">x</a>')])
+    expect(calls).toEqual([])
+  })
+
+  test("a distinct URL is asked once with HEAD and the checker's user agent; a 404 is external-broken", async () => {
+    const calls: Array<{ url: string; method: string; agent: string | null }> = []
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url: String(url), method: String(init.method), agent: new Headers(init.headers).get("user-agent") })
+      return new Response(null, { status: String(url).endsWith("/gone") ? 404 : 200 })
+    }) as unknown as typeof fetch
+    const out = await check(
+      [
+        html("/a", '<a href="https://x.test/gone">1</a><a href="https://x.test/ok">2</a>'),
+        html("/b", '<a href="https://x.test/gone#frag">3</a>'),
+      ],
+      { external: true },
+    )
+    expect(calls.map((call) => `${call.method} ${call.url}`).sort()).toEqual([
+      "HEAD https://x.test/gone",
+      "HEAD https://x.test/ok",
+    ])
+    expect(calls[0]!.agent).toBe("hamur-link-checker")
+    expect(out).toContain("warning  external-broken   external link https://x.test/gone answered 404")
+    expect(out).toContain("2 findings on 2 pages")
+  })
+
+  test("a 405 is asked again with GET, a failure reports its reason, a timeout says no answer in 5 s", async () => {
+    const methods: string[] = []
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      methods.push(`${init.method} ${url}`)
+      if (String(url).endsWith("/slow")) throw new DOMException("timed out", "TimeoutError")
+      if (String(url).endsWith("/down")) throw new Error("connection refused")
+      return new Response(null, { status: init.method === "HEAD" ? 405 : 200 })
+    }) as unknown as typeof fetch
+    expect(await probe("https://x.test/ok")).toBeUndefined()
+    expect(methods).toEqual(["HEAD https://x.test/ok", "GET https://x.test/ok"])
+    expect(await probe("https://x.test/slow")).toBe("external link https://x.test/slow failed: no answer in 5 s")
+    expect(await probe("https://x.test/down")).toBe("external link https://x.test/down failed: connection refused")
+  })
+
+  test("at most 8 requests are open at once", async () => {
+    let open = 0
+    let peak = 0
+    globalThis.fetch = (async () => {
+      peak = Math.max(peak, ++open)
+      await Bun.sleep(5)
+      open--
+      return new Response(null, { status: 200 })
+    }) as unknown as typeof fetch
+    await probeAll(Array.from({ length: 30 }, (_, index) => `https://x.test/${index}`))
+    expect(peak).toBe(8)
+  })
+})
+
+describe("failOnError and reports", () => {
+  test("an error finding fails after the output is written, naming the count", async () => {
+    const lines = captured()
+    const checker = createLinkChecker(context(), options({ failOnError: true }))
+    checker.page(html("/a", '<a href="javascript:x()">x</a><a href="javascript:y()">y</a>'))
+    await expect(checker.done([], run())).rejects.toThrow(
+      "[seo] link checker found 2 errors (seo.linkChecker.failOnError)",
+    )
+    expect(lines.join("\n")).toContain("2 findings on 1 page")
+  })
+
+  test("a warning does not fail", async () => {
+    const checker = createLinkChecker(context(), options({ failOnError: true }))
+    checker.page(html("/a", '<a href="/About">x</a>'))
+    await checker.done([], run())
+  })
+
+  test("report writes the three files under <buildDir>/reports with the finding fields", async () => {
+    const buildDir = await mkdtemp(join(tmpdir(), "seo-links-"))
+    try {
+      await check(
+        [html("/a", '<a href="javascript:x()">x | y</a><a href="/About">u</a>')],
+        { report: ["json", "markdown", "html"] },
+        context({ buildDir }),
+      )
+      expect((await readdir(join(buildDir, "reports"))).sort()).toEqual([
+        "link-checker.html",
+        "link-checker.json",
+        "link-checker.md",
+      ])
+      const json = JSON.parse(await readFile(join(buildDir, "reports/link-checker.json"), "utf8"))
+      expect(json).toEqual({
+        pages: 1,
+        findings: [
+          {
+            page: "/a",
+            rule: "javascript-href",
+            level: "error",
+            link: "javascript:x()",
+            message: 'link href "javascript:x()" runs script; use a button',
+          },
+          {
+            page: "/a",
+            rule: "uppercase",
+            level: "warning",
+            link: "/About",
+            message: "link to /About has upper-case letters in its path",
+          },
+        ],
+      })
+      const markdown = await readFile(join(buildDir, "reports/link-checker.md"), "utf8")
+      expect(markdown).toContain("| Page | Level | Rule | Link | Message |")
+      expect(markdown).toContain("| /a | error | javascript-href | javascript:x() |")
+      const page = await readFile(join(buildDir, "reports/link-checker.html"), "utf8")
+      expect(page).toContain("<td>javascript-href</td>")
+      expect(page).not.toContain("<script")
+    } finally {
+      await rm(buildDir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("tests/fixtures/seo-links on the static preset", () => {
+  const FINDINGS = [
+    "error    javascript-href",
+    "missing-anchor",
+    "redirect",
+    "link to /b#nope",
+    "link to /old redirects to /b; link to /b",
+    'link href "javascript:x()"',
+  ]
+
+  test("hamur generate prints the three findings grouped under /a and succeeds", async () => {
+    const lines = captured()
+    const fixture = await buildFixture("seo-links", { preset: "static" })
+    try {
+      const out = lines.filter((line) => line.startsWith("[seo]")).join("\n")
+      expect(out).toContain("[seo] HAMUR_W6410 link checker: 3 findings on 1 page\n  /a\n")
+      for (const part of FINDINGS) expect(out).toContain(part)
+      expect(out.split("\n").filter((line) => line.startsWith("    ")).length).toBe(3)
+    } finally {
+      await fixture.close()
+    }
+  }, 120_000)
+
+  test("failOnError makes an error finding fail the build with its message", async () => {
+    await expect(
+      buildFixture("seo-links", { preset: "static", config: { seo: { linkChecker: { failOnError: true } } } as never }),
+    ).rejects.toThrow("[seo] link checker found 1 error (seo.linkChecker.failOnError)")
+  }, 120_000)
+
+  test("linkChecker: false prints nothing", async () => {
+    const lines = captured()
+    const fixture = await buildFixture("seo-links", {
+      preset: "static",
+      config: { seo: { linkChecker: false } } as never,
+    })
+    try {
+      expect(lines.filter((line) => line.includes("link checker"))).toEqual([])
+    } finally {
+      await fixture.close()
+    }
+  }, 120_000)
+
+  test("reports go to .hamur/reports, nothing to .output", async () => {
+    const fixture = await buildFixture("seo-links", {
+      preset: "static",
+      config: { seo: { linkChecker: { report: ["json", "markdown", "html"] } } } as never,
+    })
+    try {
+      expect((await readdir(join(fixture.root, ".hamur/reports"))).sort()).toEqual([
+        "link-checker.html",
+        "link-checker.json",
+        "link-checker.md",
+      ])
+      const json = JSON.parse(await readFile(join(fixture.root, ".hamur/reports/link-checker.json"), "utf8")) as {
+        pages: number
+        findings: Array<{ rule: string }>
+      }
+      expect(json.findings.map((finding) => finding.rule).sort()).toEqual([
+        "javascript-href",
+        "missing-anchor",
+        "redirect",
+      ])
+      const written = (await readdir(join(fixture.root, ".output"), { recursive: true })).map(String)
+      expect(written.filter((name) => name.includes("link-checker"))).toEqual([])
+    } finally {
+      await fixture.close()
+    }
+  }, 120_000)
+
+  test("no external link is fetched by default", async () => {
+    const real = globalThis.fetch
+    const calls: string[] = []
+    globalThis.fetch = ((input: unknown, init?: RequestInit) => {
+      calls.push(String(input))
+      return real(input as string, init)
+    }) as typeof fetch
+    try {
+      const fixture = await buildFixture("seo-links", {
+        preset: "static",
+        prepare: (root) =>
+          Bun.write(
+            join(root, "app/pages/ext.ts"),
+            `export default () => '<a href="https://external.invalid/x">x</a>';`,
+          ).then(() => {}),
+      })
+      await fixture.close()
+    } finally {
+      globalThis.fetch = real
+    }
+    expect(calls.filter((url) => url.includes("external.invalid"))).toEqual([])
+  }, 120_000)
+})

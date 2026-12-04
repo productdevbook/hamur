@@ -1,0 +1,40 @@
+{
+  "rpID": "app.test",
+  "origin": "https://app.test",
+  "challenge": "piFYctYWNEDxaJsnk9gH5N2OWGugbfQt32MHApMb8Bo",
+  "user": {
+    "userName": "ada",
+    "userHandle": "633ggxM_0yk0Rmwo5KGBKLwE_dx5-0F_N71W01nyK7c"
+  },
+  "response": {
+    "id": "eXIEfeIEBKW_mSV3ByOtLw",
+    "rawId": "eXIEfeIEBKW_mSV3ByOtLw",
+    "type": "public-key",
+    "response": {
+      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoicGlGWWN0WVdORUR4YUpzbms5Z0g1TjJPV0d1Z2JmUXQzMk1IQXBNYjhCbyIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+      "attestationObject": "o2NmbXRmcGFja2VkZ2F0dFN0bXSiY2FsZzJjc2lnWECdjAGiGUlMnPOW3wnzXLbEuf2kIyhLP5lZMZMKXFXOm4_kcYBFH5oxhW578Ih4poc1_ipUMRmNdzfUQ8d-AlILaGF1dGhEYXRhWHHYgxyGmDDPhOzCCSc2YhxB8Obu_XxNE38miok_p11orU0AAAAAAAAAAAAAAAAAAAAAAAAAAAAQeXIEfeIEBKW_mSV3ByOtL6QBAQMyIAYhWCDGqPiCMyypzIK5455UG9HuuPXRFZl3s5p4uRMa_Kdjwg",
+      "transports": [
+        "internal"
+      ]
+    },
+    "authenticatorAttachment": "platform",
+    "clientExtensionResults": {}
+  },
+  "credential": {
+    "id": "eXIEfeIEBKW_mSV3ByOtLw",
+    "userHandle": "633ggxM_0yk0Rmwo5KGBKLwE_dx5-0F_N71W01nyK7c",
+    "publicKey": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "xqj4gjMsqcyCueOeVBvR7rj10RWZd7OaeLkTGvynY8I"
+    },
+    "algorithm": -19,
+    "counter": 0,
+    "transports": [
+      "internal"
+    ],
+    "backupEligible": true,
+    "backedUp": false,
+    "userVerified": true
+  }
+}

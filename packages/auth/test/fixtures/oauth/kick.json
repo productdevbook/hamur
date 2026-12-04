@@ -1,0 +1,11 @@
+{
+  "data": [
+    {
+      "email": "jane@example.com",
+      "name": "jane",
+      "profile_picture": "https://files.kick.com/images/user/1/profile_image/default.webp",
+      "user_id": 123456
+    }
+  ],
+  "message": "OK"
+}

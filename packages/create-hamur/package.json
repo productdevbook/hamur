@@ -1,0 +1,13 @@
+{
+  "name": "create-hamur",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "create-hamur": "./bin/create-hamur.mjs"
+  },
+  "files": [
+    "bin"
+  ],
+  "dependencies": {}
+}

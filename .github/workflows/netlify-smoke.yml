@@ -1,0 +1,154 @@
+name: netlify-smoke
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/hamur/src/presets/netlify*"
+      - "packages/hamur/src/build/**"
+      - "tests/fixtures/netlify-smoke/**"
+      - "tests/fixtures/netlify-smoke-edge/**"
+      - "tests/netlify-smoke.ts"
+      - "tests/netlify-smoke-edge.ts"
+      - ".github/workflows/netlify-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: netlify-smoke
+  cancel-in-progress: false
+
+jobs:
+  netlify-deploy:
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-4x8
+    timeout-minutes: 15
+    env:
+      HAS_NETLIFY: ${{ secrets.NETLIFY_AUTH_TOKEN != '' && secrets.NETLIFY_SITE_ID != '' }}
+      NETLIFY_CLI_VERSION: 27.16.2
+    steps:
+      - name: Skip without Netlify secrets
+        if: env.HAS_NETLIFY != 'true'
+        run: echo "::notice::NETLIFY_AUTH_TOKEN or NETLIFY_SITE_ID is empty; the Netlify smoke test is skipped"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.HAS_NETLIFY == 'true'
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: env.HAS_NETLIFY == 'true'
+        with:
+          bun-version: 1.4.5
+          no-cache: true
+      - name: Install
+        if: env.HAS_NETLIFY == 'true'
+        run: bun install --frozen-lockfile
+      - name: Link the workspace packages into the fixture
+        if: env.HAS_NETLIFY == 'true'
+        run: FIXTURE=tests/fixtures/netlify-smoke bun -e 'const { linkPackages } = await import("./tests/utils/app.ts"); await linkPackages(`${process.cwd()}/${process.env.FIXTURE}`)'
+      - name: Build the fixture with the netlify preset
+        if: env.HAS_NETLIFY == 'true'
+        run: bun ../../../packages/hamur/bin/hamur.ts build . --preset netlify
+        working-directory: tests/fixtures/netlify-smoke
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: env.HAS_NETLIFY == 'true'
+        with:
+          node-version: 24
+      - name: Deploy a draft to Netlify
+        if: env.HAS_NETLIFY == 'true'
+        id: deploy
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          # --cwd must differ from the process cwd, or the CLI resolves the git root instead of the fixture.
+          fixture="$PWD/tests/fixtures/netlify-smoke"
+          # The CLI clears the fixture's .netlify/v1 before it packages, then reports the functions folder missing.
+          cp -R "$fixture/.netlify/v1/functions" "$RUNNER_TEMP/netlify-functions"
+          npx --yes netlify-cli@"$NETLIFY_CLI_VERSION" deploy --cwd "$fixture" --dir "$fixture/dist" --functions "$RUNNER_TEMP/netlify-functions" --message "hamur smoke $GITHUB_RUN_ID" 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+          url=$(grep -oE 'https://[0-9a-f]{24}--[a-z0-9-]+\.netlify\.app' "$RUNNER_TEMP/deploy.log" | head -1)
+          id=${url#https://}; id=${id%%--*}
+          [ -n "$id" ] && [ -n "$url" ] || { echo "::error::the deploy output has no draft URL"; exit 1; }
+          echo "::add-mask::$id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "deployed a draft: $url"
+      - name: Smoke test the draft deploy
+        if: env.HAS_NETLIFY == 'true'
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.url }}
+        run: bun tests/netlify-smoke.ts "$DEPLOYMENT_URL"
+      - name: Delete the draft deploy
+        if: always() && env.HAS_NETLIFY == 'true' && steps.deploy.outputs.id != ''
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          DEPLOY_ID: ${{ steps.deploy.outputs.id }}
+        run: |
+          status=$(curl -sS -o "$RUNNER_TEMP/delete.json" -w '%{http_code}' -X DELETE -H "authorization: Bearer $NETLIFY_AUTH_TOKEN" "https://api.netlify.com/api/v1/deploys/$DEPLOY_ID")
+          case "$status" in
+            200|204) echo "deleted the draft deploy" ;;
+            404) echo "the draft deploy was already gone" ;;
+            *) echo "::error::Netlify answered $status to the delete of the draft deploy"; exit 1 ;;
+          esac
+      - name: Link the workspace packages into the edge fixture
+        if: env.HAS_NETLIFY == 'true'
+        run: FIXTURE=tests/fixtures/netlify-smoke-edge bun -e 'const { linkPackages } = await import("./tests/utils/app.ts"); await linkPackages(`${process.cwd()}/${process.env.FIXTURE}`)'
+      - name: Build the edge fixture with netlify.edge
+        if: env.HAS_NETLIFY == 'true'
+        run: |
+          bun ../../../packages/hamur/bin/hamur.ts build .
+          find .netlify -type f | sort
+          head -c 300 .netlify/v1/edge-functions/server.mjs; echo
+          grep -o 'const __hamurNetlifyEdgeConfig = .*' .netlify/v1/edge-functions/server.mjs
+        working-directory: tests/fixtures/netlify-smoke-edge
+      - name: Deploy the edge fixture as a second draft to the same site
+        if: env.HAS_NETLIFY == 'true'
+        id: deploy-edge
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          fixture="$PWD/tests/fixtures/netlify-smoke-edge"
+          # netlify-cli 27.16.2 builds before it deploys unless it gets --no-build (dist/commands/deploy/index.js:59, deploy.js:846 `if (options.build)`), and that build clears .netlify/v1 (the listing after the first edge deploy held only netlify.toml).
+          # Edge functions are bundled for a deploy in one place: deploy.js:653 `if (!options.build && (await anyEdgeFunctionsDirectoryExists(command)))` calls bundleEdgeFunctions (deploy.js:526), which writes .netlify/edge-functions-dist; deploy.js:864-868 hashes that directory with the files to upload.
+          # anyEdgeFunctionsDirectoryExists (lib/edge-functions/get-directories.js) also lists frameworksAPIPaths.edgeFunctions, which is .netlify/v1/edge-functions; with --no-build nothing clears it, so the preset output is deployed where it is. An absolute build.edge_functions outside the project was not picked up (netlify run 44577285808).
+          echo "== before the deploy"; (cd "$fixture" && find .netlify -maxdepth 4 | sort)
+          npx --yes netlify-cli@"$NETLIFY_CLI_VERSION" deploy --no-build --debug --cwd "$fixture" --dir "$fixture/dist" --message "hamur smoke edge $GITHUB_RUN_ID" 2>&1 | tee "$RUNNER_TEMP/deploy-edge.log"
+          echo "== after the deploy"; (cd "$fixture" && find .netlify -maxdepth 3 | sort)
+          url=$(grep -oE 'https://[0-9a-f]{24}--[a-z0-9-]+\.netlify\.app' "$RUNNER_TEMP/deploy-edge.log" | head -1)
+          id=${url#https://}; id=${id%%--*}
+          [ -n "$id" ] && [ -n "$url" ] || { echo "::error::the edge deploy output has no draft URL"; exit 1; }
+          echo "::add-mask::$id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "deployed an edge draft: $url"
+      - name: Print the edge bundling error
+        if: failure() && env.HAS_NETLIFY == 'true' && steps.deploy-edge.outcome == 'failure'
+        run: |
+          # the CLI runs edge_functions_bundling with buffer: true and never prints its logs (deploy.js:534-537); run the same core step unbuffered
+          mkdir -p "$RUNNER_TEMP/nb" && cd "$RUNNER_TEMP/nb"
+          npm init -y > /dev/null && npm install --silent --no-audit --no-fund @netlify/build@37.10.1 > /dev/null
+          FIXTURE="$GITHUB_WORKSPACE/tests/fixtures/netlify-smoke-edge" node --input-type=module -e '
+            const { runCoreSteps } = await import("@netlify/build");
+            const result = await runCoreSteps(["edge_functions_bundling"], { cwd: process.env.FIXTURE, repositoryRoot: process.env.FIXTURE, buffer: false, debug: true, quiet: false });
+            console.log(JSON.stringify(result, null, 2));
+          ' || true
+      - name: Smoke test the edge draft deploy
+        if: env.HAS_NETLIFY == 'true'
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy-edge.outputs.url }}
+        run: bun tests/netlify-smoke-edge.ts "$DEPLOYMENT_URL"
+      - name: Delete the edge draft deploy
+        if: always() && env.HAS_NETLIFY == 'true' && steps.deploy-edge.outputs.id != ''
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          DEPLOY_ID: ${{ steps.deploy-edge.outputs.id }}
+        run: |
+          status=$(curl -sS -o "$RUNNER_TEMP/delete-edge.json" -w '%{http_code}' -X DELETE -H "authorization: Bearer $NETLIFY_AUTH_TOKEN" "https://api.netlify.com/api/v1/deploys/$DEPLOY_ID")
+          case "$status" in
+            200|204|404) echo "the edge draft deploy is gone" ;;
+            *) echo "::error::Netlify answered $status to the delete of the edge draft deploy"; exit 1 ;;
+          esac

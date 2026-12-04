@@ -1,0 +1,20 @@
+{
+  "extends": "./base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/db-types.tsbuildinfo",
+    "paths": {
+      "hamur": ["../packages/hamur/src/index.ts"],
+      "hamur/*": ["../packages/hamur/src/*/index.ts"],
+      "@hamur/db": ["../packages/db/src/index.ts"],
+      "@hamur/db/server": ["../packages/db/src/server/index.ts"],
+      "@hamur/db/storage": ["../packages/db/src/storage/define.ts"],
+      "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"]
+    }
+  },
+  "include": [
+    "../packages/db/src",
+    "../packages/hamur/src",
+    "../tests/fixtures/db-types/types",
+    "../tests/fixtures/db-types/generated/types/db.d.ts"
+  ]
+}

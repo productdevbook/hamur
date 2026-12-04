@@ -1,0 +1,62 @@
+import { expect, test } from "bun:test"
+import type { HamurError } from "hamur/app"
+import { noProseFiles } from "./test/support.ts"
+
+noProseFiles()
+const { checkPageCollection, pageHead, pageKey, pageSeo, settledPage } = await import("./page.ts")
+const { setPageSource, pageSource } = await import("../runtime/page-source.ts")
+
+const ENTRY = {
+  title: "Install",
+  description: "From the entry.",
+  seo: { title: "Install Hamur", ogTitle: "Install on Hamur" },
+} as never
+
+test("the async data key is content:<collection>:<path>", () => {
+  expect(pageKey("docs", "/docs/intro")).toBe("content:docs:/docs/intro")
+})
+
+test("useContentPage on a data collection throws before any query", () => {
+  expect(() => checkPageCollection("authors")).toThrow('useContentPage("authors"): a data collection has no paths')
+  expect(() => checkPageCollection("docs")).not.toThrow()
+})
+
+test("the head gets seo, with title and description from the entry where seo has none", () => {
+  expect(pageSeo(ENTRY)).toEqual({
+    title: "Install Hamur",
+    description: "From the entry.",
+    ogTitle: "Install on Hamur",
+  })
+  expect(pageSeo(undefined)).toEqual({})
+})
+
+test("a settled read without an entry throws the 404, a failed read its error, a pending read nothing", () => {
+  expect(settledPage("/docs/intro", { data: ENTRY, error: undefined, status: "success" })).toBe(ENTRY)
+  expect(settledPage("/docs/intro", { data: undefined, error: undefined, status: "pending" })).toBeUndefined()
+  let thrown: HamurError | undefined
+  try {
+    settledPage("/docs/nope", { data: null, error: undefined, status: "success" })
+  } catch (error) {
+    thrown = error as HamurError
+  }
+  expect(thrown).toMatchObject({ status: 404, message: "Page not found: /docs/nope" })
+  const failure = new Error("boom") as HamurError
+  expect(() => settledPage("/x", { data: undefined, error: failure, status: "error" })).toThrow("boom")
+})
+
+test("with content.raw on the head links the page's Markdown copy under app.baseURL; without it, nothing", () => {
+  const source = pageSource()
+  try {
+    expect(pageHead({ path: "/docs/intro" } as never)).toEqual({})
+    setPageSource({ ...source, rawBase: "/base/" })
+    expect(pageHead({ path: "/docs/intro" } as never)).toEqual({
+      link: [{ rel: "alternate", type: "text/markdown", href: "/base/docs/intro.md" }],
+    })
+    expect(pageHead({ path: "/" } as never)).toEqual({
+      link: [{ rel: "alternate", type: "text/markdown", href: "/base/index.md" }],
+    })
+    expect(pageHead(undefined)).toEqual({})
+  } finally {
+    setPageSource(source)
+  }
+})

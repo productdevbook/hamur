@@ -1,0 +1,189 @@
+import { afterEach, expect, test } from "bun:test"
+import { readdir } from "node:fs/promises"
+import { join } from "node:path"
+import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
+import { buildClient } from "./client.ts"
+import { createContext } from "./context.ts"
+import { serverOnlyGuard } from "./import-guard.ts"
+import { runChain } from "./transform-chain.ts"
+
+const LOAD_TIMEOUT = 30_000
+const apps: FakeApp[] = []
+afterEach(async () => {
+  await Promise.all(apps.splice(0).map((app) => app.cleanup()))
+})
+
+const PAGE = "app/pages/index.ts"
+
+/** Each case: the app's files, and the files the dev client loads in order after the page. */
+const cases: Array<[string, Record<string, string>, string[], string, boolean]> = [
+  [
+    "a .server file",
+    {
+      [PAGE]: `import { a } from "../utils/a.ts";\nexport default () => String(a);`,
+      "app/utils/a.ts": `import { load } from "./secret.server.ts";\nexport const a = load;`,
+      "app/utils/secret.server.ts": `export const load = () => 1;`,
+    },
+    ["app/utils/a.ts"],
+    "",
+    true,
+  ],
+  [
+    "a file under serverDir",
+    {
+      [PAGE]: `import { db } from "../../server/utils/db.ts";\nexport default () => String(db);`,
+      "server/utils/db.ts": `export const db = 1;`,
+    },
+    [],
+    "",
+    true,
+  ],
+  [
+    "a server folder of srcDir",
+    {
+      [PAGE]: `import { key } from "../utils/server/key.ts";\nexport default () => key;`,
+      "app/utils/server/key.ts": `export const key = "k";`,
+    },
+    [],
+    "",
+    true,
+  ],
+  [
+    "a denied pattern",
+    {
+      [PAGE]: `import { x } from "../internal/secrets.ts";\nexport default () => x;`,
+      "app/internal/secrets.ts": `export const x = 1;`,
+    },
+    [],
+    `{ client: { deny: [/internal\\/secrets/] } }`,
+    true,
+  ],
+  [
+    "an allowed import",
+    {
+      [PAGE]: `import { ok } from "../utils/ok.ts";\nexport default () => ok;`,
+      "app/utils/ok.ts": `export const ok = "ok";`,
+    },
+    ["app/utils/ok.ts"],
+    "",
+    false,
+  ],
+]
+
+test.each(cases)(
+  "the dev import scan refuses %s as the client build does, with the same text",
+  async (_name, files, loads, protection, refused) => {
+    const app = await createApp(
+      files,
+      `export default { framework: "fake", build: { importProtection: ${protection || "{}"} } };`,
+    )
+    apps.push(app)
+    const built = await buildClient(await createContext({ rootDir: app.root })).then(
+      () => "",
+      (error: Error) => error.message,
+    )
+    const scan = serverOnlyGuard(await createContext({ rootDir: app.root, dev: true }), "client").importScan!
+    let scanned = ""
+    try {
+      for (const file of [PAGE, ...loads].map((name) => join(app.root, name))) {
+        const source = await Bun.file(file).text()
+        await runChain([scan], source, {
+          id: file,
+          path: file,
+          namespace: "file",
+          loader: "ts",
+          target: "client",
+          dev: true,
+          rootDir: app.root,
+          source,
+        })
+      }
+    } catch (error) {
+      scanned = (error as Error).message
+    }
+    expect(scanned !== "").toBe(refused)
+    if (refused) expect(built).toContain(scanned)
+    else expect(built).toBe("")
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "the dev import scan reads the final code, so an import a transform removed is not refused",
+  async () => {
+    const app = await createApp({
+      [PAGE]: `import { db } from "../../server/utils/db.ts";\nexport default () => String(db);`,
+      "server/utils/db.ts": `export const db = 1;`,
+    })
+    apps.push(app)
+    const scan = serverOnlyGuard(await createContext({ rootDir: app.root, dev: true }), "client").importScan!
+    const file = join(app.root, PAGE)
+    const source = await Bun.file(file).text()
+    const ctx = {
+      id: file,
+      path: file,
+      namespace: "file",
+      loader: "ts" as const,
+      target: "client" as const,
+      dev: true,
+      rootDir: app.root,
+      source,
+    }
+    const strip = { name: "strip", files: /\.ts$/, sees: () => true, transform: () => `export default () => "db";\n` }
+    expect(await runChain([strip, scan], source, ctx)).toEqual({ code: `export default () => "db";\n`, loader: "ts" })
+    await expect(runChain([scan], source, ctx)).rejects.toThrow(
+      "server/utils/db.ts is server-only (server/) and cannot be imported from client code: app/pages/index.ts → server/utils/db.ts",
+    )
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "a plugin that loads a handler file as bytes still gives the client the stub, not the handler",
+  async () => {
+    const app = await createApp({
+      [PAGE]: `import { addTodo } from "#server";\nexport default () => String(addTodo.id);`,
+      "server/index.ts": `export { addTodo } from "./todo.ts";`,
+      "server/todo.ts": `import { defineHandler } from "hamur/server";\nconst secret = "MODULE_MARK";\nexport const addTodo = defineHandler({ async handler(title: string) { return title + "HANDLER_MARK" + secret; } });`,
+    })
+    apps.push(app)
+    await linkPackages(app.root)
+    const bytes: Bun.BunPlugin = {
+      name: "bytes",
+      setup: (build) =>
+        void build.onLoad({ filter: /todo\.ts$/ }, async ({ path }) => ({
+          contents: await Bun.file(path).bytes(),
+          loader: "ts",
+        })),
+    }
+    const hamur = await createContext({ rootDir: app.root, overrides: { build: { plugins: [bytes] } } })
+    await buildClient(hamur)
+    const dir = join(app.root, ".output/public")
+    const files = (await readdir(dir, { recursive: true })).filter((file) => file.endsWith(".js"))
+    const client = (await Promise.all(files.map((file) => Bun.file(join(dir, file)).text()))).join("\n")
+    expect(client).toContain("/_hamur/fn/")
+    for (const mark of ["HANDLER_MARK", "MODULE_MARK"]) expect(client, mark).not.toContain(mark)
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "in dev the hamur:functions version reads the door table only for a door or a definition, so a broken door fails no other file",
+  async () => {
+    const app = await createApp({
+      "server/index.ts": `export { ok } from "./ok.ts";`,
+      "server/ok.ts": `import { defineHandler } from "hamur/server";\nexport const ok = defineHandler({ handler: () => 1 });`,
+      "server/utils/plain.ts": `export const plain = 1;`,
+    })
+    apps.push(app)
+    const functions = serverOnlyGuard(await createContext({ rootDir: app.root, dev: true }), "client").functions
+    await app.write("server/index.ts", `export { missing } from "./missing.ts";`)
+    const plain = join(app.root, "server/utils/plain.ts")
+    expect(functions.sees(plain, "file", false)).toBe(true)
+    expect(typeof functions.version!(plain, `export const plain = 1;`)).toBe("string")
+    expect(() =>
+      functions.version!(join(app.root, "server/index.ts"), `export { missing } from "./missing.ts";`),
+    ).toThrow("no such file")
+  },
+  LOAD_TIMEOUT,
+)

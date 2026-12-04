@@ -1,0 +1,441 @@
+import { afterAll, beforeAll, expect, test } from "bun:test"
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { basename, dirname, join, resolve } from "node:path"
+import { previewOptions, rebaseImportMeta, release, run } from "./release.ts"
+
+const repo = resolve(import.meta.dir, "..")
+const version = "9.8.7"
+let copy = ""
+let publishDirs: string[] = []
+let docs = ""
+
+beforeAll(async () => {
+  copy = mkdtempSync(join(tmpdir(), "hamur-release-"))
+  const keep = (source: string) => !["node_modules", "dist", "dist-publish"].includes(basename(source))
+  for (const name of readdirSync(repo)) {
+    if (["package.json", "LICENSE", "tsconfig", "tsconfig.json"].includes(name))
+      cpSync(join(repo, name), join(copy, name), { recursive: true })
+  }
+  cpSync(join(repo, "packages"), join(copy, "packages"), { recursive: true, filter: keep })
+  symlinkSync(join(repo, "node_modules"), join(copy, "node_modules"))
+  for (const name of readdirSync(join(repo, "packages"))) {
+    const modules = join(repo, "packages", name, "node_modules")
+    if (existsSync(modules)) symlinkSync(modules, join(copy, "packages", name, "node_modules"))
+  }
+  writeFileSync(
+    join(copy, "packages/auth/src/server/uses-internal.ts"),
+    `import { timingSafeEqual } from "hamur/server/internal";\nexport const same = (a: string, b: string) => timingSafeEqual(a, b);\n`,
+  )
+  writeFileSync(
+    join(copy, "packages/i18n/src/uses-internal.svelte"),
+    `<script lang="ts">\n  import { timingSafeEqual } from "hamur/server/internal";\n  export let a = "";\n</script>\n<p>{timingSafeEqual(a, "a")}</p>\n`,
+  )
+  writeFileSync(
+    join(copy, "packages/scripts/src/mentions-internal.ts"),
+    `// import { sealFor } from "hamur/server/internal";\nexport const note = 'import { sealFor } from "hamur/server/internal"';\n`,
+  )
+  docs = mkdtempSync(join(tmpdir(), "hamur-release-docs-"))
+  for (const [file, text] of Object.entries({
+    "getting-started.md": "# Getting started\n",
+    "index.md": "# Hamur\n",
+    "agents/hamur.md": "# Hamur for coding agents\n",
+    "errors/E0001.md": "# E0001\n",
+    "index.html": "<p>x</p>",
+    "llms.txt": "# Hamur\n",
+  })) {
+    mkdirSync(dirname(join(docs, file)), { recursive: true })
+    writeFileSync(join(docs, file), text)
+  }
+  publishDirs = await release({ root: copy, version, skipGit: true, skipChecks: true, docs })
+}, 300_000)
+
+afterAll(() => {
+  if (copy) rmSync(copy, { recursive: true, force: true })
+  if (docs) rmSync(docs, { recursive: true, force: true })
+})
+
+function strings(value: unknown): string[] {
+  if (typeof value === "string") return [value]
+  if (value && typeof value === "object") return Object.values(value).flatMap(strings)
+  return []
+}
+
+function manifest(name: string): Record<string, any> {
+  const dir = publishDirs.find((path) => basename(path) === name)!
+  return JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))
+}
+
+test("every export and bin of the published hamur points at a file that exists", () => {
+  const dir = publishDirs.find((path) => basename(path) === "hamur")!
+  const pkg = manifest("hamur")
+  expect(pkg.version).toBe(version)
+  const targets = [...strings(pkg.exports), ...strings(pkg.bin)]
+  expect(targets.length).toBeGreaterThan(10)
+  for (const target of targets) expect(existsSync(join(dir, target)), target).toBe(true)
+  for (const target of strings(pkg.exports)) if (target.endsWith(".js")) expect(target.startsWith("./dist/")).toBe(true)
+})
+
+test("the published hamur keeps src/test, the scripts hamur/test spawns, and an adapter drops its test scripts", () => {
+  const dir = (name: string) => publishDirs.find((path) => basename(path) === name)!
+  for (const file of ["src/test/child.ts", "src/test/serve.mjs", "src/test/setup.ts"])
+    expect(existsSync(join(dir("hamur"), file)), file).toBe(true)
+  expect(existsSync(join(dir("hamur"), "src/test/setup.test.ts"))).toBe(false)
+  expect(existsSync(join(dir("adapter-preact"), "src/test"))).toBe(false)
+})
+
+test("the published hamur exports transitions.css as a file that exists and holds the presets", () => {
+  const dir = publishDirs.find((path) => basename(path) === "hamur")!
+  const target = manifest("hamur").exports["./transitions.css"]
+  expect(typeof target).toBe("string")
+  expect(existsSync(join(dir, target)), target).toBe(true)
+  const css = readFileSync(join(dir, target), "utf8")
+  expect(css).toContain("::view-transition-old(root)")
+  expect(css).toContain(".fade-enter-active")
+  expect(css).toContain(".slide-leave-to")
+})
+
+test("the published hamur has no runtime export but still ships the runtime files built", () => {
+  const dir = publishDirs.find((path) => basename(path) === "hamur")!
+  expect(Object.keys(manifest("hamur").exports).filter((key) => key.startsWith("./runtime"))).toEqual([])
+  const built = readdirSync(join(dir, "dist/src/runtime"))
+    .filter((file) => file.endsWith(".js"))
+    .sort()
+  expect(built).toEqual(
+    [
+      "asset-base",
+      "build-id",
+      "client",
+      "config",
+      "cookie",
+      "csp",
+      "deferred",
+      "dev-console",
+      "document",
+      "dynamic",
+      "env",
+      "error-page",
+      "form-restore",
+      "function-route",
+      "function",
+      "handler",
+      "island-idle",
+      "island-interaction",
+      "island-media",
+      "island-time",
+      "island-visible",
+      "islands",
+      "overlay",
+      "prehydrate",
+      "preload",
+      "public-path",
+      "refresh",
+      "rule-request",
+      "server-components",
+      "server-islands",
+      "server-root",
+      "shells",
+      "skew",
+      "ssr-mode",
+      "swap",
+    ].map((name) => `${name}.js`),
+  )
+  expect(readdirSync(join(dir, "src/runtime"))).toContain("handler.ts")
+})
+
+test("the published React adapter keeps its #renderer imports map, every target shipped", () => {
+  const dir = publishDirs.find((path) => basename(path) === "adapter-react")!
+  const imports = manifest("adapter-react").imports
+  expect(imports["#renderer"]).toEqual(
+    JSON.parse(readFileSync(join(repo, "packages/adapter-react/package.json"), "utf8")).imports["#renderer"],
+  )
+  const targets = strings(imports)
+  expect(targets.length).toBeGreaterThan(0)
+  for (const target of targets) expect(existsSync(join(dir, target)), target).toBe(true)
+  const built = readFileSync(join(dir, manifest("adapter-react").exports["./runtime/server"].default), "utf8")
+  expect(built).toContain('"#renderer"')
+})
+
+test("the published Angular adapter ships its components partial-compiled, for the app's linker", () => {
+  const dir = publishDirs.find((path) => basename(path) === "adapter-angular")!
+  const dist = (readdirSync(join(dir, "dist"), { recursive: true }) as string[])
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => readFileSync(join(dir, "dist", name), "utf8"))
+    .join("\n")
+  expect(dist).toContain("ɵɵngDeclareComponent")
+  expect(dist).not.toMatch(/ɵcmp\s*[=:]\s*(?:\/\*[^*]*\*\/\s*)?[\w$.]*ɵɵdefineComponent\(/)
+  expect(dist).not.toContain("@Component(")
+})
+
+test("the published image, icon, i18n and auth ship their Angular entries partial-compiled, for the app's linker", () => {
+  for (const [name, declared] of [
+    ["image", ["ɵɵngDeclareDirective", "ɵɵngDeclareComponent"]],
+    ["icon", ["ɵɵngDeclareComponent"]],
+    ["i18n", ["ɵɵngDeclarePipe"]],
+    ["auth", ["ɵɵngDeclareComponent"]],
+  ] as const) {
+    const dir = publishDirs.find((path) => basename(path) === name)!
+    const dist = (readdirSync(join(dir, "dist"), { recursive: true }) as string[])
+      .filter((file) => file.endsWith(".js"))
+      .map((file) => readFileSync(join(dir, "dist", file), "utf8"))
+      .join("\n")
+      .replaceAll("\\u{275}", "ɵ")
+    for (const call of declared) expect(dist, `${name} ${call}`).toContain(call)
+    expect(dist, name).not.toMatch(
+      /ɵ(?:cmp|dir|pipe)\s*[=:]\s*(?:\/\*[^*]*\*\/\s*)?[\w$.]*ɵɵdefine(?:Component|Directive|Pipe)\(/,
+    )
+    expect(dist, name).not.toContain("@Component(")
+    expect(dist, name).not.toContain("@Directive(")
+    expect(dist, name).not.toContain("@Pipe(")
+  }
+})
+
+test("the published hamur reads NODE_ENV at run time, so the production re-exec of the CLI stops at its child", () => {
+  const dir = publishDirs.find((path) => basename(path) === "hamur")!
+  const files = (readdirSync(join(dir, "dist"), { recursive: true }) as string[]).filter(
+    (file) => file.endsWith(".js") && !file.startsWith("types"),
+  )
+  const texts = files.map((file) => readFileSync(join(dir, "dist", file), "utf8"))
+  expect(texts.some((text) => text.includes('process.env.NODE_ENV !== "production"'))).toBe(true)
+  for (const [i, text] of texts.entries())
+    expect(/"(?:development|production|test)" [!=]== "(?:development|production|test)"/.test(text), files[i]).toBe(
+      false,
+    )
+})
+
+test("rebaseImportMeta points import.meta.dir and .url in code at the source file and leaves them alone in strings and template text", () => {
+  const source = [
+    "const here = import.meta.dir;",
+    'const url = new URL("./x", import.meta.url);',
+    "const dirname = import.meta.dirname;",
+    'const generated = `const publicDir = new URL("../public/", import.meta.url);`;',
+    "const line = 'readFileSync(new URL(\"./public-assets.json\", import.meta.url))';",
+    'const mixed = `from ${q(join(import.meta.dir, "../server/assets.ts"))}; import.meta.url`;',
+    "// import.meta.url in a comment",
+  ].join("\n")
+  expect(rebaseImportMeta(source, "src/build/modules.ts").split("\n")).toEqual([
+    'const here = (import.meta.dir + "/__HAMUR_ROOT__/src/build");',
+    'const url = new URL("./x", new URL("__HAMUR_ROOT__/src/build/modules.ts", import.meta.url).href);',
+    "const dirname = import.meta.dirname;",
+    'const generated = `const publicDir = new URL("../public/", import.meta.url);`;',
+    "const line = 'readFileSync(new URL(\"./public-assets.json\", import.meta.url))';",
+    'const mixed = `from ${q(join((import.meta.dir + "/__HAMUR_ROOT__/src/build"), "../server/assets.ts"))}; import.meta.url`;',
+    "// import.meta.url in a comment",
+  ])
+})
+
+test("the published hamur generates server entries that read the public files next to the app's own server bundle", () => {
+  const dir = publishDirs.find((path) => basename(path) === "hamur")!
+  const files = (readdirSync(join(dir, "dist"), { recursive: true }) as string[]).filter(
+    (file) => file.endsWith(".js") && !file.startsWith("types"),
+  )
+  const texts = files.map((file) => readFileSync(join(dir, "dist", file), "utf8"))
+  expect(texts.some((text) => /new URL\(\\?"\.\.\/public\/\\?", import\.meta\.url\)/.test(text))).toBe(true)
+  expect(texts.some((text) => /new URL\(\\?"\.\/public-assets\.json\\?", import\.meta\.url\)/.test(text))).toBe(true)
+})
+
+test("published packages have no dependencies, no devDependencies and an exact peer range on hamur", () => {
+  for (const name of ["hamur", "adapter-html"]) {
+    const pkg = manifest(name)
+    expect(pkg.dependencies).toEqual({})
+    expect(pkg.devDependencies).toBeUndefined()
+  }
+  expect(manifest("adapter-html").peerDependencies.hamur).toBe(`^${version}`)
+})
+
+test("a published module keeps its adapter and library peers optional", () => {
+  const source = JSON.parse(readFileSync(join(repo, "packages/auth/package.json"), "utf8"))
+  expect(source.peerDependenciesMeta["@hamur/adapter-vue"]).toEqual({ optional: true })
+  expect(manifest("auth").peerDependenciesMeta).toEqual(source.peerDependenciesMeta)
+})
+
+test("every published package names productdevbook/hamur and its own folder, the one npm checks a provenance against", () => {
+  expect(publishDirs.length).toBeGreaterThan(0)
+  for (const dir of publishDirs) {
+    const name = basename(dir)
+    expect(manifest(name).repository, name).toEqual({
+      type: "git",
+      url: "git+https://github.com/productdevbook/hamur.git",
+      directory: `packages/${name}`,
+    })
+  }
+})
+
+test("a package whose published files import hamur/server/internal, a .svelte script included, gets the hamur peer ~<version>; one that only names it in a string or comment keeps ^<version>", () => {
+  expect(manifest("auth").peerDependencies.hamur).toBe(`~${version}`)
+  expect(manifest("auth").peerDependencies["@hamur/adapter-react"]).toBe(`^${version}`)
+  expect(manifest("i18n").peerDependencies.hamur).toBe(`~${version}`)
+  expect(manifest("blob").peerDependencies.hamur).toBe(`~${version}`)
+  expect(manifest("scripts").peerDependencies.hamur).toBe(`^${version}`)
+})
+
+test("@hamur/starters ships its starter folders with empty dependencies, and each starter's hamur ranges become ^<version>", () => {
+  const pkg = manifest("starters")
+  expect(pkg.dependencies).toEqual({})
+  expect(pkg.files).toEqual(["*/"])
+  const dir = publishDirs.find((path) => basename(path) === "starters")!
+  const app = JSON.parse(readFileSync(join(dir, "blog/react/package.json"), "utf8"))
+  expect(app.name).toBe("{{name}}")
+  expect(app.dependencies.hamur).toBe(`^${version}`)
+  expect(app.dependencies["@hamur/content"]).toBe(`^${version}`)
+  expect(app.dependencies.react).toBe("^19.3.1")
+  expect(existsSync(join(dir, "blog/starter.json"))).toBe(true)
+})
+
+test("every published package has a README and it is copied into dist-publish", () => {
+  const names = readdirSync(join(repo, "packages")).filter((name) =>
+    existsSync(join(repo, "packages", name, "package.json")),
+  )
+  expect(names).toContain("adapter-html")
+  expect(publishDirs.map((dir) => basename(dir)).sort()).toEqual([...names].sort())
+  for (const name of names) {
+    const source = readFileSync(join(repo, "packages", name, "README.md"), "utf8")
+    expect(source, name).toContain("## Install")
+    expect(source, name).toContain("## Docs")
+    expect(readFileSync(join(copy, "dist-publish", name, "README.md"), "utf8"), name).toBe(source)
+  }
+})
+
+test("every export of every published package has its declaration file", () => {
+  for (const dir of publishDirs) {
+    const exportsMap = manifest(basename(dir)).exports as Record<string, string | { types?: string }>
+    for (const [key, value] of Object.entries(exportsMap)) {
+      const types = typeof value === "string" ? undefined : value.types
+      if (types) expect(existsSync(join(dir, types)), `${basename(dir)} ${key}`).toBe(true)
+    }
+  }
+})
+
+test("the source package.json keeps workspace:* and gets the new version", () => {
+  const source = JSON.parse(readFileSync(join(copy, "packages/adapter-html/package.json"), "utf8"))
+  expect(source.version).toBe(version)
+  expect(source.peerDependencies.hamur).toBe("workspace:*")
+})
+
+test("the built hamur bin prints the released version", async () => {
+  const dir = publishDirs.find((path) => basename(path) === "hamur")!
+  const proc = Bun.spawn(["bun", join(dir, manifest("hamur").bin.hamur), "--version"], {
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  expect((await new Response(proc.stdout).text()).trim()).toBe(version)
+  expect(await proc.exited).toBe(0)
+})
+
+test("create-hamur ships its bin script, empty dependencies and its own version", () => {
+  const pkg = manifest("create-hamur")
+  expect(pkg.dependencies).toEqual({})
+  expect(pkg.version).toBe(version)
+  expect(pkg.bin).toEqual({ "create-hamur": "./bin/create-hamur.mjs" })
+  const dir = publishDirs.find((path) => basename(path) === "create-hamur")!
+  expect(readFileSync(join(dir, "bin/create-hamur.mjs"), "utf8").startsWith("#!/usr/bin/env node")).toBe(true)
+})
+
+test("the published hamur carries the docs Markdown and the skill, and lists both in files", async () => {
+  const dir = publishDirs.find((path) => basename(path) === "hamur")!
+  expect(manifest("hamur").files).toEqual(expect.arrayContaining(["docs", "skills"]))
+  expect(readdirSync(join(dir, "docs"), { recursive: true }).map(String).sort()).toEqual([
+    "agents",
+    "agents/hamur.md",
+    "getting-started.md",
+    "index.md",
+  ])
+  const skill = readFileSync(join(dir, "skills/hamur/SKILL.md"), "utf8")
+  expect(skill).toMatch(/^---\nname: hamur\ndescription: [^\n]+\n---\n/)
+  for (const pointer of [
+    "node_modules/hamur/docs/agents/hamur.md",
+    "node_modules/hamur/docs/",
+    "llms.txt",
+    "/api/mcp",
+    ".hamur/dev.lock",
+  ])
+    expect(skill, pointer).toContain(pointer)
+  expect(
+    existsSync(
+      join(
+        publishDirs.find((path) => basename(path) === "adapter-html")!,
+        "docs",
+      ),
+    ),
+  ).toBe(false)
+})
+
+test("bun pm pack lists docs/getting-started.md and skills/hamur/SKILL.md of hamur", async () => {
+  const dir = publishDirs.find((path) => basename(path) === "hamur")!
+  const listing = await run(["bun", "pm", "pack", "--dry-run"], dir, true)
+  expect(listing).toContain("docs/getting-started.md")
+  expect(listing).toContain("skills/hamur/SKILL.md")
+  expect(listing).not.toContain("errors/E0001.md")
+}, 60_000)
+
+test("a dry run leaves every package.json as it was", async () => {
+  const files = readdirSync(join(copy, "packages")).map((name) => join(copy, "packages", name, "package.json"))
+  const before = files.map((file) => readFileSync(file, "utf8"))
+  await release({ root: copy, version: "9.8.8", dryRun: true, skipGit: true, skipChecks: true, only: ["adapter-html"] })
+  expect(files.map((file) => readFileSync(file, "utf8"))).toEqual(before)
+}, 60_000)
+
+test("a version that is not semver is refused before anything is built", async () => {
+  await expect(release({ root: copy, version: "v1", skipGit: true, skipChecks: true })).rejects.toThrow("not a semver")
+})
+
+test("a preview builds one commit's packages, whose templates install the same commit, and leaves every package.json as it was", async () => {
+  const sha = "0123456789abcdef0123456789abcdef01234567"
+  const preview = "0.0.0-preview-0123456"
+  const names = ["adapter-html", "create-hamur", "hamur", "starters"]
+  const files = names.map((name) => join(copy, "packages", name, "package.json"))
+  const before = files.map((file) => readFileSync(file, "utf8"))
+  const dirs = await release({ ...previewOptions(copy, sha), docs, only: names })
+  expect(dirs.map((dir) => basename(dir)).sort()).toEqual(["adapter-html", "hamur"])
+  expect(readdirSync(join(copy, "dist-publish")).sort()).toEqual(["adapter-html", "hamur"])
+  expect(files.map((file) => readFileSync(file, "utf8"))).toEqual(before)
+
+  const read = (name: string) => JSON.parse(readFileSync(join(copy, "dist-publish", name, "package.json"), "utf8"))
+  const core = read("hamur")
+  expect([core.version, read("adapter-html").version]).toEqual([preview, preview])
+  const templates = core.hamur.templateVersions as Record<string, string>
+  for (const [name, range] of Object.entries(templates)) {
+    const own = name === "hamur" || name.startsWith("@hamur/")
+    if (own) expect(range).toBe(`https://pkg.pr.new/productdevbook/hamur/${name}@${sha}`)
+    else expect(range, name).not.toContain("pkg.pr.new")
+  }
+
+  const dist = join(copy, "dist-publish/hamur/dist")
+  const built = (readdirSync(dist, { recursive: true }) as string[])
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => readFileSync(join(dist, name), "utf8"))
+    .join("\n")
+  expect(built.includes(preview)).toBe(true)
+  for (const name of ["hamur", "@hamur/adapter-react"])
+    expect(built.includes(`https://pkg.pr.new/productdevbook/hamur/${name}@${sha}`), name).toBe(true)
+}, 120_000)
+
+test("--preview without a full commit SHA exits 1 before anything is built", async () => {
+  for (const [flag, value] of [
+    ["--preview", ""],
+    ["--preview=", ""],
+    ["--preview=0123456", "0123456"],
+    ["--preview=main", "main"],
+  ] as const) {
+    const proc = Bun.spawn([process.execPath, join(repo, "scripts/release.ts"), flag], {
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const [out, err, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ])
+    expect([code, out, err]).toEqual([1, "", `--preview needs a full commit SHA (got "${value}")\n`])
+  }
+})

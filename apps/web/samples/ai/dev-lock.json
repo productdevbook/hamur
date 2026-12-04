@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "pid": 48213,
+  "startedAt": "2026-12-01T09:14:02.511Z",
+  "url": "http://localhost:3000/",
+  "port": 3000,
+  "mcp": "http://localhost:3000/_hamur/dev/mcp"
+}

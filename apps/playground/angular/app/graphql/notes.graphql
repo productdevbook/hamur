@@ -1,0 +1,15 @@
+query Notes {
+  notes {
+    id
+    text
+    likes
+  }
+}
+
+mutation LikeNote($id: ID!) {
+  likeNote(id: $id) {
+    id
+    text
+    likes
+  }
+}

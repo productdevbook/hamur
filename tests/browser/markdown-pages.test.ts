@@ -1,0 +1,68 @@
+import { expect } from "bun:test"
+import { browserDescribe, browserTest, eachPreview, type Page } from "./runner.ts"
+
+/** What a reader sees of the page: the title, the heading and its id, and the text and links of the element holding the heading. */
+const snapshot = (page: Page) =>
+  page.evaluate<unknown>(`(() => {
+    const heading = document.querySelector(${JSON.stringify(`#${page.rootId} h1`)});
+    const around = heading?.parentElement;
+    return {
+      title: document.title,
+      heading: heading && [heading.id, heading.textContent],
+      text: around ? around.innerText.split("\\n").map((line) => line.trim()).filter(Boolean) : [],
+      links: around ? [...around.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")]) : [],
+    };
+  })()`)
+
+/** The text of each `.alert` and `.badge` under the root, whitespace collapsed; comments and hydration keys are not text. */
+const COMPONENT_TEXT = `(root) => [...root.querySelectorAll(".alert, .badge")].map((node) => node.textContent.replace(/\\s+/g, " ").trim())`
+
+const componentText = (page: Page, html?: string) =>
+  page.evaluate<string[]>(
+    html === undefined
+      ? `(${COMPONENT_TEXT})(document.getElementById(${JSON.stringify(page.rootId)}))`
+      : `(${COMPONENT_TEXT})(new DOMParser().parseFromString(${JSON.stringify(html)}, "text/html").getElementById(${JSON.stringify(page.rootId)}))`,
+  )
+
+browserDescribe("Markdown pages", () => {
+  eachPreview((_library, target) => {
+    browserTest(
+      "/about (about.md) is the same after hydration and after a client navigation, with its frontmatter title and no mismatch",
+      target,
+      async (page) => {
+        await page.goto("/about")
+        const direct = await snapshot(page)
+        expect(direct).toMatchObject({ title: "About · Conformance", heading: ["about", "About"] })
+        await page.click("Home")
+        await page.waitForPage("Home", "/")
+        await page.click("About")
+        await page.waitForPage("About", "/about")
+        await page.waitForServerTitle("/about")
+        expect(await snapshot(page)).toEqual(direct)
+        await page.click("Calls")
+        await page.waitForPage("Calls", "/calls")
+        expect(page.documents).toHaveLength(1)
+        expect(page.console.filter((entry) => /mismatch|hydrat/i.test(entry.text))).toEqual([])
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      "/md-components hydrates the app's Alert and Badge with the server's text, and its internal link navigates on the client",
+      target,
+      async (page) => {
+        const html = await (await fetch(new URL("/md-components", page.origin))).text()
+        const ssr = await componentText(page, html)
+        expect(ssr.map((text) => text.replace(/ /g, ""))).toEqual(["HeadsupAlertbodywithNewinside.", "New"])
+        await page.goto("/md-components")
+        await page.waitForPage("Markdown components", "/md-components")
+        expect(await componentText(page)).toEqual(ssr)
+        await page.click("Markdown about")
+        await page.waitForPage("About", "/about")
+        expect(page.documents).toHaveLength(1)
+        expect(page.console.filter((entry) => /mismatch|hydrat|no component/i.test(entry.text))).toEqual([])
+        expect(page.problems()).toEqual([])
+      },
+    )
+  })
+})

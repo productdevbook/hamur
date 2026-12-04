@@ -1,0 +1,106 @@
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { dirname, join, relative } from "node:path"
+import { serverPageName } from "../app/server-component.ts"
+import { serverPageOf } from "../scan/page-meta.ts"
+import { ScanError } from "../scan/pages.ts"
+import { createRouteRules } from "../shared/route-rules.ts"
+import type { RouteRecord } from "../scan/types.ts"
+import type { Adapter } from "../adapter/types.ts"
+import type { HamurContext } from "./context.ts"
+import type { BuildTarget } from "./vfs.ts"
+import { isIslandPage, islandPageFile } from "./islands.ts"
+
+/** Writes `contents` to `path` when the file holds something else, through a renamed temporary file, so a compile plugin reads it whole. */
+export function writeGenerated(path: string, contents: string): string {
+  let written: string | undefined
+  try {
+    written = readFileSync(path, "utf8")
+  } catch {}
+  if (written !== contents) {
+    mkdirSync(dirname(path), { recursive: true })
+    const temporary = `${path}.${process.pid}-${Math.random().toString(36).slice(2)}.tmp`
+    writeFileSync(temporary, contents)
+    renameSync(temporary, path)
+  }
+  return path
+}
+
+const records = (routes: RouteRecord[]): RouteRecord[] =>
+  routes.flatMap((route) => [
+    route,
+    ...records(route.children),
+    ...Object.values(route.slots ?? {}).flatMap((slot) => [...records(slot.routes), ...records(slot.intercepts)]),
+  ])
+
+/** A server-only page needs the adapter's server-only component wrapper; html renders its pages on the server already. */
+export function checkServerOnlyPages(
+  routes: RouteRecord[],
+  adapter: Adapter,
+  framework: string,
+  rootDir: string,
+): void {
+  if (adapter.serverComponent || framework === "html") return
+  const page = records(routes).find((route) => route.serverOnly)
+  if (page)
+    throw new ScanError(
+      "HAMUR_E1126",
+      `meta.serverOnly in ${relative(rootDir, page.file)} needs server-only components, which the ${adapter.name} adapter does not render yet`,
+    )
+}
+
+/** Whether `route` is built as a server-only page: its import is the adapter's wrapper, not the page file. */
+export function wrapsServerPage(hamur: HamurContext, route: RouteRecord): boolean {
+  return route.serverOnly === true && hamur.adapter?.serverComponent !== undefined
+}
+
+/**
+ * The module `#hamur/routes` imports for the page of `route`. A server-only page's is the adapter's server-only component
+ * module for `page:<route name>`: on the server with the page's `meta`, in the browser with the `meta` the scan read as a literal and
+ * the stylesheets the page file imports, so the client build never reads the page file or anything it imports.
+ */
+export function pageComponentFile(hamur: HamurContext, route: RouteRecord, target: BuildTarget): string {
+  if (target === "client" && isIslandPage(hamur, route)) return islandPageFile(hamur, route)
+  if (!wrapsServerPage(hamur, route)) return route.file
+  const { contents, extension } = hamur.adapter.serverComponent!.module({
+    name: serverPageName(route.name),
+    target,
+    ...(target === "server" ? { file: route.file } : {}),
+  })
+  const q = JSON.stringify
+  let own: string
+  if (target === "server") own = `export { meta } from ${q(route.file)};\n`
+  else {
+    const { meta, css } = serverPageOf(
+      route.file,
+      readFileSync(route.file, "utf8"),
+      relative(hamur.options.rootDir, route.file),
+    )
+    own = `${css.map((path) => `import ${q(path.startsWith(".") ? join(dirname(route.file), path) : path)};\n`).join("")}export const meta = ${q(meta)};\n`
+  }
+  const path = join(
+    hamur.options.buildDir,
+    "server-pages",
+    `${route.name.replace(/[^\w-]/g, "_")}-${Bun.hash(route.file).toString(36)}-${target}${extension}`,
+  )
+  return writeGenerated(path, `${contents}${own}`)
+}
+
+/** A server-only page whose route rules turn its server render off fails the build, as its markup would never exist. */
+export function checkServerOnlyRules(hamur: HamurContext): void {
+  const rules = createRouteRules(hamur.routeRules)
+  for (const route of records(hamur.routes)) {
+    if (!route.serverOnly) continue
+    const shown = relative(hamur.options.rootDir, route.file)
+    if (hamur.options.ssr !== true)
+      throw new ScanError(
+        "HAMUR_E1065",
+        `${shown} sets meta.serverOnly, but ssr is ${JSON.stringify(hamur.options.ssr)}; a server-only page is its server render`,
+      )
+    const ssr = rules.match(route.path).rule.ssr
+    if (ssr === false || ssr === "data-only")
+      throw new ScanError(
+        "HAMUR_E1065",
+        `${shown} sets meta.serverOnly, but a route rule sets ssr: ${JSON.stringify(ssr)} on ${route.path}; a server-only page is its server render`,
+      )
+  }
+}

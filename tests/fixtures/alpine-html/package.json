@@ -1,0 +1,8 @@
+{
+  "name": "alpine-html",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "alpinejs": "3.17.5"
+  }
+}

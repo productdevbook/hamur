@@ -1,0 +1,81 @@
+import { expect, test } from "bun:test"
+import { readdir } from "node:fs/promises"
+import { join } from "node:path"
+import { DIAGNOSTICS, type DiagnosticCode } from "../../packages/hamur/src/shared/diagnostics.ts"
+import { diagnosticURL } from "../../packages/hamur/src/shared/diagnostic-link.ts"
+import { errorPage, markdownTitle } from "./build/error-pages.ts"
+import { docsEntries, siteEntries } from "./build/docs-loader.ts"
+import { withErrorCodes } from "./scripts/error-codes.ts"
+
+const docsSite = import.meta.dir
+
+test("the Error codes section of the errors guide is the one the script writes from the table; run `bun run error-codes` in apps/web when it is stale", async () => {
+  const guide = await Bun.file(join(docsSite, "content/07-errors.md")).text()
+  expect(guide.endsWith("\n")).toBe(true)
+  expect(withErrorCodes(guide) === guide).toBe(true)
+  expect(guide.lastIndexOf("\n## ")).toBe(guide.indexOf("\n## Error codes\n"))
+})
+
+test("every code has a page at the path of its link, with its code and title as the heading, and the guide links each page", async () => {
+  const entries = new Map((await siteEntries(docsSite)).map((entry) => [entry.path, entry]))
+  const guide = entries.get("/errors")!.body
+  for (const [code, row] of Object.entries(DIAGNOSTICS)) {
+    const path = new URL(diagnosticURL(code as DiagnosticCode)).pathname
+    const page = entries.get(path)
+    expect(page === undefined ? `${code}: no page` : `${code}: page`).toBe(`${code}: page`)
+    expect(page!.body.startsWith(`# ${code}: ${markdownTitle(row.title)}\n`)).toBe(true)
+    expect(guide).toContain(`[${code}](${path})`)
+  }
+})
+
+test("a generated page gives the code, title, package and range, the messages, the cause and the fix, and no Message section where the row has none", () => {
+  expect(errorPage("HAMUR_E0018")).toBe(
+    [
+      "# HAMUR_E0018: The config holds invalid values",
+      "",
+      "The config holds invalid values. Error `HAMUR_E0018` belongs to `hamur`, config, environment and command line (0001 – 0999).",
+      "",
+      "## Message",
+      "",
+      "```text",
+      `HAMUR_E0018 ${DIAGNOSTICS.HAMUR_E0018.messages[0]}`,
+      "```",
+      "",
+      "```text",
+      `HAMUR_E0018 ${DIAGNOSTICS.HAMUR_E0018.messages[1]}`,
+      "```",
+      "",
+      "## Cause",
+      "",
+      DIAGNOSTICS.HAMUR_E0018.cause,
+      "",
+      "## Fix",
+      "",
+      DIAGNOSTICS.HAMUR_E0018.fix,
+      "",
+    ].join("\n"),
+  )
+  const page = errorPage("HAMUR_W6410")
+  expect(page).toContain("Warning `HAMUR_W6410` belongs to `@hamur/seo` (6401 – 6500).")
+  expect(page).not.toContain("## Message")
+  expect(page).toContain(`## Cause\n\n${DIAGNOSTICS.HAMUR_W6410.cause}\n\n## Fix\n\n${DIAGNOSTICS.HAMUR_W6410.fix}\n`)
+  expect(errorPage("HAMUR_E0001", "## Fix\n\nA longer fix.\n")).toBe(
+    "# HAMUR_E0001: More than one adapter is installed\n\nMore than one adapter is installed. Error `HAMUR_E0001` belongs to `hamur`, config, environment and command line (0001 – 0999).\n\n## Fix\n\nA longer fix.\n",
+  )
+})
+
+test("a file in content/errors replaces the generated body under the generated heading at its URL, and every other code's page is the generated one", async () => {
+  const overrides = new Set(
+    (await readdir(join(docsSite, "content/errors")))
+      .filter((name) => name.endsWith(".md"))
+      .map((name) => `/errors/${name.slice(0, -".md".length)}`),
+  )
+  const files = new Map((await docsEntries(docsSite)).map((entry) => [entry.path, entry]))
+  for (const entry of await siteEntries(docsSite)) {
+    if (!entry.path.startsWith("/errors/")) continue
+    const code = entry.path.slice("/errors/".length) as DiagnosticCode
+    expect(
+      `${code}: ${entry.body === errorPage(code, overrides.has(entry.path) ? files.get(entry.path)!.body : undefined)}`,
+    ).toBe(`${code}: true`)
+  }
+})

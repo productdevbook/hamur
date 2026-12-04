@@ -1,0 +1,4 @@
+entity User;
+entity Document { owner: User, title: String };
+
+action view, update appliesTo { principal: [User], resource: [Document] };

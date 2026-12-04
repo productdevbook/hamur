@@ -1,0 +1,65 @@
+{
+  "$comment": "Unicode MessageFormat 2.0 test suite, copied (content unchanged, this comment added) from https://github.com/unicode-org/message-format-wg/blob/LDML48.2/test/tests/functions/datetime.json at tag LDML48.2 (the newest tag; the repository has none for LDML 49). Pinned specification: UTS #35 Part 9, LDML 49 (06 section 13.20). Copyright Unicode, Inc.; used under the Unicode License v3, see LICENSE in this directory.",
+  "$schema": "../../schemas/v0/tests.schema.json",
+  "scenario": "Datetime function",
+  "description": "The built-in formatter for datetimes.",
+  "defaultTestProperties": {
+    "bidiIsolation": "none",
+    "locale": "en-US",
+    "expErrors": []
+  },
+  "tests": [
+    {
+      "src": "{:datetime}",
+      "exp": "{:datetime}",
+      "expErrors": [
+        {
+          "type": "bad-operand"
+        }
+      ]
+    },
+    {
+      "src": "{$x :datetime}",
+      "exp": "{$x}",
+      "params": [
+        {
+          "name": "x",
+          "value": true
+        }
+      ],
+      "expErrors": [
+        {
+          "type": "bad-operand"
+        }
+      ]
+    },
+    {
+      "src": "{horse :datetime}",
+      "exp": "{|horse|}",
+      "expErrors": [
+        {
+          "type": "bad-operand"
+        }
+      ]
+    },
+    {
+      "src": "{|2006-01-02T15:04:06| :datetime}"
+    },
+    {
+      "src": "{|2006-01-02T15:04:06| :datetime dateLength=long}"
+    },
+    {
+      "src": "{|2006-01-02T15:04:06| :datetime timePrecision=second}"
+    },
+    {
+      "src": "{$dt :datetime}",
+      "params": [
+        {
+          "type": "datetime",
+          "name": "dt",
+          "value": "2006-01-02T15:04:06"
+        }
+      ]
+    }
+  ]
+}

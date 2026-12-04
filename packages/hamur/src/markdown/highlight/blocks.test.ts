@@ -1,0 +1,144 @@
+import { expect, test } from "bun:test"
+import { renderMarkdownAst } from "../render.ts"
+import { parseMarkdown, parseMarkdownWith } from "../parse.ts"
+import type { HighlightBlock } from "./blocks.ts"
+import type { MdNode } from "../ast.ts"
+
+const SOURCE = "```ts [file.ts] {1,3-4}\na\nb\nc\nd\n```\n"
+
+test("fence meta gives language, filename, highlights and meta on the pre node", async () => {
+  const { ast } = await parseMarkdown(SOURCE, { highlight: false })
+  expect(ast).toEqual([
+    "root",
+    {},
+    [
+      "pre",
+      { language: "ts", filename: "file.ts", highlights: [1, 3, 4], meta: "[file.ts] {1,3-4}" },
+      ["code", {}, "a\nb\nc\nd\n"],
+    ],
+  ])
+  expect((await parseMarkdown("``` {2-3,1} [x.ts]\nx\ny\nz\n```\n", { highlight: false })).ast[2]).toEqual([
+    "pre",
+    { filename: "x.ts", highlights: [1, 2, 3], meta: "{2-3,1} [x.ts]" },
+    ["code", {}, "x\ny\nz\n"],
+  ])
+})
+
+test("a line list that is not numbers and ranges fails with the fence's line", async () => {
+  await expect(parseMarkdown("text\n\n```ts {1,a}\nx\n```\n", { file: "post.md" })).rejects.toThrow(
+    'post.md:3: fence {1,a}: a line list holds numbers and ranges (got "a")',
+  )
+  await expect(parseMarkdown("```ts {3-1}\nx\n```\n", { file: "post.md" })).rejects.toThrow(
+    'post.md:1: fence {3-1}: a line list holds numbers and ranges (got "3-1")',
+  )
+})
+
+test("the tokenizer colours a known language by default and marks highlighted lines", async () => {
+  const { ast } = await parseMarkdown("```ts {2}\nlet a\nb\n```\n")
+  expect(ast[2]).toEqual([
+    "pre",
+    { language: "ts", highlights: [2], meta: "{2}" },
+    [
+      "code",
+      {},
+      [
+        "span",
+        { class: "line" },
+        ["span", { class: "tok-keyword" }, "let"],
+        " ",
+        ["span", { class: "tok-variable" }, "a"],
+      ],
+      "\n",
+      ["span", { class: "line line-highlight" }, "b"],
+      "\n",
+    ],
+  ])
+  expect(renderMarkdownAst(ast)).toBe(
+    '<pre><code class="language-ts"><span class="line"><span class="tok-keyword">let</span> <span class="tok-variable">a</span></span>\n<span class="line line-highlight">b</span>\n</code></pre>',
+  )
+})
+
+test("another language keeps its text and its language class", async () => {
+  const { ast } = await parseMarkdown("```cobol\nx = 1\n```\n")
+  expect(ast[2]).toEqual(["pre", { language: "cobol" }, ["code", {}, "x = 1\n"]])
+  expect(renderMarkdownAst(ast)).toBe('<pre><code class="language-cobol">x = 1\n</code></pre>')
+})
+
+test("markdown.highlight false, langs and excludeLangs pick what the tokenizer colours", async () => {
+  const plain: MdNode = ["code", {}, "x\n"]
+  expect((await parseMarkdown("```ts\nx\n```\n", { highlight: false })).ast[2]).toEqual([
+    "pre",
+    { language: "ts" },
+    plain,
+  ])
+  expect((await parseMarkdown("```ts\nx\n```\n", { highlight: { langs: ["js"] } })).ast[2]).toEqual([
+    "pre",
+    { language: "ts" },
+    plain,
+  ])
+  expect((await parseMarkdown("```ts\nx\n```\n", { highlight: { excludeLangs: ["typescript"] } })).ast[2]).toEqual([
+    "pre",
+    { language: "ts" },
+    plain,
+  ])
+  expect((await parseMarkdown("```js\nx\n```\n", { highlight: { langs: ["javascript"] } })).ast[2]).toEqual([
+    "pre",
+    { language: "js" },
+    ["code", {}, ["span", { class: "line" }, "x"], "\n"],
+  ])
+})
+
+test("the hook gets the block and its result is in the AST: a node, HTML, or undefined for the tokenizer", async () => {
+  const seen: HighlightBlock[] = []
+  const results: unknown[] = [["span", { class: "mine" }, "a"], "<b>c</b>", undefined]
+  const source = "```ts [x.ts] {1}\na\n```\n\n```css\nc\n```\n\n```js\nlet\n```\n"
+  const { ast } = await parseMarkdownWith(source, { file: "post.md" }, undefined, (block) => {
+    seen.push(block)
+    return results[seen.length - 1] as never
+  })
+  expect(seen).toEqual([
+    { code: "a\n", language: "ts", meta: "[x.ts] {1}", filename: "x.ts", highlights: [1], file: "post.md" },
+    { code: "c\n", language: "css", meta: "", highlights: [], file: "post.md" },
+    { code: "let\n", language: "js", meta: "", highlights: [], file: "post.md" },
+  ])
+  expect(ast.slice(2)).toEqual([
+    [
+      "pre",
+      { language: "ts", filename: "x.ts", highlights: [1], meta: "[x.ts] {1}" },
+      ["code", {}, ["span", { class: "mine" }, "a"]],
+    ],
+    ["pre", { language: "css" }, ["code", {}, ["html", { text: "c\n" }, "<b>c</b>"]]],
+    [
+      "pre",
+      { language: "js" },
+      ["code", {}, ["span", { class: "line" }, ["span", { class: "tok-keyword" }, "let"]], "\n"],
+    ],
+  ])
+})
+
+test("a hook that throws or returns another type fails with the fence's line", async () => {
+  const source = "# T\n\n```ts\na\n```\n"
+  await expect(
+    parseMarkdownWith(source, { file: "post.md" }, undefined, () => {
+      throw new Error("boom")
+    }),
+  ).rejects.toThrow("post.md:3: markdown:highlight failed: boom")
+  await expect(parseMarkdownWith(source, { file: "post.md" }, undefined, () => 42 as never)).rejects.toThrow(
+    "post.md:3: markdown:highlight returned number; return a Markdown AST node, an HTML string or undefined",
+  )
+})
+
+test("a highlighted line beyond the block is a warning and is ignored", async () => {
+  const warnings: string[] = []
+  const { ast } = await parseMarkdownWith(
+    "```ts {1,9}\na\n```\n",
+    { file: "post.md" },
+    { remark: [], rehype: [], warn: (message) => warnings.push(message) },
+  )
+  expect(warnings).toEqual(["post.md:1: fence {1,9}: the block has 1 lines"])
+  expect(ast[2]).toEqual([
+    "pre",
+    { language: "ts", highlights: [1, 9], meta: "{1,9}" },
+    ["code", {}, ["span", { class: "line line-highlight" }, "a"], "\n"],
+  ])
+})

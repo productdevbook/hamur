@@ -1,0 +1,8 @@
+{
+  "name": "public-assets-config",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/adapter-html": "workspace:*"
+  }
+}

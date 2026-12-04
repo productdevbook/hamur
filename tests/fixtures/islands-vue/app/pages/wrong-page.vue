@@ -1,0 +1,8 @@
+<script setup lang="ts">
+import { Island } from "@hamur/adapter-vue"
+import Counter from "../islands/Counter.vue"
+</script>
+
+<template>
+  <Island :component="Counter" :props="{ start: 0, label: 'x' }" />
+</template>

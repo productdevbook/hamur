@@ -1,0 +1,203 @@
+import { existsSync } from "node:fs"
+import { copyFile, mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises"
+import { dirname, join, relative, sep } from "node:path"
+import { buildLogger } from "../log/index.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
+
+interface PackageJson {
+  name?: string
+  version?: string
+  dependencies?: Record<string, string>
+  optionalDependencies?: Record<string, string>
+  exports?: unknown
+  files?: unknown
+  main?: unknown
+  module?: unknown
+  bin?: unknown
+}
+
+type Metafile = NonNullable<Bun.BuildOutput["metafile"]>
+
+const BUILTIN = /^(node|bun|cloudflare):/
+const SKIPPED_DIRS = new Set(["node_modules", ".git"])
+
+/** `pkg`, `pkg/sub` and `@scope/pkg/sub` name the package `pkg` or `@scope/pkg`. */
+export function packageName(specifier: string): string {
+  const parts = specifier.split("/")
+  return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]!
+}
+
+/** The entries of `build.external` that a server output has to carry: a `node:`, `bun:` or `cloudflare:` module or a wildcard is not a package. */
+export function externalPackages(external: readonly string[]): string[] {
+  return [...new Set(external.filter((entry) => !BUILTIN.test(entry) && !entry.includes("*")).map(packageName))]
+}
+
+/** The packages of `node_modules` that own an input of the server build ending in `.node`, which a bundle cannot hold. */
+export function nativePackages(metafile: Metafile | undefined): string[] {
+  const found = new Set<string>()
+  const add = (file: string) => {
+    if (!file.endsWith(".node")) return
+    const path = file.replaceAll("\\", "/")
+    const at = path.lastIndexOf("node_modules/")
+    if (at === -1) return
+    found.add(packageName(path.slice(at + "node_modules/".length)))
+  }
+  for (const [file, input] of Object.entries(metafile?.inputs ?? {})) {
+    add(file)
+    for (const entry of input.imports) add(entry.path)
+  }
+  return [...found].toSorted()
+}
+
+function findPackage(name: string, from: string): string | undefined {
+  for (let dir = from; ; dir = dirname(dir)) {
+    const candidate = join(dir, "node_modules", name)
+    if (existsSync(join(candidate, "package.json"))) return candidate
+    if (dirname(dir) === dir) return undefined
+  }
+}
+
+function exportTargets(value: unknown, into: string[]): void {
+  if (typeof value === "string") into.push(value)
+  else if (Array.isArray(value)) for (const item of value) exportTargets(item, into)
+  else if (value && typeof value === "object") for (const item of Object.values(value)) exportTargets(item, into)
+}
+
+const clean = (path: string) => path.replace(/^\.\//, "")
+
+/** The globs of what `files` and `exports` name, or `undefined` when neither can be read: then the whole directory is copied. */
+function keepGlobs(manifest: PackageJson): string[] | undefined {
+  const files = Array.isArray(manifest.files)
+    ? manifest.files.filter((entry): entry is string => typeof entry === "string" && !entry.startsWith("!"))
+    : undefined
+  if (files === undefined && manifest.exports === undefined) return undefined
+  const globs = ["package.json", "*.node", "**/*.node"]
+  for (const entry of files ?? []) globs.push(clean(entry), `${clean(entry)}/**`)
+  const targets: string[] = []
+  exportTargets(manifest.exports, targets)
+  for (const key of [manifest.main, manifest.module]) if (typeof key === "string") targets.push(key)
+  if (typeof manifest.bin === "string") targets.push(manifest.bin)
+  else exportTargets(manifest.bin, targets)
+  for (const target of targets) {
+    const path = clean(target)
+    if (!path || path.startsWith("..")) continue
+    globs.push(path, `${path}.*`, `${path}/**`)
+    const [top, ...rest] = path.split("/")
+    if (rest.length && !top!.includes("*")) globs.push(`${top}/**`)
+    // a target at the root imports its siblings there, which `exports` does not name
+    else if (!rest.length) globs.push("*.{js,mjs,cjs,json}")
+  }
+  return globs
+}
+
+async function* walk(root: string, real: string, dir = ""): AsyncGenerator<string> {
+  for (const entry of await readdir(join(root, dir), { withFileTypes: true })) {
+    const rel = dir ? `${dir}/${entry.name}` : entry.name
+    if (entry.isDirectory()) {
+      if (!SKIPPED_DIRS.has(entry.name)) yield* walk(root, real, rel)
+    } else if (entry.isFile()) {
+      yield rel
+    } else if (entry.isSymbolicLink()) {
+      // a link out of the package would copy whatever it points at, a monorepo included
+      const target = await realpath(join(root, rel)).catch(() => undefined)
+      if (target?.startsWith(real + sep) && (await stat(target)).isFile()) yield rel
+    }
+  }
+}
+
+async function copyFiles(from: string, to: string, files: Iterable<string>): Promise<void> {
+  for (const file of files) {
+    await mkdir(dirname(join(to, file)), { recursive: true })
+    await copyFile(join(from, file), join(to, file))
+  }
+}
+
+async function copyPackage(real: string, manifest: PackageJson, to: string): Promise<void> {
+  const globs = keepGlobs(manifest)?.map((glob) => new Bun.Glob(glob))
+  const files: string[] = []
+  for await (const file of walk(real, real)) if (!globs || globs.some((glob) => glob.match(file))) files.push(file)
+  await copyFiles(real, to, files)
+}
+
+interface Tracer {
+  out: string
+  claimed: Map<string, string>
+}
+
+async function place(
+  tracer: Tracer,
+  name: string,
+  from: string,
+  parent: string | undefined,
+  optional: boolean,
+): Promise<{ dest: string; version: string } | undefined> {
+  const found = findPackage(name, from)
+  if (!found) {
+    if (!optional)
+      buildLogger("hamur").warn(
+        diagnostic(
+          "HAMUR_W1225",
+          `traced external "${name}" was not found in node_modules from ${from}; it is not copied`,
+        ),
+      )
+    return undefined
+  }
+  const real = await realpath(found)
+  const manifest = JSON.parse(await readFile(join(real, "package.json"), "utf8")) as PackageJson
+  const version = manifest.version ?? "*"
+  let dest = join(tracer.out, name)
+  if (tracer.claimed.has(dest) && tracer.claimed.get(dest) !== real && parent !== undefined)
+    dest = join(parent, "node_modules", name)
+  const taken = tracer.claimed.get(dest)
+  if (taken === real) return { dest, version }
+  if (taken !== undefined) {
+    buildLogger("hamur").warn(
+      diagnostic(
+        "HAMUR_W1226",
+        `traced external "${name}" exists in two versions; the copy at ${relative(tracer.out, dest)} is kept`,
+      ),
+    )
+    return { dest, version }
+  }
+  tracer.claimed.set(dest, real)
+  await copyPackage(real, manifest, dest)
+  for (const [group, isOptional] of [
+    [manifest.dependencies, false],
+    [manifest.optionalDependencies, true],
+  ] as const) {
+    for (const dependency of Object.keys(group ?? {})) await place(tracer, dependency, real, dest, isOptional)
+  }
+  return { dest, version }
+}
+
+/**
+ * Copies each package of `names` with its `dependencies` and `optionalDependencies` into `<serverDir>/node_modules`, the files of `build.traceInclude`
+ * (paths kept relative to `rootDir`) into `serverDir`, and writes `<serverDir>/package.json` listing the top-level packages.
+ */
+export async function traceExternals(
+  rootDir: string,
+  serverDir: string,
+  names: readonly string[],
+  traceInclude: readonly string[],
+): Promise<void> {
+  const tracer: Tracer = { out: join(serverDir, "node_modules"), claimed: new Map() }
+  const dependencies: Record<string, string> = {}
+  for (const name of names) {
+    const placed = await place(tracer, name, rootDir, undefined, false)
+    if (placed) dependencies[name] = placed.version
+  }
+  for (const pattern of traceInclude) {
+    const files: string[] = []
+    for await (const file of new Bun.Glob(pattern).scan({
+      cwd: rootDir,
+      dot: true,
+      onlyFiles: true,
+      followSymlinks: true,
+    }))
+      files.push(file)
+    await copyFiles(rootDir, serverDir, files)
+  }
+  if (Object.keys(dependencies).length) {
+    await writeFile(join(serverDir, "package.json"), `${JSON.stringify({ type: "module", dependencies }, null, 2)}\n`)
+  }
+}

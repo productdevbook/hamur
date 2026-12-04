@@ -1,0 +1,8 @@
+{
+  "name": "server-components-preact",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  }
+}

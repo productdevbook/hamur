@@ -1,0 +1,18 @@
+import { Form, useAction } from "@hamur/adapter-preact"
+import { k76Save } from "#server"
+
+export default function K76() {
+  const save = useAction(k76Save)
+  const failure = save.failure as { status: number; data: { error: string } } | undefined
+  return (
+    <main>
+      <h1>K76</h1>
+      <p>{`Failure: ${failure ? `${failure.status} ${failure.data.error}` : "none"}`}</p>
+      <p>{`Result: ${save.state ?? "none"}`}</p>
+      <Form action={k76Save}>
+        <input name="name" defaultValue="" />
+        <button>Save</button>
+      </Form>
+    </main>
+  )
+}

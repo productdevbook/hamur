@@ -1,0 +1,13 @@
+{
+  "data": {
+    "customer": {
+      "id": "gid://shopify/Customer/7090000000001",
+      "firstName": "Jane",
+      "lastName": "Doe",
+      "displayName": "Jane Doe",
+      "emailAddress": {
+        "emailAddress": "jane@example.com"
+      }
+    }
+  }
+}

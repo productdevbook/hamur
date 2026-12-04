@@ -1,0 +1,37 @@
+{
+  "rpID": "app.test",
+  "origin": "https://app.test",
+  "challenge": "zOUH2xnA26nA5puD1Uogs9lNcEzuAxspGGCNqW4LE8w",
+  "credential": {
+    "id": "3ZA8SRXw7LA_mIxvH4EocQ",
+    "userHandle": "IKlvYbqMKrAzocmHqQrEFwEU7T143yIMrujeIfaAFx8",
+    "publicKey": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "qSIj056zSzUejgmzM-2NQjwipwKgy_x9nraBxqrbWBA",
+      "y": "Kj1cKRpYIRW1qYO2WWv9LT74okM3qtbMoxaIR_MbW3M"
+    },
+    "algorithm": -7,
+    "counter": 5,
+    "transports": [
+      "internal"
+    ],
+    "backupEligible": false,
+    "backedUp": false,
+    "userVerified": true
+  },
+  "counter": 6,
+  "response": {
+    "id": "3ZA8SRXw7LA_mIxvH4EocQ",
+    "rawId": "3ZA8SRXw7LA_mIxvH4EocQ",
+    "type": "public-key",
+    "response": {
+      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiek9VSDJ4bkEyNm5BNXB1RDFVb2dzOWxOY0V6dUF4c3BHR0NOcVc0TEU4dyIsIm9yaWdpbiI6Imh0dHBzOi8vYXBwLnRlc3QiLCJjcm9zc09yaWdpbiI6ZmFsc2V9",
+      "authenticatorData": "2IMchpgwz4TswgknNmIcQfDm7v18TRN_JoqJP6ddaK0FAAAABg",
+      "signature": "MEQCIE6tjV0E9-6SdK3SMpfMnbSsMI6WgC1-uixQVl0ktaHgAiAfE1YH88NfTGsz4E9cY9-Bvl99gUGcy3z8fTwN_EqaNw",
+      "userHandle": "IKlvYbqMKrAzocmHqQrEFwEU7T143yIMrujeIfaAFx8"
+    },
+    "authenticatorAttachment": "platform",
+    "clientExtensionResults": {}
+  }
+}

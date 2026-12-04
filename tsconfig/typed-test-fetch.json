@@ -1,0 +1,7 @@
+{
+  "extends": "./base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/typed-test-fetch.tsbuildinfo"
+  },
+  "include": ["../tests/fixtures/typed-test-fetch"]
+}

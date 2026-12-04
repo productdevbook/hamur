@@ -1,0 +1,11 @@
+{
+  "name": "css-imports",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "dependencies": {
+    "@hamur/adapter-react": "workspace:*"
+  }
+}

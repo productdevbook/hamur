@@ -1,0 +1,9 @@
+---
+import Base from "../layouts/Base.astro";
+
+const { pathname } = Astro.url;
+---
+<Base title="Home">
+  <h1>Welcome to the Astro app</h1>
+  <p>{pathname}</p>
+</Base>

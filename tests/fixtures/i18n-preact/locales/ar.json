@@ -1,0 +1,7 @@
+{
+  "home": { "title": "الرئيسية", "bold": "مرحبا <b>{name}</b>!" },
+  "about": { "title": "حول" },
+  "posts": { "title": "مقال", "hello": "مرحبا من المحمّل" },
+  "date": { "label": "التاريخ" },
+  "error": { "notFound": "الصفحة غير موجودة", "failed": "حدث خطأ" }
+}

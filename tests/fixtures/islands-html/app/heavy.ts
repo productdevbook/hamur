@@ -1,0 +1,1 @@
+export const PAGE_TEXT = "HAMUR_ISLAND_PAGE_MARKER_596"

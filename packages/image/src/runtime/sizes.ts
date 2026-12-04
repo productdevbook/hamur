@@ -1,0 +1,52 @@
+export interface SizesPlan {
+  /** The `sizes` attribute. */
+  attribute: string
+  /** The slot width in CSS pixels of each range, ascending by range. */
+  slots: number[]
+}
+
+interface Size {
+  value: number
+  unit: "vw" | "px"
+}
+
+const SIZE = /^(\d+(?:\.\d+)?)(vw|px)?$/
+
+const text = (size: Size): string => `${size.value}${size.unit}`
+
+/** `[<screen>:]<size>` entries; the attribute lists the conditions largest first and each slot is the widest viewport of its range times its size. */
+export function planSizes(sizes: string, screens: Record<string, number>): SizesPlan {
+  const fail = (message: string): never => {
+    throw new Error(`image: sizes ${JSON.stringify(sizes)}${message}`)
+  }
+  let base: Size | undefined
+  const named = new Map<string, Size>()
+  for (const token of sizes.trim().split(/\s+/)) {
+    const colon = token.indexOf(":")
+    const screen = colon < 0 ? undefined : token.slice(0, colon)
+    const match = SIZE.exec(colon < 0 ? token : token.slice(colon + 1))
+    if (!match) return fail(": a size is <n>vw, <n>px or <n>")
+    const size: Size = { value: Number(match[1]), unit: match[2] === "vw" ? "vw" : "px" }
+    if (screen === undefined) {
+      if (base) fail(" has two sizes without a screen")
+      base = size
+      continue
+    }
+    if (!Object.hasOwn(screens, screen)) return fail(`: ${JSON.stringify(screen)} is not a key of image.screens`)
+    if (named.has(screen)) return fail(` names ${screen} twice`)
+    named.set(screen, size)
+  }
+  const ranged = [...named].map(([screen, size]) => ({ min: screens[screen]!, size })).sort((a, b) => a.min - b.min)
+  const ranges: { min: number; size: Size }[] = [{ min: 0, size: base ?? ranged[0]!.size }, ...ranged]
+  const widest = Math.max(...Object.values(screens))
+  const slots = ranges.map(({ min, size }, i) => {
+    if (size.unit === "px") return size.value
+    const viewport = i + 1 < ranges.length ? ranges[i + 1]!.min : Math.max(widest, min)
+    return (size.value / 100) * viewport
+  })
+  const conditions = ranges
+    .slice(1)
+    .reverse()
+    .map(({ min, size }) => `(min-width: ${min}px) ${text(size)}`)
+  return { attribute: [...conditions, text(ranges[0]!.size)].join(", "), slots }
+}

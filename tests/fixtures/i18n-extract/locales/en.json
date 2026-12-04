@@ -1,0 +1,11 @@
+{
+    "home": {
+        "title": "Home"
+    },
+    "api": {
+        "hello": "Hello"
+    },
+    "old": {
+        "title": "Old"
+    }
+}

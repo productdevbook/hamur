@@ -1,0 +1,295 @@
+import { basename, dirname, extname, join, relative, resolve } from "node:path"
+import { shownPath } from "../config/errors.ts"
+import { buildLogger } from "../log/index.ts"
+import { parseMarkdownWith, type MarkdownDocument } from "../markdown/parse.ts"
+import { LANGUAGES, tokenizerLanguage } from "../markdown/highlight/languages.ts"
+import type { HighlightBlock, HighlightHookResult } from "../markdown/highlight/blocks.ts"
+import { hasHook, hookResults } from "../hooks/index.ts"
+import { childrenOf, type MdNode } from "../markdown/ast.ts"
+import { kitState } from "../kit/context.ts"
+import { modulePackages } from "../kit/module.ts"
+import { renderMarkdownAst } from "../markdown/render.ts"
+import { markdownAssetCode } from "../adapter/markdown.ts"
+import { componentName, type ComponentEntry } from "../scan/components.ts"
+import { ScanError } from "../scan/pages.ts"
+import { MARKDOWN_TAGS } from "../markdown/walk.ts"
+import { isMarkdownPage, markdownPageFiles, markdownPageMeta, metaExport } from "../scan/markdown-pages.ts"
+import type { RouteRecord } from "../scan/types.ts"
+import type { HamurContext } from "./context.ts"
+import { resolveAsset } from "./assets.ts"
+import { markdownPlugins } from "./markdown-plugins.ts"
+import { createImportReader } from "./import-attributes.ts"
+import { QUERY_NAMESPACE } from "./query.ts"
+import { matches } from "./transform-chain.ts"
+import { writeGenerated } from "./server-only-pages.ts"
+import { realPath } from "./paths.ts"
+import { scanLayeredMarkdownComponents } from "./layers.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
+
+const PROSE_FILE = /^Prose([A-Z][A-Za-z\d]*)$/
+const RENDER = join(import.meta.dir, "../markdown/render.ts")
+const pageFiles = new WeakMap<RouteRecord[], Map<string, string>>()
+
+/**
+ * Loads a Markdown page as its page module: the default export of the adapter's `markdownComponent` module over the
+ * parsed document, written under `<buildDir>/markdown` so the adapter's compile plugin reads it as a file, and `meta` from frontmatter.
+ * Any other `.md` file is an import, loaded as `markdownImportModule` unless a user transform's `filter.id` matches it (that transform then gets the source); `with { type: "text" }` keeps its source text.
+ */
+export function markdownPagePlugin(hamur: HamurContext): Bun.BunPlugin {
+  return {
+    name: "hamur-markdown-pages",
+    setup(build) {
+      const read = createImportReader()
+      // Bun loads a file by its real path (`/private/var/…` for a root under `/var/…` on macOS), the routes hold it as the app gave it: each page file by both.
+      const pages = (): Map<string, string> => {
+        let files = pageFiles.get(hamur.routes)
+        if (!files)
+          pageFiles.set(
+            hamur.routes,
+            (files = new Map(
+              [...markdownPageFiles(hamur.routes)].flatMap((file): Array<[string, string]> => [
+                [realPath(file), file],
+                [file, file],
+              ]),
+            )),
+          )
+        return files
+      }
+      // Bun's resolver caches a directory's entries, so a page module written into .hamur/markdown after another was resolved there is not found: every one is written before the build resolves anything.
+      const written = new Map<string, Promise<string>>()
+      build.onStart(async () => {
+        written.clear()
+        if (!hamur.adapter.markdownComponent) return
+        for (const file of new Set(pages().values())) {
+          const module = markdownPageModule(hamur, file)
+          module.catch(() => {})
+          written.set(file, module)
+        }
+        await Promise.allSettled(written.values())
+      })
+      build.onResolve({ filter: /\.md$/ }, ({ path, importer, resolveDir, namespace }) => {
+        if (!read(importer, namespace, path)?.some((use) => use.type === "text")) return undefined
+        const file = resolveAsset(hamur, path, resolveDir)
+        if (!file || pages().has(file)) return undefined
+        return { path: `${file}?raw`, namespace: QUERY_NAMESPACE }
+      })
+      build.onLoad({ filter: /\.md$/, namespace: "file" }, async ({ path }) => {
+        const page = pages().get(path)
+        if (page === undefined) {
+          if (kitState(hamur).transforms.some(({ filter }) => filter?.id && matches(filter.id, path))) return undefined
+          return { contents: await markdownImportModule(hamur, path), loader: "js" }
+        }
+        if (!hamur.adapter.markdownComponent) return undefined
+        const module = written.get(page) ?? markdownPageModule(hamur, page)
+        written.delete(page)
+        return { contents: await module, loader: "js" }
+      })
+    },
+  }
+}
+
+/** `import post, { frontmatter, headings, html, ast } from "./post.md"` as a module over the parsed document. */
+export async function markdownImportModule(hamur: HamurContext, file: string): Promise<string> {
+  const { markdown } = hamur.options
+  const { document, assets, hookHtml } = await parseWithAssets(hamur, file)
+  const { ast, frontmatter, headings, excerpt, ...rest } = document
+  const json = (value: unknown) => JSON.stringify(value)
+  const fill = markdownAssetCode(assets, Object.keys(assets).length > 0 ? imageModuleOf(hamur) : undefined)
+  const raw = markdown.html === true || hookHtml
+  const html = fill ? `renderMarkdownAst(ast, { html: ${raw} })` : json(renderMarkdownAst(ast, { html: raw }))
+  return [
+    ...(fill ? [fill.imports, `import { renderMarkdownAst } from ${json(RENDER)};`] : []),
+    `export const ast = ${fill ? fill.fill(json(ast)) : json(ast)};`,
+    `export const frontmatter = ${json(frontmatter)};`,
+    `export const headings = ${json(headings)};`,
+    `export const html = ${html};`,
+    `const excerpt = ${excerpt ? `["root", {}, ...ast.slice(${ast.indexOf(excerpt[2]!)}, ${ast.indexOf(excerpt[2]!) + excerpt.length - 2})]` : "undefined"};`,
+    `export default { ...${json(rest)}, ast, frontmatter, headings, excerpt, html };`,
+    "",
+  ].join("\n")
+}
+
+/** The build's `markdown:highlight` hooks as one function, the first result that is not `undefined` winning; `html()` tells whether one returned HTML. */
+export function markdownHighlightHook(hamur: HamurContext): {
+  hook: ((block: HighlightBlock) => Promise<HighlightHookResult>) | undefined
+  html(): boolean
+} {
+  let html = false
+  const hook = hasHook(hamur.hooks, "markdown:highlight")
+    ? async (block: HighlightBlock): Promise<HighlightHookResult> => {
+        const result = (await hookResults(hamur.hooks, "markdown:highlight", block)).find(
+          (value) => value !== undefined,
+        )
+        if (typeof result === "string") html = true
+        return result
+      }
+    : undefined
+  return { hook, html: () => html }
+}
+
+/** `markdown.highlight.langs` and `excludeLangs` name built-in languages or ones a module added, so they are checked once modules have run. */
+export function checkHighlightLanguages(hamur: HamurContext): void {
+  const setting = hamur.options.markdown.highlight
+  if (!setting) return
+  const extra = kitState(hamur).highlightLanguages
+  for (const key of ["langs", "excludeLangs"] as const) {
+    ;(setting[key] ?? []).forEach((entry, index) => {
+      if (!tokenizerLanguage(entry, extra))
+        throw new Error(
+          `markdown.highlight.${key}[${index}] ${JSON.stringify(entry)} is not a tokenizer language (have: ${[...LANGUAGES, ...extra].map((language) => language.name).join(", ")})`,
+        )
+    })
+  }
+}
+
+/** `hookHtml`: a `markdown:highlight` hook returned HTML, which the app's own build code wrote, so it is rendered under `markdown.html: false` too. */
+async function parseWithAssets(
+  hamur: HamurContext,
+  file: string,
+): Promise<{ document: MarkdownDocument; assets: Record<string, string>; hookHtml: boolean }> {
+  const { rootDir, markdown, site } = hamur.options
+  const shown = shownPath(rootDir, file)
+  const source = await Bun.file(file).text()
+  const plugins = markdownPlugins(hamur) ?? {
+    remark: [],
+    rehype: [],
+    warn: (message: string) => buildLogger("markdown").warn(message),
+  }
+  const highlight = markdownHighlightHook(hamur)
+  const document = await parseMarkdownWith(
+    source,
+    { ...markdown, file: shown, ...(site?.url === undefined ? {} : { siteUrl: site.url }) },
+    plugins,
+    highlight.hook,
+    kitState(hamur).highlightLanguages,
+  )
+  const assets: Record<string, string> = {}
+  for (const src of document.assets) {
+    const target = /^[~@]/.test(src) ? resolveAsset(hamur, src, dirname(file)) : resolve(dirname(file), src)
+    if (!target || !(await Bun.file(target).exists())) {
+      const line = source.split("\n").findIndex((text) => text.includes(`](${src}`) || text.includes(`](<${src}`))
+      throw new Error(`${shown}${line === -1 ? "" : `:${line + 1}`}: image ${src} not found`)
+    }
+    assets[src] = target
+  }
+  return { document, assets, hookHtml: highlight.html() }
+}
+
+/** The module a Markdown image's URL goes through: `@hamur/image`'s entry for the adapter's library when the module is installed. */
+function imageSource(hamur: HamurContext): { imageModule?: string } {
+  const imageModule = imageModuleOf(hamur)
+  return imageModule === undefined ? {} : { imageModule }
+}
+
+function imageModuleOf(hamur: HamurContext): string | undefined {
+  return modulePackages(hamur.options.modules).includes("@hamur/image")
+    ? `@hamur/image/${hamur.options.framework}`
+    : undefined
+}
+
+/** A relative link to a `.md` file that is a Markdown page of the route table becomes that page's path; any other link stays as written. */
+function routeLinks(hamur: HamurContext, file: string, ast: MdNode): void {
+  let paths: Map<string, string> | undefined
+  const collect = (routes: RouteRecord[], into: Map<string, string>): Map<string, string> => {
+    for (const route of routes) {
+      if (isMarkdownPage(route.file)) into.set(route.file, route.path)
+      collect(route.children, into)
+    }
+    return into
+  }
+  const visit = (node: MdNode): void => {
+    if (typeof node === "string") return
+    const href = node[1].href
+    const match =
+      node[0] === "a" && typeof href === "string"
+        ? /^((?![a-z][a-z\d+.-]*:)[^/#?][^#?]*\.md)([#?].*)?$/i.exec(href)
+        : null
+    if (match) {
+      paths ??= collect(hamur.routes, new Map())
+      const path = paths.get(resolve(dirname(file), match[1]!))
+      if (path !== undefined) node[1] = { ...node[1], href: `${path}${match[2] ?? ""}` }
+    }
+    for (const child of childrenOf(node)) visit(child)
+  }
+  visit(ast)
+}
+
+/** The `app/components/content/Prose<Tag>.<ext>` files by `Prose<Tag>`; a name that is not a Markdown element is an error. */
+async function proseFiles(hamur: HamurContext): Promise<{ prose: ComponentEntry[]; rest: ComponentEntry[] }> {
+  const prose: ComponentEntry[] = []
+  const rest: ComponentEntry[] = []
+  for (const entry of await scanLayeredMarkdownComponents(hamur.options, hamur.adapter.extensions)) {
+    const match = PROSE_FILE.exec(entry.name)
+    if (!match) {
+      rest.push(entry)
+      continue
+    }
+    const tag = match[1]!.toLowerCase()
+    if (!MARKDOWN_TAGS.has(tag) || tag === "root" || tag === "span" || tag === "template") {
+      throw new ScanError(
+        "HAMUR_E1134",
+        `"${tag}" is not a Markdown element; a Markdown component is named in kebab case in Markdown and in PascalCase here (${match[1]}${extname(entry.file)})`,
+        { at: shownPath(hamur.options.rootDir, entry.file) },
+      )
+    }
+    prose.push(entry)
+  }
+  return { prose, rest }
+}
+
+/** `#hamur/markdown-components`, a loader per `app/components/content/<PascalName>.<ext>` by its Markdown name (`MyCard` → `my-card`), for documents rendered at run time, and `prose`, the `Prose<Tag>` files imported by `Prose<Tag>`. */
+export async function markdownComponentsModule(hamur: HamurContext): Promise<string> {
+  const { prose, rest } = await proseFiles(hamur)
+  const q = (value: string) => JSON.stringify(value)
+  const imports = prose.map(({ file }, index) => `import Prose${index} from ${q(file)};\n`).join("")
+  return `${imports}export const prose = {${prose.map(({ name }, index) => `\n  ${q(name)}: Prose${index},`).join("")}${prose.length ? "\n" : ""}};\nexport default {${rest.map(({ name, file }) => `\n  ${q(markdownName(name))}: () => import(${q(file)}),`).join("")}${rest.length ? "\n" : ""}};\n`
+}
+
+const markdownName = (pascal: string) => pascal.replace(/(?<=[a-z0-9])(?=[A-Z])/g, "-").toLowerCase()
+
+/** The file of each component the document names, from `app/components/content/`; a name no file provides is a build warning. */
+async function pageComponents(
+  hamur: HamurContext,
+  document: MarkdownDocument,
+  shown: string,
+): Promise<Record<string, string>> {
+  const { prose, rest } = await proseFiles(hamur)
+  const components: Record<string, string> = Object.fromEntries(prose.map(({ name, file }) => [name, file]))
+  if (document.components.length === 0) return components
+  const files = new Map(rest.map((entry) => [entry.name, entry.file]))
+  for (const name of document.components) {
+    const pascal = componentName(name)
+    const found = files.get(pascal)
+    if (found) components[name] = found
+    else
+      buildLogger("markdown").warn(
+        `${shown}: ${diagnostic("HAMUR_W1223", `no component for "${name}" (${shownPath(hamur.options.rootDir, join(hamur.options.srcDir, "components", "content", pascal))}.<ext>)`)}`,
+      )
+  }
+  return components
+}
+
+export async function markdownPageModule(hamur: HamurContext, file: string): Promise<string> {
+  const { rootDir, buildDir, markdown } = hamur.options
+  const shown = shownPath(rootDir, file)
+  const { document, assets, hookHtml } = await parseWithAssets(hamur, file)
+  routeLinks(hamur, file, document.ast)
+  const meta = markdownPageMeta(document.frontmatter, shown)
+  const components = await pageComponents(hamur, document, shown)
+  const { contents, extension } = hamur.adapter.markdownComponent!.module({
+    document,
+    file,
+    components,
+    html: markdown.html === true || hookHtml,
+    ...(Object.keys(assets).length > 0 ? { assets, ...imageSource(hamur) } : {}),
+  })
+  const path = writeGenerated(
+    join(
+      buildDir,
+      "markdown",
+      `${basename(file, ".md")}-${Bun.hash(relative(rootDir, file)).toString(36)}${extension}`,
+    ),
+    contents,
+  )
+  return `export { default } from ${JSON.stringify(path)};\n${metaExport(meta)}`
+}

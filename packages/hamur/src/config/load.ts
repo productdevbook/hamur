@@ -1,0 +1,496 @@
+import { stat } from "node:fs/promises"
+import { basename, dirname, extname, join, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
+import { generatePreset, getPreset, loadPreset, runtimeName, selectPreset } from "../presets/index.ts"
+import { createOpenAPI, type OpenAPIConfig } from "../server/openapi.ts"
+import { isPlainObject, merge } from "../shared/merge.ts"
+import { cdnURLOf } from "../shared/public-url.ts"
+import { finiteRouteRule } from "../shared/route-rules.ts"
+import { resolveGraphQL } from "./graphql.ts"
+import {
+  allowsInlineStyles,
+  createDefaults,
+  hashPagesNeedSri,
+  INLINE_STYLES_CSP_ERROR,
+  resolveClientReports,
+  resolveCsp,
+  resolveHealth,
+  resolveMaintenance,
+  resolveSri,
+  SRI_REQUIRED_ERROR,
+  resolveMetrics,
+  resolveLogOtlp,
+  resolveETag,
+  resolveCompress,
+  resolvePubsub,
+  resolveSyncedState,
+  resolveOriginCheck,
+  resolveRequestLog,
+  resolveSecurityHeaders,
+  resolveTracing,
+} from "./defaults.ts"
+import { applyEnvBlocks, envBlockKind } from "./blocks.ts"
+import { detectFramework } from "./detect.ts"
+import { assertMode, loadDotenv, loadModeDotenv, resetDotenv } from "./dotenv.ts"
+import { buildLogger, readLogEnv, setBuildLogLevel, type LogLevel } from "../log/index.ts"
+import { recordExplicit } from "./explicit.ts"
+import { ConfigError, formatLog, shownPath, type LogPosition } from "./errors.ts"
+import { loadLayers } from "./layers.ts"
+import { loadRedirects } from "./redirects.ts"
+import { assign, parseAssignment, readRcFiles, valueAt, type Assignment, type RcFile } from "./rc.ts"
+import type { CheckedModules, HamurConfig, ModuleEntry, ResolvedConfig } from "./types.ts"
+import { spaLoaderElement } from "../shared/spa-loader.ts"
+import { defaultRootId } from "../shared/app-id.ts"
+import { siteBase } from "../shared/site.ts"
+import { withDriverPaths } from "../storage/built-in.ts"
+import { configWarnings, normalizePath, stringModuleProblem, unknownHookWarnings, validateConfig } from "./validate.ts"
+import { readImportSources } from "./imports.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
+
+export const CONFIG_FILE_NAMES = ["hamur.config.ts", "hamur.config.js", "hamur.config.mjs"]
+
+/** `--config`, `--set` and `--log-level`, the options of every command that loads the config. */
+export interface ConfigFlags {
+  /** `--config <file>`: resolved from `rootDir` and loaded in place of `hamur.config.*`. */
+  configFile?: string
+  /** `--set <key>=<value>`, each as written; they win over the config file, its layers and the rc files. */
+  set?: string[]
+  /** `--log-level`: the build logger's level over `HAMUR_LOG_LEVEL` and the `logLevel` key. */
+  logLevel?: LogLevel | "silent"
+  /** `--debug`: every `debug` kind on, and the level stays the one `--debug` set. */
+  debug?: boolean
+}
+
+export interface LoadConfigOptions extends ConfigFlags {
+  rootDir?: string
+  dev?: boolean
+  dotenv?: string
+  /** `--mode`: reads `.env.<mode>` and `.env.<mode>.local` from `rootDir`. */
+  mode?: string
+  overrides?: HamurConfig
+  /** `hamur generate`: an unset `--preset` becomes the variant that prerenders for the selected preset (`generatePreset`). */
+  generate?: boolean
+  /** `false` skips the rc files: `hamur warm` reads no developer settings. */
+  rc?: boolean
+  /**
+   * Runs after resolving and before the config is frozen; the `config:resolved` hook is called here. `userKeys` are the top-level
+   * keys the config files set. It returns the hook names the loaded modules declare, which `hooks` is then checked against too.
+   */
+  onResolved?: (config: ResolvedConfig, info: { userKeys: string[] }) => void | string[] | Promise<void | string[]>
+}
+
+export async function findConfigFile(rootDir: string): Promise<string | undefined> {
+  for (const name of CONFIG_FILE_NAMES) {
+    const file = join(rootDir, name)
+    if (await Bun.file(file).exists()) return file
+  }
+  return undefined
+}
+
+const CONFIG_EXTENSIONS = [".ts", ".js", ".mjs"]
+
+/** The config file of `rootDir`: `configFile` resolved from it, else the first of `CONFIG_FILE_NAMES`. */
+export async function configFileOf(rootDir: string, configFile?: string): Promise<string | undefined> {
+  if (configFile === undefined) return findConfigFile(rootDir)
+  if (!CONFIG_EXTENSIONS.includes(extname(configFile)))
+    throw new ConfigError(
+      "HAMUR_E0008",
+      "--config must name a .ts, .js or .mjs file (got " + JSON.stringify(configFile) + ")",
+    )
+  const file = resolve(rootDir, configFile)
+  if (!(await stat(file).catch(() => undefined))?.isFile())
+    throw new ConfigError("HAMUR_E0009", "Config file not found: " + file)
+  return file
+}
+
+interface SetEntry extends Assignment {
+  raw: string
+}
+
+const FIXED_BY_SET: Record<string, string> = {
+  rootDir: "rootDir is the [root] argument",
+  extends: "layers load before overrides apply; set it in the config file",
+  dev: "dev is fixed before overrides apply; set it in the config file",
+}
+
+function parseSet(raw: string): SetEntry {
+  if (!raw.includes("="))
+    throw new ConfigError("HAMUR_E0010", "--set needs key=value (got " + JSON.stringify(raw) + ")")
+  const parsed = parseAssignment(raw)
+  if (typeof parsed === "string") throw new ConfigError("HAMUR_E0011", "--set " + raw + ": " + parsed)
+  const first = parsed.path[0]!
+  if (first.startsWith("$"))
+    throw new ConfigError("HAMUR_E0012", "--set " + first + ": blocks are read from the config file")
+  if (Object.hasOwn(FIXED_BY_SET, first))
+    throw new ConfigError("HAMUR_E0013", "--set " + first + ": " + FIXED_BY_SET[first])
+  return { ...parsed, raw }
+}
+
+/** The `--set` values as one source; an append adds to the array the lower sources hold at its path. */
+function setSource(entries: SetEntry[], lower: HamurConfig): HamurConfig | undefined {
+  if (!entries.length) return undefined
+  const source: Record<string, unknown> = {}
+  for (const entry of entries) assign(source, entry, entry.append ? valueAt(lower, entry.path) : undefined)
+  return source as HamurConfig
+}
+
+/** A check's line names the `--set` or rc line its key came from; `higher` are the sources above the rc files. */
+function withSource(line: string, sets: SetEntry[], rcFiles: RcFile[], higher: Array<HamurConfig | undefined>): string {
+  const key = /^\S+/.exec(line)?.[0] ?? ""
+  const touches = (entry: Assignment) => {
+    if (entry.key === key || entry.key.startsWith(key + ".")) return true
+    return (
+      key.startsWith(entry.key + ".") && valueAt(entry.value, key.slice(entry.key.length + 1).split(".")) !== undefined
+    )
+  }
+  const set = sets.findLast(touches)
+  if (set) return "--set " + set.raw + ": " + line
+  const above = [...higher]
+  for (const rc of rcFiles) {
+    const entry = rc.entries.findLast(touches)
+    if (entry && !above.some((source) => valueAt(source, entry.path) !== undefined))
+      return line + ", from " + entry.shown + ":" + entry.line
+    above.push(rc.config)
+  }
+  return line
+}
+
+function resolveDebug(value: HamurConfig["debug"], flag: boolean): ResolvedConfig["debug"] {
+  if (flag || value === true) return { hooks: true, templates: true, modules: true }
+  const kinds: Record<string, unknown> = isPlainObject(value) ? value : {}
+  return { hooks: kinds.hooks === true, templates: kinds.templates === true, modules: kinds.modules === true }
+}
+
+type Logged = { message: string; position?: LogPosition | null }
+
+function describeLoadFailure(error: unknown, file: string, rootDir: string): string {
+  if (error instanceof AggregateError && error.errors.length)
+    return error.errors.map((entry) => formatLog(rootDir, entry as Logged)).join("\n")
+  if (!(error instanceof Error)) return String(error)
+  if ((error as Partial<Logged>).position) return formatLog(rootDir, error)
+  const failure = error
+  const stack = failure.stack ?? ""
+  const start = stack.indexOf(`${file}:`)
+  const at = start >= 0 ? /^\d+:\d+/.exec(stack.slice(start + file.length + 1))?.[0] : undefined
+  return at ? `${failure.message}\n  at ${shownPath(rootDir, file)}:${at}` : failure.message
+}
+
+async function readConfigFile(file: string, rootDir: string): Promise<HamurConfig> {
+  let mod: { default?: unknown }
+  try {
+    mod = await import(pathToFileURL(file).href)
+  } catch (error) {
+    throw new ConfigError("HAMUR_E0014", `Cannot load ${basename(file)}:\n${describeLoadFailure(error, file, rootDir)}`)
+  }
+  await readImportSources(file)
+  const value = mod.default
+  if (value === undefined) return {}
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new ConfigError("HAMUR_E0015", `${basename(file)} must default-export a config object`)
+  }
+  return withDriverPaths(value as HamurConfig, dirname(file))
+}
+
+async function directoryProblem(path: string): Promise<boolean> {
+  return !(await stat(path).catch(() => undefined))?.isDirectory()
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value === null || typeof value !== "object" || Object.isFrozen(value)) return value
+  if (Object.getPrototypeOf(value) !== Object.prototype && !Array.isArray(value)) return value
+  Object.freeze(value)
+  for (const child of Object.values(value)) deepFreeze(child)
+  return value
+}
+
+function resolveOpenAPI(value: boolean | OpenAPIConfig | undefined): ResolvedConfig["server"]["openapi"] {
+  if (value === false || value === undefined) return false
+  const config = value === true ? {} : value
+  const { path, ui } = createOpenAPI(config)
+  return {
+    ...config,
+    path,
+    ui: ui ? { provider: ui.provider, path: ui.path } : false,
+    prerender: config.prerender ?? false,
+  }
+}
+
+export async function loadConfig(options: LoadConfigOptions = {}): Promise<ResolvedConfig> {
+  const rootDir = resolve(options.rootDir ?? process.cwd())
+  const rootInfo = await stat(rootDir).catch(() => undefined)
+  if (!rootInfo) throw new ConfigError("HAMUR_E0016", `Root directory not found: ${rootDir}`)
+  if (!rootInfo.isDirectory()) throw new ConfigError("HAMUR_E0017", `Root is not a directory: ${rootDir}`)
+  resetDotenv()
+  if (options.mode !== undefined) {
+    assertMode(options.mode)
+    await loadModeDotenv(rootDir, options.mode)
+  }
+  if (options.dotenv) await loadDotenv(resolve(rootDir, options.dotenv))
+
+  const sets = (options.set ?? []).map(parseSet)
+  const file = await configFileOf(rootDir, options.configFile)
+  const userConfig = file ? await readConfigFile(file, rootDir) : {}
+  const rcFiles = options.rc === false ? [] : await readRcFiles(rootDir)
+  const dev = options.dev ?? userConfig.dev ?? false
+
+  const mode = options.mode ?? (dev ? "development" : "production")
+  const kind = envBlockKind(dev)
+  const blockProblems: string[] = []
+  const blockKeys: string[] = []
+  const overrides = withDriverPaths(options.overrides, rootDir)
+  const appConfig = merge<HamurConfig>(overrides, userConfig)
+  const loaded = await loadLayers(appConfig, rootDir, async (dir) => {
+    const layerFile = await findConfigFile(dir)
+    if (!layerFile) return {}
+    const found: string[] = []
+    const own = applyEnvBlocks(await readConfigFile(layerFile, rootDir), kind, mode, found, blockKeys)
+    const stringModule = stringModuleProblem(own?.modules)
+    if (stringModule) throw new ConfigError("HAMUR_E0220", stringModule, { at: shownPath(rootDir, layerFile) })
+    blockProblems.push(...found.map((line) => `${shownPath(rootDir, layerFile)}: ${line}`))
+    return own ?? {}
+  })
+  const overridden = applyEnvBlocks(overrides, kind, mode, blockProblems)
+  const below = [
+    applyEnvBlocks(userConfig, kind, mode, blockProblems, blockKeys),
+    ...loaded.map((entry) => entry.config),
+    ...rcFiles.map((rc) => rc.config),
+  ]
+  const defaults = createDefaults(dev)
+  const fromSet = setSource(sets, merge<HamurConfig>(overridden, ...below, defaults))
+  const sources = [overridden, fromSet, ...below]
+  const merged = merge<HamurConfig>(...sources, defaults)
+  const root = resolve(rootDir, merged.rootDir ?? ".")
+  const srcDir = resolve(root, merged.srcDir ?? "app")
+  const aboveRc = sources.slice(0, sources.length - rcFiles.length)
+  const stringModule = stringModuleProblem(merged.modules)
+  if (stringModule) throw new ConfigError("HAMUR_E0220", stringModule)
+  const problems = [...blockProblems, ...validateConfig(merged).map((line) => withSource(line, sets, rcFiles, aboveRc))]
+  if (merged.srcDir !== undefined && (await directoryProblem(srcDir))) problems.push(`srcDir does not exist: ${srcDir}`)
+  if (!problems.length) {
+    for (const [index, entry] of (merged.devServer?.handlers ?? []).entries()) {
+      if (!(await stat(resolve(root, entry.handler)).catch(() => undefined))?.isFile())
+        problems.push(`devServer.handlers[${index}].handler ${JSON.stringify(entry.handler)} does not exist`)
+    }
+  }
+  if (problems.length)
+    throw new ConfigError(
+      "HAMUR_E0018",
+      `Invalid config (${file ? basename(file) : "overrides"}):\n${problems.map((line) => `  ${line}`).join("\n")}`,
+    )
+  const keyLevel =
+    !options.debug &&
+    readLogEnv(process.env).level === undefined &&
+    sources.some((source) => source?.logLevel !== undefined)
+      ? merged.logLevel
+      : undefined
+  const level = options.logLevel ?? keyLevel
+  if (level !== undefined) setBuildLogLevel(level)
+  const log = buildLogger("hamur")
+  if (file) log.debug("Config loaded", { file: shownPath(rootDir, file) })
+  else log.debug("No config file", { rootDir })
+  for (const warning of configWarnings(merged)) log.warn(warning)
+  const lowerHosts = (hosts: string[] | true) => (hosts === true ? true : hosts.map((entry) => entry.toLowerCase()))
+  merged.devServer = {
+    ...merged.devServer!,
+    open: merged.devServer!.open === true ? "/" : merged.devServer!.open || false,
+    allowedHosts: lowerHosts(merged.devServer!.allowedHosts!),
+  }
+  // iterations is filled after the check, which tells a configured count under argon2id from the default
+  merged.server = {
+    ...merged.server!,
+    allowedHosts: lowerHosts(merged.server!.allowedHosts!),
+    passwordHash: { iterations: 600000, ...merged.server!.passwordHash },
+  }
+  const cache = merged.server!.cache!
+  const cacheDefaults = cache.defaults!
+  // the defaults reach the server entry as JSON, where `Infinity` would become `null`; `0` waits as long
+  if (cacheDefaults.maxResolveTime === Infinity)
+    merged.server = { ...merged.server!, cache: { ...cache, defaults: { ...cacheDefaults, maxResolveTime: 0 } } }
+  merged.routeRules = Object.fromEntries(
+    Object.entries(merged.routeRules ?? {}).map(([pattern, rule]) => [pattern, finiteRouteRule(rule)]),
+  )
+  // `app.scripts: false` is the rule `scripts: false` on every path, so the adapters read one signal (route.meta.scripts)
+  const everywhere = merged.routeRules["/**"]
+  if (merged.app?.scripts === false) {
+    if (!Array.isArray(everywhere)) merged.routeRules["/**"] = { ...everywhere, scripts: false }
+    else if (everywhere[0] && everywhere[0].when === undefined)
+      merged.routeRules["/**"] = [{ ...everywhere[0], scripts: false }, ...everywhere.slice(1)]
+  }
+  merged.app = {
+    ...merged.app!,
+    baseURL: normalizePath(merged.app!.baseURL!),
+    buildAssetsDir: normalizePath(merged.app!.buildAssetsDir!),
+    cdnURL: cdnURLOf(merged.app!.cdnURL) ?? "",
+    linkProtocols: merged.app!.linkProtocols!.map((scheme) => scheme.toLowerCase()),
+  }
+  const configuredMeta = merge<HamurConfig>(...sources).app?.head?.meta
+  if (configuredMeta && merged.app?.head) {
+    merged.app.head = { ...merged.app.head, meta: [...(defaults.app?.head?.meta ?? []), ...configuredMeta] }
+  }
+  if (typeof merged.app?.head?.titleTemplate === "function") {
+    throw new ConfigError(
+      "HAMUR_E0019",
+      "app.head.titleTemplate must be a string in hamur.config.ts; use useHead({ titleTemplate }) for a function",
+    )
+  }
+  for (const platform of ["vercel", "netlify"] as const) {
+    const section = (merged as Record<string, unknown>)[platform]
+    if (!isPlainObject(section) || !isPlainObject(section.functions))
+      throw new ConfigError("HAMUR_E0020", `${platform}.functions must be an object`)
+    if (!isPlainObject(section.config)) throw new ConfigError("HAMUR_E0020", `${platform}.config must be an object`)
+    if (section.config.images !== undefined && !isPlainObject(section.config.images))
+      throw new ConfigError("HAMUR_E0020", `${platform}.config.images must be an object`)
+  }
+  const runtime = merged.vercel!.runtime
+  if (runtime !== "node" && runtime !== "bun" && runtime !== "edge")
+    throw new ConfigError(
+      "HAMUR_E0020",
+      `vercel.runtime must be "node", "bun" or "edge" (got ${JSON.stringify(runtime)})`,
+    )
+  if (merged.netlify!.edge !== undefined && typeof merged.netlify!.edge !== "boolean")
+    throw new ConfigError("HAMUR_E0020", `netlify.edge must be a boolean (got ${JSON.stringify(merged.netlify!.edge)})`)
+  const layers = loaded.map((entry) => entry.layer)
+  const layerModules = layers.toReversed().flatMap((layer) => layer.modules)
+  const absolute = (value: string | undefined, fallback: string) => resolve(root, value ?? fallback)
+
+  const framework = merged.framework ?? (await detectFramework(root))
+  if (merged.experimental?.svelteAsync && framework !== "svelte")
+    throw new ConfigError(
+      "HAMUR_E0021",
+      `experimental.svelteAsync needs the svelte adapter (framework is "${framework}")`,
+    )
+  if (merged.experimental?.reactCompiler && framework !== "react")
+    throw new ConfigError(
+      "HAMUR_E0022",
+      `experimental.reactCompiler needs the react adapter (framework is "${framework}")`,
+    )
+  if (merge<HamurConfig>(...sources).react !== undefined && framework !== "react")
+    throw new ConfigError("HAMUR_E0023", `react needs the react adapter (framework is "${framework}")`)
+  if (framework === "html" && merged.app?.keepalive)
+    log.warn(diagnostic("HAMUR_W0197", "app.keepalive has no effect in html apps (no component state)"))
+
+  const clientReports = resolveClientReports(merged.server?.clientReports)
+  if (clientReports && clientReports.traces && !resolveTracing(merged.server?.tracing))
+    throw new ConfigError("HAMUR_E0025", "server.clientReports.traces needs server.tracing")
+  const reportPath = clientReports ? clientReports.path : "/_hamur/reports"
+  const reportURL = `${merged.app!.baseURL!.replace(/\/+$/, "")}${reportPath.startsWith("/") ? reportPath : `/${reportPath}`}`
+  const csp = resolveCsp(merged.server?.csp, reportURL)
+  if (merged.build?.sri === false && hashPagesNeedSri(csp)) throw new ConfigError("HAMUR_E0026", SRI_REQUIRED_ERROR)
+  if (merged.build?.inlineStyles && !allowsInlineStyles(csp))
+    throw new ConfigError("HAMUR_E0027", INLINE_STYLES_CSP_ERROR)
+  const subresources = resolveSri(
+    merged.build?.sri,
+    merged.app?.crossOrigin ?? (merged.app?.cdnURL && !dev ? "anonymous" : undefined),
+    csp,
+  )
+  const openapi = resolveOpenAPI(merged.server?.openapi)
+  const graphql = resolveGraphQL(merged.server?.graphql, {
+    dev,
+    maxBodySize: merged.server?.maxBodySize ?? 1048576,
+    openapiPath: openapi ? openapi.path : undefined,
+  })
+  const spaTemplate = await readSpaLoadingTemplate(merged.app!.spaLoadingTemplate, root, srcDir)
+  const spaLoader = merged.app!.spaLoader!
+  const resolved = {
+    ...merged,
+    rootDir: root,
+    srcDir,
+    dir: { ...merged.dir!, pages: [merged.dir!.pages!].flat() },
+    serverDir: absolute(merged.serverDir, "server"),
+    publicDir: absolute(merged.publicDir, "public"),
+    buildDir: absolute(merged.buildDir, ".hamur"),
+    outputDir: absolute(merged.outputDir, ".output"),
+    cacheDir: absolute(merged.cacheDir, "node_modules/.cache/hamur"),
+    debug: resolveDebug(merged.debug, options.debug === true),
+    rcFiles: rcFiles.map((rc) => rc.file),
+    configFile: file ?? null,
+    extends: merged.extends ?? [],
+    framework,
+    preset:
+      options.generate && !options.overrides?.preset
+        ? generatePreset(await loadPreset(merged.preset || selectPreset(process.env), root))
+        : await loadPreset(
+            merged.netlify!.edge === true && (!merged.preset || merged.preset === "netlify")
+              ? "netlify-edge"
+              : merged.preset || selectPreset(process.env),
+            root,
+          ),
+    dev,
+    mode,
+    layers,
+    modules: [...layerModules, ...(merged.modules ?? [])],
+    css: [],
+    site: siteBase(merged.site, mode),
+    app: {
+      ...merged.app,
+      rootId: merge<HamurConfig>(...sources).app?.rootId ?? defaultRootId(merged.appId!),
+      spaLoader: { ...spaLoader, html: spaLoaderElement(spaTemplate, spaLoader.tag!, spaLoader.attrs!, merged.appId) },
+      ...(merged.build?.clientBundle === "inline" ? { history: "hash" } : {}),
+      crossOrigin: subresources.crossOrigin,
+    },
+    build: { ...merged.build, sri: subresources.sri },
+    server: {
+      ...merged.server,
+      openapi,
+      graphql,
+      securityHeaders: resolveSecurityHeaders(merged.server?.securityHeaders, dev),
+      originCheck: resolveOriginCheck(merged.server?.originCheck),
+      etag: resolveETag(merged.server?.etag),
+      compress: resolveCompress(merged.server?.compress),
+      pubsub: resolvePubsub(merged.server?.pubsub),
+      syncedState: resolveSyncedState(merged.server?.syncedState),
+      csp,
+      logRedact: [...(merged.server?.logRedact ?? [])],
+      logOtlp: resolveLogOtlp(merged.server?.logOtlp),
+      requestLog: resolveRequestLog(merged.server?.requestLog),
+      tracing: resolveTracing(merged.server?.tracing),
+      metrics: resolveMetrics(merged.server?.metrics),
+      clientReports,
+      health: resolveHealth(merged.server?.health),
+      maintenance: resolveMaintenance(merged.server?.maintenance),
+    },
+  } as ResolvedConfig
+
+  const bundle = resolved.build.clientBundle
+  if (bundle === "inline" && (resolved.ssr !== false || (!dev && runtimeName(resolved.preset) !== "static")))
+    throw new ConfigError("HAMUR_E0028", 'build.clientBundle "inline" needs ssr: false and the static preset')
+  const configuredHistory = merge<HamurConfig>(...sources).app?.history
+  if (bundle === "inline" && configuredHistory !== undefined && configuredHistory !== "hash")
+    throw new ConfigError("HAMUR_E0029", 'build.clientBundle "inline" needs app.history "hash"')
+  if (bundle !== "split" && resolved.app.routeDiscovery === "lazy")
+    throw new ConfigError(
+      "HAMUR_E0030",
+      `build.clientBundle ${JSON.stringify(bundle)} needs app.routeDiscovery "initial": lazy discovery loads route chunks`,
+    )
+  if (resolved.experimental.runtimeBaseURL && !getPreset(resolved.preset).serveStatic)
+    throw new ConfigError(
+      "HAMUR_E0031",
+      `experimental.runtimeBaseURL needs a preset that serves its own files (bun, node); preset ${JSON.stringify(resolved.preset)} does not`,
+    )
+  await loadRedirects(resolved)
+  recordExplicit(resolved, sources)
+  const moduleHooks = await options.onResolved?.(resolved, {
+    userKeys: [...sources.slice(1).flatMap((source) => Object.keys(source ?? {})), ...blockKeys],
+  })
+  for (const warning of unknownHookWarnings(Object.keys(merged.hooks ?? {}), moduleHooks ?? [])) log.warn(warning)
+  return deepFreeze(resolved)
+}
+
+/** The text of `app.spaLoadingTemplate`, else of `<srcDir>/spa-loading-template.html` when it exists, else `""`. */
+async function readSpaLoadingTemplate(
+  named: string | false | undefined,
+  root: string,
+  srcDir: string,
+): Promise<string> {
+  if (named === false) return ""
+  const file = Bun.file(named === undefined ? join(srcDir, "spa-loading-template.html") : resolve(root, named))
+  if (await file.exists()) return file.text()
+  if (named !== undefined) throw new ConfigError("HAMUR_E0032", `app.spaLoadingTemplate file not found: ${named}`)
+  return ""
+}
+
+export function defineConfig<M extends ModuleEntry[] = ModuleEntry[]>(
+  config: HamurConfig & { modules?: M & NoInfer<CheckedModules<M>> },
+): HamurConfig {
+  return config
+}

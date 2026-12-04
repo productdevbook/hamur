@@ -1,0 +1,25 @@
+{
+  "name": "svelte-basic",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "scripts": {
+    "dev": "hamur dev",
+    "build": "hamur build",
+    "preview": "hamur preview",
+    "typecheck": "hamur typegen && tsc --noEmit && svelte-check --tsconfig ./tsconfig.json",
+    "postinstall": "hamur typegen"
+  },
+  "dependencies": {
+    "@hamur/adapter-svelte": "^0.0.1",
+    "hamur": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "svelte": "^5.57.2",
+    "svelte-check": "^4.7.7",
+    "typescript": "~6.0.3"
+  }
+}

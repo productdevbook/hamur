@@ -1,0 +1,5 @@
+node_modules
+.hamur
+.output
+/test/versions-*/
+/test/mcp-*/

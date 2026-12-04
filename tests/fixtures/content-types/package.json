@@ -1,0 +1,9 @@
+{
+  "name": "content-types",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/content": "workspace:*",
+    "@hamur/adapter-html": "workspace:*"
+  }
+}

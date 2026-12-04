@@ -1,0 +1,5 @@
+/* @apply and @theme in a comment do not make this Tailwind */
+h2 {
+  color: red;
+  margin: 0 auto;
+}

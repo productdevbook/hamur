@@ -1,0 +1,15 @@
+{
+  "extends": "./base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/i18n-types.tsbuildinfo",
+    "paths": {
+      "hamur": ["../packages/hamur/src/index.ts"],
+      "hamur/*": ["../packages/hamur/src/*/index.ts"],
+      "@hamur/i18n": ["../packages/i18n/src/index.ts"],
+      "@hamur/i18n/server": ["../packages/i18n/src/server/index.ts"],
+      "@hamur/i18n/html": ["../packages/i18n/src/adapters/html.ts"],
+      "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"]
+    }
+  },
+  "include": ["../tests/fixtures/i18n-types/types", "../tests/fixtures/i18n-types/generated/types/i18n.d.ts"]
+}

@@ -1,0 +1,74 @@
+{
+  "name": "@hamur/content",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./render": "./src/render.ts",
+    "./query": "./src/query.ts",
+    "./server": "./src/server/index.ts",
+    "./react": "./src/adapters/react.ts",
+    "./vue": "./src/adapters/vue.ts",
+    "./preact": "./src/adapters/preact.ts",
+    "./svelte": "./src/adapters/svelte.ts",
+    "./solid": "./src/adapters/solid.ts",
+    "./html": "./src/adapters/html.ts"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0"
+  },
+  "peerDependencies": {
+    "hamur": "workspace:*",
+    "@hamur/adapter-react": "workspace:*",
+    "@hamur/adapter-vue": "workspace:*",
+    "@hamur/adapter-preact": "workspace:*",
+    "@hamur/adapter-svelte": "workspace:*",
+    "@hamur/adapter-solid": "workspace:*",
+    "@hamur/adapter-html": "workspace:*",
+    "react": "^19.3.1",
+    "preact": "^11.0.2",
+    "vue": "^3.5.44",
+    "svelte": "^5.57.2",
+    "solid-js": "^2.0.4",
+    "@solidjs/web": "^2.0.4"
+  },
+  "peerDependenciesMeta": {
+    "@hamur/adapter-react": {
+      "optional": true
+    },
+    "@hamur/adapter-vue": {
+      "optional": true
+    },
+    "@hamur/adapter-preact": {
+      "optional": true
+    },
+    "@hamur/adapter-svelte": {
+      "optional": true
+    },
+    "@hamur/adapter-solid": {
+      "optional": true
+    },
+    "@hamur/adapter-html": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "preact": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    },
+    "svelte": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    },
+    "@solidjs/web": {
+      "optional": true
+    }
+  }
+}

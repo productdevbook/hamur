@@ -1,0 +1,257 @@
+import { describe, expect, test } from "bun:test"
+import type { OperationDefinitionNode } from "./ast.ts"
+import { createPlanStore, execute, inputTypesFor, type PlanStore } from "./execute.ts"
+import { formatError } from "./errors.ts"
+import { parse } from "./parser.ts"
+import { loadResolvers } from "./resolvers.ts"
+import { buildSchema } from "./schema.ts"
+import { coerceVariableValues } from "./values.ts"
+
+const built = buildSchema([
+  {
+    file: "schema.graphql",
+    document: parse(`
+      type Query {
+        user: User
+        pet: Pet
+        search: [Found]
+        echo(n: Int): Int
+        loop: Int
+      }
+      type User { name: String  age: Int  friend: User }
+      interface Pet { name: String }
+      type Dog implements Pet { name: String }
+      type Cat implements Pet { name: String }
+      union Found = Dog | Cat
+    `),
+  },
+])
+const schema = built.schema!
+
+async function setup(resolvers: Record<string, unknown>) {
+  const loaded = await loadResolvers(
+    {
+      resolvers: [
+        {
+          file: "a.resolver.ts",
+          load: async () => ({
+            default: {
+              Query: {
+                user: () => ({ name: "Ada", age: 36, friend: { name: "Bob", age: 40 } }),
+                pet: () => null,
+                search: () => null,
+                echo: (_p: unknown, a: { n?: number }) => a.n,
+                loop: () => 1,
+              },
+              ...resolvers,
+            },
+          }),
+        },
+      ],
+    },
+    schema,
+  )
+  const plans = createPlanStore()
+  const documents = new Map<string, ReturnType<typeof parse>>()
+  async function run(
+    source: string,
+    variables?: Record<string, unknown>,
+    signal?: AbortSignal,
+    store: PlanStore = plans,
+  ) {
+    let document = documents.get(source)
+    if (!document) documents.set(source, (document = parse(source)))
+    const operation = document.definitions.find(
+      (definition) => definition.kind === "OperationDefinition",
+    ) as OperationDefinitionNode
+    const coerced = coerceVariableValues(inputTypesFor(schema, loaded), operation.variableDefinitions, variables)
+    return execute({
+      schema,
+      resolvers: loaded,
+      document,
+      operation,
+      plans: store,
+      variables: coerced.values,
+      context: { event: {} as never },
+      signal,
+    })
+  }
+  return { run, plans }
+}
+
+describe("plans", () => {
+  test("a second run of the same document does not collect fields again", async () => {
+    const { run, plans } = await setup({})
+    const source = "{ user { name friend { name } } }"
+    const first = await run(source)
+    const collected = plans.collections
+    expect(collected).toBe(3)
+    const second = await run(source)
+    expect(plans.collections).toBe(collected)
+    expect(second).toEqual(first)
+    expect(first.data).toEqual({ user: { name: "Ada", friend: { name: "Bob" } } })
+  })
+
+  test("a selection under @skip(if: $var) is collected per request and answers each variable value", async () => {
+    const { run, plans } = await setup({})
+    const source = "query($hide: Boolean!) { user { name age @skip(if: $hide) } }"
+    expect((await run(source, { hide: true })).data).toEqual({ user: { name: "Ada" } })
+    expect((await run(source, { hide: false })).data).toEqual({ user: { name: "Ada", age: 36 } })
+    expect((await run(source, { hide: true })).data).toEqual({ user: { name: "Ada" } })
+    expect(plans.collections).toBeGreaterThan(3)
+  })
+
+  test("selections without a variable condition stay planned next to a dynamic one", async () => {
+    const { run, plans } = await setup({})
+    const source = "query($hide: Boolean!) { user { name friend { name } age @include(if: $hide) } }"
+    await run(source, { hide: true })
+    const after = plans.collections
+    await run(source, { hide: false })
+    expect(plans.collections - after).toBe(1)
+  })
+
+  test("arguments that read a variable are coerced per request", async () => {
+    const { run } = await setup({})
+    const source = "query($n: Int) { echo(n: $n) }"
+    expect((await run(source, { n: 1 })).data).toEqual({ echo: 1 })
+    expect((await run(source, { n: 2 })).data).toEqual({ echo: 2 })
+    expect((await run(source)).data).toEqual({ echo: null })
+  })
+
+  test("the resolver sees info with the coordinate, path, return type, operation and variables", async () => {
+    const seen: unknown[] = []
+    const { run } = await setup({
+      User: {
+        friend: (_p: unknown, _a: unknown, _c: unknown, info: Record<string, unknown>) => {
+          seen.push({ ...info, path: info.path })
+          return null
+        },
+      },
+    })
+    await run("query Q($x: Int) { me: user { friend { name } } }", { x: 1 })
+    expect(seen).toEqual([
+      {
+        fieldName: "friend",
+        coordinate: "User.friend",
+        path: ["me", "friend"],
+        parentType: "User",
+        returnType: "User",
+        operation: { kind: "query", name: "Q" },
+        variables: { x: 1 },
+        directives: [],
+        signal: expect.any(AbortSignal),
+      },
+    ])
+  })
+})
+
+describe("abstract types", () => {
+  test("a missing __resolveType and no __typename is a field error", async () => {
+    const { run } = await setup({
+      Query: { pet: () => ({ name: "x" }), user: () => null, search: () => null, echo: () => 1, loop: () => 1 },
+    })
+    const result = await run("{ pet { name } }")
+    expect(result.data).toEqual({ pet: null })
+    expect(result.errors).toHaveLength(1)
+    expect(result.errors![0]!.message).toContain(
+      'Abstract type "Pet" must resolve to an Object type at runtime for field Query.pet',
+    )
+    expect(result.errors![0]!.unexpected).toBe(true)
+  })
+
+  test("a __resolveType that names a type outside the abstract type is a field error", async () => {
+    const { run } = await setup({
+      Query: { pet: () => ({ name: "x" }), user: () => null, search: () => null, echo: () => 1, loop: () => 1 },
+      Pet: { __resolveType: () => "User" },
+    })
+    const result = await run("{ pet { name } }")
+    expect(result.errors![0]!.message).toContain('Runtime Object type "User" is not a possible type for "Pet"')
+    const unknown = await setup({
+      Query: { pet: () => ({ name: "x" }), user: () => null, search: () => null, echo: () => 1, loop: () => 1 },
+      Pet: { __resolveType: () => "Nothing" },
+    })
+    expect((await unknown.run("{ pet { name } }")).errors![0]!.message).toContain('"Nothing"')
+  })
+
+  test("an async __resolveType works for unions", async () => {
+    const { run } = await setup({
+      Query: { search: () => [{ n: 1 }, { n: 2 }], pet: () => null, user: () => null, echo: () => 1, loop: () => 1 },
+      Found: { __resolveType: async (value: { n: number }) => (value.n === 1 ? "Dog" : "Cat") },
+      Dog: { name: () => "dog" },
+      Cat: { name: () => "cat" },
+    })
+    expect((await run("{ search { __typename ... on Dog { name } ... on Cat { name } } }")).data).toEqual({
+      search: [
+        { __typename: "Dog", name: "dog" },
+        { __typename: "Cat", name: "cat" },
+      ],
+    })
+  })
+})
+
+describe("errors", () => {
+  test("a resolver returning a non-promise is completed without a microtask", async () => {
+    const { run } = await setup({})
+    let settled = false
+    const pending = run("{ user { name } }").then(() => (settled = true))
+    expect(settled).toBe(false)
+    await pending
+  })
+
+  test("once the signal aborts no further resolver is called", async () => {
+    const controller = new AbortController()
+    const called: string[] = []
+    const { run } = await setup({
+      Query: {
+        user: () => {
+          called.push("user")
+          controller.abort()
+          return { name: "Ada" }
+        },
+        pet: () => null,
+        search: () => null,
+        echo: () => 1,
+        loop: () => 1,
+      },
+      User: {
+        name: () => {
+          called.push("name")
+          return "Ada"
+        },
+      },
+    })
+    const result = await run("{ user { name } }", undefined, controller.signal)
+    expect(called).toEqual(["user"])
+    expect(result.data).toEqual({ user: { name: null } })
+    expect(result.errors![0]!.message).toBe("The request was aborted.")
+    expect(formatError(result.errors![0]!, { maskErrors: true }).message).toBe("The request was aborted.")
+  })
+
+  test("unexpected errors are marked and carry coordinate and cause", async () => {
+    const boom = new Error("db down")
+    const { run } = await setup({
+      Query: {
+        user: () => {
+          throw boom
+        },
+        pet: () => null,
+        search: () => null,
+        echo: () => 1,
+        loop: () => 1,
+      },
+    })
+    const result = await run("{ user { name } }")
+    const [error] = result.errors!
+    expect(error!.unexpected).toBe(true)
+    expect(error!.coordinate).toBe("Query.user")
+    expect(error!.cause).toBe(boom)
+    expect(formatError(error!, { maskErrors: true })).toEqual({
+      message: "Internal server error",
+      locations: [{ line: 1, column: 3 }],
+      path: ["user"],
+      extensions: { code: "INTERNAL_SERVER_ERROR" },
+    })
+    expect(formatError(error!, { maskErrors: false }).message).toBe("db down")
+    expect(formatError(error!, { maskErrors: false }).extensions?.stack).toContain("db down")
+  })
+})

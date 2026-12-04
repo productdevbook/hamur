@@ -1,0 +1,7 @@
+{
+  "name": "my-app",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "my-app", "database_id": "<the id wrangler d1 create printed>" },
+  ],
+  "r2_buckets": [{ "binding": "BLOB", "bucket_name": "my-app-uploads" }],
+}

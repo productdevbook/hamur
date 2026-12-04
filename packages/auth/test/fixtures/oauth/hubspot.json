@@ -1,0 +1,19 @@
+{
+  "token": "CJSP5qf1KhICAQEYs-gDIIGOBii1hQIyGQAf3xBKmlwHjX7OIpuIFEavB2-qYAGQsF4",
+  "user": "jane@example.com",
+  "hub_domain": "demo.hubapi.com",
+  "scopes": [
+    "oauth"
+  ],
+  "scope_to_scope_group_pks": [
+    25,
+    31
+  ],
+  "trial_scopes": [],
+  "trial_scope_to_scope_group_pks": [],
+  "hub_id": 62515,
+  "app_id": 456,
+  "expires_in": 1754,
+  "user_id": 123,
+  "token_type": "access"
+}

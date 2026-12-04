@@ -1,0 +1,456 @@
+import { parse, stringify } from "./serialize.ts"
+import type { Shell } from "./shells.ts"
+
+const KEY = Symbol.for("hamur.prerender.not-found")
+
+type Registry = { [KEY]?: WeakSet<Request> }
+
+/** Marks a request the built handler answers with a plain 404 error page, whatever routes match; only an in-process caller can set it. */
+export function markNotFound(request: Request): Request {
+  ;((globalThis as Registry)[KEY] ??= new WeakSet()).add(request)
+  return request
+}
+
+export function isMarkedNotFound(request: Request): boolean {
+  return (globalThis as Registry)[KEY]?.has(request) ?? false
+}
+
+const ERROR_PAGE_KEY = Symbol.for("hamur.prerender.error-page")
+
+type ErrorPageRegistry = { [ERROR_PAGE_KEY]?: WeakMap<Request, number> }
+
+/** Marks a request the built handler answers with `createError({ status })` through the app error page, whatever routes match; only an in-process caller can set it. */
+export function markErrorPage(request: Request, status: number): Request {
+  ;((globalThis as ErrorPageRegistry)[ERROR_PAGE_KEY] ??= new WeakMap()).set(request, status)
+  return request
+}
+
+export function markedErrorPage(request: Request): number | undefined {
+  return (globalThis as ErrorPageRegistry)[ERROR_PAGE_KEY]?.get(request)
+}
+
+const REDIRECT_PAGE_KEY = Symbol.for("hamur.prerender.redirect-page")
+
+export interface RedirectPageProps {
+  from: string
+  to: string
+  status: 301 | 302 | 303 | 307 | 308
+}
+
+type RedirectPageRegistry = { [REDIRECT_PAGE_KEY]?: WeakMap<Request, RedirectPageProps> }
+
+/** Marks a request the built handler answers with `app/redirect.<ext>` rendered with `props`; only an in-process caller can set it. */
+export function markRedirectPage(request: Request, props: RedirectPageProps): Request {
+  ;((globalThis as RedirectPageRegistry)[REDIRECT_PAGE_KEY] ??= new WeakMap()).set(request, props)
+  return request
+}
+
+export function markedRedirectPage(request: Request): RedirectPageProps | undefined {
+  return (globalThis as RedirectPageRegistry)[REDIRECT_PAGE_KEY]?.get(request)
+}
+
+const REDIRECT_KEY = Symbol.for("hamur.prerender.middleware-redirect")
+
+type ResponseRegistry = { [REDIRECT_KEY]?: WeakSet<Response> }
+
+/** Marks the answer built for a route middleware's `redirect()`, which depends on the request and so is not prerendered; only an in-process caller sees it. */
+export function markMiddlewareRedirect(response: Response): Response {
+  ;((globalThis as ResponseRegistry)[REDIRECT_KEY] ??= new WeakSet()).add(response)
+  return response
+}
+
+export function isMiddlewareRedirect(response: Response): boolean {
+  return (globalThis as ResponseRegistry)[REDIRECT_KEY]?.has(response) ?? false
+}
+
+const NONCE_KEY = Symbol.for("hamur.prerender.nonce")
+
+type NonceRegistry = { [NONCE_KEY]?: WeakSet<Response> }
+
+/** Marks a document written with a CSP nonce, which is per request and so is not prerendered. */
+export function markNonce(response: Response): Response {
+  ;((globalThis as NonceRegistry)[NONCE_KEY] ??= new WeakSet()).add(response)
+  return response
+}
+
+export function hasNonce(response: Response): boolean {
+  return (globalThis as NonceRegistry)[NONCE_KEY]?.has(response) ?? false
+}
+
+const PRERENDER_KEY = Symbol.for("hamur.prerender.request")
+
+type PrerenderRegistry = { [PRERENDER_KEY]?: WeakSet<Request> }
+
+/** Marks a request of the prerender crawl, which the handler serves untraced, so no written document carries a trace id. */
+export function markPrerender(request: Request): Request {
+  ;((globalThis as PrerenderRegistry)[PRERENDER_KEY] ??= new WeakSet()).add(request)
+  return request
+}
+
+export function isPrerender(request: Request): boolean {
+  return (globalThis as PrerenderRegistry)[PRERENDER_KEY]?.has(request) ?? false
+}
+
+const FULL_PAYLOAD_KEY = Symbol.for("hamur.prerender.full-payload")
+
+type FullPayloadRegistry = { [FULL_PAYLOAD_KEY]?: WeakSet<Request> }
+
+/** The page's payload holds every route's `load` data, of a shell and of a `serialization: "never"` route too; the crawl writes it into `_payload.json`. */
+export function markFullPayload(request: Request): Request {
+  ;((globalThis as FullPayloadRegistry)[FULL_PAYLOAD_KEY] ??= new WeakSet()).add(request)
+  return request
+}
+
+export function isFullPayload(request: Request): boolean {
+  return (globalThis as FullPayloadRegistry)[FULL_PAYLOAD_KEY]?.has(request) ?? false
+}
+
+const FULL_RENDER_KEY = Symbol.for("hamur.prerender.full-render")
+
+type FullRenderRegistry = { [FULL_RENDER_KEY]?: WeakSet<Request> }
+
+/** Under config `ssr: false` the handler renders this request's page in full, unless the page's meta or its rule says `ssr: false`; only an in-process caller can set it. */
+export function markFullRender(request: Request): Request {
+  ;((globalThis as FullRenderRegistry)[FULL_RENDER_KEY] ??= new WeakSet()).add(request)
+  return request
+}
+
+export function isFullRender(request: Request): boolean {
+  return (globalThis as FullRenderRegistry)[FULL_RENDER_KEY]?.has(request) ?? false
+}
+
+/** Set to `inputs` on a prerender request to a `prerender` function's endpoint, which then answers the list `prerender.inputs()` returns instead of calling the function. */
+export const PRERENDER_INPUTS_HEADER = "x-hamur-prerender"
+
+const CALLS_KEY = Symbol.for("hamur.prerender.function-calls")
+
+export interface RecordedFunctionCall {
+  input: unknown
+  path: string
+}
+
+type CallRegistry = { [CALLS_KEY]?: Map<string, RecordedFunctionCall[]> }
+
+/** Notes an in-process call of a server function made while the prerender request of `path` renders; the static build reads them to write the answers. */
+export function recordFunctionCall(id: string, input: unknown, path: string): void {
+  const calls = ((globalThis as CallRegistry)[CALLS_KEY] ??= new Map())
+  const list = calls.get(id)
+  if (list) list.push({ input, path })
+  else calls.set(id, [{ input, path }])
+}
+
+/** The calls noted since the last `takeFunctionCalls`, by function id. */
+export function takeFunctionCalls(): Map<string, RecordedFunctionCall[]> {
+  const registry = globalThis as CallRegistry
+  const calls = registry[CALLS_KEY] ?? new Map()
+  delete registry[CALLS_KEY]
+  return calls
+}
+
+const SERVER_KEY = Symbol.for("hamur.prerender.server")
+
+type ServerRegistry = { [SERVER_KEY]?: number }
+
+/** Loads the build-time server: a handler created while `load` runs never traces, so the build makes no span and no `traceparent`, in-process calls included. */
+export async function loadPrerenderServer<T>(load: () => Promise<T>): Promise<T> {
+  const registry = globalThis as ServerRegistry
+  registry[SERVER_KEY] = (registry[SERVER_KEY] ?? 0) + 1
+  try {
+    return await load()
+  } finally {
+    registry[SERVER_KEY]! -= 1
+  }
+}
+
+export function isPrerenderServer(): boolean {
+  return ((globalThis as ServerRegistry)[SERVER_KEY] ?? 0) > 0
+}
+
+const RUNS_KEY = Symbol.for("hamur.prerender.runs")
+
+type RunRegistry = { [RUNS_KEY]?: Set<Promise<unknown>> }
+
+/** An `enqueue` run of the build-time server, which the prerender awaits before it ends. */
+export function trackPrerenderRun(run: Promise<unknown>): void {
+  const runs = ((globalThis as RunRegistry)[RUNS_KEY] ??= new Set())
+  runs.add(run)
+  const remove = () => void runs.delete(run)
+  run.then(remove, remove)
+}
+
+/** Resolves once every tracked run settled, those the runs started included. */
+export async function settlePrerenderRuns(): Promise<void> {
+  const runs = (globalThis as RunRegistry)[RUNS_KEY]
+  while (runs?.size) await Promise.allSettled([...runs])
+}
+
+const ROUTES_KEY = Symbol.for("hamur.prerender.routes")
+
+type RoutesRegistry = { [ROUTES_KEY]?: WeakMap<Request, string[]> }
+
+/** The paths a handler hands to the prerender queue while it answers `request`; the crawl reads them once the answer is in. */
+export function collectPrerenderRoutes(request: Request): string[] {
+  const paths: string[] = []
+  ;((globalThis as RoutesRegistry)[ROUTES_KEY] ??= new WeakMap()).set(request, paths)
+  return paths
+}
+
+/** Adds `paths` to the list `collectPrerenderRoutes` made for `request`; false when the request is not one that collects. */
+export function addPrerenderRoutes(request: Request, paths: readonly string[]): boolean {
+  const list = (globalThis as RoutesRegistry)[ROUTES_KEY]?.get(request)
+  if (!list) return false
+  list.push(...paths)
+  return true
+}
+
+const ISLANDS_KEY = Symbol.for("hamur.prerender.server-islands")
+
+type IslandsRegistry = { [ISLANDS_KEY]?: WeakMap<Request, string[]> }
+
+/** The server islands the page of `request` renders; the static preset's crawl refuses a page that has one. */
+export function collectServerIslands(request: Request): string[] {
+  const names: string[] = []
+  ;((globalThis as IslandsRegistry)[ISLANDS_KEY] ??= new WeakMap()).set(request, names)
+  return names
+}
+
+/** Adds `names` to the list `collectServerIslands` made for `request`, each once. */
+export function addServerIslands(request: Request, names: readonly string[]): void {
+  const list = (globalThis as IslandsRegistry)[ISLANDS_KEY]?.get(request)
+  if (list) for (const name of names) if (!list.includes(name)) list.push(name)
+}
+
+const SHELL_KEY = Symbol.for("hamur.prerender.shell")
+
+/** What the handler hands the prerender for a shell request: the shell, or why the page cannot be one. */
+export interface ShellBuild {
+  shell?: Shell
+  refused?: string
+}
+
+type ShellRegistry = { [SHELL_KEY]?: WeakMap<Request, ShellBuild> }
+
+/** Marks a prerender request whose page the handler renders as a shell, every hole left as its fallback; only an in-process caller can set it. */
+export function collectShell(request: Request): ShellBuild {
+  const build: ShellBuild = {}
+  ;((globalThis as ShellRegistry)[SHELL_KEY] ??= new WeakMap()).set(request, build)
+  return build
+}
+
+export function shellBuildOf(request: Request): ShellBuild | undefined {
+  return (globalThis as ShellRegistry)[SHELL_KEY]?.get(request)
+}
+
+const STATIC_KEY = Symbol.for("hamur.prerender.static-reads")
+
+type StaticRegistry = { [STATIC_KEY]?: WeakMap<Request, string[]> }
+
+/** Marks a prerender request of an `ensureStatic` page; the handler lists each read of the request its loads made. */
+export function collectStaticReads(request: Request): string[] {
+  const reads: string[] = []
+  ;((globalThis as StaticRegistry)[STATIC_KEY] ??= new WeakMap()).set(request, reads)
+  return reads
+}
+
+const CACHE_TAGS_KEY = Symbol.for("hamur.prerender.cache-tags")
+
+type CacheTagRegistry = { [CACHE_TAGS_KEY]?: WeakMap<Request, string[]> }
+
+/** Marks a prerender request of an `isr` seed; the handler renders it on a cache fill and lists the tags the fill gathered. */
+export function collectCacheTags(request: Request): string[] {
+  const tags: string[] = []
+  ;((globalThis as CacheTagRegistry)[CACHE_TAGS_KEY] ??= new WeakMap()).set(request, tags)
+  return tags
+}
+
+/** The list `collectCacheTags` made for `request`, `undefined` when it is not one that collects. */
+export function cacheTagsOf(request: Request): string[] | undefined {
+  return (globalThis as CacheTagRegistry)[CACHE_TAGS_KEY]?.get(request)
+}
+
+/** Adds `message` to the list `collectStaticReads` made for `request`; false when the request is not one that collects. */
+export function addStaticRead(request: Request, message: string): boolean {
+  const list = (globalThis as StaticRegistry)[STATIC_KEY]?.get(request)
+  if (!list) return false
+  if (!list.includes(message)) list.push(message)
+  return true
+}
+
+const CHECKS_KEY = Symbol.for("hamur.prerender.checks")
+
+type CheckRegistry = { [CHECKS_KEY]?: WeakMap<Request, string[]> }
+
+/** Marks a prerender request; the server lists each handler with `authorize` that its answer called. */
+export function collectChecks(request: Request): string[] {
+  const checks: string[] = []
+  ;((globalThis as CheckRegistry)[CHECKS_KEY] ??= new WeakMap()).set(request, checks)
+  return checks
+}
+
+/** Adds `name` to the list `collectChecks` made for `request`, if any. */
+export function addPrerenderCheck(request: Request, name: string): void {
+  const list = (globalThis as CheckRegistry)[CHECKS_KEY]?.get(request)
+  if (list && !list.includes(name)) list.push(name)
+}
+
+const ERRORS_KEY = Symbol.for("hamur.prerender.errors")
+
+type ErrorRegistry = { [ERRORS_KEY]?: WeakMap<Request, string[]> }
+
+/** Marks a prerender request of `--debug-prerender`; the handler lists the stack of each error the render reports. */
+export function collectErrors(request: Request): string[] {
+  const errors: string[] = []
+  ;((globalThis as ErrorRegistry)[ERRORS_KEY] ??= new WeakMap()).set(request, errors)
+  return errors
+}
+
+/** Adds an error's stack to the list `collectErrors` made for `request`; false when the request is not one that collects. */
+export function addError(request: Request, error: unknown): boolean {
+  const list = (globalThis as ErrorRegistry)[ERRORS_KEY]?.get(request)
+  if (!list) return false
+  list.push(error instanceof Error ? (error.stack ?? `${error.name}: ${error.message}`) : String(error))
+  return true
+}
+
+const ENTRIES_KEY = Symbol.for("hamur.prerender.entries")
+
+/** The route whose `entries` the build asks for, and the parent's param set when the route has a parent with entries. */
+export interface EntriesAsk {
+  route: string
+  parent?: Record<string, string | string[] | undefined>
+}
+
+type EntriesRegistry = { [ENTRIES_KEY]?: WeakMap<Request, EntriesAsk> }
+
+/** Marks a prerender request that the built handler answers with the `entries` of `ask.route` instead of a page; only an in-process caller can set it. */
+export function markEntries(request: Request, ask: EntriesAsk): Request {
+  ;((globalThis as EntriesRegistry)[ENTRIES_KEY] ??= new WeakMap()).set(request, ask)
+  return request
+}
+
+export function entriesAsk(request: Request): EntriesAsk | undefined {
+  return (globalThis as EntriesRegistry)[ENTRIES_KEY]?.get(request)
+}
+
+/** The request of a target pass keeps the marks an in-process caller set on the one asked for, and its prerender route list. */
+export function carryMarks(from: Request, to: Request): Request {
+  if (isPrerender(from)) markPrerender(to)
+  if (isFullPayload(from)) markFullPayload(to)
+  if (isFullRender(from)) markFullRender(to)
+  const registry = globalThis as RoutesRegistry
+  const routes = registry[ROUTES_KEY]?.get(from)
+  if (routes) registry[ROUTES_KEY]!.set(to, routes)
+  const islands = (globalThis as IslandsRegistry)[ISLANDS_KEY]?.get(from)
+  if (islands) (globalThis as IslandsRegistry)[ISLANDS_KEY]!.set(to, islands)
+  const reads = (globalThis as StaticRegistry)[STATIC_KEY]?.get(from)
+  if (reads) (globalThis as StaticRegistry)[STATIC_KEY]!.set(to, reads)
+  const errors = (globalThis as ErrorRegistry)[ERRORS_KEY]?.get(from)
+  if (errors) (globalThis as ErrorRegistry)[ERRORS_KEY]!.set(to, errors)
+  const checks = (globalThis as CheckRegistry)[CHECKS_KEY]?.get(from)
+  if (checks) (globalThis as CheckRegistry)[CHECKS_KEY]!.set(to, checks)
+  const shell = shellBuildOf(from)
+  if (shell) (globalThis as ShellRegistry)[SHELL_KEY]!.set(to, shell)
+  const shared = (globalThis as SharedRegistry)[SHARED_KEY]?.get(from)
+  if (shared) markSharedData(to, shared)
+  return to
+}
+
+const SHARED_KEY = Symbol.for("hamur.prerender.shared-data")
+
+/** One prerender run's kept values: `stringify` text per key, or `undefined` once the call is known not to be kept. */
+export type SharedData = Map<string, Promise<string | undefined>>
+
+type SharedRegistry = { [SHARED_KEY]?: WeakMap<Request, SharedData> }
+
+export function createSharedData(): SharedData {
+  return new Map()
+}
+
+/** Ties a request to the map of the run that made it; only an in-process caller can set it. */
+export function markSharedData(request: Request, data: SharedData): Request {
+  ;((globalThis as SharedRegistry)[SHARED_KEY] ??= new WeakMap()).set(request, data)
+  return request
+}
+
+const TAINT_KEY = Symbol.for("hamur.prerender.taints")
+
+type TaintRegistry = { [TAINT_KEY]?: number }
+
+/** `taint()` calls it, so a shared call that tainted a value can be told from one that did not. */
+export function noteTaint(): void {
+  const registry = globalThis as TaintRegistry
+  registry[TAINT_KEY] = (registry[TAINT_KEY] ?? 0) + 1
+}
+
+export interface SharedEvent {
+  request: Request
+  response: { status: number; statusText?: string; headers: Headers }
+}
+
+const effectsOf = ({ response }: SharedEvent) =>
+  JSON.stringify([response.status, response.statusText, [...response.headers]])
+
+function roundTrips(value: unknown, seen = new Set<object>()): boolean {
+  if (value instanceof Error) return false
+  if (value === null || typeof value !== "object" || seen.has(value)) return true
+  seen.add(value)
+  const items =
+    value instanceof Map
+      ? [...value.keys(), ...value.values()]
+      : value instanceof Set
+        ? [...value]
+        : Object.values(value)
+  return items.every((item) => roundTrips(item, seen))
+}
+
+/**
+ * `run` for a prerender request once per `key` within the run of that request; a caller that arrives while it runs
+ * waits for it. The first caller gets its own value; the others get a parse of the kept `stringify` text. A call is not kept
+ * when it throws, called `taint()`, changed the response of `event`, or returned a value the serializer cannot give back as it
+ * was (an `Error`, a function); every caller of such a call runs `run` itself.
+ */
+export async function sharedPrerenderRun<T>(
+  event: SharedEvent,
+  key: string | undefined,
+  run: () => T | Promise<T>,
+): Promise<T> {
+  const map =
+    key === undefined || !isPrerender(event.request)
+      ? undefined
+      : (globalThis as SharedRegistry)[SHARED_KEY]?.get(event.request)
+  if (!map || key === undefined) return run()
+  const held = map.get(key)
+  if (held) {
+    const text = await held
+    return text === undefined ? run() : (parse(text) as T)
+  }
+  const taints = (globalThis as TaintRegistry)[TAINT_KEY] ?? 0
+  const effects = effectsOf(event)
+  const first = (async () => {
+    const value = await run()
+    if (
+      ((globalThis as TaintRegistry)[TAINT_KEY] ?? 0) !== taints ||
+      effectsOf(event) !== effects ||
+      !roundTrips(value)
+    )
+      return { value }
+    try {
+      return { value, text: stringify(value) }
+    } catch {
+      return { value }
+    }
+  })()
+  const pending = first.then(
+    (kept) => kept.text,
+    () => undefined,
+  )
+  map.set(key, pending)
+  try {
+    const { value, text } = await first
+    if (text === undefined && map.get(key) === pending) map.delete(key)
+    return value
+  } catch (error) {
+    if (map.get(key) === pending) map.delete(key)
+    throw error
+  }
+}

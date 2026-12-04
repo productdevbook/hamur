@@ -1,0 +1,11 @@
+{
+  "productName": "my-app",
+  "version": "0.1.0",
+  "identifier": "com.example.app",
+  "build": {
+    "beforeDevCommand": "hamur dev",
+    "devUrl": "http://localhost:3000",
+    "beforeBuildCommand": "hamur generate",
+    "frontendDist": "../.output/public"
+  }
+}

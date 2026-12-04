@@ -1,0 +1,5 @@
+{
+  "home": { "title": "Accueil" },
+  "about": { "title": "À propos" },
+  "error": { "notFound": "Page introuvable", "failed": "Une erreur est survenue" }
+}

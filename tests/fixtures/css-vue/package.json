@@ -1,0 +1,12 @@
+{
+  "name": "css-vue",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/css": "workspace:*",
+    "@hamur/adapter-vue": "workspace:*"
+  },
+  "devDependencies": {
+    "sass": "1.104.1"
+  }
+}

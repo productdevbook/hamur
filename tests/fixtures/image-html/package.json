@@ -1,0 +1,9 @@
+{
+  "name": "image-html",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/image": "workspace:*",
+    "@hamur/adapter-html": "workspace:*"
+  }
+}

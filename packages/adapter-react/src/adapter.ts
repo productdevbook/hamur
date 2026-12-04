@@ -1,0 +1,28 @@
+import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
+import { clientComponentModule, serverComponentModule } from "hamur/adapter/build"
+import { reactCompilerPlugin, reactHydrationPlugin, reactLocatorPlugin, reactPlugin } from "./plugin.ts"
+import { svgComponent } from "./svg.ts"
+import { markdownComponent } from "./markdown-page.ts"
+
+export default defineAdapter({
+  name: "react",
+  contract: ADAPTER_CONTRACT,
+  extensions: [".tsx", ".jsx"],
+  clientEntry: "@hamur/adapter-react/runtime/client",
+  serverEntry: "@hamur/adapter-react/runtime/server",
+  keepAliveOutlet: "@hamur/adapter-react/runtime/keepalive",
+  islandEntry: "@hamur/adapter-react/runtime/island",
+  shells: true,
+  plugins: (ctx) => (ctx.reactCompiler && !ctx.dev ? [reactCompilerPlugin(ctx)] : []),
+  transforms: (ctx) =>
+    ctx.dev
+      ? [reactLocatorPlugin(ctx), ...(ctx.target === "client" ? [reactHydrationPlugin()] : [])]
+      : [reactPlugin(ctx)],
+  jsx: { runtime: "automatic", importSource: "react" },
+  errorPage: "@hamur/adapter-react/error-page",
+  peers: ["react", "react-dom"],
+  svgComponent,
+  markdownComponent,
+  serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-react/runtime") },
+  clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-react/runtime") },
+})

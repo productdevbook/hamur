@@ -1,0 +1,35 @@
+import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
+import { clientComponentModule, serverComponentModule } from "hamur/adapter/build"
+import {
+  preactDebugPlugin,
+  preactHydrationPlugin,
+  preactLocatorPlugin,
+  preactPlugin,
+  preactProductionPlugin,
+} from "./plugin.ts"
+import { svgComponent } from "./svg.ts"
+import { markdownComponent } from "./markdown-page.ts"
+
+export default defineAdapter({
+  name: "preact",
+  contract: ADAPTER_CONTRACT,
+  extensions: [".tsx", ".jsx"],
+  clientEntry: "@hamur/adapter-preact/runtime/client",
+  serverEntry: "@hamur/adapter-preact/runtime/server",
+  keepAliveOutlet: "@hamur/adapter-preact/runtime/keepalive",
+  islandEntry: "@hamur/adapter-preact/runtime/island",
+  transforms: (ctx) =>
+    ctx.dev
+      ? [
+          preactLocatorPlugin(ctx),
+          ...(ctx.target === "client" ? [preactPlugin(ctx), preactHydrationPlugin(), preactDebugPlugin()] : []),
+        ]
+      : [preactProductionPlugin(ctx)],
+  jsx: { runtime: "automatic", importSource: "preact" },
+  errorPage: "@hamur/adapter-preact/error-page",
+  peers: ["preact", "preact-render-to-string"],
+  svgComponent,
+  markdownComponent,
+  serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-preact/runtime") },
+  clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-preact/runtime") },
+})

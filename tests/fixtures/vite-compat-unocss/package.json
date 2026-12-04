@@ -1,0 +1,10 @@
+{
+  "name": "vite-compat-unocss",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@unocss/vite": "66.13.0",
+    "@unocss/core": "66.13.0",
+    "@unocss/preset-mini": "66.13.0"
+  }
+}

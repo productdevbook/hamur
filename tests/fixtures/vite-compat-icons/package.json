@@ -1,0 +1,12 @@
+{
+  "name": "vite-compat-icons",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "unplugin-icons": "24.0.0",
+    "@iconify-json/lucide": "1.2.157",
+    "lucide-react": "1.77.0",
+    "@svgr/core": "8.1.0",
+    "@svgr/plugin-jsx": "8.1.0"
+  }
+}

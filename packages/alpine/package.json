@@ -1,0 +1,14 @@
+{
+  "name": "@hamur/alpine",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts"
+  },
+  "peerDependencies": {
+    "hamur": "workspace:*",
+    "alpinejs": "^3"
+  }
+}

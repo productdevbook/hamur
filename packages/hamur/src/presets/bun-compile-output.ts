@@ -1,0 +1,86 @@
+import { readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { join, relative, sep } from "node:path"
+import type { HamurContext } from "../build/context.ts"
+import { runBuild } from "../build/shared.ts"
+import { EMBEDDED_KEY } from "./embedded-key.ts"
+import type { PublicAssets } from "./public-assets.ts"
+import { isPublicPath } from "../shared/static.ts"
+
+const BATCH = 32
+const EMBEDDED = "embedded-public.mjs"
+const COMPILE_ENTRY = "compile-entry.mjs"
+
+/** The executable's file name below `.output/`: `bunCompile.name`, with `.exe` added for a Windows target. */
+export function executableName({ name = "app", target }: HamurContext["options"]["bunCompile"]): string {
+  return target?.startsWith("bun-windows-") && !name.endsWith(".exe") ? `${name}.exe` : name
+}
+
+/** `embedded-public.mjs`, the table of `public-assets.json` and every public file (variants and prerendered pages too) as a `with { type: "file" }` import. */
+async function embeddedModule(publicDir: string, table: PublicAssets["files"]): Promise<string> {
+  const paths = (await readdir(publicDir, { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(publicDir, join(entry.parentPath, entry.name)).split(sep).join("/"))
+    .filter(isPublicPath)
+    .toSorted()
+  const imports: string[] = []
+  const files: string[] = []
+  for (let i = 0; i < paths.length; i += BATCH) {
+    const batch = await Promise.all(
+      paths.slice(i, i + BATCH).map(async (path) => [path, await stat(join(publicDir, ...path.split("/")))] as const),
+    )
+    for (const [path, info] of batch) {
+      const name = `file${imports.length}`
+      imports.push(`import ${name} from ${JSON.stringify(join(publicDir, ...path.split("/")))} with { type: "file" };`)
+      files.push(`${JSON.stringify(path)}: [${name}, ${info.size}, ${info.mtimeMs}]`)
+    }
+  }
+  return [...imports, `export default { table: ${JSON.stringify(table)}, files: { ${files.join(", ")} } };`, ""].join(
+    "\n",
+  )
+}
+
+/** The `Bun.build` options of the compile stage; `build.bytecode` adds `bytecode: true`, which Bun writes for ESM only into a compiled executable. */
+export function compileBuildOptions(
+  { outputDir, bunCompile, build }: HamurContext["options"],
+  entry: string,
+): Bun.BuildConfig {
+  return {
+    entrypoints: [entry],
+    target: "bun",
+    format: "esm",
+    minify: false,
+    sourcemap: "none",
+    ...(build.bytecode ? { bytecode: true } : {}),
+    compile: {
+      ...(bunCompile.target ? { target: bunCompile.target } : {}),
+      outfile: join(outputDir, executableName(bunCompile)),
+      autoloadDotenv: false,
+      autoloadBunfig: false,
+      autoloadTsconfig: false,
+    },
+  }
+}
+
+/**
+ * Compiles the finished bun server (`.output/server/index.mjs`, placeholders already replaced) into `.output/<name>`.
+ * A wrapper entry hands the embedded files to the server's reader through `globalThis` before the server loads, so the server
+ * bundle built for the prerender is the one that ships; then `.output/server/` is removed, the executable holds it.
+ */
+export async function finalizeBunCompile(hamur: HamurContext): Promise<void> {
+  const { outputDir } = hamur.options
+  const server = join(outputDir, "server")
+  const table = (JSON.parse(await readFile(join(server, "public-assets.json"), "utf8")) as PublicAssets).files
+  await writeFile(join(server, EMBEDDED), await embeddedModule(join(outputDir, "public"), table))
+  const entry = join(server, COMPILE_ENTRY)
+  await writeFile(
+    entry,
+    [
+      `import embedded from "./${EMBEDDED}";`,
+      `globalThis[Symbol.for(${JSON.stringify(EMBEDDED_KEY)})] = embedded;`,
+      `export default (await import("./index.mjs")).default;`,
+      "",
+    ].join("\n"),
+  )
+  await runBuild(compileBuildOptions(hamur.options, entry), "compile", hamur)
+  await rm(server, { recursive: true, force: true })
+}

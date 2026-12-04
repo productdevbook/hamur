@@ -1,0 +1,114 @@
+import type { RouteRule } from "../shared/route-rules.ts"
+
+export interface RouteRecord {
+  name: string
+  path: string
+  file: string
+  /** The page's `x.load.ts`. */
+  loader?: string
+  hasLoader?: boolean
+  /** Set only by a record built by hand. */
+  /** The query keys the `loader` file's `searchKeys` export names. */
+  searchKeys?: string[]
+  sharedLoader?: boolean
+  /** The page's `x.load.ts` exports `entries`, the param sets the prerender writes. */
+  entries?: true
+  /** `export const dynamicParams = false` beside `entries`; only the listed param sets exist. */
+  fixedParams?: true
+  /** The loader file exports `blocking = false`; the route renders without waiting for its data. */
+  blocking?: false
+  /** The nearest route boundary covering this route, absolute. */
+  error?: string
+  /** The `_template` of the folder holding this page, absolute. */
+  template?: string
+  /** The `_meta` files of the folders below the parent record's folder down to this record's own, outermost first, absolute. */
+  folderConfig?: string[]
+  /** The nearest not-found component covering this route, absolute. */
+  notFound?: string
+  /** On a parent page, the nearest not-found component covering its children, which `app.notFoundMode: "fuzzy"` renders in its `Outlet`. */
+  outletNotFound?: string
+  /** The nearest pending component covering this route, absolute. */
+  pending?: string
+  /** A `(group).<ext>` record, a pathless layout that is matched only through its children. */
+  pathless?: true
+  /** The group folders of the page file, without parentheses, outermost first. */
+  groups?: string[]
+  /** `meta.parents: false` on the page; the record sits among the roots, without its parent pages and group layouts. */
+  parents?: false
+  /** Param name → matcher name, for `[id=integer]`; the pattern stays `/items/:id`. */
+  matchers?: Record<string, string>
+  /** `meta.alias`, extra paths that serve this record under its one name. */
+  aliases?: string[]
+  /** `meta.redirect`, which becomes a route rule under this record's path and aliases. */
+  redirect?: { to: string; status: 301 | 302 | 303 | 307 | 308 }
+  /** `meta.rules`, a route rule under this record's path and aliases. */
+  rules?: RouteRule
+  /** `meta.serverOnly: true`; the page's code is left out of the client build. */
+  serverOnly?: true
+  /** `meta.hydrate`; `"islands"` is an island page, whose code is left out of the client build. */
+  hydrate?: "full" | "islands"
+  /** `meta.title` of the page file, set only when it is a string literal; read at build without loading the page. */
+  title?: string
+  /** The `@<slot>/` folders in the folder of this page, by slot name. */
+  slots?: Record<string, RouteSlot>
+  /** Set on an intercepting record, whose `path` is the path it intercepts. */
+  intercept?: "." | ".." | "..."
+  children: RouteRecord[]
+}
+
+/** A slot of a page, matched against the same URL as the page's chain. */
+export interface RouteSlot {
+  /** The slot's pages, with their full paths below the owner's. */
+  routes: RouteRecord[]
+  /** `default.<ext>`, absolute: what the slot renders for a URL it has no page for. */
+  default?: string
+  /** Its intercepting routes. */
+  intercepts: RouteRecord[]
+}
+
+/** An `app/params/<name>.ts` file; `file` is absolute. */
+export interface ParamMatcherEntry {
+  name: string
+  file: string
+}
+
+export interface Layout {
+  name: string
+  file: string
+  /** `app/layouts/<name>.load.ts`. */
+  loader?: string
+  sharedLoader?: boolean
+  /** The `searchKeys` of the loader file. */
+  searchKeys?: string[]
+  /** The loader file exports `blocking = false`. */
+  blocking?: false
+}
+
+/** `app/documents/<name>.html`, its text already checked for the head and body markers. */
+export interface DocumentFile {
+  name: string
+  file: string
+  source: string
+}
+
+/** A module's route middleware for every route, from the kit's `addRouteMiddleware({ path, global: true })`. */
+export interface MiddlewareEntry {
+  path: string
+}
+
+export interface AppPlugin {
+  src: string
+  mode?: "client" | "server" | "all"
+}
+
+export interface ToolEntry {
+  name: string
+  path: string
+}
+
+/** A page whose module exports `tools`; `names` are the string-literal `name`s the scan read from the array. */
+export interface PageToolEntry {
+  route: string
+  file: string
+  names: string[]
+}

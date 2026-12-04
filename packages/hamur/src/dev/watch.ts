@@ -1,0 +1,337 @@
+import { readFileSync, readdirSync, rmSync, statSync, watch, type FSWatcher } from "node:fs"
+import { readdir, rm, stat, utimes, writeFile } from "node:fs/promises"
+import { basename, join, relative, sep } from "node:path"
+
+const IGNORED = new Set(["node_modules", ".hamur", ".output", ".git", ".data"])
+const DEBOUNCE_MS = 50
+const TEMP_NAME = /^(\..*|sed[A-Za-z0-9]{6})$/
+const TEMP_SUFFIX = /(~|\.swp|\.swx|\.tmp)$/
+const DOTENV = /^\.env(\..+)?$|^\.hamurignore$/
+/** Written by `Watcher.armed` into each watched directory; never copied into a build. */
+export const PROBE_FILE = ".hamur-probe"
+const PROBE_EVERY_MS = 100
+
+export function isIgnored(relative: string): boolean {
+  const name = basename(relative)
+  return (
+    relative.split(/[\\/]/).some((segment) => IGNORED.has(segment)) ||
+    TEMP_SUFFIX.test(name) ||
+    (TEMP_NAME.test(name) && !DOTENV.test(name))
+  )
+}
+
+export function isInside(file: string, dir: string): boolean {
+  return file === dir || file.startsWith(dir.endsWith(sep) ? dir : dir + sep)
+}
+
+export interface WatchedDir {
+  dir: string
+  recursive: boolean
+}
+
+export interface Watcher {
+  close(): void
+  /** Reports a change to a file under the watched dirs as `fs.watch` would, for one the OS has not delivered yet. */
+  notify(file: string): void
+  /** Sets the mtime of a file to now without the poll reporting it; false when the file exists and cannot be touched. */
+  touch(file: string): Promise<boolean>
+  /** The `fs.watch` handles open now. */
+  watched(): WatchedDir[]
+  /**
+   * Writes a probe file into the directory of each open watch until that watch reports it, then removes it; true once
+   * every watch did, false after `ms`. The probe name is ignored, so it reports no change.
+   */
+  armed(ms: number): Promise<boolean>
+}
+
+const isDir = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
+
+/**
+ * Watches each directory and calls `onChange` with the absolute paths changed in each 50 ms burst; `onEvent` gets
+ * each path at once, before the burst ends. A directory inside another is watched once, unless an ignored folder
+ * (`node_modules`) hides it there. A root gets one watch of its own entries and one recursive watch per top-level
+ * directory that is not ignored, so `node_modules` costs no watch. A path that `skip` answers true for (the `ignore` globs and
+ * `.hamurignore` files) reports nothing. With `poll` (ms), no `fs.watch` opens: every `poll` ms the roots are walked and
+ * statted, and what was added, removed or changed since the last walk is reported as the same events.
+ */
+export function watchFiles(
+  dirs: string[],
+  onChange: (files: string[]) => void,
+  onEvent?: (file: string) => void,
+  skip?: (file: string) => boolean,
+  poll?: number,
+): Watcher {
+  const changed = new Set<string>()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const covered = (dir: string, other: string) => isInside(dir, other) && !isIgnored(relative(other, dir))
+  const roots = dirs.filter(
+    (dir, index) => !dirs.some((other, at) => at !== index && covered(dir, other) && (dir !== other || at < index)),
+  )
+  const watchers = new Map<string, { watcher: FSWatcher; recursive: boolean }>()
+  const probed = new Set<string>()
+  let probeSeen: (() => void) | undefined
+  const record = (file: string) => {
+    if (skip?.(file)) return
+    onEvent?.(file)
+    changed.add(file)
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      const files = [...changed]
+      changed.clear()
+      onChange(files)
+    }, DEBOUNCE_MS)
+  }
+
+  function open(dir: string, recursive: boolean, listener: (filename: string) => void): void {
+    rmSync(join(dir, PROBE_FILE), { force: true })
+    const watcher = watch(dir, { recursive }, (_event, filename) => {
+      if (!filename) return
+      if (String(filename) === PROBE_FILE && !probed.has(dir)) {
+        probed.add(dir)
+        probeSeen?.()
+      }
+      listener(String(filename))
+    })
+    watcher.on("error", () => unwatch(dir))
+    watchers.set(dir, { watcher, recursive })
+  }
+
+  function unwatch(dir: string): void {
+    watchers.get(dir)?.watcher.close()
+    watchers.delete(dir)
+    probed.delete(dir)
+  }
+
+  function watchTop(root: string, dir: string): void {
+    open(dir, true, (filename) => {
+      const file = join(dir, filename)
+      if (!isIgnored(relative(root, file))) record(file)
+    })
+  }
+
+  /** True when `name` is a top-level directory that was already watched: its own watch reports what changed in it. */
+  function syncTop(root: string, name: string): boolean {
+    if (IGNORED.has(name)) return false
+    const dir = join(root, name)
+    const watched = watchers.has(dir)
+    const exists = isDir(dir)
+    if (exists && !watched) watchTop(root, dir)
+    if (!exists && watched) unwatch(dir)
+    return watched && exists
+  }
+
+  /** Opens a watch on each top-level directory that has none yet; returns those directories. */
+  function watchNewTops(root: string): string[] {
+    const opened = readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !IGNORED.has(entry.name) && !watchers.has(join(root, entry.name)))
+      .map((entry) => join(root, entry.name))
+    for (const dir of opened) watchTop(root, dir)
+    return opened
+  }
+
+  let pollTimer: ReturnType<typeof setInterval> | undefined
+  const seen = new Map<string, string>()
+  const stamp = (info: { mtimeMs: number; size: number }) => info.mtimeMs + ":" + info.size
+
+  async function walk(root: string, dir: string, into: Map<string, string>): Promise<void> {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+    await Promise.all(
+      entries.map(async (entry) => {
+        const file = join(dir, entry.name)
+        if (isIgnored(relative(root, file)) || skip?.(file)) return
+        if (entry.isDirectory()) {
+          into.set(file, "dir")
+          await walk(root, file, into)
+        } else if (entry.isFile()) {
+          const info = await stat(file).catch(() => undefined)
+          if (info) into.set(file, stamp(info))
+        }
+      }),
+    )
+  }
+
+  async function snapshot(): Promise<Map<string, string>> {
+    const next = new Map<string, string>()
+    await Promise.all(roots.map((root) => walk(root, root, next)))
+    return next
+  }
+
+  if (poll !== undefined) {
+    let walking = false
+    let closed = false
+    const ready = snapshot().then((first) => {
+      if (closed) return
+      for (const [file, value] of first) seen.set(file, value)
+      pollTimer = setInterval(() => {
+        if (walking) return
+        walking = true
+        snapshot()
+          .then((next) => {
+            if (closed) return
+            for (const [file, value] of next) if (seen.get(file) !== value) record(file)
+            for (const file of seen.keys()) if (!next.has(file)) record(file)
+            seen.clear()
+            for (const [file, value] of next) seen.set(file, value)
+          })
+          .catch(() => {})
+          .finally(() => {
+            walking = false
+          })
+      }, poll)
+    })
+    return {
+      close() {
+        closed = true
+        clearInterval(pollTimer)
+        clearTimeout(timer)
+      },
+      notify(file) {
+        const root = roots.find((dir) => isInside(file, dir) && file !== dir)
+        if (root && !isIgnored(relative(root, file))) record(file)
+      },
+      async touch(file) {
+        const info = await stat(file).catch(() => undefined)
+        if (!info?.isFile()) return true
+        const now = new Date()
+        try {
+          await utimes(file, now, now)
+        } catch {
+          return false
+        }
+        const after = await stat(file).catch(() => undefined)
+        if (after && seen.has(file)) seen.set(file, stamp(after))
+        return true
+      },
+      watched: () => [],
+      armed: async () => {
+        await ready
+        return true
+      },
+    }
+  }
+
+  for (const root of roots) {
+    open(root, false, (name) => {
+      // FSEvents can lose the event of a new directory and report only a change of the watched directory, under its own name.
+      if (name === basename(root) && isDir(root)) for (const dir of watchNewTops(root)) record(dir)
+      if (syncTop(root, name) || isIgnored(name)) return
+      record(join(root, name))
+    })
+    watchNewTops(root)
+  }
+
+  return {
+    close() {
+      clearTimeout(timer)
+      for (const dir of [...watchers.keys()]) unwatch(dir)
+    },
+    notify(file) {
+      const root = roots.find((dir) => isInside(file, dir) && file !== dir)
+      if (root && !isIgnored(relative(root, file))) record(file)
+    },
+    touch: async () => true,
+    watched: () => [...watchers].map(([dir, { recursive }]) => ({ dir, recursive })),
+    async armed(ms) {
+      const end = Date.now() + ms
+      const written = new Set<string>()
+      const unwritable = new Set<string>()
+      try {
+        while (true) {
+          const pending = [...watchers.keys()].filter((dir) => !probed.has(dir) && !unwritable.has(dir))
+          if (!pending.length) return true
+          const left = end - Date.now()
+          if (left <= 0) return false
+          await Promise.all(
+            pending.map((dir) =>
+              writeFile(join(dir, PROBE_FILE), "").then(
+                () => written.add(dir),
+                () => unwritable.add(dir),
+              ),
+            ),
+          )
+          await new Promise<void>((done) => {
+            const timer = setTimeout(done, Math.min(PROBE_EVERY_MS, left))
+            probeSeen = () => {
+              if (pending.some((dir) => !probed.has(dir))) return
+              clearTimeout(timer)
+              done()
+            }
+          })
+          probeSeen = undefined
+        }
+      } finally {
+        await Promise.all([...written].map((dir) => rm(join(dir, PROBE_FILE), { force: true })))
+      }
+    },
+  }
+}
+
+async function kind(path: string): Promise<"file" | "dir" | undefined> {
+  const info = await stat(path).catch(() => undefined)
+  return info?.isFile() ? "file" : info?.isDirectory() ? "dir" : undefined
+}
+
+/** Tracks which files exist below the structural directories and which structural files (`app/app.<ext>`, `app/error.<ext>`, `app/app.config.<ext>`) exist. */
+export class FileSet {
+  private files = new Set<string>()
+
+  constructor(private dirs: string[]) {}
+
+  async scan(): Promise<void> {
+    this.files.clear()
+    for (const dir of this.dirs) await this.add(dir)
+  }
+
+  private async add(dir: string): Promise<void> {
+    const type = await kind(dir)
+    if (type === "file") this.files.add(dir)
+    if (type !== "dir") return
+    for await (const file of new Bun.Glob("**/*").scan({ cwd: dir, absolute: true, dot: true })) this.files.add(file)
+  }
+
+  /**
+   * Updates the set for the changed paths; returns those under which a file was added or removed. A new directory that
+   * holds a tracked one (`app/` made with `app/pages/` in one `mkdir -p`) counts with what that one holds now.
+   */
+  async update(paths: string[]): Promise<string[]> {
+    const changed: string[] = []
+    for (const path of paths) {
+      const within = this.dirs.some((dir) => isInside(path, dir))
+      const holds = this.dirs.filter((dir) => isInside(dir, path))
+      if (!within && !holds.length) continue
+      const type = await kind(path)
+      if (type === "file") {
+        if (!this.files.has(path)) changed.push(path)
+        this.files.add(path)
+      } else if (type === "dir") {
+        const before = this.files.size
+        for (const dir of within ? [path] : holds) await this.add(dir)
+        if (this.files.size !== before) changed.push(path)
+      } else {
+        const before = this.files.size
+        for (const file of this.files) if (isInside(file, path)) this.files.delete(file)
+        if (this.files.size !== before) changed.push(path)
+      }
+    }
+    return changed
+  }
+}
+
+/** The line to log once when `rootDir` is a Windows drive seen from WSL and no poll is set; `version` reads `/proc/version`. */
+export function wslPollNotice(
+  rootDir: string,
+  poll: number | false,
+  version: () => string = () => readFileSync("/proc/version", "utf8"),
+): string | undefined {
+  if (poll !== false) return undefined
+  const drive = /^\/mnt\/([a-z])\//i.exec(rootDir.replaceAll("\\", "/"))?.[1]
+  if (drive === undefined) return undefined
+  let text = ""
+  try {
+    text = version()
+  } catch {
+    return undefined
+  }
+  if (!/microsoft/i.test(text)) return undefined
+  return "Files under /mnt/" + drive + " are not watched reliably from WSL; set devServer.watch.poll: 300"
+}

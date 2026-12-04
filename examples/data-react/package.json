@@ -1,0 +1,31 @@
+{
+  "name": "data-react",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*",
+    "#shared/*": "./shared/*"
+  },
+  "scripts": {
+    "dev": "hamur dev",
+    "build": "hamur build",
+    "preview": "hamur preview",
+    "typecheck": "hamur typegen && tsc --noEmit",
+    "postinstall": "hamur typegen"
+  },
+  "dependencies": {
+    "@hamur/adapter-react": "^0.0.1",
+    "hamur": "^0.0.1"
+  },
+  "devDependencies": {
+    "@tanstack/react-query": "^5.108.4",
+    "@types/bun": "^1.4.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "swr": "^2.5.1",
+    "typescript": "^7.0.2",
+    "zustand": "^5.1.0"
+  }
+}

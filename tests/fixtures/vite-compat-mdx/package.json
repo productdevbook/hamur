@@ -1,0 +1,8 @@
+{
+  "name": "vite-compat-mdx",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@mdx-js/rollup": "3.1.1"
+  }
+}

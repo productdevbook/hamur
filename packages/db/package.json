@@ -1,0 +1,16 @@
+{
+  "name": "@hamur/db",
+  "version": "0.0.1",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts",
+    "./storage": "./src/storage/define.ts",
+    "./cli": "./src/cli.ts",
+    "./devtools": "./src/devtools.ts"
+  },
+  "peerDependencies": {
+    "hamur": "workspace:*"
+  }
+}

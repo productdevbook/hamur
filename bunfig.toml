@@ -1,0 +1,49 @@
+[test]
+pathIgnorePatterns = [
+  "packages/hamur/templates/**",
+  "packages/starters/**",
+  "apps/web/samples/testing/**",
+  "apps/web/samples/authz/**",
+  "apps/web/samples/mail/**",
+]
+preload = ["./tests/utils/vue-sfc.ts", "./tests/utils/cleanup.ts"]
+
+[fmt]
+printWidth = 120
+tabWidth = 2
+useTabs = false
+semi = false
+singleQuote = false
+ignorePatterns = [
+  ".hamur/",
+  ".output/",
+  ".data/",
+  "dist/",
+  "dist-publish/",
+  "generated/",
+  "*.html",
+  "**/fixtures/**/*.json",
+  "**/fixtures/**/*.md",
+  "packages/hamur/src/authz/corpus/",
+  "tests/fixtures/typegen-graphql/app/graphql/selections.graphql",
+  "tests/fixtures/migrate-*/",
+  "tests/fixtures/migrate-*.md",
+  "tests/fixtures/upgrade-fix-*/",
+  "apps/web/content/02.91-cli.md",
+  "apps/web/content/07-errors.md",
+  "apps/web/content/12.8-scripts/",
+  "apps/web/samples/scripts/registry/",
+  "packages/hamur/templates/preact/app/pages/index.tsx",
+  "packages/hamur/templates/react/app/pages/index.tsx",
+  "packages/hamur/templates/solid/app/pages/index.tsx",
+  "packages/hamur/templates/svelte/app/pages/index.svelte",
+  "packages/hamur/templates/vue/app/pages/index.vue",
+]
+
+[[fmt.overrides]]
+files = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs"]
+options = { embeddedLanguageFormatting = "off" }
+
+[[fmt.overrides]]
+files = ["*.svelte"]
+options = { htmlWhitespaceSensitivity = "strict" }

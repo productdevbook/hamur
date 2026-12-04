@@ -1,0 +1,32 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      HAMUR_KEY: ${HAMUR_KEY:?set HAMUR_KEY}
+      REDIS_URL: redis://cache:6379
+    depends_on:
+      - cache
+    stop_grace_period: 30s
+
+  cache:
+    image: redis:7
+    restart: unless-stopped
+    volumes:
+      - cache-data:/data
+
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - app
+
+volumes:
+  cache-data:
+  caddy-data:

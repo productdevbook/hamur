@@ -1,0 +1,8 @@
+{
+  "errors": [
+    {
+      "message": "Cannot query field \"titel\" on type \"Post\".",
+      "locations": [{ "line": 1, "column": 12 }]
+    }
+  ]
+}

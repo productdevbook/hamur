@@ -1,0 +1,91 @@
+# Contributing to Hamur
+
+## Setup
+
+Bun 1.4.4 or newer.
+
+```sh
+bun install
+bun run check
+```
+
+`bun run check` runs typecheck, `bun test`, and the dependency, ESM, API-docs, console and module checks. The pull request runs
+the same command in CI.
+
+## From a checkout
+
+Try Hamur in an app outside the repository before its first release. `hamur` on npm is a placeholder until then, so do not install it from the registry.
+
+```sh
+git clone https://github.com/productdevbook/hamur.git
+cd hamur && bun install && bun run link
+cd .. && bun hamur/packages/hamur/bin/hamur.ts init my-app --framework react
+cd my-app && bun add hamur@link:hamur @hamur/adapter-react@link:@hamur/adapter-react
+```
+
+`bun run link` runs `bun link` in `packages/hamur` first, then in every other package that is not `"private": true`, and prints a `bun link <name>` line for each. A `file:` or `link:` path to a package directory fails with `Workspace dependency "hamur" not found`, because every package lists `hamur` as `workspace:*`; use the `link:<name>` specifiers above.
+
+## Preview packages
+
+Every pull request, also one from a fork, and every push to `main` publishes its packages to [pkg.pr.new](https://pkg.pr.new), so you
+can try a change before it is merged or released. Install `hamur` and your adapter in one `bun add`, from the same commit:
+
+```sh
+bun add https://pkg.pr.new/productdevbook/hamur/hamur@<sha> https://pkg.pr.new/productdevbook/hamur/@hamur/adapter-react@<sha>
+```
+
+`<sha>` is the full SHA of the commit, or `main` for the newest commit of `main`. The comment on the pull request has the line of
+each package. Add a module by its URL too: `hamur module add` looks for it on npm, where a preview is not.
+
+## Rules
+
+- **Zero dependencies.** `dependencies` stays empty in every published package. UI libraries and their compilers are adapter
+  `peerDependencies`. What Bun or the Web platform lacks is written in `packages/hamur/src/shared/`.
+- **ESM and Web standards.** Bun and Node APIs live only in build, dev, CLI, presets and storage drivers.
+- **The core never imports a UI library.** Adapters never re-implement routing, payload, head or state.
+- **Docs move with the code.** A changed public interface changes its docs page and its samples in `apps/web/` in the same pull request.
+- **English only** in code, messages and docs.
+- **Name only what a reader can open:** code, a docs page, a published standard with its section, or an issue as `owner/repo#N`.
+
+[AGENTS.md](AGENTS.md) has the same rules in full.
+
+A large change, or a new public contract (a config key, a hook, a CLI command, a file convention), starts as a
+[Discussion](https://github.com/productdevbook/hamur/discussions) in the category "Ideas". Open it before you write the code.
+
+## Commits and pull requests
+
+Commits use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `test:`, `chore:`). Name the
+branch `<type>/<slug>`, for example `fix/keep-query`. A commit ends with `Refs #N` or `Fixes #N` only when the change belongs to an
+issue of this repository:
+
+```
+fix: keep the query string when a route rule redirects
+
+Fixes #123
+```
+
+Every change reaches `main` through a pull request. Fill in the template: the issue if there is one, the checks you ran and the docs
+page you changed.
+
+## CI for a fork
+
+The `check` workflow runs your pull request after a maintainer approves it, because it comes from a fork. The deploy smoke tests
+(Cloudflare, Netlify, Vercel) need secrets and are skipped for forks; they run on `main` after the merge.
+
+## Browser checks
+
+Anything that hydrates, navigates or reloads on HMR is checked in a real browser:
+
+```sh
+bun run test:browser
+```
+
+It needs a local Chrome. Run one file with `bun test --preload ./tests/browser/setup.ts tests/browser/<file>`.
+
+## Questions and security
+
+Ask in [Discussions](https://github.com/productdevbook/hamur/discussions) or chat on [Discord](https://discord.hamur.dev). Use issues for bugs and feature requests.
+
+Report a security problem privately, as [SECURITY.md](SECURITY.md) says. Do not open a public issue for it.
+
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).

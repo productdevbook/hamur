@@ -1,0 +1,5 @@
+export { getClock } from "./clock.ts"
+export { getForecast } from "./forecast.ts"
+export { getGreet } from "./greet.ts"
+export { addNote, getNote, listNotes } from "./notes.ts"
+export { getSite } from "./site.ts"

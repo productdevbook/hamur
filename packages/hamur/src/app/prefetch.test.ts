@@ -1,0 +1,153 @@
+import { expect, test } from "bun:test"
+import type { DataResult } from "./data.ts"
+import {
+  canAutoPrefetch,
+  createDataCache,
+  createPrefetchQueue,
+  prefetchAttribute,
+  prefetchDelayOf,
+  prefetchMode,
+} from "./prefetch.ts"
+
+const data = (value: unknown): DataResult => ({ type: "data", data: { page: value } })
+
+test("prefetchMode reads a space-separated list", () => {
+  const off = { hover: false, visible: false, tap: false, render: false }
+  expect(prefetchMode("hover visible")).toEqual({ ...off, hover: true, visible: true })
+  expect(prefetchMode("visible")).toEqual({ ...off, visible: true })
+  expect(prefetchMode("hover")).toEqual({ ...off, hover: true })
+  expect(prefetchMode("tap")).toEqual({ ...off, tap: true })
+  expect(prefetchMode("hover render")).toEqual({ ...off, hover: true, render: true })
+  expect(prefetchMode("none")).toEqual(off)
+  expect(prefetchMode("false")).toEqual(off)
+  expect(prefetchMode(null)).toEqual({ ...off, hover: true })
+  expect(prefetchMode("")).toEqual({ ...off, hover: true })
+  expect(prefetchMode("bogus")).toEqual({ ...off, hover: true })
+})
+
+test("prefetchAttribute renders the trigger list", () => {
+  expect(prefetchAttribute({})).toBe("hover")
+  expect(prefetchAttribute({ prefetchOn: "interaction" })).toBe("hover")
+  expect(prefetchAttribute({ prefetchOn: "visibility" })).toBe("visible")
+  expect(prefetchAttribute({ prefetchOn: { visibility: true, interaction: true } })).toBe("hover visible")
+  expect(prefetchAttribute({ prefetchOn: { visibility: true } })).toBe("visible")
+  expect(prefetchAttribute({ prefetchOn: {} })).toBe("none")
+  expect(prefetchAttribute({ prefetch: true })).toBe("hover")
+  expect(prefetchAttribute({ prefetch: false })).toBe("none")
+  expect(prefetchAttribute({ prefetch: "hover" as never })).toBe("hover")
+  expect(prefetchAttribute({ prefetchOn: "tap" })).toBe("tap")
+  expect(prefetchAttribute({ prefetchOn: "render" })).toBe("render")
+  expect(prefetchAttribute({ prefetchOn: { interaction: true, tap: true, render: true } })).toBe("hover tap render")
+  expect(prefetchAttribute({ prefetch: false, prefetchOn: "render" })).toBe("none")
+})
+
+test("prefetchDelayOf reads milliseconds and falls back to 0", () => {
+  expect(prefetchDelayOf("50")).toBe(50)
+  expect(prefetchDelayOf(null)).toBe(0)
+  expect(prefetchDelayOf("")).toBe(0)
+  expect(prefetchDelayOf("-5")).toBe(0)
+  expect(prefetchDelayOf("soon")).toBe(0)
+})
+
+test("a fresh entry is loaded once and handed out once", async () => {
+  const cache = createDataCache()
+  let loads = 0
+  const load = async () => data(++loads)
+  cache.prefetch("/a", load)
+  cache.prefetch("/a", load)
+  expect(loads).toBe(1)
+  expect(await cache.take("/a")).toEqual(data(1))
+  expect(cache.take("/a")).toBeUndefined()
+})
+
+test("an entry expires after 30 seconds", async () => {
+  let clock = 0
+  const cache = createDataCache({ now: () => clock })
+  let loads = 0
+  const load = async () => data(++loads)
+  cache.prefetch("/a", load)
+  clock = 29_999
+  cache.prefetch("/a", load)
+  expect(loads).toBe(1)
+  clock = 30_000
+  expect(cache.take("/a")).toBeUndefined()
+  cache.prefetch("/a", load)
+  expect(loads).toBe(2)
+})
+
+test("entries are keyed by the full URL, query included", async () => {
+  const cache = createDataCache()
+  cache.prefetch("/a?x=1", async () => data(1))
+  expect(cache.take("/a?x=2")).toBeUndefined()
+  expect(await cache.take("/a?x=1")).toEqual(data(1))
+})
+
+test("a failed, redirecting or erroring prefetch is not kept", async () => {
+  const cache = createDataCache()
+  cache.prefetch("/f", async () => Promise.reject(new Error("offline")))
+  cache.prefetch("/r", async () => ({ type: "redirect", to: "/login" }))
+  cache.prefetch("/e", async () => ({ type: "error", error: new Error("x") }))
+  await Bun.sleep(0)
+  expect(cache.take("/f")).toBeUndefined()
+  expect(cache.take("/r")).toBeUndefined()
+  expect(cache.take("/e")).toBeUndefined()
+})
+
+test("clear drops every entry", () => {
+  const cache = createDataCache()
+  cache.prefetch("/a", async () => data(1))
+  cache.clear()
+  expect(cache.take("/a")).toBeUndefined()
+})
+
+test("the prefetch queue starts the last added first, at most limit at once, and clear drops what has not started", async () => {
+  const idle: Array<() => void> = []
+  const started: string[] = []
+  const finish = new Map<string, () => void>()
+  const queue = createPrefetchQueue<string>(
+    (href) => new Promise<void>((resolve) => (started.push(href), finish.set(href, resolve))),
+    { limit: 2, idle: (fn) => void idle.push(fn) },
+  )
+  for (const href of ["a", "b", "c", "d", "e"]) queue.add(href)
+  expect(started).toEqual([])
+  idle.shift()!()
+  expect(started).toEqual(["e", "d"])
+  finish.get("e")!()
+  await Bun.sleep(0)
+  idle.shift()!()
+  expect(started).toEqual(["e", "d", "c"])
+  queue.clear()
+  finish.get("d")!()
+  finish.get("c")!()
+  await Bun.sleep(0)
+  expect(idle).toEqual([])
+  expect(started).toEqual(["e", "d", "c"])
+})
+
+test("automatic prefetch is off under saveData or a 2g connection", () => {
+  expect(canAutoPrefetch(undefined)).toBe(true)
+  expect(canAutoPrefetch({ effectiveType: "4g" })).toBe(true)
+  expect(canAutoPrefetch({ saveData: true })).toBe(false)
+  expect(canAutoPrefetch({ effectiveType: "2g" })).toBe(false)
+  expect(canAutoPrefetch({ effectiveType: "slow-2g" })).toBe(false)
+})
+
+test("automatic prefetch is off under prefers-reduced-data: reduce", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "matchMedia")
+  const queries: string[] = []
+  let reduce = true
+  Object.defineProperty(globalThis, "matchMedia", {
+    value: (query: string) => (queries.push(query), { matches: reduce }),
+    configurable: true,
+    writable: true,
+  })
+  try {
+    expect(canAutoPrefetch(undefined)).toBe(false)
+    expect(queries).toEqual(["(prefers-reduced-data: reduce)"])
+    reduce = false
+    expect(canAutoPrefetch({ effectiveType: "4g" })).toBe(true)
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "matchMedia", descriptor)
+    else delete (globalThis as { matchMedia?: unknown }).matchMedia
+  }
+})

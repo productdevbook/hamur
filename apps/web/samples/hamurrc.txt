@@ -1,0 +1,5 @@
+# ~/.hamurrc
+devServer.open=true
+logLevel=warn
+devServer.warmup[]=/
+devServer.warmup[]=/pricing

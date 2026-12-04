@@ -1,0 +1,83 @@
+import { join } from "node:path"
+import type { HamurContext } from "./context.ts"
+import { SERVICE_WORKER_MODULE } from "../scan/service-worker.ts"
+
+const NAMESPACE = "hamur-service-worker"
+const PRECACHE = join(import.meta.dir, "../app/service-worker-precache.ts")
+
+/** One file the build wrote, by the URL a document requests it with. */
+export interface ServiceWorkerFile {
+  url: string
+  revision: string
+  size: number
+}
+
+/** What `#hamur/service-worker` exports. */
+export interface ServiceWorkerManifest {
+  buildId: string
+  baseURL: string
+  revision: string
+  immutable: ServiceWorkerFile[]
+  publicFiles: ServiceWorkerFile[]
+  prerendered: ServiceWorkerFile[]
+}
+
+/** The types of `.hamur/types-sw/service-worker.d.ts`. */
+export const SERVICE_WORKER_DECLARATION = `declare module "${SERVICE_WORKER_MODULE}" {
+  /** One file the build wrote: its URL as the document requests it, 16 hex of SHA-256 of its bytes, its size in bytes. */
+  export interface ServiceWorkerFile { url: string; revision: string; size: number }
+  export const buildId: string;
+  export const baseURL: string;
+  /** 16 hex of SHA-256 over \`buildId\` and every listed file's \`url\` and \`revision\`; changes when any of them changes. */
+  export const revision: string;
+  export const immutable: readonly ServiceWorkerFile[];
+  export const publicFiles: readonly ServiceWorkerFile[];
+  export const prerendered: readonly ServiceWorkerFile[];
+  /** Adds the \`install\`, \`activate\`, \`message\` and \`fetch\` listeners of the generated worker; files over \`maxFileSize\` bytes (default 2 MiB) are not precached. */
+  export function precache(options?: { maxFileSize?: number }): void;
+}
+`
+
+/** `hamur dev` caches nothing, so the lists are empty and the revision is `"dev"`. */
+export function devServiceWorkerManifest(hamur: HamurContext): ServiceWorkerManifest {
+  return {
+    buildId: "dev",
+    baseURL: hamur.options.app.baseURL,
+    revision: "dev",
+    immutable: [],
+    publicFiles: [],
+    prerendered: [],
+  }
+}
+
+export function serviceWorkerModuleSource(manifest: ServiceWorkerManifest): string {
+  const { buildId, baseURL, revision, immutable, publicFiles, prerendered } = manifest
+  return [
+    `import { createPrecache } from ${JSON.stringify(PRECACHE)};`,
+    `export const buildId = ${JSON.stringify(buildId)};`,
+    `export const baseURL = ${JSON.stringify(baseURL)};`,
+    `export const revision = ${JSON.stringify(revision)};`,
+    `export const immutable = ${JSON.stringify(immutable)};`,
+    `export const publicFiles = ${JSON.stringify(publicFiles)};`,
+    `export const prerendered = ${JSON.stringify(prerendered)};`,
+    `export const precache = (options) => createPrecache(self, { baseURL, revision, immutable, publicFiles, prerendered })(options);`,
+    "",
+  ].join("\n")
+}
+
+/** Resolves `#hamur/service-worker` in the worker build only; the client and server builds refuse it (the import guard). */
+export function serviceWorkerModulePlugin(manifest: ServiceWorkerManifest): Bun.BunPlugin {
+  return {
+    name: "hamur-service-worker-module",
+    setup(build) {
+      build.onResolve({ filter: /^#hamur\/service-worker$/ }, () => ({
+        path: SERVICE_WORKER_MODULE,
+        namespace: NAMESPACE,
+      }))
+      build.onLoad({ filter: /.*/, namespace: NAMESPACE }, () => ({
+        contents: serviceWorkerModuleSource(manifest),
+        loader: "js",
+      }))
+    },
+  }
+}

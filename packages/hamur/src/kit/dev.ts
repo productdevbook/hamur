@@ -1,0 +1,126 @@
+import { isAbsolute, resolve } from "node:path"
+import {
+  devEventMessage,
+  devEventNameProblem,
+  type DevChannelTarget,
+  type DevClient,
+  type DevEventData,
+} from "../shared/dev-channel.ts"
+import { assertNotAfterRead, kitState, runningAdapter, useHamur } from "./context.ts"
+
+const PROCESS_NAME = /^[a-z][a-z0-9-]*$/
+
+/** Answers a request in `hamur dev`; `undefined` passes it on to the app. */
+export type DevHandler = (request: Request) => Response | undefined | Promise<Response | undefined>
+
+/** A dev handler for `route`, a path prefix below `app.baseURL` (starts with `/`); run by `hamur dev` only, never built. */
+export function addDevServerHandler({ route, handler }: { route: string; handler: DevHandler }): void {
+  assertNotAfterRead("addDevServerHandler")
+  const hamur = useHamur()
+  if (typeof route !== "string" || !route.startsWith("/"))
+    throw new Error(`hamur/kit: addDevServerHandler route ${JSON.stringify(route)} must start with "/"`)
+  if (typeof handler !== "function")
+    throw new Error(`hamur/kit: addDevServerHandler handler for route ${JSON.stringify(route)} must be a function`)
+  const adapter = runningAdapter()
+  const module = kitState(hamur).currentModule
+  kitState(hamur).devHandlers.push({ route, handler, ...(adapter ? { adapter } : module ? { module } : {}) })
+}
+
+/** `hamur dev` restarts when `path` (absolute, or relative to `rootDir`) changes; a build ignores it. */
+export function addWatchFile(path: string): void {
+  const hamur = useHamur()
+  if (typeof path !== "string" || path === "")
+    throw new Error(`hamur/kit: addWatchFile path must be a non-empty string (got ${JSON.stringify(path)})`)
+  kitState(hamur).watchFiles.push(isAbsolute(path) ? path : resolve(hamur.options.rootDir, path))
+}
+
+export type DevEventHandler = (data: unknown, client: DevClient) => void
+
+/** The module-to-page message path of `hamur dev`. */
+export interface DevChannel {
+  /** Sends `data` to every page that loaded the dev client, or with `"devtools"` to every devtools socket instead. */
+  send<K extends string>(event: K, data: DevEventData<K>, to?: DevChannelTarget): void
+  /** Calls `handler` for each `event` a page sends with `sendDevEvent`; `client.send` answers that page. Returns the function that stops it. */
+  on<K extends string>(event: K, handler: (data: DevEventData<K>, client: DevClient) => void): () => void
+}
+
+const INERT: DevChannel = { send: () => {}, on: () => () => {} }
+
+function assertEvent(event: string): void {
+  const problem = devEventNameProblem(event)
+  if (problem) throw new Error(`hamur/kit: ${problem}`)
+}
+
+/** The dev channel; under `hamur dev` it is live, elsewhere `send` does nothing and `on` never calls. */
+export function useDevChannel(): DevChannel {
+  const hamur = useHamur()
+  if (!hamur.options.dev) return INERT
+  const channel = kitState(hamur).devChannel
+  return {
+    send(event, data, to = "pages") {
+      assertEvent(event)
+      if (to !== "pages" && to !== "devtools")
+        throw new Error(
+          `hamur/kit: useDevChannel().send(${JSON.stringify(event)}): to must be "pages" or "devtools" (got ${JSON.stringify(to)})`,
+        )
+      const message = devEventMessage(event, data)
+      if ("problem" in message)
+        throw new Error(
+          `hamur/kit: useDevChannel().send(${JSON.stringify(event)}): data is not JSON (${message.problem})`,
+        )
+      channel.broadcast?.(message.text, to)
+    },
+    on(event, handler) {
+      assertEvent(event)
+      const set = channel.handlers.get(event) ?? new Set()
+      channel.handlers.set(event, set)
+      set.add(handler as DevEventHandler)
+      return () => void set.delete(handler as DevEventHandler)
+    },
+  }
+}
+
+/** A program `hamur dev` runs after `dev:ready` and stops with the runner; its output prints as `[<name>] <line>` and its last 1000 lines show in the devtools Terminals tab. A build records nothing. */
+export function startDevProcess(spec: {
+  name: string
+  command: string
+  args?: string[]
+  cwd?: string
+  env?: Record<string, string>
+}): void {
+  assertNotAfterRead("startDevProcess")
+  const hamur = useHamur()
+  const state = kitState(hamur)
+  const { name, command, args = [], cwd, env = {} } = spec
+  if (typeof name !== "string" || !PROCESS_NAME.test(name))
+    throw new Error(`hamur/kit: startDevProcess name ${JSON.stringify(name)} must match ${PROCESS_NAME}`)
+  const other = state.devProcesses.find((entry) => entry.name === name)
+  if (other)
+    throw new Error(`hamur/kit: startDevProcess name ${JSON.stringify(name)} is already registered by ${other.module}`)
+  const shown = JSON.stringify(name)
+  if (typeof command !== "string" || command.trim() === "")
+    throw new Error(`hamur/kit: startDevProcess ${shown} needs a command`)
+  if (!Array.isArray(args) || !args.every((arg) => typeof arg === "string"))
+    throw new Error(`hamur/kit: startDevProcess ${shown} args must be an array of strings`)
+  if (cwd !== undefined && (typeof cwd !== "string" || cwd === ""))
+    throw new Error(`hamur/kit: startDevProcess ${shown} cwd must be a non-empty string`)
+  if (
+    env === null ||
+    typeof env !== "object" ||
+    Array.isArray(env) ||
+    !Object.values(env).every((value) => typeof value === "string")
+  )
+    throw new Error(`hamur/kit: startDevProcess ${shown} env must be an object of strings`)
+  if (!hamur.options.dev) return
+  const { rootDir } = hamur.options
+  state.devProcesses.push(
+    Object.freeze({
+      name,
+      command,
+      args: Object.freeze([...args]),
+      cwd: cwd === undefined ? rootDir : resolve(rootDir, cwd),
+      env: Object.freeze({ ...env }),
+      module: state.currentModule ?? "hamur.config.ts",
+    }),
+  )
+}

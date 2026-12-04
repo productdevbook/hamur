@@ -1,0 +1,299 @@
+import type { Socket } from "node:net"
+import { requestStore } from "../../context.ts"
+import { workersEnv } from "../cloudflare.ts"
+import { namedDriver, type StorageDriver } from "../index.ts"
+import { underPrefix } from "../keys.ts"
+import { parseRedisUrl, RespClient, UnsentWriteError, type RespConnect, type RespSocket } from "../resp.ts"
+
+export interface RedisDriverOptions {
+  /** Connection URL, `redis://[[user]:password@]host[:port][/db]` or `rediss://` for TLS; default `VALKEY_URL`, `REDIS_URL` (of `process.env`, on Workers of `env`) or `redis://localhost:6379`. */
+  url?: string
+  /** Prefix of every Redis key of the mount, e.g. `cache:` (default none). */
+  base?: string
+}
+
+/** What the driver calls: `Bun.RedisClient` on bun, Hamur's `RespClient` elsewhere. Bulk replies are strings (Bun) or bytes (`RespClient`). */
+export interface RedisLink {
+  getBuffer(key: string): Promise<Uint8Array | null>
+  set(key: string, value: Uint8Array, ...options: string[]): Promise<unknown>
+  send(command: string, args: string[]): Promise<unknown>
+  close(): void
+}
+
+const MGET_KEYS = 1000
+const GLOB = /[*?[\]\\]/g
+/** Idle time before the first TCP keepalive probe, so a silent partition is found by the kernel too. */
+const KEEPALIVE_DELAY = 30_000
+
+const encoder = new TextEncoder()
+/** `INCRBY`, and `PEXPIREAT` when it created the key, in one script: a key removed between two commands would come back without its expiry. */
+const INCREMENT_WITH_EXPIRY = `local created = redis.call("EXISTS", KEYS[1]) == 0
+local value = redis.call("INCRBY", KEYS[1], ARGV[1])
+if created then redis.call("PEXPIREAT", KEYS[1], ARGV[2]) end
+return value`
+const decoder = new TextDecoder()
+const text = (reply: unknown) => (typeof reply === "string" ? reply : decoder.decode(reply as Uint8Array))
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+/** `node:net`, or `node:tls` for `rediss://`, imported at first use so a Workers bundle never loads them. */
+export const nodeConnect: RespConnect = async (target, events, signal) => {
+  const netSpecifier = "node:net"
+  const tlsSpecifier = "node:tls"
+  const net = (await import(netSpecifier)) as typeof import("node:net")
+  const tls = target.tls ? ((await import(tlsSpecifier)) as typeof import("node:tls")) : undefined
+  return new Promise<RespSocket>((resolve, reject) => {
+    const socket: Socket = tls
+      ? tls.connect({
+          host: target.host,
+          port: target.port,
+          ...(net.isIP(target.host) ? {} : { servername: target.host }),
+        })
+      : net.connect({ host: target.host, port: target.port })
+    socket.setNoDelay(true)
+    socket.setKeepAlive(true, KEEPALIVE_DELAY)
+    let opened = false
+    let failure: Error | undefined
+    signal.addEventListener("abort", () => socket.destroy(), { once: true })
+    socket.on("error", (error) => {
+      failure = error
+      if (!opened) reject(error)
+    })
+    socket.on("close", () => {
+      if (opened) events.closed(failure)
+      else reject(failure ?? new Error("the socket closed while connecting"))
+    })
+    socket.on("data", (chunk: Uint8Array) => events.data(chunk))
+    socket.once(tls ? "secureConnect" : "connect", () => {
+      opened = true
+      resolve({
+        write(bytes) {
+          if (socket.destroyed || !socket.writable) throw new UnsentWriteError("the socket is not writable")
+          socket.write(bytes)
+        },
+        close: () => void socket.destroy(),
+        busy: (busy) => void (busy ? socket.ref() : socket.unref()),
+      })
+    })
+  })
+}
+
+/** `connect` of `cloudflare:sockets`. */
+export type WorkersConnect = (
+  address: { hostname: string; port: number },
+  options: { secureTransport: "on" | "off"; allowHalfOpen: boolean },
+) => {
+  readable: ReadableStream<Uint8Array>
+  writable: WritableStream<Uint8Array>
+  opened?: Promise<unknown>
+  close(): Promise<void>
+}
+
+/** workerd's refusal of an I/O object used by a request other than the one that made it. */
+const CROSS_REQUEST = /different request/i
+
+/** A Workers socket. A write that throws sent nothing; one that rejects with workerd's cross-request error sent nothing either. */
+export function workersConnect(connect: WorkersConnect): RespConnect {
+  return async (target, events, signal) => {
+    const socket = connect(
+      { hostname: target.host, port: target.port },
+      { secureTransport: target.tls ? "on" : "off", allowHalfOpen: false },
+    )
+    signal.addEventListener("abort", () => void socket.close().catch(() => {}), { once: true })
+    await socket.opened
+    const writer = socket.writable.getWriter()
+    const reader = socket.readable.getReader()
+    void (async () => {
+      try {
+        for (let read = await reader.read(); !read.done; read = await reader.read()) events.data(read.value)
+        events.closed()
+      } catch (error) {
+        events.closed(error as Error)
+      }
+    })()
+    return {
+      write(bytes) {
+        let written: Promise<void>
+        try {
+          written = writer.write(bytes)
+        } catch (error) {
+          throw new UnsentWriteError(message(error), { cause: error })
+        }
+        return written.catch((error: unknown) => {
+          throw CROSS_REQUEST.test(message(error)) ? new UnsentWriteError(message(error), { cause: error }) : error
+        })
+      },
+      close: () => void socket.close().catch(() => {}),
+    }
+  }
+}
+
+interface Platform {
+  connect: RespConnect
+  /** The request a socket belongs to, on Workers: the event of the request context, or the store of a task run. */
+  owner?: () => object | undefined
+  env(): Promise<Record<string, unknown>>
+}
+
+const processEnv = async (): Promise<Record<string, unknown>> =>
+  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}
+
+/** `cloudflare:sockets` where it can be imported (Workers), else `node:net`. */
+async function platform(kind?: "node" | "cloudflare"): Promise<Platform> {
+  const specifier = "cloudflare:sockets"
+  if (kind === "node") return { connect: nodeConnect, env: processEnv }
+  try {
+    const { connect } = (await import(specifier)) as { connect: WorkersConnect }
+    return {
+      connect: workersConnect(connect),
+      owner: () => {
+        const store = requestStore()
+        return store?.event ?? store
+      },
+      env: () => workersEnv("redis"),
+    }
+  } catch (error) {
+    if (kind === "cloudflare") throw new Error("The redis storage driver found no cloudflare:sockets", { cause: error })
+    return { connect: nodeConnect, env: processEnv }
+  }
+}
+
+/**
+ * One string per key, expiry as `PXAT`, keys listed with `SCAN … MATCH`. The client is `Bun.RedisClient` on bun and Hamur's RESP
+ * client elsewhere, over `node:net`/`node:tls` or `cloudflare:sockets`; `client` picks one (tests) or is a client itself.
+ */
+export function redisDriver(
+  options: RedisDriverOptions = {},
+  client?: RedisLink | "bun" | "node" | "cloudflare",
+): StorageDriver & { dispose(): Promise<void> } {
+  const base = options.base ?? ""
+  const kind = client ?? (typeof Bun === "undefined" ? undefined : "bun")
+  let redis: RedisLink | undefined = typeof client === "object" ? client : undefined
+  let linking: Promise<RedisLink> | undefined
+  let disposed = false
+  const link = async (): Promise<RedisLink> => {
+    if (kind === "bun") return new Bun.RedisClient(options.url)
+    const { connect, owner, env } = await platform(kind as "node" | "cloudflare" | undefined)
+    let url = options.url
+    if (url === undefined) {
+      const vars = await env()
+      url = String(vars.VALKEY_URL || vars.REDIS_URL || "redis://localhost:6379")
+    }
+    return new RespClient(parseRedisUrl(url), connect, { owner })
+  }
+  const connection = async (): Promise<RedisLink> => {
+    if (disposed) throw new Error("The redis storage driver is closed (dispose was called)")
+    if (redis) return redis
+    linking ??= link().then(
+      (made) => {
+        if (disposed) made.close()
+        return (redis = made)
+      },
+      (error: unknown) => {
+        linking = undefined
+        throw error
+      },
+    )
+    return linking
+  }
+  const full = (key: string) => `${base}${key}`
+  const del = async (keys: string[]) => (await connection()).send("DEL", keys)
+
+  async function keysUnder(prefix: string): Promise<string[]> {
+    const pattern = `${(base + prefix).replace(GLOB, "\\$&")}*`
+    const found = new Set<string>()
+    let cursor = "0"
+    do {
+      const [next, keys] = (await (await connection()).send("SCAN", [cursor, "MATCH", pattern, "COUNT", "1000"])) as [
+        unknown,
+        unknown[],
+      ]
+      for (const key of keys) {
+        const own = text(key).slice(base.length)
+        if (underPrefix(own, prefix)) found.add(own)
+      }
+      cursor = text(next)
+    } while (cursor !== "0")
+    return [...found].sort()
+  }
+
+  async function put(key: string, value: Uint8Array, expires?: number): Promise<void> {
+    if (expires === undefined) await (await connection()).set(full(key), value)
+    else if (expires <= Date.now()) await del([full(key)])
+    else await (await connection()).set(full(key), value, "PXAT", String(expires))
+  }
+
+  const pttl = async (key: string) => Number(await (await connection()).send("PTTL", [full(key)]))
+
+  /** One `MGET`. Bun answers it with strings, so a value that is not valid UTF-8 (it shows U+FFFD) is read again as bytes; a client that answers with bytes is used as it is. */
+  async function mget(keys: string[]): Promise<Array<Uint8Array | undefined>> {
+    const redis = await connection()
+    const replies = (await redis.send("MGET", keys.map(full))) as Array<string | Uint8Array | null>
+    return Promise.all(
+      replies.map((reply, i) => {
+        if (reply === null) return undefined
+        if (typeof reply !== "string") return new Uint8Array(reply)
+        return reply.includes("�")
+          ? redis.getBuffer(full(keys[i]!)).then((bytes) => bytes ?? undefined)
+          : encoder.encode(reply)
+      }),
+    )
+  }
+
+  return namedDriver("redis", {
+    async getItem(key) {
+      return (await (await connection()).getBuffer(full(key))) ?? undefined
+    },
+    setItem: put,
+    async getItems(keys) {
+      const found: Array<Uint8Array | undefined> = []
+      for (let i = 0; i < keys.length; i += MGET_KEYS) found.push(...(await mget(keys.slice(i, i + MGET_KEYS))))
+      return found
+    },
+    async setItems(items) {
+      await Promise.all(
+        items.map((item) =>
+          item.value === undefined ? del([full(item.key)]) : put(item.key, item.value, item.expires),
+        ),
+      )
+    },
+    async hasItem(key) {
+      return (await pttl(key)) !== -2
+    },
+    async removeItem(key) {
+      await del([full(key)])
+    },
+    getKeys: keysUnder,
+    async clear(prefix) {
+      const keys = await keysUnder(prefix)
+      for (let i = 0; i < keys.length; i += 500) await del(keys.slice(i, i + 500).map(full))
+    },
+    async getMeta(key) {
+      const left = await pttl(key)
+      if (left === -2) return undefined
+      return left < 0 ? {} : { expires: Date.now() + left }
+    },
+    async increment(key, by, expires) {
+      let next: number
+      try {
+        const redis = await connection()
+        next = Number(
+          expires === undefined
+            ? await redis.send("INCRBY", [full(key), String(by)])
+            : await redis.send("EVAL", [INCREMENT_WITH_EXPIRY, "1", full(key), String(by), String(expires)]),
+        )
+      } catch (error) {
+        if (/not an integer|overflow/i.test((error as Error)?.message ?? "")) return undefined
+        throw error
+      }
+      if (Number.isSafeInteger(next)) return next
+      await (await connection()).send("INCRBY", [full(key), String(-by)])
+      return undefined
+    },
+    async dispose() {
+      disposed = true
+      redis?.close()
+    },
+  })
+}
+
+export default redisDriver

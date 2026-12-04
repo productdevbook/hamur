@@ -1,0 +1,144 @@
+import { afterEach, expect, test } from "bun:test"
+import { join } from "node:path"
+import { createContext } from "../../../hamur/src/build/context.ts"
+import { addBuildLogSink, type LogRecord } from "../../../hamur/src/log/index.ts"
+import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
+import type { ImageEndpointOptions } from "../types.ts"
+import { diagnostic } from "hamur/kit"
+
+const TIMEOUT = 60_000
+const apps: FakeApp[] = []
+
+afterEach(async () => {
+  for (const app of apps.splice(0)) await app.cleanup()
+})
+
+async function endpointOf(
+  preset: string,
+  dev: boolean,
+  image = "{}",
+  modules = ["@hamur/image"],
+): Promise<{ app: FakeApp; endpoint?: ImageEndpointOptions; text?: string }> {
+  const app = await createApp(
+    { "app/pages/index.ts": `export default () => "home";`, "public/a.png": "", "images/b.png": "" },
+    `${modules.map((specifier, i) => `import m${i} from ${JSON.stringify(specifier)};\n`).join("")}export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: [${modules.map((_, i) => `m${i}`).join(", ")}], image: ${image} };`,
+  )
+  apps.push(app)
+  await linkPackages(app.root)
+  const hamur = await createContext({ rootDir: app.root, dev })
+  const templates: { filename: string; getContents: (hamur: unknown) => string | Promise<string> }[] = []
+  await hamur.hooks.callHook("templates:extend", templates as never)
+  const found = templates.find((entry) => entry.filename === "image/endpoint")
+  if (found === undefined) return { app }
+  const text = await found.getContents(hamur)
+  return { app, endpoint: JSON.parse(/^export default (.*);$/m.exec(text)![1]!) as ImageEndpointOptions, text }
+}
+
+async function optionsOf(app: FakeApp, dev: boolean): Promise<Record<string, unknown>> {
+  const hamur = await createContext({ rootDir: app.root, dev })
+  const templates: { filename: string; getContents: (hamur: unknown) => string | Promise<string> }[] = []
+  await hamur.hooks.callHook("templates:extend", templates as never)
+  const text = await templates.find((entry) => entry.filename === "image/options")!.getContents(hamur)
+  return JSON.parse(/^export default (.*);$/m.exec(text)![1]!) as Record<string, unknown>
+}
+
+test(
+  "the bun preset gets the endpoint; hamur dev reads the source dirs live; the node and static presets get no route",
+  async () => {
+    expect((await endpointOf("bun", false)).endpoint).toEqual({
+      dev: false,
+      dirs: [],
+      assets: false,
+      maxPixels: 50_000_000,
+      maxBytes: 26_214_400,
+    })
+    const dev = await endpointOf("node", true, `{ maxPixels: 1000 }`)
+    expect(dev.endpoint).toEqual({
+      dev: true,
+      dirs: [join(dev.app.root, "public")],
+      assets: false,
+      maxPixels: 1000,
+      maxBytes: 26_214_400,
+    })
+    expect((await endpointOf("node", false)).endpoint).toBeUndefined()
+    expect((await endpointOf("static", false)).endpoint).toBeUndefined()
+  },
+  TIMEOUT,
+)
+
+test(
+  "image.dir outside the public dirs is read from the assets:image mount by a built server and from the dir under hamur dev",
+  async () => {
+    expect((await endpointOf("bun", false, `{ dir: "images" }`)).endpoint).toMatchObject({
+      dev: false,
+      dirs: [],
+      assets: true,
+    })
+    const dev = await endpointOf("bun", true, `{ dir: "images" }`)
+    expect(dev.endpoint).toMatchObject({ dev: true, dirs: [join(dev.app.root, "images")], assets: false })
+  },
+  TIMEOUT,
+)
+
+const BLOB = `{ sources: { blob: { prefix: "/blob/" } } }`
+const WITH_BLOB = ["@hamur/image", "@hamur/blob"]
+
+test(
+  "image.sources.blob without @hamur/blob in modules fails the load",
+  async () => {
+    await expect(endpointOf("bun", false, BLOB)).rejects.toThrow('image.sources.blob needs "@hamur/blob" in modules')
+  },
+  TIMEOUT,
+)
+
+test(
+  "with image.sources.blob the bun preset and hamur dev read blobs through useBlob, and the provider transforms them",
+  async () => {
+    const bun = await endpointOf("bun", false, BLOB, WITH_BLOB)
+    expect(bun.endpoint).toMatchObject({ dev: false, blobPrefix: "/blob/" })
+    expect(bun.text).toMatch(/export \{ useBlob \} from ".*blob\/src\/server\/index\.ts";/)
+    expect(await optionsOf(bun.app, false)).not.toHaveProperty("blobUntransformed")
+    const dev = await endpointOf("node", true, BLOB, WITH_BLOB)
+    expect(dev.endpoint).toMatchObject({ dev: true, blobPrefix: "/blob/" })
+    expect((await endpointOf("bun", false)).text).toContain("export const useBlob = undefined;")
+  },
+  TIMEOUT,
+)
+
+test(
+  "image.sources.blob on a preset that transforms at build warns once and the hamur provider leaves blob sources untransformed",
+  async () => {
+    const records: LogRecord[] = []
+    const remove = addBuildLogSink({ write: (record) => void records.push(record) })
+    try {
+      const node = await endpointOf(
+        "node",
+        false,
+        `{ sources: { blob: { prefix: "/blob/" } }, providers: { thumbs: { provider: "hamur" } } }`,
+        WITH_BLOB,
+      )
+      expect(node.endpoint).toBeUndefined()
+      expect(await optionsOf(node.app, false)).toMatchObject({
+        blobUntransformed: { prefix: "/blob/", providers: ["hamur", "thumbs"] },
+      })
+      const other = await endpointOf(
+        "node",
+        false,
+        `{ provider: "none", sources: { blob: { prefix: "/blob/" } } }`,
+        WITH_BLOB,
+      )
+      expect(await optionsOf(other.app, false)).not.toHaveProperty("blobUntransformed")
+    } finally {
+      remove()
+    }
+    const lines = records.map((record) => `[${record.bindings.name}] ${record.msg}`)
+    expect(lines).toContain(
+      "[image] " +
+        diagnostic(
+          "HAMUR_W6005",
+          "image.sources.blob needs run-time transforms; the node preset transforms at build, so blob sources are served untransformed",
+        ),
+    )
+  },
+  TIMEOUT,
+)

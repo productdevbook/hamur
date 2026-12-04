@@ -1,0 +1,14 @@
+<script lang="ts">
+  import { Link, Outlet } from "@hamur/adapter-svelte"
+</script>
+
+<section>
+  <h1>Dash</h1>
+  <nav>
+    <Link to="/dash/a">Open A</Link>
+    <Link to="/dash/settings">Open Settings</Link>
+  </nav>
+  <div id="main"><Outlet /></div>
+  <aside id="team"><Outlet name="team" /></aside>
+  <Outlet name="nope" />
+</section>

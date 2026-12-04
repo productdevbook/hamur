@@ -1,0 +1,9 @@
+{
+  "name": "icon-custom",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/icon": "workspace:*",
+    "@hamur/adapter-html": "workspace:*"
+  }
+}

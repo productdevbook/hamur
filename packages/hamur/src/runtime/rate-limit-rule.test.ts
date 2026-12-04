@@ -1,0 +1,175 @@
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test"
+import type { RouteRule } from "../config/types.ts"
+import { validateConfig } from "../config/validate.ts"
+import type { LazyRoute } from "../app/routes.ts"
+import { markPrerender } from "../shared/prerender.ts"
+import { unmountStorage } from "../server/storage/index.ts"
+import { rawRoutes } from "../../../../tests/utils/route.ts"
+import { createAppHandler } from "./handler.ts"
+
+const page = (name: string, path: string): LazyRoute => ({
+  name,
+  path,
+  children: [],
+  component: async () => ({ default: name }),
+})
+const FILES: Record<string, string> = { "api/file.txt": "a file" }
+
+beforeEach(() => {
+  unmountStorage("ratelimit")
+  setSystemTime(new Date("2026-01-01T00:00:30Z"))
+})
+afterEach(() => void setSystemTime())
+
+function setup(routeRules: Record<string, RouteRule>, server: Parameters<typeof createAppHandler>[0]["server"] = {}) {
+  const reached: string[] = []
+  const handler = createAppHandler({
+    routes: [page("index", "/"), page("login", "/login")],
+    adapter: { render: async (ctx) => ({ body: `<p>${ctx.route.name}</p>` }) },
+    rootId: "r",
+    errorPage: "E",
+    routeRules,
+    server,
+    writeLine: () => {},
+    files: {
+      read: async (path) =>
+        path in FILES ? { open: () => FILES[path]!, size: FILES[path]!.length, mtimeMs: 0 } : undefined,
+    },
+    serverRoutes: rawRoutes([
+      {
+        name: "items",
+        path: "/api/items",
+        handler: async () => ({ default: () => (reached.push("items"), { ok: true }) }),
+      },
+      {
+        name: "other",
+        path: "/api/other",
+        handler: async () => ({ default: () => (reached.push("other"), { ok: true }) }),
+      },
+    ]),
+  })
+  const get = (path: string, init: RequestInit = {}, address = "203.0.113.1") =>
+    handler.fetch(new Request(`http://localhost${path}`, init), { address })
+  return { get, handler, reached }
+}
+
+const LIMITED = {
+  "/api/**": { rateLimit: { limit: 2, window: 60 } },
+  "/login": { rateLimit: { limit: 1, window: 60 } },
+} satisfies Record<string, RouteRule>
+
+test("the rule answers 429 with Retry-After for an API route and a page above the limit, and the handler does not run", async () => {
+  const { get, reached } = setup(LIMITED)
+  for (let i = 0; i < 2; i++) {
+    const answer = await get("/api/items")
+    expect([answer.status, answer.headers.get("ratelimit-limit"), answer.headers.get("ratelimit-remaining")]).toEqual([
+      200,
+      "2",
+      String(1 - i),
+    ])
+    expect(Number(answer.headers.get("ratelimit-reset"))).toBeGreaterThan(0)
+  }
+  const refused = await get("/api/items", { headers: { accept: "application/json" } })
+  expect(refused.status).toBe(429)
+  expect(await refused.json()).toMatchObject({ status: 429, message: "Too Many Requests" })
+  expect(refused.headers.get("retry-after")).toBe(refused.headers.get("ratelimit-reset"))
+  expect(refused.headers.get("ratelimit-remaining")).toBe("0")
+  expect(reached).toEqual(["items", "items"])
+  expect((await get("/login", { headers: { accept: "text/html" } })).status).toBe(200)
+  const page = await get("/login", { headers: { accept: "text/html" } })
+  expect([page.status, page.headers.get("retry-after") !== null]).toEqual([429, true])
+})
+
+test("each rule counts apart; one pattern counts its paths together; two addresses count apart", async () => {
+  const { get } = setup(LIMITED)
+  expect((await get("/login", { headers: { accept: "text/html" } })).status).toBe(200)
+  expect((await get("/api/items")).status).toBe(200)
+  expect((await get("/api/other")).status).toBe(200)
+  expect((await get("/api/items")).status).toBe(429)
+  expect((await get("/api/items", {}, "203.0.113.2")).status).toBe(200)
+})
+
+test("paths outside the rule and a more specific false are not counted", async () => {
+  const { get } = setup({ ...LIMITED, "/api/other": { rateLimit: false } })
+  for (let i = 0; i < 4; i++) {
+    const answer = await get("/api/other")
+    expect([answer.status, answer.headers.get("ratelimit-limit")]).toEqual([200, null])
+  }
+  expect((await get("/", { headers: { accept: "text/html" } })).headers.get("ratelimit-limit")).toBeNull()
+})
+
+test("the rule runs after static files and after the CORS preflight: neither is counted or refused", async () => {
+  const { get } = setup({
+    "/api/**": { rateLimit: { limit: 1, window: 60 }, cors: { origin: ["https://app.example"] } },
+  })
+  const preflight = {
+    method: "OPTIONS",
+    headers: { origin: "https://app.example", "access-control-request-method": "GET" },
+  }
+  for (let i = 0; i < 3; i++) {
+    const answered = await get("/api/items", preflight)
+    expect([
+      answered.status,
+      answered.headers.get("access-control-allow-origin"),
+      answered.headers.get("ratelimit-limit"),
+    ]).toEqual([204, "https://app.example", null])
+    expect(await (await get("/api/file.txt")).text()).toBe("a file")
+  }
+  expect((await get("/api/items", { headers: { origin: "https://app.example" } })).status).toBe(200)
+  const refused = await get("/api/items", { headers: { origin: "https://app.example" } })
+  expect([refused.status, refused.headers.get("access-control-allow-origin")]).toEqual([429, "https://app.example"])
+})
+
+test("server.requestIP with trustedHops 2 decides the key the rule counts", async () => {
+  const { get } = setup(
+    { "/api/**": { rateLimit: { limit: 1, window: 60 } } },
+    { requestIP: { xForwardedFor: true, trustedHops: 2 } },
+  )
+  const via = (forwarded: string) => get("/api/items", { headers: { "x-forwarded-for": forwarded } }, "10.0.0.9")
+  expect((await via("198.51.100.7, 203.0.113.5, 10.0.0.1")).status).toBe(200)
+  expect((await via("9.9.9.9, 203.0.113.5, 10.0.0.2")).status).toBe(429)
+  expect((await via("198.51.100.7, 203.0.113.6, 10.0.0.1")).status).toBe(200)
+})
+
+test("the build's prerender requests are not counted", async () => {
+  const { handler, get } = setup({ "/login": { rateLimit: { limit: 1, window: 60 } } })
+  for (let i = 0; i < 3; i++)
+    expect(
+      (await handler.fetch(markPrerender(new Request("http://localhost/login", { headers: { accept: "text/html" } }))))
+        .status,
+    ).toBe(200)
+  expect((await get("/login", { headers: { accept: "text/html" } })).status).toBe(200)
+})
+
+test("the config refuses a bad rule and a bad server.requestIP with their messages", () => {
+  const problems = (config: object) => validateConfig(config as never)
+  expect(problems({ server: { requestIP: { trustedHops: 0 } } })).toEqual([
+    "server.requestIP.trustedHops must be an integer from 1 to 10 (got 0)",
+  ])
+  expect(problems({ server: { requestIP: { trustedHops: 11, xForwardedFor: "yes", hops: 1 } } })).toEqual([
+    "server.requestIP.hops is not an option; use xForwardedFor or trustedHops",
+    'server.requestIP.xForwardedFor must be a boolean (got "yes")',
+    "server.requestIP.trustedHops must be an integer from 1 to 10 (got 11)",
+  ])
+  expect(problems({ server: { requestIP: true } })).toEqual([
+    "server.requestIP must be { xForwardedFor?: boolean, trustedHops?: number } (got true)",
+  ])
+  expect(problems({ server: { requestIP: { xForwardedFor: true, trustedHops: 10 } } })).toEqual([])
+  const rule = (rateLimit: unknown) => problems({ routeRules: { "/login": { rateLimit } } })
+  expect(rule({ limit: 5, window: 60 })).toEqual([])
+  expect(rule(false)).toEqual([])
+  expect(rule({ limit: 0, window: 86_401 })).toEqual([
+    'routeRules["/login"].rateLimit.limit must be an integer from 1 to 1000000 (got 0)',
+    'routeRules["/login"].rateLimit.window must be an integer of seconds from 1 to 86400 (got 86401)',
+  ])
+  expect(rule({ limit: 5, window: 60, key: "fingerprint" })).toEqual([])
+  expect(rule({ limit: 5, window: 60, key: "session" })).toEqual([
+    'routeRules["/login"].rateLimit.key must be "ip" or "fingerprint" (got "session")',
+  ])
+  expect(rule({ limit: 5, window: 60, storage: "x" })).toEqual([
+    'routeRules["/login"].rateLimit must be false or { limit: number, window: number, key?: "ip" | "fingerprint" } (got an object)',
+  ])
+  expect(rule(true)).toEqual([
+    'routeRules["/login"].rateLimit must be false or { limit: number, window: number, key?: "ip" | "fingerprint" } (got true)',
+  ])
+})

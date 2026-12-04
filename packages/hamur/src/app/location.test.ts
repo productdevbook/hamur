@@ -1,0 +1,175 @@
+import { expect, test } from "bun:test"
+import { setReroute } from "../shared/reroute.ts"
+import { setLinkProtocols } from "../shared/url.ts"
+import { createHref, locationHref, withBase, withoutBase } from "./location.ts"
+
+const routes = [
+  { name: "index", path: "/", children: [] },
+  { name: "blog", path: "/blog", children: [{ name: "blog-slug", path: "/blog/:slug", children: [] }] },
+  { name: "docs-path", path: "/docs/**:path?", children: [] },
+  { name: "shop-id", path: "/shop/:id?", children: [] },
+  { name: "file", path: "/files/:name.:ext", children: [] },
+]
+
+test("builds the path of a named route, nested ones included, with params encoded", () => {
+  expect(locationHref(routes, { name: "index" })).toBe("/")
+  expect(locationHref(routes, { name: "blog-slug", params: { slug: "a b" } })).toBe("/blog/a%20b")
+  expect(locationHref(routes, { name: "file", params: { name: "report", ext: "pdf" } })).toBe("/files/report.pdf")
+})
+
+test("catch-all params take a list; optional params may be left out", () => {
+  expect(locationHref(routes, { name: "docs-path", params: { path: ["guide", "intro"] } })).toBe("/docs/guide/intro")
+  expect(locationHref(routes, { name: "docs-path" })).toBe("/docs")
+  expect(locationHref(routes, { name: "shop-id" })).toBe("/shop")
+})
+
+test("an escaped literal is text, and the characters of a URL that it holds are encoded", () => {
+  const escaped = [
+    { name: "smileys", path: "/smileys/\\:-)", children: [] },
+    { name: "query", path: "/a\\?b", children: [] },
+    { name: "tagged", path: "/t/\\::tag", children: [] },
+  ]
+  expect(locationHref(escaped, { name: "smileys" })).toBe("/smileys/:-)")
+  expect(locationHref(escaped, { name: "query" })).toBe("/a%3Fb")
+  expect(locationHref(escaped, { name: "tagged", params: { tag: "x y" } })).toBe("/t/:x%20y")
+})
+
+test("an optional param with literal text leaves its separator out with it", () => {
+  const optional = [
+    { name: "lang-docs", path: "/:lang?-docs/intro", children: [] },
+    { name: "docs-lang", path: "/docs-:lang?", children: [] },
+    { name: "v", path: "/v:n?", children: [] },
+  ]
+  expect(locationHref(optional, { name: "lang-docs" })).toBe("/docs/intro")
+  expect(locationHref(optional, { name: "lang-docs", params: { lang: "en" } })).toBe("/en-docs/intro")
+  expect(locationHref(optional, { name: "docs-lang" })).toBe("/docs")
+  expect(locationHref(optional, { name: "docs-lang", params: { lang: "en" } })).toBe("/docs-en")
+  expect(locationHref(optional, { name: "v" })).toBe("/v")
+  expect(locationHref(optional, { name: "v", params: { n: "2" } })).toBe("/v2")
+})
+
+test("query, hash and baseURL", () => {
+  expect(
+    locationHref(
+      routes,
+      { name: "blog-slug", params: { slug: "x" }, query: { tag: ["a", "b"] }, hash: "top" },
+      "/base/",
+    ),
+  ).toBe("/base/blog/x?tag=a&tag=b#top")
+})
+
+test("an unknown name or a missing required param throws", () => {
+  expect(() => locationHref(routes, { name: "nope" })).toThrow('No route named "nope"')
+  expect(() => locationHref(routes, { name: "blog-slug" })).toThrow('needs the param "slug"')
+})
+
+test("withBase puts an app path under baseURL", () => {
+  expect(withBase("/about", "/app/")).toBe("/app/about")
+  expect(withBase("/", "/app/")).toBe("/app/")
+  expect(withBase("/about?x=1#top", "/app")).toBe("/app/about?x=1#top")
+  expect(withBase("/about", "/")).toBe("/about")
+  expect(withBase("/", "/")).toBe("/")
+})
+
+test("withBase leaves absolute, protocol-relative, ?/#-only and relative targets alone", () => {
+  for (const to of [
+    "https://example.com/x",
+    "mailto:a@b.c",
+    "tel:123",
+    "//cdn.test/a.js",
+    "?page=2",
+    "#top",
+    "./x",
+    "../pricing",
+    "about",
+    "about/team?x=1",
+  ])
+    expect(withBase(to, "/app/")).toBe(to)
+})
+
+test("withoutBase maps an href under baseURL back to the app path", () => {
+  expect(withoutBase("/app/about", "/app/")).toBe("/about")
+  expect(withoutBase("/app/", "/app/")).toBe("/")
+  expect(withoutBase("/app", "/app/")).toBe("/")
+  expect(withoutBase("/app?x=1", "/app/")).toBe("/?x=1")
+  expect(withoutBase("/app/about?x=1#top", "/app/")).toBe("/about?x=1#top")
+  expect(withoutBase("/about", "/")).toBe("/about")
+  expect(withoutBase("/application", "/app/")).toBe("/application")
+  for (const to of ["https://example.com/app/x", "//cdn.test/app/a.js", "?page=2", "#top", "../pricing", "about"])
+    expect(withoutBase(to, "/app/")).toBe(to)
+  for (const to of ["/", "/about", "/about?x=1#top"]) expect(withoutBase(withBase(to, "/app/"), "/app/")).toBe(to)
+})
+
+test("createHref with trailingSlash always ends a page path in a slash, before query and hash, and leaves files, the root and /_hamur/", () => {
+  const href = createHref([{ name: "blog-slug", path: "/blog/:slug", children: [] }], "/app/", "always")
+  expect(href("/about?a=1#h")).toBe("/app/about/?a=1#h")
+  expect(href({ name: "blog-slug", params: { slug: "x" } })).toBe("/app/blog/x/")
+  expect(href("/")).toBe("/app/")
+  expect(href("/logo.png")).toBe("/app/logo.png")
+  expect(href("/_hamur/data")).toBe("/app/_hamur/data")
+  expect(href("https://example.com/a")).toBe("https://example.com/a")
+})
+
+test("createHref puts a string under the base and resolves a named route there, throwing as locationHref does", () => {
+  const href = createHref([{ name: "blog-slug", path: "/blog/:slug", children: [] }], "/app/")
+  expect(href("/about")).toBe("/app/about")
+  expect(href("https://example.com/x")).toBe("https://example.com/x")
+  expect(href({ name: "blog-slug", params: { slug: "x" } })).toBe("/app/blog/x")
+  expect(() => href({ name: "nope" })).toThrow('No route named "nope"')
+  expect(() => href({ name: "blog-slug" })).toThrow('Route "blog-slug" needs the param "slug"')
+})
+
+test("withBase and createHref turn a target whose scheme app.linkProtocols does not list into #", () => {
+  const href = createHref([], "/app/")
+  for (const to of [
+    "javascript:alert(1)",
+    " JaVa\tScript:x",
+    "\x00javascript:x",
+    "java\nscript:x",
+    "data:text/html,x",
+    "vbscript:x",
+    "about:blank",
+  ]) {
+    expect(withBase(to, "/app/")).toBe("#")
+    expect(href(to)).toBe("#")
+  }
+  for (const to of ["mailto:a@b.c", "tel:123", "sms:123", "HTTPS://example.com/x"]) expect(href(to)).toBe(to)
+  try {
+    setLinkProtocols(["https"])
+    expect(withBase("mailto:a@b.c", "/")).toBe("#")
+    expect(withBase("http://example.com", "/")).toBe("#")
+    expect(withBase("https://example.com", "/")).toBe("https://example.com")
+    expect(withBase("/x", "/app/")).toBe("/app/x")
+  } finally {
+    setLinkProtocols()
+  }
+})
+
+test("createHref with hash writes an app path as #/<path> below the base and leaves other targets alone", () => {
+  const href = createHref([{ name: "blog-slug", path: "/blog/:slug", children: [] }], "/app/", "ignore", true)
+  expect(href("/about?a=1#h")).toBe("#/about?a=1#h")
+  expect(href("/")).toBe("#/")
+  expect(href({ name: "blog-slug", params: { slug: "x" } })).toBe("#/blog/x")
+  expect(href("https://example.com/a")).toBe("https://example.com/a")
+})
+
+test("createHref applies output of app/reroute.ts to app paths and named routes under baseURL; the hash history and trailing slashes see the shown path", () => {
+  setReroute({
+    output(url) {
+      const match = /^\/tenants\/[^/]+(\/.*)$/.exec(url.pathname)
+      if (match) return match[1] + url.search
+    },
+  })
+  try {
+    const table = [{ name: "tenant-a", path: "/tenants/:tenant/a", children: [] }]
+    expect(createHref(table, "/")("/tenants/acme/a")).toBe("/a")
+    expect(createHref(table, "/app/")("/tenants/acme/a?x=1#h")).toBe("/app/a?x=1#h")
+    expect(createHref(table, "/")({ name: "tenant-a", params: { tenant: "acme" } })).toBe("/a")
+    expect(createHref(table, "/")("/blog")).toBe("/blog")
+    expect(createHref(table, "/")("https://example.com/tenants/acme/a")).toBe("https://example.com/tenants/acme/a")
+    expect(createHref(table, "/", undefined, true)("/tenants/acme/a")).toBe("#/a")
+    expect(createHref(table, "/", "always")("/tenants/acme/a")).toBe("/a/")
+  } finally {
+    setReroute(undefined)
+  }
+})

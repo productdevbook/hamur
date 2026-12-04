@@ -1,0 +1,4 @@
+{
+  "description": "A chat room over a WebSocket",
+  "libraries": ["react", "html"]
+}

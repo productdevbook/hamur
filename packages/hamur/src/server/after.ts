@@ -1,0 +1,193 @@
+import { currentRequestContext, requestStore, type RequestStore } from "./context.ts"
+import { eventInternals, reportError, type HamurEvent } from "./event.ts"
+import { keepIdentity } from "./identity.ts"
+
+interface AfterState {
+  queue: Array<() => unknown>
+  disposers: Array<(reason?: unknown) => unknown>
+  chain: Promise<void>
+  store: RequestStore
+  ended: boolean
+  /** The handler watches the end; `done` joins the drain only once the request has work. */
+  held: boolean
+  kept: boolean
+  reason: unknown
+  done: Promise<void>
+  finish: () => void
+}
+
+const states = new WeakMap<HamurEvent, AfterState>()
+const answered = new WeakSet<HamurEvent>()
+const pending = new Set<Promise<unknown>>()
+
+function stateOf(event: HamurEvent): AfterState {
+  const known = states.get(event)
+  if (known) return known
+  let finish!: () => void
+  const done = new Promise<void>((resolve) => (finish = resolve))
+  const store = requestStore()
+  const state: AfterState = {
+    queue: [],
+    disposers: [],
+    chain: Promise.resolve(),
+    store: store?.reason ? store : { ...store, event },
+    ended: answered.has(event),
+    held: false,
+    kept: false,
+    reason: undefined,
+    done,
+    finish,
+  }
+  states.set(event, state)
+  return state
+}
+
+function inRequest<R>(state: AfterState, fn: () => R): R {
+  const context = currentRequestContext()
+  return context ? context.run(state.store, fn) : fn()
+}
+
+/** Work that outlives the answer: the platform's `waitUntil` where the event has one, else the process's set the drain awaits. */
+function keep(event: HamurEvent, promise: Promise<unknown>): void {
+  if (eventInternals(event).platformWaitUntil) return event.waitUntil(promise)
+  pending.add(promise)
+  const drop = () => void pending.delete(promise)
+  void promise.then(drop, drop)
+}
+
+function run(state: AfterState, event: HamurEvent, fn: () => unknown): Promise<void> {
+  return (state.chain = state.chain
+    .then(async () => {
+      try {
+        await inRequest(state, fn)
+      } catch (error) {
+        await reportError(event, error, "after", { handled: false })
+      }
+    })
+    .catch(() => {}))
+}
+
+function dispose(state: AfterState, event: HamurEvent, fn: (reason?: unknown) => unknown): void {
+  let result: unknown
+  try {
+    result = inRequest(state, () => (state.reason === undefined ? fn() : fn(state.reason)))
+  } catch (error) {
+    void reportError(event, error, "after", { handled: false }).catch(() => {})
+    return
+  }
+  if (typeof (result as PromiseLike<unknown> | null)?.then === "function") {
+    keep(
+      event,
+      Promise.resolve(result)
+        .then(undefined, (error) => reportError(event, error, "after", { handled: false }))
+        .catch(() => {}),
+    )
+  }
+}
+
+async function drained(state: AfterState): Promise<void> {
+  let chain: Promise<void>
+  do {
+    chain = state.chain
+    await chain
+  } while (chain !== state.chain)
+}
+
+/** Runs `fn` once the answer's body is fully sent, after the request's earlier after tasks; at once when it already was. */
+export function after(event: HamurEvent, fn: () => unknown): void {
+  if (typeof fn !== "function") throw new TypeError("after takes a function")
+  const state = stateOf(event)
+  const task = keepIdentity(fn)
+  if (state.ended) return keep(event, run(state, event, task))
+  state.queue.push(task)
+  keepDone(event, state)
+}
+
+/** Runs `fn` once when the request ends: after the last chunk with no argument, or with the reason when the client left first. */
+export function onDispose(event: HamurEvent, fn: (reason?: unknown) => unknown): void {
+  if (typeof fn !== "function") throw new TypeError("onDispose takes a function")
+  const state = stateOf(event)
+  const disposer = keepIdentity(fn)
+  if (state.ended) return dispose(state, event, disposer)
+  state.disposers.push(disposer)
+  keepDone(event, state)
+}
+
+function keepDone(event: HamurEvent, state: AfterState): void {
+  if (!state.held || state.kept || (!state.queue.length && !state.disposers.length)) return
+  state.kept = true
+  keep(event, state.done)
+}
+
+/**
+ * Called by the app handler with its answer: `true` when the request has after work or its body is a stream still to send, and the
+ * handler then reports the end with `endRequest`; otherwise a later call runs at once.
+ */
+export function holdAfterWork(event: HamurEvent, streaming: boolean): boolean {
+  const state = states.get(event) ?? (streaming ? stateOf(event) : undefined)
+  if (!state) {
+    answered.add(event)
+    return false
+  }
+  state.held = true
+  keepDone(event, state)
+  return true
+}
+
+/** The request ended: `reason` is set when it did not end with its last chunk. Runs the disposers, then the after tasks in order. */
+export function endRequest(event: HamurEvent, reason?: unknown): void {
+  const state = states.get(event)
+  if (!state || state.ended) return
+  state.ended = true
+  state.reason = reason
+  for (const fn of state.disposers.splice(0)) dispose(state, event, fn)
+  for (const fn of state.queue.splice(0)) void run(state, event, fn)
+  void drained(state).then(state.finish)
+}
+
+/** `body`, calling `ended` once its last chunk was read and `left` with the reason when it was cancelled or its source failed. */
+export function watchedBody(
+  body: ReadableStream<Uint8Array>,
+  ended: () => void,
+  left: (reason: unknown) => void,
+): ReadableStream<Uint8Array> {
+  const reader = body.getReader()
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        let chunk: Awaited<ReturnType<typeof reader.read>>
+        try {
+          chunk = await reader.read()
+        } catch (error) {
+          left(error)
+          throw error
+        }
+        if (!chunk.done) return controller.enqueue(chunk.value)
+        controller.close()
+        ended()
+      },
+      cancel(reason) {
+        left(reason)
+        return reader.cancel(reason)
+      },
+    },
+    { highWaterMark: 0 },
+  )
+}
+
+/** Half the drain's 10 s budget for the `close` step, so the `close` hook and the storage disposal keep the other half. */
+const AFTER_DRAIN_TIMEOUT = 5_000
+
+/** The drain awaits the after tasks and async disposers of the requests this process answered, up to `timeout` ms. */
+export async function closeAfterTasks(timeout = AFTER_DRAIN_TIMEOUT): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const expired = new Promise<void>((resolve) => (timer = setTimeout(resolve, timeout)))
+  const settled = (async () => {
+    while (pending.size) await Promise.allSettled([...pending])
+  })()
+  try {
+    await Promise.race([settled, expired])
+  } finally {
+    clearTimeout(timer)
+  }
+}

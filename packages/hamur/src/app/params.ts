@@ -1,0 +1,45 @@
+import type { ParamMatcher } from "../router/index.ts"
+
+let registered: Record<string, ParamMatcher> = {}
+
+/** Called by `#hamur/params` with the app's `app/params/*.ts` modules, `file` being the path shown in the error of a bad result. */
+export function setParamMatchers(
+  modules: Record<string, { file: string; match: (value: string) => unknown }>,
+): Record<string, ParamMatcher> {
+  registered = Object.fromEntries(
+    Object.entries(modules).map(([name, { file, match }]) => [
+      name,
+      (value: string) => {
+        const result = match(value)
+        if (typeof result !== "boolean")
+          throw new TypeError(`${file}: match must return a boolean (got ${typeof result})`)
+        return result
+      },
+    ]),
+  )
+  return registered
+}
+
+/** The functions behind a route record's `matchers` (param name → matcher name). */
+export function matchersOf(
+  names: Readonly<Record<string, string>> | undefined,
+): Record<string, ParamMatcher> | undefined {
+  if (!names) return undefined
+  return Object.fromEntries(
+    Object.entries(names).map(([param, name]) => {
+      const matcher = registered[name]
+      if (!matcher)
+        throw new Error(`Unknown param matcher "${name}" for the param "${param}": #hamur/params did not register it`)
+      return [param, matcher]
+    }),
+  )
+}
+
+/** Two matchers at one place are tried in matcher-name order, which is the order the router gets them in. */
+export function inMatcherOrder<T>(
+  items: readonly T[],
+  names: (item: T) => Readonly<Record<string, string>> | undefined,
+): T[] {
+  const key = (item: T) => Object.values(names(item) ?? {}).join(",")
+  return [...items].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
+}

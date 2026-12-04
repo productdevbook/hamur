@@ -1,0 +1,16 @@
+{
+  "allow_tracking": true,
+  "beta": false,
+  "created_at": "2012-01-01T12:00:00Z",
+  "email": "username@example.com",
+  "federated": false,
+  "id": "01234567-89ab-cdef-0123-456789abcdef",
+  "last_login": "2026-11-01T12:00:00Z",
+  "name": "Tina Edmonds",
+  "sms_number": null,
+  "suspended_at": null,
+  "delinquent_at": null,
+  "two_factor_authentication": false,
+  "updated_at": "2026-11-01T12:00:00Z",
+  "verified": false
+}

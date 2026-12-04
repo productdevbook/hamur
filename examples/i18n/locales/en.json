@@ -1,0 +1,8 @@
+{
+  "nav": { "home": "Home" },
+  "home": {
+    "title": "Hello",
+    "intro": "This page is written in English.",
+    "note": "Tom & Jerry say 1 < 2 and 3 > 2"
+  }
+}

@@ -1,0 +1,9 @@
+query Posts($first: Int) {
+  posts(first: $first) {
+    id
+    title
+    author {
+      name
+    }
+  }
+}

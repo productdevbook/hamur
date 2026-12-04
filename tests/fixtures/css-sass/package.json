@@ -1,0 +1,15 @@
+{
+  "name": "css-sass",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "dependencies": {
+    "@hamur/css": "workspace:*",
+    "@hamur/adapter-react": "workspace:*"
+  },
+  "devDependencies": {
+    "sass": "1.104.1"
+  }
+}

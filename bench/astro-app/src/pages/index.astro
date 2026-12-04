@@ -1,0 +1,11 @@
+---
+import Counter from "../components/Counter.jsx";
+import Layout from "../layouts/Layout.astro";
+---
+<Layout>
+  <main>
+    <h1>Benchmark app</h1>
+    <p>A small React app with an index page, a data page and a layout.</p>
+    <Counter client:load />
+  </main>
+</Layout>

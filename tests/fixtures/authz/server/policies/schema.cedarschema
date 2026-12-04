@@ -1,0 +1,7 @@
+entity Role;
+entity Clerk in [Role] { name: String };
+entity Pallet in [Warehouse] { owner: Clerk, weight: Long, labels: Set<String> };
+
+action handle;
+action stack, move in [handle] appliesTo { principal: [Clerk], resource: [Pallet] };
+action audit appliesTo { principal: [Clerk], resource: [Warehouse] };

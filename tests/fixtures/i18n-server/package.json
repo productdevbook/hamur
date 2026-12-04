@@ -1,0 +1,9 @@
+{
+  "name": "i18n-server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hamur/i18n": "workspace:*",
+    "@hamur/adapter-html": "workspace:*"
+  }
+}

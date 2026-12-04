@@ -1,0 +1,46 @@
+query PostPage($ref: PostRef!, $withTags: Boolean = false) {
+  post(ref: $ref) {
+    ...PostFields
+    tags @include(if: $withTags)
+    author {
+      name
+    }
+  }
+}
+
+query Search($text: String!) {
+  search(text: $text) {
+    __typename
+    ... on Post {
+      id
+      title
+    }
+    ... on User {
+      id
+      name
+    }
+  }
+  first: posts(first: 1, status: PUBLISHED) {
+    id
+    status
+  }
+}
+
+mutation RenamePost($input: RenamePostInput!) {
+  renamePost(input: $input) {
+    id
+    title
+  }
+}
+
+subscription PostRenamed($id: ID!) {
+  postRenamed(id: $id) {
+    id
+    title
+  }
+}
+
+fragment PostFields on Post {
+  title
+  publishedAt
+}

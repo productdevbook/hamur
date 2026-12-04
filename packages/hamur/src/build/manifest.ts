@@ -1,0 +1,286 @@
+import { createHash } from "node:crypto"
+import { readFile, stat } from "node:fs/promises"
+import { isAbsolute, join, relative, resolve } from "node:path"
+import type { SriAlgorithm } from "../config/types.ts"
+import type { Layout, RouteRecord } from "../scan/types.ts"
+import type { Manifest } from "./context.ts"
+import { realPath } from "./paths.ts"
+import { cssPrefix, DEFAULT_APP_ID } from "../shared/app-id.ts"
+
+// Bun reports metafile input paths relative to the process cwd, not to the `root` option.
+export const CLIENT_ENTRY_INPUT = "hamur-virtual:#hamur/client-entry"
+export const APP_MODULES_INPUT = "hamur-virtual:#hamur/app-modules"
+export const ROUTE_CHUNKS_INPUT = "hamur-virtual:#hamur/route-chunks"
+export const ISLANDS_INPUT = "hamur-virtual:#hamur/islands"
+
+export interface ManifestOptions {
+  metafile: Bun.BuildMetafile
+  routes: RouteRecord[]
+  layouts?: Layout[]
+  root?: string
+  /** `app/pages/_not-found.<ext>`. */
+  notFound?: string
+  publicPath: string
+  /** A build for the CSS only; there is no client entry and no script is listed. */
+  stylesOnly?: boolean
+  /** The file the client build imports for a route's page, when it is not `route.file`. */
+  pageFile?: (route: RouteRecord) => string
+  /** The island files, entries of the build beside `#hamur/islands`. */
+  islands?: Array<{ key: string; file: string }>
+  /** The app plugin files that run in the browser before the app mounts. */
+  plugins?: string[]
+}
+
+/** Every record, with the pages and intercepting routes of each slot. */
+function flatten(routes: RouteRecord[]): RouteRecord[] {
+  return routes.flatMap((route) => [
+    route,
+    ...flatten(route.children),
+    ...Object.values(route.slots ?? {}).flatMap((slot) => [...flatten(slot.routes), ...flatten(slot.intercepts)]),
+  ])
+}
+
+export function createManifest({
+  metafile,
+  routes,
+  layouts = [],
+  root,
+  notFound,
+  publicPath,
+  stylesOnly = false,
+  pageFile = (route) => route.file,
+  islands = [],
+  plugins = [],
+}: ManifestOptions): Manifest {
+  const outputs = metafile.outputs
+  const url = (output: string) => `${publicPath}${output.replace(/^\.\//, "")}`
+  const byEntry = new Map<string, string>()
+  for (const [path, output] of Object.entries(outputs)) {
+    if (!output.entryPoint || !path.endsWith(".js")) continue
+    byEntry.set(
+      output.entryPoint.startsWith("hamur-virtual:")
+        ? output.entryPoint
+        : realPath(resolve(process.cwd(), output.entryPoint)),
+      path,
+    )
+  }
+
+  const entry = stylesOnly ? "" : byEntry.get(CLIENT_ENTRY_INPUT)
+  if (entry === undefined) throw new Error("The client build produced no output for #hamur/client-entry.")
+
+  const assets = (chunk: string) => {
+    const seen = new Set<string>()
+    const order: string[] = []
+    const visit = (path: string) => {
+      if (seen.has(path) || path === entry) return
+      seen.add(path)
+      for (const dependency of outputs[path]?.imports ?? []) {
+        if (dependency.kind === "import-statement") visit(dependency.path)
+      }
+      order.push(path)
+    }
+    visit(chunk)
+    const bundle = outputs[chunk]!.cssBundle
+    return { js: stylesOnly ? [] : order.map(url), css: bundle ? [url(bundle)] : [] }
+  }
+
+  const appChunk = byEntry.get(APP_MODULES_INPUT)
+  if (!appChunk) throw new Error("The client build produced no chunk for #hamur/app-modules.")
+  const app = assets(appChunk)
+  const manifest: Manifest = {
+    publicPath,
+    entry: stylesOnly ? "" : url(entry),
+    css: app.css,
+    app,
+    routes: {},
+    layouts: {},
+  }
+
+  for (const route of flatten(routes)) {
+    const chunk = byEntry.get(realPath(pageFile(route)))
+    if (!chunk) throw new Error(`The client build produced no chunk for route "${route.name}" (${route.file}).`)
+    manifest.routes[route.name] = assets(chunk)
+    for (const [name, slot] of Object.entries(route.slots ?? {})) {
+      if (!slot.default) continue
+      const fallback = byEntry.get(realPath(slot.default))
+      if (!fallback)
+        throw new Error(
+          `The client build produced no chunk for the default of slot @${name} of "${route.name}" (${slot.default}).`,
+        )
+      manifest.routes[`${route.name}@${name}:default`] = assets(fallback)
+    }
+    const covering = [
+      ["templates", route.template, "route template"],
+      ["boundaries", route.error, "route boundary"],
+      ["notFound", route.notFound, "not-found component"],
+      ["outletNotFound", route.outletNotFound, "outlet's not-found component"],
+      ["pending", route.pending, "pending component"],
+    ] as const
+    for (const [key, file, kind] of covering) {
+      if (!file) continue
+      const component = byEntry.get(realPath(file))
+      if (!component)
+        throw new Error(`The client build produced no chunk for the ${kind} of "${route.name}" (${file}).`)
+      ;(manifest[key] ??= {})[route.name] = assets(component)
+    }
+    if (route.sharedLoader && route.loader) {
+      const loader = byEntry.get(realPath(route.loader))
+      if (loader) (manifest.loaders ??= {})[route.name] = { js: assets(loader).js, css: [] }
+    }
+    if (route.folderConfig?.length) {
+      const js = new Set<string>()
+      for (const file of route.folderConfig) {
+        const chunk = byEntry.get(realPath(file))
+        if (!chunk)
+          throw new Error(`The client build produced no chunk for the folder config of "${route.name}" (${file}).`)
+        for (const path of assets(chunk).js) js.add(path)
+      }
+      ;(manifest.folderConfig ??= {})[route.name] = { js: [...js], css: [] }
+    }
+  }
+  if (notFound) {
+    const chunk = byEntry.get(realPath(notFound))
+    if (!chunk) throw new Error(`The client build produced no chunk for the root not-found component (${notFound}).`)
+    ;(manifest.notFound ??= {})[":not-found"] = assets(chunk)
+  }
+  for (const layout of layouts) {
+    const chunk = byEntry.get(realPath(layout.file))
+    if (!chunk) throw new Error(`The client build produced no chunk for layout "${layout.name}" (${layout.file}).`)
+    manifest.layouts![layout.name] = assets(chunk)
+    if (layout.sharedLoader && layout.loader) {
+      const loader = byEntry.get(realPath(layout.loader))
+      if (loader) (manifest.loaders ??= {})[`layout:${layout.name}`] = { js: assets(loader).js, css: [] }
+    }
+  }
+  const pluginJs = new Set<string>()
+  for (const file of plugins) {
+    const chunk = byEntry.get(realPath(file))
+    if (chunk) for (const path of assets(chunk).js) pluginJs.add(path)
+  }
+  if (pluginJs.size) manifest.plugins = { js: [...pluginJs], css: [] }
+  if (root) {
+    const chunk = byEntry.get(realPath(root))
+    if (!chunk) throw new Error(`The client build produced no chunk for the app root (${root}).`)
+    manifest.root = assets(chunk)
+  }
+  const runtime = islands.length ? byEntry.get(ISLANDS_INPUT) : undefined
+  if (islands.length && !runtime) throw new Error("The client build produced no output for #hamur/islands.")
+  if (runtime) {
+    const chunks: Record<string, { js: string[]; css: string[] }> = {}
+    for (const island of islands) {
+      const chunk = byEntry.get(realPath(island.file))
+      if (!chunk) throw new Error(`The client build produced no chunk for the island ${island.key} (${island.file}).`)
+      chunks[island.key] = assets(chunk)
+    }
+    manifest.islands = { runtime: url(runtime), js: assets(runtime).js.filter((js) => js !== url(runtime)), chunks }
+  }
+  return manifest
+}
+
+/** The chunk specifier of each file the client build emitted a chunk for, by the file's real path. */
+export function chunkSpecifiers(
+  metafile: Bun.BuildMetafile,
+  importMap: Record<string, string>,
+  publicPath: string,
+): Map<string, string> {
+  const byURL = new Map(Object.entries(importMap).map(([specifier, url]) => [url, specifier]))
+  const specifiers = new Map<string, string>()
+  for (const [path, output] of Object.entries(metafile.outputs)) {
+    if (!output.entryPoint || output.entryPoint.startsWith("hamur-virtual:") || !path.endsWith(".js")) continue
+    const specifier = byURL.get(`${publicPath}${path.replace(/^\.\//, "")}`)
+    if (specifier) specifiers.set(realPath(resolve(process.cwd(), output.entryPoint)), specifier)
+  }
+  return specifiers
+}
+
+/** The `integrity` value of each JS and CSS file of the client build by URL, hashed from the file in `outdir` after every rename and rewrite. */
+export async function clientIntegrity(
+  metafile: Bun.BuildMetafile,
+  outdir: string,
+  publicPath: string,
+  algorithm: SriAlgorithm,
+): Promise<Record<string, string>> {
+  const integrity: Record<string, string> = {}
+  for (const path of Object.keys(metafile.outputs).sort()) {
+    if (!/\.(?:js|css)$/.test(path)) continue
+    const name = path.replace(/^\.\//, "")
+    integrity[`${publicPath}${name}`] = `${algorithm}-${createHash(algorithm)
+      .update(await readFile(join(outdir, name)))
+      .digest("base64")}`
+  }
+  return integrity
+}
+
+/** The text of each stylesheet the manifest lists whose file in `outdir` is at most `limit` bytes, by URL; the server writes it into the document, so it needs no disk read. */
+export async function inlineStyleTexts(
+  manifest: Manifest,
+  outdir: string,
+  publicPath: string,
+  limit: number,
+): Promise<Record<string, string>> {
+  const urls = new Set(manifest.css)
+  const walk = (value: unknown) => {
+    if (typeof value !== "object" || value === null) return
+    for (const [key, child] of Object.entries(value)) {
+      if (key === "css" && Array.isArray(child)) for (const url of child) urls.add(url)
+      else if (key !== "importMap" && key !== "integrity" && key !== "routeManifest") walk(child)
+    }
+  }
+  walk(manifest)
+  const texts: Record<string, string> = {}
+  for (const url of [...urls].sort()) {
+    if (!url.startsWith(publicPath)) continue
+    const file = join(outdir, url.slice(publicPath.length))
+    const size = await stat(file).then(
+      (info) => info.size,
+      () => -1,
+    )
+    if (size < 0 || size > limit) continue
+    texts[url] = (await readFile(file, "utf8")).trimEnd()
+  }
+  return texts
+}
+
+/** The import-map lines that name the CSS URL of the app modules, the root, each layout and each route that has CSS. */
+export function cssImportMap(manifest: Manifest, appId = DEFAULT_APP_ID): Record<string, string> {
+  const imports: Record<string, string> = {}
+  const add = (key: string, css: string[] | undefined) => {
+    if (css?.[0]) imports[`${cssPrefix(appId)}${key}`] = css[0]
+  }
+  add("app", manifest.app?.css)
+  add("root", manifest.root?.css)
+  for (const [name, layout] of Object.entries(manifest.layouts ?? {})) add(`layout/${name}`, layout.css)
+  for (const [name, route] of Object.entries(manifest.routes)) add(`route/${name}`, route.css)
+  for (const [name, boundary] of Object.entries(manifest.boundaries ?? {})) add(`error/${name}`, boundary.css)
+  for (const [name, template] of Object.entries(manifest.templates ?? {})) add(`template/${name}`, template.css)
+  for (const [name, component] of Object.entries(manifest.notFound ?? {})) add(`not-found/${name}`, component.css)
+  for (const [name, component] of Object.entries(manifest.outletNotFound ?? {}))
+    add(`outlet-not-found/${name}`, component.css)
+  for (const [name, component] of Object.entries(manifest.pending ?? {})) add(`pending/${name}`, component.css)
+  return imports
+}
+
+/** The error for a `.css` input that `#hamur/client-entry` reaches through static imports, or `undefined`. */
+export function entryCssError(metafile: Bun.BuildMetafile, rootDir: string): string | undefined {
+  const inputs = metafile.inputs
+  const shown = (input: string) => {
+    if (/^[\w-]+:/.test(input) && !isAbsolute(input)) return input
+    const path = resolve(process.cwd(), input)
+    const inRoot = relative(rootDir, path)
+    return inRoot.startsWith("..") || isAbsolute(inRoot) ? path : inRoot.split("\\").join("/")
+  }
+  const seen = new Set<string>([CLIENT_ENTRY_INPUT])
+  const queue = [CLIENT_ENTRY_INPUT]
+  for (let at = 0; at < queue.length; at++) {
+    const importer = queue[at]!
+    for (const dependency of inputs[importer]?.imports ?? []) {
+      if (dependency.kind !== "import-statement" || dependency.external || seen.has(dependency.path)) continue
+      if (dependency.path.endsWith(".css")) {
+        return `The client entry imports ${shown(dependency.path)} through ${shown(importer)}; import CSS from a plugin, layout or page.`
+      }
+      seen.add(dependency.path)
+      queue.push(dependency.path)
+    }
+  }
+  return undefined
+}

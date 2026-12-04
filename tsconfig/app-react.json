@@ -1,0 +1,19 @@
+{
+  "extends": "./base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
+    "paths": {
+      "#server": ["../tests/fixtures/app-react/server/index.ts"],
+      "hamur": ["../packages/hamur/src/index.ts"],
+      "hamur/*": ["../packages/hamur/src/*/index.ts"],
+      "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"],
+      "react": ["../packages/adapter-react/node_modules/@types/react"],
+      "react/*": ["../packages/adapter-react/node_modules/@types/react/*"],
+      "react-dom": ["../packages/adapter-react/node_modules/@types/react-dom"],
+      "react-dom/*": ["../packages/adapter-react/node_modules/@types/react-dom/*"]
+    },
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/app-react.tsbuildinfo"
+  },
+  "include": ["../tests/fixtures/app-react"]
+}

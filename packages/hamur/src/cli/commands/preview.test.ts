@@ -1,0 +1,166 @@
+import { afterAll, describe, expect, test } from "bun:test"
+import { join } from "node:path"
+import { createApp, type FakeApp } from "../../../../../tests/utils/app.ts"
+import { track } from "../../../../../tests/utils/processes.ts"
+import { build } from "../../build/build.ts"
+import { createContext } from "../../build/context.ts"
+
+const CLI = join(import.meta.dir, "../../../bin/hamur.ts")
+const apps: FakeApp[] = []
+afterAll(async () => {
+  await Promise.all(apps.map((app) => app.cleanup()))
+})
+
+async function builtWith(configPreset: string | undefined, buildPreset: string): Promise<FakeApp> {
+  const app = await createApp(
+    {
+      "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+      "/api/runtime": `export default () => ({ node: typeof globalThis.Bun === "undefined" });`,
+    },
+    `export default { framework: "fake"${configPreset ? `, preset: ${JSON.stringify(configPreset)}` : ""} };`,
+  )
+  apps.push(app)
+  await build(await createContext({ rootDir: app.root, overrides: { preset: buildPreset } }))
+  return app
+}
+
+async function built(preset: string): Promise<FakeApp> {
+  const app = await createApp(
+    {
+      "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+      "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
+      "/api/runtime": `export default () => ({ node: typeof globalThis.Bun === "undefined" });`,
+    },
+    `export default { framework: "fake", preset: ${JSON.stringify(preset)} };`,
+  )
+  apps.push(app)
+  await build(await createContext({ rootDir: app.root }))
+  return app
+}
+
+function preview(root: string) {
+  const child = track(
+    Bun.spawn([process.execPath, CLI, "preview", root, "--port", "0", "--host", "127.0.0.1"], {
+      stdout: "pipe",
+      stderr: "pipe",
+    }),
+  )
+  let output = ""
+  const decoder = new TextDecoder()
+  const read = (async () => {
+    for await (const chunk of child.stdout) output += decoder.decode(chunk)
+  })()
+  void (async () => {
+    for await (const chunk of child.stderr) output += decoder.decode(chunk)
+  })()
+  return {
+    child,
+    output: () => output,
+    read,
+    async url(): Promise<string> {
+      for (let i = 0; i < 400; i++) {
+        const match = output.match(/➜ Local: (\S+)/)
+        if (match) return match[1]!
+        if (child.exitCode !== null) break
+        await Bun.sleep(25)
+      }
+      child.kill()
+      throw new Error(`hamur preview did not print a URL:\n${output}`)
+    },
+  }
+}
+
+describe("hamur preview", () => {
+  for (const [preset, node] of [
+    ["bun", false],
+    ["node", true],
+  ] as const) {
+    test(`the ${preset} preset runs its output with ${preset} and stops with the CLI`, async () => {
+      const app = await built(preset)
+      const run = preview(app.root)
+      const url = await run.url()
+      expect(await (await fetch(url)).text()).toContain("<h1>home</h1>")
+      expect(await (await fetch(`${url}api/runtime`)).json()).toEqual({ node })
+      run.child.kill("SIGTERM")
+      await run.child.exited
+      let closed = false
+      for (let i = 0; i < 40 && !closed; i++) {
+        closed = await fetch(url).then(
+          () => false,
+          () => true,
+        )
+        if (!closed) await Bun.sleep(25)
+      }
+      expect(closed).toBe(true)
+    })
+  }
+
+  test("the static preset serves .output/public with 404.html for unknown paths", async () => {
+    const app = await built("static")
+    const run = preview(app.root)
+    const url = await run.url()
+    expect(await (await fetch(`${url}about`)).text()).toContain("<h1>about</h1>")
+    const missing = await fetch(`${url}nope`)
+    expect(missing.status).toBe(404)
+    expect(missing.headers.get("content-type")).toBe("text/html; charset=utf-8")
+    expect((await fetch(`${url}api/runtime`)).status).toBe(404)
+    run.child.kill("SIGTERM")
+    await run.child.exited
+  })
+
+  test("it previews the preset the output was built with, not the one in the config", async () => {
+    const generated = await builtWith(undefined, "static")
+    const staticRun = preview(generated.root)
+    expect(await (await fetch(await staticRun.url())).text()).toContain("<h1>home</h1>")
+    staticRun.child.kill("SIGTERM")
+    await staticRun.child.exited
+
+    const node = await builtWith("bun", "node")
+    const nodeRun = preview(node.root)
+    const url = await nodeRun.url()
+    expect(await (await fetch(`${url}api/runtime`)).json()).toEqual({ node: true })
+    nodeRun.child.kill("SIGTERM")
+    await nodeRun.child.exited
+  })
+
+  test("the standard preset runs its fetch export under Bun.serve with .output/public beside it", async () => {
+    const app = await createApp(
+      {
+        "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+        "public/robots.txt": "User-agent: *\n",
+        "/api/runtime": `export default () => ({ node: typeof globalThis.Bun === "undefined" });`,
+      },
+      `export default { framework: "fake", preset: "standard" };`,
+    )
+    apps.push(app)
+    await build(await createContext({ rootDir: app.root }))
+    const run = preview(app.root)
+    const url = await run.url()
+    expect(await (await fetch(`${url}robots.txt`)).text()).toBe("User-agent: *\n")
+    expect(await (await fetch(url)).text()).toContain("<h1>home</h1>")
+    expect((await fetch(`${url}api/runtime`)).status).toBe(200)
+    run.child.kill("SIGTERM")
+    await run.child.exited
+  })
+
+  test("a platform preset prints its preview command and exits 0", async () => {
+    const app = await built("vercel")
+    const run = preview(app.root)
+    expect(await run.child.exited).toBe(0)
+    await run.read
+    expect(run.output()).toContain('hamur preview does not run the "vercel" preset locally')
+    expect(run.output()).toContain("vercel deploy --prebuilt")
+  })
+
+  test("without a build it says to run hamur build", async () => {
+    const app = await createApp(
+      { "app/pages/index.ts": `export default () => "x";` },
+      `export default { framework: "fake", preset: "node" };`,
+    )
+    apps.push(app)
+    const run = preview(app.root)
+    expect(await run.child.exited).toBe(1)
+    await run.read
+    expect(run.output()).toContain("Run `hamur build` first")
+  })
+})

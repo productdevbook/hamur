@@ -1,0 +1,4 @@
+{
+  "description": "JSON API handlers with input validation, called from a page",
+  "libraries": ["react", "html"]
+}

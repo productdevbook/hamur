@@ -1,0 +1,12 @@
+{
+  "sub": "f3b4c9d2a1e0f9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4",
+  "email": "jane@example.com",
+  "email_verified": true,
+  "name": "Jane Doe",
+  "given_name": "Jane Doe",
+  "preferred_username": "jane",
+  "nickname": "jane",
+  "groups": [
+    "authentik Admins"
+  ]
+}

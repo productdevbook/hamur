@@ -1,0 +1,104 @@
+import { lstat, realpath, stat } from "node:fs/promises"
+import { join } from "node:path"
+import { astro } from "../migrate/astro.ts"
+import {
+  checkPlan,
+  planApp,
+  planDiff,
+  REPORT,
+  reportText,
+  summaryLine,
+  uncommitted,
+  writeLine,
+  writePlan,
+  writeReport,
+} from "../migrate/engine.ts"
+import { next } from "../migrate/next.ts"
+import { nuxt } from "../migrate/nuxt.ts"
+import { sveltekit } from "../migrate/sveltekit.ts"
+import type { MigrationSource } from "../migrate/types.ts"
+import { CliError, type Command } from "../types.ts"
+
+const SOURCES: Record<string, MigrationSource> = { nuxt, next, sveltekit, astro }
+
+const names = Object.keys(SOURCES)
+const listed = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`
+
+/** Its config file, or one of its packages in `dependencies` or `devDependencies`. */
+async function recognised(dir: string, source: MigrationSource): Promise<boolean> {
+  for (const name of source.config) if (await lstat(join(dir, name)).catch(() => undefined)) return true
+  const manifest: unknown = await Bun.file(join(dir, "package.json"))
+    .json()
+    .catch(() => undefined)
+  if (!manifest || typeof manifest !== "object") return false
+  const { dependencies, devDependencies } = manifest as Record<string, unknown>
+  const lists = [dependencies, devDependencies].filter(
+    (list): list is object => typeof list === "object" && list !== null,
+  )
+  return source.packages.some((name) => lists.some((list) => Object.hasOwn(list, name)))
+}
+
+export const migrate: Command = {
+  name: "migrate",
+  summary:
+    "Report what an app of another framework uses and its Hamur equivalent, in hamur-migration.md, and rewrite it with --write",
+  usage: "hamur migrate <from> [dir] [--write] [--dry-run] [--force] [--debug]",
+  positional: "dir",
+  positionals: 2,
+  options: {
+    write: { type: "boolean" },
+    "dry-run": { type: "boolean" },
+    force: { type: "boolean" },
+    debug: { type: "boolean" },
+  },
+  async run({ positionals, values, out }) {
+    const [from, dir = "."] = positionals
+    const write = values.write === true
+    const dry = values["dry-run"] === true
+    if (values.force === true && !write) throw new CliError("HAMUR_E0203", "--force needs --write")
+    if (from === undefined) throw new CliError("HAMUR_E0199", `hamur migrate needs a source: ${listed}`)
+    const source = Object.hasOwn(SOURCES, from) ? SOURCES[from]! : undefined
+    if (!source)
+      throw new CliError("HAMUR_E0199", `Unknown source ${JSON.stringify(from)}; hamur migrate reads ${listed}`)
+    const real = await realpath(dir).catch(() => undefined)
+    if (!real || !(await stat(real)).isDirectory()) throw new CliError("HAMUR_E0200", `Directory not found: ${dir}`)
+    if (!(await recognised(real, source))) {
+      const config = source.config[0]!.replace(/\.[^.]+$/, ".*")
+      throw new CliError(
+        "HAMUR_E0201",
+        `${dir} has no ${config} and no ${JSON.stringify(source.packages[0])} in package.json; is it ${/^[AEIOU]/.test(source.name) ? "an" : "a"} ${source.name} app?`,
+      )
+    }
+    const plan = await planApp(real, source)
+    const { migration } = plan
+    if (!write) {
+      const report = reportText(source, migration)
+      if (dry) {
+        out(report.slice(0, -1))
+        return 0
+      }
+      await writeReport(real, report)
+      out(summaryLine(source, migration))
+      out(`Wrote ${REPORT}`)
+      return 0
+    }
+    await checkPlan(real, dir, plan)
+    if (dry) {
+      for (const line of planDiff(plan)) out(line)
+      out(`would ${summaryLine(source, migration)}`)
+      out(
+        `would ${writeLine(plan)
+          .replace(/^Rewrote/, "rewrite")
+          .replace(", moved", ", move")}`,
+      )
+      return 0
+    }
+    if (values.force !== true && uncommitted(real))
+      throw new CliError("HAMUR_E0205", `${dir} has uncommitted changes; commit them first, or pass --force`)
+    await writePlan(real, plan)
+    await writeReport(real, reportText(source, migration, true))
+    out(summaryLine(source, migration))
+    out(`${writeLine(plan)} (${REPORT})`)
+    return 0
+  },
+}

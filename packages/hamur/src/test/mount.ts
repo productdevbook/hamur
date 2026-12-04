@@ -1,0 +1,46 @@
+import { testRoot } from "./render-store.ts"
+import type { RouteStub } from "./route-stub.ts"
+
+export interface MountDocument {
+  /** The absolute path of the `mount-entry` file of a `@hamur/test-utils` entry. */
+  entry: string
+  /** A module path; a route stub takes its place, with module paths for every component. */
+  component: string | RouteStub
+  props: Record<string, unknown>
+  route: string
+}
+
+export interface MountServer {
+  readonly origin: string
+  readonly rootDir: string
+  readonly framework: string
+  readonly rootId: string
+  document(mount: MountDocument): Promise<string>
+}
+
+interface Registration {
+  rootDir: string
+  server: Promise<MountServer>
+}
+
+const KEY = Symbol.for("hamur.test.mount")
+const registry = globalThis as typeof globalThis & { [KEY]?: Registration }
+
+export async function mountServer(): Promise<MountServer> {
+  if (typeof Bun === "undefined" || process.env.VITEST) throw new Error("hamur/test: mountSuspended needs bun test")
+  const rootDir = testRoot()
+  const registered = registry[KEY]
+  if (registered) {
+    if (registered.rootDir !== rootDir)
+      throw new Error(
+        `hamur/test: the test preload serves ${registered.rootDir}; run the tests of ${rootDir} in their own bun test run`,
+      )
+    return registered.server
+  }
+  const server = import("./mount-server.ts").then(({ startMountServer }) => startMountServer(rootDir))
+  registry[KEY] = { rootDir, server }
+  server.catch(() => {
+    if (registry[KEY]?.server === server) delete registry[KEY]
+  })
+  return server
+}

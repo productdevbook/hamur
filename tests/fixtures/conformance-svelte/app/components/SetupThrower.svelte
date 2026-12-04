@@ -1,0 +1,7 @@
+<script lang="ts">
+  import { createError } from "hamur/app"
+
+  throw createError({ status: 404, message: "setup missing" })
+</script>
+
+<p>Setup thrower</p>

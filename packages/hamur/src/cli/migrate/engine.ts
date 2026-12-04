@@ -1,0 +1,1418 @@
+import { lstat, mkdir, readdir, readFile, realpath, rename, rm, rmdir, stat, writeFile } from "node:fs/promises"
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import {
+  applyEdits,
+  closing,
+  findCalls,
+  mask,
+  members,
+  parseImports,
+  scriptBlocks,
+  type Edit,
+  type ImportBinding,
+  type ImportStatement,
+} from "../../build/source-scan.ts"
+import { literalOf } from "../../scan/page-meta.ts"
+import { SCRIPT_FILE, SCRIPT_LOADERS } from "../../scan/pages.ts"
+import { CliError } from "../types.ts"
+import { isPlainObject } from "../../shared/merge.ts"
+import { unifiedDiff, writeAtomically } from "../upgrade.ts"
+import type { FixResult, Match, MigrationRow, MigrationSource, SourceFile, Status } from "./types.ts"
+
+export const REPORT = "hamur-migration.md"
+
+const EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro"])
+const NO_AUTO_IMPORT = "used without an import; Hamur has no auto-imports"
+const REMOVED_ALIAS = 'the ~ and @ aliases were removed; add "#app/*": "./app/*" to package.json imports'
+const UNKNOWN = "not in the migration table"
+const NOT_LITERAL = "value is not a literal; move it by hand"
+const DOOR = "server/index.ts"
+
+/** One row of the report, one item of the source in one file. */
+export interface Use {
+  path: string
+  lines: number[]
+  source: string
+  hamur: string
+  status: Status
+  note?: string
+  rewrite: boolean
+}
+
+export interface Migration {
+  files: number
+  uses: Use[]
+  notRead: Array<{ path: string; reason: string }>
+}
+
+/** One file `--write` writes: rewritten in place, moved (`to` differs from `path`), or created (`before` is `undefined`). */
+export interface Change {
+  path: string
+  to: string
+  before?: string
+  after: string
+}
+
+export interface Plan {
+  migration: Migration
+  /** In path order. */
+  changes: Change[]
+}
+
+type Item = Omit<Use, "path" | "lines">
+type Span = { start: number; end: number }
+
+/** How `--write` rewrites one occurrence. */
+type Fix =
+  | { kind: "name"; name: string; to: string; from: string; default: boolean; range: number }
+  | { kind: "element"; name: string; to: string; from: string; default: boolean }
+  | { kind: "binding"; statement: number; binding: ImportBinding; from: string; name?: string; range: number }
+  | { kind: "key"; key: Span; member: Span; colon: number; path: string; to: string; object: Holder }
+  | { kind: "move"; to: string }
+  | { kind: "transform"; name: string }
+
+/** An object literal of the config, and the member of the object around it whose value it is. */
+interface Holder {
+  open: number
+  close: number
+  holder?: { member: Span; open: number; close: number }
+}
+
+type Found = { item: Item; at: number; fix?: Fix }
+
+function sourceOf(match: Match): string {
+  switch (match.kind) {
+    case "import":
+      return match.name ?? match.from
+    case "element":
+      return `<${match.name}>`
+    case "config":
+      return match.key
+    case "file":
+      return match.glob
+    case "directive":
+      return JSON.stringify(match.name)
+    default:
+      return match.name
+  }
+}
+
+const item = (source: string, hamur: string, status: Status, note: string | undefined, rewrite: boolean): Item => ({
+  source,
+  hamur,
+  status,
+  note,
+  rewrite,
+})
+const itemOf = (row: MigrationRow, note = row.note, rewrite = row.rewrite !== undefined): Item =>
+  item(sourceOf(row.match), row.hamur, row.status, note, rewrite)
+const unknown = (source: string, note = UNKNOWN): Item => item(source, "–", "none", note, false)
+const own = (source: string, name: string, from: string): Item =>
+  item(source, `\`${name}\` (\`${from}\`)`, "manual", NO_AUTO_IMPORT, true)
+
+const blank = (text: string): string => text.replace(/[^\r\n]/g, " ")
+const nameRegExp = (name: string): string => name.replace(/\$/g, "\\$")
+const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+function lineAt(source: string): (offset: number) => number {
+  const starts = [0]
+  for (let i = source.indexOf("\n"); i !== -1; i = source.indexOf("\n", i + 1)) starts.push(i + 1)
+  return (offset) => {
+    let low = 0
+    let high = starts.length - 1
+    while (low < high) {
+      const middle = (low + high + 1) >> 1
+      if (starts[middle]! <= offset) low = middle
+      else high = middle - 1
+    }
+    return low + 1
+  }
+}
+
+const SCRIPT_ELEMENT = /<script\b[^>]*>[\s\S]*?<\/script>/g
+const TEMPLATE_NOISE = /<!--[\s\S]*?-->|<style\b[^>]*>[\s\S]*?<\/style>/g
+const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/
+
+/** Where code is: a script file is code throughout; a `.vue` or `.svelte` file's `<script>` blocks, an `.astro` file's frontmatter, and a template around them. */
+export function sourceFile(path: string, source: string): SourceFile {
+  const script = SCRIPT_FILE.exec(path)
+  if (script)
+    return {
+      path,
+      source,
+      masked: mask(source),
+      code: [{ start: 0, end: source.length, lang: SCRIPT_LOADERS[script[1]!]!.startsWith("ts") ? "ts" : "js" }],
+      template: [],
+    }
+  let code: SourceFile["code"]
+  const template: SourceFile["template"] = []
+  if (path.endsWith(".astro")) {
+    const front = FRONTMATTER.exec(source)
+    const start = front ? front[0].indexOf("\n") + 1 : 0
+    code = front ? [{ start, end: start + front[1]!.length, lang: "ts" }] : []
+    template.push({ start: front ? front[0].length : 0, end: source.length })
+  } else {
+    code = scriptBlocks(source)
+    let at = 0
+    for (const element of source.matchAll(SCRIPT_ELEMENT)) {
+      if (element.index > at) template.push({ start: at, end: element.index })
+      at = element.index + element[0].length
+    }
+    if (at < source.length) template.push({ start: at, end: source.length })
+  }
+  const parts = [
+    ...code.map((range) => ({ ...range, text: mask(source.slice(range.start, range.end)) })),
+    ...template.map((range) => ({
+      ...range,
+      text: source.slice(range.start, range.end).replace(TEMPLATE_NOISE, blank),
+    })),
+  ].sort((a, b) => a.start - b.start)
+  let masked = ""
+  let at = 0
+  for (const part of parts) {
+    masked += blank(source.slice(at, part.start)) + part.text
+    at = part.end
+  }
+  return { path, source, masked: masked + blank(source.slice(at)), code, template }
+}
+
+export async function collect(
+  dir: string,
+  source: Pick<MigrationSource, "config" | "dirs" | "skip">,
+): Promise<{ files: string[]; notRead: Migration["notRead"]; config?: string }> {
+  const files: string[] = []
+  const notRead: Migration["notRead"] = []
+  const skip = new Set(source.skip)
+  const visit = async (path: string, named: boolean): Promise<void> => {
+    const stats = await lstat(join(dir, path)).catch(() => undefined)
+    if (!stats) return
+    if (stats.isSymbolicLink()) notRead.push({ path, reason: "a symbolic link" })
+    else if (stats.isDirectory()) {
+      for (const name of (await readdir(join(dir, path))).sort())
+        if (!skip.has(name) && !name.startsWith(".")) await visit(path === "" ? name : `${path}/${name}`, false)
+    } else if (stats.isFile() && (named || EXTENSIONS.has(extname(path))) && path !== REPORT) files.push(path)
+  }
+  let config: string | undefined
+  for (const name of source.config) {
+    if (!(await lstat(join(dir, name)).catch(() => undefined))) continue
+    await visit(name, true)
+    if (files.includes(name)) config = name
+    break
+  }
+  await visit("package.json", true)
+  for (const entry of source.dirs) await visit(entry, false)
+  return { files, notRead, config }
+}
+
+const transpilers = new Map<string, Bun.Transpiler>()
+function transpiler(loader: "js" | "jsx" | "ts" | "tsx"): Bun.Transpiler {
+  let found = transpilers.get(loader)
+  if (!found) transpilers.set(loader, (found = new Bun.Transpiler({ loader })))
+  return found
+}
+
+const OWN_EXPORTS = /^(?:app\/)?(composables|utils)\/([^/]+)\.([cm]?[jt]sx?)$/
+const OWN_COMPONENT = /^(?:app\/)?components\/(.+)\.vue$/
+const pascal = (text: string): string =>
+  text
+    .split(/[-_.]/)
+    .filter(Boolean)
+    .map((word) => word[0]!.toUpperCase() + word.slice(1))
+    .join("")
+
+/** Nuxt's name for `components/<path>.vue`: its folders and file in PascalCase, a folder dropped when the file name starts with it. */
+export function componentName(path: string): string {
+  const parts = path.split("/").map(pascal)
+  const file = parts.pop()!
+  if (file === "Index" && parts.length) return parts.join("")
+  if (parts.length && file.startsWith(parts[parts.length - 1]!)) parts.pop()
+  return parts.join("") + file
+}
+
+const kebab = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase()
+
+/** A name the file uses, what the report says of it, and the import `--write` adds for it. */
+interface Entry {
+  item: Item
+  to?: string
+  from?: string
+  default?: boolean
+  transform?: string
+}
+
+function entryOf(row: MigrationRow, name: string): Entry {
+  const { rewrite } = row
+  if (rewrite?.kind === "transform") return { item: itemOf(row), transform: rewrite.name }
+  if (rewrite?.kind === "add-import") return { item: itemOf(row), to: name, from: rewrite.from }
+  if (rewrite?.kind === "import") return { item: itemOf(row), to: rewrite.name ?? name, from: rewrite.from }
+  return { item: itemOf(row) }
+}
+
+/** What Nuxt imports for the app from its own `composables/`, `utils/` and `components/` (each is a manual row). */
+function ownNames(texts: Map<string, string>): { exports: Map<string, Entry>; components: Map<string, Entry> } {
+  const exports = new Map<string, Entry>()
+  const components = new Map<string, Entry>()
+  for (const [path, text] of texts) {
+    const exported = OWN_EXPORTS.exec(path)
+    if (exported) {
+      const [, dir, base, ext] = exported
+      let names: string[] = []
+      try {
+        names = transpiler(SCRIPT_LOADERS[ext!]!).scan(text).exports
+      } catch {}
+      for (const name of names) {
+        const local = name === "default" ? pascal(base!).replace(/^./, (first) => first.toLowerCase()) : name
+        const from = `#app/${dir}/${base}.${ext}`
+        if (!exports.has(local))
+          exports.set(local, { item: own(local, local, from), to: local, from, default: name === "default" })
+      }
+    }
+    const component = OWN_COMPONENT.exec(path)
+    if (component) {
+      const name = componentName(component[1]!)
+      const from = `#app/components/${component[1]}.vue`
+      if (!components.has(name))
+        components.set(name, { item: own(`<${name}>`, name, from), to: name, from, default: true })
+    }
+  }
+  return { exports, components }
+}
+
+const DECLARATION = /(?<![\w$.])(?:function\s*\*?\s*|class\s+|(?:const|let|var)\s+)([A-Za-z_$][\w$]*)/g
+
+/** The names a range of masked code declares outside every brace. */
+function declared(masked: string): Set<string> {
+  const depth: number[] = []
+  let level = 0
+  for (let i = 0; i < masked.length; i++) {
+    if (masked[i] === "}") level--
+    depth.push(level)
+    if (masked[i] === "{") level++
+  }
+  const names = new Set<string>()
+  for (const found of masked.matchAll(DECLARATION)) if (depth[found.index] === 0) names.add(found[1]!)
+  return names
+}
+
+interface Context {
+  source: MigrationSource
+  config?: string
+  exports: Map<string, Entry>
+  components: Map<string, Entry>
+  globs: Array<[Bun.Glob, MigrationRow]>
+  paths: Set<string>
+}
+
+function sideOf(path: string, context: Context): "app" | "server" | undefined {
+  if (path.startsWith("server/")) return "server"
+  if (path === "package.json" || path === context.config || path.startsWith("shared/")) return undefined
+  return "app"
+}
+
+/** The top-level imports of each code range of `file`, with offsets in the file. */
+export function importsOf(file: SourceFile): ImportStatement[][] {
+  return file.code.map((range) =>
+    parseImports(file.source.slice(range.start, range.end), file.masked.slice(range.start, range.end)).map(
+      (statement) => ({
+        ...statement,
+        start: range.start + statement.start,
+        end: range.start + statement.end,
+        clause: statement.clause && {
+          start: range.start + statement.clause.start,
+          end: range.start + statement.clause.end,
+        },
+      }),
+    ),
+  )
+}
+
+const EXPORTED =
+  /(?<![\w$.])export\s+(?:(?:async\s+)?function\b\s*\*?\s*|(?:const|let|var|class)\s+)([A-Za-z_$][\w$]*)|(?<![\w$.])export\s*\{([^{}]*)\}/g
+
+/** The names masked code exports by a declaration or an export list, each at the offset of its `export`. */
+export function exportsOf(masked: string): Array<{ name: string; at: number }> {
+  const found: Array<{ name: string; at: number }> = []
+  for (const match of masked.matchAll(EXPORTED)) {
+    if (match[1]) found.push({ name: match[1], at: match.index })
+    else
+      for (const part of match[2]!.split(","))
+        if (part.trim()) found.push({ name: part.trim().split(/\s+/).at(-1)!, at: match.index })
+  }
+  return found
+}
+
+/** The directive `name` (`"use client"`) at each place a directive can stand in the code range: the start, after `{` or `;`, or after another directive. */
+function directivesOf(file: SourceFile, range: { start: number; end: number }, name: string): number[] {
+  const found: number[] = []
+  for (const quote of ['"', "'"]) {
+    const text = `${quote}${name}${quote}`
+    for (
+      let at = file.source.indexOf(text, range.start);
+      at !== -1 && at + text.length <= range.end;
+      at = file.source.indexOf(text, at + 1)
+    ) {
+      if (file.masked[at] !== quote) continue
+      const before = file.masked.slice(range.start, at).trimEnd()
+      const after = /^[ \t]*(.?)/.exec(file.masked.slice(at + text.length, range.end))![1]!
+      if ((before === "" || /[{;"']$/.test(before)) && /^[;\r\n]?$/.test(after)) found.push(at)
+    }
+  }
+  return found.sort((a, b) => a - b)
+}
+
+const fixOf = (entry: Entry, name: string, range: number): Fix | undefined =>
+  entry.transform
+    ? { kind: "transform", name: entry.transform }
+    : entry.from && entry.to
+      ? { kind: "name", name, to: entry.to, from: entry.from, default: entry.default === true, range }
+      : undefined
+
+function codeUses(file: SourceFile, context: Context): Found[] {
+  const { rows, specifiers } = context.source
+  const found: Found[] = []
+  const side = sideOf(file.path, context)
+  const locals = new Set<string>()
+  const statements: Array<[number, number]> = []
+  const imports = importsOf(file)
+  file.code.forEach((range, index) => {
+    for (const name of declared(file.masked.slice(range.start, range.end))) locals.add(name)
+    for (const statement of imports[index]!) {
+      const at = statement.start
+      statements.push([at, statement.end])
+      for (const binding of statement.bindings) locals.add(binding.local)
+      const alias = context.source.id === "nuxt" ? /^[~@]\/(.*)$/.exec(statement.specifier) : null
+      if (alias) {
+        found.push({ item: item(statement.specifier, `\`#app/${alias[1]}\``, "manual", REMOVED_ALIAS, false), at })
+        continue
+      }
+      const matching = rows.filter((row) => row.match.kind === "import" && row.match.from === statement.specifier)
+      if (!matching.length && !specifiers.test(statement.specifier)) continue
+      const rowOf = (name?: string) => matching.find((row) => row.match.kind === "import" && row.match.name === name)
+      if (!statement.bindings.length) {
+        const row = rowOf()
+        found.push({ item: row ? itemOf(row, row.note, false) : unknown(statement.specifier), at })
+        continue
+      }
+      for (const binding of statement.bindings) {
+        const row = rowOf(binding.imported) ?? rowOf()
+        if (!row) {
+          found.push({ item: unknown(binding.kind === "named" ? binding.imported : statement.specifier), at })
+          continue
+        }
+        const rewrite =
+          row.rewrite?.kind === "import" &&
+          (binding.kind === "named" || (binding.kind === "default" && row.rewrite.name !== undefined))
+            ? row.rewrite
+            : undefined
+        const transform = row.rewrite?.kind === "transform" ? row.rewrite.name : undefined
+        found.push({
+          item: itemOf(row, row.note, rewrite !== undefined || transform !== undefined),
+          at,
+          fix: rewrite
+            ? {
+                kind: "binding",
+                statement: statement.start,
+                binding,
+                from: rewrite.from,
+                name: rewrite.name,
+                range: index,
+              }
+            : transform
+              ? { kind: "transform", name: transform }
+              : undefined,
+        })
+      }
+    }
+  })
+  const outsideImports = (at: number) => !statements.some(([start, end]) => at >= start && at < end)
+  const globals = new Map<string, Entry>()
+  for (const row of rows) {
+    if (row.match.kind !== "global" || (row.match.side && row.match.side !== side) || globals.has(row.match.name))
+      continue
+    globals.set(row.match.name, entryOf(row, row.match.name))
+  }
+  if (side === "app") for (const [name, entry] of context.exports) if (!globals.has(name)) globals.set(name, entry)
+  const calls = rows.filter((row) => row.match.kind === "call")
+  const exportRows = new Map(
+    rows.flatMap((row): Array<[string, MigrationRow]> => (row.match.kind === "export" ? [[row.match.name, row]] : [])),
+  )
+  const directives = rows.filter(
+    (row): row is MigrationRow & { match: { kind: "directive"; name: string } } => row.match.kind === "directive",
+  )
+  file.code.forEach((range, index) => {
+    for (const exported of exportsOf(file.masked.slice(range.start, range.end))) {
+      const row = exportRows.get(exported.name)
+      if (row)
+        found.push({
+          item: itemOf(row),
+          at: range.start + exported.at,
+          fix: row.rewrite?.kind === "transform" ? { kind: "transform", name: row.rewrite.name } : undefined,
+        })
+    }
+    for (const row of directives)
+      for (const at of directivesOf(file, range, row.match.name)) found.push({ item: itemOf(row, row.note, false), at })
+    const masked = file.masked.slice(range.start, range.end)
+    for (const [name, entry] of globals) {
+      if (locals.has(name)) continue
+      for (const use of masked.matchAll(
+        new RegExp(`(?<![\\w$.])${nameRegExp(name)}(?![\\w$])(?!\\s*\\??\\s*:)`, "g"),
+      )) {
+        if (outsideImports(range.start + use.index))
+          found.push({ item: entry.item, at: range.start + use.index, fix: fixOf(entry, name, index) })
+      }
+    }
+    for (const row of calls) {
+      const name = sourceOf(row.match)
+      if (locals.has(name)) continue
+      for (const call of findCalls(masked, [nameRegExp(name)]))
+        found.push({ item: itemOf(row, row.note, false), at: range.start + call.start })
+    }
+  })
+  if (file.template.length) {
+    const tags = new Map<string, Entry>()
+    for (const row of rows) if (row.match.kind === "element") tags.set(row.match.name, entryOf(row, row.match.name))
+    if (side === "app") for (const [name, entry] of context.components) if (!tags.has(name)) tags.set(name, entry)
+    for (const range of file.template) {
+      const masked = file.masked.slice(range.start, range.end)
+      for (const [name, entry] of tags) {
+        if (locals.has(name)) continue
+        for (const use of masked.matchAll(new RegExp(`<(?:${name}|${kebab(name)})(?=[\\s/>])`, "g"))) {
+          const fix: Fix | undefined = entry.transform
+            ? { kind: "transform", name: entry.transform }
+            : entry.from && entry.to
+              ? { kind: "element", name, to: entry.to, from: entry.from, default: entry.default === true }
+              : undefined
+          found.push({ item: entry.item, at: range.start + use.index, fix })
+        }
+      }
+      for (const row of rows) {
+        if (row.match.kind !== "attribute") continue
+        const name = row.match.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        for (const use of masked.matchAll(new RegExp(`(?<=\\s)${name}(?![\\w:-])`, "g")))
+          found.push({ item: itemOf(row), at: range.start + use.index })
+      }
+    }
+  }
+  return found
+}
+
+/** The object literal that `export default` (or `module.exports =`) gives, directly, through one call or through one `const`. */
+function configLiteral(masked: string): { open: number } | { at: number } {
+  const exported = /(?<![\w$.])export\s+default\s+|(?<![\w$.])module\.exports\s*=\s*/.exec(masked)
+  if (!exported) return { at: 0 }
+  const from = (at: number, binding: boolean): number | undefined => {
+    if (masked[at] === "{") return at
+    const call = /^[A-Za-z_$][\w$]*\s*\(\s*/.exec(masked.slice(at))
+    if (call) return masked[at + call[0].length] === "{" ? at + call[0].length : undefined
+    const name = /^[A-Za-z_$][\w$]*/.exec(masked.slice(at))
+    if (!name || !binding) return undefined
+    const constant = new RegExp(`(?<![\\w$.])const\\s+${nameRegExp(name[0])}\\s*(?::[^=]*)?=\\s*`).exec(masked)
+    return constant ? from(constant.index + constant[0].length, false) : undefined
+  }
+  const open = from(exported.index + exported[0].length, true)
+  return open === undefined || closing(masked, open) === -1 ? { at: exported.index } : { open }
+}
+
+const KEY = /^\s*(?:([A-Za-z_$][\w$]*)|(["'])( *)\2)\s*:/
+const BARE_KEY = /^\s*(?:async\s+)?([A-Za-z_$][\w$]*)\s*(?:\(|$)/
+
+function configUses(file: SourceFile, context: Context): Found[] {
+  const { source, masked } = file
+  const rows = context.source.rows
+  const keys = rows.filter(
+    (row): row is MigrationRow & { match: Extract<Match, { kind: "config" }> } => row.match.kind === "config",
+  )
+  const found: Found[] = []
+  const literal = configLiteral(masked)
+  if ("at" in literal) {
+    found.push({
+      item: item("export default", "`defineConfig` (`hamur`)", "manual", "the config is not an object literal", false),
+      at: literal.at,
+    })
+    return found
+  }
+  const longest = (path: string) => {
+    let best: (typeof keys)[number] | undefined
+    for (const row of keys)
+      if (
+        (path === row.match.key || path.startsWith(`${row.match.key}.`)) &&
+        (!best || row.match.key.length > best.match.key.length)
+      )
+        best = row
+    return best
+  }
+  const walk = (object: Holder, prefix: string): void => {
+    for (const member of members(masked, object.open, object.close)) {
+      const text = masked.slice(member.start, member.end)
+      const at = member.start + text.search(/\S/)
+      const keyed = KEY.exec(text)
+      const bare = keyed ? undefined : BARE_KEY.exec(text)
+      if (!keyed && !bare) continue
+      const key = keyed ? (keyed[1] ?? source.slice(at + 1, at + 1 + keyed[3]!.length)) : bare![1]!
+      const path = prefix ? `${prefix}.${key}` : key
+      const colon = keyed ? member.start + keyed[0].length - 1 : undefined
+      const valueAt = colon === undefined ? undefined : colon + 1 + masked.slice(colon + 1, member.end).search(/\S/)
+      const children = keys.some((row) => row.match.key.startsWith(`${path}.`))
+      if (valueAt !== undefined && masked[valueAt] === "{" && children) {
+        walk(
+          {
+            open: valueAt,
+            close: closing(masked, valueAt),
+            holder: { member, open: object.open, close: object.close },
+          },
+          path,
+        )
+        continue
+      }
+      const value = colon === undefined ? undefined : literalOf(source.slice(colon, member.end + 1))
+      const row = longest(path)
+      if (!row) found.push({ item: unknown(path, children ? NOT_LITERAL : UNKNOWN), at })
+      else if (row.status === "none") found.push({ item: itemOf(row), at })
+      else if (value === undefined) found.push({ item: itemOf(row, NOT_LITERAL, false), at })
+      else {
+        const to = row.rewrite?.kind === "key" && row.match.key === path ? row.rewrite.to : undefined
+        const fix: Fix | undefined =
+          to === undefined || to === path
+            ? undefined
+            : {
+                kind: "key",
+                key: { start: at, end: at + (keyed![1] ? key.length : key.length + 2) },
+                member,
+                colon: colon!,
+                path,
+                to,
+                object,
+              }
+        found.push({
+          item: itemOf(row, row.note, row.rewrite !== undefined && (to !== undefined || row.rewrite.kind !== "key")),
+          at,
+          fix,
+        })
+      }
+      if (row?.match.key !== "modules" || !Array.isArray(value) || valueAt === undefined) continue
+      for (const entry of members(masked, valueAt, closing(masked, valueAt))) {
+        const written = literalOf(`:${source.slice(entry.start, entry.end)}}`)
+        const name =
+          typeof written === "string"
+            ? written
+            : Array.isArray(written) && typeof written[0] === "string"
+              ? written[0]
+              : undefined
+        if (name === undefined) continue
+        const listed = rows.find((candidate) => candidate.match.kind === "module" && candidate.match.name === name)
+        found.push({
+          item: listed ? itemOf(listed) : unknown(name),
+          at: entry.start + masked.slice(entry.start, entry.end).search(/\S/),
+        })
+      }
+    }
+  }
+  walk({ open: literal.open, close: closing(masked, literal.open) }, "")
+  return found
+}
+
+function dependencyUses(text: string, context: Context): Found[] {
+  let manifest: Record<string, unknown>
+  try {
+    manifest = JSON.parse(text) as Record<string, unknown>
+  } catch {
+    return []
+  }
+  const found: Found[] = []
+  for (const field of ["dependencies", "devDependencies"]) {
+    const declaredIn = manifest[field]
+    if (!declaredIn || typeof declaredIn !== "object") continue
+    const from = text.indexOf(`"${field}"`)
+    for (const name of Object.keys(declaredIn)) {
+      const row = context.source.rows.find(
+        (candidate) => candidate.match.kind === "dependency" && candidate.match.name === name,
+      )
+      if (!row && !context.source.specifiers.test(name)) continue
+      const key = new RegExp(`${JSON.stringify(name).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}\\s*:`, "g")
+      key.lastIndex = from
+      found.push({ item: row ? itemOf(row) : unknown(name), at: key.exec(text)?.index ?? from })
+    }
+  }
+  return found
+}
+
+const NUMBER_PREFIX = /^\d+\.(?=.+\.[^./]+$)/
+const unnumbered = (path: string): string => basename(path).replace(NUMBER_PREFIX, "")
+const dropsNumber = (row: MigrationRow): boolean =>
+  row.rewrite?.kind === "move" && row.rewrite.to.includes("{unnumbered}")
+
+/** A file row's `to` or Hamur cell for `path`: `{path}` is what the glob's `**` matched (the folders only, when a file name follows it), `{ext}` the file's extension. */
+function filled(path: string, glob: string, text: string, name = unnumbered(path)): string {
+  const star = glob.indexOf("/**")
+  const matched =
+    star === -1
+      ? ""
+      : glob.endsWith("/**")
+        ? path.slice(star + 1)
+        : path.slice(star + 1, Math.max(star + 1, path.lastIndexOf("/")))
+  if (!text.includes("{path}") && !text.includes("{ext}") && !text.includes("{unnumbered}")) return text
+  return text
+    .replace("{path}", matched)
+    .replace("{unnumbered}", name)
+    .replace("{ext}", extname(path).slice(1))
+    .replace(/\/{2,}/g, "/")
+}
+
+/** The first file row whose glob matches `path`. */
+function fileUses(path: string, context: Context): Found[] {
+  const first = context.globs.find(
+    ([glob, row]) => glob.match(path) && (!dropsNumber(row) || NUMBER_PREFIX.test(basename(path))),
+  )
+  if (!first) return []
+  const [, row] = first
+  const glob = row.match.kind === "file" ? row.match.glob : ""
+  const { rewrite } = row
+  if (dropsNumber(row)) {
+    const clash = [...context.paths].find(
+      (other) => other !== path && dirname(other) === dirname(path) && unnumbered(other) === unnumbered(path),
+    )
+    if (clash) {
+      const name = basename(path)
+      const kept = `${name} stays numbered: it would collide with ${basename(clash)}; rename it by hand, and order the plugin with dependsOn or order, since the scan fails on a number prefix`
+      const fix: Fix = { kind: "move", to: filled(path, glob, rewrite!.kind === "move" ? rewrite!.to : "", name) }
+      return [{ item: { ...itemOf(row, kept, true), hamur: filled(path, glob, row.hamur, name) }, at: 0, fix }]
+    }
+  }
+  const fix: Fix | undefined =
+    rewrite?.kind === "move"
+      ? { kind: "move", to: filled(path, glob, rewrite.to) }
+      : rewrite?.kind === "transform"
+        ? { kind: "transform", name: rewrite.name }
+        : undefined
+  return [{ item: { ...itemOf(row, row.note, fix !== undefined), hamur: filled(path, glob, row.hamur) }, at: 0, fix }]
+}
+
+const counted = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`
+const cell = (text: string): string => text.replace(/\|/g, "\\|")
+
+const SPACE_BEFORE = /[ \t]*$/
+const lineStart = (source: string, at: number): number => source.lastIndexOf("\n", at - 1) + 1
+const newlineAt = (source: string, at: number): number =>
+  source.startsWith("\r\n", at) ? 2 : source[at] === "\n" ? 1 : 0
+
+interface Need {
+  named: Map<string, string>
+  default?: string
+}
+
+function clauseText(def: string | undefined, namespace: string | undefined, named: string[]): string {
+  return [def, namespace, named.length ? `{ ${named.join(", ")} }` : undefined].filter(Boolean).join(", ")
+}
+
+/** The import edits of one code range: bindings that leave their statement, names merged into an import of their specifier, the rest as new lines after the last import. */
+function importEdits(
+  source: string,
+  at: number,
+  statements: ImportStatement[],
+  leaving: Map<number, Set<string>>,
+  needs: Map<string, Need>,
+): Edit[] {
+  const edits: Edit[] = []
+  const kept = new Map(
+    statements.map((statement) => [
+      statement,
+      statement.bindings.filter((binding) => !leaving.get(statement.start)?.has(binding.local)),
+    ]),
+  )
+  const added = new Map<ImportStatement, { named: string[]; default?: string }>()
+  const lines: string[] = []
+  for (const [from, need] of [...needs].sort(([a], [b]) => order(a, b))) {
+    const into = statements.find(
+      (statement) =>
+        statement.specifier === from &&
+        !statement.typeOnly &&
+        statement.clause &&
+        !kept.get(statement)!.some((binding) => binding.kind === "namespace") &&
+        (kept.get(statement)!.length > 0 || !leaving.has(statement.start)),
+    )
+    if (!into) {
+      lines.push(
+        `import ${clauseText(need.default, undefined, [...need.named.values()].sort(order))} from ${JSON.stringify(from)};`,
+      )
+      continue
+    }
+    const locals = new Set(kept.get(into)!.map((binding) => binding.local))
+    const def =
+      need.default !== undefined && !kept.get(into)!.some((binding) => binding.kind === "default")
+        ? need.default
+        : undefined
+    added.set(into, {
+      named: [...need.named]
+        .filter(([local]) => !locals.has(local))
+        .map(([, text]) => text)
+        .sort(order),
+      default: def,
+    })
+  }
+  const removed: ImportStatement[] = []
+  for (const statement of statements) {
+    if (!leaving.has(statement.start) && !added.has(statement)) continue
+    const bindings = kept.get(statement)!
+    const more = added.get(statement)
+    const def = bindings.find((binding) => binding.kind === "default")?.text ?? more?.default
+    const namespace = bindings.find((binding) => binding.kind === "namespace")?.text
+    const named = [
+      ...bindings.filter((binding) => binding.kind === "named").map((binding) => binding.text),
+      ...(more?.named ?? []),
+    ]
+    if (!def && !namespace && !named.length) removed.push(statement)
+    else edits.push({ ...statement.clause!, text: ` ${clauseText(def, namespace, named)} ` })
+  }
+  const remaining = statements.filter((statement) => !removed.includes(statement))
+  removed.forEach((statement, index) => {
+    if (lines.length && index === 0 && !remaining.length)
+      edits.push({ start: statement.start, end: statement.end, text: lines.join("\n") })
+    else edits.push({ start: statement.start, end: statement.end + newlineAt(source, statement.end), text: "" })
+  })
+  if (!lines.length) return edits
+  if (remaining.length) {
+    const last = remaining.reduce((a, b) => (b.end > a.end ? b : a))
+    edits.push({ start: last.end, end: last.end, text: `\n${lines.join("\n")}` })
+  } else if (!removed.length) {
+    const start = at + newlineAt(source, at)
+    edits.push({ start, end: start, text: `${lines.join("\n")}\n${newlineAt(source, start) ? "" : "\n"}` })
+  }
+  return edits
+}
+
+/** The member `index` of an object literal, with its comma, as an edit that removes it. */
+function removal(masked: string, list: Span[], index: number): Span {
+  const member = list[index]!
+  if (masked[member.end] === ",") return { start: member.start, end: member.end + 1 }
+  const end = member.start + masked.slice(member.start, member.end).trimEnd().length
+  return index > 0 ? { start: list[index - 1]!.end, end } : { start: member.start, end }
+}
+
+/** Members written into an object literal after its last one, on lines of their own when the literal spans lines. */
+function insertion(source: string, masked: string, open: number, close: number, texts: string[]): Edit {
+  const list = members(masked, open, close)
+  const multi = masked.slice(open, close).includes("\n")
+  if (!list.length) {
+    if (!multi) return { start: open + 1, end: close, text: ` ${texts.join(", ")} ` }
+    const indent = SPACE_BEFORE.exec(source.slice(lineStart(source, close), close))![0]
+    return { start: open + 1, end: close, text: `${texts.map((text) => `\n${indent}  ${text},`).join("")}\n${indent}` }
+  }
+  const last = list[list.length - 1]!
+  const end = last.start + masked.slice(last.start, last.end).trimEnd().length
+  if (!multi) return { start: end, end, text: texts.map((text) => `, ${text}`).join("") }
+  const indent = /\n([ \t]*)\S/.exec(masked.slice(list[0]!.start, list[0]!.end))?.[1] ?? "  "
+  if (masked[last.end] === ",")
+    return { start: last.end + 1, end: last.end + 1, text: texts.map((text) => `\n${indent}${text},`).join("") }
+  return { start: end, end, text: texts.map((text) => `,\n${indent}${text}`).join("") }
+}
+
+const keyOf = (masked: string, source: string, member: Span): string | undefined => {
+  const text = masked.slice(member.start, member.end)
+  const keyed = KEY.exec(text)
+  if (!keyed) return undefined
+  const at = member.start + text.search(/\S/)
+  return keyed[1] ?? source.slice(at + 1, at + 1 + keyed[3]!.length)
+}
+
+/** Config keys moved within the literal; a parent object left empty goes with them. */
+function keyEdits(
+  file: SourceFile,
+  found: Array<Found & { fix: Extract<Fix, { kind: "key" }> }>,
+  left: Map<Found, string>,
+): Edit[] {
+  const { source, masked } = file
+  const root = configLiteral(masked) as { open: number }
+  const rootClose = closing(masked, root.open)
+  const rootMembers = members(masked, root.open, rootClose)
+  const memberNamed = (list: Span[], key: string) => list.find((member) => keyOf(masked, source, member) === key)
+  const edits: Edit[] = []
+  const leaving = new Map<number, { object: Holder; members: Span[] }>()
+  const inserts = new Map<string, string[]>()
+  for (const entry of found) {
+    const { fix } = entry
+    const parts = fix.to.split(".")
+    const key = parts.pop()!
+    const parent = parts.join(".")
+    const from = fix.path.split(".").slice(0, -1).join(".")
+    const objectMembers = members(masked, fix.object.open, fix.object.close)
+    if (parent === from) {
+      if (memberNamed(objectMembers, key)) left.set(entry, `${fix.to} already exists; move it by hand`)
+      else edits.push({ ...fix.key, text: key })
+      continue
+    }
+    if (parts.length > 1) {
+      left.set(entry, `${fix.path} moves to ${fix.to}; move it by hand`)
+      continue
+    }
+    const target = parent ? memberNamed(rootMembers, parent) : undefined
+    if (target) {
+      const valueAt = masked.indexOf(":", target.start)
+      const open = valueAt + 1 + masked.slice(valueAt + 1, target.end).search(/\S/)
+      if (masked[open] !== "{") {
+        left.set(entry, NOT_LITERAL)
+        continue
+      }
+      if (memberNamed(members(masked, open, closing(masked, open)), key)) {
+        left.set(entry, `${fix.to} already exists; move it by hand`)
+        continue
+      }
+    } else if (!parent && memberNamed(rootMembers, key)) {
+      left.set(entry, `${fix.to} already exists; move it by hand`)
+      continue
+    }
+    const value = source.slice(fix.colon + 1, fix.member.end).trim()
+    const list = inserts.get(parent) ?? []
+    list.push(`${key}: ${value}`)
+    inserts.set(parent, list)
+    const group = leaving.get(fix.object.open) ?? { object: fix.object, members: [] }
+    group.members.push(fix.member)
+    leaving.set(fix.object.open, group)
+  }
+  const removals: Span[] = []
+  for (const { object, members: gone } of leaving.values()) {
+    const list = members(masked, object.open, object.close)
+    if (object.holder && gone.length === list.length) {
+      const outer = members(masked, object.holder.open, object.holder.close)
+      removals.push(
+        removal(
+          masked,
+          outer,
+          outer.findIndex((member) => member.start === object.holder!.member.start),
+        ),
+      )
+    } else
+      for (const member of gone)
+        removals.push(
+          removal(
+            masked,
+            list,
+            list.findIndex((candidate) => candidate.start === member.start),
+          ),
+        )
+  }
+  removals.sort((a, b) => a.start - b.start)
+  for (const span of removals) {
+    const last = edits.at(-1)
+    if (last && last.text === "" && span.start <= last.end && removals.includes(last as Span))
+      last.end = Math.max(last.end, span.end)
+    else edits.push(Object.assign(span, { text: "" }))
+  }
+  for (const [parent, texts] of inserts) {
+    const target = parent ? memberNamed(rootMembers, parent) : undefined
+    if (!parent) edits.push(insertion(source, masked, root.open, rootClose, texts))
+    else if (target) {
+      const colon = masked.indexOf(":", target.start)
+      const open = colon + 1 + masked.slice(colon + 1, target.end).search(/\S/)
+      edits.push(insertion(source, masked, open, closing(masked, open), texts))
+    } else edits.push(insertion(source, masked, root.open, rootClose, [`${parent}: { ${texts.join(", ")} }`]))
+  }
+  return edits
+}
+
+const SETUP = /\bsetup\b/
+
+/** Every edit of one file: transforms, renames, imports and config keys, checked for overlap. */
+function fileEdits(
+  file: SourceFile,
+  found: Found[],
+  results: Map<string, FixResult>,
+  context: Context,
+  left: Map<Found, string>,
+): Edit[] {
+  const { source, masked } = file
+  const edits: Edit[] = []
+  for (const [name, result] of results) {
+    edits.push(...result.edits)
+    for (const { at, reason } of result.left)
+      for (const entry of found)
+        if (entry.fix?.kind === "transform" && entry.fix.name === name && entry.at === at) left.set(entry, reason)
+  }
+  const imports = importsOf(file)
+  const tags = file.code.map((range) => source.slice(source.lastIndexOf("<script", range.start), range.start))
+  const setup = file.path.endsWith(".vue") ? tags.findIndex((tag) => SETUP.test(tag)) : file.code.length ? 0 : -1
+  const needs = new Map<number, Map<string, Need>>()
+  const need = (range: number, from: string, local: string, text: string, isDefault: boolean) => {
+    const byFrom = needs.get(range) ?? new Map<string, Need>()
+    needs.set(range, byFrom)
+    const entry = byFrom.get(from) ?? { named: new Map<string, string>() }
+    byFrom.set(from, entry)
+    if (isDefault) entry.default = local
+    else entry.named.set(local, text)
+  }
+  const leaving = new Map<number, Set<string>>()
+  for (const result of results.values()) {
+    for (const { from, name } of result.imports ?? []) need(setup, from, name, name, false)
+    for (const { at, name } of result.unused ?? []) {
+      const statement = imports.flat().find((candidate) => candidate.start === at)
+      if (!statement) continue
+      const set = leaving.get(at) ?? new Set<string>()
+      for (const binding of statement.bindings) if (name === undefined || binding.local === name) set.add(binding.local)
+      leaving.set(at, set)
+    }
+  }
+  const closed = new Set<string>()
+  const keys: Array<Found & { fix: Extract<Fix, { kind: "key" }> }> = []
+  for (const entry of found) {
+    const { fix } = entry
+    if (!fix) continue
+    if (fix.kind === "name") {
+      if (fix.to !== fix.name) edits.push({ start: entry.at, end: entry.at + fix.name.length, text: fix.to })
+      need(fix.range, fix.from, fix.to, fix.to, fix.default)
+    } else if (fix.kind === "element") {
+      const written = /^<([\w-]+)/.exec(masked.slice(entry.at))![1]!
+      if (written !== fix.to) edits.push({ start: entry.at + 1, end: entry.at + 1 + written.length, text: fix.to })
+      need(setup, fix.from, fix.to, fix.to, fix.default)
+      if (fix.to === fix.name || closed.has(fix.name)) continue
+      closed.add(fix.name)
+      for (const range of file.template) {
+        for (const end of masked
+          .slice(range.start, range.end)
+          .matchAll(new RegExp(`</(${fix.name}|${kebab(fix.name)})(?=[\\s>])`, "g"))) {
+          const start = range.start + end.index + 2
+          edits.push({ start, end: start + end[1]!.length, text: fix.to })
+        }
+      }
+    } else if (fix.kind === "binding") {
+      const { binding } = fix
+      const imported = fix.name ?? binding.imported
+      const set = leaving.get(fix.statement) ?? new Set<string>()
+      set.add(binding.local)
+      leaving.set(fix.statement, set)
+      const renamed = imported !== binding.imported && binding.local === binding.imported
+      const local = renamed ? imported : binding.local
+      need(
+        fix.range,
+        fix.from,
+        local,
+        `${binding.typeOnly ? "type " : ""}${imported}${local === imported ? "" : ` as ${local}`}`,
+        false,
+      )
+      if (!renamed) continue
+      const range = file.code[fix.range]!
+      const statements = imports[fix.range]!
+      for (const use of masked
+        .slice(range.start, range.end)
+        .matchAll(new RegExp(`(?<![\\w$.])${nameRegExp(binding.local)}(?![\\w$])(?!\\s*\\??\\s*:)`, "g"))) {
+        const at = range.start + use.index
+        if (!statements.some((statement) => at >= statement.start && at < statement.end))
+          edits.push({ start: at, end: at + binding.local.length, text: imported })
+      }
+    } else if (fix.kind === "key") keys.push({ ...entry, fix })
+  }
+  if (keys.length) {
+    const keyLeft = new Map<Found, string>()
+    edits.push(...keyEdits(file, keys, keyLeft))
+    for (const [copy, reason] of keyLeft)
+      left.set(
+        found.find((entry) => entry.at === copy.at && entry.fix === copy.fix)!,
+        reason,
+      )
+  }
+  for (const [range, byFrom] of needs) {
+    if (range >= 0) {
+      edits.push(...importEdits(source, file.code[range]!.start, imports[range]!, leaving, byFrom))
+      continue
+    }
+    const lines = importEdits("", 0, [], new Map(), byFrom).map((edit) => edit.text.trimEnd())
+    const lang = file.code.some((block) => block.lang === "ts") || !file.code.length ? ' lang="ts"' : ""
+    edits.push({ start: 0, end: 0, text: `<script setup${lang}>\n${lines.join("\n")}\n</script>\n\n` })
+  }
+  for (const [range, statements] of imports.entries()) {
+    if (needs.has(range)) continue
+    if (statements.some((statement) => leaving.has(statement.start)))
+      edits.push(...importEdits(source, file.code[range]!.start, statements, leaving, new Map()))
+  }
+  edits.sort((a, b) => a.start - b.start || a.end - b.end)
+  for (let i = 1; i < edits.length; i++) {
+    if (edits[i]!.start < edits[i - 1]!.end)
+      throw new CliError(
+        "HAMUR_E0208",
+        `edits overlap at ${file.path}:${lineAt(source)(edits[i]!.start)}; this is a bug in the ${context.source.id} table`,
+      )
+  }
+  return edits
+}
+
+/** The scripts of a rewritten file, each with the loader that reads it. */
+function scriptsOf(path: string, text: string): Array<{ code: string; loader: "js" | "jsx" | "ts" | "tsx" }> {
+  const script = SCRIPT_FILE.exec(path)
+  if (script) return [{ code: text, loader: SCRIPT_LOADERS[script[1]!]! }]
+  if (!/\.(?:vue|svelte|astro)$/.test(path)) return []
+  return sourceFile(path, text).code.map((range) => ({ code: text.slice(range.start, range.end), loader: range.lang }))
+}
+
+/** The message of the first script of `text` that `Bun.Transpiler` refuses. */
+function parseError(path: string, text: string): string | undefined {
+  for (const { code, loader } of scriptsOf(path, text)) {
+    try {
+      transpiler(loader).transformSync(code)
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error)
+    }
+  }
+  return undefined
+}
+
+/** Reads the app in `dir` as text, without running it, and computes every edit `--write` would make. */
+export async function planApp(dir: string, source: MigrationSource): Promise<Plan> {
+  const { files, notRead, config } = await collect(dir, source)
+  const texts = new Map<string, string>()
+  for (const path of files) texts.set(path, await readFile(join(dir, path), "utf8"))
+  const autoImports = source.rows.some((row) => row.match.kind === "global")
+  const context: Context = {
+    source,
+    config,
+    ...(autoImports ? ownNames(texts) : { exports: new Map<string, Entry>(), components: new Map<string, Entry>() }),
+    paths: new Set(files),
+    globs: source.rows.flatMap((row): Array<[Bun.Glob, MigrationRow]> =>
+      row.match.kind === "file" ? [[new Bun.Glob(row.match.glob), row]] : [],
+    ),
+  }
+  const leave = (source.leave ?? []).map((glob) => new Bun.Glob(glob))
+  const read = new Map<string, { file?: SourceFile; found: Found[]; results: Map<string, FixResult> }>()
+  for (const [path, text] of texts) {
+    let found = fileUses(path, context)
+    if (path === "package.json") {
+      found.push(...dependencyUses(text, context))
+      read.set(path, { found, results: new Map() })
+      continue
+    }
+    const file = sourceFile(path, text)
+    found.push(...codeUses(file, context))
+    if (path === config) found.push(...configUses(file, context))
+    if (leave.some((glob) => glob.match(path)))
+      found = found.map((entry) => ({ item: { ...entry.item, rewrite: false }, at: entry.at }))
+    const results = new Map<string, FixResult>()
+    if (!leave.some((glob) => glob.match(path)))
+      for (const [name, rename] of Object.entries(source.renames ?? {})) results.set(`rename:${name}`, rename(file))
+    for (const entry of found) {
+      if (entry.fix?.kind !== "transform" || results.has(entry.fix.name)) continue
+      const transform = source.transforms?.[entry.fix.name]
+      if (transform) results.set(entry.fix.name, transform(file))
+    }
+    read.set(path, { file, found, results })
+  }
+  const door: Array<{ name: string; path: string }> = []
+  const created: Array<{ path: string; text: string }> = []
+  const doorBlocked = !texts.has(DOOR) && (await lstat(join(dir, DOOR)).catch(() => undefined)) !== undefined
+  for (const [path, { found, results }] of read) {
+    for (const [name, result] of results) {
+      const exported = [
+        ...(result.door ?? []).map((each) => ({ name: each, path })),
+        ...(result.files ?? []).flatMap((file) => (file.door ?? []).map((each) => ({ name: each, path: file.path }))),
+      ]
+      let taken: string | undefined
+      for (const file of result.files ?? []) {
+        if (
+          texts.has(file.path) ||
+          created.some((other) => other.path === file.path) ||
+          (await lstat(join(dir, file.path)).catch(() => undefined)) !== undefined
+        ) {
+          taken = file.path
+          break
+        }
+      }
+      const clash = exported.find((entry) => door.some((other) => other.name === entry.name))
+      const reason = taken
+        ? `${taken} already exists; move it by hand`
+        : exported.length && doorBlocked
+          ? `${DOOR} is not read; export ${exported.map((entry) => entry.name).join(", ")} from it by hand`
+          : clash && `${clash.name} is exported by another route; rename it by hand`
+      if (reason)
+        results.set(name, {
+          edits: [],
+          left: found
+            .filter((entry) => entry.fix?.kind === "transform" && entry.fix.name === name)
+            .map((entry) => ({ at: entry.at, reason })),
+        })
+      else {
+        door.push(...exported)
+        for (const file of result.files ?? []) created.push({ path: file.path, text: file.text })
+      }
+    }
+  }
+  const left = new Map<Found, string>()
+  const changes: Change[] = []
+  const targets = new Set<string>(created.map((file) => file.path))
+  for (const [path, { file, found, results }] of read) {
+    const before = texts.get(path)!
+    let after = file ? applyEdits(before, fileEdits(file, found, results, context, left)) : before
+    if (path === DOOR && door.length) after = `${after}${after.endsWith("\n") || !after ? "" : "\n"}${doorLines(door)}`
+    let to = path
+    for (const entry of found) {
+      if (entry.fix?.kind !== "move") continue
+      const taken =
+        targets.has(entry.fix.to) ||
+        texts.has(entry.fix.to) ||
+        (await lstat(join(dir, entry.fix.to)).catch(() => undefined)) !== undefined
+      if (taken) left.set(entry, `${entry.fix.to} already exists; move it by hand`)
+      else to = entry.fix.to
+    }
+    targets.add(to)
+    if (to !== path || after !== before) changes.push({ path, to, before, after })
+  }
+  for (const file of created) changes.push({ path: file.path, to: file.path, after: file.text })
+  const manifest = texts.get("package.json")
+  const imported = manifest === undefined ? undefined : withAppImports(manifest)
+  if (imported !== undefined && changes.some((change) => change.after.includes('"#app/')))
+    changes.push({ path: "package.json", to: "package.json", before: manifest, after: imported })
+  if (door.length && !texts.has(DOOR)) changes.push({ path: DOOR, to: DOOR, after: doorLines(door) })
+  const grouped = new Map<string, Use>()
+  for (const [path, { found }] of read) {
+    const line = lineAt(texts.get(path)!)
+    for (const entry of found) {
+      const reason = left.get(entry)
+      const shown = reason === undefined ? entry.item : { ...entry.item, note: reason, rewrite: false }
+      const key = `${path}\0${JSON.stringify(shown)}`
+      let use = grouped.get(key)
+      if (!use) grouped.set(key, (use = { path, lines: [], ...shown }))
+      const number = line(entry.at)
+      if (!use.lines.includes(number)) use.lines.push(number)
+    }
+  }
+  const uses = [...grouped.values()]
+  for (const use of uses) use.lines.sort((a, b) => a - b)
+  uses.sort((a, b) => order(a.path, b.path) || a.lines[0]! - b.lines[0]! || order(a.source, b.source))
+  changes.sort((a, b) => order(a.path, b.path))
+  return { migration: { files: files.length, uses, notRead }, changes }
+}
+
+/** The manifest with `"#app/*": "./app/*"` in its `imports`, which the rewritten `#app/` imports need; `undefined` when it has the entry or does not parse. */
+function withAppImports(text: string): string | undefined {
+  let manifest: Record<string, unknown>
+  try {
+    manifest = JSON.parse(text) as Record<string, unknown>
+  } catch {
+    return undefined
+  }
+  const imports = isPlainObject(manifest.imports) ? manifest.imports : {}
+  if (imports["#app/*"] !== undefined) return undefined
+  const entries = Object.entries(manifest).filter(([key]) => key !== "imports")
+  const at = entries.reduce(
+    (last, [key], index) => (["name", "version", "private", "type"].includes(key) ? index + 1 : last),
+    0,
+  )
+  entries.splice(at, 0, ["imports", { ...imports, "#app/*": "./app/*" }])
+  const indent = /^[ \t]+/m.exec(text)?.[0] ?? "  "
+  return `${JSON.stringify(Object.fromEntries(entries), null, indent)}${text.endsWith("\n") ? "\n" : ""}`
+}
+
+function doorLines(door: Array<{ name: string; path: string }>): string {
+  return door
+    .sort((a, b) => order(a.path, b.path) || order(a.name, b.name))
+    .map(({ name, path }) => `export { ${name} } from ${JSON.stringify(`./${path.slice("server/".length)}`)};\n`)
+    .join("")
+}
+
+/** Reads the app in `dir` as text, without running it, and returns its uses of the source. */
+export async function readApp(dir: string, source: MigrationSource): Promise<Migration> {
+  return (await planApp(dir, source)).migration
+}
+
+/** `hamur migrate nuxt: 48 uses in 17 files: 21 same, 22 manual, 5 none` */
+export function summaryLine(source: MigrationSource, migration: Migration): string {
+  const { same, manual, none } = counts(migration)
+  return `hamur migrate ${source.id}: ${counted(migration.uses.length, "use")} in ${counted(migration.files, "file")}: ${same} same, ${manual} manual, ${none} none`
+}
+
+function counts(migration: Migration): Record<Status | "rewrites", number> {
+  const result = { same: 0, manual: 0, none: 0, rewrites: 0 }
+  for (const use of migration.uses) {
+    result[use.status]++
+    if (use.rewrite) result.rewrites++
+  }
+  return result
+}
+
+/** `Rewrote 9 files, moved 8; 8 uses are left to do`. */
+export function writeLine(plan: Plan): string {
+  const rewritten = plan.changes.filter((change) => change.before !== change.after).length
+  const moved = plan.changes.filter((change) => change.to !== change.path).length
+  const left = plan.migration.uses.filter((use) => !use.rewrite).length
+  return `Rewrote ${counted(rewritten, "file")}, moved ${moved}; ${left === 1 ? "1 use is" : `${left} uses are`} left to do`
+}
+
+/** `hamur-migration.md`; the same tree gives the same bytes. `written` is the report `--write` writes, whose rewrites are `done`. */
+export function reportText(source: MigrationSource, migration: Migration, written = false): string {
+  const { same, manual, none, rewrites } = counts(migration)
+  const lines = [
+    `# Migration report: ${source.name}`,
+    "",
+    `\`hamur migrate ${source.id}\` read ${counted(migration.files, "file")}: ${counted(migration.uses.length, "use")}, ${same} same, ${manual} manual, ${none} none. \`--write\` rewrites ${rewrites} of them.`,
+    "",
+    "| Source | Hamur | Status | Where | Rewrite | Note |",
+    "|---|---|---|---|---|---|",
+    ...migration.uses.map(
+      (use) =>
+        `| ${cell(`\`${use.source}\``)} | ${cell(use.hamur)} | ${use.status} | ${cell(`\`${use.path}:${use.lines.join(",")}\``)} | ${use.rewrite ? (written ? "done" : "yes") : "no"} | ${cell(use.note ?? "–")} |`,
+    ),
+  ]
+  if (migration.notRead.length)
+    lines.push("", "## Not read", "", ...migration.notRead.map(({ path, reason }) => `- \`${path}\`: ${reason}`))
+  return `${lines.join("\n")}\n`
+}
+
+/** A unified diff per change; a move is the header pair `--- <path>` / `+++ <to>`, a new file starts from `/dev/null`. */
+export function planDiff(plan: Pick<Plan, "changes">): string[] {
+  const out: string[] = []
+  for (const change of plan.changes) {
+    if (change.before === undefined) {
+      const lines = change.after.replace(/\n$/, "").split("\n")
+      out.push("--- /dev/null", `+++ ${change.to}`, `@@ -0,0 +1,${lines.length} @@`, ...lines.map((line) => `+${line}`))
+      continue
+    }
+    const diff = unifiedDiff(change.path, change.before, change.after)
+    if (change.to === change.path) out.push(...diff)
+    else out.push(`--- ${change.path}`, `+++ ${change.to}`, ...diff.slice(2))
+  }
+  return out
+}
+
+/** Whether `path` resolves outside `real`, through `..` or through a symbolic link of a folder on its way. */
+async function outside(real: string, path: string): Promise<boolean> {
+  const out = (target: string) => {
+    const rel = relative(real, target)
+    return rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)
+  }
+  const full = resolve(real, path)
+  if (out(full)) return true
+  for (let at = dirname(full); at !== real && at.startsWith(real); at = dirname(at)) {
+    const found = await realpath(at).catch(() => undefined)
+    if (found !== undefined) return found !== real && out(found)
+  }
+  return false
+}
+
+/** Every path written is inside `dir`, and every rewritten script parses; nothing is written before both hold. */
+export async function checkPlan(real: string, shown: string, plan: Pick<Plan, "changes">): Promise<void> {
+  for (const change of plan.changes) {
+    if (await outside(real, change.to))
+      throw new CliError("HAMUR_E0204", `Refusing to write ${change.to}: it is outside ${shown}`)
+  }
+  for (const change of plan.changes) {
+    if (change.before === change.after) continue
+    const message = parseError(change.to, change.after)
+    if (message !== undefined)
+      throw new CliError("HAMUR_E0206", `${change.to}: the rewrite does not parse (${message}); nothing was written`)
+  }
+}
+
+/** Each change written as `hamur upgrade` writes `package.json`; a move writes the new file, then removes the old one and the folders it leaves empty. */
+export async function writePlan(
+  real: string,
+  plan: Pick<Plan, "changes">,
+  command: "migrate" | "upgrade" = "migrate",
+): Promise<void> {
+  let written = 0
+  const changed = (path: string) =>
+    new CliError(
+      "HAMUR_E0207",
+      `${path} changed while hamur ${command} ran; stopped after ${written} of ${plan.changes.length} files, run it again`,
+    )
+  for (const change of plan.changes) {
+    const file = join(real, change.path)
+    const target = join(real, change.to)
+    if (change.before === undefined) {
+      await mkdir(dirname(target), { recursive: true })
+      await writeFile(target, change.after, { flag: "wx" }).catch(() => {
+        throw changed(change.to)
+      })
+    } else if (change.to !== change.path) {
+      const current = await readFile(file, "utf8").catch(() => undefined)
+      if (current !== change.before) throw changed(change.path)
+      const { mode } = await stat(file)
+      await mkdir(dirname(target), { recursive: true })
+      await writeFile(target, change.after, { flag: "wx", mode: mode & 0o777 }).catch(() => {
+        throw changed(change.to)
+      })
+      await rm(file)
+      for (let folder = dirname(change.path); folder !== "."; folder = dirname(folder)) {
+        if (
+          !(await rmdir(join(real, folder)).then(
+            () => true,
+            () => false,
+          ))
+        )
+          break
+      }
+    } else if (!(await writeAtomically(file, change.before, change.after))) throw changed(change.path)
+    written++
+  }
+}
+
+/** What the fixes did over the app, and the uses they left. */
+export interface FixPlan {
+  changes: Change[]
+  fixed: Array<{ id: string; uses: number; files: number }>
+  left: Array<{ path: string; line: number; id: string; reason: string }>
+}
+
+/** Runs each of `fixes` over the files below `roots` (folders and files, relative to `dir`, `""` for `dir` itself) and computes the edits, as `planApp` does. */
+export async function planFixes(
+  dir: string,
+  roots: string[],
+  skip: string[],
+  fixes: Record<string, (file: SourceFile) => FixResult>,
+): Promise<FixPlan> {
+  const { files } = await collect(dir, { config: [], dirs: roots, skip: ["node_modules", "dist", ...skip] })
+  const plan: FixPlan = { changes: [], fixed: [], left: [] }
+  const ids = Object.keys(fixes).sort(order)
+  const uses = new Map<string, { uses: number; files: number }>(ids.map((id) => [id, { uses: 0, files: 0 }]))
+  for (const path of [...new Set(files)].filter((name) => name !== "package.json").sort(order)) {
+    const before = await readFile(join(dir, path), "utf8")
+    const file = sourceFile(path, before)
+    const line = lineAt(before)
+    const edits: Edit[] = []
+    for (const id of ids) {
+      const result = fixes[id]!(file)
+      edits.push(...result.edits)
+      const count = uses.get(id)!
+      if (result.edits.length) {
+        count.uses += result.edits.length
+        count.files++
+      }
+      for (const { at, reason } of result.left) plan.left.push({ path, line: line(at), id, reason })
+    }
+    edits.sort((a, b) => a.start - b.start || a.end - b.end)
+    for (let i = 1; i < edits.length; i++) {
+      if (edits[i]!.start < edits[i - 1]!.end)
+        throw new CliError(
+          "HAMUR_E0208",
+          `edits overlap at ${path}:${line(edits[i]!.start)}; this is a bug in the deprecations table`,
+        )
+    }
+    const after = applyEdits(before, edits)
+    if (after !== before) plan.changes.push({ path, to: path, before, after })
+  }
+  plan.fixed = ids.map((id) => ({ id, ...uses.get(id)! })).filter((entry) => entry.uses > 0)
+  plan.left.sort((a, b) => order(a.path, b.path) || a.line - b.line || order(a.id, b.id))
+  return plan
+}
+
+/** Inside a git work tree, `--write` needs the tree under `dir` clean; with no git, or outside a work tree, there is no check. */
+export function uncommitted(dir: string): boolean {
+  const git = Bun.which("git")
+  if (!git) return false
+  const inside = Bun.spawnSync([git, "-C", dir, "rev-parse", "--is-inside-work-tree"], {
+    stdout: "pipe",
+    stderr: "ignore",
+  })
+  if (inside.exitCode !== 0 || inside.stdout.toString().trim() !== "true") return false
+  const status = Bun.spawnSync([git, "--no-optional-locks", "-C", dir, "status", "--porcelain", "--", "."], {
+    stdout: "pipe",
+    stderr: "ignore",
+  })
+  return status.exitCode !== 0 || status.stdout.toString().trim() !== ""
+}
+
+/** Writes the report into `dir` through a temporary file renamed over it, so a link at its name is replaced, never followed. */
+export async function writeReport(dir: string, text: string): Promise<void> {
+  const target = join(dir, REPORT)
+  const temporary = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`
+  try {
+    await writeFile(temporary, text, { flag: "wx" })
+    await rename(temporary, target)
+  } finally {
+    await rm(temporary, { force: true })
+  }
+}

@@ -1,0 +1,1178 @@
+# `hamur/kit`
+
+The module author's tools. A module's `setup` runs while the build is configured, and the functions here act on that build. They also work inside the build hooks; from `build:before` on, the ones that add pages, layouts, route middleware, app plugins, a server door, templates, type templates or imports throw, naming the function and the hook. Calling one outside `setup` and the hooks throws, except `createResolver`, `useLogger` and `defineModule`, which work anywhere. The guide is [Modules](/modules).
+
+### `defineModule`
+
+Returns the module unchanged and types its options.
+
+```ts
+function defineModule<T extends Record<string, any>>(module: HamurModule<T>): HamurModule<T>
+```
+
+@include samples/api/kit-define-module.ts
+
+### `HamurModule`, `ModuleMeta`
+
+`HamurModule<T>` has `meta`, `defaults`, `hooks` and `setup(options, hamur)`. `setup` receives the options merged in this order, first wins: the inline options of `[module, options]` in `modules`, then `config[meta.configKey]`, then `defaults`. `ModuleMeta` has `name`, so a module listed twice runs once, and `configKey`, the config key that holds the module's options; it defaults to `name`, and `hooks`, the names of the hooks the module calls and declares on `HamurHooks`, so a config `hooks` entry naming one is not reported as an unknown hook. `defaults` is an object, or a function `(hamur) => options` called once before the merge. `hooks` maps hook names to a function or an array of functions, registered just before `setup` (also for a module without `setup`) and not at all for a module skipped as a duplicate. A module file may also default-export a plain setup function. `onInstall(hamur)` and `onUpgrade(hamur, options, previousVersion)` run in `hamur dev` only, before `setup`, the first time the module's `meta.name` is not in `<cacheDir>/modules.json` and when its `meta.version` differs from the recorded one; see [Lifecycle](/modules#lifecycle).
+
+### `ModuleDependency`, `ModuleDependencies`
+
+`moduleDependencies` of a module is an object, or a function `(hamur) => object` that may be async, keyed by the dependency's package name or `meta.name`. Each value has `module`, the dependency imported in the dependent's file, `version`, a semver range, `optional`, `overrides` and `defaults`. `installModules` loads every entry first, then reads the dependencies, then checks compatibility, then runs the setups. A dependency that is installed (listed in `modules`, by a layer, or by another dependency) moves before its first dependent; one that is not is installed from its `module` and put before it. One with neither fails with `Module "a" needs "b"; add it to modules in hamur.config.ts`, unless it is `optional`, which skips it with its `overrides` and `defaults`. A cycle fails with `Modules depend on each other: a → b → a`. A dependency whose version misses `version` warns `Module "a" needs "b" ^2.0.0; found 1.4.0`. The dependency's options merge in this order, first wins: `overrides` of each dependent, the inline options, `config[configKey]`, `defaults` of each dependent, the module's own `defaults`; several dependents count in list order.
+
+`schema` of a module is a Standard Schema. After the options merge and before `onInstall`, `onUpgrade` and `setup`, `await schema["~standard"].validate(options)` runs; the `value` of a success is what `onUpgrade` and `setup` get, so a schema's defaults and transforms apply, and `useInstalledModules()` lists it as `options`. Each issue is one line of the build error: `Invalid options for module "sitemap": sitemap.hostname: <issue message>`, the path being `configKey` (else `meta.name`) followed by the issue's `path` joined with `.`. A module without `schema` gets the merged options as they are.
+
+`ModuleMeta` also has `version`, the module's semver (else the `version` of its package), and `compatibility: { hamur?, frameworks?, presets? }`, checked before any `setup`. A `frameworks` miss fails the build with `Module "x" supports vue; this app uses react`, and a `presets` miss with `Module "x" supports the bun, node presets; this build uses cloudflare` (`hamur build` only; `hamur dev` runs on Bun whatever the preset). A `hamur` range miss warns `Module "x" needs hamur ^2.0.0; this is 1.25.0`.
+
+### `installModule`, `hasModule`, `getModuleVersion`
+
+`installModule(module, inline?)` installs a module at once from a `setup` and resolves after its `setup`: it takes an imported module, or any other form of a `modules` entry, and runs the same load, dependency and compatibility steps. A module already installed is a no-op logged at `debug`; one listed later in `modules` runs now, with `inline` over its listed options, and its listing does not run again. Outside `setup` it throws `hamur/kit: installModule() needs the config unfrozen; call it in setup`. A fixed need belongs in `moduleDependencies`. `hasModule(name)` is `true` for a module listed or installed under `meta.name` or its package name. `getModuleVersion(name)` returns `meta.version`, else the version of the module's package, else `undefined`. `hamur info` prints each installed module under `Modules:` as `name version`.
+
+```ts
+function installModule(module: ModuleEntry, inline?: Record<string, unknown>): Promise<void>
+function hasModule(name: string): boolean
+function getModuleVersion(name: string): string | undefined
+```
+
+@include samples/api/kit-module-dependencies.ts
+
+### Nuxt kit functions with no Hamur twin
+
+The kit keeps Nuxt's names where the job is the same (`installModule`, `hasModule`, `getModuleVersion`, `setGlobalHead`, `tryUseHamur`, `getLayerDirectories`) and does not load a Nuxt module. A second name for a job the kit already does is not added; these Nuxt functions are missing for that reason, and each row names the Hamur call that does the job.
+
+| Not added                                                                                                        | Use                                                                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extendRouteRules(pattern, rule, { override })`                                                                  | `addRouteRules({ [pattern]: rule })`, the app's rule winning                                                                                                                                                                  |
+| `addPrerenderRoutes(paths)`                                                                                      | `hooks: { "prerender:routes": (routes) => void routes.add("/x") }`, or `prerender.routes`                                                                                                                                     |
+| `addImports`, `addServerImports`, `addServerImportsDir`, `addImportsSources`, `addComponent`, `addComponentsDir` | none: the app imports the name from the module's package entry                                                                                                                                                                |
+| `addServerTemplate`                                                                                              | `addTemplate({ …, server: true })`                                                                                                                                                                                            |
+| `addServerScanDir`, `addServerHandler`, `addServerPlugin`                                                        | `addServer(file)`                                                                                                                                                                                                             |
+| `injectScript(stage, content)`                                                                                   | `setGlobalHead({ script: [{ innerHTML }] })` for an inline head script, which gets the CSP nonce and hash; `addAppPlugin({ src, mode: "client" })` for client code. The run-time `injectScript` of `hamur/app` keeps its name |
+| `resolvePath`, `findPath`, `resolveFiles`                                                                        | `createResolver(base).resolvePath(id)`, and `new Bun.Glob(pattern).scan(dir)` with `isIgnored`                                                                                                                                |
+| `useModuleOptions`                                                                                               | `useRuntimeConfig().public.<configKey>`, see [Options at run time](/modules#options-at-run-time)                                                                                                                              |
+| `checkCompatibility`                                                                                             | `meta.compatibility` of `defineModule`                                                                                                                                                                                        |
+| `addRenderer`                                                                                                    | `addAdapter`: what a module registers is an adapter                                                                                                                                                                           |
+| `mergeConfig`                                                                                                    | `overrides` of `loadHamur`                                                                                                                                                                                                    |
+
+### `HamurModuleOptions`
+
+The interface a module augments to type its options under its `configKey`, as shown on the [`hamur`](/api-reference/hamur) page. It is the same type that `hamur` exports.
+
+### `createResolver`, `Resolver`
+
+`createResolver(base)` takes a directory, a file path or `import.meta.url`. `resolve(...paths)` joins paths onto that directory; `resolvePath(id)` resolves a module id the way Bun does from there. An `id` that starts with `#` maps through the `imports` of the `package.json` nearest to that directory first. A failure throws `hamur/kit: resolvePath("<id>") from <dir>: <Bun's message>`.
+
+```ts
+function createResolver(base: string): Resolver
+interface Resolver {
+  resolve(...paths: string[]): string
+  resolvePath(id: string): string
+}
+```
+
+@include samples/api/kit-resolver.ts
+
+### `readImageMeta`
+
+`readImageMeta(bytes, extension, shown?)` gives `{ width, height, format, animated? }` of a PNG, JPEG, GIF, WebP, AVIF or SVG file from its header, without decoding it. `extension` is `png`, `jpg`, `jpeg`, `gif`, `webp`, `avif` or `svg`, in any case. `format` is `"png"`, `"jpeg"`, `"gif"`, `"webp"`, `"avif"` or `"svg"`. A JPEG whose EXIF orientation is 5 to 8 has its width and height swapped, an AVIF with a 90 or 270 degree `irot` too, so the size is the one shown. `animated` is `true` for a GIF with more than one frame and a WebP with the animation flag.
+
+It needs no module context and works anywhere. A file that is not what its extension says throws an error that starts with `shown` (default `"image"`), such as `public/hero.png: not a PNG file (no IHDR chunk)`; an SVG with neither a size in pixels nor a `viewBox` throws `SVG has no size in pixels and no viewBox`. The type of the value without `src` is the [`ImageMeta`](/api-reference/hamur#imagemeta) of a `?meta` import.
+
+```ts
+function readImageMeta(bytes: Uint8Array, extension: string, shown?: string): Omit<ImageMeta, "src">
+```
+
+```ts
+import { readImageMeta } from "hamur/kit"
+
+const bytes = new Uint8Array(await Bun.file("public/hero.jpg").arrayBuffer())
+const { width, height, format } = readImageMeta(bytes, "jpg", "public/hero.jpg")
+```
+
+### `useHamur`, `tryUseHamur`, `HamurContext`
+
+Returns the build context of the module that is running `setup`: `options` is the resolved config and `hooks` the build hooks. It is also the second argument of `setup`.
+
+```ts
+function useHamur(): HamurContext
+function tryUseHamur(): HamurContext | undefined
+```
+
+`tryUseHamur()` returns the same context, or `undefined` outside a module and the hooks; it never throws. `HamurContext` is the type of that value, for a helper that takes the context as an argument.
+
+@include samples/api/kit-logger.ts
+
+### `isEnvRef`, `readEnvValues`
+
+```ts
+function isEnvRef(value: unknown): value is EnvRef
+function readEnvValues(
+  hamur: Pick<HamurContext, "options" | "env">,
+  source?: Record<string, string | undefined>, // default process.env
+): Promise<Record<string, unknown>>
+```
+
+`isEnvRef` is `true` for what `env("NAME")` returns: a plain object whose one key is `~env`, holding the name. It is how a module's build code tells an option written `env("NAME")` from a literal. `readEnvValues` reads and validates every entry of `app/env.ts` from `source`, as the server does at start, for build code that needs the value of a reference, such as a database connection a module opens while the site builds. An invalid value throws the same `Invalid environment variables:` error as the server.
+
+### `useMarkdownParser`
+
+```ts
+function useMarkdownParser(): (source: string, options?: ParseMarkdownOptions) => Promise<MarkdownDocument>
+```
+
+`parseMarkdown` as the build runs it for Markdown pages: each code block goes to the `markdown:highlight` hook, then to Hamur's tokenizer ([Highlighting](/api-reference/markdown#highlighting)), and a highlighted line beyond its block logs a `[markdown]` warning. Call it in `setup`; the function it returns reads the hooks at each call, so a hook added later counts. `@hamur/content` parses its collection entries with it.
+
+### `addHighlightLanguage`, `HighlightToken`
+
+```ts
+function addHighlightLanguage(language: {
+  name: string
+  aliases?: string[]
+  tokenize(code: string): HighlightToken[][]
+}): void
+interface HighlightToken {
+  kind?:
+    | "keyword"
+    | "string"
+    | "number"
+    | "comment"
+    | "function"
+    | "type"
+    | "variable"
+    | "property"
+    | "operator"
+    | "punctuation"
+    | "tag"
+    | "attribute"
+    | "regexp"
+    | "constant"
+    | "builtin"
+    | "meta"
+  text: string
+}
+```
+
+Adds a language to the build's tokenizer ([Highlighting](/api-reference/markdown#highlighting)): a fence in `name` or one of `aliases` (any case) is coloured by `tokenize`, which returns one array of tokens for each line of the code, so the code split at `"\n"` and the lines joined with `"\n"` are the same text; a token without `kind` is plain text. Call it in `setup`; the language is read at each block. A name or alias that a language already has fails with `addHighlightLanguage: "ts" is already a language`. The `bun` preset's run-time `parseMarkdown` does not know a module's language.
+
+### `useLogger`, `Logger`, `LogFields`
+
+The build logger's child for a module: every line starts with `[tag]` (`[hamur]` without a tag), fields follow as ` key=value`, and an error's stack goes on the next lines. `info` and below print on stdout, `warn` and above on stderr. `HAMUR_LOG_FORMAT=json` prints one JSON line per record instead, `HAMUR_LOG_LEVEL` sets the level (default `info`) and `--debug` sets `debug`. Values under keys such as `password`, `token`, `secret` or `authorization` print as `[redacted]`.
+
+```ts
+function useLogger(tag?: string): Logger
+type LogFields = Record<string, unknown>
+interface Logger {
+  readonly level: "trace" | "debug" | "info" | "warn" | "error" | "fatal" | "silent";
+  trace(msg: string, fields?: LogFields): void;   // also (error: unknown, msg?: string, fields?: LogFields)
+  debug: …; info: …; warn: …; error: …; fatal: …;
+  child(bindings: LogFields): Logger;
+  enabled(level: "trace" | "debug" | "info" | "warn" | "error" | "fatal"): boolean;
+}
+```
+
+### `createRedactor`, `Redactor`, `REDACTED`
+
+The logger's key redaction as a function, for a module that shows config or options and must hide the same keys: `test(key)` is true when the key, in lower case without `-` and `_`, is on the built-in list (`authorization`, `cookie`, `password`, `secret`, `token`, `apikey`, `privatekey`, `sessionid`, `csrf` and the others of the logger) or on `extra`, or ends with `password`, `secret`, `token` or `apikey`. `fields(value)` returns a copy with each such key's value replaced by `REDACTED` (`"[redacted]"`) at any depth (8 levels); `error(value)` does the same to an error's `data`. Pass `useHamur().options.server.logRedact` as `extra` to follow the app's own list.
+
+```ts
+function createRedactor(extra?: readonly string[]): Redactor
+interface Redactor {
+  test(key: string): boolean
+  fields(fields: LogFields): LogFields
+  error(error: unknown): unknown
+}
+const REDACTED: "[redacted]"
+```
+
+### `diagnostic`, `DiagnosticError`, `DiagnosticCode`
+
+For Hamur's own packages (`@hamur/*` and the adapters): the diagnostic codes of every Hamur error and warning. `diagnostic(code, text)` returns `<code> <text>; see <docs URL>/errors/<code>`, the line a warning writes; `new DiagnosticError(code, text, { at })` throws `[<at>: ]<code> <text>; see <docs URL>/errors/<code>` and keeps `code`, `text` and `at`, so a test or a tool matches `error.code`, not the message. `DiagnosticCode` is a key of Hamur's table of codes; a code outside the table is a type error, and `bun run check` refuses a code outside the package's own numbers. An app's own errors have no code.
+
+```ts
+function diagnostic(code: DiagnosticCode, text: string): string
+class DiagnosticError extends Error {
+  readonly code: DiagnosticCode
+  readonly text: string
+  readonly at?: string
+  constructor(code: DiagnosticCode, text: string, options?: ErrorOptions & { at?: string })
+}
+type DiagnosticCode = "HAMUR_E0001" | "HAMUR_E0002" // and every other row of the table
+```
+
+### `writeAppKey`, `WriteAppKeyResult`
+
+Gives `<rootDir>/.env` a new app key (`hamur create-key --env` runs it). A line that sets `HAMUR_KEY` to a value, also with `export`, spaces or quotes, is left alone and nothing changes (`status: "present"`); an empty `HAMUR_KEY=` line is filled in place; otherwise `HAMUR_KEY=<key>` is appended and the file is created when missing (`status: "written"`, with the `key`). It does not touch `process.env`. Build-time code only.
+
+```ts
+function writeAppKey(rootDir: string): WriteAppKeyResult
+interface WriteAppKeyResult {
+  status: "written" | "present"
+  file: string
+  key?: string
+}
+```
+
+### `addPage`, `extendPages`, `PageInput`
+
+`addPage` adds a route. `PageInput` is a route record: `name`, `path`, `file`, optional `loader` and optional `children` of the same shape. `extendPages` receives the scanned route list and may change it, once the pages directory was scanned.
+
+```ts
+function addPage(page: PageInput): void
+function extendPages(fn: (routes: RouteRecord[]) => void | Promise<void>): void
+```
+
+@include samples/api/kit-pages.ts
+
+### `route`, `index`, `group`, `prefix`
+
+Helpers for `app/routes.ts`, the optional route table in code. Its default export receives the routes of the pages directories, after every module's `pages:extend`, and returns the routes the app serves: typegen, the manifest and the router read that list as they read scanned routes.
+
+```ts
+function route(path: string, file: string, children?: RouteRecord[]): RouteRecord
+function index(file: string): RouteRecord
+function group(file: string, children: RouteRecord[]): RouteRecord
+function prefix(path: string, children: RouteRecord[]): RouteRecord[]
+```
+
+```ts
+// app/routes.ts
+import { group, index, prefix, route, type RouteRecord } from "hamur/kit"
+
+export default (scanned: RouteRecord[]): RouteRecord[] => [
+  ...scanned,
+  index("screens/home.tsx"),
+  route("users", "screens/users.tsx", [index("screens/users-list.tsx"), route(":id", "screens/user.tsx")]),
+  group("screens/(shell).tsx", [route("settings", "screens/settings.tsx")]),
+  ...prefix("/v2", [route("about", "screens/about.tsx")]),
+]
+```
+
+- A file is relative to the `app/` folder (`srcDir`) or absolute; a `<name>.load.ts` beside it is its `load`, as beside a page.
+- A path without a leading `/` is below the parent route's path, or below `/` at the top. `index(file)` is the route at its parent's path. `prefix(path, children)` puts `path` before every path of `children`, those with a leading `/` too, and returns copies, so `[...scanned, ...prefix("/en", scanned)]` serves both.
+- Names follow the path as a page file's do: `route("/blog/:slug", …)` is `blog-slug`, an `index` below `users` is `users-index`, and `prefix("/en", …)` names `blog` as `en-blog`.
+- `group(file, children)` is a pathless layout, like a `(group).tsx` beside a `(group)/` folder: it renders `Outlet`, adds nothing to the paths of its routes, is named `(<file name>)` (`admin-(shell)` below `/admin`), and adds the file name to their `groups`.
+- A record the function returns is checked as a scanned one, and the build fails with `app/routes.ts:` before the message: `app/routes.ts: Duplicate route /about: …/app/pages/about.tsx and …/app/screens/about.tsx`, an invalid pattern, a duplicate name, or `app/routes.ts: the route /gone renders app/screens/gone.tsx, which does not exist`. A default export that is not a function, or a result that is not an array, fails the build too.
+- Error, not-found, pending and template files and `_meta.ts` folder configs come from the pages directories; a record built here has none unless it sets `error`, `notFound`, `pending`, `template` or `folderConfig` itself.
+- Under `hamur dev` an edit of `app/routes.ts` scans again and reloads the browser.
+
+### `addLayout`
+
+Registers a layout by name. A layout of the same name in `app/layouts/` wins.
+
+```ts
+function addLayout(layout: { name: string; file: string }): void
+```
+
+### `addRouteMiddleware`
+
+Adds a module's route middleware for every route: it runs on every navigation, before the middleware added at run time and the pages' `meta.middleware`, in the order the modules added them. A middleware for some pages is exported from the module's package and imported by the page that passes it in `meta.middleware`. A `name`, or an entry without `global: true`, throws `hamur/kit: addRouteMiddleware takes { path, global: true }; export a middleware for some pages from the module's package and import it in the page`.
+
+```ts
+function addRouteMiddleware(entry: { path: string; global: true }): void
+```
+
+### `addAppPlugin`
+
+Adds an app plugin file. It runs before the app's own plugins. `mode` limits it to `"client"` or `"server"`; the default is `"all"`.
+
+```ts
+function addAppPlugin(plugin: string | { src: string; mode?: "client" | "server" | "all" }): void
+```
+
+### `addServer`
+
+Adds the module's door: a `.ts` file read like `server/index.ts`, its re-exports and `export default defineServer(…)` included. Client code under `root` (default the file's folder) reads it as `#server`, and the app takes a handler with `export { x } from "#server/<meta.name>"`. The module's `plugins`, `middleware` and `handlerMiddleware` run before the layers' and the app's, in module order; `handlerMiddleware` governs the door's own handlers. A relative path is resolved from the app's root. A module without `meta.name` fails with `addServer(file) needs meta.name in defineModule`, and a second call with `Module "x" has one door; list its handlers in <file>`.
+
+```ts
+function addServer(file: string, options?: { root?: string }): void
+```
+
+@include samples/api/kit-runtime.ts
+
+```ts
+setup() {
+  const { resolve } = createResolver(import.meta.url);
+  addServer(resolve("./runtime/server.ts"), { root: resolve("./runtime") });
+}
+```
+
+A value from module options reaches a door through `addTemplate`: the build reads a door as text and runs nothing, so a `route` is a literal in a generated file. Write the door and its definitions with `write: true` to a folder of their own in the build directory, and pass the door's path. Their `getContents` runs before the scan, so it reads `options`, not the routes.
+
+```ts
+setup(options, hamur) {
+  addTemplate({ filename: "feed/q.ts", write: true, getContents: () => `import { defineHandler } from "hamur/server";\nexport const feed = defineHandler({ route: ${JSON.stringify(options.path)}, handler: () => "ok" });\n` });
+  addTemplate({ filename: "feed/server.ts", write: true, getContents: () => `export { feed } from "./q.ts";\n` });
+  addServer(join(hamur.options.buildDir, "feed/server.ts"));
+}
+```
+
+### `addIslandDirective`
+
+Adds an island directive (`experimental.islands`): `entry`, an absolute path or a package specifier resolved from the app root, default-exports `(load: () => Promise<void>, options: unknown, el: Element) => void` and calls `load` when the island should hydrate; `load` imports the island's chunk and hydrates it, once. An `Island` with `on="hover"` or `on={{ hover: options }}` uses it, and `options` is the value the page gave, through the payload's serializer. The directive's module is its own client chunk, preloaded only by pages whose islands use it, and typegen adds the name to the `on` union with the type of the entry's `options` parameter. `name` matches `/^[a-z][a-z0-9-]*$/` (`Island directive "Hover" must match /^[a-z][a-z0-9-]*$/`); a built-in name (`load`, `idle`, `visible`, `interaction`, `media`, `time`, `only`, `never`) fails with `Island directive "idle" is built in`; two modules adding one name fail with `Island directive "hover" is added by @acme/a and @acme/b`; a relative `entry` fails with `Island directive "swipe": entry must be an absolute path or a package specifier`, and one that does not resolve with `Island directive "swipe": entry "x" does not resolve from <rootDir>`. An `on` naming a directive no module adds fails the render: `Island Counter has on="hover", which no module adds`. An adding call: from `build:before` on it throws as the others do.
+
+```ts
+function addIslandDirective(directive: { name: string; entry: string }): void
+```
+
+```ts
+// modules/hover/runtime/hover.ts
+export default function hover(load: () => Promise<void>, _options: unknown, el: Element): void {
+  el.addEventListener("mouseenter", () => void load(), { once: true });
+}
+
+// modules/hover/module.ts
+setup() {
+  addIslandDirective({ name: "hover", entry: createResolver(import.meta.url).resolve("./runtime/hover.ts") });
+}
+```
+
+### `addTask`
+
+Adds a task to the app's: `file` is an absolute `.ts` path whose default export is `defineTask(…)`, read as a `server/tasks` file is, and `name` follows the task name rule (segments of `A-Z`, `a-z`, `0-9`, `_` and `-`, joined by `:`). A name the app or a layer already has fails the build: `Task "db:migrate" of module @hamur/db conflicts with server/tasks/db/migrate.ts`.
+
+```ts
+function addTask(task: { name: string; file: string }): void
+```
+
+### `addTool`
+
+Adds a module's WebMCP tool to the `#hamur/webmcp` list. `src` is an absolute `.ts`, `.js` or `.mjs` path of a file whose default export is `defineTool(…)`; the tool's name is `name`, else the `name` inside `defineTool`, else the file name, and follows the rule of `app/tools` names. The app wins over layers and layers over modules, and modules go in `modules` order: a tool whose name is taken is dropped and the build logs once `WebMCP tool "search" from module "x" is shadowed by app/tools/search.ts`. With `experimental.webmcp` off the call does nothing and logs nothing. An adding call: from `build:before` on it throws as the others do.
+
+```ts
+function addTool(tool: { name?: string; src: string }): void
+```
+
+### `addServerAssets`
+
+Mounts a directory of the module read-only as `useStorage("assets:<name>")` in the server. The files are data: a build inlines each file up to 1 MB in the server bundle and copies a larger one to `.output/server/assets/<name>/` (on cloudflare every file is inlined), and `hamur dev` reads the directory live. `name` matches `/^[a-z0-9][a-z0-9-]*$/`; `dir` is absolute or relative to the app's root and must exist. `server` is the app's own `server/assets`, so `addServerAssets({ name: "server", … })` fails with `hamur/kit: addServerAssets name "server" is the app's server/assets`; a missing directory fails with `hamur/kit: addServerAssets dir "<path>" does not exist` and a name added twice with `hamur/kit: addServerAssets name "icons" is added twice`. An adding call: from `build:before` on it throws as the others do.
+
+```ts
+function addServerAssets(options: { name: string; dir: string }): void
+```
+
+```ts
+setup() {
+  addServerAssets({ name: "icons", dir: createResolver(import.meta.url).resolve("./icons") });
+}
+```
+
+### `addServerGraphQL`
+
+Adds a module's GraphQL schema and resolvers to the app's, while `server.graphql` is on (nothing with it off). `schema` is an absolute path to a `.graphql` file, which may be a `write: true` template under `.hamur/`; `resolvers` is an absolute `.ts` path whose default export is `defineResolvers({ … })`. The build reads the app's `server/graphql/` files first, then each module's in call order. A module's `type Query { … }` (and `Mutation`, `Subscription`) extends the app's, or is the root when nothing defined it before, so it works with or without the app's own `server/graphql/`. Any other type or root field defined twice fails the build naming both files: `.hamur/content/content.graphql: type "Blog" is also defined in server/graphql/posts.graphql`. A relative or non-`.graphql` schema fails with `hamur/kit: addServerGraphQL schema "x.graphql" must be an absolute .graphql path`, a resolvers path with `hamur/kit: addServerGraphQL resolvers "r.ts" must be an absolute .ts path`, and a schema added twice with `hamur/kit: addServerGraphQL schema "<path>" is added twice`. An adding call: from `build:before` on it throws as the others do.
+
+```ts
+function addServerGraphQL(options: { schema: string; resolvers: string }): void
+```
+
+### `hasStorageMount`
+
+True when the build mounts the storage `name` on its preset: a `storage.<name>` key of the config, `data` (every preset gives it a default), or `session` where the preset gives the session store a default (`fs` under `hamur dev` and on bun, node and static; `cloudflare-kv` on cloudflare when the app's wrangler config declares a `kv_namespaces` entry with binding `SESSION`; none on vercel and netlify). A module checks a mount name its options give with it, at `build:before` or later, when the config is final. `@hamur/auth` checks `auth.session.storage` with it.
+
+```ts
+function hasStorageMount(name: string): boolean
+```
+
+```ts
+hamur.hooks.hook("build:before", () => {
+  if (!hasStorageMount("session"))
+    throw new Error(`my-module needs storage.session on the ${hamur.options.preset} preset`)
+})
+```
+
+### `getLayerDirectories`, `LayerDirectories`
+
+The directories of the app and of each layer in `extends`, highest priority first, the app first. Every path is absolute and ends in `/`. `name` is the layer's name and is absent for the app. `appPages` holds one path for each entry of `dir.pages`; `app` is the `srcDir`, and a layer's own `srcDir` changes `app` and the four `app*` entries. `shared` is `<root>/shared/`. It works anywhere a module runs.
+
+```ts
+interface LayerDirectories {
+  name?: string
+  root: string
+  app: string
+  appPages: string[]
+  appLayouts: string
+  appMiddleware: string
+  appPlugins: string
+  server: string
+  public: string
+  shared: string
+}
+function getLayerDirectories(): LayerDirectories[]
+```
+
+```ts
+const [app, ...layers] = getLayerDirectories()
+for (const layer of layers) console.log(layer.name, layer.public)
+```
+
+### `isIgnored`
+
+True when the scans skip `path`, absolute or from the app's root: a name that starts with `ignorePrefix` (`_` by default; `_error`, `_not-found`, `_pending`, `_template` and `_meta` never count), a dot name, a test or `.d.ts` file, or a match of the `ignore` globs or of a `.hamurignore` of the app or a layer. A trailing `/` marks a folder, which a `.hamurignore` line ending in `/` needs. A path outside the app and its layers is not ignored. It works anywhere a module runs, after the config is final.
+
+```ts
+function isIgnored(path: string): boolean
+```
+
+```ts
+hamur.hooks.hook("pages:extend", (routes) => {
+  for (const route of routes) if (isIgnored(route.file)) throw new Error(`${route.file} is an ignored path`)
+})
+```
+
+### `presetFeatures`, `PresetFeatures`, `PresetFeatureLevel`
+
+The features of preset `name`, as `PresetFeatures`, for the running build's config; pass `hamur.options.preset`. A name the build does not list throws `Unknown preset "x"`. Each of `websockets`, `pubsub`, `streaming`, `metrics`, `imageTransforms`, `envSecrets` and `durableObjects` is a `PresetFeatureLevel`, `"stable"`, `"experimental"` or `"unsupported"`, and `hamur build` compares them with what the app uses: an `unsupported` feature fails the build for `websockets`, `pubsub`, `durableObjects` and `imageTransforms` (`WebSockets are not supported by the netlify preset (server/x.ts#chat)`) and warns for `streaming`, `metrics` and `envSecrets`; an `experimental` one warns. `imageTransforms` is `stable` on `bun` and `bun-compile`, `unsupported` on every other preset. `imageService` is the platform image service `provider: "auto"` picks (`"vercel"` on `vercel`, `"netlify"` on `netlify`), absent elsewhere. `@hamur/image` reads them to decide where the `hamur` provider transforms and which service `auto` is. It works anywhere, in `setup` or a hook.
+
+```ts
+function presetFeatures(name: string): PresetFeatures
+interface PresetFeatures {
+  websockets: PresetFeatureLevel
+  pubsub: PresetFeatureLevel
+  streaming: PresetFeatureLevel
+  metrics: PresetFeatureLevel
+  imageTransforms: PresetFeatureLevel
+  envSecrets: PresetFeatureLevel
+  durableObjects: PresetFeatureLevel
+  imageService?: "vercel" | "netlify"
+}
+type PresetFeatureLevel = "stable" | "experimental" | "unsupported"
+```
+
+### `definePreset`, `Preset`, `PresetContext`
+
+Writes a preset of your own: the default export of a file or package that `preset` in the config, or `--preset`, names (`"./presets/my-host.ts"`, resolved from the project root, or a package name). It returns the preset with `publicDir` defaulting to `"public"` and `serveStatic` to `false`, and throws when a field is missing or wrong: `Preset "my-host" has no entry`, `Preset "my-host" lifetime must be "process" or "request" (got "forever")`. Loaded through `preset`, the error names the path or package instead (`Preset "./presets/my-host.ts" has no entry`), a file that does not load fails with `Preset "./presets/my-host.ts" failed to load: <reason>`, and a preset named like a built-in one is refused. A name that is no preset, path or package keeps the build's `Unknown preset "x"` error. A preset of your own is never chosen from the environment, so `detect` is refused. The built-in presets go through `definePreset` too.
+
+`name` is what `hamur.json` and the build messages call it. `runtime` is `event.runtime.name`. `serverTarget` is the `Bun.build` target of the server. `entry` is the absolute path of a module (a relative one is refused: `Preset "my-host" entry must be an absolute path (got "./entry.ts"); use fileURLToPath(new URL("./entry.ts", import.meta.url))`) whose default export takes the app handler (`{ fetch(request, platform?) }`) and the server options and returns what `.output/server/index.mjs` default-exports. `lifetime` says whether the process outlives an answer: `"request"` flushes logs and spans after each request. `startup` says when the server plugins run: `"load"` at module load, `"request"` at the first request. `ownsProcess: true` lets a bad environment end the process with exit code 1 at start. `features` is `PresetFeatures` or a function of the resolved config that returns them. All seven keys (`websockets`, `pubsub`, `streaming`, `metrics`, `imageTransforms`, `envSecrets`, `durableObjects`) are required; a missing one fails with `Preset "my-host" has no features.pubsub`. `serveStatic: true` makes the server answer `.output/public/` itself. `prerender: { crawl }` makes the build prerender every page. `preview` is the command `hamur preview` prints. `deploy` is what `hamur deploy` runs: `cli` is the program it looks for on `PATH` and `production` and `preview` are its arguments, run in the project root; a preset without it has no deploy command.
+
+`finalize(ctx)` runs after the build and the prerender. `ctx` is the build's `HamurContext` itself, with `serverEntry` (the absolute path of `.output/server/index.mjs`), `publicFiles` (every file below `.output/public/`, relative to it, sorted), `prerendered` (the `PrerenderedPage`s the prerender wrote), the `routeRules` it already has and `functions`, one `{ hash, setting, patterns }` per distinct `function` route rule setting, its patterns most specific first.
+
+```ts
+function definePreset(
+  preset: Omit<Preset, "publicDir" | "serveStatic"> & Partial<Pick<Preset, "publicDir" | "serveStatic">>,
+): Preset
+interface Preset {
+  name: string
+  runtime: string
+  serverTarget: "bun" | "node" | "browser"
+  lifetime: "process" | "request"
+  startup: "load" | "request"
+  ownsProcess: boolean
+  entry: string
+  publicDir: string
+  serveStatic: boolean
+  prerender?: { crawl: boolean }
+  features: PresetFeatures | ((options: ResolvedConfig) => PresetFeatures)
+  finalize?(ctx: PresetContext): Promise<void>
+  preview?: string
+  deploy?: { cli: string; production: string[]; preview: string[] }
+  cdnCacheHeader?: string
+  cdnTagHeader?: string
+}
+interface PresetContext extends HamurContext {
+  serverEntry: string
+  publicFiles: string[]
+  prerendered: PrerenderedPage[]
+  functions: Array<{ hash: string; setting: NonNullable<RouteRule["function"]>; patterns: string[] }>
+}
+```
+
+@include samples/api/kit-define-preset.ts
+
+### `addTemplate`, `addTypeTemplate`, `TemplateInput`, `TypeContext`
+
+`addTemplate` adds a virtual module with a `filename` and `getContents(hamur)`. Its id is exactly `#hamur/<filename>`, extension included, and the contents are loaded by that extension: `.ts`, `.mts` and `.cts` as TypeScript, `.tsx`, `.jsx`, `.json` and `.css` as themselves, anything else as JavaScript. A `.css` template is dropped from the server bundle. `write: true` also writes it to the build directory, and `hamur dev` rewrites it after files are added or removed. `server: true` makes the template importable from server code only: a client file that imports `#hamur/<filename>` fails the build with `#hamur/<filename> is a server template; import it from server code only (<importer>)`. It returns the template. `addTypeTemplate` adds a `.d.ts` file that is written to `types/` in the build directory and referenced from its `hamur.d.ts`. `context` lists the tsconfig contexts that see it (`"app"`, `"server"`, `"shared"`, `"node"`; default all four); a template that leaves out `"app"` is written to `types-templates/` instead, so `app/` files do not see it. Any other name throws `hamur/kit: addTypeTemplate context must list "app", "server", "shared" or "node" (got "client")`.
+
+```ts
+function addTemplate(template: TemplateInput): TemplateInput
+function addTypeTemplate(
+  template: { filename: string; getContents(hamur: HamurContext): string | Promise<string> },
+  options?: { context?: Array<"app" | "server" | "shared" | "node"> },
+): void
+```
+
+### `setGlobalHead`
+
+`setGlobalHead(input)` merges head tags under `app.head`: a scalar the app set (`title`, `titleTemplate`, `base`, each `htmlAttrs` and `bodyAttrs` key) keeps the app's value, and the array entries (`meta`, `link`, `script`, `style`, `noscript`) go before the app's, so the head manager's keyed slots let the app's tag win. An inline `script` with `innerHTML` carries the CSP nonce and hash like the app's own. It is for `setup` only and throw `hamur/kit: <function>() needs the config unfrozen; call it in setup` later.
+
+```ts
+function setGlobalHead(input: ConfigHead): void
+```
+
+@include samples/api/kit-global-head.ts
+
+### `updateTemplates`
+
+Recomputes the templates that `filter` accepts (all by default) and rewrites their `write: true` files in the build directory. The virtual modules read their contents on every load. It works in `setup` and in any hook.
+
+```ts
+function updateTemplates(options?: { filter?: (template: { filename: string }) => boolean }): Promise<void>
+```
+
+### `createRouteRules`, `RouteRules`, `RouteRuleMatch`, `RouteRule`
+
+The matcher the server uses for `routeRules`, for a module that must decide a path as the server does. `createRouteRules(rules)` throws a `TypeError` for a pattern that does not start with `/`, uses `**` before its last segment, names a param twice, mixes text and a param in one segment or has a `:name(<regex>)` constraint that is not a valid regular expression, and for a key whose method is not one upper-case method and one space. `match(path, request?)` returns the merged `rule` (the most specific pattern wins, objects merge by key) and each matching key in `matches`, least specific first, with what its `**` matched (`rest`) and its `params`: the key's `:name` params as the request sent them, and the named groups of the conditions of the entry that applied; `request` gives the method that method keys (`"GET /feed"`) and the headers, cookies, query and host that the conditions of an entry list read, and without it the match is a `GET` with none of them, as at build. `variants(path)` lists every merged rule a `GET` of `path` can get, one per choice of entry (or of none) in each matching key with conditions. `prerenderPaths()` lists the patterns without wildcards, of keys without a method or with `GET`, whose merged rule has `prerender: true`.
+
+```ts
+function createRouteRules(rules?: Record<string, RouteRule | RuleEntry[]>): RouteRules
+interface RouteRules {
+  match(
+    path: string,
+    request?: {
+      method?: string
+      headers?: Headers
+      cookies?: Record<string, string>
+      query?: URLSearchParams
+      host?: string
+    },
+  ): RouteRuleMatch
+  variants(path: string): RouteRule[]
+  prerenderPaths(): string[]
+}
+```
+
+### `addBunPlugin`
+
+Adds a `Bun.build` plugin to the client build, the server build, or both (the default). `include` and `exclude` gate the plugin's `onLoad` by `args.path` and its `onResolve` by `args.importer`: a call that fails them returns `undefined` before the plugin's callback runs, `exclude` wins, and `onStart`, `onEnd` and `onBeforeParse` are not filtered. `apply: "build"` keeps the plugin out of both dev bundlers, `apply: "dev"` out of `hamur build`. The call checks: `hamur/kit: addBunPlugin include must be a RegExp (got "src")` (and the same for `exclude`), `hamur/kit: addBunPlugin apply must be "dev" or "build" (got "serve")`. In `hamur dev`, the client bundler gets every plugin added for the client; the server build always drops `.css` files before a plugin can load them.
+
+```ts
+function addBunPlugin(
+  plugin: BunPlugin,
+  options?: {
+    client?: boolean
+    server?: boolean
+    include?: RegExp
+    exclude?: RegExp
+    apply?: "dev" | "build"
+  },
+): void
+```
+
+### `setStylePreprocessor`
+
+Sets the one function that compiles a `scss`, `sass`, `less`, `styl` or `stylus` style block of a component, which the vue and svelte adapters read as `AdapterBuildContext.preprocessStyle`; without a call it is absent and an adapter that meets such a block fails the build. `@hamur/css` is the module that calls it. A second call throws `hamur/kit: a style preprocessor is already set by "@hamur/css"`, naming the `modules` entry of the first. From `build:before` on it throws.
+
+```ts
+function setStylePreprocessor(
+  preprocess: (input: {
+    lang: string
+    code: string
+    file: string
+  }) => Promise<{ code: string; dependencies: string[] }>,
+): void
+```
+
+### `setLogSink`
+
+Replaces the default log sink of the build logger and of the server logger with the sink `src` makes. `src` is an absolute path or a package specifier, and the file default-exports `defineLogSink(…)` of `hamur/server` (see [`defineLogSink`](/api-reference/server)). The build logger switches when the `setup` that called `setLogSink` returns, so its earlier records went to the console; the server imports `src` through the virtual module `#hamur/log-sink` and installs the sink at start. Redaction runs before the sink, and sinks added with `addLogSink` still get every record. A second call throws `hamur/kit: setLogSink: the log sink is set twice, by module "a" (logs/a.ts) and module "b" (logs/b.ts)`, a relative `src` throws `hamur/kit: setLogSink src "./sink.ts" must be an absolute path or a package specifier`, and a file without a function as default export fails the build with `<src> must default-export defineLogSink(…)`. From `build:before` on it throws. `hamur dev` switches its build logger the same way; the dev server's own logger is unchanged.
+
+```ts
+function setLogSink(src: string): void
+```
+
+### `addAdapter`
+
+Registers the adapter of framework id `name`: the default export of `from`, an absolute path or a package specifier, so an app with `framework: "lit"` builds without an `@hamur/adapter-lit` package. A package `from` resolves from the directory of the calling module's file first, then from the app root, and its package name is where the build looks for the adapter's keyed composables (`useState`, `useAsyncData`, `useLazyAsyncData`) and `useServerHead` calls; an adapter given by path has no package, so its composables need an explicit key. The core loads it after the last module's `setup`, before `modules:done`, with the checks of a first-party adapter: its `contract` equals `ADAPTER_CONTRACT` (see [`hamur/adapter`](/api-reference/adapter#adaptercontract)), its `name` equals `framework`, and its `peers` are installed. An app on such an adapter sets `framework` itself, since detection runs before modules and counts only `@hamur/adapter-<library>` packages. During `setup` only: later it throws `hamur/kit: addAdapter() needs the config unfrozen; call it in setup`. A first-party name throws `hamur/kit: addAdapter name "react" is a first-party adapter; install @hamur/adapter-react`, a name two modules add `hamur/kit: addAdapter "lit" is added by two modules (a, b)`, one module adding it twice `hamur/kit: addAdapter "lit" is added twice by module "a"`, and a relative `from` `hamur/kit: addAdapter from "./lit.ts" must be an absolute path or a package specifier`.
+
+```ts
+function addAdapter(options: { name: string; from: string }): void
+```
+
+### `addTransform`, `TransformOptions`, `TransformContext`, `TransformResult`, `SourceMapV3`
+
+Adds a source transform to the transform chain of the client, server and dev builds: it gets each module's code after the module's loader (a `.vue` or `.svelte` file after its compiler, any other file as read from disk) and returns the new code, `{ code, map?, loader? }`, or `null`/`undefined` to keep it. The chain runs `enforce: "pre"` transforms, transforms without `enforce`, the call-site rewrites, then `enforce: "post"` transforms, each group in call order. Without `filter.id` a transform sees script files and compiled `.vue`/`.svelte` files outside `node_modules`; `filter.id` is tested on `ctx.id` before the file is read and `filter.code` on the code before `transform` runs. `ctx.id` is the absolute path, or `<namespace>:<path>` for a module of another plugin namespace; `ctx.loader` is the language of the code now (`"ts"` for vue's output); `target` (default `"both"`) keeps the transform to one side. A returned `loader` must be one of Bun's (`transform "md" returned loader "mdx"; use one of Bun's loaders (js, jsx, ts, tsx, css, json, text, …)`). A `map` (`SourceMapV3` or its JSON) is composed with the incoming inline map and the other transforms' maps into one inline map; code without a map is taken as line-preserving. A throw fails the build with `transform "<name>" failed on <file>: <message>`, the error as `cause`. The call checks: `hamur/kit: addTransform name "My Transform" must match /^[a-z0-9@][a-z0-9@/:._-]*$/`, `hamur/kit: addTransform name "hamur:x" is reserved`, `hamur/kit: addTransform "md" is added twice`, and `filter.id`/`filter.code` are `RegExp`s, `enforce` `"pre"` or `"post"`, `target` `"client"`, `"server"` or `"both"`, and `version` a function. `hamur dev` caches each module's result by its code; `version(id)` is part of that key for module `id`, so a transform whose output depends on more than the code (a file it reads) returns a value that changes with it and the module is transformed again. An adding call: from `build:before` on it throws.
+
+```ts
+function addTransform(options: TransformOptions): void
+
+interface TransformOptions {
+  name: string
+  filter?: { id?: RegExp; code?: RegExp }
+  target?: "client" | "server" | "both"
+  enforce?: "pre" | "post"
+  version?(id: string): number | string
+  transform(code: string, ctx: TransformContext): TransformResult | Promise<TransformResult>
+}
+interface TransformContext {
+  id: string
+  loader: Bun.Loader
+  target: "client" | "server"
+  dev: boolean
+}
+type TransformResult =
+  string | { code: string; map?: SourceMapV3 | string | null; loader?: Bun.Loader } | null | undefined
+interface SourceMapV3 {
+  version: 3
+  sources: string[]
+  sourcesContent?: Array<string | null>
+  sourceRoot?: string
+  names?: string[]
+  file?: string
+  mappings: string
+}
+```
+
+### `HamurHooks`, `TsConfigFile`, `Manifest`
+
+The map of build hook names to their functions, the type behind `hamur.hooks` and behind `hooks` in the config, `TsConfigFile`, what `prepare:types` gets for each context, and `Manifest`, the client manifest (`entry`, `css`, `routes` and the other asset tables) that `build:manifest` gets to change before the server build reads it. `hamur` exports the first two; the [`hamur`](/api-reference/hamur#hamurhooks-tsconfigfile) page lists the hooks.
+
+### `DevChange`
+
+The argument of the `dev:change` hook. `hamur` exports the same type; its fields and rules are on the [`hamur`](/api-reference/hamur#devchange) page.
+
+### `PrerenderPage`, `PrerenderedPage`, `PrerenderRun`
+
+The argument of the `prerender:page` hook, the items of the list `prerender:done` gets and its second argument.
+
+```ts
+interface PrerenderPage {
+  path: string
+  status: number
+  headers: Headers
+  body: string | Uint8Array
+  readonly links: readonly string[]
+  prerenderRoutes(...paths: string[]): void
+}
+
+interface PrerenderedPage {
+  path: string
+  status: number
+  file: string
+}
+
+interface PrerenderRun {
+  checkOnly: boolean
+  checkNext: boolean
+  failed: ReadonlyArray<{ path: string; status: number; from?: string }>
+  exists(path: string): Promise<boolean>
+  linksReported: boolean
+}
+```
+
+`prerender:page` runs once for each page file before it is written, with the final answer of the built server: the CSP hash `<meta>` and the integrity attributes are already in it. Assign `body` to change what is written; it is a `string` for text, JSON, XML and JavaScript answers and a `Uint8Array` for any other. A hook that adds an inline script or style to a page under `server.csp` in hash mode must add the hash itself. `links` are the same-origin `<a href>` paths of an HTML page. `prerenderRoutes` queues paths as a crawled link, so `prerender.ignore` and `prerender: false` apply, even with `prerender.crawl` off. A page whose file `public/` already has is kept and the hook does not run for it; `_payload.json`, `200.html` and `404.html` are not passed to it. A redirect page is passed with the redirect's status. `prerender:done` runs once on every `hamur build`, `[]` when nothing was prerendered, with `file` relative to `.output/public/`, sorted by `path`. It is not called in `hamur dev`.
+
+`prerender:done` gets a `PrerenderRun` as its second argument, for a module that checks links. `failed` lists the crawled paths the server answered with 400 or more and the page that linked to each; `exists(path)` tells whether a page route, a `GET` server route, a `public/` file or a `redirect` or `proxy` route rule matches the path. `hamur build --check-links` runs the hook a second time after the build, over a crawl of every static route that writes nothing (`prerender:page` runs, no file is written, and what `emitPublicAsset` is given in that run is dropped), with `checkOnly: true`; the first run then has `checkNext: true`, and a module that reports links waits for the second. A hook that reported the links sets `linksReported`; if none did, the core prints the `failed` paths itself as `[hamur] link checker: …` findings of the rule `broken` and fails the build only under `prerender.failOnError`.
+
+### `RouteRecord`
+
+One scanned route: `name`, `path`, `file`, an optional `loader`, `groups` (the group folders of the page file without parentheses, outermost first, set only when it is in one), `matchers` (param name to matcher name, set when the file name has `[id=integer]`), `pathless: true` on the record of a `(group).<ext>` file, which renders `Outlet` for the routes of its folder and is matched only through them, `slots` on a page with `@<slot>/` folders beside its folder (each `{ routes, default?, intercepts }`: the slot's records with their full paths, its `default.<ext>`, and its intercepting routes), `title` (the page's `meta.title`, read at build and set only when it is a string literal, so a module gets a page's title without loading its module), and `children` of the same shape. It is the item type of the list that `extendPages` and the `pages:extend` hook receive.
+
+### `Hooks`
+
+The type of `hamur.hooks` on the context: `hook(name, fn)` and `hookOnce(name, fn)` register a function and return a function that removes it, `callHook` and `callHookParallel` call the registered functions, and `removeHook(name, fn)` removes one. `hamur/app` exports the same type.
+
+### `updateRuntimeConfig`
+
+Merges a patch over `runtimeConfig`: a key in the patch wins over the same key in the app's config. An `env("NAME")` in the patch is resolved at server start, as one in the config is.
+
+```ts
+function updateRuntimeConfig(patch: Record<string, unknown>): void
+```
+
+### `addRouteRules`
+
+Adds route rules from a module, for rules it can only decide once the routes are known. The build reads `hamur.routeRules`: per pattern the config's rule merged over the modules' rules in call order, so the app's value wins; `hamur.options.routeRules` stays the config's. Rules added in `setup`, `modules:done` or `templates:extend` stay; rules added in `pages:extend` or `server:extend` belong to that scan, and `hamur dev` drops them before it calls those hooks again, so a removed route takes its rule along. A route record's `fn.handlerImport` (`{ from, name }`, when the definition's `handler` is one call of a named import) tells a `server:extend` hook which helper a route runs. Each rule is checked as the config's are, and from `build:before` on the call throws.
+
+```ts
+function addRouteRules(rules: Record<string, RouteRule>): void
+```
+
+### `addPublicAssets`
+
+Serves a directory of the module below `baseURL`, on every preset. `hamur build` copies its files into `.output/public/<baseURL>` before the public files are compressed and listed in the public asset table, and `hamur dev` reads the directory live. `baseURL` defaults to `"/"`, starts and ends with `/` and is below `app.baseURL`. `dir` is absolute or relative to the app's root and must exist: `hamur/kit: addPublicAssets dir "<path>" does not exist`. Files whose path has a segment starting with `.` are not served, as in `public/`. `maxAge` (a non-negative integer, seconds) adds the route rule `{ "<baseURL>**": { headers: { "cache-control": "public, max-age=<maxAge>, immutable" } } }` through `addRouteRules`, so it reaches the files wherever route rule headers do (`_headers`, `vercel.json`, the server). An adding call: from `build:before` on it throws as the others do.
+
+```ts
+function addPublicAssets(options: { dir: string; baseURL?: string; maxAge?: number }): void
+```
+
+```ts
+setup() {
+  addPublicAssets({ dir: createResolver(import.meta.url).resolve("./fonts"), baseURL: "/_fonts/", maxAge: 31536000 });
+}
+```
+
+### `emitPublicAsset`
+
+Writes one file at a fixed public path below `app.baseURL`; a string is written as UTF-8. Call it from `setup` or any build hook through `prerender:done`, so a module can write what depends on the pages (an index, image variants); a later call throws `hamur/kit: emitPublicAsset() was called in the "close" hook, after the public files were written; call it by prerender:done`. The file is compressed and listed in the public asset table like a `public/` file, and `hamur dev` serves it from memory (a call in `setup`, or in a hook that runs before `dev:ready`). The same path twice with the same bytes is one file; with other bytes it throws `hamur/kit: emitPublicAsset "/_fonts/a.woff2" was emitted twice with different bytes`. A path that `public/`, an `addPublicAssets` directory or another emit also gives fails the build and names both: `public file /_fonts/a.woff2 comes from public/_fonts/a.woff2 and from emitPublicAsset (module fonts)`. The module name is shown for a call made in `setup`.
+
+```ts
+function emitPublicAsset(path: string, data: string | Uint8Array): void
+```
+
+```ts
+hamur.hooks.hook("prerender:done", (pages) => {
+  emitPublicAsset("/search-index.json", JSON.stringify(pages.map((page) => page.path)))
+})
+```
+
+### `emitFile`
+
+Writes a file named by its content and returns its URL. The file is `<stem>-<first 8 hex of SHA-256>.<ext>` below `<app.baseURL><app.buildAssetsDir>`, the form of the files the build writes for imported assets, so it is served immutable; equal bytes give one file and one URL. `name` needs an extension: `hamur/kit: emitFile name "font" needs an extension`. Callable when `emitPublicAsset` is, and a file written in dev has the same URL.
+
+```ts
+function emitFile(file: { name: string; source: string | Uint8Array }): Promise<string>
+```
+
+```ts
+const url = await emitFile({ name: "inter.woff2", source: bytes })
+// "/_hamur/inter-1a2b3c4d.woff2"
+```
+
+### `addDevServerHandler`
+
+Answers requests in `hamur dev` only: a mock API, a dev page of the module, a proxy to a local tool. `route` starts with `/` (`hamur/kit: addDevServerHandler route "mock" must start with "/"`) and is a path prefix below `app.baseURL`, matched on a segment boundary: `/__devtools/` and `/__devtools` match `/__devtools` and `/__devtools/a`, not `/__devtoolsy`. The dev server runs the handlers after the host and origin checks and before imported assets, public files, server routes and pages: first those of `devServer.handlers` in the config, then those of modules in the order of the calls. The first handler whose route matches and that returns a `Response` answers; `undefined` passes the request on. A handler that throws answers 500 (with the dev overlay for an HTML request) and logs `[hamur] dev handler /__devtools/ (module devtools) threw: <message>`. Nothing of a handler reaches `hamur build` or the built server, which answers its routes as any unknown path. An adding call: from `build:before` on it throws as the others do.
+
+```ts
+type DevHandler = (request: Request) => Response | undefined | Promise<Response | undefined>
+function addDevServerHandler(options: { route: string; handler: DevHandler }): void
+```
+
+```ts
+setup() {
+  addDevServerHandler({ route: "/__devtools/", handler: () => new Response("devtools") });
+}
+```
+
+### `DevHandler`
+
+The handler type `addDevServerHandler` takes and a `devServer.handlers` file default-exports: it gets the request (a clone when it has a body) and returns a `Response` to answer or `undefined` to pass the request on.
+
+```ts
+type DevHandler = (request: Request) => Response | undefined | Promise<Response | undefined>
+```
+
+### `useDevChannel`, `DevChannel`, `DevClient`, `HamurDevEvents`
+
+The module-to-page message path of `hamur dev`, in `setup` and in any hook. `send(event, data)` goes to every page that loaded the dev client, and `send(event, data, "devtools")` goes instead to the sockets of open devtools panels (`@hamur/devtools`), which pages never get; `on(event, handler)` receives what a page sends with `sendDevEvent` from `hamur/app`, and `client.send` answers that page only. `on` returns the function that stops it. Event names are `<module>:<event>` in lowercase (`hamur/kit: dev event "update" must be named "<module>:<event>"`); `hamur:`, `bun:` and `vite:` are reserved (`hamur/kit: dev event "hamur:reload" is reserved`). `data` must survive `JSON.stringify` (`hamur/kit: useDevChannel().send("content:update"): data is not JSON (<reason>)`). A page message over 1 MiB is dropped and logs `[hamur] a dev event over 1 MiB from a page was dropped (content:update)`. Outside `hamur dev`, in a build or `hamur typegen`, `send` does nothing and `on` never calls. It does not use `import.meta.hot`, which stays Bun's. A module types its events by adding to `HamurDevEvents`; an event without an entry takes `unknown`.
+
+```ts
+interface DevChannel {
+  send<K extends string>(
+    event: K,
+    data: K extends keyof HamurDevEvents ? HamurDevEvents[K] : unknown,
+    to?: "pages" | "devtools",
+  ): void
+  on<K extends string>(
+    event: K,
+    handler: (data: K extends keyof HamurDevEvents ? HamurDevEvents[K] : unknown, client: DevClient) => void,
+  ): () => void
+}
+interface DevClient {
+  send<K extends string>(event: K, data: K extends keyof HamurDevEvents ? HamurDevEvents[K] : unknown): void
+}
+interface HamurDevEvents {}
+function useDevChannel(): DevChannel
+```
+
+```ts
+declare module "hamur" {
+  interface HamurDevEvents { "content:update": { file: string } }
+}
+
+hooks: { "dev:change": (change) => useDevChannel().send("content:update", { file: change.relative }) }
+```
+
+### `addDevtoolsTab`, `DevtoolsIcon`, `DevtoolsView`
+
+Adds a tab to the devtools panel of `@hamur/devtools`, listed after the built-in tabs in the order of the calls. `name` matches `/^[a-z][a-z0-9-]*$/` and is unique across tabs; `icon` is SVG markup or one or two characters. `view` is `{ type: "iframe", src }`, with `src` a path below `app.baseURL` or an `http(s)` URL, or `{ type: "module", entry }`, with `entry` an absolute path, a path relative to the app's root or a package specifier whose default export is `defineDevtoolsApp` from `hamur/app`; the panel bundles it. In a build and in `hamur typegen` the call checks its arguments and records nothing; without `@hamur/devtools` it records and nothing reads the record, so a module needs no branch. An adding call: from `build:before` on it throws as the others do. A call outside a module's `setup` is recorded as `hamur.config.ts`.
+
+Errors: `hamur/kit: addDevtoolsTab name "Pages" must match /^[a-z][a-z0-9-]*$/`, `hamur/kit: addDevtoolsTab name "x" is already registered by <module>`, `hamur/kit: addDevtoolsTab "x" needs a title`, `hamur/kit: addDevtoolsTab icon of "x" must be SVG markup or at most 2 characters`, `hamur/kit: addDevtoolsTab view of tab "x" must be { type: "iframe", src } or { type: "module", entry }` and `hamur/kit: addDevtoolsTab entry "./x.ts" of "x" cannot be resolved from <rootDir>`.
+
+```ts
+type DevtoolsIcon = string
+type DevtoolsView = { type: "iframe"; src: string } | { type: "module"; entry: string }
+function addDevtoolsTab(tab: { name: string; title: string; icon: DevtoolsIcon; view: DevtoolsView }): void
+```
+
+### `addDevtoolsApp`
+
+Adds a devtools app: a button on the devtools toolbar whose `entry` (as a tab's `view.entry`) draws on the page. A click imports the entry and calls its `init` with a full-viewport canvas in the toolbar's shadow root; the next click calls the function `init` returned and empties the canvas. The keys, rules and errors are a tab's, with `addDevtoolsApp` in the messages and names unique across apps.
+
+```ts
+function addDevtoolsApp(app: { name: string; title: string; icon: DevtoolsIcon; entry: string }): void
+```
+
+### `extendDevtoolsRpc`
+
+Registers a function that a devtools tab or app calls with `ctx.rpc(name, args)`. It runs in the `hamur dev` runner with the module's context (`useHamur()` works inside it), takes the JSON body of `POST <app.baseURL>_hamur/devtools/api/rpc/<name>` as `args` and nothing else of the request, and its result must survive `JSON.stringify`. `name` is `<module>:<function>`; `hamur:`, `bun:` and `vite:` are reserved. A function pushes to open devtools views with `useDevChannel().send(event, data, "devtools")`.
+
+Errors: `hamur/kit: extendDevtoolsRpc name "ping" must be named "<module>:<function>"`, `hamur/kit: extendDevtoolsRpc name "hamur:ping" is reserved`, `hamur/kit: extendDevtoolsRpc name "my-module:ping" is already registered by <module>` and `hamur/kit: extendDevtoolsRpc "my-module:ping" needs a function`.
+
+```ts
+function extendDevtoolsRpc<A = unknown, R = unknown>(name: string, fn: (args: A) => R | Promise<R>): void
+```
+
+```ts
+setup() {
+  addDevtoolsTab({ name: "notes", title: "Notes", icon: "N", view: { type: "module", entry: "@acme/notes/devtools" } });
+  extendDevtoolsRpc("notes:count", () => countNotes());
+}
+```
+
+### `useDevtoolsRegistry`, `DevtoolsRegistry`
+
+What the three calls above recorded, for `@hamur/devtools` to read in its `setup`: tabs and apps in the order of the calls with the module that made each, entries resolved to absolute paths, and the RPC functions by name. It is empty outside `hamur dev`. Each read of `tabs` or `apps` is a frozen copy of the calls made so far, so a view taken in `setup` also sees the modules set up after it; `rpc` has `get` only. `call` runs the function in its module's context, which overlapping calls do not disturb. `processes` reaches the `startDevProcess` processes once `hamur dev` has started them: `list()` is empty before that and outside `hamur dev`, and `restart` and `kill` resolve `false` for a name no call registered.
+
+```ts
+interface DevtoolsRegistry {
+  readonly tabs: ReadonlyArray<{ name: string; title: string; icon: DevtoolsIcon; view: DevtoolsView; module: string }>
+  readonly apps: ReadonlyArray<{ name: string; title: string; icon: DevtoolsIcon; entry: string; module: string }>
+  readonly rpc: { get(name: string): { call(args: unknown): Promise<unknown>; module: string } | undefined }
+  readonly processes: {
+    list(): DevProcessInfo[]
+    restart(name: string): Promise<boolean>
+    kill(name: string): Promise<boolean>
+  }
+}
+function useDevtoolsRegistry(): DevtoolsRegistry
+```
+
+### `startDevProcess`, `DevProcessInfo`
+
+Runs a program next to `hamur dev`, such as a watcher a module needs: it starts right after `dev:ready` with `cwd` (absolute or relative to the app's root, default the root) and `env` over the runner's environment. Each line of its stdout and stderr prints as `[<name>] <line>` and is kept, the last 1000 of both streams, for the devtools Terminals tab, which restarts and kills it. An exit logs `[hamur] dev process <name> exited with code <n>` and the process is not started again on its own; a command that cannot start logs `[hamur] dev process <name> could not start: <message>` and shows as failed. Restart and kill send `SIGTERM`, then `SIGKILL` after 3 s, and a restart spawns only once the old process has exited. When `hamur dev` stops or restarts, every process gets the same signals; a restarted runner starts them again. It works without `@hamur/devtools`. In a build and in `hamur typegen` the call checks its arguments and records nothing. An adding call.
+
+Errors: `hamur/kit: startDevProcess name "Watch" must match /^[a-z][a-z0-9-]*$/`, `hamur/kit: startDevProcess name "x" is already registered by <module>`, `hamur/kit: startDevProcess "x" needs a command`, `hamur/kit: startDevProcess "x" args must be an array of strings`, `hamur/kit: startDevProcess "x" cwd must be a non-empty string` and `hamur/kit: startDevProcess "x" env must be an object of strings`.
+
+```ts
+function startDevProcess(process: {
+  name: string
+  command: string
+  args?: string[]
+  cwd?: string
+  env?: Record<string, string>
+}): void
+interface DevProcessInfo {
+  name: string
+  module: string
+  command: string
+  args: string[]
+  status: "running" | "exited" | "failed"
+  code?: number
+  lines: string[]
+  stderr: number[]
+}
+```
+
+`DevProcessInfo` is one row of the Terminals tab's `api/processes`: `lines` oldest first, `stderr` the indexes of the lines that came from stderr.
+
+```ts
+setup() {
+  startDevProcess({ name: "codegen", command: "bun", args: ["run", "codegen", "--watch"] });
+}
+```
+
+### `useDevRouteTable`, `DevRouteTable`
+
+The table that `<baseURL>_hamur/routes` answers in `hamur dev` and `hamur routes --json` prints, read from the build's pages, server routes and route rules without running any app code. Pages are listed depth-first in the order the router tries them; an i18n route copy is folded into its page's `copies`, `layout` is the one the route rules set, and `middleware` lists the files modules add for every route (`addRouteMiddleware({ path, global: true })`); the middleware a page imports is not listed, since only running the page shows it. It needs an active context, so call it from a hook or an `extendDevtoolsRpc` function.
+
+```ts
+interface DevRouteTable {
+  pages: Array<{
+    name: string
+    path: string
+    file: string
+    parent?: string
+    layout?: string
+    middleware: string[]
+    loader?: string
+    rules: RouteRule
+    copies?: Array<{ locale: string; path: string }>
+  }>
+  serverRoutes: Array<{ method: string; path: string; name: string; file: string; module?: string; rules: RouteRule }>
+  routeRules: Record<string, RouteRule>
+}
+function useDevRouteTable(): Promise<DevRouteTable>
+```
+
+### `matchDevRoute`, `DevRouteMatch`
+
+Runs `path` (below `app.baseURL`) through the router's own matcher, with the app's param matchers, and resolves with the chain of pages it picked, outermost first, and the params it read, or `undefined` when no page matches. It needs an active context.
+
+```ts
+interface DevRouteMatch {
+  path: string
+  chain: Array<{ name: string; path: string; file: string }>
+  params: Record<string, string | string[]>
+}
+function matchDevRoute(path: string): Promise<DevRouteMatch | undefined>
+```
+
+### `useDevServerConfig`, `DevServerConfig`
+
+What the SSR process that serves in `hamur dev` resolved: the runtime config, public and private, with its `env("NAME")` references resolved and any `setDevRuntimeConfig` edits applied. It resolves `undefined` in a build, in `hamur typegen`, and while no server process serves (the first build has not finished or failed). Private values are in the answer: a module that shows them hides them itself, as `@hamur/devtools` does. It needs an active context.
+
+```ts
+interface DevServerConfig {
+  runtimeConfig: { public: Record<string, unknown>; [key: string]: unknown }
+}
+function useDevServerConfig(): Promise<DevServerConfig | undefined>
+```
+
+### `useDevServerRoutes`, `DevServerRoutes`
+
+What the SSR process that serves in `hamur dev` reads from its server routes and the build cannot: the names of its server middleware, and each handler's `schema.body` as JSON Schema (the one the OpenAPI document makes, with its `$ref`s inlined), keyed `<METHOD> <path>` (`*` for a handler of every method). A handler that has no `schema.body`, or whose document cannot be made, has no key. It resolves `undefined` in a build, in `hamur typegen`, and while no server process serves. It needs an active context.
+
+```ts
+interface DevServerRoutes {
+  middleware: string[]
+  bodySchemas: Record<string, Record<string, unknown>>
+}
+function useDevServerRoutes(): Promise<DevServerRoutes | undefined>
+```
+
+### `useDevHooks`, `DevHook`
+
+Every build hook the `hamur dev` runner called and every server hook the SSR process that serves called, each with its call count and the milliseconds the calls took together (a hook that calls another includes it), most time first. App hooks are counted in the page and are not listed. It resolves `[]` in a build and while no server process serves. It needs an active context. The devtools Timeline's Hooks view reads it.
+
+```ts
+interface DevHook {
+  hook: string
+  kind: "build" | "server"
+  calls: number
+  totalMs: number
+}
+function useDevHooks(): Promise<DevHook[]>
+```
+
+### `useDevSpans`, `DevSpan`
+
+The server spans of one trace among the newest 1000 that the SSR processes of `hamur dev` recorded, oldest start first. While `devServer.timing` is on and `server.tracing` is not set to `false`, the dev server traces every request with no exporter and no outgoing `traceparent`; a request that arrives with a `traceparent` keeps its trace id, which is how the Timeline finds a loader's request. It returns `[]` in a build and for an unknown trace. It needs an active context. `DevSpan` is the `ReadonlySpan` of `hamur/server`.
+
+```ts
+type DevSpan = ReadonlySpan
+function useDevSpans(trace: string): DevSpan[]
+```
+
+### `useDevTaskRuns`, `cancelDevTaskRun`, `TaskRunRecord`
+
+The task runs of every SSR process of `hamur dev`, as the runner keeps them: every `pending` and `running` run and the newest 200 settled ones, newest `createdAt` first. A record carries the run's `id`, task `name`, `trigger` (`run`, `http`, `schedule`, `start`, `enqueue` or `queue`), `status` (`pending`, `running`, `done`, `failed` or `cancelled`), `createdAt`, `startsAt` while pending, `startedAt`, `duration`, the payload text (cut at 4096 characters) with its `payloadSize` in bytes, the `result` text and the `error`. `useDevTaskRuns` returns `[]` in a build and under `hamur preview`. `cancelDevTaskRun` drops a pending in-process `enqueue` run in the SSR process that holds it, a retired generation included, and resolves `true`; it resolves `false` for an unknown or settled run and for one that started first, and rejects with `The server process did not answer the cancel within 5 s` when that process stays silent. Both need an active context. The devtools Tasks tab reads them; the records keep payloads, results and error text unredacted, so they stay in the runner.
+
+```ts
+interface TaskRunRecord {
+  id: string
+  name: string
+  trigger: "run" | "http" | "schedule" | "start" | "enqueue" | "queue"
+  status: "pending" | "running" | "done" | "failed" | "cancelled"
+  createdAt: number
+  startsAt?: number
+  startedAt?: number
+  duration?: number
+  cron?: string
+  payload?: string
+  payloadSize: number
+  result?: string
+  error?: { message: string; status?: number; stack?: string }
+}
+function useDevTaskRuns(): TaskRunRecord[]
+function cancelDevTaskRun(id: string): Promise<boolean>
+```
+
+### `runDevAnalyze`, `DevAnalyzeReport`, `DevAnalyzeRoute`
+
+Runs one production client build with a metafile in a temporary folder, with its own context, so `.output/`, `.hamur/` and the dev build stay as they are, and answers the chunks and each page's first-load JavaScript. `client` is the `client` target of `hamur build --analyze=json` (chunk, package and module sizes, raw and gzip); `routes` lists each page route's first-load files with their raw and gzip bytes. It resolves `undefined` outside `hamur dev`. It needs an active context. The devtools Analyze tab calls it and saves each result under `<cacheDir>/analyze/`.
+
+```ts
+interface DevAnalyzeRoute {
+  path: string
+  name?: string
+  bytes: number
+  gzip: number
+  files: string[]
+}
+interface DevAnalyzeReport {
+  client: {
+    bytes: number
+    gzip: number
+    chunks: Array<{
+      file: string
+      bytes: number
+      gzip: number
+      key?: string
+      packages: Array<{ name: string; bytes: number; modules: Array<{ path: string; bytes: number }> }>
+    }>
+  }
+  routes: DevAnalyzeRoute[]
+}
+function runDevAnalyze(): Promise<DevAnalyzeReport | undefined>
+```
+
+### `renderAnalyzeTreemap`
+
+The inline SVG treemap of `hamur build --analyze=html` for the `client` of a report: chunk, then package, then module, by raw size, with a `<title>` on each block. The block colors read the custom properties `--c`, `--p` and `--m` (the lightness of each level) from the page that shows it.
+
+```ts
+function renderAnalyzeTreemap(client: DevAnalyzeReport["client"]): string
+```
+
+### `useInstalledModules`, `InstalledModule`
+
+The modules `modules` installed, in order, one per `meta.name`. `name` is the module's `meta.name`, or its entry string, or `(inline module)`; `entry` is the entry as `modules` wrote it and `file` the path it resolves to (neither for an inline module); `configKey` is the key its options came from; `options` are the options its `setup` received, merged from the inline options, the config key and `defaults`. It needs an active context. The devtools Modules tab reads it and redacts the options.
+
+```ts
+interface InstalledModule {
+  readonly name: string
+  readonly entry?: string
+  readonly file?: string
+  readonly configKey?: string
+  readonly options: Readonly<Record<string, unknown>>
+}
+function useInstalledModules(): InstalledModule[]
+```
+
+### `useAppPlugins`, `AppPluginInfo`
+
+The app plugins in `hamur.plugins`, in the order they run. `name` is what the `hamur:plugin:<name>` measure of `devServer.timing` calls the plugin, `file` its absolute path, `order` its position in the list. It needs an active context. The devtools Plugins tab reads it.
+
+```ts
+interface AppPluginInfo {
+  readonly name: string
+  readonly file: string
+  readonly mode: "client" | "server" | "all"
+  readonly order: number
+}
+function useAppPlugins(): AppPluginInfo[]
+```
+
+### `useDevPublicAssets`, `DevPublicAsset`
+
+Every public file the app serves below `app.baseURL`: the files of `public/`, the files of each `addPublicAssets` directory and the assets `emitPublicAsset` and `emitFile` wrote so far, sorted by `path` (which starts with `/`). A file on disk carries its absolute `file`, an emitted asset its `bytes`; a module's asset carries the `module` that added it when the call ran in its `setup`. One path from two sources rejects with the build's collision message (`public file /a.png comes from public/a.png and from emitPublicAsset (module fonts)`). It needs an active context. The devtools Assets tab reads it.
+
+```ts
+interface DevPublicAsset {
+  path: string
+  source: "public" | "dir" | "emitted"
+  file?: string
+  bytes?: Uint8Array
+  module?: string
+}
+function useDevPublicAssets(): Promise<DevPublicAsset[]>
+```
+
+### `setDevRuntimeConfig`
+
+Sets one value of `runtimeConfig.public` in `hamur dev` memory: the runner keeps the edit, starts a new SSR process that reads it and resolves once that process (or a newer one) serves, so the next page load's `useRuntimeConfig().public` returns it. Edits wait for each other: one server rebuild at a time, and the edits made while one runs share the next. When the process does not start, the edit is rolled back and the call rejects. Every server process started after it keeps the edit until `hamur dev` restarts, which restores the config file's value. `path` is a dot path that starts with `public.`; `value` is JSON.
+
+Errors: `hamur/kit: setDevRuntimeConfig path "apiSecret" must name a key of runtimeConfig.public, as "public.<key>"`, `hamur/kit: setDevRuntimeConfig path "public.__proto__.a" may not hold the key "__proto__"`, `hamur/kit: setDevRuntimeConfig("public.greeting"): value is not JSON (<reason>)`, `hamur/kit: setDevRuntimeConfig("public.greeting"): value may not hold the key "__proto__"` (also `constructor` and `prototype`, at any depth) and, outside `hamur dev`, `hamur/kit: setDevRuntimeConfig works in hamur dev only`; a server process that does not start rejects with `The server process did not start with the edited runtime config; the terminal says why`.
+
+```ts
+function setDevRuntimeConfig(path: string, value: unknown): Promise<void>
+```
+
+### `resetDevRuntimeConfig`
+
+Drops every `setDevRuntimeConfig` edit and resolves once an SSR process with the config file's values serves; with no edits it resolves at once. It waits for edits as they wait for each other, and a process that does not start keeps the edits and rejects with the same message. Outside `hamur dev` it throws `hamur/kit: resetDevRuntimeConfig works in hamur dev only`.
+
+```ts
+function resetDevRuntimeConfig(): Promise<void>
+```
+
+### `useServerPlugins`, `ServerPlugins`
+
+The server plugins the build read from the `plugins` array literal of every `defineServer` door, without a new scan and without running user code. It needs an active context, so call it from a hook or an `extendDevtoolsRpc` function. The result is frozen. `count` is `undefined` when a door writes `plugins` as anything but an array literal. `files` has one entry per `plugins` item, in order: the file its first identifier is imported from (the door's own file when it is not imported) and the `module` whose door lists it; it is empty for a door whose `count` is `undefined`.
+
+```ts
+interface ServerPlugins {
+  readonly count: number | undefined
+  readonly files: ReadonlyArray<{ readonly file: string; readonly module?: string }>
+}
+function useServerPlugins(): ServerPlugins
+```
+
+### `addWatchFile`
+
+`hamur dev` restarts when the file changes, as for an edit of `hamur.config.ts`, and logs `[hamur] <path> changed; restarting`. `path` is absolute or relative to the app's root; a file outside the app's directories is watched through its folder. `hamur build` ignores it.
+
+```ts
+function addWatchFile(path: string): void
+```
+
+@include samples/api/kit-templates.ts
+
+### `loadHamurConfig`, `ResolvedConfig`
+
+`loadHamurConfig(options?)` loads `hamur.config.*` of `rootDir` (default the working directory) with its layers, `.env` files and `overrides`, and returns the merged, validated and frozen config. No module runs, so what a module would change in `options` is not in it. It needs no module context and runs on Bun only, as do the functions below. [`ResolvedConfig`](/api-reference/hamur#hamurconfig-hamurconfigblock-resolvedconfig) is the type `hamur` exports.
+
+```ts
+function loadHamurConfig(options?: {
+  rootDir?: string
+  dev?: boolean
+  mode?: string
+  dotenv?: string
+  overrides?: HamurConfig
+}): Promise<ResolvedConfig>
+```
+
+### `loadHamur`
+
+`loadHamur(options?)` creates the build context that `hamur build` and `hamur dev` create: the config loaded, the modules run, the pages and server routes scanned. `overrides` win over the config file, so `overrides: { preset: "node" }` is `--preset node`. It does not set `NODE_ENV`; `hamur build` sets it to `production` before it calls this.
+
+```ts
+function loadHamur(options?: {
+  rootDir?: string
+  dev?: boolean
+  mode?: string
+  dotenv?: string
+  overrides?: HamurConfig
+  debug?: boolean
+}): Promise<HamurContext>
+```
+
+### `buildHamur`, `BuildOutputs`
+
+`buildHamur(hamur, options?)` runs the production build of `hamur build`, the prerender included, into `.output/`, then calls the `close` hook, also when the build fails; it then rejects with the build's error. `force` skips the build cache, `analyze` writes the report of `--analyze`, and `checkLinks` crawls the static routes after the build as `--check-links`. `BuildOutputs` has the client and server `Bun.BuildOutput`, `analyzed`, the files the report wrote, and `report`, the route report `hamur build` prints. An `analyze` other than `"text"`, `"html"` or `"json"` rejects with `hamur/kit: buildHamur() analyze must be "text", "html" or "json" (got "pdf")`.
+
+```ts
+function buildHamur(
+  hamur: HamurContext,
+  options?: { force?: boolean; analyze?: "text" | "html" | "json"; checkLinks?: boolean },
+): Promise<BuildOutputs>
+```
+
+### `createDevServer`
+
+`createDevServer(options?)` starts the dev server of `hamur dev`, its restarts on a config change included, and resolves once it serves. `url` is the `Local:` URL; `port: 0` picks a free port, which a restart keeps. `close()` resolves once the dev server and every server process it started have stopped; a dev server that has not stopped 5 s after `close()` is killed. A start that fails rejects with the error's message, such as `Port 3000 is in use; pick another with --port`, also when it follows a restart requested before the server first served. It never ends the calling process, and it does not listen for `SIGINT` or `SIGTERM`: the caller closes it.
+
+```ts
+function createDevServer(options?: {
+  rootDir?: string
+  port?: number
+  host?: string
+  overrides?: HamurConfig
+}): Promise<{ url: string; close(): Promise<void> }>
+```
+
+### `createDevMiddleware`, `DevMiddleware`, `DevMiddlewareOptions`
+
+`createDevMiddleware(options?)` runs the dev server of `hamur dev` inside a `Bun.serve` of your own, such as an existing API that should also serve the app's pages in development. It resolves once the server code is built, with the parts your server plugs in: spread `routes` (the dev bundler's `/_hamur/shell` route) into your `routes`, call `fetch(request, server)` from your `fetch`, and pass `websocket` as your `websocket`. `fetch` resolves a `Response` when Hamur answered, `null` when it upgraded the request to a WebSocket (return nothing then), and `undefined` when the request is not Hamur's, so your server answers it. Hamur's requests are its pages, server routes, `public/` files, imported assets and every `/_hamur/*` path under `app.baseURL`; a path none of them matches is yours, and Hamur's own 404 is not sent for it. `websocket` acts only on the sockets `fetch` upgraded, whose `ws.data.hamur` is `true`. `close()` ends the server processes, the file watchers and the dev processes, and `fetch` resolves `undefined` after it; your server is yours to stop.
+
+Bun reads the dev bundler's plugins only from the config file it starts with, so `createDevMiddleware` writes `.hamur/dev/bunfig.toml` and your server starts as `bun --config=.hamur/dev/bunfig.toml server.ts`, or as `bun server.ts` when the `bunfig.toml` of the folder it starts in already lists that file's plugins and defines. Started without it, or when the file had to change, it rejects with `createDevMiddleware needs Bun to start with the generated config: run bun --config=.hamur/dev/bunfig.toml <file>`. A change to `hamur.config.*`, `.env` or a module file does not restart your server: `fetch` then answers `503` with `The Hamur config changed; restart the host`. Bun only.
+
+```ts
+function createDevMiddleware(options?: DevMiddlewareOptions): Promise<DevMiddleware>
+
+interface DevMiddlewareOptions {
+  rootDir?: string
+  overrides?: HamurConfig
+}
+
+interface DevMiddleware {
+  routes: Record<string, Bun.HTMLBundle>
+  fetch(request: Request, server: Bun.Server<unknown>): Promise<Response | null | undefined>
+  websocket: Bun.WebSocketHandler<unknown>
+  close(): Promise<void>
+}
+```
+
+@include samples/api/kit-dev-middleware.ts
+
+### `previewHamur`
+
+`previewHamur(options?)` runs `hamur preview` for `rootDir` in a child process with `NODE_ENV=production`, so it serves the build on disk and loads none of its modules into your process, and resolves once it serves. `close()` stops the child, and so does the end of your process. A preset that `hamur preview` does not run locally rejects with the platform command to use instead; a start that fails rejects with the command's error message. A port that is not an integer from 0 to 65535 rejects with `hamur/kit: previewHamur() port must be an integer from 0 to 65535 (got 1.5)`, and `createDevServer` the same with its own name.
+
+```ts
+function previewHamur(options?: {
+  rootDir?: string
+  port?: number
+  host?: string
+}): Promise<{ url: string; close(): Promise<void> }>
+```
+
+@include samples/api/kit-programmatic.ts

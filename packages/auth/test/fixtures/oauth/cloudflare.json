@@ -1,0 +1,9 @@
+{
+  "sub": "6e9a1b2c-3d4e-5f60-7182-93a4b5c6d7e8",
+  "email": "jane@example.com",
+  "email_verified": true,
+  "name": "Jane Doe",
+  "groups": [
+    "engineering"
+  ]
+}

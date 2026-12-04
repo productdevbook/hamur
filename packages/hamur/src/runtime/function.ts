@@ -1,0 +1,1210 @@
+import { formValues, isActionFailure, issuePath, type ActionFailure, type FormDataOptions } from "../app/action.ts"
+import { createError, isHamurError, type HamurError } from "../app/error.ts"
+import { formToObject } from "../app/form.ts"
+import { isRedirect } from "../app/redirect.ts"
+import {
+  CONTEXT_HEADER,
+  decodeSendContext,
+  isFunctionMiddleware,
+  type FunctionMiddleware,
+  type FunctionResult,
+  type Handler,
+  type HandlerInit,
+  type HandlerCallMethod,
+  type LiveHandler,
+} from "../app/server-function.ts"
+import { firstValueQuery } from "../app/live-query.ts"
+import type { Serialized } from "../app/serialized.ts"
+import { readBodyBytes, validated } from "../server/body.ts"
+import type { CacheOptions } from "../server/cache.ts"
+import { requestStore } from "../server/context.ts"
+import { handlerSignal, isTimeout } from "../server/deadline.ts"
+import { eventInternals, reportError, type HamurEvent } from "../server/event.ts"
+import { inIdentity, isPerCaller, keepIdentity } from "../server/identity.ts"
+import { clearMemo, memoized } from "../server/memo.ts"
+import { readMultipart } from "../server/multipart.ts"
+import type { StandardSchemaV1, StandardTypedV1 } from "../server/standard-schema.ts"
+import { pumpEventStream } from "../server/stream.ts"
+import { authorizeHandler, checkAuthorizeKey, type HandlerAuthorize } from "../server/authz/authorize.ts"
+import { isPrerender, recordFunctionCall, sharedPrerenderRun } from "../shared/prerender.ts"
+import { SERVER_INPUT_TYPES } from "../app/payload.ts"
+import { functionInputHash } from "../shared/function-hash.ts"
+import { parse, stringify } from "../shared/serialize.ts"
+import { cacheHooks, keyAllow } from "../server/cache-key.ts"
+import type { HandlerMeta } from "../server/handler.ts"
+import {
+  checkSocket,
+  upgradeSocket,
+  type WebSocketData,
+  type WebSocketHooks,
+  type WebSocketOptions,
+} from "../server/websocket.ts"
+import {
+  answerJsonRpc,
+  jsonRpcEndpoint,
+  jsonRpcSocket,
+  MAX_BATCH_SIZE,
+  methodError,
+  type JsonRpcOptions,
+  type JsonRpcOutcome,
+} from "../server/json-rpc.ts"
+import type { RawReceived, RawSent } from "../app/websocket.ts"
+import type { McpEndpoint, McpPromptHandler } from "../server/mcp/protocol.ts"
+import type { InputSource, RouteChecked } from "./function-route.ts"
+
+const BRAND = Symbol.for("hamur.function")
+
+export interface HandlerContext<C = {}> {
+  event: HamurEvent
+  /** `event.request.signal`, joined with the request's `timeout` when one is set. */
+  signal: AbortSignal
+  /** The merged `context` the server middleware passed to `next`. */
+  context: C
+  /** The `sendContext` of client middleware; untrusted. */
+  clientContext: Record<string, unknown>
+}
+
+/** The cache of a `GET` function. */
+export interface HandlerCache extends CacheOptions<[input: unknown, event: HamurEvent]> {
+  /** Serve a stale answer at once and refresh it in the background (default `false`). */
+  swr?: boolean
+  /** Request headers that reach the handler and are part of the key; no other cookie or header does. */
+  varies?: string[]
+  /** `true` (default) or a list of query names; a list strips every other parameter from the URL the handler sees. */
+  allowQuery?: true | string[]
+  /** Only these cookies reach the handler and the key, and `Vary: Cookie` is sent. */
+  allowCookies?: string[]
+  /** The cache status header of the answer; without it `server.cache.statusHeader` decides. */
+  statusHeader?: boolean | string
+}
+
+/** What a `prerender` function adds to the calls the prerender saw. */
+export interface HandlerPrerender<I> {
+  /** Inputs to compute besides the ones the pages call it with. */
+  inputs?: () => I[] | Promise<I[]>
+}
+
+/** A route's method; the wire keeps `GET` or `POST`. */
+export type HandlerMethod =
+  HandlerCallMethod | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | "CONNECT" | "TRACE" | "QUERY" | "*"
+
+/** The data each status the handler throws carries; types and the OpenAPI document only, never run. */
+export type HandlerErrors = Record<number, StandardSchemaV1>
+
+export interface HandlerOptions<I, O, C = {}, S = unknown, In = unknown, E extends HandlerErrors = {}> {
+  /** Default `"POST"`. All but `GET` and `POST` need a `route`. */
+  method?: HandlerMethod
+  /** A public URL, a string literal the build reads. */
+  route?: string
+  /** The body stays unread on `event.request`; needs `route`. */
+  raw?: boolean
+  /** The status of a successful answer of the route. */
+  status?: number
+  /** The route's OpenAPI operation. */
+  meta?: HandlerMeta
+  /** One server-sent event's `data`, for the document; never run. */
+  events?: StandardTypedV1
+  /** The `data` of each error status the handler throws, for `isHamurError(error, status, handler)` and the OpenAPI responses. */
+  errors?: E
+  websocket?: undefined
+  input?: StandardSchemaV1<In, I>
+  /** Runs on the value the handler returns, on every call; what it returns is what leaves. A `fail()` skips it. */
+  output?: StandardSchemaV1<unknown, S>
+  /** Runs after the `handlerMiddleware` of the doors that list it. */
+  middleware?: readonly FunctionMiddleware<any, any>[]
+  /** `GET` only. */
+  cache?: HandlerCache
+  /** `GET` only: the build writes each answer as a file; the static preset reads it. */
+  prerender?: true | HandlerPrerender<I>
+  batch?: false
+  /** The limits and `onFile` of a form or multipart body; the request's body limit and 10 files without it. */
+  form?: FormDataOptions
+  /** Seconds before `ctx.signal` aborts and the request answers 504; wins over a route rule's `timeout`. */
+  timeout?: number
+  /** The check after `middleware` and `input`, before the handler runs. */
+  authorize?: HandlerAuthorize<I>
+  handler(input: I, ctx: HandlerContext<C>): O | Promise<O>
+}
+
+/** Calls made in one macrotask reach the handler together; it returns one result per input, in order. */
+export interface BatchHandlerOptions<I, O, C = {}, S = unknown> {
+  method?: "POST"
+  input?: StandardSchemaV1<unknown, I>
+  output?: StandardSchemaV1<unknown, S>
+  middleware?: readonly FunctionMiddleware<any, any>[]
+  batch: true
+  route?: undefined
+  form?: FormDataOptions
+  timeout?: number
+  /** The check of each input, before it joins the batch. */
+  authorize?: HandlerAuthorize<I>
+  handler(inputs: I[], ctx: HandlerContext<C>): O[] | Promise<O[]>
+}
+
+type SocketSchema = { message?: StandardSchemaV1; send?: StandardSchemaV1 }
+/** What the `message` hook gets: the frame, or with `schema` the JSON `schema.message` gives back. */
+type SocketIn<S> = [S] extends [undefined]
+  ? string | Uint8Array<ArrayBuffer>
+  : S extends { message: StandardSchemaV1<any, infer I> }
+    ? I
+    : unknown
+/** What `peer.send` takes: the frame, or with `schema` any JSON value `schema.send` types. */
+type SocketOut<S> = [S] extends [undefined]
+  ? WebSocketData
+  : S extends { send: StandardSchemaV1<infer O, any> }
+    ? O
+    : unknown
+/** What a client sends: the browser's frame, or `schema.message`'s input. */
+type ClientSent<S> = [S] extends [undefined]
+  ? RawSent
+  : S extends { message: StandardSchemaV1<infer I, any> }
+    ? I
+    : unknown
+/** What a client receives: the browser's frame, or what `peer.send` takes. */
+type ClientReceived<S> = [S] extends [undefined] ? RawReceived : SocketOut<S>
+
+/** The input of a check that runs before a body is read: the route's params and query. */
+type RouteFields = Record<string, any>
+
+/** A socket on a `route`; the `middleware` runs before the upgrade. */
+export interface WebSocketHandlerOptions<S extends SocketSchema | undefined = undefined> {
+  route: string
+  websocket: WebSocketHooks<SocketIn<S>, SocketOut<S>> &
+    Omit<WebSocketOptions<SocketIn<S>, SocketOut<S>>, "schema"> & { schema?: S }
+  method?: "GET"
+  middleware?: readonly FunctionMiddleware<any, any>[]
+  /** The check of the upgrade request; a denial never opens the socket. */
+  authorize?: HandlerAuthorize<RouteFields>
+  input?: undefined
+  output?: undefined
+  events?: undefined
+  raw?: undefined
+  status?: undefined
+  cache?: undefined
+  prerender?: undefined
+  handler?: undefined
+}
+
+/** A JSON-RPC 2.0 endpoint on `route`: `POST`, or with `websocket` a socket whose text frames are requests. */
+export interface JsonRpcHandlerOptions {
+  route: string
+  jsonRpc: JsonRpcOptions
+  /** `"POST"` without `websocket`; a socket is `"GET"`. */
+  method?: "POST" | "GET"
+  /** Without `message`: the methods answer each message. */
+  websocket?: Omit<WebSocketHooks, "message"> & WebSocketOptions & { message?: undefined }
+  /** Runs before the methods' own, on the `POST` or the upgrade. */
+  middleware?: readonly FunctionMiddleware<any, any>[]
+  /** Seconds before the `POST` answers 504. */
+  timeout?: number
+  /** The check of the whole endpoint, beside those of the handlers it lists. */
+  authorize?: HandlerAuthorize<RouteFields>
+  handler?: undefined
+  input?: undefined
+  output?: undefined
+  raw?: undefined
+  status?: undefined
+  events?: undefined
+  cache?: undefined
+  prerender?: undefined
+  batch?: undefined
+}
+
+/** An MCP endpoint on `route`, a `POST` whose tools answer; behind `experimental.mcp`. */
+export interface McpHandlerOptions<P extends Record<string, McpPromptHandler> = Record<string, McpPromptHandler>> {
+  route: string
+  mcp: McpEndpoint<P>
+  method?: "POST"
+  /** Runs before any MCP message is read, for the whole endpoint. */
+  middleware?: readonly FunctionMiddleware<any, any>[]
+  /** Seconds before the `POST` answers 504. */
+  timeout?: number
+  /** The check of the whole endpoint, beside those of the handlers it lists. */
+  authorize?: HandlerAuthorize<RouteFields>
+  handler?: undefined
+  input?: undefined
+  output?: undefined
+  raw?: undefined
+  status?: undefined
+  events?: undefined
+  cache?: undefined
+  prerender?: undefined
+  batch?: undefined
+  live?: undefined
+  jsonRpc?: undefined
+  websocket?: undefined
+}
+
+/** A handler whose yields each replace the value every reader of its input sees; `GET`, answered as a stream. */
+export interface LiveHandlerOptions<I, Y, C = {}, E extends HandlerErrors = {}> {
+  live: true
+  method?: "GET"
+  input?: StandardSchemaV1<unknown, I>
+  middleware?: readonly FunctionMiddleware<any, any>[]
+  errors?: E
+  /** Seconds to the first value; the stream after it runs on. */
+  timeout?: number
+  /** The check of each connection and reconnect. */
+  authorize?: HandlerAuthorize<I>
+  route?: undefined
+  raw?: undefined
+  websocket?: undefined
+  jsonRpc?: undefined
+  batch?: undefined
+  cache?: undefined
+  prerender?: undefined
+  output?: undefined
+  form?: undefined
+  handler(input: I, ctx: HandlerContext<C>): AsyncGenerator<Y, unknown, any>
+}
+
+type Intersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never
+type OutOf<M> = M extends FunctionMiddleware<any, infer Out> ? Out : never
+/** The merged `Out` of a middleware list: what `ctx.context` holds. */
+export type ContextOf<M extends readonly unknown[]> = [OutOf<M[number]>] extends [never]
+  ? {}
+  : Intersection<OutOf<M[number]>>
+
+/** What a handler may return beside its `output` schema's type. */
+type HandlerReturn<S> = S | ActionFailure<any>
+/** The caller gets the handler's return without `output`, else the schema's type and any `fail()`; `O` is awaited. */
+type CallResult<O, S> = unknown extends S ? O : S | Extract<O, ActionFailure<any>>
+
+/** What a call takes: the schema's input, or the handler's input when the schema declares none (`unknown`). */
+type CallInput<I, In> = unknown extends In ? I : In
+
+/** The type of one event's `data`, read by typegen for `$fetch.stream`; never set at run time. */
+type WithEvents<F, Ev> = [Ev] extends [StandardTypedV1]
+  ? F & { readonly "~events"?: StandardTypedV1.InferOutput<Ev> }
+  : F
+
+/** What the build tells a server function about itself. */
+export interface HandlerBuildMeta {
+  id: string
+  /** `<file below its root's server/>#<export>` */
+  label: string
+  url: string
+  /** `<root-relative file>#<export>` of a handler with `authorize`, for its errors. */
+  source?: string
+  /** The `handlerMiddleware` it runs, each door that re-exports it and then its owner's. */
+  shared?: () => Promise<unknown>
+}
+
+interface Internals {
+  options: HandlerOptions<unknown, unknown, any> | BatchHandlerOptions<unknown, unknown, any>
+  meta?: HandlerBuildMeta
+}
+
+const internals = new WeakMap<object, Internals>()
+
+/** What the endpoint makes of a handler's throw: the `function:error` hooks, the masking, one report. */
+export type FunctionFailure = (raw: unknown, fn: Handler<unknown, unknown>) => Promise<HamurError>
+const failures = new WeakMap<HamurEvent, FunctionFailure>()
+
+/** Set by the app handler for each request, so a call in process on the server fails as a call over the wire does. */
+export function setFunctionFailure(event: HamurEvent, failure: FunctionFailure): void {
+  failures.set(event, failure)
+}
+
+/** A server function; a definition a door re-exports. */
+export function defineHandler<
+  I = unknown,
+  Y = unknown,
+  const M extends readonly FunctionMiddleware<any, any>[] = [],
+  E extends HandlerErrors = {},
+>(options: LiveHandlerOptions<I, Y, ContextOf<M>, E> & { middleware?: M }): LiveHandler<I, Serialized<Y>, E>
+export function defineHandler<
+  I = unknown,
+  O extends HandlerReturn<S> = any,
+  const M extends readonly FunctionMiddleware<any, any>[] = [],
+  S = unknown,
+>(
+  options: BatchHandlerOptions<I, O, ContextOf<M>, S> & { middleware?: M },
+): Handler<I, FunctionResult<CallResult<Awaited<O>, S>>>
+export function defineHandler<P extends Record<string, McpPromptHandler> = {}>(
+  options: McpHandlerOptions<P>,
+): Handler<void, Response>
+export function defineHandler(
+  options: JsonRpcHandlerOptions & { websocket: object },
+): Handler<void, Response> & { readonly "~websocket"?: { message: RawSent; send: RawReceived } }
+export function defineHandler(options: JsonRpcHandlerOptions): Handler<void, Response>
+export function defineHandler<S extends SocketSchema | undefined = undefined>(
+  options: WebSocketHandlerOptions<S>,
+): Handler<void, Response> & { readonly "~websocket"?: { message: ClientSent<S>; send: ClientReceived<S> } }
+export function defineHandler<
+  I = unknown,
+  O extends HandlerReturn<S> = any,
+  const M extends readonly FunctionMiddleware<any, any>[] = [],
+  R extends string = string,
+  Raw extends boolean = false,
+  S = unknown,
+  In = unknown,
+  E extends HandlerErrors = {},
+  Ev extends StandardTypedV1 | undefined = undefined,
+>(
+  options: HandlerOptions<I, O, ContextOf<M>, S, In, E> & { middleware?: M; route?: R; raw?: Raw; events?: Ev },
+): RouteChecked<
+  R,
+  Raw,
+  I,
+  CallResult<Awaited<O>, S>,
+  WithEvents<Handler<CallInput<I, In>, FunctionResult<CallResult<Awaited<O>, S>>, In, CallResult<Awaited<O>, S>, E>, Ev>
+>
+export function defineHandler(
+  definition:
+    | HandlerOptions<unknown, unknown, any>
+    | BatchHandlerOptions<unknown, unknown, any>
+    | WebSocketHandlerOptions<any>
+    | JsonRpcHandlerOptions
+    | McpHandlerOptions
+    | LiveHandlerOptions<unknown, unknown, any>,
+): Handler<void, Response> | Handler<unknown, unknown> {
+  const options =
+    "mcp" in definition && definition.mcp !== undefined
+      ? mcpOptions(definition as McpHandlerOptions)
+      : "jsonRpc" in definition && definition.jsonRpc !== undefined
+        ? rpcOptions(definition as JsonRpcHandlerOptions)
+        : "live" in definition && given(definition.live)
+          ? liveOptions(definition as LiveHandlerOptions<unknown, unknown, any>)
+          : "websocket" in definition && definition.websocket
+            ? socketOptions(definition as WebSocketHandlerOptions<any>)
+            : (definition as Exclude<
+                typeof definition,
+                | WebSocketHandlerOptions<any>
+                | JsonRpcHandlerOptions
+                | McpHandlerOptions
+                | LiveHandlerOptions<unknown, unknown, any>
+              >)
+  const live = "live" in definition && given(definition.live)
+  const state: Internals = { options }
+  for (const [index, entry] of (options.middleware ?? []).entries()) {
+    if (!isFunctionMiddleware(entry))
+      throw new TypeError(`middleware[${index}] of a server function must be defineMiddleware(…)`)
+  }
+  if (options.output && typeof options.output["~standard"]?.validate !== "function")
+    throw new TypeError("output must be a Standard Schema")
+  if ("cache" in options && options.cache && options.method !== "GET") throw new TypeError('cache needs method "GET"')
+  if ("cache" in options && options.cache) {
+    keyAllow(options.cache, "defineHandler cache")
+    cacheHooks(options.cache, "defineHandler cache")
+  }
+  if ("prerender" in options && options.prerender && options.method !== "GET")
+    throw new TypeError('prerender needs method "GET"')
+  if (options.batch && (options.method as string | undefined) === "GET")
+    throw new TypeError('batch needs method "POST"')
+  if ("authorize" in options) {
+    checkAuthorizeKey(options.authorize)
+    if (("cache" in options && options.cache) || ("prerender" in options && options.prerender))
+      throw new TypeError("authorize cannot be used with cache or prerender: a stored answer is not checked")
+  }
+  if (options.timeout !== undefined && !isTimeout(options.timeout))
+    throw new TypeError("timeout must be a number of seconds above 0 and at most 86400")
+  const { route, status, events, raw, errors } = options as HandlerOptions<unknown, unknown>
+  if (errors !== undefined) checkErrors(errors)
+  if (raw && "cache" in options && options.cache)
+    throw new TypeError("raw cannot be used with cache: a raw answer is not stored")
+  if (route !== undefined && options.batch)
+    throw new TypeError("route cannot be used with batch: a route answers one call")
+  if (status !== undefined && route === undefined) throw new TypeError("status needs route")
+  if (events !== undefined && route === undefined) throw new TypeError("events needs route")
+  if (events !== undefined && options.output)
+    throw new TypeError("events cannot be used with output: a route has one success body")
+  if (status !== undefined && (!Number.isInteger(status) || status < 200 || status > 299))
+    throw new TypeError("status must be an integer from 200 to 299")
+  const call = (...args: unknown[]) => (live ? firstValueQuery(() => run(args)) : run(args))
+  const run = async (args: unknown[]) => {
+    const [input, init] = [args[0], (args[1] as HandlerInit | undefined) ?? {}]
+    const event = init.event ?? requestStore()?.event
+    if (!event) {
+      const label = state.meta?.label ?? "A server function"
+      const task = requestStore()?.task
+      if (task !== undefined)
+        throw new TypeError(
+          `${label} was called in task ${JSON.stringify(task)}, which runs outside a request; move the shared code into a function both import`,
+        )
+      throw new TypeError(`${label} called on the server outside a request; pass { event }`)
+    }
+    if (live) return memoized(event, state.meta?.id ?? call, stringify(input, "input"), () => firstValue(input, event))
+    if (state.meta && isPrerender(event.request))
+      recordFunctionCall(state.meta.id, input, new URL(event.request.url).pathname)
+    if (options.method === "GET")
+      return memoized(event, state.meta?.id ?? call, stringify(input, "input"), () => invoke(input, event))
+    clearMemo(event)
+    try {
+      return await invoke(input, event)
+    } finally {
+      clearMemo(event)
+    }
+  }
+  const invoke = async (input: unknown, event: HamurEvent) => {
+    try {
+      if (!options.batch)
+        return await sharedPrerenderRun(event, sharedKey(state, options.method, input), () =>
+          runServerFunction(call as never, input, event),
+        )
+      const [outcome] = await runBatchFunction(call as never, [input], event)
+      if ("error" in outcome!) throw outcome.error
+      return outcome!.value
+    } catch (raw) {
+      throw await shownFailure(raw, event)
+    }
+  }
+  const shownFailure = async (raw: unknown, event: HamurEvent) => {
+    const failure =
+      isRedirect(raw) || isActionFailure(raw)
+        ? undefined
+        : (failures.get(event) ?? failures.get(requestStore()?.event as HamurEvent))
+    if (!failure) return raw
+    const shown = await failure(raw, call as never)
+    thrownBy.set(shown, raw)
+    return shown
+  }
+  /** In process a live handler's generator gives its first value, then its `ctx.signal` aborts and `return()` closes it. */
+  const firstValue = async (input: unknown, event: HamurEvent) => {
+    let source: AsyncIterable<unknown> | undefined
+    let iterator: AsyncIterator<unknown> | undefined
+    try {
+      source = (await runServerFunction(call as never, input, event)) as AsyncIterable<unknown>
+      iterator = source[Symbol.asyncIterator]()
+      const step = await iterator.next()
+      if (step.done)
+        throw createError({
+          status: 500,
+          message: `${state.meta?.label ?? "A live handler"} ended before its first value`,
+        })
+      return step.value
+    } catch (raw) {
+      throw await shownFailure(raw, event)
+    } finally {
+      if (source) abortCalls(source)
+      const opened = iterator
+      if (opened)
+        void Promise.resolve()
+          .then(() => opened.return?.())
+          .catch(() => {})
+    }
+  }
+  internals.set(call, state)
+  return Object.defineProperties(call, {
+    [BRAND]: { value: true },
+    id: { get: () => state.meta?.id ?? "", enumerable: true },
+    url: { get: () => state.meta?.url ?? "", enumerable: true },
+    method: { value: options.method === "GET" ? "GET" : "POST", enumerable: true },
+    label: { get: () => state.meta?.label, enumerable: true },
+  }) as unknown as Handler<unknown, unknown>
+}
+
+function sharedKey(state: Internals, method: string | undefined, input: unknown): string | undefined {
+  if (method !== "GET" || !state.meta || state.options.authorize) return undefined
+  try {
+    return `fn:${state.meta.id}:${functionInputHash(input)}`
+  } catch {
+    return undefined
+  }
+}
+
+function checkErrors(errors: unknown): void {
+  if (typeof errors !== "object" || errors === null || Array.isArray(errors))
+    throw new TypeError("errors must be an object of statuses to Standard Schemas")
+  for (const [key, schema] of Object.entries(errors)) {
+    const status = Number(key)
+    if (!/^[1-9]\d*$/.test(key) || status < 400 || status > 599)
+      throw new TypeError(`errors key "${key}" must be a status from 400 to 599`)
+    if (typeof (schema as StandardSchemaV1 | undefined)?.["~standard"]?.validate !== "function")
+      throw new TypeError(`errors[${key}] must be a Standard Schema`)
+  }
+}
+
+/** The value a handler threw, by the masked error its in-process call rejected with. */
+const thrownBy = new WeakMap<object, unknown>()
+/** The errors an `input` threw for the value it refused. */
+const refusedInputs = new WeakSet<object>()
+
+const RPC_ANSWER =
+  "jsonRpc cannot be used with handler, input, output, raw, status, events, cache, prerender, batch or live: its methods answer"
+const RPC_REFUSED = ["handler", "input", "output", "raw", "status", "events", "cache", "prerender", "batch", "live"]
+const METHOD_REFUSED = ["route", "raw", "websocket", "batch", "live", "jsonRpc"]
+const given = (value: unknown) => value !== undefined && value !== false
+const rpcNames = new WeakMap<object, string>()
+
+/** The name a `jsonRpc` or `mcp` route first listed `fn` under, the `function:error` name of a method or tool with no row in the handler table. */
+export function jsonRpcMethodName(fn: Handler<unknown, unknown>): string | undefined {
+  return rpcNames.get(fn)
+}
+
+/** Records the name an endpoint lists `fn` under, unless an earlier one did. */
+export function nameListedHandler(fn: Handler<unknown, unknown>, name: string): void {
+  if (!rpcNames.has(fn)) rpcNames.set(fn, name)
+}
+
+type McpOptions = (options: McpHandlerOptions) => HandlerOptions<unknown, unknown, any>
+let mcpEndpoint: McpOptions | undefined
+
+/** `#hamur/mcp` gives `defineHandler` the protocol code; a build without an `mcp` key never imports it. */
+export function setMcpEndpoint(make: McpOptions): void {
+  mcpEndpoint = make
+}
+
+function mcpOptions(options: McpHandlerOptions): HandlerOptions<unknown, unknown, any> {
+  if (!mcpEndpoint) throw new TypeError("the mcp key needs experimental.mcp: true")
+  return mcpEndpoint(options)
+}
+
+/** A JSON-RPC route is a raw `POST` that answers the calls in its body, or a socket whose `message` answers them. */
+function rpcOptions(options: JsonRpcHandlerOptions): HandlerOptions<unknown, unknown, any> {
+  const { route, jsonRpc, websocket, method } = options
+  const keys = options as unknown as Record<string, unknown>
+  if (route === undefined) throw new TypeError("jsonRpc needs a route")
+  if (RPC_REFUSED.some((key) => given(keys[key]))) throw new TypeError(RPC_ANSWER)
+  if (websocket === undefined && method !== undefined && method !== "POST")
+    throw new TypeError('jsonRpc needs method "POST"')
+  const endpoint = jsonRpcEndpoint(rpcMethods(jsonRpc), rpcBatchSize(jsonRpc), callMethod)
+  if (websocket === undefined) {
+    return {
+      ...options,
+      method: "POST",
+      handler: (_: unknown, { event }: HandlerContext) => answerJsonRpc(event, endpoint),
+    } as unknown as HandlerOptions<unknown, unknown, any>
+  }
+  if (typeof websocket === "object" && websocket !== null && (websocket as WebSocketHooks).message !== undefined)
+    throw new TypeError("websocket message cannot be used with jsonRpc: the methods answer each message")
+  checkSocket(websocket)
+  return socketOptions({
+    ...options,
+    websocket: jsonRpcSocket(websocket, endpoint),
+  } as unknown as WebSocketHandlerOptions<any>)
+}
+
+function rpcMethods(jsonRpc: JsonRpcOptions): Map<string, Handler<unknown, unknown>> {
+  const methods = (jsonRpc as JsonRpcOptions | null)?.methods
+  if (
+    typeof jsonRpc !== "object" ||
+    jsonRpc === null ||
+    typeof methods !== "object" ||
+    methods === null ||
+    Array.isArray(methods)
+  )
+    throw new TypeError("jsonRpc needs methods: an object of handlers made with defineHandler")
+  const found = new Map<string, Handler<unknown, unknown>>()
+  for (const [name, fn] of Object.entries(methods)) {
+    const state = typeof fn === "function" ? internals.get(fn) : undefined
+    if (!state) throw new TypeError(`jsonRpc method ${JSON.stringify(name)} must be a handler made with defineHandler`)
+    const own = state.options as unknown as Record<string, unknown>
+    if (METHOD_REFUSED.some((key) => given(own[key])))
+      throw new TypeError(
+        `jsonRpc method ${JSON.stringify(name)} cannot have route, raw, websocket, batch, live or jsonRpc`,
+      )
+    found.set(name, fn as Handler<unknown, unknown>)
+    nameListedHandler(fn as Handler<unknown, unknown>, name)
+  }
+  return found
+}
+
+function rpcBatchSize({ maxBatchSize }: JsonRpcOptions): number {
+  if (maxBatchSize === undefined) return MAX_BATCH_SIZE
+  if (!Number.isSafeInteger(maxBatchSize) || maxBatchSize < 1)
+    throw new TypeError(
+      `jsonRpc maxBatchSize must be a positive integer (got ${typeof maxBatchSize === "string" ? JSON.stringify(maxBatchSize) : String(maxBatchSize)})`,
+    )
+  return maxBatchSize
+}
+
+/** What an in-process call of a listed handler ended with: its value, or what it threw (`raw`), the masked error it rejected with (`shown`) and whether its `input` refused the value. */
+export type InProcessOutcome = { value: unknown } | { raw: unknown; shown: unknown; refusedInput: boolean }
+
+/** A method or tool runs as its in-process call; a throw the request's failure did not report (the cloudflare socket object has none) is reported here. */
+export async function callInProcess(
+  fn: Handler<unknown, unknown>,
+  input: unknown,
+  event: HamurEvent,
+): Promise<InProcessOutcome> {
+  try {
+    return { value: await (fn as (input: unknown, init: HandlerInit) => Promise<unknown>)(input, { event }) }
+  } catch (thrown) {
+    const reported = typeof thrown === "object" && thrown !== null && thrownBy.has(thrown)
+    const raw = reported ? thrownBy.get(thrown as object) : thrown
+    if (!reported && !isRedirect(raw) && !isActionFailure(raw)) await reportError(event, raw, "function")
+    return { raw, shown: thrown, refusedInput: typeof raw === "object" && raw !== null && refusedInputs.has(raw) }
+  }
+}
+
+async function callMethod(fn: Handler<unknown, unknown>, params: unknown, event: HamurEvent): Promise<JsonRpcOutcome> {
+  const outcome = await callInProcess(fn, params, event)
+  if ("value" in outcome)
+    return isActionFailure(outcome.value)
+      ? { error: methodError(outcome.value, outcome.value, false) }
+      : { result: outcome.value }
+  return { error: methodError(outcome.raw, outcome.shown, outcome.refusedInput) }
+}
+
+const LIVE_REFUSED = ["route", "raw", "websocket", "jsonRpc", "batch", "cache", "prerender", "output", "form"]
+
+/** A live handler is a `GET` whose async generator answers its own stream. */
+function liveOptions(options: LiveHandlerOptions<unknown, unknown, any>): HandlerOptions<unknown, unknown, any> {
+  if (Object.prototype.toString.call(options.handler) !== "[object AsyncGeneratorFunction]")
+    throw new TypeError("live needs handler to be an async generator function (async function*)")
+  if (options.method !== undefined && options.method !== "GET") throw new TypeError('live needs method "GET"')
+  const keys = options as unknown as Record<string, unknown>
+  if (LIVE_REFUSED.some((key) => given(keys[key])))
+    throw new TypeError(
+      "live cannot be used with route, raw, websocket, jsonRpc, batch, cache, prerender, output or form: a live handler answers its own stream",
+    )
+  return { ...options, method: "GET" } as unknown as HandlerOptions<unknown, unknown, any>
+}
+
+const SOCKET_ANSWER =
+  "websocket cannot be used with input, output, events, raw or status: a socket has hooks, not an answer"
+
+/** A socket is a route whose handler is the upgrade, so `middleware` and `handlerMiddleware` gate it like any handler. */
+function socketOptions(options: WebSocketHandlerOptions<any>): HandlerOptions<unknown, unknown, any> {
+  const { route, websocket, method, input, output, events, raw, status, handler } = options as HandlerOptions<
+    unknown,
+    unknown,
+    any
+  > & { websocket: WebSocketHooks & WebSocketOptions }
+  if (route === undefined) throw new TypeError("websocket needs a route")
+  if (input || output || events || raw || status !== undefined) throw new TypeError(SOCKET_ANSWER)
+  if (handler) throw new TypeError("websocket cannot be used with handler: a socket has hooks, not an answer")
+  if (method !== undefined && method !== "GET") throw new TypeError('websocket needs method "GET"')
+  const rule = checkSocket(websocket)
+  return {
+    ...options,
+    method: "GET",
+    handler: (_: unknown, { event }: HandlerContext) => upgradeSocket(event, websocket, rule),
+  } as unknown as HandlerOptions<unknown, unknown, any>
+}
+
+/** The options a server function was defined with and what the build named it. */
+export function functionInternals(fn: Handler<unknown, unknown>): Readonly<Internals> {
+  return internals.get(fn)!
+}
+
+export function isServerFunction(value: unknown): value is Handler<unknown, unknown> {
+  return typeof value === "function" && (value as unknown as Record<symbol, unknown>)[BRAND] === true
+}
+
+/** Called by the server build of a server function file for each export. */
+export function nameServerFunction(fn: unknown, meta: HandlerBuildMeta): void {
+  const state = typeof fn === "function" ? internals.get(fn) : undefined
+  if (state) state.meta = meta
+}
+
+const lazyLoads = new WeakMap<object, () => Promise<unknown>>()
+
+/** The definition behind a door's lazy reference, loaded; any other function as it is. */
+export async function loadedFunction(fn: Handler<unknown, unknown>): Promise<Handler<unknown, unknown>> {
+  const load = lazyLoads.get(fn)
+  return load ? ((await load()) as Handler<unknown, unknown>) : fn
+}
+
+/** What `#server` is on the server: callable like the handler and carrying what `Form` reads, with the definition loaded at the first call. */
+export function lazyFunction(
+  meta: Omit<HandlerBuildMeta, "shared"> & { method: HandlerCallMethod; closed?: true; live?: true },
+  load: () => Promise<unknown>,
+): Handler<unknown, unknown> {
+  const run = async (...args: unknown[]) => ((await load()) as (...rest: unknown[]) => unknown)(...args)
+  const call = meta.live ? (...args: unknown[]) => firstValueQuery(() => run(...args)) : run
+  lazyLoads.set(call, load)
+  return Object.defineProperties(call, {
+    [BRAND]: { value: true },
+    id: { value: meta.id, enumerable: true },
+    url: {
+      get() {
+        if (meta.closed)
+          throw new Error(
+            `${meta.label} has no endpoint: nothing in the client build reaches it. Import it from client code or give it a route`,
+          )
+        return meta.url
+      },
+      enumerable: true,
+    },
+    method: { value: meta.method, enumerable: true },
+    label: { value: meta.label, enumerable: true },
+  }) as unknown as Handler<unknown, unknown>
+}
+
+const sharedLists = new WeakMap<() => Promise<unknown>, Promise<readonly FunctionMiddleware<any, any>[]>>()
+
+/** The `handlerMiddleware` list of `meta.shared`, checked once per loader. */
+function sharedList(meta: HandlerBuildMeta | undefined): Promise<readonly FunctionMiddleware<any, any>[]> {
+  const load = meta?.shared
+  if (!load) return Promise.resolve([])
+  let list = sharedLists.get(load)
+  if (!list) {
+    list = load().then((value) => {
+      if (!Array.isArray(value) || !value.every(isFunctionMiddleware))
+        throw new TypeError("handlerMiddleware must hold only defineMiddleware(…)")
+      return value
+    })
+    list.catch(() => sharedLists.delete(load))
+    sharedLists.set(load, list)
+  }
+  return list
+}
+
+const pathKey = (segment: PropertyKey | StandardSchemaV1.PathSegment) =>
+  String(typeof segment === "object" ? segment.key : segment)
+
+/** Whether a middleware of `fn`, its `handlerMiddleware` included, identifies the caller of every request. */
+export async function runsPerCaller(fn: Handler<unknown, unknown>): Promise<boolean> {
+  const { options, meta } = internals.get(fn)!
+  return [...(await sharedList(meta)), ...(options.middleware ?? [])].some(
+    ({ server }) => server !== undefined && isPerCaller(server),
+  )
+}
+
+/** A `Response`, `Blob`, stream or redirect carries its own answer; a refusal is the server's bug, so it is a plain error the masking hides. */
+async function checkedOutput(value: unknown, { options, meta }: Internals): Promise<unknown> {
+  if (
+    !options.output ||
+    value instanceof Response ||
+    value instanceof Blob ||
+    isStreamResult(value) ||
+    isRedirect(value) ||
+    isActionFailure(value)
+  )
+    return value
+  const result = await options.output["~standard"].validate(value)
+  if (!result.issues) return result.value
+  const [issue] = result.issues
+  throw new Error(
+    `${meta?.label ?? "A server function"} returned a value its output schema refuses: ${issue?.message} at ${issue?.path?.map(pathKey).join(".") || "the root"}`,
+  )
+}
+
+/** The input a form post's refusal carries: the `{ issues, values }`. */
+async function validatedForm(
+  input: unknown,
+  schema: StandardSchemaV1,
+  event: HamurEvent,
+  values: Record<string, unknown>,
+): Promise<unknown> {
+  try {
+    return await validated(input, schema, event)
+  } catch (error) {
+    if (!isHamurError(error) || error.status !== 400) throw error
+    const issues = (error.data as { issues?: readonly StandardSchemaV1.Issue[] } | undefined)?.issues
+    if (!issues && !error.cause) throw error
+    throw createError({
+      status: 400,
+      message: error.message,
+      data: {
+        issues: issues
+          ? issues.map(({ path, message }) => ({ path: issuePath(path), message }))
+          : [{ path: [], message: error.message }],
+        values,
+      },
+    })
+  }
+}
+
+/** A route's refused `input` lists `{ in, path, message }`, as a schema route does. */
+async function validatedRoute(
+  input: unknown,
+  schema: StandardSchemaV1,
+  event: HamurEvent,
+  source: InputSource,
+): Promise<unknown> {
+  try {
+    return await validated(input, schema, event)
+  } catch (error) {
+    const issues = isHamurError(error)
+      ? (error.data as { issues?: readonly StandardSchemaV1.Issue[] } | undefined)?.issues
+      : undefined
+    if (!issues) throw error
+    const sourced = ({ path, message }: StandardSchemaV1.Issue) => {
+      const at = issuePath(path)
+      return { in: source(at[0]), path: at, message }
+    }
+    throw createError({ status: 400, message: (error as HamurError).message, data: { issues: issues.map(sourced) } })
+  }
+}
+
+/**
+ * The server parts of `handlerMiddleware`, then of the function's `middleware`, around the
+ * validation and the handler. `clientContext` is the decoded `x-hamur-context` of a call through the endpoint; `values`
+ * are the posted fields of a form; `source` says where a route's input key came from.
+ */
+export async function runServerFunction(
+  fn: Handler<unknown, unknown>,
+  input: unknown,
+  event: HamurEvent,
+  clientContext: Record<string, unknown> = {},
+  values?: Record<string, unknown>,
+  source?: InputSource,
+): Promise<unknown> {
+  const state = internals.get(fn)!
+  const { options } = state
+  const handler = options.handler as (input: unknown, ...rest: unknown[]) => unknown
+  const chain = await middlewareChain(fn)
+  const left = new AbortController()
+  const result = await chain(
+    input,
+    event,
+    async (value, context) => {
+      const signal = AbortSignal.any([handlerSignal(event), left.signal])
+      return checkedOutput(identityStream(await handler(value, { event, signal, context, clientContext })), state)
+    },
+    values,
+    source,
+  )
+  if (isStreamResult(result)) streamCalls.set(result, [...(streamCalls.get(result) ?? []), left])
+  return result
+}
+
+/** What aborts the `ctx.signal` of the calls that returned a stream, aborted when the client reading that stream goes and when a live handler's ends; a handler that returns another's stream adds its own. */
+const streamCalls = new WeakMap<object, AbortController[]>()
+
+/** `return()` never enters a `subscribe` that its generator has not read yet, so only the signal closes it. */
+export function abortCalls(source: object): void {
+  streamCalls.get(source)?.forEach((call) => call.abort())
+}
+
+/** `wrapper` answers in place of the stream `source`, so a client that leaves it aborts the calls of `source`. */
+export function wrapsStream<T extends object>(wrapper: T, source: object): T {
+  const calls = streamCalls.get(source)
+  if (calls) streamCalls.set(wrapper, calls)
+  return wrapper
+}
+
+/** A stream runs after the middleware of its call returned, so it keeps the identity that call had. */
+function identityStream(value: unknown): unknown {
+  const identity = requestStore()?.identity
+  if (!identity || !isStreamResult(value)) return value
+  const within = <R>(fn: () => R) => inIdentity(identity, fn)
+  if (value instanceof ReadableStream) {
+    const reader = value.getReader()
+    const body = new ReadableStream<unknown>(
+      {
+        async pull(controller) {
+          const step = await within(() => reader.read())
+          if (step.done) controller.close()
+          else controller.enqueue(step.value)
+        },
+        cancel: (reason) => within(() => reader.cancel(reason)),
+      },
+      { highWaterMark: 0 },
+    )
+    return wrapsStream(body, value)
+  }
+  const source: AsyncIterable<unknown> = {
+    [Symbol.asyncIterator]() {
+      const iterator = within(() => value[Symbol.asyncIterator]())
+      return {
+        next: () => within(() => iterator.next()),
+        return: (last?: unknown) =>
+          within(() => iterator.return?.(last) ?? Promise.resolve({ done: true as const, value: last })),
+      }
+    },
+  }
+  return wrapsStream(source, value)
+}
+
+type Terminal = (input: unknown, context: Record<string, unknown>) => Promise<unknown>
+
+/** The validation of an `input`, its 400 kept so a JSON-RPC call can answer `-32602`. */
+async function refusable(check: Promise<unknown>): Promise<unknown> {
+  try {
+    return await check
+  } catch (error) {
+    if (isHamurError(error) && error.status === 400) refusedInputs.add(error)
+    throw error
+  }
+}
+
+/** The server parts of a function's middleware around `terminal`, which gets the validated input. */
+async function middlewareChain(
+  fn: Handler<unknown, unknown>,
+): Promise<
+  (
+    input: unknown,
+    event: HamurEvent,
+    terminal: Terminal,
+    values?: Record<string, unknown>,
+    source?: InputSource,
+  ) => Promise<unknown>
+> {
+  const { options, meta } = internals.get(fn)!
+  const parts = [...(await sharedList(meta)), ...(options.middleware ?? [])].flatMap((middleware) =>
+    middleware.server ? [middleware.server.bind(middleware)] : [],
+  )
+  return (input, event, terminal, values, source) => {
+    const checked = (schema: StandardSchemaV1) =>
+      values
+        ? validatedForm(input, schema, event, values)
+        : source
+          ? validatedRoute(input, schema, event, source)
+          : validated(input, schema, event)
+    const step = async (index: number, context: Record<string, unknown>): Promise<unknown> => {
+      const part = parts[index]
+      if (!part) {
+        const value = options.input ? await refusable(checked(options.input)) : input
+        if (options.authorize)
+          await authorizeHandler(event, options.authorize, value, meta?.source ?? meta?.label ?? "A server function")
+        return terminal(value, context)
+      }
+      let called: Promise<unknown> | undefined
+      const next = (more: { context?: Record<string, unknown> } = {}) => {
+        if (called) throw new Error("next() called more than once")
+        return (called = step(index + 1, more.context ? { ...context, ...more.context } : context))
+      }
+      const value = await part({ input, context, event, next })
+      if (value !== undefined) return value
+      return called ?? step(index + 1, context)
+    }
+    return step(0, {})
+  }
+}
+
+export type BatchOutcome = { value: unknown } | { error: unknown }
+
+/**
+ * Each input runs its own middleware chain and validation; the inputs that reach the end go to the handler
+ * in one call, once every chain has reached it or ended. A chain that ends early or throws answers only its own call.
+ * The handler's `context` is the one of the first input that reached it.
+ */
+export async function runBatchFunction(
+  fn: Handler<unknown, unknown>,
+  inputs: unknown[],
+  event: HamurEvent,
+  clientContext: Record<string, unknown> = {},
+  values?: Record<string, unknown>,
+): Promise<BatchOutcome[]> {
+  const state = internals.get(fn)!
+  const { options, meta } = state
+  const handler = options.handler as (inputs: unknown[], ctx: HandlerContext<any>) => unknown
+  const chain = await middlewareChain(fn)
+  const arrived: Array<{
+    index: number
+    value: unknown
+    context: Record<string, unknown>
+    answer: typeof handler
+    resolve(value: unknown): void
+    reject(error: unknown): void
+  }> = []
+  let waiting = inputs.length
+  const callHandler = async () => {
+    if (!arrived.length) return
+    arrived.sort((a, b) => a.index - b.index)
+    try {
+      const results = await arrived[0]!.answer(
+        arrived.map((entry) => entry.value),
+        { event, signal: handlerSignal(event), context: arrived[0]!.context, clientContext },
+      )
+      if (!Array.isArray(results) || results.length !== arrived.length) {
+        throw new Error(
+          `Batch function ${meta?.label ?? "(unnamed)"} returned ${Array.isArray(results) ? results.length : "no"} results for ${arrived.length} inputs`,
+        )
+      }
+      arrived.forEach((entry, at) => entry.resolve(results[at]))
+    } catch (error) {
+      for (const entry of arrived) entry.reject(error)
+    }
+  }
+  const settle = () => {
+    if (--waiting === 0) void callHandler()
+  }
+  return Promise.all(
+    inputs.map(async (input, index): Promise<BatchOutcome> => {
+      let reached = false
+      try {
+        const value = await chain(
+          input,
+          event,
+          (value, context) => {
+            reached = true
+            const result = new Promise((resolve, reject) =>
+              arrived.push({ index, value, context, answer: keepIdentity(handler), resolve, reject }),
+            )
+            settle()
+            return result.then((answer) => checkedOutput(answer, state))
+          },
+          values,
+        )
+        return { value }
+      } catch (error) {
+        return { error }
+      } finally {
+        if (!reached) settle()
+      }
+    }),
+  )
+}
+
+/** The `x-hamur-context` header of a call; 400 when it is not base64url of a serialized object of at most 4096 bytes. */
+export function readClientContext(event: HamurEvent): Record<string, unknown> {
+  const header = event.request.headers.get(CONTEXT_HEADER)
+  if (header === null) return {}
+  const value = decodeSendContext(header)
+  if (!value) throw createError({ status: 400, message: "Invalid function context" })
+  return value
+}
+
+/** Which handler the request calls, from its URL and the id table; `undefined` for any other request. */
+export function getCallContext(
+  event: HamurEvent,
+): { name: string; calledFrom: "fetch" | "form" | "route" } | undefined {
+  return eventInternals(event).actionCall?.()
+}
+
+/** One row of the build's id table (`#hamur/server-handlers`). */
+export interface ServerFunctionEntry {
+  name: string
+  label: string
+  method: HandlerCallMethod
+  load(): Promise<unknown>
+}
+
+const PART = /^f(\d{1,4})(?:\.([\s\S]*))?$/
+
+function decoded<T>(read: () => T): T {
+  try {
+    return read()
+  } catch (cause) {
+    if (isHamurError(cause)) throw cause
+    throw createError({ status: 400, message: "Invalid function input", cause })
+  }
+}
+
+/** The parts `f<index>` of a multipart call: a `File`, or a `FormData` sent as `f<index>.<name>` parts. `dropped` are the parts an `onFile` kept: `undefined`, not a missing part. */
+function filesOf(form: FormData, dropped: readonly string[]): unknown[] {
+  const files: unknown[] = []
+  for (const name of dropped) {
+    const found = PART.exec(name)
+    if (found && found[2] === undefined) files[Number(found[1])] = undefined
+    else if (found) files[Number(found[1])] ??= new FormData()
+  }
+  for (const [name, value] of form) {
+    const found = PART.exec(name)
+    if (!found) continue
+    const index = Number(found[1])
+    if (found[2] === undefined) files[index] = value
+    else {
+      const entries = files[index] instanceof FormData ? (files[index] as FormData) : (files[index] = new FormData())
+      entries.append(found[2], value)
+    }
+  }
+  return files
+}
+
+const mediaType = (request: Request) => (request.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase()
+
+/** The body types of a form post. */
+export const FORM_TYPES = ["application/x-www-form-urlencoded", "multipart/form-data"]
+
+/** The body types of a call at the endpoint: a stub sends JSON or multipart, never a urlencoded form. */
+const CALL_TYPES = ["application/json", "multipart/form-data"]
+
+/** A POST without one of `types` answers 415 with `accept-post`. */
+export function assertBodyType(event: HamurEvent, types: string[]): void {
+  if (types.includes(mediaType(event.request))) return
+  event.response.headers.set("accept-post", types.join(", "))
+  throw createError({ status: 415 })
+}
+
+/** `form` over the limit of a form body; a file may be as large as the body it sits in. */
+function formLimits(maxBodySize: number, form: FormDataOptions | undefined): FormDataOptions {
+  const body = form?.maxBodySize ?? maxBodySize
+  return { ...form, maxBodySize: body, maxFileSize: form?.maxFileSize ?? body }
+}
+
+/** The body of `POST <page>?_fn=<id>`, a form only: the handler's input and the `values`. */
+export async function readFormInput(
+  event: HamurEvent,
+  maxBodySize: number,
+  form: FormDataOptions | undefined,
+): Promise<{ input: unknown; values: Record<string, unknown> }> {
+  const fields = await readMultipart(event, formLimits(maxBodySize, form))
+  return { input: formToObject(fields), values: formValues(fields) }
+}
+
+/** The 415 rule, the body limit and the input codec. */
+export async function readFunctionInput(
+  event: HamurEvent,
+  maxBodySize: number,
+  options?: FormDataOptions,
+): Promise<unknown> {
+  const { request } = event
+  if (request.method !== "POST") {
+    const text = new URL(request.url).searchParams.get("input")
+    return text === null ? undefined : decoded(() => parse(text, undefined, SERVER_INPUT_TYPES))
+  }
+  assertBodyType(event, CALL_TYPES)
+  if (mediaType(request) === "application/json") {
+    const raw = await readBodyBytes(event, { maxBodySize })
+    return raw ? decoded(() => parse(new TextDecoder().decode(raw), undefined, SERVER_INPUT_TYPES)) : undefined
+  }
+  const dropped: string[] = []
+  const limits = formLimits(maxBodySize, options)
+  const onFile = options?.onFile
+  if (onFile) {
+    limits.onFile = async (file) => {
+      const value = await onFile(file)
+      if (value === undefined) dropped.push(file.field)
+      return value
+    }
+  }
+  const form = await readMultipart(event, limits)
+  if (request.headers.get("x-hamur-input") === "form-data") return form
+  const text = form.get("input")
+  if (typeof text !== "string") throw createError({ status: 400, message: "Invalid function input" })
+  return decoded(() => parse(text, filesOf(form, dropped), SERVER_INPUT_TYPES))
+}
+
+/** What a handler returns that answers as `text/event-stream`. */
+export function isStreamResult(value: unknown): value is ReadableStream<unknown> | AsyncIterable<unknown> {
+  if (value instanceof ReadableStream) return true
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as AsyncIterable<unknown>)[Symbol.asyncIterator] === "function"
+  )
+}
+
+export interface StreamAnswerOptions {
+  /** The error the caller sees for a throw mid-stream; it reports the original. */
+  fail(error: unknown): Promise<HamurError>
+  /** The text of a chunk or the error event; the wire codec without it. */
+  encode?(value: unknown, root: "chunk" | "error"): string
+}
+
+/**
+ * One `data: <stringify(chunk)>` event per chunk, then `event: end`; a throw sends `event: error` with the
+ * error `fail` gives and closes. The source is pulled only while the body wants more; a client that goes away cancels
+ * the reader or calls the iterator's `return()`.
+ */
+export function streamAnswer(
+  event: HamurEvent,
+  source: ReadableStream<unknown> | AsyncIterable<unknown>,
+  options: StreamAnswerOptions,
+): Response {
+  const encode = options.encode ?? stringify
+  /** A throw while writing the error itself (a tainted value in its data) sends the error made from that throw. */
+  const errorEvent = async (raw: unknown, last = false): Promise<string> => {
+    try {
+      return encode(await options.fail(raw), "error")
+    } catch (again) {
+      return last ? encode(createError({ status: 500 }), "error") : errorEvent(again, true)
+    }
+  }
+  return pumpEventStream(event, () => source, {
+    message: (value) => ({ data: encode(value, "chunk") }),
+    fail: (raw) => errorEvent(raw),
+    onGone: () => abortCalls(source),
+  })
+}
+
+const UNSAFE = /['()*]/g
+
+/** A returned `File` or `Blob` as its bytes; a `File` names itself in `content-disposition`. */
+export function fileAnswer(file: Blob, status: number, init: Headers): Response {
+  const headers = new Headers(init)
+  headers.set("content-type", file.type || "application/octet-stream")
+  if (file instanceof File)
+    headers.set(
+      "content-disposition",
+      `attachment; filename*=UTF-8''${encodeURIComponent(file.name).replace(UNSAFE, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`,
+    )
+  headers.set("x-hamur-fn", "file")
+  return new Response(file, { status, headers })
+}

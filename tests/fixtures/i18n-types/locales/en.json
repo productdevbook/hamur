@@ -1,0 +1,10 @@
+{
+  "home": { "title": "Home", "hello": "Hello {name}" },
+  "cart": { "items": "{count, plural, one {# item} other {# items}}" },
+  "posts": { "at": "Posted {at, date, long}" },
+  "status": {
+    "pick": "{s, select, open {Open} closed {Closed} other {Unknown}}",
+    "open": "Open",
+    "closed": "Closed"
+  }
+}
