@@ -1,5 +1,7 @@
 <script module lang="ts">
-  export const meta = { rules: { swr: 60 } }
+  import type { PageMeta } from "hamur/app"
+
+  export const meta = { rules: { swr: 60 } } satisfies PageMeta
 </script>
 
 <h1>Cached</h1>

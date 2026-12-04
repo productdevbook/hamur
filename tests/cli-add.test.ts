@@ -114,7 +114,7 @@ describe("hamur add in a hamur init app", () => {
     expect((await hamur(vue, "add", "error")).stdout).toBe("Wrote app/error.vue\n")
     expect((await hamur(vue, "add", "layout", "wide")).stdout).toBe("Wrote app/layouts/wide.vue\n")
     expect((await hamur(vue, "add", "middleware", "admin-only")).stdout).toBe(
-      'Wrote app/middleware/admin-only.ts\nImport it where it runs, for every route in app/pages/_meta.ts: import adminOnly from "../middleware/admin-only.ts"; export const meta = { middleware: [adminOnly] }\n',
+      'Wrote app/middleware/admin-only.ts\nImport it where it runs, for every route in app/pages/_meta.ts: import type { PageMeta } from "hamur/app"; import adminOnly from "../middleware/admin-only.ts"; export const meta = { middleware: [adminOnly] } satisfies PageMeta\n',
     )
     const page = await hamur(vue, "add", "page", "about-us")
     expect(page.stdout).toBe("Wrote app/pages/about-us.vue\n")

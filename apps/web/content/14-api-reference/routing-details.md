@@ -329,7 +329,9 @@ The scanner reads `path`, `alias`, `redirect`, `parents` and `rules` from the so
 A page keeps its state while only its params change: a counter in `/u/1` is still there on `/u/2`. Export `meta.key`, a string or a function of the route, to mount the page again when the value changes:
 
 ```tsx
-export const meta = { key: (route) => String(route.params.id) }
+import type { PageMeta } from "hamur/app"
+
+export const meta = { key: (route) => String(route.params.id) } satisfies PageMeta
 ```
 
 `_template.tsx` in a pages folder wraps every page of that folder, below its layout and parent page. It mounts again whenever the path of the page below it changes: `/t/a` to `/t/b` resets it and the page, `/t/a/x` to `/t/a/y` keeps them.

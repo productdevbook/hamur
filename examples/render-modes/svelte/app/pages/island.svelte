@@ -1,5 +1,7 @@
 <script module lang="ts">
-  export const meta = { hydrate: "islands" }
+  import type { PageMeta } from "hamur/app"
+
+  export const meta = { hydrate: "islands" } satisfies PageMeta
 </script>
 
 <script lang="ts">

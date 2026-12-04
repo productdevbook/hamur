@@ -646,9 +646,10 @@ Two route middleware a page imports and passes in `meta.middleware`; nothing run
 
 ```ts
 import { auth, guest } from "@hamur/auth/route-middleware"
+import type { PageMeta } from "hamur/app"
 
-export const meta = { middleware: [auth] } // app/pages/admin.tsx
-export const meta = { middleware: [guest] } // app/pages/login.tsx
+export const meta = { middleware: [auth] } satisfies PageMeta // app/pages/admin.tsx
+export const meta = { middleware: [guest] } satisfies PageMeta // app/pages/login.tsx
 ```
 
 `auth` sends a logged-out navigation to `auth.redirect.login` with `?redirect=<the app path asked for>` (`/login?redirect=%2Fadmin`). `guest` sends a logged-in navigation to the `redirect` query when it is an app path (it starts with one `/` not followed by `/` or `\`, and has no control character), else to `auth.redirect.home`, so `/login?redirect=https://evil.example` lands on `/`. Both read the store of `useUserSession`; in the browser, when the session was not read yet, they fetch it first; a failed fetch fails the navigation with its error. In the server render they decide only when the render read the session (`"server-first"`, a page under no `prerender`, `swr` or `cache` rule). They steer navigation and protect no data: guard the data with `requireUser`. After a login, the page calls `fetch()` and navigates to its own URL again; `guest` then sends it on.

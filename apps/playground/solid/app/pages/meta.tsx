@@ -1,7 +1,8 @@
 import { Link, useApp } from "@hamur/adapter-solid"
+import type { PageMeta } from "hamur/app"
 import auth from "../middleware/auth.ts"
 
-export const meta = { layout: "plain", middleware: [auth] }
+export const meta = { layout: "plain", middleware: [auth] } satisfies PageMeta
 
 export default function Meta() {
   const app = useApp()

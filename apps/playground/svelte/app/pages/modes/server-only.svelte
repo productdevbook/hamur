@@ -1,5 +1,7 @@
 <script module lang="ts">
-  export const meta = { serverOnly: true }
+  import type { PageMeta } from "hamur/app"
+
+  export const meta = { serverOnly: true } satisfies PageMeta
 </script>
 
 <h1>Server-only</h1>

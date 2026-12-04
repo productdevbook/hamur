@@ -1,7 +1,8 @@
-<script module>
+<script module lang="ts">
+  import type { PageMeta } from "hamur/app"
   import auth from "../middleware/auth.ts"
 
-  export const meta = { layout: "plain", middleware: [auth] }
+  export const meta = { layout: "plain", middleware: [auth] } satisfies PageMeta
 </script>
 
 <script lang="ts">

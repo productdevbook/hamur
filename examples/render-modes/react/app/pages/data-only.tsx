@@ -1,7 +1,8 @@
 import { useData } from "@hamur/adapter-react"
+import type { PageMeta } from "hamur/app"
 import type { Route } from "./+types/data-only"
 
-export const meta = { ssr: "data-only" }
+export const meta = { ssr: "data-only" } satisfies PageMeta
 
 export default function DataOnly() {
   const { rows } = useData<Route.Name>()
