@@ -1,7 +1,8 @@
 import { createServer } from "node:net"
 
-const LOW = 10_000
-const SPAN = 20_000
+// Browsers refuse port 10080.
+const LOW = 11_000
+const SPAN = 19_000
 const given = new Set<number>()
 
 function taken(port: number, hostname: string): boolean {
