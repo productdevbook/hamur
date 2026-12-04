@@ -988,7 +988,7 @@ test("a redirect line is left out of _redirects when a more specific key that th
   }
   for (const preset of ["cloudflare", "cloudflare-pages", "netlify"]) {
     const { redirects, listed } = await read(preset)
-    expect(redirects).toBe("/other /o 307\n/other/* /o 307\n")
+    expect(redirects).toBe("/other/* /o 307\n/other /o 307\n")
     expect(listed).toEqual(["/keep /k 307"])
   }
   const { redirects, listed } = await read("static")
