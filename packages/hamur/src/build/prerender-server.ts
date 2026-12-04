@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs"
+import { dirname, join, sep } from "node:path"
 import { pathToFileURL } from "node:url"
 import {
   collectCacheTags,
@@ -26,6 +28,7 @@ import {
   type ShellBuild,
 } from "../shared/prerender.ts"
 import { stringify } from "../shared/serialize.ts"
+import { realPath, WASM_DIR } from "./paths.ts"
 
 const ORIGIN = "http://localhost"
 
@@ -103,8 +106,27 @@ export const answerText = (answer: PrerenderAnswer): string =>
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
+const compiledDirs = new Set<string>()
+
+/** A server for Workers imports its `.wasm` files as `WebAssembly.Module`s; Bun's own import of one gives its path. */
+function compileWasmImports(entry: string): void {
+  const dir = join(realPath(dirname(entry)), WASM_DIR)
+  if (compiledDirs.has(dir) || !existsSync(dir)) return
+  compiledDirs.add(dir)
+  Bun.plugin({
+    name: "hamur-prerender-wasm",
+    setup(build) {
+      build.onLoad({ filter: new RegExp(`^${RegExp.escape(dir + sep)}.+\\.wasm$`) }, async ({ path }) => ({
+        loader: "object",
+        exports: { default: await WebAssembly.compile(await Bun.file(path).arrayBuffer()) },
+      }))
+    },
+  })
+}
+
 /** Imports the built server the way the in-process prerender always has: untraced, with a fresh module, and one shared-data map. */
 export async function loadServer({ entry, sharedData }: ServerEntry): Promise<PrerenderFetch> {
+  compileWasmImports(entry)
   const url = pathToFileURL(entry)
   url.search = `?prerender=${Date.now()}`
   const loaded = (await loadPrerenderServer(() => import(url.href))).default as {

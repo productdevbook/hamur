@@ -1,6 +1,9 @@
 import { realpathSync } from "node:fs"
 import { sep } from "node:path"
 
+/** Where a server build puts each `.wasm` file, below its output directory. */
+export const WASM_DIR = "wasm"
+
 /** The path with every symlink resolved, as Bun's bundler reports it (`/private/var/…` for `/var/…` on macOS); the path itself when it does not exist. */
 export function realPath(path: string): string {
   try {

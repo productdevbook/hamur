@@ -185,17 +185,60 @@ test("a .wasm that is not WebAssembly and an import module name that does not re
   )
 })
 
+const WORKERS_PACKAGE: Record<string, string> = {
+  "node_modules/wasm-package/package.json": JSON.stringify({
+    name: "wasm-package",
+    type: "module",
+    exports: { workerd: "./workerd.js", default: "./default.js" },
+  }),
+  "node_modules/wasm-package/workerd.js": `import mod from "./add.wasm";\nexport const add = new WebAssembly.Instance(mod).exports.add;\n`,
+  "node_modules/wasm-package/default.js": `export const add = () => "not the Workers entry";\n`,
+}
+
+test("a page that a cloudflare build prerenders gets a WebAssembly.Module, from ?module and from a package's default import", async () => {
+  for (const workers of [1, 2]) {
+    const { root } = await wasmApp(
+      {
+        ...WORKERS_PACKAGE,
+        "app/pages/index.load.ts": `import mod from "../add.wasm?module";\nimport { add } from "wasm-package";\nexport const load = () => ({ text: [mod instanceof WebAssembly.Module, add(1, 2)].join() });`,
+        "hamur.config.ts": `export default { framework: "fake", preset: "cloudflare", prerender: { routes: ["/"], workers: ${workers} } };`,
+      },
+      "cloudflare",
+      { "app/add.wasm": addWasm(), "node_modules/wasm-package/add.wasm": addWasm() },
+    )
+    await build(await createContext({ rootDir: root }))
+    expect(payload(await Bun.file(join(root, ".output/public/index.html")).text()).data.index).toEqual({
+      text: "true,3",
+    })
+  }
+}, 120_000)
+
+test("an app file's default import of the plain form fails in a cloudflare build too", async () => {
+  const { root } = await wasmApp(
+    {
+      "app/pages/index.load.ts": `import add from "../add.wasm";\nexport const load = () => ({ add: String(add) });`,
+    },
+    "cloudflare",
+  )
+  await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(
+    DEFAULT_IMPORT.replace("index.ts", "index.load.ts"),
+  )
+}, 120_000)
+
 if (!findWorkerd()) {
   test.skip("workerd not found; skipping (CI installs it)", () => {})
 } else {
-  test("a cloudflare build imports the .wasm natively: a route calling add answers 3, ?module is a WebAssembly.Module and ?init instantiates it, on workerd", async () => {
+  test("a cloudflare build imports the .wasm natively: a route calling add answers 3, ?module is a WebAssembly.Module, also as a package's default import, and ?init instantiates it, on workerd", async () => {
     const app = await wasmApp(
       {
         "GET /add": `import { add } from "../../app/add.wasm";\nexport default () => String(add(1, 2));`,
         "GET /module": `import mod from "../../app/add.wasm?module";\nexport default () => String(mod instanceof WebAssembly.Module);`,
         "GET /init": `import init from "../../app/add.wasm?init";\nexport default async () => String(((await init()).exports.add as (a: number, b: number) => number)(1, 2));`,
+        "GET /package": `import { add } from "wasm-package";\nexport default () => String(add(1, 2));`,
+        ...WORKERS_PACKAGE,
       },
       "cloudflare",
+      { "app/add.wasm": addWasm(), "node_modules/wasm-package/add.wasm": addWasm() },
     )
     await linkPackages(app.root)
     await build(await createContext({ rootDir: app.root }))
@@ -206,5 +249,6 @@ if (!findWorkerd()) {
     expect(await (await fetch(`${served.origin}/add`)).text()).toBe("3")
     expect(await (await fetch(`${served.origin}/module`)).text()).toBe("true")
     expect(await (await fetch(`${served.origin}/init`)).text()).toBe("3")
+    expect(await (await fetch(`${served.origin}/package`)).text()).toBe("3")
   }, 120_000)
 }
