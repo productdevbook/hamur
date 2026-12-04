@@ -14,8 +14,8 @@
     "postinstall": "hamur typegen"
   },
   "dependencies": {
-    "@hamur/adapter-solid": "^0.0.1",
-    "hamur": "^0.0.1"
+    "@hamur/adapter-solid": "^0.0.2",
+    "hamur": "^0.0.2"
   },
   "devDependencies": {
     "@babel/core": "^8.1.4",

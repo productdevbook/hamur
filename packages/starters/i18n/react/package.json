@@ -14,9 +14,9 @@
     "postinstall": "hamur typegen"
   },
   "dependencies": {
-    "@hamur/adapter-react": "^0.0.1",
-    "@hamur/i18n": "^0.0.1",
-    "hamur": "^0.0.1",
+    "@hamur/adapter-react": "^0.0.2",
+    "@hamur/i18n": "^0.0.2",
+    "hamur": "^0.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

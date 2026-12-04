@@ -14,8 +14,8 @@
     "postinstall": "hamur typegen"
   },
   "dependencies": {
-    "@hamur/adapter-vue": "^0.0.1",
-    "hamur": "^0.0.1"
+    "@hamur/adapter-vue": "^0.0.2",
+    "hamur": "^0.0.2"
   },
   "devDependencies": {
     "@tanstack/vue-query": "^5.108.4",
