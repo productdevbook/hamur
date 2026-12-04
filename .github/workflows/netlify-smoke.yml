@@ -3,6 +3,14 @@ name: netlify-smoke
 on:
   push:
     branches: [main]
+    paths:
+      - "**"
+      - "!apps/**"
+      - "!bench/**"
+      - "!examples/**"
+      - "!scripts/**"
+      - "!*.md"
+      - "!packages/*/README.md"
   pull_request:
     branches: [main]
     paths:

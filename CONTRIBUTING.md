@@ -27,14 +27,15 @@ cd my-app && bun add hamur@link:hamur @hamur/adapter-react@link:@hamur/adapter-r
 
 ## Preview packages
 
-Every pull request, also one from a fork, and every push to `main` publishes its packages to [pkg.pr.new](https://pkg.pr.new), so you
-can try a change before it is merged or released. Install `hamur` and your adapter in one `bun add`, from the same commit:
+A pull request that changes what is published, also one from a fork, publishes its packages to [pkg.pr.new](https://pkg.pr.new), and
+so does such a push to `main`, so you can try a change before it is merged or released. A change to the docs, the tests or the
+examples alone publishes nothing. Install `hamur` and your adapter in one `bun add`, from the same commit:
 
 ```sh
 bun add https://pkg.pr.new/productdevbook/hamur/hamur@<sha> https://pkg.pr.new/productdevbook/hamur/@hamur/adapter-react@<sha>
 ```
 
-`<sha>` is the full SHA of the commit, or `main` for the newest commit of `main`. The comment on the pull request has the line of
+`<sha>` is the full SHA of the commit, or `main` for the newest one that `main` published. The comment on the pull request has the line of
 each package. Add a module by its URL too: `hamur module add` looks for it on npm, where a preview is not.
 
 ## Rules

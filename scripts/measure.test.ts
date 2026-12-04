@@ -317,7 +317,7 @@ describe("the workflow and the shared bench code", () => {
     expect(job).toBeDefined()
     expect(job.needs).toBe("gate")
     expect(job.if).toBe(
-      "${{ !cancelled() && github.event_name != 'schedule' && needs.gate.outputs.changed != 'false' }}",
+      "${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'metrics') }}",
     )
     expect(job["continue-on-error"]).toBe(true)
     expect(job["timeout-minutes"]).toBe(25)

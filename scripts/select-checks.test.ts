@@ -1,0 +1,106 @@
+import { expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { selectChecks, type Job } from "./select-checks.ts"
+
+const REPO = join(import.meta.dir, "..")
+const LIGHT: Job[] = [
+  "workerd",
+  "wrangler-dev",
+  "conformance",
+  "browser",
+  "webkit",
+  "check-macos",
+  "metrics",
+  "preview",
+]
+const everything = { skip: [], tests: [] }
+
+test.each([
+  "packages/hamur/src/index.ts",
+  "packages/hamur/templates/react/README.md",
+  "packages/starters/docs/html/content/index.md",
+  "bun.lock",
+  "package.json",
+  "bunfig.toml",
+  "tsconfig/base.json",
+  "LICENSE",
+  ".github/workflows/docs.yml",
+  "scripts/select-checks.ts",
+  "a-new-folder/file.ts",
+])("%s runs everything", (path) => {
+  expect(selectChecks([path])).toEqual(everything)
+  expect(selectChecks(["apps/web/content/01-start.md", path])).toEqual(everything)
+})
+
+test("not knowing what changed runs everything", () => {
+  expect(selectChecks(undefined)).toEqual(everything)
+  expect(selectChecks([])).toEqual(everything)
+})
+
+test.each([
+  "apps/web/content/03-routing.md",
+  "apps/web/app/pages/index.ts",
+  "CONTRIBUTING.md",
+  "packages/hamur/README.md",
+  "examples/todo/server/index.ts",
+  "bench/run.ts",
+  "scripts/check-links.ts",
+  ".github/ISSUE_TEMPLATE/bug.yml",
+])("%s runs the tests of scripts and apps/web, and no job that builds a package", (path) => {
+  const { skip, tests } = selectChecks([path])
+  expect(skip).toEqual(LIGHT)
+  expect(tests).toContain("apps/web")
+  expect(tests).toContain("scripts/release.test.ts")
+  expect(tests).toContain("scripts/lib/roots.test.ts")
+})
+
+test("a script of a job runs that job", () => {
+  expect(selectChecks(["scripts/release.ts"]).skip).toEqual(LIGHT.filter((job) => job !== "preview"))
+  expect(selectChecks(["scripts/measure.ts"]).skip).toEqual(LIGHT.filter((job) => job !== "metrics"))
+  expect(selectChecks(["scripts/release.ts", "bench/lib.ts", "README.md"]).skip).toEqual(
+    LIGHT.filter((job) => job !== "preview" && job !== "metrics"),
+  )
+})
+
+test("a change to the tests runs every test and publishes no preview", () => {
+  expect(selectChecks(["tests/browser/hmr.test.ts"])).toEqual({ skip: ["preview"], tests: [] })
+  expect(selectChecks(["tests/cli.test.ts", "README.md"])).toEqual({ skip: ["preview"], tests: [] })
+})
+
+const listed = Bun.spawnSync(["git", "ls-files", "-z", "packages", "tests", "bench"], { cwd: REPO })
+const files = listed.stdout.toString().split("\0").filter(Boolean)
+const texts = new Map(
+  files
+    .filter((file) => /\.test\.tsx?$/.test(file) || /^(?:tests\/utils|packages\/[^/]+\/test)\/[^/]+\.ts$/.test(file))
+    .map((file) => [file, readFileSync(join(REPO, file), "utf8")]),
+)
+
+/** `apps/web` in a temporary folder, not the repository's. */
+const ELSEWHERE = ["packages/hamur/src/config/detect.test.ts"]
+
+test("a test that reads the docs runs when what it reads changes", () => {
+  const missed: string[] = []
+  let readers = 0
+  for (const [file, text] of texts) {
+    if (ELSEWHERE.includes(file)) continue
+    for (const [path] of text.matchAll(/\bapps\/web\/[\w./-]*/g)) {
+      const name = file.split("/").pop()!
+      const tests = /\.test\./.test(name)
+        ? [file]
+        : [...texts]
+            .filter(([other, source]) => /\.test\./.test(other) && source.includes(`/${name}"`))
+            .map(([other]) => other)
+      for (const reader of tests) {
+        readers++
+        const changed = /\.\w+$/.test(path) ? path : `${path.replace(/\/$/, "")}/x`
+        const selection = selectChecks([changed])
+        const runs = selection.tests.length === 0 || selection.tests.some((filter) => reader.includes(filter))
+        if (!runs || (reader.startsWith("tests/browser/") && selection.skip.includes("browser")))
+          missed.push(`${reader} reads ${path}`)
+      }
+    }
+  }
+  expect(missed).toEqual([])
+  expect(readers).toBeGreaterThan(0)
+})

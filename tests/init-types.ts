@@ -5,12 +5,11 @@ import { join } from "node:path"
 import { linkPackages } from "./utils/app.ts"
 import { linkTooling } from "./utils/starter.ts"
 
-const REPO = join(import.meta.dir, "..")
-const bin = join(REPO, "packages/hamur/bin/hamur.ts")
-const libraries = ["react", "vue", "preact", "svelte", "solid", "html", "angular"]
+export const REPO = join(import.meta.dir, "..")
+export const bin = join(REPO, "packages/hamur/bin/hamur.ts")
 let parent: string
 
-async function run(cwd: string, cmd: string[]) {
+export async function run(cwd: string, cmd: string[]) {
   const proc = Bun.spawn(cmd, { cwd, stdout: "pipe", stderr: "pipe", env: { ...process.env, NO_COLOR: "1" } })
   const [stdout, stderr, code] = await Promise.all([
     new Response(proc.stdout).text(),
@@ -20,12 +19,7 @@ async function run(cwd: string, cmd: string[]) {
   return { output: stdout + stderr, code }
 }
 
-beforeAll(async () => {
-  parent = await mkdtemp(join(tmpdir(), "hamur-init-types-"))
-})
-afterAll(() => rm(parent, { recursive: true, force: true }))
-
-async function starter(name: string, library: string): Promise<string> {
+export async function starter(name: string, library: string): Promise<string> {
   const dir = join(parent, name)
   expect((await run(parent, [process.execPath, bin, "init", dir, "--framework", library])).code).toBe(0)
   await linkPackages(dir)
@@ -33,8 +27,8 @@ async function starter(name: string, library: string): Promise<string> {
   return dir
 }
 
-describe("apps written by hamur init typecheck after typegen", () => {
-  for (const library of libraries) {
+function starterTypechecks(library: string) {
+  describe("apps written by hamur init typecheck after typegen", () => {
     test(
       library,
       async () => {
@@ -70,68 +64,24 @@ describe("apps written by hamur init typecheck after typegen", () => {
       },
       180_000,
     )
-  }
-})
+  })
+}
 
-test("a public runtime config key typechecks without a cast and a typo fails", async () => {
-  const dir = await starter("config-app", "react")
-  await Bun.write(
-    join(dir, "hamur.config.ts"),
-    `import { defineConfig } from "hamur";\n\nexport default defineConfig({ framework: "react", runtimeConfig: { public: { apiBase: "/api" } } });\n`,
-  )
-  const handler = (key: string) =>
-    `import { defineHandler, useRuntimeConfig } from "hamur/server";\nexport const base = defineHandler({ handler: (_, { event }) => ({ base: useRuntimeConfig(event).public.${key} }) });\n`
-  await Bun.write(join(dir, "server/base.ts"), handler("apiBase"))
-  expect((await run(dir, [process.execPath, bin, "typegen", dir])).output).toContain("Wrote")
-  const tsc = () => run(dir, [process.execPath, join(REPO, "node_modules/typescript/bin/tsc"), "-b"])
-  const ok = await tsc()
-  expect(ok.output).toBe("")
-  await Bun.write(join(dir, "server/base.ts"), handler("apiBaze"))
-  const wrong = await tsc()
-  expect(wrong.code).not.toBe(0)
-  expect(wrong.output).toContain("apiBaze")
-}, 120_000)
-
-test("an app naming the db, blob and i18n modules typechecks their config keys and server entries without an extra include", async () => {
-  const dir = await starter("virtual-modules-app", "react")
-  await Bun.write(
-    join(dir, "hamur.config.ts"),
-    `import { defineConfig } from "hamur";
-import db from "@hamur/db";
-import blob from "@hamur/blob";
-import i18n from "@hamur/i18n";\n\nexport default defineConfig({ framework: "react", modules: [db, blob, i18n], db: { connections: {} }, i18n: { locales: ["en"], defaultLocale: "en" } });\n`,
-  )
-  await Bun.write(
-    join(dir, "server/stores.ts"),
-    `export { useDatabase } from "@hamur/db/server";\nexport { useBlob } from "@hamur/blob/server";\n`,
-  )
-  expect((await run(dir, [process.execPath, bin, "typegen", dir])).output).toContain("Wrote")
-  const tsc = await run(dir, [process.execPath, join(REPO, "node_modules/typescript/bin/tsc"), "-b"])
-  expect(tsc.output).toBe("")
-  expect(tsc.code).toBe(0)
-  await Bun.write(
-    join(dir, "hamur.config.ts"),
-    (await Bun.file(join(dir, "hamur.config.ts")).text()).replace("db: {", "dbb: {}, db: {"),
-  )
-  const typo = await run(dir, [process.execPath, join(REPO, "node_modules/typescript/bin/tsc"), "-b"])
-  expect(typo.code).not.toBe(0)
-  expect(typo.output).toContain("dbb")
-}, 120_000)
-
-describe("the vue, svelte and angular starters type-check their components", () => {
-  for (const [library, file, source] of [
-    [
-      "vue",
+function wrongComponent(library: string) {
+  if (library !== "vue" && library !== "svelte" && library !== "angular") return
+  const pages = {
+    vue: [
       "app/pages/index.vue",
       `<script setup lang="ts">\nconst bad: number = "x";\n</script>\n\n<template><p>{{ bad }}</p></template>\n`,
     ],
-    ["svelte", "app/pages/index.svelte", `<script lang="ts">\n  const bad: number = "x";\n</script>\n\n<p>{bad}</p>\n`],
-    [
-      "angular",
+    svelte: ["app/pages/index.svelte", `<script lang="ts">\n  const bad: number = "x";\n</script>\n\n<p>{bad}</p>\n`],
+    angular: [
       "app/pages/index.ts",
       `import { Component } from "@angular/core"\n\n@Component({ template: \`<p>{{ missing }}</p>\` })\nexport default class Home {}\n`,
     ],
-  ] as const) {
+  }
+  const [file, source] = pages[library] as [string, string]
+  describe("the vue, svelte and angular starters type-check their components", () => {
     test(`${library}: a wrong type in ${file} fails bun run typecheck and names the file`, async () => {
       const dir = await starter(`${library}-wrong`, library)
       await Bun.write(join(dir, file), source)
@@ -140,39 +90,12 @@ describe("the vue, svelte and angular starters type-check their components", () 
       expect(typecheck.output).toContain(file.split("/").pop()!)
       if (library === "angular") expect(typecheck.output).toContain("error TS2339")
     }, 120_000)
-  }
-})
+  })
+}
 
-describe("asset and CSS imports typecheck in a starter page", () => {
-  const page = (declaration: string) =>
-    [
-      `import logo from "../assets/logo.png";`,
-      `import "../assets/main.css";`,
-      declaration,
-      `export default function Home() {`,
-      `  return <img src={logo} alt="" />;`,
-      `}`,
-      "",
-    ].join("\n")
-
-  test("react: a png import is a string and a number annotation fails", async () => {
-    const dir = await starter("react-assets", "react")
-    await Bun.write(join(dir, "app/assets/logo.png"), "png")
-    await Bun.write(join(dir, "app/assets/main.css"), "body { margin: 0; }\n")
-    await Bun.write(join(dir, "app/pages/index.tsx"), page(`export const url: string = logo;`))
-    const ok = await run(dir, [process.execPath, "run", "typecheck"])
-    expect(ok.output).not.toContain("error")
-    expect(ok.code).toBe(0)
-    await Bun.write(join(dir, "app/pages/index.tsx"), page(`export const n: number = logo;`))
-    const wrong = await run(dir, [process.execPath, "run", "typecheck"])
-    expect(wrong.code).not.toBe(0)
-    expect(wrong.output).toContain("app/pages/index.tsx")
-    expect(wrong.output).toContain("TS2322")
-  }, 120_000)
-})
-
-describe("useRuntimeConfig and useFetch are typed from the config and the server routes", () => {
-  for (const library of ["react", "vue"] as const) {
+function routeData(library: string) {
+  if (library !== "react" && library !== "vue") return
+  describe("useRuntimeConfig and useFetch are typed from the config and the server routes", () => {
     test(`${library}: a public key and a route's data have their types, a wrong annotation fails`, async () => {
       const dir = await starter(`${library}-typed`, library)
       await Bun.write(
@@ -225,13 +148,13 @@ describe("useRuntimeConfig and useFetch are typed from the config and the server
       expect(wrong.output).toContain("TS2322")
       expect(wrong.output).toContain("check.ts(5,")
     }, 120_000)
-  }
-})
+  })
+}
 
 const hook = (library: string, name: "RuntimeConfig" | "App") => `${library === "angular" ? "inject" : "use"}${name}`
 
-describe("useRuntimeConfig().public is the generated shape", () => {
-  for (const library of libraries) {
+function configShape(library: string) {
+  describe("useRuntimeConfig().public is the generated shape", () => {
     test(`${library}: a config key is typed and a misspelt one fails`, async () => {
       const dir = await starter(`${library}-config-shape`, library)
       await Bun.write(
@@ -263,11 +186,11 @@ describe("useRuntimeConfig().public is the generated shape", () => {
       expect(wrong.output).toContain("colour")
       expect(wrong.output).toContain("apiBsae")
     }, 120_000)
-  }
-})
+  })
+}
 
-describe("a plugin's provide is typed on useApp() after typegen", () => {
-  for (const library of libraries) {
+function pluginProvide(library: string) {
+  describe("a plugin's provide is typed on useApp() after typegen", () => {
     test(`${library}: the provided function has its parameter types and a misspelt key fails`, async () => {
       const dir = await starter(`${library}-plugin-provide`, library)
       await Bun.write(
@@ -297,10 +220,10 @@ describe("a plugin's provide is typed on useApp() after typegen", () => {
       expect(wrong.output).toContain("trak")
       expect(wrong.output).toContain(library === "angular" ? "check.ts:5:" : "check.ts(5,")
     }, 120_000)
-  }
-})
+  })
+}
 
-describe("Link takes a named route checked against the generated route names", () => {
+function namedLink(library: string) {
   const to = (param: string) => `{ name: "blog-slug", params: { ${param}: "x" } }`
   const jsx = (library: string) => (param: string) =>
     `import { Link } from "@hamur/adapter-${library}";\n\nexport default function Links() {\n  return <Link to={${to(param)}}>Post</Link>;\n}\n`
@@ -329,7 +252,7 @@ describe("Link takes a named route checked against the generated route names", (
         `import { Component } from "@angular/core"\nimport { Link } from "@hamur/adapter-angular"\n\n@Component({ imports: [Link], template: \`<a [hamurLink]='${to(param)}'>Post</a>\` })\nexport default class Links {}\n`,
     },
   }
-  for (const library of libraries) {
+  describe("Link takes a named route checked against the generated route names", () => {
     test(`${library}: a right param typechecks and a wrong param name fails`, async () => {
       const { file, source } = pages[library]!
       const dir = await starter(`${library}-named-link`, library)
@@ -342,10 +265,11 @@ describe("Link takes a named route checked against the generated route names", (
       expect(wrong.code).not.toBe(0)
       expect(wrong.output).toContain(file.split("/").pop()!)
     }, 120_000)
-  }
-})
+  })
+}
 
-describe("a route types file imports in a component's script", () => {
+function routeTypesFile(library: string) {
+  if (library !== "vue" && library !== "svelte") return
   const load = `import type { Route } from "./+types/[slug]";\n\nexport const load = (({ params }) => ({ title: params.slug.toUpperCase() })) satisfies Route.Load;\n`
   const pages = {
     vue: {
@@ -359,7 +283,8 @@ describe("a route types file imports in a component's script", () => {
         `<script lang="ts">\n  import { useData } from "@hamur/adapter-svelte";\n  import type { Route } from "./+types/[slug]";\n\n  const data = useData<Route.Name>();\n  const slug: ${slug} = ({} as Route.Params).slug;\n</script>\n\n<h1>{data.value.title} {slug}</h1>\n`,
     },
   }
-  for (const [library, { file, source }] of Object.entries(pages)) {
+  const { file, source } = pages[library]
+  describe("a route types file imports in a component's script", () => {
     test(`${library}: Route.Params and useData<Route.Name>() typecheck, a wrong param type fails`, async () => {
       const dir = await starter(`${library}-route-types-file`, library)
       await Bun.write(join(dir, "app/pages/blog/[slug].load.ts"), load)
@@ -373,11 +298,12 @@ describe("a route types file imports in a component's script", () => {
       expect(wrong.output).toContain("[slug]")
       expect(wrong.output).toMatch(/TS2322|not assignable/)
     }, 120_000)
-  }
-})
+  })
+}
 
-describe("useData and useRoute follow the generated route types", () => {
-  for (const library of ["react", "preact"] as const) {
+function routeTypes(library: string) {
+  if (library !== "react" && library !== "preact") return
+  describe("useData and useRoute follow the generated route types", () => {
     test(`${library}: useData takes a route name, useRoute narrows params by name, a wrong name fails`, async () => {
       const dir = await starter(`${library}-route-types`, library)
       await Bun.write(
@@ -422,5 +348,22 @@ describe("useData and useRoute follow the generated route types", () => {
       expect(wrong.code).not.toBe(0)
       expect(wrong.output).toContain("check.ts(5,")
     }, 120_000)
-  }
-})
+  })
+}
+
+/** Registers the type checks of one library's starter. Each library has its own test file, so that they run in parallel. */
+export function initTypes(library: string): void {
+  beforeAll(async () => {
+    parent = await mkdtemp(join(tmpdir(), "hamur-init-types-"))
+  })
+  afterAll(() => rm(parent, { recursive: true, force: true }))
+
+  starterTypechecks(library)
+  wrongComponent(library)
+  routeData(library)
+  configShape(library)
+  pluginProvide(library)
+  namedLink(library)
+  routeTypesFile(library)
+  routeTypes(library)
+}

@@ -1,0 +1,111 @@
+import { join } from "node:path"
+
+/** The jobs a change can leave out. `preview` is the job of preview.yml, the others are jobs of check.yml. */
+const OPTIONAL = [
+  "workerd",
+  "wrangler-dev",
+  "conformance",
+  "browser",
+  "webkit",
+  "check-macos",
+  "metrics",
+  "preview",
+] as const
+/** The jobs that a pull request's full run has passed already when `main` gets the same tree. */
+const TESTED = ["static", "check", "workerd", "wrangler-dev", "conformance", "browser", "webkit"] as const
+
+/** The shards of the job `check` when every test runs. */
+export const SHARDS = [1, 2, 3]
+
+export type Job = (typeof OPTIONAL)[number] | (typeof TESTED)[number]
+
+interface Rule {
+  paths: string[]
+  skip: readonly Job[]
+  /** Filters for `bun test`, next to those of `scripts` and `apps/web`; without it every test runs. */
+  tests?: string[]
+}
+
+const allBut = (job: Job) => OPTIONAL.filter((name) => name !== job)
+
+/** The first rule that matches a path decides; a path that no rule matches runs everything. */
+const RULES: Rule[] = [
+  {
+    // Read by a job that the rules below leave out.
+    paths: [
+      "scripts/select-checks.ts",
+      "scripts/shard-tests.ts",
+      "scripts/install-arial.sh",
+      "scripts/typegen-all.ts",
+      "scripts/lib/roots.ts",
+      "apps/web/public/fonts/**",
+      "apps/web/samples/{notifications,testing}/**",
+    ],
+    skip: [],
+  },
+  { paths: ["tests/**", "apps/playground/**"], skip: ["preview"] },
+  {
+    paths: ["scripts/{release,changelog}.ts", "scripts/lib/source.ts"],
+    skip: allBut("preview"),
+    tests: [],
+  },
+  {
+    paths: ["scripts/measure.ts", "scripts/lib/measurements.ts", "bench/lib.ts"],
+    skip: allBut("metrics"),
+    tests: ["bench/lib.test.ts", "tests/measure.test.ts"],
+  },
+  {
+    paths: ["apps/web/**"],
+    skip: OPTIONAL,
+    tests: [
+      "packages/auth/src/server/auth-link-server.test.ts",
+      "packages/content/src/build/search.test.ts",
+      "packages/hamur/src/cli/migrate",
+    ],
+  },
+  { paths: ["examples/**"], skip: OPTIONAL, tests: ["tests/examples.test.ts", "tests/examples-types.test.ts"] },
+  {
+    paths: ["bench/**"],
+    skip: OPTIONAL,
+    tests: ["bench/lib.test.ts", "packages/hamur/src/build/one-resolve.test.ts"],
+  },
+  {
+    paths: ["scripts/**", "*.md", "packages/*/README.md", ".github/*", ".github/ISSUE_TEMPLATE/**"],
+    skip: OPTIONAL,
+    tests: [],
+  },
+]
+
+export interface Selection {
+  skip: Job[]
+  /** Filters for `bun test`; empty runs every test. */
+  tests: string[]
+}
+
+/** What to leave out when `paths` changed. Not knowing what changed, `undefined` or no path at all, runs everything. */
+export function selectChecks(paths: readonly string[] | undefined): Selection {
+  const rules = paths?.map((path) => RULES.find((rule) => rule.paths.some((glob) => new Bun.Glob(glob).match(path))))
+  if (!rules?.length) return { skip: [], tests: [] }
+  const skip = OPTIONAL.filter((job) => rules.every((rule) => rule?.skip.includes(job)))
+  if (!rules.every((rule) => rule?.tests)) return { skip, tests: [] }
+  // `scripts/` alone would also match `packages/scripts/`.
+  const own = [...new Bun.Glob("scripts/**/*.test.ts").scanSync(join(import.meta.dir, ".."))].map((path) =>
+    path.replaceAll("\\", "/"),
+  )
+  return { skip, tests: [...new Set([...own, "apps/web", ...rules.flatMap((rule) => rule!.tests!)])].sort() }
+}
+
+/** The paths that differ between two commits, with both names of a renamed file; `undefined` when git cannot tell. */
+function changedPaths(base: string): string[] | undefined {
+  const diff = Bun.spawnSync(["git", "diff", "--name-only", "--no-renames", "-z", base, "HEAD", "--"])
+  return diff.exitCode === 0 ? diff.stdout.toString().split("\0").filter(Boolean) : undefined
+}
+
+if (import.meta.main) {
+  const [base, tested] = process.argv.slice(2)
+  const { skip, tests } = selectChecks(base ? changedPaths(base) : undefined)
+  // The few selected tests fill one shard.
+  const shards = tests.length ? [1] : SHARDS
+  const skipped = tested === "tested" ? [...new Set<Job>([...skip, ...TESTED])] : skip
+  console.log(`skip=${JSON.stringify(skipped)}\ntests=${tests.join(" ")}\nshards=${JSON.stringify(shards)}`)
+}

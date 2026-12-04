@@ -21,7 +21,7 @@
   "scripts": {
     "typegen": "bun scripts/typegen-all.ts",
     "typecheck": "bun run typegen && tsc -b && bun scripts/typecheck-roots.ts",
-    "test": "bun test --parallel=7 --timeout 60000",
+    "test": "bun test --parallel=7 --timeout 60000 --timings=tests/timings/check.json",
     "test:browser": "bun test --preload ./tests/browser/setup.ts tests/browser",
     "link": "bun scripts/link.ts",
     "docs:registry": "bun scripts/registry-pages.ts",

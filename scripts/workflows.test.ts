@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
+import { SHARDS } from "./select-checks.ts"
 
 interface Step {
   id?: string
@@ -114,18 +115,22 @@ describe("the preview packages", () => {
   const { workflow } = workflows.find(({ file }) => file === "preview.yml")!
   const { preview } = workflow.jobs
 
-  test("are built for every pull request and every push to main, in the public repository only", () => {
+  test("are built in the public repository only, when the selection does not leave them out", () => {
     expect(workflow.on).toEqual({ push: { branches: ["main"] }, pull_request: null })
-    expect(Object.keys(workflow.jobs)).toEqual(["preview"])
-    expect(preview!.if).toBe("github.repository == 'productdevbook/hamur'")
+    expect(Object.keys(workflow.jobs)).toEqual(["select", "preview"])
+    expect(workflow.jobs.select!.if).toBe("github.repository == 'productdevbook/hamur'")
+    expect(preview!.needs).toBe("select")
+    expect(preview!.if).toBe("${{ !contains(fromJSON(needs.select.outputs.skip || '[]'), 'preview') }}")
   })
 
   test("come from a job without a secret, a write permission or a cache", () => {
     expect(workflow.permissions).toEqual({ contents: "read" })
-    expect(preview!.permissions).toBeUndefined()
     expect(/secrets|github\.token/.test(JSON.stringify(workflow))).toBe(false)
-    expect(labels(preview!).filter((label) => label.includes("cache"))).toEqual([])
-    for (const { uses, with: input } of preview!.steps) {
+    for (const job of Object.values(workflow.jobs)) {
+      expect(job.permissions).toBeUndefined()
+      expect(labels(job).filter((label) => label.includes("cache"))).toEqual([])
+    }
+    for (const { uses, with: input } of Object.values(workflow.jobs).flatMap((job) => job.steps)) {
       expect(uses ?? "").not.toContain("cache")
       if (uses?.startsWith("oven-sh/setup-bun@")) expect(input?.["no-cache"]).toBe(true)
       if (uses?.startsWith("actions/setup-node@")) expect(input).toEqual({ "node-version": 24 })
@@ -193,18 +198,20 @@ describe("the required check", () => {
   const check = workflows.find(({ file }) => file === "check.yml")!.workflow
   const script = (job: string, id: string) => check.jobs[job]!.steps.find((step) => step.id === id)!.run!
 
-  async function runStep(run: string, env: Record<string, string>, artifacts: unknown[] = []) {
+  async function runStep(run: string, env: Record<string, string>, artifacts: unknown[] = [], green = "") {
     const dir = await mkdtemp(join(tmpdir(), "hamur-workflow-"))
     try {
       await writeFile(join(dir, "out"), "")
       await writeFile(join(dir, "commit.json"), JSON.stringify({ tree: { sha: "abc" } }))
       await writeFile(join(dir, "artifacts.json"), JSON.stringify({ artifacts }))
+      await writeFile(join(dir, "runs.json"), JSON.stringify({ workflow_runs: green ? [{ head_sha: green }] : [] }))
       await writeFile(
         join(dir, "gh"),
         `#!/usr/bin/env bash
 case "$2" in
   */git/commits/*) file=commit ;;
   *name=tested-tree-abc*) file=artifacts ;;
+  *check.yml/runs*branch=main*event=push*status=success*) file=runs ;;
   *) exit 1 ;;
 esac
 jq -r "$4" "${dir}/$file.json"
@@ -243,13 +250,24 @@ jq -r "$4" "${dir}/$file.json"
     expect([tested.needs!].flat().sort()).toEqual(required.sort())
   })
 
-  test("`tested` fails unless every job succeeded", async () => {
-    const run = (result: string, changed?: string) =>
+  test("every job runs unless the selection names that job", () => {
+    const always = ["gate", "tested", "metrics-comment", "check-windows", "check-node-latest"]
+    for (const [name, job] of Object.entries(check.jobs)) {
+      if (always.includes(name)) continue
+      expect([job.needs].flat(), name).toContain("gate")
+      expect(job.if, name).toContain(`!contains(fromJSON(needs.gate.outputs.skip || '[]'), '${name}') }}`)
+    }
+  })
+
+  test("`check` has the shards of the selection, also in a run without one", () => {
+    const { matrix } = (check.jobs.check as unknown as { strategy: { matrix: { shard: string } } }).strategy
+    expect(matrix.shard).toBe(`\${{ fromJSON(needs.gate.outputs.shards || '${JSON.stringify(SHARDS)}') }}`)
+  })
+
+  test("`tested` fails unless every job succeeded or was left out by the selection", async () => {
+    const run = (result: string, outputs: Record<string, string> = {}, gate = "success") =>
       runStep(script("tested", "tree"), {
-        NEEDS: JSON.stringify({
-          gate: { result: "success", outputs: { changed } },
-          static: { result, outputs: {} },
-        }),
+        NEEDS: JSON.stringify({ gate: { result: gate, outputs }, static: { result, outputs: {} } }),
       })
     const passed = await run("success")
     expect([passed.code, passed.output]).toEqual([0, "tree=abc\n"])
@@ -258,8 +276,21 @@ jq -r "$4" "${dir}/$file.json"
       expect([failed.code, failed.output]).toEqual([1, ""])
       expect(failed.log).toContain(`::error::not successful: static (${result})`)
     }
-    const unchanged = await run("skipped", "false")
-    expect([unchanged.code, unchanged.output]).toEqual([0, ""])
+    const selected = await run("skipped", { skip: '["browser","static"]', tests: "apps/web" })
+    expect([selected.code, selected.output]).toEqual([0, ""])
+    for (const result of ["failure", "cancelled"])
+      expect((await run(result, { skip: '["static"]', tests: "" })).code, result).toBe(1)
+    expect((await run("skipped", { skip: '["browser"]', tests: "" })).code).toBe(1)
+    expect((await run("success", {}, "failure")).code).toBe(1)
+  })
+
+  test("`tested` marks a tree as tested only after a run of everything", async () => {
+    const run = (outputs: Record<string, string>) =>
+      runStep(script("tested", "tree"), {
+        NEEDS: JSON.stringify({ gate: { result: "success", outputs }, static: { result: "success", outputs: {} } }),
+      })
+    expect(await run({ skip: '["preview"]', tests: "" })).toMatchObject({ code: 0, output: "tree=abc\n" })
+    expect(await run({ skip: "[]", tests: "apps/web" })).toMatchObject({ code: 0, output: "" })
   })
 
   test("`gate` counts only a tested tree that a run of this repository's own branch uploaded", async () => {
@@ -274,25 +305,28 @@ jq -r "$4" "${dir}/$file.json"
     expect(await find(fork, own)).toBe("tested=true\n")
   })
 
-  test("`gate` skips the checks only when every changed path is in UNCHECKED_PATHS", async () => {
-    const diff = async (change: string, before = "") => {
-      const commit = "git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q"
-      const setup = `git init -q repo
+  test("`gate` compares main with its last green commit, and with nothing when there is none", async () => {
+    const commit = "git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false commit -q --allow-empty"
+    const find = async (green: string) => {
+      const setup = `git init -q origin
+${commit.replace("git", "git -C origin")} -m 1
+git clone -q origin repo
 cd repo
-mkdir notes
-echo 1 > notes/a
-echo 1 > code
-git add notes/a code
-${commit} -m 1
-${change}
-${commit} -m 2
 `
-      const env = { UNCHECKED_PATHS: ":!notes", BEFORE: before }
-      return (await runStep(setup + script("gate", "diff"), env)).output
+      return (await runStep(setup + script("gate", "green"), {}, [], green)).output
     }
-    expect(await diff("echo 2 > notes/a; git add notes/a")).toBe("changed=false\n")
-    expect(await diff("echo 2 > notes/a; echo 2 > code; git add notes/a code")).toBe("changed=true\n")
-    expect(await diff("git mv code notes/code")).toBe("changed=true\n")
-    expect(await diff("echo 2 > notes/a; git add notes/a", "0000000")).toBe("changed=true\n")
+    expect(await find("")).toBe("base=\n")
+    expect(await find("HEAD")).toBe("base=HEAD\n")
+    expect(await find("0123456789012345678901234567890123456789")).toBe("base=\n")
   })
+})
+
+test("the three deploy smoke tests run on main for the same changes", () => {
+  const pushes = ["cloudflare-smoke.yml", "netlify-smoke.yml", "vercel.yml"].map(
+    (name) =>
+      (workflows.find(({ file }) => file === name)!.workflow.on as Record<string, { paths: string[] }>).push!.paths,
+  )
+  expect(pushes[0]![0]).toBe("**")
+  expect(pushes[0]).toContain("!apps/**")
+  for (const paths of pushes) expect(paths).toEqual(pushes[0]!)
 })
