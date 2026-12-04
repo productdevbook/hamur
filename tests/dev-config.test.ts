@@ -11,6 +11,7 @@ import { devCookieValue } from "../packages/hamur/src/dev/dev-data.ts"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, linkPackages, writeDoorFiles } from "./utils/app.ts"
+import { freePort, startOnFreePort } from "./utils/ports.ts"
 import { LOCATOR_ICON, TAB_ICONS } from "../packages/devtools/src/icons.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
@@ -26,25 +27,6 @@ afterEach(async () => {
   for (const server of servers.splice(0)) await server.stop(true)
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
 })
-
-function taken(port: number, hostname: string): boolean {
-  try {
-    Bun.serve({ port, hostname, fetch: () => new Response() }).stop(true)
-    return false
-  } catch (error) {
-    return (error as { code?: unknown }).code === "EADDRINUSE"
-  }
-}
-
-/** macOS hands out a wildcard port another process holds on 127.0.0.1, which `localhost` then cannot bind. */
-function freePort(): number {
-  while (true) {
-    const probe = Bun.serve({ port: 0, fetch: () => new Response() })
-    const { port } = probe
-    probe.stop(true)
-    if (!taken(port!, "127.0.0.1") && !taken(port!, "::1")) return port!
-  }
-}
 
 function hold(port: number, hostname?: string): Bun.Server<undefined> | undefined {
   try {
@@ -129,17 +111,25 @@ function spawnDev(root: string, options: StartOptions = {}) {
   return { proc, output: () => text, stderr: () => stderr, drained: Promise.all(drained) }
 }
 
+async function localOf(dev: ReturnType<typeof spawnDev>): Promise<string> {
+  for (const end = Date.now() + 30_000; Date.now() < end; await Bun.sleep(100)) {
+    const base = dev.output().match(/Local: (\S+)\/\n/)?.[1]
+    if (base) return base
+    if (dev.proc.exitCode !== null) {
+      await dev.drained
+      throw new Error(`hamur dev exited with ${dev.proc.exitCode} before it listened:\n${dev.output()}`)
+    }
+  }
+  throw new Error(`Timed out waiting for the dev server\n${dev.output()}`)
+}
+
 async function start(files: Record<string, string>, options: StartOptions = {}) {
   const root = await app(files)
-  const dev = spawnDev(root, options)
-  const local = await until(
-    async () => dev.output().match(/Local: (\S+)\/\n/)?.[1],
-    (value) => value !== undefined,
-    "the dev server",
-    dev.output,
-    30_000,
-  )
-  return { root, base: local!, ...dev }
+  const run = async (port: number | false) => {
+    const dev = spawnDev(root, { ...options, port })
+    return { root, base: await localOf(dev), ...dev }
+  }
+  return options.port === undefined ? startOnFreePort(run) : run(options.port)
 }
 
 const hello = (base: string) => fetch(`${base}/api/hello`).then((response) => response.status)
