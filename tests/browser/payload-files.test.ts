@@ -17,13 +17,27 @@ export default function Layout({ children }) {
   const { data, refresh } = useAsyncData("user", async () => (typeof document === "undefined" ? "nobody" : "Ada"));
   const router = useRouter();
   return <><p id="user">{data}</p><button onClick={() => refresh()}>Sign in</button><button onClick={() => router.refresh()}>Refresh</button>
-    {["/plain", "/open", "/open?x=1", "/gone", "/live", "/admin"].map((to) => <a key={to} href={to}>{"to " + to}</a>)}{children}</>;
+    {["/plain", "/open", "/open?x=1", "/gone", "/live", "/admin", "/welcome"].map((to) => <a key={to} href={to}>{"to " + to}</a>)}{children}</>;
 }`,
   "app/pages/live.tsx": `import { ServerIsland, useAsyncData } from "@hamur/adapter-react";
 export default function Live() {
   const { data } = useAsyncData("live", async () => (typeof document === "undefined" ? "build" : "browser"));
   return <><h1>{"live " + data}</h1><ServerIsland name="Now" fallback="waiting" /></>;
 }`,
+  "app/layouts/member.tsx": `import { useAsyncData, useData, useState } from "@hamur/adapter-react";
+const from = () => (typeof document === "undefined" ? "build" : "browser");
+export default function Member({ children }) {
+  const { data } = useAsyncData("member", async () => from());
+  const [state] = useState("member", from);
+  return <><p id="member">{[useData<{ from: string }>().from, data, state].join(" ")}</p><a href="/dashboard">to /dashboard</a>{children}</>;
+}`,
+  "app/layouts/member.load.ts": load,
+  ...Object.fromEntries(
+    ["welcome", "dashboard"].map((name) => [
+      `app/pages/${name}.tsx`,
+      `export const meta = { layout: "member" };\nexport default function Page() { return <h1>${name}</h1>; }`,
+    ]),
+  ),
   "app/server-islands/Now.tsx": `export default function Now() { return <i id="now">island</i>; }`,
   ...Object.fromEntries(
     ["plain", "open", "gone", "admin"].flatMap((name) => [
@@ -34,7 +48,7 @@ export default function Live() {
 }
 
 const config = `export default { framework: "react", preset: "cloudflare", experimental: { islands: true }, routeRules: {
-  "/open": { prerender: true }, "/gone": { prerender: true }, "/live": { prerender: true },
+  "/open": { prerender: true }, "/gone": { prerender: true }, "/live": { prerender: true }, "/welcome": { prerender: true },
   "/admin": { prerender: true, basicAuth: { username: "a", password: "pw" } },
 } };`
 
@@ -114,6 +128,18 @@ browserDescribe("payload files on the cloudflare preset", () => {
     await visit(page, "to /plain", "plain browser")
     expect(await visit(page, "to /open?x=1", "open browser")).toEqual([])
   })
+
+  browserTest(
+    "what a layout read from a payload file is loaded in the browser on the next page that has none",
+    target,
+    async (page) => {
+      await page.goto("/plain")
+      expect(await visit(page, "to /welcome", "welcome")).toEqual(["/welcome/_payload.json?_b"])
+      await text(page, "#member", "build build browser")
+      expect(await visit(page, "to /dashboard", "dashboard")).toEqual([])
+      await text(page, "#member", "browser browser browser")
+    },
+  )
 
   browserTest("a missing payload file runs load without a document load", target, async (page) => {
     await page.goto("/plain")

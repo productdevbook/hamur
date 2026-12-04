@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
-import type { ClientPaths } from "../app/client-paths.ts"
+import { emptyClientPaths, hasPayloadFile, type ClientPaths } from "../app/client-paths.ts"
 import { MAX_DIR_FILES, clientPaths, payloadPatterns, scanPublicFiles } from "./client-paths.ts"
 import { createContext } from "./context.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
@@ -208,6 +208,18 @@ test("payloadPatterns lists the keys whose merged rule prerenders, and ends it f
   )
   expect(payloadPatterns({ "/": { prerender: true }, "/*": { basicAuth } })).toEqual([])
   expect(payloadPatterns({ "/a/**": { prerender: true, basicAuth }, "/a/b": { basicAuth: false } })).toEqual(["/a/b"])
+})
+
+test("payloadPatterns leaves out the pages an access rule covers inside a prerendered pattern", () => {
+  const basicAuth = { username: "u", password: "hidden-pass" }
+  const reads = (rules: Parameters<typeof payloadPatterns>[0], path: string) =>
+    hasPayloadFile(path, { ...emptyClientPaths(), prerender: payloadPatterns(rules) })
+  const crossing = { "/:t/admin": { basicAuth }, "/acme/*": { prerender: true as const } }
+  expect(["/acme/admin", "/acme/home"].map((path) => reads(crossing, path))).toEqual([false, true])
+  const files = { "/:t/admin/*": { basicAuth }, "/acme/*": { prerender: true as const } }
+  expect(["/acme/admin", "/acme/home"].map((path) => reads(files, path))).toEqual([false, true])
+  const lifted = { ...crossing, "/acme/admin": { basicAuth: false as const } }
+  expect(reads(lifted, "/acme/admin")).toBe(true)
 })
 
 test("a server build's client path list has the prerendered patterns; dev and a static build have none", async () => {

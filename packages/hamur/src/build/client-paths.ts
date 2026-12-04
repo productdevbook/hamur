@@ -1,5 +1,6 @@
 import type { ClientPaths } from "../app/client-paths.ts"
 import { readSocketKeys, socketFraming } from "../presets/socket-routes.ts"
+import { overlaps } from "../presets/vercel-proxy.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
 import {
   appRules,
@@ -7,7 +8,10 @@ import {
   createRouteRules,
   hasConstraint,
   isrSeconds,
+  matchRule,
+  pathSegments,
   routeRuleKeys,
+  ruleSegments,
   samplePath,
   type RouteRuleTable,
 } from "../shared/route-rules.ts"
@@ -77,11 +81,15 @@ const PAYLOAD_KEYS = ["prerender", "isr", "ssr", "basicAuth", "ipRestriction"]
 /**
  * The patterns whose pages a navigation reads from their payload file, least specific first: the merged rule has `prerender: true`
  * and the page is a file of the build. A narrower key that ends that is `!<pattern>`. A path under `basicAuth` or `ipRestriction` is
- * left out: a prefetch that gets a 401 would open the browser's login dialog.
+ * left out, also where such a key covers only some of a pattern's paths: a prefetch that gets a 401 would open the browser's login dialog.
  */
 export function payloadPatterns(rules: RouteRuleTable): string[] {
   const table = createRouteRules(rules)
   const access = [createAccessRules(rules, "basicAuth"), createAccessRules(rules, "ipRestriction")]
+  const guards = navigable(rules)
+    .filter(({ entries }) => entries.some((entry) => entry.basicAuth || entry.ipRestriction))
+    .flatMap(({ pattern }) => guardedPages(pattern))
+    .map((pattern) => ({ pattern, segments: ruleSegments(pattern) }))
   const out: string[] = []
   for (const { pattern, entries } of navigable(rules)) {
     if (!entries.some((entry) => PAYLOAD_KEYS.some((key) => entry[key] !== undefined))) continue
@@ -94,10 +102,26 @@ export function payloadPatterns(rules: RouteRuleTable): string[] {
       (rule.ssr ?? true) === true &&
       isrSeconds(rule) === undefined &&
       !access.some((one) => one.match(path).route || one.match(file).file)
-    if (reads) out.push(pattern)
-    else if (out.length) out.push(`!${pattern}`)
+    if (!reads) {
+      if (out.length) out.push(`!${pattern}`)
+      continue
+    }
+    out.push(pattern)
+    const own = ruleSegments(pattern)
+    const { raw, decoded } = pathSegments(path)
+    for (const guard of guards)
+      // A guard of the whole pattern is lifted there, or the pattern would not read.
+      if (overlaps(guard.segments, own) && !matchRule(guard.segments, decoded, raw)) out.push(`!${guard.pattern}`)
   }
-  return out
+  return out.filter((entry, at) => out.lastIndexOf(entry) === at)
+}
+
+/** The patterns of the pages whose path or payload file `pattern` matches: `/a/*` also covers `/a/_payload.json`, the file of `/a`. */
+function guardedPages(pattern: string): string[] {
+  const above = ruleSegments(pattern)
+  const last = above.pop()
+  if (last?.kind !== "one" && !(last?.kind === "static" && last.text === "_payload.json")) return [pattern]
+  return [pattern, `/${above.map((segment) => (segment.kind === "static" ? segment.text : "*")).join("/")}`]
 }
 
 /**

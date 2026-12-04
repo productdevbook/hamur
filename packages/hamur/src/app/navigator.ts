@@ -1295,6 +1295,8 @@ export function createNavigator({
   const initialMatch = initialError || initialBoundary ? undefined : matchPath(startURL.pathname)
   let shownChain: LazyRoute[] = initialMatch ? loaderChain(initialMatch.chain, initialRoute?.meta) : []
   let shownLoads: Record<string, string> = {}
+  /** The routes on screen whose data a navigation read from a payload file: the build's, so no other page keeps it. */
+  let fileRoutes = new Set<string>()
   if (initialMatch && currentRoute) {
     paintedPage = {
       names: initialMatch.chain.map((record) => record.name),
@@ -3463,7 +3465,9 @@ export function createNavigator({
           sharedPrefetches.delete(source)
           if (
             !fromFile &&
-            (!shared || [...kept].some((name) => !Object.hasOwn(shared.held, name) || shared.held[name] !== held(name)))
+            (!shared ||
+              kept.size !== Object.keys(shared.held).length ||
+              [...kept].some((name) => !Object.hasOwn(shared.held, name) || shared.held[name] !== held(name)))
           ) {
             shared?.run.abort()
             dataCache.take(source)
@@ -3654,6 +3658,7 @@ export function createNavigator({
     commitRoutes(loaders, match.params, url.search, (name) => !kept.has(name), data.deps ?? {}, marked, {
       data: merged,
       cached: fromCache,
+      file: file !== undefined,
       ...(sent !== undefined ? { sent, sentMark } : {}),
       gcTime: times.gcTime,
       ...(data.status !== undefined ? { status: data.status } : {}),
@@ -3662,12 +3667,15 @@ export function createNavigator({
       for (const name of staleNames) marks.set(name, ++markCount)
       void (rerunning ??= runMarked()).catch((error) => logClient("error", error))
     }
-    if (fromFile) {
+    if (file) {
+      // State outlives the page, so the build's is left out and `useState` runs its `init` here.
+      hydratingFor = id
+      app.asyncData?.prime(data.async ?? {})
+    } else if (fromFile) {
       for (const [name, value] of Object.entries(data.state ?? {})) if (!app.state.has(name)) app.state.set(name, value)
       if (app.asyncData) {
         hydratingFor = id
-        if (file) app.asyncData.prime(data.async ?? {})
-        else app.asyncData.restore(data.async ?? {})
+        app.asyncData.restore(data.async ?? {})
       }
     } else if (data.async && Object.keys(data.async).length && app.asyncData) {
       hydratingFor = id
@@ -3785,6 +3793,7 @@ export function createNavigator({
       setError(undefined)
       dropErrorTitle()
       endHydration(id)
+      if (!fromFile) app.asyncData?.renewPrimed()
       record.committed = true
       pageHook("page:finish", route, { action, startTime: record.started, duration: now() - record.started })
       if (options.refreshAll)
@@ -4088,6 +4097,8 @@ export function createNavigator({
     cache: {
       data: Record<string, unknown>
       cached?: ReadonlyMap<string, LoaderCacheEntry>
+      /** The routes that ran took their data from a payload file. */
+      file?: boolean
       sent?: number
       sentMark?: number
       gcTime: number
@@ -4096,6 +4107,7 @@ export function createNavigator({
   ): void {
     const nextDeps: Record<string, string[]> = {}
     const nextLoads: Record<string, string> = {}
+    const nextFile = new Set<string>()
     const nextEntries = new Map<string, LoaderCacheEntry>()
     const nextData = new Map<string, unknown>()
     const names: string[] = []
@@ -4111,6 +4123,7 @@ export function createNavigator({
       if (list?.length) nextDeps[name] = list
       const loaded = fresh || from ? loadedFor(record, params, search) : shownLoads[name]
       if (loaded !== undefined) nextLoads[name] = loaded
+      if (fresh ? cache.file : !from && fileRoutes.has(name)) nextFile.add(name)
       if (fresh && (marks.get(name) ?? 0) <= marked) marks.delete(name)
       if (fresh && (dirty.get(name) ?? 0) <= marked) dirty.delete(name)
       const entry: LoaderCacheEntry | undefined = fresh
@@ -4143,6 +4156,7 @@ export function createNavigator({
     shownChain = chain
     shownDeps = nextDeps
     shownLoads = nextLoads
+    fileRoutes = nextFile
     shownEntries = nextEntries
     shownData = nextData
     if (!isPrerenderedData()) loaderCache.show(nextEntries.values(), screenKey, cache.gcTime)
@@ -4178,6 +4192,10 @@ export function createNavigator({
       }
       if (marks.has(record.name) || dirty.has(record.name)) {
         forced.add(record.name)
+        aboveRuns = true
+        continue
+      }
+      if (fileRoutes.has(record.name)) {
         aboveRuns = true
         continue
       }

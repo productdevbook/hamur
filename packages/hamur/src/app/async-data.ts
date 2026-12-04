@@ -113,6 +113,8 @@ export interface AsyncData {
    * stored, and until `endHydration()` a component's first call of it attaches its handler without running it.
    */
   prime(entries: Record<string, AsyncDataSaved>): void
+  /** A page not read from a payload file is on screen: each entry `prime` stored that a component still uses runs its handler. */
+  renewPrimed(): void
 }
 
 /** One entry of `payload.data["$async"]`. */
@@ -145,6 +147,8 @@ interface Slot {
   controller?: AbortController
   /** When the entry last started, settled or was stored, on the navigator's clock. */
   changedAt?: number
+  /** The data is the one `prime` stored. */
+  primed?: boolean
   /** The handler returned a `LiveQuery`. */
   live?: boolean
   /** Ends the following of that `LiveQuery`. */
@@ -187,6 +191,7 @@ export function createAsyncData({
 
   const update = (key: string, slot: Slot, patch: Partial<AsyncDataEntry>, soon = false) => {
     slot.entry = { ...slot.entry, ...patch }
+    slot.primed = false
     slot.changedAt = clock()
     if (soon) notifySoon(key)
     else notify(key)
@@ -575,8 +580,15 @@ export function createAsyncData({
         const previous = slots.get(key)
         if (previous) stop(previous)
         deferred.delete(key)
-        slots.set(key, restored(saved))
+        slots.set(key, { ...restored(saved), primed: true })
         primed.add(key)
+      }
+    },
+    renewPrimed() {
+      for (const [key, slot] of slots) {
+        if (!slot.primed || !slot.handler || !listeners.has(key)) continue
+        if (runs(slot.options)) start(key, slot)
+        else store.clear(key)
       }
     },
     redirected() {

@@ -553,6 +553,24 @@ describe("createAsyncData", () => {
     expect(store.get("page")!.data).toBe("run 2")
   })
 
+  test("renewPrimed runs the handler of a primed entry still in use, and leaves one that ran or was set here", async () => {
+    const store = createAsyncData()
+    const entries = { user: { data: "file" }, edited: { data: "file" }, gone: { data: "file" } }
+    store.prime(entries)
+    const runs: string[] = []
+    for (const key of Object.keys(entries))
+      store.fetch(key, async () => (runs.push(key), "live"), { cached: undefined })
+    for (const key of ["user", "edited"]) store.subscribe(key, () => {})
+    store.endHydration()
+    store.setData("edited", "mine")
+    expect(runs).toEqual([])
+    store.renewPrimed()
+    await store.settled()
+    expect([runs, store.get("user")!.data, store.get("edited")!.data]).toEqual([["user"], "live", "mine"])
+    store.renewPrimed()
+    expect(runs).toEqual(["user"])
+  })
+
   test("a server: false entry first called after restore waits for endHydration", async () => {
     const store = createAsyncData()
     store.restore({})
