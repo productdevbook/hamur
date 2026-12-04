@@ -1,6 +1,6 @@
 # `@hamur/css`
 
-The first-party CSS module. Bun's CSS bundler has no loader for Sass, Less or Stylus, so the module compiles `.scss`, `.sass`, `.less` and `.styl` files with the app's own compiler and hands the CSS to Bun, which goes on as for a `.css` file: `@import`, nesting, prefixes, minifying and the class names of a `*.module.scss` file. It also runs your PostCSS plugins ([PostCSS](#postcss)) and compiles the style blocks of Vue and Svelte components. The [Styling](/styling) page shows how the pieces fit together; the sections below start with Sass and then cover [Less and Stylus](#less-and-stylus). Install it with the compiler, add it to `modules` and set its options under the `cssCompilers` key.
+The first-party CSS module. Bun's CSS bundler has no loader for Sass, Less or Stylus, so the module compiles `.scss`, `.sass`, `.less` and `.styl` files with the app's own compiler and hands the CSS to Bun, which goes on as for a `.css` file: `@import`, nesting, prefixes and minifying. A `*.module.scss` file is a CSS module with Hamur's class names ([CSS modules](/styling#css-modules)). It also runs your PostCSS plugins ([PostCSS](#postcss)) and compiles the style blocks of Vue and Svelte components. The [Styling](/styling) page shows how the pieces fit together; the sections below start with Sass and then cover [Less and Stylus](#less-and-stylus). Install it with the compiler, add it to `modules` and set its options under the `cssCompilers` key.
 
 ```sh
 bun add @hamur/css sass
@@ -21,7 +21,7 @@ export default defineConfig({
 The module, as `defineModule({ meta: { name: "css", configKey: "cssCompilers" } })`. Its setup checks `cssCompilers`, adds the Bun plugin `hamur-css` to the client and server builds and to both dev builds, and sets the style preprocessor that the vue and svelte adapters use for `<style lang="scss">` and `<style lang="sass">`.
 
 - **The compiler.** `sass-embedded`, else `sass`, imported from the app's root when the first Sass file loads, never at setup; the modern API with `style: "expanded"` (Bun minifies). With neither installed, the build fails at that file: `app/main.scss: @hamur/css needs "sass" or "sass-embedded" installed in the app`.
-- **The builds.** In the client build and in `hamur dev` an imported `.scss` or `.sass` file (the indented syntax) is compiled to CSS; in the server build it is an empty module, as a `.css` file is.
+- **The builds.** In the client build and in `hamur dev` an imported `.scss` or `.sass` file (the indented syntax) is compiled to CSS; in the server build it is an empty module, as a `.css` file is, except a `*.module.scss` file, which loads as its class map.
 - **Imports.** `@use` and `@import` resolve relative to the file, then through the app's `package.json` `imports` (`@use "#app/styles/vars"`), then `pkg:` through the compiler's `NodePackageImporter` (`@use "pkg:bootstrap/scss/bootstrap"`), then from each of `loadPaths`.
 - **Errors.** A Sass error fails the build at the file, line and column where it is, which may be a partial, with the lines of `additionalData` left out of the count:
 
@@ -48,7 +48,7 @@ Without the module, importing a Sass file fails the build with `app/main.scss: S
 
 ### Less and Stylus
 
-`.less` files go through `less` and `.styl` files through `stylus`, each imported from the app's root when the first file of its language loads, with the same `additionalData` and `loadPaths` as Sass (`loadPaths` is the compiler's `paths`). An `@import` of a path that starts with a key of the app's `package.json` `imports` resolves through it. A compiler error names the file, the line and the column, as Sass's do. The missing-compiler errors are `app/a.less: @hamur/css needs "less" installed in the app` and `app/b.styl: @hamur/css needs "stylus" installed in the app`. Without the module in `modules`, the build says `Less needs the @hamur/css module: install @hamur/css and less and add "@hamur/css" to modules` (`Stylus` and `stylus` for `.styl`). A `*.module.less` or `*.module.styl` file compiles and then is a CSS module in Bun's bundler, in the client build.
+`.less` files go through `less` and `.styl` files through `stylus`, each imported from the app's root when the first file of its language loads, with the same `additionalData` and `loadPaths` as Sass (`loadPaths` is the compiler's `paths`). An `@import` of a path that starts with a key of the app's `package.json` `imports` resolves through it. A compiler error names the file, the line and the column, as Sass's do. The missing-compiler errors are `app/a.less: @hamur/css needs "less" installed in the app` and `app/b.styl: @hamur/css needs "stylus" installed in the app`. Without the module in `modules`, the build says `Less needs the @hamur/css module: install @hamur/css and less and add "@hamur/css" to modules` (`Stylus` and `stylus` for `.styl`). A `*.module.less` or `*.module.styl` file compiles and then is a CSS module, as a `*.module.scss` file is ([CSS modules](/styling#css-modules)).
 
 ### PostCSS
 

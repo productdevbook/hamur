@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { cp, mkdtemp, rm } from "node:fs/promises"
+import { existsSync } from "node:fs"
+import { cp, mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { providerStub } from "../packages/auth/test/oauth.ts"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
@@ -9,14 +10,33 @@ import { linkPackages, serveOutput } from "./utils/app.ts"
 import { fs, memory } from "../packages/hamur/src/storage/index.ts"
 
 const EXAMPLES = join(import.meta.dir, "../examples")
+const REPO = join(import.meta.dir, "..")
 const roots: string[] = []
+
+/** The packages an example lists besides Hamur's own are installed at the repository root, so its temp copy gets symlinks to them. */
+async function linkDependencies(root: string, name: string): Promise<void> {
+  const manifest = JSON.parse(await readFile(join(EXAMPLES, name, "package.json"), "utf8")) as {
+    dependencies?: Record<string, string>
+    devDependencies?: Record<string, string>
+  }
+  for (const dep of Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })) {
+    if (dep === "hamur" || dep.startsWith("@hamur/")) continue
+    const target = join(root, "node_modules", dep)
+    if (existsSync(target)) continue
+    const source = [join(EXAMPLES, name, "node_modules", dep), join(REPO, "node_modules", dep)].find(existsSync)
+    if (!source) continue
+    await mkdir(dirname(target), { recursive: true })
+    await symlink(source, target).catch(() => {})
+  }
+}
 
 interface Example {
   root: string
   fetch(path: string, init?: RequestInit): Promise<Response>
 }
 
-async function buildExample(name: string, overrides: Record<string, unknown> = {}): Promise<Example> {
+/** `inRoot` builds with the example as the working directory: `defineDocs({ dir })` of fumadocs-mdx reads its folder from there. */
+async function buildExample(name: string, overrides: Record<string, unknown> = {}, inRoot = false): Promise<Example> {
   const root = await mkdtemp(join(tmpdir(), `hamur-example-${name.replace(/\//g, "-")}-`))
   roots.push(root)
   await cp(join(EXAMPLES, name), root, {
@@ -24,6 +44,10 @@ async function buildExample(name: string, overrides: Record<string, unknown> = {
     filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur|\.data)$/.test(source),
   })
   await linkPackages(root)
+  if (inRoot) {
+    await linkDependencies(root, name)
+    process.chdir(root)
+  }
   await build(await createContext({ rootDir: root, overrides }))
   let mod: Promise<{ default: { fetch(request: Request): Promise<Response> } }> | undefined
   return {
@@ -804,4 +828,27 @@ describe("observability", () => {
       for (const path of ["/", "/hello/Ada", "/api/work"]) expect((await app.fetch(path)).status, path).toBe(200)
     })
   }, 60_000)
+})
+
+describe("fumadocs", () => {
+  test("builds with fumadocs-mdx as published, renders the MDX body of a docs page and answers the search", async () => {
+    const cwd = process.cwd()
+    try {
+      const app = await buildExample("fumadocs", {}, true)
+      const page = await app.fetch("/docs", { headers: { accept: "text/html" } })
+      const html = await page.text()
+      expect(page.status, html.slice(0, 600)).toBe(200)
+      expect(html).toContain("Hello World")
+      expect(html).toContain("Fumadocs is the docs framework that also works on Hamur!")
+
+      const missing = await app.fetch("/docs/nobody", { headers: { accept: "text/html" } })
+      expect(missing.status).toBe(404)
+
+      const search = await app.fetch("/api/search?query=hello")
+      expect(search.status).toBe(200)
+      expect(Array.isArray(await search.json())).toBe(true)
+    } finally {
+      process.chdir(cwd)
+    }
+  }, 180_000)
 })

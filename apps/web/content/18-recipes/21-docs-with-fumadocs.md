@@ -15,7 +15,7 @@ bun add -d tailwindcss @tailwindcss/postcss postcss @types/mdx
 
 @include examples/fumadocs/hamur.config.ts
 
-The plugin of `fumadocs-mdx` 15.6.4 fails under `hamur build` until [fuma-nama/fumadocs#3921](https://github.com/fuma-nama/fumadocs/pull/3921) is released. Until then apply that change to the package (`bun patch fumadocs-mdx`); the example's README says how.
+Use `fumadocs-mdx` 15.6.5 or later: its Bun plugin works under `hamur build` as published, and the app needs no patch.
 
 3. Import the Fumadocs styles after Tailwind, in a stylesheet the app root imports:
 
