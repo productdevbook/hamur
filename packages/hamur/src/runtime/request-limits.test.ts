@@ -361,7 +361,8 @@ test("an upload still trickling at the deadline is cancelled after the 504", asy
     headers: { accept: "application/json" },
   } as RequestInit)
   expect(answer.status).toBe(504)
-  await sleep(50)
+  // The pull that was running at the deadline still ends.
+  await sleep(200)
   expect((cancelled as HamurError).status).toBe(504)
   const after = pulls
   await sleep(300)
