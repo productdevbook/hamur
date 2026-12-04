@@ -130,12 +130,17 @@ describe("the worker's manifest in a build", () => {
   }, 60_000)
 })
 
-test("a server preset lists the prerendered pages and no payload files", async () => {
+test("a server preset lists the prerendered pages and their payload files", async () => {
   const { root } = await app(
     { "app/sw.ts": SW },
     `export default { framework: "fake", preset: "bun", routeRules: { "/about": { prerender: true } }, prerender: { routes: ["/"] } };`,
   )
-  expect((await built(root)).prerendered.map((file) => file.url)).toEqual(["/", "/about"])
+  expect((await built(root)).prerendered.map((file) => file.url)).toEqual([
+    "/",
+    "/_payload.json",
+    "/about",
+    "/about/_payload.json",
+  ])
 }, 60_000)
 
 describe("the import guard", () => {

@@ -1,7 +1,16 @@
 import type { ClientPaths } from "../app/client-paths.ts"
 import { readSocketKeys, socketFraming } from "../presets/socket-routes.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
-import { appRules, hasConstraint, routeRuleKeys, type RouteRuleTable } from "../shared/route-rules.ts"
+import {
+  appRules,
+  createAccessRules,
+  createRouteRules,
+  hasConstraint,
+  isrSeconds,
+  routeRuleKeys,
+  samplePath,
+  type RouteRuleTable,
+} from "../shared/route-rules.ts"
 import { isPublicPath } from "../shared/static.ts"
 
 /** A `public/` directory holding more than this many files (at any depth) is one `/<dir>/**` entry. */
@@ -62,6 +71,34 @@ const rewritesOf = (rules: RouteRuleTable): Array<[string, string | null]> =>
     if (rule) return typeof rule.rewrite === "string" ? [[pattern, hasConstraint(pattern) ? null : rule.rewrite]] : []
     return entries.some((entry) => entry.rewrite !== undefined) ? [[pattern, null]] : []
   })
+
+const PAYLOAD_KEYS = ["prerender", "isr", "ssr", "basicAuth", "ipRestriction"]
+
+/**
+ * The patterns whose pages a navigation reads from their payload file, least specific first: the merged rule has `prerender: true`
+ * and the page is a file of the build. A narrower key that ends that is `!<pattern>`. A path under `basicAuth` or `ipRestriction` is
+ * left out: a prefetch that gets a 401 would open the browser's login dialog.
+ */
+export function payloadPatterns(rules: RouteRuleTable): string[] {
+  const table = createRouteRules(rules)
+  const access = [createAccessRules(rules, "basicAuth"), createAccessRules(rules, "ipRestriction")]
+  const out: string[] = []
+  for (const { pattern, entries } of navigable(rules)) {
+    if (!entries.some((entry) => PAYLOAD_KEYS.some((key) => entry[key] !== undefined))) continue
+    const path = samplePath(pattern)
+    const { rule } = table.match(path)
+    const file = `${path === "/" ? "" : path}/_payload.json`
+    const reads =
+      !hasConstraint(pattern) &&
+      rule.prerender === true &&
+      (rule.ssr ?? true) === true &&
+      isrSeconds(rule) === undefined &&
+      !access.some((one) => one.match(path).route || one.match(file).file)
+    if (reads) out.push(pattern)
+    else if (out.length) out.push(`!${pattern}`)
+  }
+  return out
+}
 
 /**
  * The client path list; `proxy` and `redirect` hold the route-rule patterns only, never their targets; `rewrite` the

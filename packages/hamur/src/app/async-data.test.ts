@@ -537,6 +537,22 @@ describe("createAsyncData", () => {
     expect(store.hydrating).toBe(false)
   })
 
+  test("prime stores the page's entries without hydrating: a first call runs no handler until endHydration, and an entry on screen stays", async () => {
+    const store = createAsyncData()
+    let runs = 0
+    const run = async () => `run ${++runs}`
+    await store.fetch("user", run).promise
+    store.subscribe("user", () => {})
+    store.prime({ user: { data: "file" }, page: { data: "file" }, failed: { error: new Error("x") } })
+    expect([store.hydrating, store.get("user")!.data, store.has("failed")]).toEqual([false, "run 1", false])
+    expect(store.fetch("page", run, { cached: undefined }).status).toBe("success")
+    expect(store.get("page")!.data).toBe("file")
+    expect(runs).toBe(1)
+    store.endHydration()
+    await store.fetch("page", run, { cached: undefined }).promise
+    expect(store.get("page")!.data).toBe("run 2")
+  })
+
   test("a server: false entry first called after restore waits for endHydration", async () => {
     const store = createAsyncData()
     store.restore({})

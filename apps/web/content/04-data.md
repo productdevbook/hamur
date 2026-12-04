@@ -118,6 +118,8 @@ A prerendered page is written once, at build time, and served as a file:
 
 @include samples/rules/app/pages/pricing.tsx
 
+A link to that page reads the data the build wrote, so its `load` does not run in the browser. `refresh()` and a URL with a query run `load`. See [Navigating to a prerendered page](/route-rules#navigating-to-a-prerendered-page).
+
 ### Pages to prerender with `entries` and `dynamicParams`
 
 For a page such as `posts/[id].tsx`, the build has to know the ids. List them with `entries` in its `load` file:

@@ -28,7 +28,7 @@ import { asksKeepAlive, asksTransition, asksViewTransition, type ClientFeatures 
 import type { HamurContext } from "./context.ts"
 import { graphqlErrorReport } from "./graphql.ts"
 import { operationBinding } from "./graphql-operations.ts"
-import { clientPaths, scanPublicFiles } from "./client-paths.ts"
+import { clientPaths, payloadPatterns, scanPublicFiles } from "./client-paths.ts"
 import { doorFiles, doorTable, functionTableModule, serverExports, serverRootOrder } from "./functions.ts"
 import type { McpMetadataRecord } from "../server/mcp/metadata.ts"
 import { SERVER_COMPONENTS_MODULE } from "./import-guard.ts"
@@ -1522,11 +1522,19 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
   vfs.set("#hamur/webmcp", (target) => webmcpModule(hamur, target))
   vfs.set("#hamur/mcp", (target) => mcpModule(hamur, target))
 
-  vfs.set(
-    "#hamur/client-paths",
-    async () =>
-      `export default ${q(clientPaths(hamur.serverRoutes, await scanPublicFiles(publicDirs(options)), hamur.routeRules, hamur.options.server.syncedState ? (hamur.options.server.syncedState.path ?? SYNCED_PATH) : undefined, hamur.options.server.fallbackProxy !== undefined))};\n`,
-  )
+  vfs.set("#hamur/client-paths", async () => {
+    const { syncedState, fallbackProxy } = options.server
+    const paths = clientPaths(
+      hamur.serverRoutes,
+      await scanPublicFiles(publicDirs(options)),
+      hamur.routeRules,
+      syncedState ? (syncedState.path ?? SYNCED_PATH) : undefined,
+      fallbackProxy !== undefined,
+    )
+    const readsFiles = !options.dev && options.ssr === true && runtimeName(options.preset) !== "static"
+    const prerender = readsFiles ? payloadPatterns(hamur.routeRules) : []
+    return `export default ${q(prerender.length ? { ...paths, prerender } : paths)};\n`
+  })
 
   vfs.set("#hamur/config", (target) => {
     const runtimeConfig = target === "server" ? options.runtimeConfig : options.runtimeConfig.public

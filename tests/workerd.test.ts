@@ -843,7 +843,7 @@ if (!findWorkerd()) {
       await linkPackages(app.root)
       await build(await createContext({ rootDir: app.root }))
       served = await serveWorkerd(app.root)
-      for (const path of ["/admin/", "/admin/index.html"]) {
+      for (const path of ["/admin/", "/admin/index.html", "/admin/_payload.json"]) {
         const refused = await fetch(`${served.origin}${path}`, { redirect: "manual" })
         expect([path, refused.status, refused.headers.get("www-authenticate")?.startsWith("Basic")]).toEqual([
           path,
@@ -851,8 +851,9 @@ if (!findWorkerd()) {
           true,
         ])
       }
-      const allowed = await fetch(`${served.origin}/admin/`, { headers: { authorization: `Basic ${btoa("a:pw")}` } })
-      expect(allowed.status).toBe(200)
+      const headers = { authorization: `Basic ${btoa("a:pw")}` }
+      for (const path of ["/admin/", "/admin/_payload.json"])
+        expect([path, (await fetch(`${served.origin}${path}`, { headers })).status]).toEqual([path, 200])
     } finally {
       await served?.stop()
       await app.cleanup()

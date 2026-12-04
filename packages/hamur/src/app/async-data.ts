@@ -108,6 +108,11 @@ export interface AsyncData {
    * settled or was stored after it is left as it is.
    */
   restore(entries: Record<string, AsyncDataSaved>, since?: number): void
+  /**
+   * The `$async` of a prerendered page a server preset navigates to. An entry a component on screen uses stays as it is; any other is
+   * stored, and until `endHydration()` a component's first call of it attaches its handler without running it.
+   */
+  prime(entries: Record<string, AsyncDataSaved>): void
 }
 
 /** One entry of `payload.data["$async"]`. */
@@ -163,6 +168,7 @@ export function createAsyncData({
   const queued = new Set<string>()
   const deferred = new Set<string>()
   const unpurged = new Set<string>()
+  const primed = new Set<string>()
   const retained = new Map<string, number>()
   const callers = new Map<string, { inside: boolean; outside: boolean }>()
 
@@ -397,6 +403,7 @@ export function createAsyncData({
     hasDeferred: () => deferred.size > 0,
     endHydration() {
       store.hydrating = false
+      primed.clear()
       for (const release of [...afterHydration]) release()
       const skipped = [...unpurged]
       unpurged.clear()
@@ -431,6 +438,8 @@ export function createAsyncData({
           } else if (slot.entry.status === "idle") {
             if (defers(rest)) deferred.add(key)
             else if (runs(rest)) start(key, slot, true)
+          } else if (primed.has(key) && slot.entry.status === "success") {
+            resume(key, slot)
           } else if (
             slot.entry.status !== "pending" &&
             !ssr &&
@@ -558,6 +567,16 @@ export function createAsyncData({
         deferred.delete(key)
         slots.set(key, restored(saved))
         notify(key)
+      }
+    },
+    prime(entries) {
+      for (const [key, saved] of Object.entries(entries)) {
+        if (!("data" in saved) || listeners.has(key) || retained.has(key)) continue
+        const previous = slots.get(key)
+        if (previous) stop(previous)
+        deferred.delete(key)
+        slots.set(key, restored(saved))
+        primed.add(key)
       }
     },
     redirected() {

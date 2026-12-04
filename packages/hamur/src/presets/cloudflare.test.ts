@@ -516,13 +516,14 @@ describe("run_worker_first and the assets binding", () => {
   test("a route rule pattern becomes Cloudflare patterns in which * matches /", () => {
     expect(workerFirstPatterns("/api/**", "/")).toEqual(["/api", "/api.html", "/api/*"])
     expect(workerFirstPatterns("/api/**:rest", "/")).toEqual(["/api", "/api.html", "/api/*"])
-    expect(workerFirstPatterns("/", "/")).toEqual(["/", "/index.html"])
+    expect(workerFirstPatterns("/", "/")).toEqual(["/", "/index.html", "/_payload.json"])
     expect(workerFirstPatterns("/**", "/")).toEqual(["/", "/*"])
     expect(workerFirstPatterns("/users/:id/edit", "/")).toEqual([
       "/users/*/edit",
       "/users/*/edit.html",
       "/users/*/edit/",
       "/users/*/edit/index.html",
+      "/users/*/edit/_payload.json",
     ])
     expect(workerFirstPatterns("/blog/*", "/")).toEqual(["/blog/*"])
     expect(workerFirstPatterns("/files/:name(\\d+)", "/")).toEqual(["/files/*"])
@@ -531,14 +532,21 @@ describe("run_worker_first and the assets binding", () => {
       "/docs.html",
       "/docs/",
       "/docs/index.html",
+      "/docs/_payload.json",
       "/docs/*",
     ])
     expect(workerFirstPatterns("/api/**", "/app/")).toEqual(["/app/api", "/app/api.html", "/app/api/*"])
     expect(workerFirstPatterns("/**", "/app/")).toEqual(["/app", "/app.html", "/app/*"])
   })
 
-  test("an exact path also lists its slash, .html and /index.html names, which every html_handling mode serves from the assets", () => {
-    expect(workerFirstPatterns("/admin", "/")).toEqual(["/admin", "/admin.html", "/admin/", "/admin/index.html"])
+  test("an exact path also lists its slash, .html, /index.html and /_payload.json names, which the assets would serve", () => {
+    expect(workerFirstPatterns("/admin", "/")).toEqual([
+      "/admin",
+      "/admin.html",
+      "/admin/",
+      "/admin/index.html",
+      "/admin/_payload.json",
+    ])
   })
 
   test("a static segment is listed raw and percent-encoded when they differ", () => {
@@ -607,6 +615,7 @@ describe("run_worker_first and the assets binding", () => {
         "/admin.html",
         "/admin/",
         "/admin/index.html",
+        "/admin/_payload.json",
         "/api",
         "/api.html",
         "/api/*",

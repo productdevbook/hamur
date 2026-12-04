@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import type { ClientPaths } from "../app/client-paths.ts"
-import { MAX_DIR_FILES, clientPaths, scanPublicFiles } from "./client-paths.ts"
+import { MAX_DIR_FILES, clientPaths, payloadPatterns, scanPublicFiles } from "./client-paths.ts"
 import { createContext } from "./context.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
 
@@ -188,4 +188,40 @@ test("rewrite lists each rewrite rule with its target, least specific first; non
     ["/old/a", "/new/special"],
   ])
   expect(clientPaths([], [], { "/x": { redirect: "/y" } })).not.toHaveProperty("rewrite")
+})
+
+test("payloadPatterns lists the keys whose merged rule prerenders, and ends it for a narrower key that does not", () => {
+  const basicAuth = { username: "u", password: "hidden-pass" }
+  expect(
+    payloadPatterns({
+      "/docs/**": { prerender: true },
+      "/docs/live": { prerender: false },
+      "/docs/seen": { headers: { "x-a": "b" } },
+      "/docs/fresh": { isr: 60 },
+      "/docs/staff/**": { basicAuth },
+      "/docs/office": { ipRestriction: { allow: ["192.0.2.0/24"] } },
+      "/docs/spa": { ssr: false },
+      "/about": { prerender: true },
+    }).toSorted(),
+  ).toEqual(
+    ["/docs/**", "!/docs/live", "!/docs/fresh", "!/docs/staff/**", "!/docs/office", "!/docs/spa", "/about"].toSorted(),
+  )
+  expect(payloadPatterns({ "/": { prerender: true }, "/*": { basicAuth } })).toEqual([])
+  expect(payloadPatterns({ "/a/**": { prerender: true, basicAuth }, "/a/b": { basicAuth: false } })).toEqual(["/a/b"])
+})
+
+test("a server build's client path list has the prerendered patterns; dev and a static build have none", async () => {
+  app = await createApp(
+    { "app/pages/about.ts": `export const meta = { rules: { prerender: true } };\nexport default () => "about";` },
+    `export default { framework: "fake" };`,
+  )
+  const source = async (preset: "bun" | "node" | "cloudflare" | "vercel" | "netlify" | "static", dev = false) =>
+    (await createContext({ rootDir: app!.root, dev, overrides: { preset } })).vfs.source(
+      "#hamur/client-paths",
+      "client",
+    )
+  for (const preset of ["bun", "node", "cloudflare", "vercel", "netlify"] as const)
+    expect(await source(preset)).toContain(`"prerender":["/about"]`)
+  expect(await source("static")).not.toContain(`"prerender"`)
+  expect(await source("bun", true)).not.toContain(`"prerender"`)
 })

@@ -3,6 +3,7 @@ import {
   clientPathReason,
   createPageProbe,
   emptyClientPaths,
+  hasPayloadFile,
   hasRedirectRule,
   nativeReason,
   ruleRewrite,
@@ -186,4 +187,12 @@ test("a document starts on payload.rewrite, else on the list's rewrite of its lo
   expect(startRewrite(undefined, new URL("http://localhost/old//evil.com"), "/", paths)).toBeUndefined()
   expect(startRewrite(undefined, new URL("http://localhost/elsewhere/old/a"), "/docs/", paths)).toBeUndefined()
   expect(startRewrite(undefined, new URL("http://localhost/old/a"), "/", undefined)).toBeUndefined()
+})
+
+test("hasPayloadFile follows the most specific pattern", () => {
+  const paths = { ...emptyClientPaths(), prerender: ["/docs/**", "!/docs/live/**", "/docs/live/a"] }
+  const read = (path: string) => hasPayloadFile(path, paths)
+  expect(["/docs", "/docs/x/y", "/docs/live/a"].map(read)).toEqual([true, true, true])
+  expect(["/", "/docs/live", "/docs/live/b", "/docsx"].map(read)).toEqual([false, false, false, false])
+  expect(hasPayloadFile("/docs", emptyClientPaths())).toBe(false)
 })

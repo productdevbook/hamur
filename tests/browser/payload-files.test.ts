@@ -1,0 +1,146 @@
+import { afterAll, beforeAll, expect } from "bun:test"
+import { rm } from "node:fs/promises"
+import { join } from "node:path"
+import { build } from "../../packages/hamur/src/build/build.ts"
+import { createContext } from "../../packages/hamur/src/build/context.ts"
+import { createApp, linkPackages, type FakeApp } from "../utils/app.ts"
+import { ASSETS_FRONT } from "../utils/workerd.ts"
+import { browserDescribe, browserTest, SERVER_TIMEOUT, type Page } from "./runner.ts"
+
+const page = (name: string) =>
+  `import { useData } from "@hamur/adapter-react";\nexport default function Page() { return <h1>{"${name} " + useData<{ from: string }>().from}</h1>; }`
+const load = `export const load = () => ({ from: typeof document === "undefined" ? "build" : "browser" });`
+
+const files = {
+  "app/layouts/default.tsx": `import { useAsyncData, useRouter } from "@hamur/adapter-react";
+export default function Layout({ children }) {
+  const { data, refresh } = useAsyncData("user", async () => (typeof document === "undefined" ? "nobody" : "Ada"));
+  const router = useRouter();
+  return <><p id="user">{data}</p><button onClick={() => refresh()}>Sign in</button><button onClick={() => router.refresh()}>Refresh</button>
+    {["/plain", "/open", "/open?x=1", "/gone", "/live", "/admin"].map((to) => <a key={to} href={to}>{"to " + to}</a>)}{children}</>;
+}`,
+  "app/pages/live.tsx": `import { ServerIsland, useAsyncData } from "@hamur/adapter-react";
+export default function Live() {
+  const { data } = useAsyncData("live", async () => (typeof document === "undefined" ? "build" : "browser"));
+  return <><h1>{"live " + data}</h1><ServerIsland name="Now" fallback="waiting" /></>;
+}`,
+  "app/server-islands/Now.tsx": `export default function Now() { return <i id="now">island</i>; }`,
+  ...Object.fromEntries(
+    ["plain", "open", "gone", "admin"].flatMap((name) => [
+      [`app/pages/${name}.tsx`, page(name)],
+      [`app/pages/${name}.load.ts`, load],
+    ]),
+  ),
+}
+
+const config = `export default { framework: "react", preset: "cloudflare", experimental: { islands: true }, routeRules: {
+  "/open": { prerender: true }, "/gone": { prerender: true }, "/live": { prerender: true },
+  "/admin": { prerender: true, basicAuth: { username: "a", password: "pw" } },
+} };`
+
+browserDescribe("payload files on the cloudflare preset", () => {
+  let app: FakeApp
+  let server: Bun.Server<undefined>
+  beforeAll(async () => {
+    app = await createApp(files, config)
+    await linkPackages(app.root)
+    await build(await createContext({ rootDir: app.root }))
+    const output = join(app.root, ".output")
+    await rm(join(output, "public/gone/_payload.json"))
+    const worker = (await import(join(output, "server/index.mjs"))).default
+    await app.write(".output/front.mjs", ASSETS_FRONT)
+    const front = (await import(join(output, "front.mjs"))).default
+    const { assets } = await Bun.file(join(output, "wrangler.json")).json()
+    const ASSETS = {
+      async fetch(request: Request) {
+        const { pathname } = new URL(request.url)
+        for (const name of [pathname, `${pathname}/index.html`]) {
+          const file = Bun.file(join(output, "public", decodeURIComponent(name)))
+          if (await file.exists()) return new Response(file)
+        }
+        return new Response(null, { status: 404 })
+      },
+    }
+    const context = { waitUntil: () => {}, passThroughOnException: () => {} }
+    server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: (request) =>
+        front.fetch(request, {
+          FIRST: assets.run_worker_first,
+          ASSETS,
+          WORKER: { fetch: (inner: Request) => worker.fetch(inner, { ASSETS }, context) },
+        }),
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(async () => {
+    await server?.stop(true)
+    await app?.cleanup()
+  })
+  const target = { label: "payload-files", origin: () => server.url.origin }
+
+  const text = (page: Page, selector: string, value: string) =>
+    page.waitFor(
+      () => page.evaluate<string | undefined>(`document.querySelector(${JSON.stringify(selector)})?.textContent`),
+      (found) => found === value,
+      `${selector} ${value}`,
+    )
+  /** What the click fetched, scripts and styles left out. */
+  async function visit(page: Page, label: string, shown: string): Promise<string[]> {
+    const before = page.requests.length
+    await page.click(label)
+    await text(page, "h1", shown)
+    return page.requests
+      .slice(before)
+      .map((url) => new URL(url))
+      .filter(({ pathname }) => !/\.(?:js|css|map)$/.test(pathname))
+      .map(({ pathname, search }) => `${pathname}${search.replace(/^\?_b=[0-9a-f]{16}$/, "?_b")}`)
+  }
+
+  browserTest(
+    "a page under prerender: true is one request for its payload file and runs no load",
+    target,
+    async (page) => {
+      await page.goto("/plain")
+      expect(await visit(page, "to /open", "open build")).toEqual(["/open/_payload.json?_b"])
+      expect(page.documents).toHaveLength(1)
+    },
+  )
+
+  browserTest("refresh() and a URL with a query run load", target, async (page) => {
+    await page.goto("/plain")
+    await visit(page, "to /open", "open build")
+    expect(await visit(page, "Refresh", "open browser")).toEqual([])
+    await visit(page, "to /plain", "plain browser")
+    expect(await visit(page, "to /open?x=1", "open browser")).toEqual([])
+  })
+
+  browserTest("a missing payload file runs load without a document load", target, async (page) => {
+    await page.goto("/plain")
+    expect(await visit(page, "to /gone", "gone browser")).toEqual(["/gone/_payload.json?_b"])
+    expect(page.documents).toHaveLength(1)
+  })
+
+  browserTest(
+    "a page without the rule and a page under basicAuth run load and ask for no file",
+    target,
+    async (page) => {
+      await page.goto("/open")
+      expect(await visit(page, "to /plain", "plain browser")).toEqual([])
+      expect(await visit(page, "to /admin", "admin browser")).toEqual([])
+    },
+  )
+
+  browserTest(
+    "the page's async data comes from the file, the layout's entry on screen stays, a server island loads",
+    target,
+    async (page) => {
+      await page.goto("/plain")
+      await page.click("Sign in")
+      await text(page, "#user", "Ada")
+      expect((await visit(page, "to /live", "live build"))[0]).toBe("/live/_payload.json?_b")
+      await text(page, "#now", "island")
+      await text(page, "#user", "Ada")
+    },
+  )
+})

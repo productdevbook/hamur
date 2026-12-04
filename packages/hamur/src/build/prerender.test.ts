@@ -116,7 +116,10 @@ test("on a server preset only rules, prerender.routes and hook additions are pre
   await build(hamur)
   const out = (path: string) => Bun.file(join(root, ".output", path))
   expect(await out("public/about/index.html").text()).toContain("<h1>about</h1>")
-  expect(await out("public/about/_payload.json").exists()).toBe(false)
+  expect(parse(await out("public/about/_payload.json").text())).toMatchObject({
+    route: "about",
+    data: { about: { at: "about" } },
+  })
   expect(await out("public/index.html").exists()).toBe(true)
   expect(await out("public/feed.xml").text()).toBe("<feed/>")
   expect(await out("public/200.html").exists()).toBe(false)
@@ -157,6 +160,37 @@ test("a non-2xx answer fails the build naming route and status, or warns with fa
   } finally {
     console.error = quiet
   }
+})
+
+test("a server preset writes no payload file for an isr page or a page the browser loads", async () => {
+  const { root } = await app(
+    {
+      ...pages,
+      ...Object.fromEntries(
+        ["fresh", "spa"].flatMap((name) => [
+          [`app/pages/${name}.ts`, `export default () => "<h1>${name}</h1>";`],
+          [`app/pages/${name}.load.ts`, `export const load = () => ({ at: "${name}" });`],
+        ]),
+      ),
+    },
+    `export default { framework: "fake", preset: "bun", routeRules: { "/fresh": { prerender: true, isr: 60 }, "/spa": { prerender: true, ssr: false } } };`,
+  )
+  await build(await createContext({ rootDir: root }))
+  for (const name of ["fresh", "spa"])
+    expect([name, await Bun.file(join(root, `.output/public/${name}/_payload.json`)).exists()]).toEqual([name, false])
+})
+
+test("a /** rule with prerender: true does not ask for the files the build writes itself", async () => {
+  const { root } = await app(
+    {
+      "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+      "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
+    },
+    `export default { framework: "fake", preset: "bun", routeRules: { "/**": { prerender: true }, "/": { prerender: true } } };`,
+  )
+  await build(await createContext({ rootDir: root }))
+  expect((await Bun.file(join(root, ".output/hamur.json")).json()).prerendered).toEqual(["/"])
+  expect(await Bun.file(join(root, ".output/public/_version.json")).json()).toHaveProperty("buildId")
 })
 
 test("only the static preset's client entry reads prerendered data files", async () => {
@@ -770,7 +804,7 @@ test("generate runs each page's loaders once and writes <path>/_payload.json fro
   expect(await readdir(join(root, ".output/public/_hamur"))).not.toContain("data")
 })
 
-test("the bun and node presets write no payload files", async () => {
+test("the bun and node presets write the payload file from the one render", async () => {
   for (const preset of ["bun", "node"]) {
     const { root } = await linked(
       counted(`__c201${preset}`),
@@ -779,7 +813,9 @@ test("the bun and node presets write no payload files", async () => {
     await quietBuild(root)
     expect(await outFile(root, "public/blog/a/index.html").exists()).toBe(true)
     expect((globalThis as Record<string, unknown>)[`__c201${preset}`]).toEqual(["a"])
-    expect(await outFile(root, "public/blog/a/_payload.json").exists()).toBe(false)
+    expect(parse(await outFile(root, "public/blog/a/_payload.json").text())).toMatchObject({
+      data: { "blog-slug": { slug: "a" } },
+    })
     expect(await readdir(join(root, ".output/public/_hamur"))).not.toContain("data")
   }
 })

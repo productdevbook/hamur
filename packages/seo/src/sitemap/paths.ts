@@ -10,6 +10,8 @@ export interface PathsInput {
 }
 
 const ORIGIN = "http://localhost"
+/** Files with a rule of their own, which a `/**` rule with `prerender: true` merges into. */
+const FILES = new Set(["/_version.json", "/sw.js", "/robots.txt", "/sitemap.xml"])
 const isDynamic = (path: string) => /[:*]/.test(path)
 
 /** An app path in the form a request has: query and hash dropped, percent-encoded, one trailing `/` run removed; `undefined` for anything else. */
@@ -27,7 +29,11 @@ export function sitemapPaths({ pages, listed, rules, exclude }: PathsInput): str
   const matcher = createRouteRules({ ...rules })
   const excluded = createRouteRules(Object.fromEntries(exclude.map((pattern) => [pattern, {}])))
   const found = new Set<string>()
-  for (const path of [...pages.filter((page) => !isDynamic(page)), ...listed, ...matcher.prerenderPaths()]) {
+  for (const path of [
+    ...pages.filter((page) => !isDynamic(page)),
+    ...listed,
+    ...matcher.prerenderPaths().filter((path) => !FILES.has(path)),
+  ]) {
     const clear = clean(path)
     if (clear !== undefined) found.add(clear)
   }

@@ -23,6 +23,8 @@ export interface ClientPaths {
   rules?: Record<string, AppRule>
   /** Route-rule patterns whose merged rule has `redirect`. */
   redirect: string[]
+  /** Patterns of the pages whose payload file a navigation reads, least specific first; `!<pattern>` ends it for a narrower one. Absent in dev and on a static build. */
+  prerender?: string[]
   /** `rewrite` rules as `[pattern, target]`, least specific first; a `null` target (a conditional rule) is a full load. */
   rewrite?: Array<[pattern: string, target: string | null]>
   /** Socket route patterns, each `true` when its `websocket` object literal sets `schema`, so `connectWebSocket` speaks JSON there. */
@@ -54,6 +56,7 @@ interface Compiled {
   server: Router<string>
   proxy: RuleSegment[][]
   redirect: RuleSegment[][]
+  prerender: Array<{ segments: RuleSegment[]; reads: boolean }>
   rewrite: Array<{ segments: RuleSegment[]; target: string | null }>
 }
 
@@ -69,7 +72,7 @@ function matchesRule(rules: RuleSegment[][], path: string): boolean {
 
 function compile(paths: ClientPaths): Compiled {
   let entry = compiled.get(paths)
-  const lists = [paths.server, paths.public, paths.proxy, paths.redirect, paths.rewrite]
+  const lists = [paths.server, paths.public, paths.proxy, paths.redirect, paths.rewrite, paths.prerender]
   if (!entry || entry.lists.some((list, index) => list !== lists[index])) {
     const server = createRouter<string>({ escapes: false })
     for (const pattern of new Set(paths.server)) server.insert(pattern, pattern)
@@ -81,6 +84,10 @@ function compile(paths: ClientPaths): Compiled {
       server,
       proxy: paths.proxy.map(ruleSegments),
       redirect: paths.redirect.map(ruleSegments),
+      prerender: (paths.prerender ?? []).map((entry) => {
+        const reads = !entry.startsWith("!")
+        return { segments: ruleSegments(reads ? entry : entry.slice(1)), reads }
+      }),
       rewrite: (paths.rewrite ?? [])
         .map(([pattern, target]) => ({ segments: ruleSegments(pattern), target }))
         .reverse(),
@@ -169,6 +176,14 @@ export function nativeReason(
 /** True when a `redirect` route rule matches the path (below `baseURL`): the server decides, so the navigator loads the document. */
 export function hasRedirectRule(path: string, paths: ClientPaths): boolean {
   return matchesRule(compile(paths).redirect, path)
+}
+
+/** True when a navigation to the page at `path` (below `baseURL`, without a query) reads its payload file: the most specific pattern decides. */
+export function hasPayloadFile(path: string, paths: ClientPaths): boolean {
+  const { prerender } = compile(paths)
+  if (!prerender.length) return false
+  const { raw, decoded } = pathSegments(path)
+  return prerender.findLast(({ segments }) => matchRule(segments, decoded, raw) !== undefined)?.reads === true
 }
 
 /**

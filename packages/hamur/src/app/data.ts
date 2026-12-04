@@ -180,3 +180,13 @@ export async function fetchData(
     }
   )
 }
+
+/** The payload file of a prerendered page where a server can answer instead: `reload` for a missing, old or unreadable one, so `load` runs. Never rejects. */
+export async function fetchPayload(url: string, signal?: AbortSignal, fetcher?: Fetcher): Promise<DataResult> {
+  try {
+    const result = await fetchData(url, signal, fetcher)
+    return result.type === "data" ? result : { type: "reload" }
+  } catch {
+    return { type: "reload" }
+  }
+}

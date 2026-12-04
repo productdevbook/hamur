@@ -3,6 +3,7 @@ import { reloadsOnNavigate } from "./app-update.ts"
 import {
   depsOf,
   fetchData,
+  fetchPayload,
   getCacheDropper,
   hasLoaders,
   isPrerenderedData,
@@ -34,7 +35,7 @@ import {
 } from "./client-error.ts"
 import type { AppErrorSource } from "../shared/client-reports.ts"
 import { runtimeConfigOf, siteConfigOf, type AppContext } from "./app.ts"
-import { previewDraft } from "./preview.ts"
+import { isPreviewMode, previewDraft } from "./preview.ts"
 import { syncSiteHead } from "./head-defaults.ts"
 import {
   chainData,
@@ -57,6 +58,7 @@ import {
   createPageProbe,
   emptyClientPaths,
   hasRedirectRule,
+  hasPayloadFile,
   nativeReason,
   ruleRewrite,
   type ClientPaths,
@@ -1012,6 +1014,12 @@ export function createNavigator({
     // a prefetch runs before the target names its layout, so its answer lacks the layout load the navigation needs
     return `${path}${await requestSearch(loaders, search)} ${loaders.filter((record) => record.hasLoader).map((record) => record.name)}`
   }
+
+  /** The payload file a server preset's page at `url` is read from instead of running its `load`; none for a URL with a query or in preview mode. */
+  const payloadSource = (url: URL, path: string): string | undefined =>
+    !isPrerenderedData() && !url.search && hasPayloadFile(path, paths) && !isPreviewMode(app)
+      ? payloadURL(baseURL, path)
+      : undefined
 
   /** `request`, waited out offline when `experimental.offlineRetry` is on. */
   const retry = offlineRetry ? features.offlineRetry : undefined
@@ -3317,11 +3325,14 @@ export function createNavigator({
       return failToErrorPage(error)
     }
     if (stale()) return
-    const fromFile = isPrerenderedData()
+    let payloadPath =
+      reuse && !caught.failure && !options.refresh?.length && rendered.split("?", 1)[0] !== url.pathname
+        ? payloadSource(url, match.path)
+        : undefined
     const times = cacheTimes(route.meta)
     const fromCache = new Map<string, LoaderCacheEntry>()
     const staleNames = new Set<string>()
-    if (reuse && !fromFile) {
+    if (reuse && !isPrerenderedData()) {
       let above: number[] | undefined = []
       for (const record of loaders) {
         if (!record.hasLoader) continue
@@ -3335,7 +3346,8 @@ export function createNavigator({
           : loaderCache.get(cacheKey(record, match.params, url.search, loaders), popstate ? pop?.hamurKey : undefined)
         const entry = found && underRuns(found, above) ? found : undefined
         if (entry && now() - entry.loadedAt < times.staleTime) fromCache.set(record.name, entry)
-        else if (entry && times.background) (fromCache.set(record.name, entry), staleNames.add(record.name))
+        else if (entry && times.background && !payloadPath)
+          (fromCache.set(record.name, entry), staleNames.add(record.name))
         else break
         above = [...above!, entry.id]
       }
@@ -3355,6 +3367,7 @@ export function createNavigator({
       staleNames.clear()
     }
     if (!allKept()) fetchStale()
+    if (forced.size || (fromCache.size && allKept())) payloadPath = undefined
     const action = popstate ? "pop" : options.replace ? "replace" : "push"
     const direction = popstate && pop?.hamurIndex !== undefined && pop.hamurIndex < index ? "back" : "forward"
     const announcing = !!routeAnnouncer?.enabled && !announceSkipped(options, route, from)
@@ -3389,6 +3402,22 @@ export function createNavigator({
       (value) => ((record.chunkMs += now() - layoutStart), { ok: true as const, value }),
       (error: unknown) => ({ ok: false as const, error }),
     )
+    let file: DataResult | undefined
+    if (payloadPath !== undefined) {
+      const fileStart = now()
+      const prefetched = dataCache.take(payloadPath)
+      const running = prefetched ?? fetchPayload(payloadPath, current.signal, fetcher)
+      inFlight.set(payloadPath, running)
+      const answer = await running
+      if (inFlight.get(payloadPath) === running) inFlight.delete(payloadPath)
+      record.dataMs += now() - fileStart
+      if (stale()) return dropStyles(id, await cssLoad)
+      if (answer.type === "data") {
+        file = answer
+        if (prefetched) prefetchedData = true
+      }
+    }
+    const fromFile = isPrerenderedData() || file !== undefined
     let data: DataResult
     let kept: Set<string>
     let sent: number | undefined
@@ -3419,7 +3448,8 @@ export function createNavigator({
       kept = keptNow()
       sent = undefined
       try {
-        if (!fromFile && allKept() && (sameChain || fromCache.size > 0))
+        if (file) data = file
+        else if (!fromFile && allKept() && (sameChain || fromCache.size > 0))
           data = { type: "data", data: {}, ...keptStatus() }
         else if (fromFile || localRoutes(loaders, kept).size) {
           const source = await loadSource(loaders, match.path, url.search)
@@ -3636,7 +3666,8 @@ export function createNavigator({
       for (const [name, value] of Object.entries(data.state ?? {})) if (!app.state.has(name)) app.state.set(name, value)
       if (app.asyncData) {
         hydratingFor = id
-        app.asyncData.restore(data.async ?? {})
+        if (file) app.asyncData.prime(data.async ?? {})
+        else app.asyncData.restore(data.async ?? {})
       }
     } else if (data.async && Object.keys(data.async).length && app.asyncData) {
       hydratingFor = id
@@ -3981,7 +4012,15 @@ export function createNavigator({
     const loaders = shownLayout ? [shownLayout, ...match.chain] : match.chain
     let held: Promise<DataResult> | undefined
     let run: AbortController | undefined
-    if (data && (isPrerenderedData() || hasLoaders(loaders))) {
+    const payloadPath = data ? payloadSource(url, match.path) : undefined
+    if (payloadPath !== undefined) {
+      loadModules(match.chain, false).catch(noop)
+      const file =
+        inFlight.get(payloadPath) ??
+        dataCache.prefetch(payloadPath, () => fetchPayload(payloadPath, undefined, fetcher))
+      if ((await file).type === "data") held = file
+    }
+    if (!held && data && (isPrerenderedData() || hasLoaders(loaders))) {
       const kept = isPrerenderedData()
         ? new Set<string>()
         : await keptRoutes(url, match, loaders).catch(() => new Set<string>())

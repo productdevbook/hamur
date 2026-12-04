@@ -32,6 +32,8 @@ import { isListed, type FixedParamsTable } from "../shared/fixed-params.ts"
 import { doorFiles } from "./functions.ts"
 import { pagesDirs, sourceDirs } from "./layers.ts"
 import { serverOutDir } from "./server.ts"
+import { SERVICE_WORKER_FILE } from "./service-worker.ts"
+import { VERSION_FILE } from "./version-file.ts"
 import { redirectPageFile } from "./modules.ts"
 import { MANIFEST_FILE } from "../shared/manifest.ts"
 import { startOrigin } from "../runtime/public-path.ts"
@@ -584,10 +586,13 @@ async function entrySeeds(
 }
 
 /**
- * Requests each route from the built server in process and writes `<path>/index.html` and, with the static
- * preset, `<path>/_payload.json` into `.output/public`.
+ * Requests each route from the built server in process and writes `<path>/index.html` and `<path>/_payload.json` into
+ * `.output/public`.
  */
 let prerendering = 0
+
+/** Files the build writes after the prerender; each has a rule of its own, which a `/**` rule with `prerender: true` merges into. */
+const BUILD_FILES = new Set([`/${VERSION_FILE}`, `/${SERVICE_WORKER_FILE}`])
 
 /** The build's own route table needs the matcher functions the app's entries register, so the files are imported here. */
 /** `prerender.routes`, called once with the page paths without params, and checked as the array is. */
@@ -818,7 +823,7 @@ async function prerenderRoutes(
     ...(everything && options.app.manifest ? [`/${MANIFEST_FILE}`] : []),
     ...(options.server.openapi && options.server.openapi.prerender ? [options.server.openapi.path] : []),
     ...staticPages,
-    ...rules.prerenderPaths(),
+    ...rules.prerenderPaths().filter((path) => !BUILD_FILES.has(path)),
     ...entryPaths,
     ...listed,
     ...(everything
@@ -1053,7 +1058,7 @@ async function prerenderRoutes(
   async function writePayloadFile(path: string, html: string, files: string[]): Promise<void> {
     const text = payloadText(html, options.appId)
     if (text === undefined) {
-      if (!html.includes('<script type="module"')) return
+      if (!everything || !html.includes('<script type="module"')) return
       throw new Error(`the prerendered page has no ${payloadId(options.appId)} script`)
     }
     const {
@@ -1067,6 +1072,8 @@ async function prerenderRoutes(
       omitted = [],
       status,
     } = parse(text, undefined, KEEP_PAYLOAD_TYPES) as PagePayload
+    // the browser runs this page's loads on a direct visit too
+    if (!everything && serverRendered === false) return
     const shell =
       serverRendered === false && (layoutLoaders || table.match(path)?.chain.some((entry) => entry.hasLoader))
     if (shell || omitted.length) {
@@ -1164,6 +1171,7 @@ async function prerenderRoutes(
     for (const { pattern, rule } of matchedRules.matches) if (rule.ensureStatic === true) guarded.add(pattern)
     const collectsTags =
       !everything && isrSeconds(matchedRules.rule) !== undefined && ISR_STORED_PRESETS.has(preset.name)
+    const onDemand = !everything && isrSeconds(matchedRules.rule) !== undefined
     const response = await withoutServerIslands(
       {
         path,
@@ -1239,7 +1247,7 @@ async function prerenderRoutes(
       shells[shellKey(path)] = building.shell
       htmlPaths.push(path)
       ids.set(canonical(trimSlash(path)), pageIds(html))
-    } else if (!everything && isrSeconds(matchedRules.rule) !== undefined) {
+    } else if (onDemand) {
       isrPaths.push(canonical(trimSlash(path)))
       if (seedTags) await writeSeed(canonical(trimSlash(path)), response.status, headers, body, seedTags)
       if (isHtml) {
@@ -1270,8 +1278,8 @@ async function prerenderRoutes(
           })
       }
     }
-    // A page written as a file of its own name (`/v1.2`) has no directory for `_payload.json`, and a shell's holes are filled by its own document; navigating to either is a full load.
-    if (everything && !checkOnly && isHtml && file !== path && !building)
+    // A page written as a file of its own name (`/v1.2`) has no directory for `_payload.json`, a shell's holes are filled by its own document, and an `isr` page changes after the build.
+    if (!checkOnly && isHtml && file !== path && !building && !onDemand)
       await writePayloadFile(path, html, stored.get(path)?.files ?? [])
     for (const handedPath of handed) await follow(handedPath, path)
     if (!crawl || !isHtml) return
