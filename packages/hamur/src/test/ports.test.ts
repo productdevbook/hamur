@@ -35,7 +35,7 @@ test("a free port lies below the dynamic port ranges, is bindable on every loopb
   const ports = Array.from({ length: 20 }, () => freePort())
   expect(new Set(ports).size).toBe(20)
   for (const port of ports) {
-    expect(port).toBeGreaterThanOrEqual(10_000)
+    expect(port).toBeGreaterThanOrEqual(11_000)
     expect(port).toBeLessThan(30_000)
     Bun.serve({ port, hostname: "127.0.0.1", fetch: () => new Response() }).stop(true)
   }
