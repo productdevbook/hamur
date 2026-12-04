@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { appendFile, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { freePort, linkPackages } from "./utils/app.ts"
@@ -9,6 +9,7 @@ import { clientBundle } from "./utils/dev.ts"
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let root: string | undefined
 let adapterRoot: string | undefined
+let startRoot: string | undefined
 let proc: Bun.Subprocess<"ignore", "pipe", "pipe"> | undefined
 let output = ""
 
@@ -17,6 +18,7 @@ afterAll(async () => {
   await proc?.exited
   if (root) await rm(root, { recursive: true, force: true })
   if (adapterRoot) await rm(adapterRoot, { recursive: true, force: true })
+  if (startRoot) await rm(startRoot, { recursive: true, force: true })
 })
 
 async function drain(stream: ReadableStream<Uint8Array>): Promise<void> {
@@ -216,4 +218,59 @@ export default { framework: "dom", modules: [adapter], devServer: { hmr: false }
   )
   expect(output).not.toContain("missing.ts")
   expect(output).not.toContain("restarting")
+}, 120_000)
+
+test("a page and a content file written while the server starts are served and reported", async () => {
+  proc?.kill("SIGTERM")
+  await proc?.exited
+  output = ""
+  startRoot = await mkdtemp(join(tmpdir(), "hamur-dev-start-"))
+  const app = startRoot
+  await cp(join(import.meta.dir, "fixtures/dev-server"), app, { recursive: true })
+  await mkdir(join(app, "content"))
+  await writeFile(
+    join(app, "hamur.config.ts"),
+    `const module = {
+  meta: { name: "log-changes" },
+  hooks: { "dev:change": (change) => console.log("changed " + change.type + " " + change.relative) },
+};
+export default { framework: "html", modules: [module] };\n`,
+  )
+  await appendFile(
+    join(app, "server/index.ts"),
+    `import { defineServer } from "hamur/server";
+import { latePlugin } from "./late.ts";
+export default defineServer({ plugins: [latePlugin] });
+`,
+  )
+  await writeFile(
+    join(app, "server/late.ts"),
+    `import { existsSync, writeFileSync } from "node:fs";
+import { definePlugin } from "hamur/server";
+const page = ${JSON.stringify(join(app, "app/pages/late.ts"))};
+export const latePlugin = definePlugin(() => {
+  if (existsSync(page)) return;
+  writeFileSync(page, 'export default (): string => "<main>late page</main>";\\n');
+  writeFileSync(${JSON.stringify(join(app, "content/late.md"))}, "late");
+});
+`,
+  )
+  await linkPackages(app)
+  const port = freePort()
+  proc = Bun.spawn([process.execPath, CLI, "dev", app, "--port", String(port)], {
+    cwd: app,
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  void drain(proc.stdout)
+  void drain(proc.stderr)
+  const late = async () => (await fetch(`http://localhost:${port}/late`, { headers: { accept: "text/html" } })).text()
+  expect(await until(late, (text) => text.includes("late page"), "the late page", 40_000)).toContain("late page")
+  await until(
+    async () => output,
+    (text) => text.includes("changed add content/late.md"),
+    "the change hook",
+    5_000,
+  )
 }, 120_000)
