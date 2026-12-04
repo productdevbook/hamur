@@ -4,13 +4,14 @@ import { shownPath } from "../config/errors.ts"
 import { assetName, resolveAsset, SCRIPT_KINDS, sha256Hex } from "./assets.ts"
 import type { HamurContext } from "./context.ts"
 import { createImportReader } from "./import-attributes.ts"
+import { WASM_DIR } from "./paths.ts"
 import { addQueryImporter } from "./query.ts"
 import { mask, parseImports } from "./source-scan.ts"
 import type { BuildTarget } from "./vfs.ts"
 
 export const WASM_NAMESPACE = "hamur-wasm"
-/** Where a server build puts each `.wasm` file, below its output directory. */
-export const WASM_DIR = "wasm"
+/** How a generated module names a copied file. Bun reports the namespace of a generated importer as `file`, so the specifier itself has to tell. */
+const COPIED = "hamur-wasm-file:"
 // The release build rewrites the literal source text of an import.meta.url read, so it is never written whole.
 const META_URL = ["import", "meta", "url"].join(".")
 const q = JSON.stringify
@@ -276,7 +277,8 @@ function moduleText(
  * `hamur-wasm` claims every `.wasm` import without a query (the ES module integration) and loads the `?init` and
  * `?module` forms `hamur-query` resolves into its namespace. The client compiles the asset URL (`url`) with `compileStreaming`;
  * a `bun` or `node` server build copies the file to `<outdir>/wasm/` and reads it from there, `hamur dev` reads the source, and a
- * `browser` server build imports the copied file natively, as a `WebAssembly.Module`.
+ * `browser` server build imports the copied file natively, as a `WebAssembly.Module`. There a package's default import of the plain
+ * form is that module, as Workers have it.
  */
 export function wasmPlugin(
   hamur: HamurContext,
@@ -306,13 +308,15 @@ export function wasmPlugin(
       }
 
       build.onResolve({ filter: /\.wasm$/i }, async ({ path, importer, resolveDir, kind, namespace }) => {
-        if (namespace === WASM_NAMESPACE && path.startsWith(`./${WASM_DIR}/`)) return { path, external: true }
+        if (path.startsWith(COPIED)) return { path: `./${WASM_DIR}/${path.slice(COPIED.length)}`, external: true }
         if (!SCRIPT_KINDS.has(kind)) return undefined
         const file = resolveAsset(hamur, path, resolveDir)
         if (!file) return undefined
         const fromFile = !!importer && (!namespace || namespace === "file")
         if (fromFile && read(importer, namespace, path)?.some((use) => use.type !== "file")) return undefined
         if (fromFile && kind === "import-statement" && (await importsDefault(importer, path))) {
+          if (side === "server" && build.config.target === "browser" && importer.split(sep).includes("node_modules"))
+            return { path: `${file}?module`, namespace: WASM_NAMESPACE }
           throw new Error(
             `${shownPath(rootDir, importer)}: ${q(path)} has no default export; import its exports by name, or use ?init or ?module`,
           )
@@ -341,7 +345,7 @@ export function wasmPlugin(
         await writeOnce(join(outdir, WASM_DIR, name), bytes)
         if (build.config.target === "browser")
           return {
-            head: [`import __wasmCompiled from ${q(`./${WASM_DIR}/${name}`)};`],
+            head: [`import __wasmCompiled from ${q(COPIED + name)};`],
             module: "Promise.resolve(__wasmCompiled)",
           }
         return {

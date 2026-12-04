@@ -4,6 +4,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 import { SHARDS } from "./select-checks.ts"
+import { testFiles } from "./shard-tests.ts"
 
 interface Step {
   id?: string
@@ -266,6 +267,19 @@ jq -r "$4" "${dir}/$file.json"
       expect([job.needs].flat(), name).toContain("gate")
       expect(job.if, name).toContain(`!contains(fromJSON(needs.gate.outputs.skip || '[]'), '${name}') }}`)
     }
+  })
+
+  test("`workerd` runs every test file that looks for workerd, and fails without it", async () => {
+    const root = join(import.meta.dir, "..")
+    const needing = (await testFiles(root)).filter((file) =>
+      /\bfindWorkerd\(/.test(readFileSync(join(root, file), "utf8")),
+    )
+    expect(needing).toContain("tests/workerd.test.ts")
+    const { env, steps } = check.jobs.workerd!
+    const command = steps.flatMap(({ run }) => (run?.startsWith("bun test ") ? run.trim() : [])).join(" ")
+    const files = command.split(/\s+/).filter((word) => word.startsWith("./"))
+    expect(files.sort()).toEqual(needing.map((file) => `./${file}`).sort())
+    expect(env!.HAMUR_TEST_WORKERD).toBe(1)
   })
 
   test("`check` has the shards of the selection, also in a run without one", () => {

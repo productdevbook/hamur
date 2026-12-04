@@ -250,13 +250,14 @@ jobs:
     needs: gate
     if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'workerd') }}
     runs-on:
-      - nscloud-ubuntu-24.04-amd64-2x4-with-cache
+      - nscloud-ubuntu-24.04-amd64-4x8-with-cache
       - nscloud-cache-tag-hamur-public
       - nscloud-cache-allow-commit-from-main
       - nscloud-cache-size-20gb
       - nscloud-container-image-cache
-    timeout-minutes: 5
+    timeout-minutes: 15
     env:
+      HAMUR_TEST_WORKERD: 1
       WORKERD_VERSION: v1.20261010.1
       WORKERD_SHA256: a4530a03ab3da1e1cb0173887133a720bd48cd236135990d7cbc561c16091530
     steps:
@@ -269,6 +270,9 @@ jobs:
       - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
         with:
           cache: bun
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
       - run: bun install --frozen-lockfile
       - name: Install workerd
         run: |
@@ -279,7 +283,15 @@ jobs:
           chmod +x "$RUNNER_TEMP/bin/workerd"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: workerd --version
-      - run: bun test tests/workerd.test.ts
+      - name: Run every test file that needs workerd
+        run: >-
+          bun test --timeout 60000
+          ./packages/hamur/src/build/wasm.test.ts
+          ./packages/hamur/src/presets/request-context.test.ts
+          ./packages/hamur/src/server/password.test.ts
+          ./tests/fixtures/server-bundles-react/server-bundles-react.test.ts
+          ./tests/maintenance.test.ts
+          ./tests/workerd.test.ts
 
   wrangler-dev:
     needs: gate
