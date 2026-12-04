@@ -1,7 +1,7 @@
 import { Link, useHead, useRuntimeConfig } from "@hamur/adapter-html"
 import type { HtmlProps } from "@hamur/adapter-html"
 import { escapeHtml } from "../../lib/html.ts"
-import { ICONS, controls, logo, productSwitch, searchButton, searchDialog } from "../../lib/shell.ts"
+import { ICONS, SHOWCASE_URL, controls, logo, productSwitch, searchButton, searchDialog } from "../../lib/shell.ts"
 import { versionBanner } from "../../lib/majors.ts"
 import type { OlderMajor } from "../../lib/majors.ts"
 import { SECTIONS, pagesOf, sectionOf } from "../../lib/nav-groups.ts"
@@ -32,7 +32,7 @@ function nav(path: string, missing: string[]): string {
     return `<li>${Link({ to, class: "ds-link", children: escapeHtml(section.title), ...(section === open ? { "aria-current": "true" } : {}) })}</li>`
   }).join("")
   const groups = open.groups.map((group) => groupOf(group, current, missing)).join("")
-  return `<nav class="ds-nav" aria-label="Docs"><ul class="ds-sections">${sections}</ul>${groups}</nav>`
+  return `<nav class="ds-nav" aria-label="Docs"><ul class="ds-sections">${sections}<li><a href="${SHOWCASE_URL}" class="ds-link" rel="noreferrer">Showcase</a></li></ul>${groups}</nav>`
 }
 
 export default function DefaultLayout({ route, children }: HtmlProps): string {
