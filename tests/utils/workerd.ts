@@ -36,12 +36,13 @@ export default {
 };
 `
 
-/** A KV stand-in for workerd, which has no KV of its own: an in-memory map with `get` and `put`, reached through a service binding's RPC. */
+/** A KV stand-in for workerd, which has no KV of its own: an in-memory map with `get`, `put` and `delete`, reached through a service binding's RPC. */
 export const KV_STAND_IN = `import { WorkerEntrypoint } from "cloudflare:workers";
 const values = new Map();
 export default class extends WorkerEntrypoint {
   get(key) { return values.get(key) ?? null; }
   put(key, value) { values.set(key, value); }
+  delete(key) { values.delete(key); }
 }
 `
 

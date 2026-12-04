@@ -180,7 +180,7 @@ if (!findWorkerd()) {
     test("hamur down --url refuses the app, the bypass lets the secret holder in, hamur up --url reopens it", async () => {
       const app = await built(
         { ...PAGE, "app/env.ts": ENV },
-        `import { env } from "hamur";\nimport { cloudflareKV } from "hamur/storage";\nexport default { framework: "fake", preset: "cloudflare", storage: { data: cloudflareKV({ binding: "DATA" }) }, server: { maintenance: true, health: true }, tasks: { http: { token: env("TASKS_TOKEN") } } };`,
+        `import { env } from "hamur";\nimport { cloudflareKV } from "hamur/storage";\nexport default { framework: "fake", preset: "cloudflare", cloudflare: { bindings: { DATA: { id: "test" } } }, storage: { data: cloudflareKV({ binding: "DATA" }) }, server: { maintenance: true, health: true }, tasks: { http: { token: env("TASKS_TOKEN") } } };`,
         true,
       )
       await build(await createContext({ rootDir: app.root }))
