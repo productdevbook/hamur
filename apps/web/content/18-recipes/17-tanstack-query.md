@@ -4,7 +4,7 @@ Goal: TanStack Query in a page, with its first data coming from the page's `load
 
 When Hamur's own data is enough: `useAsyncData(handler, input)` reads, `useAction` or `Form` changes and refreshes the page, `router.refresh(key)` re-runs what depends on a key, and `meta.staleTime` keeps a page's data between navigations ([Data](/data)). Reach for TanStack Query when components need what that does not give: a cache shared by key across pages, retries, optimistic updates with rollback, infinite queries, or the devtools. The two work together; a handler is the function both call.
 
-1. Make one `QueryClient` for each request. A module-level client would be shared by every request on the server, so create it where the app renders. In React and Preact that is a `useState` initializer in the root component (`app/app.tsx`, [Root component](/routing#root-component)); in Solid the root component body; in Svelte `app/app.svelte`:
+1. Make one `QueryClient` for each request. A module-level client would be shared by every request on the server, so create it where the app renders. In React and Preact that is a `useState` initializer in the root component (`app/app.tsx`, [Root component](/api-reference/routing-details#root-component)); in Solid the root component body; in Svelte `app/app.svelte`:
 
 @include examples/data-react/app/app.tsx
 

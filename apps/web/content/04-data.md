@@ -108,7 +108,7 @@ A `load` runs again on a navigation that changes its inputs. By default every ke
 
 @include samples/forms/app/pages/feed.load.ts
 
-Anything but an array of string literals fails the build: `app/pages/feed.load.ts: searchKeys must be an array of string literals`. A page's `search` schema ([Routing](/routing#search-params)) validates the whole query, so a key the schema requires has to be in `searchKeys` of the `load` that reads it.
+Anything but an array of string literals fails the build: `app/pages/feed.load.ts: searchKeys must be an array of string literals`. A page's `search` schema ([Routing](/api-reference/routing-details#search-params)) validates the whole query, so a key the schema requires has to be in `searchKeys` of the `load` that reads it.
 
 ### Seeding `useAsyncData` from a `load`
 
@@ -170,7 +170,7 @@ A page without params is prerendered by the rule key `prerender`. Write it on th
 
 @include samples/rules/app/pages/pricing.tsx
 
-`meta.rules` is a route rule for the page's own path ([Routing](/routing#page-meta)), and a rule in `hamur.config.ts` on the same pattern wins over it. There is no `meta.prerender`: the scan fails with `meta.prerender in app/pages/about.tsx is not a page meta key; write meta.rules: { prerender: true }`. On a server preset, `prerender.staticPages: true` writes every page whose layouts, parents and page have no `load`; see [Configuration](/configuration).
+`meta.rules` is a route rule for the page's own path ([Routing](/api-reference/routing-details#page-meta)), and a rule in `hamur.config.ts` on the same pattern wins over it. There is no `meta.prerender`: the scan fails with `meta.prerender in app/pages/about.tsx is not a page meta key; write meta.rules: { prerender: true }`. On a server preset, `prerender.staticPages: true` writes every page whose layouts, parents and page have no `load`; see [Configuration](/configuration).
 
 ## Reading the data
 
