@@ -14,4 +14,4 @@ export const SPONSOR = {
 }
 
 export const ROADMAP_INTRO =
-  "Everything on this page ships in 1.0, the first public release, planned for 2027. Until then the work is split into milestones, each one lands on main as it is built, and feedback on it shapes the next."
+  "Everything on this page ships in 1.0, the first stable release, planned for 2027. Until then the work is split into milestones, each one lands on main as it is built, and feedback on it shapes the next."

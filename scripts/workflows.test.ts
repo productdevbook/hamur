@@ -154,6 +154,22 @@ describe("the preview packages", () => {
   })
 })
 
+describe("the release", () => {
+  const { workflow } = workflows.find(({ file }) => file === "release.yml")!
+
+  test("only the publish step reads the npm token, in a job that runs nothing of the repository", () => {
+    const readers = steps.filter(({ step }) => JSON.stringify(step).includes("secrets.NPM_TOKEN"))
+    expect(readers.map(({ at }) => at)).toEqual(["release.yml publish Publish"])
+    const { publish } = workflow.jobs
+    expect(publish!.permissions).toEqual({ "id-token": "write" })
+    expect(publish!.steps.flatMap(({ uses }) => uses?.split("@")[0] ?? [])).toEqual([
+      "actions/download-artifact",
+      "actions/setup-node",
+    ])
+    expect(publish!.steps.flatMap(({ run }) => run ?? []).join("\n")).not.toMatch(/\bbun\b|npm (?:ci|install)/)
+  })
+})
+
 describe("what a step can reach", () => {
   test("every action is pinned to a commit", () => {
     for (const { at, step } of steps) if (step.uses) expect(step.uses, at).toMatch(/^[\w-]+\/[\w./-]+@[0-9a-f]{40}$/)

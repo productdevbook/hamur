@@ -2,20 +2,6 @@
 
 Hamur is a full-stack web framework for Bun. This page creates an app on the `html` library, runs it, and builds it.
 
-## From a checkout
-
-The packages are not on npm yet, so `bunx hamur init` and the `bun install` of a starter do not resolve. The name `hamur` on npm belongs to an unrelated package, not to this project, so never install it from the registry. Use a checkout of the repository:
-
-1. Clone it, install, and register every public package with Bun. `bun run link` runs `bun link` in `packages/hamur` first, then in each other package that is not `"private": true`, and prints one `bun link <name>` line for each.
-2. Create the app with the cloned CLI. The sample uses `react`; for another library pass `--framework <library>`. Skip the `bunx` command in the next section: the app already exists.
-3. In the app, add the packages with `link:` specifiers. `bun link --save` keeps an existing version range, so use `bun add`, which rewrites the entries and installs. For another library add `@hamur/adapter-<library>@link:@hamur/adapter-<library>`.
-
-@include samples/link-local.sh
-
-A `file:` or `link:` dependency on a package directory (`"hamur": "link:../hamur/packages/hamur"`) stops `bun install` with `Workspace dependency "hamur" not found`: the package manifests list `hamur` as `workspace:*`, which only the checkout can resolve. Link with `bun link` as above.
-
-Delete this once `hamur` is on npm.
-
 ## Create an app
 
 `hamur init` writes a starter app into a directory. Run it with `bunx`, which fetches the `hamur` package. Pass the library with `--framework`: one of `react`, `vue`, `preact`, `svelte`, `solid` or `html`. The command refuses a directory that is not empty unless you add `--force`. With `--force` it overwrites the starter's files, including `package.json`, and replaces `{{name}}` only in the files it writes from the template; your other files are left alone. It refuses to write through a symbolic link.
