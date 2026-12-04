@@ -1,6 +1,6 @@
 {
   "name": "hamur",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "type": "module",
   "license": "MIT",
   "bin": {
@@ -101,15 +101,15 @@
       }
     ],
     "templateVersions": {
-      "hamur": "^0.0.1",
-      "@hamur/adapter-angular": "^0.0.1",
-      "@hamur/adapter-html": "^0.0.1",
-      "@hamur/adapter-preact": "^0.0.1",
-      "@hamur/adapter-react": "^0.0.1",
-      "@hamur/adapter-solid": "^0.0.1",
-      "@hamur/adapter-svelte": "^0.0.1",
-      "@hamur/adapter-vue": "^0.0.1",
-      "@hamur/devtools": "^0.0.1",
+      "hamur": "^0.0.2",
+      "@hamur/adapter-angular": "^0.0.2",
+      "@hamur/adapter-html": "^0.0.2",
+      "@hamur/adapter-preact": "^0.0.2",
+      "@hamur/adapter-react": "^0.0.2",
+      "@hamur/adapter-solid": "^0.0.2",
+      "@hamur/adapter-svelte": "^0.0.2",
+      "@hamur/adapter-vue": "^0.0.2",
+      "@hamur/devtools": "^0.0.2",
       "@angular/common": "^22.3.0",
       "@angular/compiler": "^22.3.0",
       "@angular/compiler-cli": "^22.3.0",
