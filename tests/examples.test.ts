@@ -44,8 +44,10 @@ async function buildExample(name: string, overrides: Record<string, unknown> = {
     filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur|\.data)$/.test(source),
   })
   await linkPackages(root)
-  await linkDependencies(root, name)
-  if (inRoot) process.chdir(root)
+  if (inRoot) {
+    await linkDependencies(root, name)
+    process.chdir(root)
+  }
   await build(await createContext({ rootDir: root, overrides }))
   let mod: Promise<{ default: { fetch(request: Request): Promise<Response> } }> | undefined
   return {
