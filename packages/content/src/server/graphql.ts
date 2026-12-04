@@ -1,3 +1,4 @@
+import type { HamurEvent } from "hamur/server"
 import type { CollectionQuery, QueryClause } from "../runtime/query.ts"
 import type { ContentStore } from "../runtime/store.ts"
 import { answerExposed, condition, REST_LIMIT } from "./rest.ts"
@@ -35,8 +36,8 @@ export function graphqlQuery({ where, order, limit, skip }: ListArgs): Collectio
 }
 
 /** `Query.<collection>`: the entries the arguments select. */
-export const contentList = (store: ContentStore, name: string, args: ListArgs): Promise<unknown> =>
-  answerExposed(store, name, () => graphqlQuery(args))
+export const contentList = (store: ContentStore, name: string, args: ListArgs, event?: HamurEvent): Promise<unknown> =>
+  answerExposed(store, name, () => graphqlQuery(args), event)
 
 /** `Query.<collection>Item`: the entry whose `key` (`path` for a page, `id` for data) is `value`, or null. */
 export async function contentItem(
@@ -44,11 +45,17 @@ export async function contentItem(
   name: string,
   key: "path" | "id",
   value: string,
+  event?: HamurEvent,
 ): Promise<unknown> {
-  const found = (await answerExposed(store, name, () => ({
-    where: [{ join: "AND", field: key, operator: "=", value }],
-    limit: 1,
-  }))) as unknown[]
+  const found = (await answerExposed(
+    store,
+    name,
+    () => ({
+      where: [{ join: "AND", field: key, operator: "=", value }],
+      limit: 1,
+    }),
+    event,
+  )) as unknown[]
   return found[0] ?? null
 }
 

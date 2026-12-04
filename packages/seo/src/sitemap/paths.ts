@@ -1,4 +1,5 @@
 import { createRouteRules } from "hamur/kit"
+import { accessRuleOf } from "hamur/server/internal"
 
 export interface PathsInput {
   /** The paths of the page route table, copies of `@hamur/i18n` included, in table order. */
@@ -24,10 +25,11 @@ export function clean(path: string): string | undefined {
   }
 }
 
-/** The page routes without params, then the paths the build knows the prerender seeds, each once, minus `noindex`, `redirect` and `exclude`. */
+/** The page routes without params, then the paths the build knows the prerender seeds, each once, minus `noindex`, `redirect`, `exclude` and those an access rule covers that `/sitemap.xml` is not under. */
 export function sitemapPaths({ pages, listed, rules, exclude }: PathsInput): string[] {
   const matcher = createRouteRules({ ...rules })
   const excluded = createRouteRules(Object.fromEntries(exclude.map((pattern) => [pattern, {}])))
+  const guard = accessRuleOf({ ...rules })
   const found = new Set<string>()
   for (const path of [
     ...pages.filter((page) => !isDynamic(page)),
@@ -38,7 +40,7 @@ export function sitemapPaths({ pages, listed, rules, exclude }: PathsInput): str
     if (clear !== undefined) found.add(clear)
   }
   return [...found].filter((path) => {
-    if (excluded.match(path).matches.length) return false
+    if (excluded.match(path).matches.length || guard(path, "/sitemap.xml")) return false
     const { rule } = matcher.match(path)
     return rule.noindex !== true && rule.redirect === undefined
   })

@@ -17,6 +17,7 @@ import type {
   SourceOptions,
 } from "../types.ts"
 import { parseRefreshBody } from "../runtime/refresh-body.ts"
+import { chunkFile, publicIn } from "./access.ts"
 import { DEV_ROUTE, REFRESH_ROUTE } from "./dev-route.ts"
 import type { ContentIndex } from "./index.ts"
 import { searchIndexOf } from "./search.ts"
@@ -247,7 +248,8 @@ export function setupDev(
       const name = match[2]!
       const collection = Object.hasOwn(config.collections, name) ? config.collections[name] : undefined
       if (!collection || collection.expose === false || (kind === "search" && !search.includes(name))) return undefined
-      const entries = (await index.read())[name]!
+      const isPublic = publicIn(hamur)
+      const entries = (await index.read())[name]!.filter((entry) => isPublic(entry, chunkFile(hamur)))
       return Response.json(kind === "chunks" ? entries : searchIndexOf(entries), {
         headers: { "cache-control": "no-store" },
       })

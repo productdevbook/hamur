@@ -424,16 +424,35 @@ export interface QueriedCollection {
   order?: CollectionDefinition["order"]
 }
 
+/** What a request from outside may read of a page collection. */
+export interface QueryAccess {
+  /** Throws the refusal of the page at `path`. */
+  enforce(path: string): Promise<void>
+  /** The entries whose page the request may read; `undefined` for all. */
+  visible(entries: readonly ContentEntry[]): Promise<((entry: ContentEntry) => boolean) | undefined>
+}
+
+/** The path a query asks one page by, as `.path(path)` writes it. */
+function askedPath(query: unknown): string | undefined {
+  const where = isRecord(query) && Array.isArray(query.where) ? (query.where as unknown[]) : []
+  if (!where.every((clause) => isRecord(clause) && clause.join === "AND")) return undefined
+  const clause = where.find((one) => isRecord(one) && one.field === "path" && one.operator === "=") as
+    { value?: unknown } | undefined
+  return typeof clause?.value === "string" && clause.value.startsWith("/") ? clause.value : undefined
+}
+
 /** The engine, over one collection's entries in source order. */
 export function runQuery(
   name: string,
   collection: QueriedCollection,
   entries: readonly ContentEntry[],
   value: unknown,
+  visible?: (entry: ContentEntry) => boolean,
 ): ContentEntry[] | Record<string, unknown>[] | number {
   const query = checkQuery(value, knownFields(collection.type, entries), name)
   const where = query.where ?? []
-  const found = where.length ? entries.filter((entry) => passes(entry, where)) : [...entries]
+  const readable = visible ? entries.filter(visible) : entries
+  const found = where.length ? readable.filter((entry) => passes(entry, where)) : [...readable]
   if (query.count) return found.length
   const order = query.order ?? (collection.order ? [collection.order] : [])
   const sorted = order.length ? found.sort(sorter(order)) : found
@@ -450,8 +469,8 @@ export async function queryStore(store: ContentStore, name: string, query: unkno
   return runQuery(name, collection, await store.entries(name), query)
 }
 
-/** What `POST /_hamur/content/query` answers for its body `{ collection, query }`. */
-export async function answerQuery(store: ContentStore, body: unknown): Promise<unknown> {
+/** What `POST /_hamur/content/query` answers for its body `{ collection, query }`; a query for one page by its path is refused as the page is. */
+export async function answerQuery(store: ContentStore, body: unknown, access?: QueryAccess): Promise<unknown> {
   if (!isRecord(body)) fail("the body must be { collection, query }")
   const { collection, query, ...rest } = body as Record<string, unknown>
   for (const key of Object.keys(rest)) fail(`unknown key ${shown(key)}; the body is { collection, query }`)
@@ -461,7 +480,11 @@ export async function answerQuery(store: ContentStore, body: unknown): Promise<u
     ? store.collections[name]!
     : fail(`unknown collection ${shown(name)}`)
   if (!meta.expose) fail(`collection ${shown(name)} is not exposed`)
-  return runQuery(name, meta, await store.entries(name), query ?? {})
+  const entries = await store.entries(name)
+  if (!access || meta.type !== "page") return runQuery(name, meta, entries, query ?? {})
+  const path = askedPath(query)
+  if (path !== undefined) await access.enforce(path)
+  return runQuery(name, meta, entries, query ?? {}, await access.visible(entries))
 }
 
 /** A field name of a collection or a dotted path that starts with one; `string` while no collection is typed. */

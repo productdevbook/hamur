@@ -67,9 +67,11 @@ test("one type per exposed collection: JSON Schema scalars map to GraphQL scalar
 test("the resolvers run the shared queries and answer the JSON fields as text", () => {
   const { resolvers } = contentGraphQL(CONFIG, "/pkg/graphql.ts")!
   expect(resolvers).toContain('import { contentItem, contentList, jsonField, type ListArgs } from "/pkg/graphql.ts";')
-  expect(resolvers).toContain('    blog: (_parent: unknown, args: ListArgs) => contentList(store, "blog", args),')
   expect(resolvers).toContain(
-    '    tablesItem: (_parent: unknown, args: { id: string }) => contentItem(store, "tables", "id", args.id),',
+    '    blog: (_parent: unknown, args: ListArgs, { event }: Context) => contentList(store, "blog", args, event),',
+  )
+  expect(resolvers).toContain(
+    '    tablesItem: (_parent: unknown, args: { id: string }, { event }: Context) => contentItem(store, "tables", "id", args.id, event),',
   )
   expect(resolvers).toContain(
     '  Blog: { seo: jsonField("seo"), navigation: jsonField("navigation"), navigationDirs: jsonField("navigationDirs"), body: jsonField("body"), excerpt: jsonField("excerpt"), headings: jsonField("headings"), toc: jsonField("toc"), meta: jsonField("meta") },',

@@ -15,10 +15,10 @@ export default defineModule<ContentOptions>({
   async setup(options, hamur) {
     const config = await setupConfig(hamur.options.rootDir)
     const index = setupIndex(hamur, config, options)
-    setupQuery(options, config, hamur)
+    setupQuery(options, config, index.read, hamur)
     setupPrerender(options, config, index.read, hamur)
     setupRaw(options, config, index, hamur)
-    const search = setupSearch(options, config, index.read, hamur.options.dev)
+    const search = setupSearch(options, config, index.read, hamur)
     setupDev(hamur, config, index, search)
     setupLive(config, hamur)
     setupTypes(config, hamur)

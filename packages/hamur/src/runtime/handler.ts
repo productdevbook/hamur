@@ -217,7 +217,6 @@ import {
   answeredByCache,
   answerWasChecked,
   calledNoStore,
-  keepUnstored,
   markNoStore,
   answeredNotModified,
   bodyETag,
@@ -265,7 +264,7 @@ import {
 import { originCheck as checkOrigin, SAFE_METHODS } from "../server/origin.ts"
 import { appendLinks, preloadLinks, sendEarlyHints } from "../server/early-hints.ts"
 import { setAppRouteRules } from "../server/route-rules.ts"
-import { setFileAccess } from "../server/file-access.ts"
+import { createFileAccess, setFileAccess } from "../server/file-access.ts"
 import { createFetch, markNetworkAnswer, setAppFetch, setFetchCache } from "../server/fetch.ts"
 import { hasFetchRecord, noteCacheState, setFetchLog, type FetchLogOptions } from "../server/fetch-log.ts"
 import { FetchError } from "../shared/fetch.ts"
@@ -6114,17 +6113,7 @@ export function createAppHandler({
     })
   else setDevWarnings(undefined)
   setAppRouteRules(rules)
-  setFileAccess(async (event, path) => {
-    const asked = ruleRequest(event.request, event.url, () => getRequestURL(event).hostname)
-    const ip = ipRestrictionRules.match(path, asked).file
-    const auth = basicAuthRules.match(path, asked).file
-    if (isPrerender(event.request) || (!ip && !auth)) return false
-    keepUnstored(event)
-    markNoStore(event)
-    if (ip) restrictByRule(event, ip)
-    if (auth) await requireBasicAuth(event, auth)
-    return true
-  })
+  setFileAccess(createFileAccess(routeRules))
   setServerLogger(log.logger)
   setCacheConfig(server.cache)
   setRouteCacheInvalidator(invalidateRoutes)

@@ -138,7 +138,7 @@ export function restModule(config: ContentConfig, runtime: string): string {
       "  input: restInput,",
       `  output: restOutput(${q(restSchema(name, config.collections[name]!))}),`,
       `  meta: { summary: ${q(`Query the ${name} collection`)}, description: REST_DESCRIPTION, tags: ["content"], operationId: ${q(`getContent${exportOf(name).slice("contentRest".length)}`)}, responses: restResponses },`,
-      `  handler: (input) => answerRest(store, ${q(name)}, input),`,
+      `  handler: (input, { event }) => answerRest(store, ${q(name)}, input, event),`,
       "});",
       "",
     ].join("\n"),

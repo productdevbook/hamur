@@ -9,6 +9,8 @@ import { ConfigError } from "../config/errors.ts"
 import { createHooks, type HookWrap, type Hooks } from "../hooks/index.ts"
 import { createHookStats } from "../dev/hook-stats.ts"
 import { buildLogger } from "../log/index.ts"
+import { findPreset, type Preset } from "../presets/index.ts"
+import { markPlatformFiles } from "../shared/platform-files.ts"
 import { checkHighlightLanguages } from "./markdown-pages.ts"
 import {
   adapterLabelOf,
@@ -551,10 +553,17 @@ export async function loadInstalledModules(
   }
 }
 
+/** IIS and Amplify answer public files themselves though the server could. */
+const platformServesFiles = (preset: Preset | undefined): boolean =>
+  preset !== undefined &&
+  (["iis-node", "aws-amplify"].includes(preset.name) || (!preset.serveStatic && preset.runtime !== "cloudflare"))
+
 export async function createContext(options: CreateContextOptions = {}): Promise<HamurContext> {
   const { hamur, hooks, debug, resolved, moduleKeys, moduleHooks, userKeys } = await resolveConfig(options)
 
   hamur.routeRules = routeRuleTable(hamur)
+  if (!resolved.dev && (resolved.app.cdnURL || platformServesFiles(findPreset(resolved.preset))))
+    markPlatformFiles(hamur)
 
   const added = registeredAdapter(hamur)
   const adapter = await loadAdapter(resolved.rootDir, resolved.framework, {

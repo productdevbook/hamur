@@ -61,6 +61,13 @@ describe("sitemapPaths", () => {
     expect(sitemapPaths({ ...base, pages, rules, exclude: ["/private/**"] })).toEqual(["/", "/admin/public", "/kept"])
   })
 
+  test("a path under an access rule is left out, unless the sitemap has the same rule", () => {
+    const basicAuth = { username: "a", password: "b" }
+    const pages = ["/", "/office"]
+    expect(sitemapPaths({ ...base, pages, rules: { "/office": { basicAuth } } })).toEqual(["/"])
+    expect(sitemapPaths({ ...base, pages, rules: { "/**": { basicAuth } } })).toEqual(pages)
+  })
+
   test("a path is percent-encoded and an absolute or protocol-relative seed is dropped", () => {
     expect(
       sitemapPaths({ ...base, listed: ["/blog/çalı", "https://evil.example/", "//evil.example/", "blog"] }),
@@ -699,6 +706,17 @@ const PAGES = [
 ]
 const POSTS = ["https://example.com/blog/a", "https://example.com/blog/b?x=1&amp;y=2", "https://example.com/blog/c"]
 const seoSitemap = (sitemap: Record<string, unknown>): FixtureOptions => ({ config: { seo: { sitemap } } as never })
+
+test("a source's URL under an access rule is left out", async () => {
+  const routeRules = { "/blog/a": { basicAuth: { username: "a", password: "b" } } }
+  const { fixture } = await build({ config: { routeRules } as never }, {}, "seo-sitemap")
+  try {
+    const found = locs(await (await fixture.fetch("/sitemap.xml")).text())
+    expect(found.slice(4)).toEqual(POSTS.slice(1))
+  } finally {
+    await fixture.close()
+  }
+}, 60_000)
 
 describe("seo-sitemap: sources, images, videos and alternates", () => {
   let fixture: Fixture

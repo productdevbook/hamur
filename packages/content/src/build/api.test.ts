@@ -140,7 +140,7 @@ test("the generated handlers: one literal route per exposed collection and the 4
     'export const contentRestBlog = defineHandler({\n  route: "/api/_content/blog",\n  method: "GET",',
   )
   expect(source).toContain('operationId: "getContentBlog"')
-  expect(source).toContain('handler: (input) => answerRest(store, "blog", input),')
+  expect(source).toContain('handler: (input, { event }) => answerRest(store, "blog", input, event),')
   expect(source).toContain('export const contentRest = defineHandler({\n  route: "/api/_content/:collection",')
   expect(source).not.toContain("authors")
 })
