@@ -44,6 +44,53 @@ export interface Watcher {
   armed(ms: number): Promise<boolean>
 }
 
+const stamp = (info: { mtimeMs: number; size: number }) => info.mtimeMs + ":" + info.size
+
+/** `dirs` without those inside another one, unless an ignored folder (`node_modules`) hides them there. */
+function watchRoots(dirs: string[]): string[] {
+  const covered = (dir: string, other: string) => isInside(dir, other) && !isIgnored(relative(other, dir))
+  return dirs.filter(
+    (dir, index) => !dirs.some((other, at) => at !== index && covered(dir, other) && (dir !== other || at < index)),
+  )
+}
+
+/** Each path below `paths` (directories or files) that `watchFiles` would report, with a stamp that a change replaces. */
+export async function snapshotFiles(paths: string[], skip?: (file: string) => boolean): Promise<Map<string, string>> {
+  const found = new Map<string, string>()
+  async function walk(root: string, dir: string): Promise<void> {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+    await Promise.all(
+      entries.map(async (entry) => {
+        const file = join(dir, entry.name)
+        if (isIgnored(relative(root, file)) || skip?.(file)) return
+        if (entry.isDirectory()) {
+          found.set(file, "dir")
+          await walk(root, file)
+        } else if (entry.isFile()) {
+          const info = await stat(file).catch(() => undefined)
+          if (info) found.set(file, stamp(info))
+        }
+      }),
+    )
+  }
+  await Promise.all(
+    watchRoots(paths).map(async (path) => {
+      const info = await stat(path).catch(() => undefined)
+      if (info?.isFile()) found.set(path, stamp(info))
+      else if (info) await walk(path, path)
+    }),
+  )
+  return found
+}
+
+/** The paths added, changed or removed between two snapshots. */
+export function changedBetween(before: Map<string, string>, after: Map<string, string>): string[] {
+  return [
+    ...[...after].filter(([file, value]) => before.get(file) !== value).map(([file]) => file),
+    ...[...before.keys()].filter((file) => !after.has(file)),
+  ]
+}
+
 const isDir = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
 
 /**
@@ -63,10 +110,7 @@ export function watchFiles(
 ): Watcher {
   const changed = new Set<string>()
   let timer: ReturnType<typeof setTimeout> | undefined
-  const covered = (dir: string, other: string) => isInside(dir, other) && !isIgnored(relative(other, dir))
-  const roots = dirs.filter(
-    (dir, index) => !dirs.some((other, at) => at !== index && covered(dir, other) && (dir !== other || at < index)),
-  )
+  const roots = watchRoots(dirs)
   const watchers = new Map<string, { watcher: FSWatcher; recursive: boolean }>()
   const probed = new Set<string>()
   let probeSeen: (() => void) | undefined
@@ -80,6 +124,10 @@ export function watchFiles(
       changed.clear()
       onChange(files)
     }, DEBOUNCE_MS)
+  }
+
+  function notify(file: string): void {
+    if (roots.some((dir) => isInside(file, dir) && file !== dir && !isIgnored(relative(dir, file)))) record(file)
   }
 
   function open(dir: string, recursive: boolean, listener: (filename: string) => void): void {
@@ -131,45 +179,19 @@ export function watchFiles(
 
   let pollTimer: ReturnType<typeof setInterval> | undefined
   const seen = new Map<string, string>()
-  const stamp = (info: { mtimeMs: number; size: number }) => info.mtimeMs + ":" + info.size
-
-  async function walk(root: string, dir: string, into: Map<string, string>): Promise<void> {
-    const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
-    await Promise.all(
-      entries.map(async (entry) => {
-        const file = join(dir, entry.name)
-        if (isIgnored(relative(root, file)) || skip?.(file)) return
-        if (entry.isDirectory()) {
-          into.set(file, "dir")
-          await walk(root, file, into)
-        } else if (entry.isFile()) {
-          const info = await stat(file).catch(() => undefined)
-          if (info) into.set(file, stamp(info))
-        }
-      }),
-    )
-  }
-
-  async function snapshot(): Promise<Map<string, string>> {
-    const next = new Map<string, string>()
-    await Promise.all(roots.map((root) => walk(root, root, next)))
-    return next
-  }
-
   if (poll !== undefined) {
     let walking = false
     let closed = false
-    const ready = snapshot().then((first) => {
+    const ready = snapshotFiles(roots, skip).then((first) => {
       if (closed) return
       for (const [file, value] of first) seen.set(file, value)
       pollTimer = setInterval(() => {
         if (walking) return
         walking = true
-        snapshot()
+        snapshotFiles(roots, skip)
           .then((next) => {
             if (closed) return
-            for (const [file, value] of next) if (seen.get(file) !== value) record(file)
-            for (const file of seen.keys()) if (!next.has(file)) record(file)
+            for (const file of changedBetween(seen, next)) record(file)
             seen.clear()
             for (const [file, value] of next) seen.set(file, value)
           })
@@ -185,10 +207,7 @@ export function watchFiles(
         clearInterval(pollTimer)
         clearTimeout(timer)
       },
-      notify(file) {
-        const root = roots.find((dir) => isInside(file, dir) && file !== dir)
-        if (root && !isIgnored(relative(root, file))) record(file)
-      },
+      notify,
       async touch(file) {
         const info = await stat(file).catch(() => undefined)
         if (!info?.isFile()) return true
@@ -225,10 +244,7 @@ export function watchFiles(
       clearTimeout(timer)
       for (const dir of [...watchers.keys()]) unwatch(dir)
     },
-    notify(file) {
-      const root = roots.find((dir) => isInside(file, dir) && file !== dir)
-      if (root && !isIgnored(relative(root, file))) record(file)
-    },
+    notify,
     touch: async () => true,
     watched: () => [...watchers].map(([dir, { recursive }]) => ({ dir, recursive })),
     async armed(ms) {

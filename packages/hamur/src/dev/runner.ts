@@ -121,7 +121,16 @@ import { createDevServiceWorker } from "./service-worker.ts"
 import { createDevWorkers } from "./web-workers.ts"
 import { ignoreOf, IGNORE_FILE } from "../scan/ignore.ts"
 import { EVENTS_FILES } from "../scan/events.ts"
-import { FileSet, isIgnored, isInside, watchFiles, wslPollNotice, type Watcher } from "./watch.ts"
+import {
+  changedBetween,
+  FileSet,
+  isIgnored,
+  isInside,
+  snapshotFiles,
+  watchFiles,
+  wslPollNotice,
+  type Watcher,
+} from "./watch.ts"
 import { cssModulesPlugin } from "../build/css-modules.ts"
 import { markdownPagePlugin } from "../build/markdown-pages.ts"
 
@@ -275,10 +284,54 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   for (const error of [...(hamur.graphql?.errors ?? []), ...(hamur.graphql?.operationErrors ?? [])])
     buildLogger("hamur").error(String(error))
   if (options.debug || hamur.options.devServer.inspect) enableInspect(hamur)
-  await publicSources(hamur)
-  const devHandlers = await loadDevHandlers(hamur)
   const { rootDir, srcDir, buildDir, app } = hamur.options
   const devDir = join(buildDir, "dev")
+  const layered = sourceDirs(hamur.options)
+  const publicFolders = publicDirs(hamur.options)
+  const rootDirs = new Set([rootDir, ...hamur.options.layers.map((layer) => layer.rootDir)])
+  const ignoreRules = ignoreOf(hamur.options)
+  const reloadConfigFiles = new Set(
+    layered.flatMap((dirs) =>
+      [...TRANSPORT_FILES, ...SEARCH_CODEC_FILES, ...REROUTE_FILES, ...ROUTER_OPTIONS_FILES].map((name) =>
+        join(dirs.srcDir, name),
+      ),
+    ),
+  )
+  const routeTable = routeTableFile(hamur.options)
+  const documentDirs = layered.map((dirs) => join(dirs.srcDir, "documents"))
+  const structure = new FileSet([
+    ...layered.flatMap((dirs) => [
+      ...pagesDirs(hamur.options, dirs.srcDir),
+      join(dirs.srcDir, "params"),
+      resolve(dirs.srcDir, hamur.options.dir.layouts),
+      join(dirs.srcDir, "documents"),
+      join(dirs.srcDir, "plugins"),
+      join(dirs.serverDir, "index.ts"),
+      join(dirs.serverDir, "utils"),
+      join(dirs.serverDir, "graphql"),
+      join(dirs.serverDir, "assets"),
+      join(dirs.serverDir, "tasks"),
+      join(dirs.serverDir, "listeners"),
+      ...EVENTS_FILES.map((name) => join(dirs.serverDir, name)),
+    ]),
+    ...publicFolders,
+    ...layered.flatMap((dirs) =>
+      hamur.adapter.extensions.flatMap((extension) => [
+        join(dirs.srcDir, `app${extension}`),
+        join(dirs.srcDir, `error${extension}`),
+      ]),
+    ),
+    ...reloadConfigFiles,
+    ...layered.flatMap((dirs) => REMOVED_APP_CONFIG_FILES.map((name) => join(dirs.srcDir, name))),
+    routeTable,
+  ])
+  await structure.scan()
+  // Compared with the files once the watcher reports: a save made while the server starts must not be missed.
+  const startPaths = [...rootDirs, ...publicFolders, ...kitState(hamur).watchFiles]
+  const ignored = (file: string) => ignoreRules.ignored(file)
+  const startFiles = await snapshotFiles(startPaths, ignored)
+  await publicSources(hamur)
+  const devHandlers = await loadDevHandlers(hamur)
 
   const virtual = createDevVirtual(
     hamur,
@@ -425,9 +478,6 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     ...kitState(hamur).watchFiles,
     ...(options.configFile === undefined ? [] : [resolve(options.rootDir, options.configFile)]),
   ])
-  const layered = sourceDirs(hamur.options)
-  const publicFolders = publicDirs(hamur.options)
-  const rootDirs = new Set([rootDir, ...hamur.options.layers.map((layer) => layer.rootDir)])
   const configDir = options.configFile === undefined ? undefined : resolve(options.rootDir)
   const envFiles = new Set(layered.map(({ srcDir }) => join(srcDir, "env.ts")))
   const appPath = fromRealPath(rootDirs)
@@ -442,7 +492,6 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     (ssr.startupError() !== undefined && layered.some((dirs) => isInside(file, dirs.serverDir))) ||
     doorRoots(hamur).some(({ door }) => door === file) ||
     (!inTools(file) && layered.some((dirs) => isInside(file, dirs.srcDir)))
-  const ignoreRules = ignoreOf(hamur.options)
   let watcher: Watcher | undefined
   const noticed = new Map<string, number>()
 
@@ -785,45 +834,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     served(server.url)
   }
 
-  const reloadConfigFiles = new Set(
-    layered.flatMap((dirs) =>
-      [...TRANSPORT_FILES, ...SEARCH_CODEC_FILES, ...REROUTE_FILES, ...ROUTER_OPTIONS_FILES].map((name) =>
-        join(dirs.srcDir, name),
-      ),
-    ),
-  )
   const hmr = hamur.options.devServer.hmr
   const serverOnly = serverOnlyFile(hamur)
-  const routeTable = routeTableFile(hamur.options)
-  const documentDirs = layered.map((dirs) => join(dirs.srcDir, "documents"))
-  const structure = new FileSet([
-    ...layered.flatMap((dirs) => [
-      ...pagesDirs(hamur.options, dirs.srcDir),
-      join(dirs.srcDir, "params"),
-      resolve(dirs.srcDir, hamur.options.dir.layouts),
-      join(dirs.srcDir, "documents"),
-      join(dirs.srcDir, "plugins"),
-      join(dirs.serverDir, "index.ts"),
-      join(dirs.serverDir, "utils"),
-      join(dirs.serverDir, "graphql"),
-      join(dirs.serverDir, "assets"),
-      join(dirs.serverDir, "tasks"),
-      join(dirs.serverDir, "listeners"),
-      ...EVENTS_FILES.map((name) => join(dirs.serverDir, name)),
-    ]),
-    ...publicFolders,
-    ...layered.flatMap((dirs) =>
-      hamur.adapter.extensions.flatMap((extension) => [
-        join(dirs.srcDir, `app${extension}`),
-        join(dirs.srcDir, `error${extension}`),
-      ]),
-    ),
-    ...reloadConfigFiles,
-    ...layered.flatMap((dirs) => REMOVED_APP_CONFIG_FILES.map((name) => join(dirs.srcDir, name))),
-    routeTable,
-  ])
-  await structure.scan()
-
   const outsideWatchers: FSWatcher[] = []
 
   const warming = new AbortController()
@@ -1279,19 +1291,22 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     (file) => {
       if (feedsServer(file)) seen++
     },
-    (file) => ignoreRules.ignored(file),
+    ignored,
     poll === false ? undefined : poll,
   )
 
   const outside = [...watchedFiles].filter(
     (file) => ![...rootDirs].some((dir) => isInside(file, dir) && !isIgnored(relative(dir, file))),
   )
+  const outsideChanged = (file: string) => {
+    queue = queue.then(() => handle([file])).catch(report)
+  }
   for (const dir of new Set(outside.map((file) => dirname(file)))) {
     try {
       outsideWatchers.push(
         watch(dir, (_event, name) => {
           const file = name ? join(dir, String(name)) : undefined
-          if (file && watchedFiles.has(file)) queue = queue.then(() => handle([file])).catch(report)
+          if (file && watchedFiles.has(file)) outsideChanged(file)
         }),
       )
     } catch {}
@@ -1300,6 +1315,10 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   // macOS fs.watch returns before FSEvents delivers; a save right after `Local:` must not be missed.
   if (!(await watcher.armed(WATCH_ARM_MS)) && options.debug)
     log(`The file watcher reported no probe within ${WATCH_ARM_MS / 1000} s; a save made now may be missed`)
+  for (const file of changedBetween(startFiles, await snapshotFiles(startPaths, ignored))) {
+    if (outside.includes(file)) outsideChanged(file)
+    else watcher.notify(file)
+  }
   const parts: DevParts = { hamur, shell, fetch: respond, websocket, stale: () => stale, close }
   if (embedded || !server) {
     if (kitState(hamur).restartRequested && !stale) await kitState(hamur).restart!()

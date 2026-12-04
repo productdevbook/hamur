@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { createIgnore } from "../scan/ignore.ts"
 import { parseRules } from "../shared/glob.ts"
 import { validateConfig } from "../config/validate.ts"
-import { FileSet, isIgnored, watchFiles, wslPollNotice, type Watcher } from "./watch.ts"
+import { changedBetween, FileSet, isIgnored, snapshotFiles, watchFiles, wslPollNotice, type Watcher } from "./watch.ts"
 
 describe("isIgnored", () => {
   test.each([
@@ -254,6 +254,39 @@ describe("watchFiles with poll", () => {
     expect(validateConfig({ devServer: { watch: { poll: 300 } } })).toEqual([])
     expect(validateConfig({ devServer: { watch: { poll: false } } })).toEqual([])
   })
+})
+
+test("two snapshots name what was added, changed and removed, and leave out what the watcher ignores", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-snapshot-"))
+  try {
+    const shipped = join(dir, "node_modules/kit/public")
+    const outside = join(dir, ".data/cache.json")
+    for (const name of ["app", "node_modules/kit/public", ".data"]) await mkdir(join(dir, name), { recursive: true })
+    for (const name of ["edited.ts", "removed.ts", "same.ts"]) await writeFile(join(dir, "app", name), "a")
+    await writeFile(outside, "a")
+    const paths = [dir, join(dir, "app"), shipped, outside]
+    const skip = (file: string) => file.endsWith(".draft.ts")
+    const before = await snapshotFiles(paths, skip)
+    expect(changedBetween(before, await snapshotFiles(paths, skip))).toEqual([])
+    await writeFile(join(dir, "app/edited.ts"), "bb")
+    await writeFile(join(dir, "app/added.ts"), "a")
+    await writeFile(join(dir, "app/a.draft.ts"), "a")
+    await writeFile(join(dir, "node_modules/kit/index.js"), "a")
+    await writeFile(join(shipped, "logo.svg"), "a")
+    await writeFile(outside, "bb")
+    await unlink(join(dir, "app/removed.ts"))
+    expect(changedBetween(before, await snapshotFiles(paths, skip)).sort()).toEqual(
+      [
+        outside,
+        join(dir, "app/added.ts"),
+        join(dir, "app/edited.ts"),
+        join(dir, "app/removed.ts"),
+        join(shipped, "logo.svg"),
+      ].sort(),
+    )
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 describe("wslPollNotice", () => {

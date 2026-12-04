@@ -169,38 +169,52 @@ async function writeD1Migrations(hamur: HamurContext, options: ResolvedDbOptions
   await writeFile(wranglerFile, `${JSON.stringify(wrangler, null, 2)}\n`)
 }
 
-/** Under `hamur dev`, a migration file added or changed while it runs is applied at once; an error is logged, the server keeps running. */
-async function watchMigrations(hamur: HamurContext, options: ResolvedDbOptions): Promise<() => void> {
-  const dirs = new Set((await migrationDirs(hamur, options)).map((entry) => entry.dir))
-  const serverDirs = [hamur.options.serverDir, ...hamur.options.layers.map((layer) => layer.serverDir)]
-  const roots = [...serverDirs, ...[...dirs].filter((dir) => !serverDirs.some((root) => dir.startsWith(root + sep)))]
+/**
+ * Under `hamur dev`, a migration file added or changed while it runs is applied at once; an error is logged, the server
+ * keeps running. `stale` answers whether the files differ from those the server's start applied.
+ */
+function applyChanges(hamur: HamurContext, options: ResolvedDbOptions, stale: () => Promise<boolean>): void {
+  const log = useLogger("hamur")
   const watchers: FSWatcher[] = []
+  let closed = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let running = Promise.resolve()
-  const log = useLogger("hamur")
   const changed = () => {
     clearTimeout(timer)
+    if (closed) return
     timer = setTimeout(() => {
       running = running
         .then(() => applyAll(hamur, options))
         .catch((error: unknown) => log.error(error instanceof Error ? error.message : String(error)))
     }, 100)
   }
-  for (const root of roots) {
-    try {
-      const watcher = watch(root, { recursive: true }, (_event, file) => {
-        if (typeof file === "string" && file.endsWith(".sql") && dirs.has(dirname(join(root, file)))) changed()
-      })
-      watcher.on("error", () => watcher.close())
-      watchers.push(watcher)
-    } catch {
-      // A directory that does not exist has nothing to watch.
+  const dirs = async () => new Set((await migrationDirs(hamur, options)).map((entry) => entry.dir))
+
+  hamur.hooks.hook("dev:change", async ({ file }) => {
+    if (file.endsWith(".sql") && (await dirs()).has(dirname(file))) changed()
+  })
+  hamur.hooks.hook("dev:ready", async () => {
+    // `dev:change` covers the server directories; a module's directory may be in node_modules, which it leaves out.
+    const serverDirs = [hamur.options.serverDir, ...hamur.options.layers.map((layer) => layer.serverDir)]
+    for (const dir of await dirs()) {
+      if (closed || serverDirs.some((root) => dir.startsWith(root + sep))) continue
+      try {
+        const watcher = watch(dir, (_event, file) => {
+          if (typeof file === "string" && file.endsWith(".sql")) changed()
+        })
+        watcher.on("error", () => watcher.close())
+        watchers.push(watcher)
+      } catch {
+        // A directory that does not exist has nothing to watch.
+      }
     }
-  }
-  return () => {
+    if (await stale()) changed()
+  })
+  hamur.hooks.hook("close", () => {
+    closed = true
     clearTimeout(timer)
     for (const watcher of watchers) watcher.close()
-  }
+  })
 }
 
 /**
@@ -210,12 +224,16 @@ async function watchMigrations(hamur: HamurContext, options: ResolvedDbOptions):
 export const setupMigrations: DbSetup = (options, hamur) => {
   const { dev, preset } = hamur.options
   const atStart = options.migrate !== false && (dev || options.migrate === "start")
+  const current = async () => {
+    const all = await loadMigrations(hamur, options)
+    return JSON.stringify(Object.fromEntries(notD1(options).map((name) => [name, all[name] ?? []])))
+  }
+  let started: string | undefined
   addTemplate({
     filename: "db/migrations",
     getContents: async () => {
-      const all = await loadMigrations(hamur, options)
-      const migrations = Object.fromEntries(notD1(options).map((name) => [name, all[name] ?? []]))
-      return `export const apply = ${atStart};\nexport const migrations = ${JSON.stringify(migrations)};\n`
+      started = await current()
+      return `export const apply = ${atStart};\nexport const migrations = ${started};\n`
     },
   })
   addTask({ name: "db:migrate", file: createResolver(import.meta.url).resolve("../server/task.ts") })
@@ -239,9 +257,9 @@ export const setupMigrations: DbSetup = (options, hamur) => {
   if (!dev && options.migrate === "build") hamur.hooks.hook("prerender:routes", () => applyAll(hamur, options))
   if (!dev) hamur.hooks.hook("prerender:routes", () => applyDev(hamur, options))
   if (!dev && preset === "cloudflare") hamur.hooks.hook("build:done", () => writeD1Migrations(hamur, options))
-  if (dev && options.migrate !== false) {
-    let stop: Promise<() => void> | undefined
-    hamur.hooks.hook("dev:ready", () => void (stop = watchMigrations(hamur, options)))
-    hamur.hooks.hook("close", async () => (await stop)?.())
-  }
+  if (dev && options.migrate !== false)
+    applyChanges(hamur, options, async () => {
+      const now = await current().catch(() => undefined)
+      return now !== started
+    })
 }
