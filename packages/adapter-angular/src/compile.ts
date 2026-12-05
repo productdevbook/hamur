@@ -339,6 +339,42 @@ function emitOnly(program: AngularCli.NgtscProgram, emits: (file: string) => boo
   })
 }
 
+interface ParsedFile {
+  stamp: string
+  file: ts.SourceFile
+}
+
+/** Reads a source file from `parsed` while its stamp stays the same; `stamp` is empty for a file that does not change. */
+function reuseSourceFiles(
+  host: AngularCli.CompilerHost,
+  parsed: Map<string, ParsedFile>,
+  stampOfFile: (file: string) => string,
+): void {
+  const read = host.getSourceFile.bind(host)
+  host.getSourceFile = (fileName, language, onError, fresh) => {
+    const stamp = stampOfFile(fileName)
+    const hit = parsed.get(fileName)
+    if (hit && hit.stamp === stamp && !fresh) return hit.file
+    const file = read(fileName, language, onError, fresh)
+    if (file) parsed.set(fileName, { stamp, file })
+    return file
+  }
+}
+
+/** What the programs of the builds parsed, per compiler: the app's program and one per generated module read the same thousands of files. */
+let buildSources = new WeakMap<Angular, Map<string, ParsedFile>>()
+
+/** Drops the parsed files, which hold hundreds of megabytes, at the end of a build. */
+export function releaseBuildSources(): void {
+  buildSources = new WeakMap()
+}
+
+function sourcesOf(ng: Angular): Map<string, ParsedFile> {
+  let parsed = buildSources.get(ng)
+  if (!parsed) buildSources.set(ng, (parsed = new Map()))
+  return parsed
+}
+
 /** One `NgtscProgram` over `roots`, emitted into memory for the files `emits` keeps: real source path to its JavaScript and, with `sourceMap`, its map. */
 async function emitProgram(
   ng: Angular,
@@ -347,14 +383,13 @@ async function emitProgram(
   options: AngularCli.CompilerOptions,
   preprocessStyle: AdapterBuildContext["preprocessStyle"],
   emits: (file: string) => boolean,
+  parsed?: Map<string, ParsedFile>,
   check?: (program: ts.Program) => Problem[],
 ): Promise<Map<string, AngularEmit>> {
   const files = new Map<string, AngularEmit>()
-  const program = new ng.cli.NgtscProgram(
-    roots,
-    options,
-    compilerHost(ng, options, { rootDir, preprocessStyle, files }),
-  )
+  const host = compilerHost(ng, options, { rootDir, preprocessStyle, files })
+  if (parsed) reuseSourceFiles(host, parsed, stampOf)
+  const program = new ng.cli.NgtscProgram(roots, options, host)
   await program.loadNgStructureAsync()
   const problems = problemsOf(ng, program, rootDir, check)
   if (problems.length) throw new Error(problems.map((problem) => problem.line).join("\n"))
@@ -434,6 +469,7 @@ export function angularProgram(ctx: AdapterBuildContext): Promise<Map<string, An
       compilerOptions(ng.ts, ctx),
       ctx.preprocessStyle,
       (path) => (path.startsWith(app) && !INSTALLED.test(path)) || own.has(path),
+      ctx.dev ? undefined : sourcesOf(ng),
       (program) => defaultExportErrors(ng.ts, program, ctx.rootDir, roots),
     ),
   )
@@ -520,7 +556,7 @@ export class AngularDevProgram {
   private readonly resources = new Map<string, string>()
   /** A style file's import to the style files that import it: Angular tracks the style file, not its imports. */
   private readonly importers = new Map<string, Set<string>>()
-  private readonly sourceFiles = new Map<string, { stamp: string; file: ts.SourceFile }>()
+  private readonly sourceFiles = new Map<string, ParsedFile>()
   /** Real path of each component file to the real paths of the resources it reads (`getResourceDependencies`). */
   private readonly resourcesOf = new Map<string, Set<string>>()
   /** Component files a hot update left with errors. */
@@ -678,15 +714,7 @@ export class AngularDevProgram {
       },
     })
     host.getModifiedResourceFiles = () => new Set(modified)
-    const read = host.getSourceFile.bind(host)
-    host.getSourceFile = (fileName, language, onError, fresh) => {
-      const stamp = /[\\/]node_modules[\\/]/.test(fileName) ? "" : stampOf(fileName)
-      const hit = this.sourceFiles.get(fileName)
-      if (hit && hit.stamp === stamp && !fresh) return hit.file
-      const file = read(fileName, language, onError, fresh)
-      if (file) this.sourceFiles.set(fileName, { stamp, file })
-      return file
-    }
+    reuseSourceFiles(host, this.sourceFiles, (file) => (INSTALLED.test(file) ? "" : stampOf(file)))
     for (const file of modified) this.resources.set(file, stampOf(file))
     const program = new ng.cli.NgtscProgram(roots, options, host, this.program)
     this.built = true
@@ -752,6 +780,7 @@ function compileGenerated(ctx: AdapterBuildContext, id: string, code: string): P
       { ...compilerOptions(ng.ts, ctx), _enableHmr: false },
       ctx.preprocessStyle,
       (file) => file === path,
+      ctx.dev ? undefined : sourcesOf(ng),
     )
     const emitted = files.get(path)
     if (!emitted)
