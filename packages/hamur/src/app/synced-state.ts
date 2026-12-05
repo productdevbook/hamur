@@ -105,10 +105,11 @@ function connect(): void {
     release()
   })
   ws.on("message", receive)
-  ws.on("close", () => {
+  ws.on("close", (code, reason) => {
     if (socket !== ws) return
-    socket = undefined
     open = false
+    if (code === 1001 && reason === "pagehide") return
+    socket = undefined
     if (!wanted()) return
     attempts++
     timer = setTimeout(connect, Math.min(LIVE_RETRY.first * 2 ** (attempts - 1), LIVE_RETRY.max))

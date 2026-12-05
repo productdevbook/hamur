@@ -1,6 +1,7 @@
 import { createError, isHamurError, type HamurError } from "./error.ts"
 import { isRedirect } from "./redirect.ts"
 import { subscribeOnline } from "./online.ts"
+import { trackPage } from "./page-cache.ts"
 import { logRenderFailure } from "./client-error.ts"
 
 const LIVE = Symbol.for("hamur.live")
@@ -74,6 +75,8 @@ export function createLiveQuery<T>(
   let attempts = 0
   let controller: AbortController | undefined
   let wake: (() => void) | undefined
+  let suspended = false
+  let untrack = () => {}
   const listeners = new Set<{ callback: (value: T) => void }>()
   let waiters: Waiter<T>[] = []
 
@@ -87,6 +90,8 @@ export function createLiveQuery<T>(
   }
 
   const close = () => {
+    untrack()
+    suspended = false
     controller?.abort()
     controller = undefined
     wake = undefined
@@ -167,8 +172,28 @@ export function createLiveQuery<T>(
 
   const start = () => {
     if (controller || ended) return
+    suspended = false
     const own = (controller = new AbortController())
     registry.opened(query)
+    untrack()
+    untrack = trackPage({
+      hide() {
+        if (!controller || suspended) return
+        suspended = true
+        controller.abort()
+        controller = undefined
+        wake = undefined
+        connected = false
+      },
+      show() {
+        if (!suspended) return
+        suspended = false
+        attempts = 0
+        if (!held()) return
+        const again = (controller = new AbortController())
+        void run(again.signal)
+      },
+    })
     void run(own.signal)
   }
 
