@@ -8,7 +8,7 @@ description: Move an existing app to Hamur, the full-stack web framework (npm pa
 This is someone's real project. At every moment the old app must be one `git switch` away.
 
 - Work on a new branch. Commit the files you changed by name, after each step.
-- Never run `git stash`, `git reset`, `git clean` or a forced checkout, and never push, deploy, or run migrations or seeds against a database.
+- Never run `git stash`, `git reset`, `git clean` or a forced checkout, and never push, deploy, or run migrations or seeds against a database that holds the user's data. A URL that needs tables and a user cannot be compared without them: start a throwaway database for it (a local container is enough), point the app at it, and remove it after.
 - Never delete or overwrite a file that git does not track, such as `.env` or a local database.
 - Delete nothing of the old app before step 6. Code that is not moved yet waits in `old/`.
 
@@ -51,7 +51,7 @@ The docs of this version are now in `node_modules/hamur/docs/`; every `docs/…`
 
 **Then, for every app:**
 
-1. `git mv` what is left of the old framework's code and config to the same path below `old/`: routes, `src/`, its config file, its `tsconfig.json`. What the codemod wrote or moved stays, with the files it imports, and so do `public/` (`git mv static public`), the database files, scripts and CI. From now on `old/` is the list of what is left to move. If the codemod left more pages broken than you can fix in one part, put those into `old/` too.
+1. `git mv` what is left of the old framework's code and config to the same path below `old/`: routes, `src/`, its config file, its `tsconfig.json`. What the codemod wrote or moved stays, with the files it imports, and so do `public/` (`git mv static public`), the database files and their migrations, scripts and CI. The code that opens the database moves into `server/` (step 5). From now on `old/` is the list of what is left to move. If the codemod left more pages broken than you can fix in one part, put those into `old/` too.
 2. `bunx hamur init <a new folder outside the repository> --framework <library>` writes a fresh app. Take over what yours lacks: the `scripts` (not `test` when the app has no tests), `imports` and `devDependencies` of `package.json`, `tsconfig.json`, `hamur.config.ts`, the lines of `.gitignore`. Never run `init` in the app itself.
 3. `bunx hamur agents` writes the Hamur rules into `AGENTS.md`.
 
@@ -74,6 +74,8 @@ When you do not know a name, search `node_modules/hamur/docs/`. Never carry a na
 ## 5. What goes wrong most
 
 - **Secrets in the browser.** Files in `app/` and `shared/` run in the browser too. Never import a value from `server/` there; `import type` is fine, and handlers come from `#server`. The build refuses the rest. Do not get past it by copying the value into `app/`, `shared/` or the public config: write a handler.
+- **Server code outside `server/`.** Only files in `server/`, `.server.ts` files, and files that import `hamur/server-only` are refused when client code imports them. A database module that stays in `lib/` has no guard: move it to `server/` (and change the paths in `drizzle.config.ts` and the like), or put `import "hamur/server-only"` at its top.
+- **A package that picks its web build under Bun.** A call can fail that worked on Node, as Stripe's `webhooks.constructEvent` does; use the async variant (`constructEventAsync`) and test a real webhook.
 - **Too much data.** Whatever a handler or a `load` returns is sent to the browser. A Server Component could read a whole row and show one field; a handler must return only that field.
 - **Open handlers.** Anyone can call a handler that a page uses. The old middleware or layout that guarded the page does not guard it: check the user in the handler (`docs/sessions-and-security.md`).
 - **Copied types.** Do not write types for what a handler returns, and do not make a `shared/types.ts`. They are inferred (`docs/typescript.md`).

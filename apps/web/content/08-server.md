@@ -66,7 +66,7 @@ The document is at `/_hamur/openapi.json` and the page at `/_hamur/api-docs`.
 
 @include samples/server/robots.ts
 
-A string is sent as HTML unless you set another type, and you can return any Web `Response`. The [table of answers](/api-reference/server-details#what-a-raw-handler-returns) has the rest.
+A string is sent as HTML unless you set another type, and you can return any Web `Response`. `null` and `undefined` answer 204 with no body, so the `null` that Next's `Response.json(null)` sent as 200 is `return Response.json(null)` here. The [table of answers](/api-reference/server-details#what-a-raw-handler-returns) has the rest.
 
 ## Middleware
 
