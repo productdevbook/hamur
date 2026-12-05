@@ -446,6 +446,36 @@ const PROTOCOL_FILES = {
     { headers: { "content-type": "text/event-stream" } },
   );
 };`,
+  "/api/hold": `import { appendFileSync } from "node:fs";
+export default (event) => {
+  const note = (line) => appendFileSync(process.env.ABORT_LOG, line + "\\n");
+  const encoder = new TextEncoder();
+  let timer;
+  event.request.signal.addEventListener("abort", () => note("abort hold"));
+  note("start hold");
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        timer = setInterval(() => controller.enqueue(encoder.encode("data: tick\\n\\n")), 100);
+      },
+      cancel() {
+        clearInterval(timer);
+      },
+    }),
+    { headers: { "content-type": "text/event-stream" } },
+  );
+};`,
+  "/api/slow": `import { appendFileSync } from "node:fs";
+export default async (event) => {
+  const note = (line) => appendFileSync(process.env.ABORT_LOG, line + "\\n");
+  const { signal } = event.request;
+  note("start slow");
+  await new Promise((resolve) => {
+    signal.addEventListener("abort", () => (note("abort slow"), resolve()));
+    setTimeout(resolve, 60000);
+  });
+  return { ok: true };
+};`,
   "server/chat.ts": `import { defineHandler } from "hamur/server";
 export const chat = defineHandler({ route: "/ws", websocket: { message(peer, message) { peer.send(\`echo \${message}\`); } } });
 `,
@@ -479,6 +509,33 @@ function h2Get(origin: string, path: string, headers: Record<string, string> = {
     req.on("error", reject)
     req.end()
   })
+}
+
+/** Opens `paths` on one connection, over HTTP/1.1 or HTTP/2, and keeps them open; the result closes the connection. */
+function holdOpen(origin: string, paths: string[], version: "1.1" | "2"): () => void {
+  const quiet = () => {}
+  if (version === "2") {
+    const session = connectHttp2(origin, { rejectUnauthorized: false })
+    session.on("error", quiet)
+    for (const path of paths) {
+      const req = session.request({ ":path": path })
+      req.on("error", quiet)
+      req.resume()
+      req.end()
+    }
+    return () => session.destroy()
+  }
+  const open = paths.map((path) => {
+    const req = (origin.startsWith("https") ? httpsRequest : request)(`${origin}${path}`, {
+      rejectUnauthorized: false,
+      agent: false,
+    } as never)
+    req.on("error", quiet)
+    req.on("response", (res) => res.resume())
+    req.end()
+    return req
+  })
+  return () => open.forEach((req) => req.destroy())
 }
 
 function alpnOf(port: number): Promise<string | false | null> {
@@ -611,6 +668,39 @@ describe("the bun server with HTTP/2 and HTTP/3", () => {
       await server.stop()
     }
   }, 60_000)
+
+  const forcedStops = [
+    { name: "HTTP/1.1", tls: false, env: {}, version: "1.1" },
+    { name: "HTTP/2 over TLS", tls: true, env: { HAMUR_HTTP2: "1" }, version: "2" },
+    { name: "HTTP/2 without TLS", tls: false, env: { HAMUR_HTTP2: "1" }, version: "2" },
+  ] as const
+
+  for (const { name, tls, env, version } of forcedStops)
+    test(`over ${name}, closing the connections after the drain aborts the signal of a stream and a slow handler in flight`, async () => {
+      const log = join(dir, `abort-${version}-${tls}.log`)
+      await writeFile(log, "")
+      const port = freePort()
+      const server = start("bun", root, { PORT: String(port), ...(tls ? tlsEnv() : {}), ...env, ABORT_LOG: log })
+      const origin = `${tls ? "https" : "http"}://127.0.0.1:${port}`
+      const noted = async () => (await Bun.file(log).text()).split("\n").filter(Boolean)
+      let release = () => {}
+      try {
+        await until(
+          () => fetch(`${origin}/api/ping`, { tls: { rejectUnauthorized: false } }).catch(() => undefined),
+          `bun answering:\n${server.output()}`,
+        )
+        release = holdOpen(origin, ["/api/hold", "/api/slow"], version)
+        await until(
+          async () => (await noted()).length === 2,
+          `both requests reaching their handlers:\n${server.output()}`,
+        )
+        await server.stop()
+        expect((await noted()).sort()).toEqual(["abort hold", "abort slow", "start hold", "start slow"])
+      } finally {
+        release()
+        await server.stop()
+      }
+    }, 60_000)
 
   test("HAMUR_HTTP3=1 sends alt-svc over TCP and holds the UDP port; off, the port is free", async () => {
     const { port, server } = await running({ HAMUR_HTTP3: "1" })

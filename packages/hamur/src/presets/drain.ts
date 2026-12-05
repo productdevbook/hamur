@@ -10,8 +10,8 @@ export const SHUTDOWN_TIMEOUT = 10_000
 export interface DrainableServer {
   /** Stops accepting connections; resolves once every connection is closed. */
   stop(): Promise<void>
-  /** Closes every connection that is still open. */
-  closeAll(): void
+  /** Closes every connection that is still open; the promise, when there is one, resolves once the server has told the requests of those connections. */
+  closeAll(): Promise<unknown> | void
 }
 
 /** Waits for `promise` up to `SHUTDOWN_TIMEOUT`; a rejection counts as done. */
@@ -35,7 +35,7 @@ export function drainOnSignal(server: DrainableServer, handler: AppHandler): () 
     draining = true
     startDraining()
     await bounded(server.stop())
-    server.closeAll()
+    await bounded(Promise.resolve(server.closeAll()))
     await closeHandler(handler)
     process.exit(0)
   }
