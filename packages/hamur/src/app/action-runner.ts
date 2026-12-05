@@ -8,8 +8,8 @@ import type { Handler } from "./server-function.ts"
 /** The options of `useAction(fn, options)`. */
 export interface ActionOptions<O> {
   /** The value of `state` before a call succeeded. */
-  initial?: O
-  onSuccess?(value: O): void
+  initial?: ActionValue<O>
+  onSuccess?(value: ActionValue<O>): void
   onError?(error: HamurError): void
   /** `false` leaves the page's data alone after a success. Default `true`, and `false` for a `method: "GET"` handler. */
   refresh?: boolean
@@ -20,10 +20,15 @@ export type FailureOf<O> = [Extract<O, ActionFailure<any>>] extends [never]
   ? ActionFailure
   : Extract<O, ActionFailure<any>>
 
+/** What `state` holds for a handler's value `O`: the value of a call that succeeded, never a `fail()`. */
+export type ActionValue<O> = Exclude<O, ActionFailure<any>>
+
+const valueOf = <O>(value: unknown): ActionValue<O> => value as never
+
 const failureOf = <O>(failure: ActionFailure): FailureOf<O> => failure as never
 
 export interface ActionSnapshot<O> {
-  state: O | undefined
+  state: ActionValue<O> | undefined
   /** True from a `run` until its function call and the refresh after it ended, and while calls wait behind it. */
   pending: boolean
   error: HamurError | undefined
@@ -94,7 +99,7 @@ export function restoredResult<O>(
 export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunnerConfig<O>): ActionRunner<I, O> {
   const { restored, app, instance } = config
   let snapshot: ActionSnapshot<O> = {
-    state: restored && "state" in restored ? restored.state : config.options().initial,
+    state: restored && "state" in restored ? valueOf<O>(restored.state) : config.options().initial,
     pending: false,
     error: restored?.error,
     failure: restored?.failure && failureOf<O>(restored.failure),
@@ -146,10 +151,10 @@ export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunner
         report({ failure: value })
         return value
       }
-      set({ state: value, error: undefined })
+      set({ state: valueOf<O>(value), error: undefined })
       report({ state: value })
       const { onSuccess, refresh = fn.method !== "GET" } = config.options()
-      call(() => onSuccess?.(value))
+      call(() => onSuccess?.(valueOf<O>(value)))
       if (refresh) await config.refresh().catch((error) => logClient("error", error))
       return value
     } finally {
@@ -208,7 +213,7 @@ export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunner
       if (since !== undefined && since !== epoch) return
       if (result.error) set({ error: result.error, failure: undefined })
       else if (result.failure) set({ failure: failureOf<O>(result.failure), error: undefined })
-      else set({ state: result.state, error: undefined, failure: undefined })
+      else set({ state: valueOf<O>(result.state), error: undefined, failure: undefined })
     },
   }
 }

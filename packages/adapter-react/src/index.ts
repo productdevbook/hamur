@@ -127,6 +127,7 @@ import type { LinkDefaults, LinkSlot, ResolvedLinkDefaults, UseLinkOptions } fro
 import type {
   ActionOptions,
   ActionRunner,
+  ActionValue,
   FailureOf,
   FormStatus,
   PrefetchOn,
@@ -649,7 +650,7 @@ export function useForm<I, O>(fn: Handler<I, O>): HandlerForm<I, O> {
 
 export interface UseActionResult<I, O> {
   run: ActionRunner<I, O>["run"]
-  state: O | undefined
+  state: ActionValue<O> | undefined
   pending: boolean
   error: HamurError | undefined
   failure: FailureOf<O> | undefined

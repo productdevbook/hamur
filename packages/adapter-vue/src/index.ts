@@ -111,6 +111,7 @@ import { prehydrate } from "hamur/adapter"
 import type {
   ActionOptions,
   ActionRunner,
+  ActionValue,
   FailureOf,
   FormStatus,
   Handler,
@@ -894,7 +895,7 @@ export function useForm<I, O>(fn: Handler<I, O>): HandlerForm<I, O> {
 
 export interface UseActionResult<I, O> {
   readonly run: ActionRunner<I, O>["run"]
-  readonly state: O | undefined
+  readonly state: ActionValue<O> | undefined
   readonly pending: boolean
   readonly error: HamurError | undefined
   readonly failure: FailureOf<O> | undefined

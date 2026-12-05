@@ -9,12 +9,17 @@ const same = <T extends true>(): T | void => {}
 const add = defineHandler({ handler: ({ a }: { a?: string }) => (a ? { a } : fail(400, { message: "empty" })) })
 const plain = defineHandler({ handler: ({ a }: { a?: string }) => ({ a }) })
 
-test("the failure of an action and the result of a form are typed from what the handler gave fail()", () => {
+test("the state and failure of an action and the result of a form are typed from what the handler gave fail()", () => {
   const typed = () => {
     const action = api.useAction(add)
     const failure = action.failure
     same<Equal<NonNullable<typeof failure>["data"], { message: string }>>()
     const status: number | undefined = failure?.status
+    const state = action.state
+    same<Equal<typeof state, { a: string } | undefined>>()
+    api.useAction(add, {
+      onSuccess: (value) => same<Equal<typeof value, { a: string }>>(),
+    })
     const other = api.useAction(plain).failure
     same<Equal<NonNullable<typeof other>["data"], unknown>>()
     const result = api.useForm(add).result

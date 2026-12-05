@@ -170,6 +170,7 @@ export type {
   ActionRunner,
   ActionRunnerConfig,
   ActionSnapshot,
+  ActionValue,
   FailureOf,
   RestoredResult,
 } from "../app/action-runner.ts"

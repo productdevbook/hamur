@@ -55,6 +55,25 @@ test("the failure of an action is typed from what the handler gave fail()", () =
   expect(typeof typed).toBe("function")
 })
 
+test("the state of an action is the handler's value without its fail() results", () => {
+  const typed = () => {
+    const stateOf = <O>(runner: { get(): { state: O } }) => runner.get().state
+    const one = stateOf(createActionRunner(conditional, options))
+    same<Equal<typeof one, { a: string } | undefined>>()
+    const many = stateOf(createActionRunner(several, options))
+    same<Equal<typeof many, { a: string } | undefined>>()
+    const output = stateOf(createActionRunner(checked, options))
+    same<Equal<typeof output, { id: number } | undefined>>()
+    const empty = stateOf(createActionRunner(bare, options))
+    same<Equal<typeof empty, { a: string } | undefined>>()
+    createActionRunner(conditional, {
+      ...options,
+      options: () => ({ onSuccess: (value) => same<Equal<typeof value, { a: string }>>() }),
+    })
+  }
+  expect(typeof typed).toBe("function")
+})
+
 test("the result of a form narrows to the failure with the handler's data", () => {
   const typed = () => {
     const result = createForm(conditional, { app: {} }).result
