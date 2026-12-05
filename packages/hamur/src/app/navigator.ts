@@ -24,6 +24,8 @@ import {
   callChunkError,
   chunkErrorsMode,
   isChunkError,
+  loadChunk,
+  peekChunk,
   reloadedRecently,
   reserveChunkReload,
 } from "./chunk.ts"
@@ -966,11 +968,8 @@ export function createNavigator({
    * `meta.middleware`, which see the request's query), else the whole query.
    */
   async function requestSearch(chain: LazyRoute[], search: string): Promise<string> {
-    const loaders = [
-      ...layoutRecords.values(),
-      ...chain.filter((record) => record.hasLoader && !isLayoutRecord(record)),
-    ]
-    if (!loaders.length || loaders.some((record) => !record.searchKeys) || middleware.length) return search
+    const loaders = searchLoaders(chain)
+    if (!loaders) return search
     let modules: PageModule[]
     try {
       modules = await loadModules(
@@ -980,6 +979,19 @@ export function createNavigator({
     } catch {
       return search
     }
+    return narrowedSearch(search, loaders, modules)
+  }
+
+  /** The loaders whose `searchKeys` narrow the query of `chain`; `undefined` when the whole query counts. */
+  function searchLoaders(chain: LazyRoute[]): LazyRoute[] | undefined {
+    const loaders = [
+      ...layoutRecords.values(),
+      ...chain.filter((record) => record.hasLoader && !isLayoutRecord(record)),
+    ]
+    return !loaders.length || loaders.some((record) => !record.searchKeys) || middleware.length ? undefined : loaders
+  }
+
+  function narrowedSearch(search: string, loaders: LazyRoute[], modules: PageModule[]): string {
     if (modules.some((mod) => metaOf(mod).middleware !== undefined)) return search
     return narrowSearch(
       search,
@@ -1045,8 +1057,11 @@ export function createNavigator({
   async function loadSource(loaders: LazyRoute[], path: string, search: string): Promise<string> {
     if (isPrerenderedData()) return payloadURL(baseURL, path)
     // a prefetch runs before the target names its layout, so its answer lacks the layout load the navigation needs
-    return `${path}${await requestSearch(loaders, search)} ${loaders.filter((record) => record.hasLoader).map((record) => record.name)}`
+    return sourceKey(loaders, path, await requestSearch(loaders, search))
   }
+
+  const sourceKey = (loaders: LazyRoute[], path: string, search: string) =>
+    `${path}${search} ${loaders.filter((record) => record.hasLoader).map((record) => record.name)}`
 
   let partReader: PartReader | undefined
   const readPart: PartReader = (hash) =>
@@ -2287,14 +2302,26 @@ export function createNavigator({
     return plan && (plan.always || !reducedMotion()) ? plan : undefined
   }
 
+  /** What a navigation to `to` asks for that is not installed yet. */
+  function missingFeatures(
+    to: ResolvedRoute,
+    call: unknown,
+  ): Record<"transitions" | "viewTransitions" | "keepAlive", boolean> {
+    return {
+      transitions: dom && !features.transitions && asksTransition({ pageTransition, layoutTransition }, to.meta),
+      viewTransitions:
+        dom && !features.viewTransitions && asksViewTransition(viewTransition, to.meta.viewTransition, call),
+      keepAlive: !keepAlive && asksKeepAlive(to.meta, keepalive),
+    }
+  }
+
   /** Loads what a navigation to `to` asks for and the entry did not install; `undefined` when it asks for nothing more, so it awaits nothing. */
   function featuresFor(to: ResolvedRoute, call: unknown): Promise<unknown> | undefined {
     const loads: Promise<unknown>[] = []
-    if (dom && !features.transitions && asksTransition({ pageTransition, layoutTransition }, to.meta))
-      loads.push(featureOf(features, "transitions", FEATURE_CHUNKS.transitions))
-    if (dom && !features.viewTransitions && asksViewTransition(viewTransition, to.meta.viewTransition, call))
-      loads.push(featureOf(features, "viewTransitions", FEATURE_CHUNKS.viewTransitions))
-    if (!keepAlive && asksKeepAlive(to.meta, keepalive))
+    const missing = missingFeatures(to, call)
+    if (missing.transitions) loads.push(featureOf(features, "transitions", FEATURE_CHUNKS.transitions))
+    if (missing.viewTransitions) loads.push(featureOf(features, "viewTransitions", FEATURE_CHUNKS.viewTransitions))
+    if (missing.keepAlive)
       loads.push(
         Promise.resolve(keepAliveOf(features, adapter, loadKeepAliveOutlet)).then(
           (feature) =>
@@ -4174,11 +4201,9 @@ export function createNavigator({
       const name = layoutName(resolved.meta, layouts)
       if (cssURL) prefetchStyles(targetCss(match.chain, name))
       const loadChunks = loaderChain(match.chain, resolved.meta).flatMap((record) =>
-        record.hasLoader && typeof record.sharedLoader === "function"
-          ? [(record.sharedLoader as () => Promise<unknown>)()]
-          : [],
+        record.hasLoader && typeof record.sharedLoader === "function" ? [loadChunk(record.sharedLoader, false)] : [],
       )
-      if (name !== undefined) await layouts[name]!()
+      if (name !== undefined) await loadChunk(layouts[name]!, false)
       await Promise.all(loadChunks)
     } catch (error) {
       chunkError = error
@@ -4850,6 +4875,128 @@ export function createNavigator({
     cleanups.push(() => removeEventListener("online", onOnline))
   }
 
+  /** The held page modules of `chain`, with their folder configs; `undefined` when one is not held. */
+  function heldModules(chain: LazyRoute[]): PageModule[] | undefined {
+    const modules: PageModule[] = []
+    for (const record of chain) {
+      const module = peekChunk(record.component)
+      if (!module || record.folderConfig?.some((load) => peekChunk(load) === undefined)) return undefined
+      modules.push(module)
+    }
+    return modules
+  }
+
+  /**
+   * Whether a navigation to `to` needs nothing fetched, known now without awaiting: its route is discovered and not
+   * redirected, rewritten or loaded as a document, every module it imports is held, and its data is held. Any doubt is false.
+   */
+  function heldNavigation(to: URL, call?: unknown): boolean {
+    try {
+      if (to.origin !== origin || hasReroute || reloadsOnNavigate(app)) return false
+      const below = stripBase(to.pathname, baseURL)
+      if (below === undefined || (discovery && (discovery.routes !== routes || discovery.unread(below)))) return false
+      if (hasRedirectRule(below, paths) || ruleRewrite(below, "", paths) !== undefined) return false
+      const match = matchPath(to.pathname)
+      if (
+        !match ||
+        match.slots?.length ||
+        hasRedirectRule(match.path, paths) ||
+        match.chain.some((record) => record.islands || record.serverOnly) ||
+        interceptOf(match)
+      )
+        return false
+      const modules = heldModules(match.chain)
+      if (!modules) return false
+      const route = toResolvedRoute(to, match, modules)
+      if (route.meta.scripts === false || route.meta.serverOnly === true) return false
+      const layout = layoutName(route.meta, layouts)
+      const coverings = [
+        layout === undefined ? undefined : layouts[layout],
+        appRootOf(appRoot, route.meta),
+        ...match.chain.flatMap((record) => [record.error, record.notFound, record.template]),
+      ]
+      if (coverings.some((load) => load !== undefined && peekChunk(load) === undefined)) return false
+      if (Object.values(missingFeatures(route, call)).some(Boolean)) return false
+      if (targetCss(match.chain, layout).some((url) => !(stylesheet(url) as HTMLLinkElement | undefined)?.sheet))
+        return false
+      const loaders = loaderChain(match.chain, route.meta)
+      if (loaders.some((record) => record.sharedLoader && peekChunk(record.sharedLoader) === undefined)) return false
+      return heldData(to, match, route, loaders)
+    } catch {
+      return false
+    }
+  }
+
+  /** The data part of `heldNavigation`: what a click's navigation reads in `navigate`, without running or fetching anything. */
+  function heldData(
+    url: URL,
+    match: NonNullable<ReturnType<typeof matchPath>>,
+    route: ResolvedRoute,
+    loaders: LazyRoute[],
+  ): boolean {
+    if (!loaders.some((record) => record.hasLoader)) return true
+    if (pageOf(url.href) === rendered) return false
+    if (isPrerenderedData()) return heldPayloads.ready(payloadURL(baseURL, match.path))
+    const file = rendered.split("?", 1)[0] !== url.pathname ? payloadSource(url, match.path) : undefined
+    if (file instanceof Promise) return false
+    if (loaders.some((record) => marks.has(record.name) || dirty.has(record.name))) return false
+    if (file !== undefined && heldPayloads.ready(file)) return true
+    const held = (shownPayload.data ?? {}) as Record<string, unknown>
+    const kept = new Set<string>()
+    let aboveRuns = false
+    for (const record of errorPageRendered ? [] : loaders) {
+      if (!record.hasLoader) continue
+      const loaded = shownLoads[record.name]
+      if (
+        !shownChain.includes(record) ||
+        loaded === undefined ||
+        !Object.hasOwn(held, record.name) ||
+        fileRoutes.has(record.name)
+      ) {
+        aboveRuns = true
+        continue
+      }
+      if (!isLayoutRecord(record)) {
+        const page = peekChunk(record.component)
+        if (!page || typeof page.shouldRefresh === "function") return false
+      }
+      if (!aboveRuns && loaded === loadedFor(record, match.params, url.search, shownReads[record.name]))
+        kept.add(record.name)
+      else aboveRuns = true
+    }
+    const times = cacheTimes(route.meta)
+    const cached = new Map<string, unknown>()
+    let above: number[] | undefined = []
+    for (const record of loaders) {
+      if (!record.hasLoader) continue
+      if (kept.has(record.name)) {
+        const shown = shownEntries.get(record.name)
+        above = shown && above ? [...above, shown.id] : undefined
+        continue
+      }
+      const found = loaderCache.get((reads) => cacheKey(record, match.params, url.search, loaders, reads))
+      if (!found || !underRuns(found, above) || now() - found.loadedAt >= times.staleTime) break
+      cached.set(record.name, found.data)
+      above = [...above!, found.id]
+    }
+    const allKept = loaders.every((record) => !record.hasLoader || kept.has(record.name) || cached.has(record.name))
+    if (allKept) return file === undefined || cached.size > 0
+    if (file !== undefined) return false
+    const keyed = searchLoaders(loaders)
+    const pages = keyed && heldModules(loaders.filter((record) => !isLayoutRecord(record)))
+    if (keyed && !pages) return false
+    const source = sourceKey(loaders, match.path, pages ? narrowedSearch(url.search, keyed!, pages) : url.search)
+    const shared = sharedPrefetches.get(source)
+    const names = [...kept, ...cached.keys()]
+    const value = (name: string) => (cached.has(name) ? cached.get(name) : held[name])
+    return (
+      dataCache.ready(source) &&
+      shared !== undefined &&
+      names.length === Object.keys(shared.held).length &&
+      names.every((name) => Object.hasOwn(shared.held, name) && shared.held[name] === value(name))
+    )
+  }
+
   const takeClick = (event: MouseEvent): boolean => {
     const anchor = anchorOf(event)
     if (!anchor) return false
@@ -4908,6 +5055,14 @@ export function createNavigator({
       return true
     }
     const click = ++clickCounter
+    if (
+      options.mask === undefined &&
+      !anchor.hasAttribute("data-hamur-trim") &&
+      heldNavigation(new URL(decision.to, appLocation()), options.viewTransition)
+    ) {
+      begin()
+      return true
+    }
     void new Promise<void>((resolve) => requestAnimationFrame(() => void setTimeout(resolve, 0))).then(() => {
       if (destroyed || click !== clickCounter) return dropSharedPrefetches(pageOf(target.href))
       begin()
