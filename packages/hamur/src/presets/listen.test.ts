@@ -512,6 +512,25 @@ function udpBind(port: number): Promise<string | undefined> {
   })
 }
 
+const curlVersion = (() => {
+  try {
+    return Bun.spawnSync(["curl", "--version"]).stdout.toString()
+  } catch {
+    return ""
+  }
+})()
+const curlHasHttp3 = /\bHTTP3\b/.test(curlVersion)
+const curlHasHttp2 = /\bHTTP2\b/.test(curlVersion)
+
+function curlProtocol(flag: string, url: string): { version: string; body: string } {
+  const done = Bun.spawnSync(["curl", "-sk", flag, "-w", "\n%{http_version}", "--max-time", "20", url], {
+    stderr: "pipe",
+  })
+  const lines = done.stdout.toString().split("\n")
+  expect(done.exitCode, done.stderr.toString()).toBe(0)
+  return { version: lines.pop() ?? "", body: lines.join("\n") }
+}
+
 describe("the bun server with HTTP/2 and HTTP/3", () => {
   let root: string
 
@@ -609,6 +628,38 @@ describe("the bun server with HTTP/2 and HTTP/3", () => {
       await off.server.stop()
     }
   }, 60_000)
+
+  test.skipIf(!curlHasHttp2)(
+    "curl gets HTTP/2 from the server (skipped without a curl built with HTTP/2)",
+    async () => {
+      const { port, server } = await running({ HAMUR_HTTP2: "1" })
+      try {
+        expect(curlProtocol("--http2", `https://127.0.0.1:${port}/api/ping`)).toEqual({
+          version: "2",
+          body: '{"ok":true}',
+        })
+      } finally {
+        await server.stop()
+      }
+    },
+    60_000,
+  )
+
+  test.skipIf(!curlHasHttp3)(
+    "curl gets HTTP/3 from the server (skipped without a curl built with HTTP/3)",
+    async () => {
+      const { port, server } = await running({ HAMUR_HTTP3: "1" })
+      try {
+        expect(curlProtocol("--http3-only", `https://127.0.0.1:${port}/api/ping`)).toEqual({
+          version: "3",
+          body: '{"ok":true}',
+        })
+      } finally {
+        await server.stop()
+      }
+    },
+    60_000,
+  )
 
   test("an alt-svc header of a route rule is sent beside Bun's own, not instead of it", async () => {
     const custom = await createApp(
