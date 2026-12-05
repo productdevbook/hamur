@@ -42,7 +42,7 @@ To run it on every navigation, pass `{ mode: "navigation" }`. See [`callOnce`](/
 
 @include samples/react/theme-cookie.tsx
 
-A cookie can also hold an object. Set it to `undefined` to delete it. The browser cannot read a cookie that is `httpOnly`.
+A value is stored as JSON, so a string has quotes: `set("accepted")` writes `%22accepted%22`. When another service reads the cookie, pass `encode: String, decode: String`. A cookie can also hold an object. Set it to `undefined` to delete it. The browser cannot read a cookie that is `httpOnly`.
 
 > On a [streamed page](/islands-and-streaming), set cookies in server middleware. A cookie set after the first part of the page was sent is lost.
 

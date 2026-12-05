@@ -1,0 +1,17 @@
+@import "tailwindcss" theme(static);
+@import "@nuxt/ui";
+@source "../../../node_modules/.nuxt-ui/ui";
+
+@layer base {
+  body {
+    @apply antialiased text-default bg-default scheme-light dark:scheme-dark;
+  }
+}
+
+@theme static {
+  --font-sans: "Public Sans", sans-serif;
+
+  --color-green-400: #00dc82;
+  --color-green-500: #00c16a;
+  --color-green-600: #00a155;
+}

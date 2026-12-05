@@ -31,6 +31,7 @@
 /api-reference/markdown
 /api-reference/navigation-details
 /api-reference/notifications
+/nuxt-ui
 /api-reference/og-image
 /api-reference/pwa
 /api-reference/routing-details

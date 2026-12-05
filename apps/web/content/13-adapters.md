@@ -119,6 +119,12 @@ Give the element the same name on both pages. A name that is not a CSS identifie
 
 The server waits for the data in every library, as the table in [Data details](/api-reference/data-details#server-rendering) says, so it is in the first HTML.
 
+In Vue the server waits without an `await`. An `await` at the top of `<script setup>` makes the component async, and Vue needs a `Suspense` above it. Hamur puts one around every page, so a page and the components below it may await. `app.vue`, a layout and the components they render have none: wrap such a component in `<Suspense>`, or Vue warns `setup function returned a promise, but no <Suspense> boundary was found` and renders nothing for it.
+
+@include samples/vue/layout-suspense.vue
+
+@include samples/vue/notifications.vue
+
 ## Error boundaries
 
 `ErrorBoundary` catches render errors, in the browser and on the server, and gives its fallback `{ error, reset }`. React, Preact and Solid take a `fallback` function. Vue takes a `fallback` function or a `#fallback` slot. Svelte takes a `fallback` snippet. html takes `children` and `fallback` functions that return strings. Angular has no component: its `@boundary` block is `ErrorBoundary`, see [`@boundary`](#boundary).

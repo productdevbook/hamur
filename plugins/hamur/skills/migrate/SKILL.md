@@ -57,7 +57,7 @@ The docs of this version are now in `node_modules/hamur/docs/`; every `docs/…`
 
 ## 4. Move it part by part
 
-In this order: config and environment, the layout with its styles, one page from its data to its screen, the other pages, forms and other writes, endpoints, login and request middleware, tests, CI and deploy files.
+In this order: config and environment, the layout with its styles, one page from its data to its screen, the other pages, forms and other writes, endpoints, login and request middleware, tests, CI and deploy files. `postinstall` is `hamur typegen` and `hamur` runs on Bun, so a CI job that installs with npm or pnpm needs Bun first (`oven-sh/setup-bun` on GitHub Actions) or its install fails. An app on Nuxt UI needs the files of `docs/nuxt-ui.md`.
 
 For each part, `git mv` its files out of `old/` and rewrite them with the guide's tables. Then run:
 

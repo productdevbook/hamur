@@ -33,6 +33,7 @@ const cases = [
   ["vue", "vue/todo-list.vue"],
   ["svelte", "svelte/todo-list.svelte"],
   ["vue", "vue/mail-welcome.vue"],
+  ["vue", "vue/layout-suspense.vue"],
   ["svelte", "svelte/mail-welcome.svelte"],
 ] as const
 
