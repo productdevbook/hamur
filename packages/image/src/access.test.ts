@@ -158,3 +158,20 @@ test("a build for a platform's image service fails for an image under an access 
     await (await open(preset, { ...config, image: { provider: "none" } })).close()
   }
 }, 120_000)
+
+test("where the platform serves files itself, a rule over the variants too does not let the build write them", async () => {
+  for (const [preset, app] of [
+    ["vercel", {}],
+    ["netlify", {}],
+    ["node", { cdnURL: "https://cdn.example.com" }],
+  ] as const)
+    await expect(
+      open(preset, {
+        app,
+        image: { provider: "hamur", widths: [320], prerender: ["/office/a.png"] },
+        routeRules: { "/**": { basicAuth } },
+      }),
+    ).rejects.toThrow(
+      'Route rule "/**" basicAuth does not protect the variants of /office/a.png (in image.prerender), which are public files; use the "none" provider for this image',
+    )
+}, 120_000)
