@@ -1,4 +1,4 @@
-import type { ClientPaths } from "../app/client-paths.ts"
+import { emptyClientPaths, hasPayloadFile, listedPath, type ClientPaths } from "../app/client-paths.ts"
 import { readSocketKeys, socketFraming } from "../presets/socket-routes.ts"
 import { overlaps } from "../presets/vercel-proxy.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
@@ -13,6 +13,7 @@ import {
   routeRuleKeys,
   ruleSegments,
   samplePath,
+  type RouteRule,
   type RouteRuleTable,
 } from "../shared/route-rules.ts"
 import { isPublicPath, routeOfFile } from "../shared/static.ts"
@@ -78,6 +79,23 @@ const rewritesOf = (rules: RouteRuleTable): Array<[string, string | null]> =>
 
 const PAYLOAD_KEYS = ["prerender", "isr", "ssr", "basicAuth", "ipRestriction"]
 
+type AccessRules = ReturnType<typeof createAccessRules>[]
+
+const accessRules = (rules: RouteRuleTable): AccessRules => [
+  createAccessRules(rules, "basicAuth"),
+  createAccessRules(rules, "ipRestriction"),
+]
+
+/** The page at `path`, under its merged `rule`, is a file of the build that no `basicAuth` or `ipRestriction` covers, nor its payload file. */
+function readsFile(rule: RouteRule, access: AccessRules, path: string): boolean {
+  const file = `${path === "/" ? "" : path}/_payload.json`
+  return (
+    (rule.ssr ?? true) === true &&
+    isrSeconds(rule) === undefined &&
+    !access.some((one) => one.match(path).route || one.match(file).files.length)
+  )
+}
+
 /**
  * The patterns whose pages a navigation reads from their payload file, least specific first: the merged rule has `prerender: true`
  * and the page is a file of the build. A narrower key that ends that is `!<pattern>`. A path under `basicAuth` or `ipRestriction` is
@@ -85,7 +103,7 @@ const PAYLOAD_KEYS = ["prerender", "isr", "ssr", "basicAuth", "ipRestriction"]
  */
 export function payloadPatterns(rules: RouteRuleTable): string[] {
   const table = createRouteRules(rules)
-  const access = [createAccessRules(rules, "basicAuth"), createAccessRules(rules, "ipRestriction")]
+  const access = accessRules(rules)
   const guards = navigable(rules)
     .filter(({ entries }) => entries.some((entry) => entry.basicAuth || entry.ipRestriction))
     .flatMap(({ pattern }) => guardedPages(pattern))
@@ -95,13 +113,7 @@ export function payloadPatterns(rules: RouteRuleTable): string[] {
     if (!entries.some((entry) => PAYLOAD_KEYS.some((key) => entry[key] !== undefined))) continue
     const path = samplePath(pattern)
     const { rule } = table.match(path)
-    const file = `${path === "/" ? "" : path}/_payload.json`
-    const reads =
-      !hasConstraint(pattern) &&
-      rule.prerender === true &&
-      (rule.ssr ?? true) === true &&
-      isrSeconds(rule) === undefined &&
-      !access.some((one) => one.match(path).route || one.match(file).files.length)
+    const reads = !hasConstraint(pattern) && rule.prerender === true && readsFile(rule, access, path)
     if (!reads) {
       if (out.length) out.push(`!${pattern}`)
       continue
@@ -114,6 +126,20 @@ export function payloadPatterns(rules: RouteRuleTable): string[] {
       if (overlaps(guard.segments, own) && !matchRule(guard.segments, decoded, raw)) out.push(`!${guard.pattern}`)
   }
   return out.filter((entry, at) => out.lastIndexOf(entry) === at)
+}
+
+/**
+ * `_payloads.json`'s paths: the pages of `written` (the app paths the prerender wrote a payload file for) whose file a navigation
+ * reads and that no pattern of `payloadPatterns` covers, as `listedPath` writes them, sorted.
+ */
+export function payloadListPaths(rules: RouteRuleTable, written: Iterable<string>): string[] {
+  const table = createRouteRules(rules)
+  const access = accessRules(rules)
+  const covered = { ...emptyClientPaths(), prerender: payloadPatterns(rules) }
+  const out = new Set<string>()
+  for (const path of written)
+    if (!hasPayloadFile(path, covered) && readsFile(table.match(path).rule, access, path)) out.add(listedPath(path))
+  return [...out].sort()
 }
 
 /**

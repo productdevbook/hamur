@@ -171,6 +171,7 @@ test("#hamur/client-paths exports the list, and the client entry passes it to st
     proxy: [],
     redirect: [],
     rules: {},
+    payloads: true,
   })
   const entry = await hamur.vfs.source("#hamur/client-entry", "client")
   expect(entry).toContain('import paths from "#hamur/client-paths"')

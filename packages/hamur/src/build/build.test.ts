@@ -31,7 +31,14 @@ async function walk(dir: string, prefix = ""): Promise<string[]> {
 }
 
 const OWN = [".well-known/.hidden", ".well-known/security.txt", "a/ok.txt", "robots.txt"]
-const PUBLISHED = [".well-known/.hidden", ".well-known/security.txt", "_version.json", "a/ok.txt", "robots.txt"]
+const PUBLISHED = [
+  ".well-known/.hidden",
+  ".well-known/security.txt",
+  "_payloads.json",
+  "_version.json",
+  "a/ok.txt",
+  "robots.txt",
+]
 
 test("the build publishes no dotfile of public/ except below .well-known/, and warns once per skipped entry", async () => {
   app = await createApp(

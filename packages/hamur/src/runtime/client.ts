@@ -138,6 +138,7 @@ import { markBrowserApp } from "../adapter/instance.ts"
 import { spaLoaderId } from "../shared/spa-loader.ts"
 import type { createRouteDiscovery } from "../app/route-manifest.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { cdnURLOf, publicPathOf } from "../shared/public-url.ts"
 
 export interface ClientOptions {
   routes: LazyRoute[]
@@ -163,6 +164,8 @@ export interface ClientOptions {
   baseURL?: string
   /** Config `app.buildAssetsDir`, for `useRuntimeConfig().app`. */
   buildAssetsDir?: string
+  /** Config `app.cdnURL` of a build, where the client reads the build's files it fetches itself. */
+  cdnURL?: string
   /** Config `app.asyncData.pendingWhenIdle`. */
   pendingWhenIdle?: boolean
   /** Config `app.routeAnnouncer`. */
@@ -529,6 +532,7 @@ async function startApp(
     rootId,
     baseURL = "/",
     buildAssetsDir,
+    cdnURL,
     pendingWhenIdle,
     routeAnnouncer,
     link,
@@ -729,6 +733,7 @@ async function startApp(
     trailingSlash,
     cssURL,
     subresource,
+    publicPath: publicPathOf(cdnURLOf(cdnURL) ?? baseURL, buildAssetsDir ?? "/_hamur/"),
     prefetchPreloadTags,
     pageTransition,
     layoutTransition,

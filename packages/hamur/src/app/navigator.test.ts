@@ -37,6 +37,7 @@ import { createState } from "./state.ts"
 import { asyncDataKey, createAsyncData } from "./async-data.ts"
 import { setDevWarnings, type NavigationWait } from "./dev-warn.ts"
 import { setBuildId, setPrerenderedData } from "./data.ts"
+import { emptyClientPaths } from "./client-paths.ts"
 import type { LazyRoute } from "./routes.ts"
 import type { LoaderContext, LoaderModule } from "./loader.ts"
 import { postsSearch, schemaOf } from "../../../../tests/utils/search.ts"
@@ -3151,6 +3152,125 @@ test("a payload file behind a Basic challenge: the navigation is a document load
   } finally {
     staticCleanup()
   }
+})
+
+/** A server preset build that writes `_payloads.json`; `answer` answers the list, the payload files and the parts, the rest is `load`'s. */
+function listSetup(
+  answer: (url: URL) => Promise<Response | undefined> | Response | undefined,
+  extra: Partial<NavigatorOptions> = {},
+) {
+  setBuildId("b1")
+  return setup(
+    async (input) =>
+      (await answer(new URL(input, "http://localhost"))) ??
+      routesAnswer({ slow: { from: "load" }, fast: { from: "load" } }),
+    { paths: { ...emptyClientPaths(), payloads: true }, ...extra },
+  )
+}
+
+const listAnswer = (paths: string[], buildId = "b1") => jsonResponse({ buildId, paths })
+const notFoundAnswer = () => new Response("missing", { status: 404, headers: { "content-type": "text/plain" } })
+const sentPaths = (requests: Array<{ url: string }>) => requests.map(({ url }) => url)
+
+describe("the payload list", () => {
+  afterEach(() => setBuildId(undefined))
+
+  test("a navigation to a listed path reads its file and runs no load; one to another path runs load", async () => {
+    const { requests, updates, navigator } = listSetup(({ pathname }) =>
+      pathname === "/_payloads.json"
+        ? listAnswer(["/slow"])
+        : pathname === "/slow/_payload.json"
+          ? jsonResponse({ route: "slow", data: { slow: { from: "file" } }, state: {}, buildId: "b1" })
+          : undefined,
+    )
+    await navigator.navigate("/slow")
+    await navigator.navigate("/fast")
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1", "/fast"])
+    expect(updates.map(({ data }) => data)).toEqual([{ slow: { from: "file" } }, { fast: { from: "load" } }])
+  })
+
+  test("a navigation that starts while the list is in flight loads its chunks meanwhile and waits for the list", async () => {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    let loaded = false
+    const { requests, updates, navigator } = listSetup(
+      async ({ pathname }) => {
+        if (pathname === "/_payloads.json") return held.then(() => listAnswer(["/slow"]))
+        if (pathname === "/slow/_payload.json")
+          return jsonResponse({ route: "slow", data: { slow: { from: "file" } }, state: {}, buildId: "b1" })
+        return undefined
+      },
+      {
+        routes: [
+          page("index", "/"),
+          { ...page("slow", "/slow", true), component: async () => ((loaded = true), { default: "slow" }) },
+        ],
+      },
+    )
+    const going = navigator.navigate("/slow")
+    await Bun.sleep(5)
+    expect(loaded).toBe(true)
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1"])
+    release()
+    await going
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1"])
+    expect(updates.at(-1)?.data).toEqual({ slow: { from: "file" } })
+  })
+
+  for (const [label, list] of [
+    ["a list of another build", () => listAnswer(["/slow"], "b0")],
+    ["a list that is a 404", notFoundAnswer],
+  ] as const)
+    test(`${label} counts as empty: the navigation runs load, and the list is asked for once`, async () => {
+      const { requests, updates, navigator } = listSetup(({ pathname }) =>
+        pathname === "/_payloads.json" ? list() : undefined,
+      )
+      await navigator.navigate("/slow")
+      await navigator.navigate("/fast")
+      expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/slow", "/fast"])
+      expect(updates[0]?.data).toEqual({ slow: { from: "load" } })
+    })
+
+  test("a part is fetched once at its asset URL and filled in; a part in the cache makes no request", async () => {
+    const { requests, updates, navigator } = listSetup(
+      ({ pathname }) => {
+        if (pathname === "/_payloads.json") return listAnswer(["/slow", "/fast"])
+        if (pathname === "/assets/payload/0123456789abcdef.json") return new Response(stringify({ tree: [1, 2] }))
+        const route = pathname.slice(1, -"/_payload.json".length)
+        return pathname.endsWith("/_payload.json")
+          ? jsonResponse({ route, data: {}, parts: { [route]: "0123456789abcdef" }, state: {}, buildId: "b1" })
+          : undefined
+      },
+      { publicPath: "/assets/" },
+    )
+    await navigator.navigate("/slow")
+    await navigator.navigate("/fast")
+    expect(sentPaths(requests)).toEqual([
+      "/_payloads.json?_b=b1",
+      "/slow/_payload.json?_b=b1",
+      "/assets/payload/0123456789abcdef.json",
+      "/fast/_payload.json?_b=b1",
+    ])
+    expect(updates.map(({ data }) => data)).toEqual([{ slow: { tree: [1, 2] } }, { fast: { tree: [1, 2] } }])
+  })
+
+  test("a part that fails runs load", async () => {
+    const { requests, updates, navigator } = listSetup(({ pathname }) => {
+      if (pathname === "/_payloads.json") return listAnswer(["/slow"])
+      if (pathname.startsWith("/_hamur/payload/")) return notFoundAnswer()
+      return pathname === "/slow/_payload.json"
+        ? jsonResponse({ route: "slow", data: {}, parts: { slow: "0123456789abcdef" }, state: {}, buildId: "b1" })
+        : undefined
+    })
+    await navigator.navigate("/slow")
+    expect(sentPaths(requests)).toEqual([
+      "/_payloads.json?_b=b1",
+      "/slow/_payload.json?_b=b1",
+      "/_hamur/payload/0123456789abcdef.json",
+      "/slow",
+    ])
+    expect(updates.at(-1)?.data).toEqual({ slow: { from: "load" } })
+  })
 })
 
 test("a page change observes again the dropped links that are still in the document", async () => {

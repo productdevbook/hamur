@@ -29,6 +29,7 @@ import type { HamurContext } from "./context.ts"
 import { graphqlErrorReport } from "./graphql.ts"
 import { operationBinding } from "./graphql-operations.ts"
 import { clientPaths, payloadPatterns, scanPublicFiles } from "./client-paths.ts"
+import { readsPayloadFiles } from "./payload-files.ts"
 import { doorFiles, doorTable, functionTableModule, serverExports, serverRootOrder } from "./functions.ts"
 import type { McpMetadataRecord } from "../server/mcp/metadata.ts"
 import { SERVER_COMPONENTS_MODULE } from "./import-guard.ts"
@@ -1531,9 +1532,9 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
       syncedState ? (syncedState.path ?? SYNCED_PATH) : undefined,
       fallbackProxy !== undefined,
     )
-    const readsFiles = !options.dev && options.ssr === true && runtimeName(options.preset) !== "static"
-    const prerender = readsFiles ? payloadPatterns(hamur.routeRules) : []
-    return `export default ${q(prerender.length ? { ...paths, prerender } : paths)};\n`
+    if (!readsPayloadFiles(options)) return `export default ${q(paths)};\n`
+    const prerender = payloadPatterns(hamur.routeRules)
+    return `export default ${q({ ...paths, ...(prerender.length ? { prerender } : {}), payloads: true })};\n`
   })
 
   vfs.set("#hamur/config", (target) => {
@@ -1652,6 +1653,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
         "rootId: app.rootId",
         "baseURL: app.baseURL",
         "buildAssetsDir: app.buildAssetsDir",
+        ...(options.dev ? [] : ["cdnURL: app.cdnURL"]),
         "pendingWhenIdle: app.asyncData?.pendingWhenIdle",
         "routeAnnouncer: app.routeAnnouncer",
         "link: app.link",

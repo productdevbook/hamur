@@ -5,6 +5,7 @@ import {
   emptyClientPaths,
   hasPayloadFile,
   hasRedirectRule,
+  listedPath,
   nativeReason,
   ruleRewrite,
   startRewrite,
@@ -195,4 +196,16 @@ test("hasPayloadFile follows the most specific pattern", () => {
   expect(["/docs", "/docs/x/y", "/docs/live/a"].map(read)).toEqual([true, true, true])
   expect(["/", "/docs/live", "/docs/live/b", "/docsx"].map(read)).toEqual([false, false, false, false])
   expect(hasPayloadFile("/docs", emptyClientPaths())).toBe(false)
+})
+
+test("hasPayloadFile also reads a path the payload list holds, in its decoded form without a trailing slash", () => {
+  const listed = new Set(["/", "/docs/çalı", "/a b"])
+  expect(
+    ["/", "/docs/%C3%A7al%C4%B1", "/docs/çalı/", "/a%20b"].map((path) =>
+      hasPayloadFile(path, emptyClientPaths(), listed),
+    ),
+  ).toEqual([true, true, true, true])
+  expect(hasPayloadFile("/docs", emptyClientPaths(), listed)).toBe(false)
+  expect(hasPayloadFile("/live", { ...emptyClientPaths(), prerender: ["/live"] }, new Set())).toBe(true)
+  expect(listedPath("/x%2Fy/%2E%2E/b/")).toBe("/x%2Fy/%2E%2E/b")
 })

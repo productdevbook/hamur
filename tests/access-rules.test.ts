@@ -43,7 +43,14 @@ const routeRules = {
   "/sheets/:file(.*\\.html)": { basicAuth },
   [`/${"l".repeat(87)}`]: { basicAuth },
 }
-const OPEN = new Set(["/open.txt", "/about/index.html", "/about/_payload.json", "/404.html", "/_version.json"])
+const OPEN = new Set([
+  "/open.txt",
+  "/about/index.html",
+  "/about/_payload.json",
+  "/404.html",
+  "/_version.json",
+  "/_payloads.json",
+])
 const CREDENTIALS = { authorization: `Basic ${btoa("admin:a-literal-password")}` }
 
 const encoded = (text: string, pick: (char: string) => boolean) =>
