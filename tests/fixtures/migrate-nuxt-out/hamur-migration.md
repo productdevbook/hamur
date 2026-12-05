@@ -22,15 +22,15 @@
 | `useError` | `useError` (`@hamur/adapter-vue`) | manual | `middleware/auth.ts:5` | done | used without an import; Hamur has no auto-imports |
 | `nuxt.config.ts` | `hamur.config.ts` | same | `nuxt.config.ts:1` | done | – |
 | `defineNuxtConfig` | `defineConfig` (`hamur`) | manual | `nuxt.config.ts:2` | done | another name; used without an import |
-| `compatibilityDate` | – | none | `nuxt.config.ts:3` | no | remove it; Hamur has no compatibility date |
-| `@nuxt/image` | `@hamur/image` | manual | `nuxt.config.ts:4` | no | `bun add @hamur/image`; `<NuxtImg>` becomes `Img` of `@hamur/image/vue` |
-| `@nuxtjs/color-mode` | – | none | `nuxt.config.ts:4` | no | not in the migration table |
+| `compatibilityDate` | – | none | `hamur.config.ts:5` | no | remove it; Hamur has no compatibility date |
+| `@nuxt/image` | `@hamur/image` | manual | `hamur.config.ts:6` | no | `bun add @hamur/image`; `<NuxtImg>` becomes `Img` of `@hamur/image/vue` |
+| `@nuxtjs/color-mode` | – | none | `hamur.config.ts:6` | no | not in the migration table |
 | `modules` | `modules` | same | `nuxt.config.ts:4` | done | – |
 | `app.head` | `app.head` | same | `nuxt.config.ts:6` | done | – |
 | `app.pageTransition` | `app.pageTransition` | same | `nuxt.config.ts:7` | done | – |
-| `runtimeConfig` | `runtimeConfig` | same | `nuxt.config.ts:9` | no | value is not a literal; move it by hand |
+| `runtimeConfig` | `runtimeConfig` | same | `hamur.config.ts:11` | no | value is not a literal; move it by hand |
 | `nitro.preset` | `preset` | same | `nuxt.config.ts:13` | done | – |
-| `colorMode` | – | none | `nuxt.config.ts:15` | no | not in the migration table |
+| `colorMode` | – | none | `hamur.config.ts:14` | no | not in the migration table |
 | `@nuxt/image` | `@hamur/image` | manual | `package.json:5` | no | `bun add @hamur/image`; `<NuxtImg>` becomes `Img` of `@hamur/image/vue` |
 | `nuxt` | `hamur`, `@hamur/adapter-vue` | manual | `package.json:6` | no | `bun remove nuxt`, then `bun add hamur @hamur/adapter-vue` |
 | `@nuxtjs/color-mode` | – | none | `package.json:10` | no | not in the migration table |

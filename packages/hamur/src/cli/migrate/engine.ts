@@ -1,5 +1,5 @@
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm, rmdir, stat, writeFile } from "node:fs/promises"
-import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { basename, dirname, extname, isAbsolute, join, posix, relative, resolve, sep } from "node:path"
 import {
   applyEdits,
   closing,
@@ -37,6 +37,8 @@ export interface Use {
   status: Status
   note?: string
   rewrite: boolean
+  /** Where `--write` leaves a use it does not rewrite, when that is another place. */
+  now?: { path: string; lines: number[] }
 }
 
 export interface Migration {
@@ -59,7 +61,7 @@ export interface Plan {
   changes: Change[]
 }
 
-type Item = Omit<Use, "path" | "lines">
+type Item = Omit<Use, "path" | "lines" | "now">
 type Span = { start: number; end: number }
 
 /** How `--write` rewrites one occurrence. */
@@ -179,17 +181,24 @@ export function sourceFile(path: string, source: string): SourceFile {
 export async function collect(
   dir: string,
   source: Pick<MigrationSource, "config" | "dirs" | "skip">,
+  whole = false,
 ): Promise<{ files: string[]; notRead: Migration["notRead"]; config?: string }> {
   const files: string[] = []
   const notRead: Migration["notRead"] = []
   const skip = new Set(source.skip)
+  const seen = new Set<string>()
   const visit = async (path: string, named: boolean): Promise<void> => {
+    if (seen.has(path)) return
+    seen.add(path)
     const stats = await lstat(join(dir, path)).catch(() => undefined)
     if (!stats) return
     if (stats.isSymbolicLink()) notRead.push({ path, reason: "a symbolic link" })
     else if (stats.isDirectory()) {
-      for (const name of (await readdir(join(dir, path))).sort())
-        if (!skip.has(name) && !name.startsWith(".")) await visit(path === "" ? name : `${path}/${name}`, false)
+      const names = (await readdir(join(dir, path))).sort()
+      if (path !== "" && whole && names.includes("package.json")) return
+      for (const name of names)
+        if (!skip.has(name) && !name.startsWith(".") && (path !== "" || !skip.has(`/${name}`)))
+          await visit(path === "" ? name : `${path}/${name}`, false)
     } else if (stats.isFile() && (named || EXTENSIONS.has(extname(path))) && path !== REPORT) files.push(path)
   }
   let config: string | undefined
@@ -341,6 +350,19 @@ export function exportsOf(masked: string): Array<{ name: string; at: number }> {
   return found
 }
 
+/** Each `async` default export of masked code: a function written in place, or one the export names. */
+function asyncDefaults(masked: string): Array<{ name: string; at: number }> {
+  return [...masked.matchAll(/(?<![\w$.])export\s+default\s+(async(?![\w$])|[A-Za-z_$][\w$]*)/g)]
+    .filter(
+      ([, name]) =>
+        name === "async" ||
+        new RegExp(
+          `(?<![\\w$.])(?:async\\s+function\\s+${nameRegExp(name!)}(?![\\w$])|const\\s+${nameRegExp(name!)}\\s*(?::[^=]*)?=\\s*async(?![\\w$]))`,
+        ).test(masked),
+    )
+    .map((found) => ({ name: "async default", at: found.index }))
+}
+
 /** The directive `name` (`"use client"`) at each place a directive can stand in the code range: the start, after `{` or `;`, or after another directive. */
 function directivesOf(file: SourceFile, range: { start: number; end: number }, name: string): number[] {
   const found: number[] = []
@@ -401,7 +423,9 @@ function codeUses(file: SourceFile, context: Context): Found[] {
         }
         const rewrite =
           row.rewrite?.kind === "import" &&
-          (binding.kind === "named" || (binding.kind === "default" && row.rewrite.name !== undefined))
+          (row.match.kind === "import" && row.match.name === undefined && row.rewrite.name !== undefined
+            ? binding.imported === "default"
+            : binding.kind === "named")
             ? row.rewrite
             : undefined
         const transform = row.rewrite?.kind === "transform" ? row.rewrite.name : undefined
@@ -440,9 +464,10 @@ function codeUses(file: SourceFile, context: Context): Found[] {
     (row): row is MigrationRow & { match: { kind: "directive"; name: string } } => row.match.kind === "directive",
   )
   file.code.forEach((range, index) => {
-    for (const exported of exportsOf(file.masked.slice(range.start, range.end))) {
+    const exporting = file.masked.slice(range.start, range.end)
+    for (const exported of [...exportsOf(exporting), ...asyncDefaults(exporting)]) {
       const row = exportRows.get(exported.name)
-      if (row)
+      if (row?.match.kind === "export" && (row.match.files?.test(file.path) ?? true))
         found.push({
           item: itemOf(row),
           at: range.start + exported.at,
@@ -641,7 +666,7 @@ const unnumbered = (path: string): string => basename(path).replace(NUMBER_PREFI
 const dropsNumber = (row: MigrationRow): boolean =>
   row.rewrite?.kind === "move" && row.rewrite.to.includes("{unnumbered}")
 
-/** A file row's `to` or Hamur cell for `path`: `{path}` is what the glob's `**` matched (the folders only, when a file name follows it), `{ext}` the file's extension. */
+/** A file row's `to` or Hamur cell for `path`: `{path}` is what the glob's `**` matched (the folders only, when a file name follows it), `{ext}` the extension of a page, `.tsx` or `.jsx`. */
 function filled(path: string, glob: string, text: string, name = unnumbered(path)): string {
   const star = glob.indexOf("/**")
   const matched =
@@ -654,7 +679,7 @@ function filled(path: string, glob: string, text: string, name = unnumbered(path
   return text
     .replace("{path}", matched)
     .replace("{unnumbered}", name)
-    .replace("{ext}", extname(path).slice(1))
+    .replace("{ext}", extname(path).slice(1).replace(/s$/, "sx"))
     .replace(/\/{2,}/g, "/")
 }
 
@@ -678,9 +703,18 @@ function fileUses(path: string, context: Context): Found[] {
       return [{ item: { ...itemOf(row, kept, true), hamur: filled(path, glob, row.hamur, name) }, at: 0, fix }]
     }
   }
+  const to = rewrite?.kind === "move" ? filled(path, glob, rewrite.to) : undefined
+  const placed = context.source.place?.(path, to, context.paths)
+  if (placed === false) return []
+  if (placed) {
+    const hamur = `\`${placed.to}\``
+    if (placed.left !== undefined)
+      return [{ item: { ...itemOf(row, placed.left, false), hamur, status: "manual" }, at: 0 }]
+    return [{ item: { ...itemOf(row), hamur }, at: 0, fix: { kind: "move", to: placed.to } }]
+  }
   const fix: Fix | undefined =
-    rewrite?.kind === "move"
-      ? { kind: "move", to: filled(path, glob, rewrite.to) }
+    to !== undefined
+      ? { kind: "move", to }
       : rewrite?.kind === "transform"
         ? { kind: "transform", name: rewrite.name }
         : undefined
@@ -1033,6 +1067,62 @@ function fileEdits(
   return edits
 }
 
+const EXPORT_FROM = /(?<![\w$.])export\s+(?:type\s+)?(?:\*(?:\s*as\s+[\w$]+)?|\{[^{}]*\})\s*from\s*["']/g
+const CALLED_PATH =
+  /(?<![\w$.])(?:import|require)\s*\(\s*["']|(?<![\w$.])new\s+URL\s*\(\s*["'](?= *["']\s*,\s*import\.meta)/g
+/** SvelteKit's generated types, which are beside every route file. */
+const GENERATED = /(?:^|\/)\$types(?:\.[jt]s)?$/
+const STEM = /\.[cm]?[jt]sx?$/
+
+/** What a relative import may call each moved file: its path, the path without the extension, and a folder for its `index`. */
+function movedNames(moves: Map<string, string>): Map<string, string> {
+  const names = new Map<string, string>()
+  const short = (path: string) => path.replace(STEM, "")
+  for (const [path, to] of moves) if (short(path).endsWith("/index")) names.set(dirname(path), short(to))
+  for (const [path, to] of moves) if (STEM.test(path)) names.set(short(path), short(to))
+  for (const [path, to] of moves) names.set(path, to)
+  return names
+}
+
+/** `text`, written for `path`, with its relative imports naming the same files from `to`, after the moves in `names`. */
+function withRelativeImports(text: string, path: string, to: string, names: Map<string, string>): string {
+  const file = sourceFile(to, text)
+  const { masked } = file
+  const quotes = importsOf(file)
+    .flat()
+    .map(({ start, end, clause }) => {
+      const from = clause?.end ?? start + "import".length
+      return from + masked.slice(from, end).search(/["']/)
+    })
+  for (const { start, end } of file.code)
+    for (const pattern of [EXPORT_FROM, CALLED_PATH])
+      for (const found of masked.slice(start, end).matchAll(pattern))
+        quotes.push(start + found.index + found[0].length - 1)
+  const edits: Edit[] = []
+  for (const quote of new Set(quotes)) {
+    const end = masked.indexOf(masked[quote]!, quote + 1)
+    const specifier = text.slice(quote + 1, end)
+    if (!/^\.\.?(?:\/|$)/.test(specifier) || GENERATED.test(specifier)) continue
+    const target = posix.join(posix.dirname(path), specifier)
+    const moved = names.get(target)
+    if (moved === undefined && posix.dirname(path) === posix.dirname(to)) continue
+    const relativeTo = posix.relative(posix.dirname(to), moved ?? target) || "."
+    const written = relativeTo.startsWith(".") ? relativeTo : `./${relativeTo}`
+    if (posix.normalize(specifier) !== posix.normalize(written)) edits.push({ start: quote + 1, end, text: written })
+  }
+  return applyEdits(text, edits)
+}
+
+/** Where the offset `at` of a source is after `edits`. */
+function shifted(at: number, edits: Edit[]): number {
+  let to = at
+  for (const { start, end, text } of edits) {
+    if (end <= at) to += text.length - (end - start)
+    else if (start < at) to -= at - start
+  }
+  return to
+}
+
 /** The scripts of a rewritten file, each with the loader that reads it. */
 function scriptsOf(path: string, text: string): Array<{ code: string; loader: "js" | "jsx" | "ts" | "tsx" }> {
   const script = SCRIPT_FILE.exec(path)
@@ -1055,7 +1145,7 @@ function parseError(path: string, text: string): string | undefined {
 
 /** Reads the app in `dir` as text, without running it, and computes every edit `--write` would make. */
 export async function planApp(dir: string, source: MigrationSource): Promise<Plan> {
-  const { files, notRead, config } = await collect(dir, source)
+  const { files, notRead, config } = await collect(dir, source, source.dirs.includes(""))
   const texts = new Map<string, string>()
   for (const path of files) texts.set(path, await readFile(join(dir, path), "utf8"))
   const autoImports = source.rows.some((row) => row.match.kind === "global")
@@ -1134,24 +1224,43 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
   const left = new Map<Found, string>()
   const changes: Change[] = []
   const targets = new Set<string>(created.map((file) => file.path))
-  for (const [path, { file, found, results }] of read) {
-    const before = texts.get(path)!
-    let after = file ? applyEdits(before, fileEdits(file, found, results, context, left)) : before
-    if (path === DOOR && door.length) after = `${after}${after.endsWith("\n") || !after ? "" : "\n"}${doorLines(door)}`
+  const moves = new Map<string, string>()
+  for (const [path, { found }] of read) {
     let to = path
     for (const entry of found) {
       if (entry.fix?.kind !== "move") continue
       const taken =
         targets.has(entry.fix.to) ||
-        texts.has(entry.fix.to) ||
-        (await lstat(join(dir, entry.fix.to)).catch(() => undefined)) !== undefined
+        (!moves.has(entry.fix.to) &&
+          (texts.has(entry.fix.to) || (await lstat(join(dir, entry.fix.to)).catch(() => undefined)) !== undefined))
       if (taken) left.set(entry, `${entry.fix.to} already exists; move it by hand`)
       else to = entry.fix.to
     }
     targets.add(to)
+    if (to !== path) moves.set(path, to)
+  }
+  const names = movedNames(moves)
+  const places = new Map<string, { path: string; line: (at: number) => number }>()
+  for (const [path, { file, found, results }] of read) {
+    const before = texts.get(path)!
+    const to = moves.get(path) ?? path
+    let after = before
+    if (file) {
+      const edits = fileEdits(file, found, results, context, left)
+      const text = applyEdits(before, edits)
+      const line = lineAt(text)
+      places.set(path, { path: to, line: (at) => (at === 0 ? 1 : line(shifted(at, edits))) })
+      after = moves.size ? withRelativeImports(text, path, to, names) : text
+    }
+    if (path === DOOR && door.length) after = `${after}${after.endsWith("\n") || !after ? "" : "\n"}${doorLines(door)}`
     if (to !== path || after !== before) changes.push({ path, to, before, after })
   }
-  for (const file of created) changes.push({ path: file.path, to: file.path, after: file.text })
+  for (const file of created)
+    changes.push({
+      path: file.path,
+      to: file.path,
+      after: withRelativeImports(file.text, file.path, file.path, names),
+    })
   const manifest = texts.get("package.json")
   const imported = manifest === undefined ? undefined : withAppImports(manifest)
   if (imported !== undefined && changes.some((change) => change.after.includes('"#app/')))
@@ -1168,10 +1277,15 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
       if (!use) grouped.set(key, (use = { path, lines: [], ...shown }))
       const number = line(entry.at)
       if (!use.lines.includes(number)) use.lines.push(number)
+      const place = places.get(path)
+      if (shown.rewrite || !place) continue
+      use.now ??= { path: place.path, lines: [] }
+      const after = place.line(entry.at)
+      if (!use.now.lines.includes(after)) use.now.lines.push(after)
     }
   }
   const uses = [...grouped.values()]
-  for (const use of uses) use.lines.sort((a, b) => a - b)
+  for (const { lines, now } of uses) for (const list of [lines, now?.lines]) list?.sort((a, b) => a - b)
   uses.sort((a, b) => order(a.path, b.path) || a.lines[0]! - b.lines[0]! || order(a.source, b.source))
   changes.sort((a, b) => order(a.path, b.path))
   return { migration: { files: files.length, uses, notRead }, changes }
@@ -1235,6 +1349,10 @@ export function writeLine(plan: Plan): string {
 /** `hamur-migration.md`; the same tree gives the same bytes. `written` is the report `--write` writes, whose rewrites are `done`. */
 export function reportText(source: MigrationSource, migration: Migration, written = false): string {
   const { same, manual, none, rewrites } = counts(migration)
+  const where = (use: Use): string => {
+    const { path, lines: numbers } = (written && use.now) || use
+    return `\`${path}:${numbers.join(",")}\``
+  }
   const lines = [
     `# Migration report: ${source.name}`,
     "",
@@ -1244,7 +1362,7 @@ export function reportText(source: MigrationSource, migration: Migration, writte
     "|---|---|---|---|---|---|",
     ...migration.uses.map(
       (use) =>
-        `| ${cell(`\`${use.source}\``)} | ${cell(use.hamur)} | ${use.status} | ${cell(`\`${use.path}:${use.lines.join(",")}\``)} | ${use.rewrite ? (written ? "done" : "yes") : "no"} | ${cell(use.note ?? "–")} |`,
+        `| ${cell(`\`${use.source}\``)} | ${cell(use.hamur)} | ${use.status} | ${cell(where(use))} | ${use.rewrite ? (written ? "done" : "yes") : "no"} | ${cell(use.note ?? "–")} |`,
     ),
   ]
   if (migration.notRead.length)

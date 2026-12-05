@@ -1,14 +1,15 @@
 # Migration report: Next.js
 
-`hamur migrate next` read 9 files: 29 uses, 5 same, 18 manual, 6 none. `--write` rewrites 9 of them.
+`hamur migrate next` read 9 files: 30 uses, 6 same, 18 manual, 6 none. `--write` rewrites 11 of them.
 
 | Source | Hamur | Status | Where | Rewrite | Note |
 |---|---|---|---|---|---|
-| `app/**/page.*` | `app/pages/blog/[slug].tsx` | manual | `app/blog/[slug]/page.tsx:1` | no | an async Server Component reads its data in a `load` of the page's `x.load.ts` |
+| `app/**/page.*` | `app/pages/blog/[slug].tsx` | same | `app/blog/[slug]/page.tsx:1` | yes | – |
 | `next/image` | `Img` (`@hamur/image/react`) | manual | `app/blog/[slug]/page.tsx:1` | no | with `@hamur/image` in `modules`; `alt` is required |
-| `notFound` | `notFound` (`hamur/app`) | same | `app/blog/[slug]/page.tsx:2` | no | – |
+| `notFound` | `notFound` (`hamur/app`) | same | `app/blog/[slug]/page.tsx:2` | yes | – |
 | `metadata` | `head` (`x.load.ts`) | manual | `app/blog/[slug]/page.tsx:5` | no | a `head` beside `load` returns the page's head; Open Graph and Twitter tags go under `seo` |
 | `generateStaticParams` | `entries` (`x.load.ts`) | manual | `app/blog/[slug]/page.tsx:7` | no | it returns the params of each path |
+| `async default` | `load` (`x.load.ts`) | manual | `app/blog/[slug]/page.tsx:11` | no | an async Server Component reads its data in a `load`, and renders what `useData()` returns |
 | `"use server"` | `defineHandler` (`hamur/server`) | manual | `app/blog/actions.ts:1` | no | there is no directive; a handler is an export of `server/index.ts`, and a form posts to it with `Form action={fn}` |
 | `"use client"` | – | none | `app/blog/like-button.tsx:1` | no | remove it; every component renders on the server and hydrates in the browser |
 | `NextRequest` | `event.request` | manual | `middleware.ts:1` | no | a plain `Request`, on the event |

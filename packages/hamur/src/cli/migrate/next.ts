@@ -2,6 +2,7 @@ import { posix } from "node:path"
 import {
   applyEdits,
   closing,
+  findCalls,
   mask,
   members,
   parseImports,
@@ -68,10 +69,11 @@ export function configKeys(list: Array<{ key: string; to?: string; status: Statu
 }
 
 export function exported(
-  list: Array<{ name: string; hamur?: string; status: Status; note: string; transform?: string }>,
+  list: Array<{ name: string; hamur?: string; status: Status; note: string; transform?: string; files?: RegExp }>,
 ): MigrationRow[] {
-  return list.map(({ name, hamur, status, note, transform }): MigrationRow => {
-    const row: MigrationRow = { match: { kind: "export", name }, hamur: hamur ?? "–", status, note }
+  return list.map(({ name, hamur, status, note, transform, files }): MigrationRow => {
+    const match: MigrationRow["match"] = files ? { kind: "export", name, files } : { kind: "export", name }
+    const row: MigrationRow = { match, hamur: hamur ?? "–", status, note }
     if (transform !== undefined) row.rewrite = { kind: "transform", name: transform }
     return row
   })
@@ -545,40 +547,126 @@ function head(file: SourceFile): FixResult {
   }
 }
 
+/** Whether a statement may start at `at` of masked code, so that `throw` may stand there. */
+function startsStatement(masked: string, at: number): boolean {
+  const before = masked.slice(0, at).trimEnd()
+  if (before === "" || /[;})]$|(?<![\w$.])(?:else|do)$/.test(before)) return true
+  if (before.endsWith("{")) return /(?:=>|[\w$)]|[;{}])$/.test(before.slice(0, -1).trimEnd())
+  return (
+    masked.slice(before.length, at).includes("\n") &&
+    /[\w$"'`\]]$/.test(before) &&
+    !/(?<![\w$.])(?:return|await|void|typeof|new|in|of)$/.test(before)
+  )
+}
+
+/** Next's `redirect` throws and Hamur's returns the redirect, so each call becomes `throw redirect(…)`; one that stands where `throw` cannot leaves the import as it is. */
+const thrown =
+  (name: "redirect" | "permanentRedirect") =>
+  (file: SourceFile): FixResult => {
+    const { source, masked } = file
+    const result: Required<Pick<FixResult, "edits" | "left" | "imports" | "unused">> = {
+      edits: [],
+      left: [],
+      imports: [],
+      unused: [],
+    }
+    const statements = parseImports(source, masked)
+    const code = withoutImports(masked, statements)
+    for (const statement of statements) {
+      if (statement.specifier !== "next/navigation") continue
+      for (const { imported, local } of statement.bindings) {
+        if (imported !== name) continue
+        const leave = (reason: string): FixResult => ({ edits: [], left: [{ at: statement.start, reason }] })
+        const written = local.replace(/\$/g, "\\$")
+        const calls = findCalls(code, [written])
+        if (calls.length !== [...code.matchAll(new RegExp(`(?<![\\w$.])${written}(?![\\w$])`, "g"))].length)
+          return leave(`\`${local}\` is used other than in a call; Hamur's is thrown: \`throw ${name}(to)\``)
+        for (const call of calls) {
+          if (members(code, call.open, call.close).length !== 1)
+            return leave(`\`${local}\` is called with a type; Hamur's takes a status or options there`)
+          const returns = /(?<![\w$.])return[ \t]+$/.exec(code.slice(0, call.start))
+          if (returns) result.edits.push({ start: returns.index, end: returns.index + "return".length, text: "throw" })
+          else if (startsStatement(code, call.start))
+            result.edits.push({ start: call.start, end: call.start, text: "throw " })
+          else return leave(`a call of \`${local}\` is part of an expression; Hamur's is thrown: \`throw ${name}(to)\``)
+        }
+        result.imports.push({ from: APP, name: local === name ? name : `${name} as ${local}` })
+        result.unused.push({ at: statement.start, name: local })
+      }
+    }
+    return result
+  }
+
+const APP_FILE = /^(src\/)?app\/(?:(.+)\/)?([^/]+)$/
+const SEGMENT_FILE = /^(?:page|layout|loading|error|not-found|template|default)\.[jt]sx?$/
+const PARAM = /^(?:\[[A-Za-z_]\w*\]|\[\.\.\.[A-Za-z_]\w*\]|\[\[\.\.\.[A-Za-z_]\w*\]\])$/
+
+/** Where a file of the App Router goes when its row cannot say it: a page whose folder holds more is the folder's `index`, since `blog.tsx` beside `blog/` is the layout of `blog/`. */
+const place: NonNullable<MigrationSource["place"]> = (path, to, paths) => {
+  const found = APP_FILE.exec(path)
+  if (!found) return undefined
+  const [, src = "", folder = "", name = ""] = found
+  const segments = folder === "" ? [] : folder.split("/")
+  if (/\..*\./.test(name) || segments.some((segment) => segment.startsWith("_"))) return false
+  const page = name.startsWith("page.")
+  const target = (): string => {
+    const last = segments.at(-1)
+    if (!page || last === undefined) return to!
+    const inside = `${src}app/${folder}/`
+    const shared =
+      /^(?:index$|[(@])|^[^[]*\./.test(last) ||
+      [...paths].some(
+        (other) =>
+          (other !== path && other.startsWith(inside) && SEGMENT_FILE.test(posix.basename(other))) ||
+          other.startsWith(`${src}pages/${folder}/`),
+      )
+    return shared ? to!.replace(/(\.\w+)$/, "/index$1") : to!
+  }
+  if (src === "" && segments[0] === "pages")
+    return page && { to: target(), left: "`app/pages/` holds Hamur's own pages; move it by hand" }
+  // Once `app/pages/` is there, `app/error.*` is Hamur's error page.
+  if (
+    src === "" &&
+    folder === "" &&
+    name.startsWith("error.") &&
+    [...paths].some((other) => other.startsWith("app/pages/"))
+  )
+    return false
+  if (to === undefined) return undefined
+  if (segments.some((segment) => /^@|^\(\.{1,3}\)/.test(segment)))
+    return { to: target(), left: "a parallel or intercepting route is a slot of its parent page; move it by hand" }
+  const strange = segments.find((segment) =>
+    segment.startsWith("[") ? !PARAM.test(segment) : !/^\(.*\)$/.test(segment) && /[:?%[\]]/.test(segment),
+  )
+  if (strange !== undefined)
+    return { to: target(), left: `\`${strange}\` is no name of a page folder in Hamur; move it by hand` }
+  return { to: target() }
+}
+
 /** What a Next.js app uses, and its Hamur equivalent. `apps/web/content/15.5-migrating-from-next.md` agrees row by row (`next.test.ts`). */
 export const next: MigrationSource = {
   id: "next",
   name: "Next.js",
   config: ["next.config.ts", "next.config.mts", "next.config.js", "next.config.mjs"],
   packages: ["next"],
-  dirs: [
-    "app",
-    "pages",
-    "src/app",
-    "src/pages",
-    "middleware.ts",
-    "middleware.js",
-    "proxy.ts",
-    "proxy.js",
-    "src/middleware.ts",
-    "src/middleware.js",
-    "src/proxy.ts",
-    "src/proxy.js",
-  ],
-  skip: ["node_modules", ".next", "dist"],
+  dirs: [""],
+  skip: ["node_modules", ".next", "dist", "/public", "/out", "/build"],
   specifiers: SPECIFIERS,
-  leave: ["app/**", "src/app/**", "middleware.*", "proxy.*", "src/middleware.*", "src/proxy.*"],
+  leave: ["middleware.*", "proxy.*", "src/middleware.*", "src/proxy.*"],
+  place,
   rows: [
     ...files([
       {
         glob: "app/page.*",
         hamur: "app/pages/index.{ext}",
-        note: "an async Server Component reads its data in a `load` of the page's `x.load.ts`",
+        status: "same",
+        to: "app/pages/index.{ext}",
       },
       {
         glob: "app/**/page.*",
         hamur: "app/pages/{path}.{ext}",
-        note: "an async Server Component reads its data in a `load` of the page's `x.load.ts`",
+        status: "same",
+        to: "app/pages/{path}.{ext}",
       },
       {
         glob: "app/layout.*",
@@ -593,43 +681,56 @@ export const next: MigrationSource = {
       {
         glob: "app/loading.*",
         hamur: "app/pages/_pending.{ext}",
-        note: "the pending component of the folder, shown while its data loads",
+        status: "same",
+        to: "app/pages/_pending.{ext}",
       },
       {
         glob: "app/**/loading.*",
         hamur: "app/pages/{path}/_pending.{ext}",
-        note: "the pending component of the folder, shown while its data loads",
+        status: "same",
+        to: "app/pages/{path}/_pending.{ext}",
       },
       {
         glob: "app/error.*",
         hamur: "app/pages/_error.{ext}",
-        note: "the route boundary of the folder; it reads the error with `useError()`",
+        note: "the route boundary of the folder; `reset` and `retry` are `clearError()`",
+        to: "app/pages/_error.{ext}",
       },
       {
         glob: "app/**/error.*",
         hamur: "app/pages/{path}/_error.{ext}",
-        note: "the route boundary of the folder; it reads the error with `useError()`",
+        note: "the route boundary of the folder; `reset` and `retry` are `clearError()`",
+        to: "app/pages/{path}/_error.{ext}",
       },
       {
         glob: "app/global-error.*",
         hamur: "app/error.{ext}",
-        note: "the app error page; Hamur writes `<html>` and `<body>`",
+        note: "the app error page; Hamur writes `<html>` and `<body>`, and `reset` and `retry` are `clearError()`",
+        to: "app/error.{ext}",
       },
       {
         glob: "app/not-found.*",
         hamur: "app/pages/_not-found.{ext}",
-        note: "the not-found component, shown for `notFound()` and for a path no page matches",
+        status: "same",
+        to: "app/pages/_not-found.{ext}",
       },
       {
         glob: "app/**/not-found.*",
         hamur: "app/pages/{path}/_not-found.{ext}",
-        note: "the not-found component of the folder, shown for `notFound()`",
+        status: "same",
+        to: "app/pages/{path}/_not-found.{ext}",
       },
-      { glob: "app/template.*", hamur: "app/pages/_template.{ext}", note: "the route template of the folder" },
+      {
+        glob: "app/template.*",
+        hamur: "app/pages/_template.{ext}",
+        status: "same",
+        to: "app/pages/_template.{ext}",
+      },
       {
         glob: "app/**/template.*",
         hamur: "app/pages/{path}/_template.{ext}",
-        note: "the route template of the folder",
+        status: "same",
+        to: "app/pages/{path}/_template.{ext}",
       },
       {
         glob: "app/**/route.*",
@@ -712,6 +813,13 @@ export const next: MigrationSource = {
         transform: "serverSideProps",
       },
       {
+        name: "async default",
+        hamur: `${code("load")} (${code("x.load.ts")})`,
+        status: "manual",
+        note: "an async Server Component reads its data in a `load`, and renders what `useData()` returns",
+        files: /^(?:src\/)?app\/(?:.+\/)?(?:page|layout)\.[jt]sx?$|^app\/pages\/.+\.[jt]sx$/,
+      },
+      {
         name: "getStaticProps",
         hamur: `${code("load")} (${code("x.load.ts")})`,
         status: "manual",
@@ -756,6 +864,12 @@ export const next: MigrationSource = {
     ]),
     ...imports("next/link", [
       { hamur: importedFrom("Link", REACT), status: "same", rewrite: { kind: "import", from: REACT, name: "Link" } },
+      {
+        name: "useLinkStatus",
+        hamur: importedFrom("useLinkStatus", REACT),
+        status: "same",
+        rewrite: { kind: "import", from: REACT },
+      },
     ]),
     ...imports("next/head", [
       {
@@ -794,15 +908,15 @@ export const next: MigrationSource = {
         name: "redirect",
         hamur: importedFrom("redirect", APP),
         status: "manual",
-        note: "return or throw it",
-        rewrite: { kind: "import", from: APP },
+        note: "thrown in a `load`, a handler or route middleware, not in a component; another origin needs `{ external: true }`",
+        rewrite: { kind: "transform", name: "redirect" },
       },
       {
         name: "permanentRedirect",
         hamur: importedFrom("permanentRedirect", APP),
         status: "manual",
-        note: "return or throw it",
-        rewrite: { kind: "import", from: APP },
+        note: "thrown in a `load`, a handler or route middleware, not in a component; another origin needs `{ external: true }`",
+        rewrite: { kind: "transform", name: "permanentRedirect" },
       },
       {
         name: "notFound",
@@ -859,7 +973,6 @@ export const next: MigrationSource = {
         hamur: importedFrom("Img", "@hamur/image/react"),
         status: "manual",
         note: "with `@hamur/image` in `modules`; `alt` is required",
-        rewrite: { kind: "import", from: "@hamur/image/react", name: "Img" },
       },
     ]),
     ...imports("next/script", [
@@ -867,7 +980,6 @@ export const next: MigrationSource = {
         hamur: importedFrom("Script", "@hamur/scripts/react"),
         status: "manual",
         note: "with `@hamur/scripts` in `modules`; `strategy` becomes `trigger`",
-        rewrite: { kind: "import", from: "@hamur/scripts/react", name: "Script" },
       },
     ]),
     ...imports("next/dynamic", [
@@ -940,6 +1052,6 @@ export const next: MigrationSource = {
       { key: "reactStrictMode", status: "none", note: "remove it" },
     ]),
   ],
-  transforms: { serverSideProps, head },
+  transforms: { serverSideProps, head, redirect: thrown("redirect"), permanentRedirect: thrown("permanentRedirect") },
   renames: { nextLinkHref },
 }
