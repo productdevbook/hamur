@@ -73,6 +73,27 @@ test("the dev program is built once, and an edit of one of 50 pages builds it ag
   expect(program.emitted).toEqual([realpathSync(p7)])
 }, 120_000)
 
+test("generated types written again with the same text keep the build incremental: an edit re-emits that page alone", async () => {
+  const types = 'declare module "#hamur-test" {\n  export const value: string\n}\n'
+  const root = await app({
+    "app/pages/a.ts": page("A", "<h1>A</h1>"),
+    "app/pages/b.ts": page("B", "<h1>B</h1>"),
+    ".hamur/types/hamur.d.ts": types,
+  })
+  const ctx = context(root)
+  const step = compileStep(ctx)
+  const program = angularDevProgram(ctx)
+  const a = join(root, "app/pages/a.ts")
+  await emitted(step, a)
+  expect(program.emitted).toContain(realpathSync(join(root, "app/pages/b.ts")))
+
+  await rm(join(root, ".hamur/types/hamur.d.ts"))
+  await put(join(root, ".hamur/types/hamur.d.ts"), types)
+  await put(a, page("A", "<h1>A, edited</h1>"))
+  expect(await emitted(step, a)).toContain("A, edited")
+  expect(program.emitted).toEqual([realpathSync(a)])
+}, 120_000)
+
 test("a templateUrl or styleUrl edit re-emits the component that uses it with the new text", async () => {
   const root = await app({
     "app/pages/index.ts": page("Index", "<p>inline</p>"),

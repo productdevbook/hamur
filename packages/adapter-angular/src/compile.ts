@@ -336,7 +336,11 @@ interface ParsedFile {
   file: ts.SourceFile
 }
 
-/** Reads a source file from `parsed` while its stamp stays the same; `stamp` is empty for a file that does not change. */
+/**
+ * Reads a source file from `parsed` while its stamp or its text stays the same; `stamp` is empty for a file that does not
+ * change. A declaration file parsed again makes Angular compile and emit the whole program again, and `hamur dev` writes
+ * its types again, often with the same text, whenever a file is added or removed.
+ */
 function reuseSourceFiles(
   host: AngularCli.CompilerHost,
   parsed: Map<string, ParsedFile>,
@@ -348,8 +352,10 @@ function reuseSourceFiles(
     const hit = parsed.get(fileName)
     if (hit && hit.stamp === stamp && !fresh) return hit.file
     const file = read(fileName, language, onError, fresh)
-    if (file) parsed.set(fileName, { stamp, file })
-    return file
+    if (!file) return file
+    const same = hit && !fresh && hit.file.text === file.text
+    parsed.set(fileName, { stamp, file: same ? hit.file : file })
+    return same ? hit.file : file
   }
 }
 
