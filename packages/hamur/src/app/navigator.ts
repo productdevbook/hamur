@@ -1,16 +1,20 @@
 import type { AdapterClientEntry, Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
 import { reloadsOnNavigate } from "./app-update.ts"
 import {
+  createPartReader,
   depsOf,
   fetchData,
   fetchPayload,
+  fetchPayloadList,
   getCacheDropper,
   hasLoaders,
   isPrerenderedData,
+  payloadListURL,
   payloadURL,
   setCacheDropper,
   type DataResult,
   type Fetcher,
+  type PartReader,
 } from "./data.ts"
 import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
 import { dropPrimedReads, getFunctionPage, setFunctionPage, type FunctionPage } from "./function-page.ts"
@@ -240,6 +244,8 @@ import {
   type HamurNavigationDetail,
 } from "./navigation.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { publicPathOf } from "../shared/public-url.ts"
+import { whenAppReady } from "./ready.ts"
 
 export interface NavigateOptions {
   replace?: boolean
@@ -397,6 +403,8 @@ export interface NavigatorOptions {
   cssURL?: (key: string) => string | undefined
   /** The `integrity` and `crossorigin` of a stylesheet link to one of those URLs. */
   subresource?: (url: string) => AssetAttributes
+  /** The prefix of the build's files, `<app.cdnURL or baseURL><app.buildAssetsDir>`, where payload parts are read; `<baseURL>_hamur/` without it. */
+  publicPath?: string
   /** Config `app.data`: the client loader-data cache. */
   data?: DataCacheOptions
   /** `experimental.offlineRetry`: a data request that failed with a network error waits for `online` and is sent again. */
@@ -872,6 +880,7 @@ export function createNavigator({
   trailingSlash = "ignore",
   cssURL,
   subresource,
+  publicPath = publicPathOf(baseURL, "/_hamur/"),
   data: dataOptions = {},
   offlineRetry = false,
   dataPrefetch = true,
@@ -1015,11 +1024,29 @@ export function createNavigator({
     return `${path}${await requestSearch(loaders, search)} ${loaders.filter((record) => record.hasLoader).map((record) => record.name)}`
   }
 
-  /** The payload file a server preset's page at `url` is read from instead of running its `load`; none for a URL with a query or in preview mode. */
-  const payloadSource = (url: URL, path: string): string | undefined =>
-    !isPrerenderedData() && !url.search && hasPayloadFile(path, paths) && !isPreviewMode(app)
-      ? payloadURL(baseURL, path)
+  let partReader: PartReader | undefined
+  const readPart: PartReader = (hash) =>
+    (partReader ??= createPartReader(
+      publicPath,
+      fetcher,
+      subresource?.(publicPath).crossOrigin === "use-credentials" ? "include" : undefined,
+    ))(hash)
+  let payloadList: Promise<Set<string>> | undefined
+  let listed: ReadonlySet<string> | undefined
+  /** `_payloads.json`, asked for once per document where the build writes it. */
+  const readPayloadList = (): Promise<Set<string>> | undefined =>
+    paths.payloads && !isPrerenderedData()
+      ? (payloadList ??= fetchPayloadList(payloadListURL(baseURL), fetcher).then((found) => (listed = found)))
       : undefined
+  if (dom && paths.payloads) whenAppReady(app, () => void readPayloadList())
+
+  /** The payload file a server preset's page at `url` is read from instead of running its `load`; none for a URL with a query or in preview mode. */
+  async function payloadSource(url: URL, path: string): Promise<string | undefined> {
+    if (isPrerenderedData() || url.search || isPreviewMode(app)) return undefined
+    if (hasPayloadFile(path, paths, listed)) return payloadURL(baseURL, path)
+    const list = listed ? undefined : readPayloadList()
+    return list && hasPayloadFile(path, paths, await list) ? payloadURL(baseURL, path) : undefined
+  }
 
   /** `request`, waited out offline when `experimental.offlineRetry` is on. */
   const retry = offlineRetry ? features.offlineRetry : undefined
@@ -3231,6 +3258,7 @@ export function createNavigator({
 
     let modules: PageModule[]
     const chunkStart = now()
+    void readPayloadList()
     try {
       modules = await loadModules(match.chain)
     } catch (error) {
@@ -3333,8 +3361,9 @@ export function createNavigator({
     if (stale()) return
     let payloadPath =
       reuse && !caught.failure && !options.refresh?.length && rendered.split("?", 1)[0] !== url.pathname
-        ? payloadSource(url, match.path)
+        ? await payloadSource(url, match.path)
         : undefined
+    if (stale()) return
     const times = cacheTimes(route.meta)
     const fromCache = new Map<string, LoaderCacheEntry>()
     const staleNames = new Set<string>()
@@ -3412,7 +3441,7 @@ export function createNavigator({
     if (payloadPath !== undefined) {
       const fileStart = now()
       const prefetched = dataCache.take(payloadPath)
-      const running = prefetched ?? fetchPayload(payloadPath, current.signal, fetcher)
+      const running = prefetched ?? fetchPayload(payloadPath, current.signal, fetcher, readPart)
       inFlight.set(payloadPath, running)
       const answer = await running
       if (inFlight.get(payloadPath) === running) inFlight.delete(payloadPath)
@@ -3463,7 +3492,7 @@ export function createNavigator({
           const held = (name: string) => (fromCache.has(name) ? fromCache.get(name)!.data : heldData[name])
           const load = () =>
             fromFile
-              ? sendData(() => fetchData(source, current.signal, fetcher), current.signal)
+              ? sendData(() => fetchData(source, current.signal, fetcher, undefined, readPart), current.signal)
               : localData(loaders, url, route, kept, held, current.signal, navigationContext)
           const shared = sharedPrefetches.get(source)
           sharedPrefetches.delete(source)
@@ -4025,12 +4054,14 @@ export function createNavigator({
     const loaders = shownLayout ? [shownLayout, ...match.chain] : match.chain
     let held: Promise<DataResult> | undefined
     let run: AbortController | undefined
-    const payloadPath = data ? payloadSource(url, match.path) : undefined
+    const listing = data && listed === undefined && readPayloadList() !== undefined
+    if (listing) loadModules(match.chain, false).catch(noop)
+    const payloadPath = data ? await payloadSource(url, match.path) : undefined
     if (payloadPath !== undefined) {
-      loadModules(match.chain, false).catch(noop)
+      if (!listing) loadModules(match.chain, false).catch(noop)
       const file =
         inFlight.get(payloadPath) ??
-        dataCache.prefetch(payloadPath, () => fetchPayload(payloadPath, undefined, fetcher))
+        dataCache.prefetch(payloadPath, () => fetchPayload(payloadPath, undefined, fetcher, readPart))
       if ((await file).type === "data") held = file
     }
     if (!held && data && (isPrerenderedData() || hasLoaders(loaders))) {
@@ -4040,7 +4071,9 @@ export function createNavigator({
       const source = await loadSource(loaders, match.path, url.search)
       if (inFlight.has(source)) held = inFlight.get(source)
       else if (isPrerenderedData())
-        held = dataCache.prefetch(source, () => sendData(() => fetchData(source, undefined, fetcher)))
+        held = dataCache.prefetch(source, () =>
+          sendData(() => fetchData(source, undefined, fetcher, undefined, readPart)),
+        )
       else if (localRoutes(loaders, kept).size) {
         const shown = (shownPayload.data ?? {}) as Record<string, unknown>
         const heldRoutes = Object.fromEntries([...kept].map((name) => [name, shown[name]]))
@@ -4443,7 +4476,7 @@ export function createNavigator({
     try {
       const held = (shownPayload.data ?? {}) as Record<string, unknown>
       data = fromFile
-        ? await fetchData(payloadURL(baseURL, match.path), signal, fetcher, "no-store")
+        ? await fetchData(payloadURL(baseURL, match.path), signal, fetcher, "no-store", readPart)
         : await localData(chain, url, route, kept, (name) => held[name], signal, context)
     } catch (error) {
       if (stale()) return false

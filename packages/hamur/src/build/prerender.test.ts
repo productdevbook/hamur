@@ -193,6 +193,97 @@ test("a /** rule with prerender: true does not ask for the files the build write
   expect(await Bun.file(join(root, ".output/public/_version.json")).json()).toHaveProperty("buildId")
 })
 
+const listPage = (name: string) => ({
+  [`app/pages/${name}.ts`]: `export default () => "<h1>${name}</h1>";`,
+  [`app/pages/${name}.load.ts`]: `export const load = () => ({ at: "${name}" });`,
+})
+
+test("_payloads.json lists the pages from the crawl, entries, prerender.routes and prerender:routes that no prerender rule covers", async () => {
+  const { root } = await app(
+    {
+      "app/pages/index.ts": `export default () => '<a href="/crawled">c</a>';`,
+      ...["crawled", "hooked", "ruled", "fresh", "guarded", "spa"].reduce(
+        (all, name) => ({ ...all, ...listPage(name) }),
+        {},
+      ),
+      "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
+      "app/pages/blog/[slug].load.ts": `export const entries = () => [{ slug: "çalı" }];\nexport const load = () => ({ ok: true });`,
+    },
+    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/"], crawl: true },
+      routeRules: { "/ruled": { prerender: true }, "/fresh": { isr: 60 }, "/guarded": { basicAuth: { username: "a", password: "pw" } },
+        "/spa": { ssr: false } },
+      hooks: { "prerender:routes": (routes) => { for (const path of ["/hooked", "/fresh", "/guarded", "/spa"]) routes.add(path); } } };`,
+  )
+  await build(await createContext({ rootDir: root }))
+  const list = await outFile(root, "public/_payloads.json").json()
+  expect(list).toEqual({
+    buildId: expect.stringMatching(/^[0-9a-f]{16}$/),
+    paths: ["/", "/blog/çalı", "/crawled", "/hooked"],
+  })
+  expect(list.buildId).toBe(
+    (parse(await outFile(root, "public/hooked/_payload.json").text()) as { buildId: string }).buildId,
+  )
+  expect(await outFile(root, "public/ruled/_payload.json").exists()).toBe(true)
+})
+
+test("an empty prerender writes paths: []; the static preset and hamur dev write no payload list", async () => {
+  const empty = await app(listPage("about"), `export default { framework: "fake", preset: "bun" };`)
+  const context = await createContext({ rootDir: empty.root })
+  await build(context)
+  expect((await outFile(empty.root, "public/_payloads.json").json()).paths).toEqual([])
+  expect(await context.vfs.source("#hamur/client-paths", "client")).toContain('"payloads":true')
+  const dev = await createContext({ rootDir: empty.root, dev: true, overrides: { preset: "bun" } })
+  expect(await dev.vfs.source("#hamur/client-paths", "client")).not.toContain("payloads")
+  const site = await app(
+    { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, ...listPage("about") },
+    `export default { framework: "fake", preset: "static" };`,
+  )
+  const staticBuild = await createContext({ rootDir: site.root })
+  expect(await staticBuild.vfs.source("#hamur/client-paths", "client")).not.toContain("payloads")
+  await build(staticBuild)
+  expect(await outFile(site.root, "public/about/_payload.json").exists()).toBe(true)
+  expect(await outFile(site.root, "public/_payloads.json").exists()).toBe(false)
+})
+
+test("route data of 1024 bytes or more that two payload files hold is one part named by its hash; smaller or single data stays", async () => {
+  const { root } = await app(
+    {
+      "app/layouts/default.ts": `export default ({ children }) => children;`,
+      "app/layouts/default.load.ts": `export const load = () => ({ tree: "t".repeat(20000) });`,
+      "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
+      "app/pages/blog/[slug].load.ts": `export const load = () => ({ n: "x".repeat(1015) });`,
+      "app/pages/solo.ts": `export default () => "<h1>solo</h1>";`,
+      "app/pages/solo.load.ts": `export const load = () => ({ n: "y".repeat(4000) });`,
+    },
+    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/blog/a", "/blog/b", "/solo"] } };`,
+  )
+  await build(await createContext({ rootDir: root }))
+  const partsDir = join(root, ".output/public/_hamur/payload")
+  const names = await readdir(partsDir)
+  expect(names).toHaveLength(1)
+  const text = await Bun.file(join(partsDir, names[0]!)).text()
+  expect(names[0]).toBe(`${new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 16)}.json`)
+  expect(parse(text)).toEqual({ tree: "t".repeat(20000) })
+  const hash = names[0]!.slice(0, -".json".length)
+  const routeData = async (page: string) => {
+    const file = parse(await outFile(root, `public/${page}/_payload.json`).text()) as {
+      data: Record<string, unknown>
+      parts?: Record<string, string>
+    }
+    return {
+      parts: file.parts,
+      data: Object.values(Object.fromEntries(Object.entries(file.data).filter(([route]) => !route.startsWith("$")))),
+    }
+  }
+  for (const page of ["blog/a", "blog/b", "solo"])
+    expect([page, (await routeData(page)).parts]).toEqual([page, { "layout:default": hash }])
+  for (const page of ["blog/a", "blog/b"]) {
+    const { data } = await routeData(page)
+    expect([page, data.map((value) => stringify(value).length)]).toEqual([page, [1023]])
+  }
+  expect((await routeData("solo")).data).toEqual([{ n: "y".repeat(4000) }])
+})
+
 test("only the static preset's client entry reads prerendered data files", async () => {
   const { root } = await app(pages, `export default { framework: "fake" };`)
   const staticBuild = await createContext({ rootDir: root, overrides: { preset: "static" } })

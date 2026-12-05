@@ -51,6 +51,7 @@ import {
   type StoredPage,
 } from "./prerender-cache.ts"
 import { mapStack } from "./stack.ts"
+import { writePayloadParts } from "./payload-files.ts"
 import {
   answerText,
   inProcessServer,
@@ -112,6 +113,8 @@ export interface PrerenderResult {
   skipped: string[]
   /** App paths rendered under an `isr` rule on a server preset, which are seeds or function renders instead of public files. */
   isr: string[]
+  /** App paths the prerender wrote a payload file for. */
+  payloads: string[]
   failed: PrerenderRun["failed"]
   exists: PrerenderRun["exists"]
 }
@@ -842,7 +845,7 @@ async function prerenderRoutes(
     const skipped = reportUnseen(new Set())
     summarize([])
     if (problems.length) throw new Error(problems.join("\n"))
-    return { routes: [], pages: [], skipped, isr: [], failed: [], exists: async () => false }
+    return { routes: [], pages: [], skipped, isr: [], payloads: [], failed: [], exists: async () => false }
   }
 
   if (options.prerender.conflict !== "ignore" && !checkOnly) {
@@ -1053,6 +1056,7 @@ async function prerenderRoutes(
   const cookiePages = new Set<string>()
   const keys = new Map<string, string>()
   const stored = new Map<string, StoredPage>()
+  const payloadFiles = new Map<string, string>()
   let reused = 0
 
   async function writePayloadFile(path: string, html: string, files: string[]): Promise<void> {
@@ -1109,8 +1113,10 @@ async function prerenderRoutes(
         ),
         `the payload file of ${path} is not written`,
       )
-    )
+    ) {
       files.push(nameOf(name))
+      payloadFiles.set(path, nameOf(name))
+    }
   }
 
   let htmlWritten = false
@@ -1342,7 +1348,11 @@ async function prerenderRoutes(
       reused++
     }
     for (const [index, name] of rest.entries())
-      await write(name, read(index + 1), `the payload file of ${path} is not written`)
+      if (
+        (await write(name, read(index + 1), `the payload file of ${path} is not written`)) &&
+        name === nameOf(payloadFile(path))
+      )
+        payloadFiles.set(path, name)
     await followLinks(page.links, path)
     return true
   }
@@ -1643,6 +1653,7 @@ async function prerenderRoutes(
       log.warn(`prerender.cache: ${relative(options.rootDir, cacheDir)} was not written: ${messageOf(error)}`)
     }
   }
+  if (!checkOnly) await writePayloadParts(hamur, payloadFiles.values())
   if (options.prerender.cache && !checkOnly)
     log.info(`Prerender: ${written.length - reused} rendered, ${reused} reused`)
   const exists = async (path: string): Promise<boolean> => {
@@ -1659,6 +1670,7 @@ async function prerenderRoutes(
     pages: pages.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     skipped,
     isr: isrPaths.toSorted(),
+    payloads: [...payloadFiles.keys()].sort(),
     failed: failedAnswers.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     exists,
   }

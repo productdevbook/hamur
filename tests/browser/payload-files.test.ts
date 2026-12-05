@@ -17,7 +17,7 @@ export default function Layout({ children }) {
   const { data, refresh } = useAsyncData("user", async () => (typeof document === "undefined" ? "nobody" : "Ada"));
   const router = useRouter();
   return <><p id="user">{data}</p><button onClick={() => refresh()}>Sign in</button><button onClick={() => router.refresh()}>Refresh</button>
-    {["/plain", "/open", "/open?x=1", "/gone", "/live", "/admin", "/welcome"].map((to) => <a key={to} href={to}>{"to " + to}</a>)}{children}</>;
+    {["/plain", "/open", "/open?x=1", "/gone", "/live", "/admin", "/welcome", "/guide-a"].map((to) => <a key={to} href={to}>{"to " + to}</a>)}{children}</>;
 }`,
   "app/pages/live.tsx": `import { ServerIsland, useAsyncData } from "@hamur/adapter-react";
 export default function Live() {
@@ -52,7 +52,20 @@ export default function Account({ children }) {
       `export const meta = { layout: "account" };\nexport default function Page() { return <h1>${name}</h1>; }`,
     ]),
   ),
-  "server/index.ts": `export { me, signIn } from "./session.ts";`,
+  "app/layouts/guide.tsx": `import { useData } from "@hamur/adapter-react";
+export default function Guide({ children }) {
+  return <><p id="items">{useData<{ items: string[] }>().items.length}</p><a href="/guide-b">to /guide-b</a>{children}</>;
+}`,
+  "app/layouts/guide.load.ts": `import { tree } from "#server";\nexport const load = () => tree();`,
+  ...Object.fromEntries(
+    ["guide-a", "guide-b"].map((name) => [
+      `app/pages/${name}.tsx`,
+      `export const meta = { layout: "guide" };\nexport default function Page() { return <h1>${name}</h1>; }`,
+    ]),
+  ),
+  "server/tree.ts": `import { defineHandler } from "hamur/server";
+export const tree = defineHandler({ method: "GET", handler: () => ({ items: Array.from({ length: 300 }, (_, at) => "item " + at) }) });`,
+  "server/index.ts": `export { me, signIn } from "./session.ts";\nexport { tree } from "./tree.ts";`,
   "server/session.ts": `import { defineHandler, useSession } from "hamur/server";
 const session = (event) => useSession<{ user?: string }>(event, { password: "${"p".repeat(32)}", cookie: { secure: false } });
 export const me = defineHandler({
@@ -80,7 +93,7 @@ const config = `export default { framework: "react", preset: "cloudflare", exper
   "/open": { prerender: true }, "/gone": { prerender: true }, "/live": { prerender: true }, "/welcome": { prerender: true },
   "/start": { prerender: true }, "/plans": { prerender: true },
   "/admin": { prerender: true, basicAuth: { username: "a", password: "pw" } },
-} };`
+}, hooks: { "prerender:routes": (routes) => { routes.add("/guide-a"); routes.add("/guide-b"); } } };`
 
 browserDescribe("payload files on the cloudflare preset", () => {
   let app: FakeApp
@@ -129,7 +142,7 @@ browserDescribe("payload files on the cloudflare preset", () => {
       (found) => found === value,
       `${selector} ${value}`,
     )
-  /** What the click fetched, scripts and styles left out. */
+  /** What the click fetched, scripts, styles and the payload list left out. */
   async function visit(page: Page, label: string, shown: string): Promise<string[]> {
     const before = page.requests.length
     await page.click(label)
@@ -137,7 +150,7 @@ browserDescribe("payload files on the cloudflare preset", () => {
     return page.requests
       .slice(before)
       .map((url) => new URL(url))
-      .filter(({ pathname }) => !/\.(?:js|css|map)$/.test(pathname))
+      .filter(({ pathname }) => !/\.(?:js|css|map)$/.test(pathname) && pathname !== "/_payloads.json")
       .map(({ pathname, search }) => `${pathname}${search.replace(/^\?_b=[0-9a-f]{16}$/, "?_b")}`)
   }
 
@@ -189,6 +202,31 @@ browserDescribe("payload files on the cloudflare preset", () => {
       await visit(page, "to /inbox", "inbox")
       await text(page, "#account", "Ada Ada")
       expect(page.documents).toHaveLength(3)
+    },
+  )
+
+  browserTest(
+    "a page added by prerender:routes navigates with no handler call, and the next page with the same layout part fetches its file only",
+    target,
+    async (page) => {
+      await page.goto("/plain")
+      await page.waitFor(
+        async () => page.requests.some((url) => new URL(url).pathname === "/_payloads.json"),
+        (asked) => asked,
+        "the payload list",
+      )
+      const shown = async (label: string, h1: string) =>
+        (await visit(page, label, h1)).map((path) =>
+          path.replace(/^\/_hamur\/payload\/[0-9a-f]{16}\.json$/, "/_hamur/payload/<hash>.json"),
+        )
+      expect(await shown("to /guide-a", "guide-a")).toEqual([
+        "/guide-a/_payload.json?_b",
+        "/_hamur/payload/<hash>.json",
+      ])
+      await text(page, "#items", "300")
+      expect(await shown("to /guide-b", "guide-b")).toEqual(["/guide-b/_payload.json?_b"])
+      await text(page, "#items", "300")
+      expect(page.documents).toHaveLength(1)
     },
   )
 

@@ -1,5 +1,6 @@
 import { createRouter, MalformedPathError, parsePattern, type Router } from "../router/index.ts"
 import {
+  decodeSegment,
   fillRewrite,
   matchRule,
   pathSegments,
@@ -25,6 +26,8 @@ export interface ClientPaths {
   redirect: string[]
   /** Patterns of the pages whose payload file a navigation reads, least specific first; `!<pattern>` ends it for a narrower one. Absent in dev and on a static build. */
   prerender?: string[]
+  /** The build writes `<baseURL>_payloads.json`, the pages read from their payload file that no `prerender` pattern covers. Absent where `prerender` would be. */
+  payloads?: true
   /** `rewrite` rules as `[pattern, target]`, least specific first; a `null` target (a conditional rule) is a full load. */
   rewrite?: Array<[pattern: string, target: string | null]>
   /** Socket route patterns, each `true` when its `websocket` object literal sets `schema`, so `connectWebSocket` speaks JSON there. */
@@ -178,12 +181,28 @@ export function hasRedirectRule(path: string, paths: ClientPaths): boolean {
   return matchesRule(compile(paths).redirect, path)
 }
 
-/** True when a navigation to the page at `path` (below `baseURL`, without a query) reads its payload file: the most specific pattern decides. */
-export function hasPayloadFile(path: string, paths: ClientPaths): boolean {
+/**
+ * True when a navigation to the page at `path` (below `baseURL`, without a query) reads its payload file: the most specific
+ * `prerender` pattern says so, or `listed`, the paths of `_payloads.json`, holds it.
+ */
+export function hasPayloadFile(path: string, paths: ClientPaths, listed?: ReadonlySet<string>): boolean {
+  if (listed?.has(listedPath(path))) return true
   const { prerender } = compile(paths)
   if (!prerender.length) return false
   const { raw, decoded } = pathSegments(path)
   return prerender.findLast(({ segments }) => matchRule(segments, decoded, raw) !== undefined)?.reads === true
+}
+
+/** `path` as `_payloads.json` lists it: no trailing `/`, each segment decoded unless that adds a separator or a dot segment. */
+export function listedPath(path: string): string {
+  const trimmed = path.replace(/(.)\/+$/, "$1")
+  return trimmed
+    .split("/")
+    .map((segment) => {
+      const text = decodeSegment(segment)
+      return /[/\\\0]/.test(text) || text === "." || text === ".." ? segment : text
+    })
+    .join("/")
 }
 
 /**

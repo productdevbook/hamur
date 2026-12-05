@@ -41,6 +41,7 @@ import { checkRedirectFiles } from "./redirects.ts"
 import { writeRouteManifest } from "./route-manifest.ts"
 import { buildServiceWorker, checkServiceWorkerConflict } from "./service-worker.ts"
 import { checkVersionFile, writeVersionFile } from "./version-file.ts"
+import { writePayloadList } from "./payload-files.ts"
 import { keepBuilds } from "./skew.ts"
 import { routeManifest } from "./modules.ts"
 import { scriptsWarnings } from "./scripts.ts"
@@ -313,6 +314,7 @@ async function runSteps(
   await writeInfo()
 
   const prerendered = await prerender(hamur, preset, { force, debug })
+  await writePayloadList(hamur, prerendered.payloads)
   await writeFixedParams(hamur, serverOutDir(hamur))
   await writeShells(hamur, serverOutDir(hamur))
   if (edge) {

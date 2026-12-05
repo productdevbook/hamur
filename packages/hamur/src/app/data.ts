@@ -99,9 +99,82 @@ export function payloadFile(path: string): string {
   return trimmed ? `${trimmed}/_payload.json` : "_payload.json"
 }
 
+const buildQuery = () => (buildId ? `?_b=${encodeURIComponent(buildId)}` : "")
+
 /** The payload file of `path` with the build id. */
 export function payloadURL(baseURL: string, path: string): string {
-  return `${baseURL.replace(/\/*$/, "/")}${payloadFile(path)}${buildId ? `?_b=${encodeURIComponent(buildId)}` : ""}`
+  return `${baseURL.replace(/\/*$/, "/")}${payloadFile(path)}${buildQuery()}`
+}
+
+/** `<baseURL>_payloads.json` with the build id. */
+export function payloadListURL(baseURL: string): string {
+  return `${baseURL.replace(/\/*$/, "/")}_payloads.json${buildQuery()}`
+}
+
+/** The paths of `_payloads.json`; empty for a failed answer, one that is not JSON, or one of another build. Never rejects. */
+export async function fetchPayloadList(
+  url: string,
+  fetcher: Fetcher = (input, init) => globalThis.fetch(input, init),
+): Promise<Set<string>> {
+  try {
+    const response = await fetcher(url, { headers: { accept: "application/json", ...deploymentHeaders() } })
+    if (!response.ok) return new Set()
+    const body = (await response.json()) as { buildId?: unknown; paths?: unknown }
+    if (body?.buildId !== buildId || !Array.isArray(body.paths)) return new Set()
+    return new Set(body.paths.filter((path): path is string => typeof path === "string"))
+  } catch {
+    return new Set()
+  }
+}
+
+/** The text of the payload part `hash`; rejects when it cannot be read. */
+export type PartReader = (hash: string) => Promise<string>
+
+/** How many payload parts a part reader holds. */
+export const HELD_PARTS = 32
+
+/** Reads `<publicPath>payload/<hash>.json`, holding the texts of the last `HELD_PARTS` parts it read by hash. */
+export function createPartReader(
+  publicPath: string,
+  fetcher: Fetcher = (input, init) => globalThis.fetch(input, init),
+  credentials?: RequestCredentials,
+): PartReader {
+  const held = new Map<string, Promise<string>>()
+  return (hash) => {
+    const found = held.get(hash)
+    if (found) {
+      held.delete(hash)
+      held.set(hash, found)
+      return found
+    }
+    const url = `${publicPath}payload/${encodeURIComponent(hash)}.json`
+    const text = fetcher(url, credentials ? { credentials } : {}).then((response) => {
+      if (!response.ok) throw new Error(`${response.status} ${url}`)
+      return response.text()
+    })
+    held.set(hash, text)
+    text.catch(() => held.get(hash) === text && held.delete(hash))
+    while (held.size > HELD_PARTS) held.delete(held.keys().next().value!)
+    return text
+  }
+}
+
+/** Fills each route of `parts` into `data` from its payload part; false when one cannot be read or parsed. */
+async function fillParts(
+  data: Record<string, unknown>,
+  parts: Record<string, unknown>,
+  read: PartReader | undefined,
+): Promise<boolean> {
+  const entries = Object.entries(parts)
+  if (!entries.length) return true
+  if (!read || entries.some(([, hash]) => typeof hash !== "string")) return false
+  try {
+    const texts = await Promise.all(entries.map(([, hash]) => read(hash as string)))
+    entries.forEach(([route], at) => (data[route] = parse(texts[at]!)))
+    return true
+  } catch {
+    return false
+  }
 }
 
 function routeError(value: unknown): unknown {
@@ -141,6 +214,7 @@ export async function fetchData(
   signal?: AbortSignal,
   fetcher: Fetcher = (input, init) => globalThis.fetch(input, init),
   cache?: RequestCache,
+  parts?: PartReader,
 ): Promise<DataResult> {
   const response = await fetcher(url, {
     headers: { accept: "application/json", ...deploymentHeaders() },
@@ -159,6 +233,7 @@ export async function fetchData(
     state?: Record<string, unknown>
     buildId?: unknown
     error?: unknown
+    parts?: unknown
   }
   try {
     body = parse(text) as typeof body
@@ -168,6 +243,8 @@ export async function fetchData(
   if (!response.ok || !isRecord(body?.data))
     return { type: "error", error: body?.error ?? new Error(`${response.status} ${url}`) }
   if (buildId && body.buildId !== buildId) return { type: "reload" }
+  if (body.parts !== undefined && !(isRecord(body.parts) && (await fillParts(body.data, body.parts, parts))))
+    return { type: "reload" }
   const { $async, $deferred, ...routes } = body.data
   return (
     routesError(routes) ?? {
@@ -182,9 +259,14 @@ export async function fetchData(
 }
 
 /** The payload file of a prerendered page where a server can answer instead: `reload` for a missing, old or unreadable one, so `load` runs. Never rejects. */
-export async function fetchPayload(url: string, signal?: AbortSignal, fetcher?: Fetcher): Promise<DataResult> {
+export async function fetchPayload(
+  url: string,
+  signal?: AbortSignal,
+  fetcher?: Fetcher,
+  parts?: PartReader,
+): Promise<DataResult> {
   try {
-    const result = await fetchData(url, signal, fetcher)
+    const result = await fetchData(url, signal, fetcher, undefined, parts)
     return result.type === "data" ? result : { type: "reload" }
   } catch {
     return { type: "reload" }
