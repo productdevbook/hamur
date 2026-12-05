@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+tone_instructions: "Be brief and concrete. Report correctness, security and broken repository rules first; skip style the formatter and oxlint already enforce."
+early_access: false
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  changed_files_summary: true
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches: ["^main$"]
+    ignore_title_keywords: ["chore: release"]
+  path_filters:
+    - "!bun.lock"
+    - "!**/dist/**"
+    - "!**/.output/**"
+    - "!bench/results/**"
+  path_instructions:
+    - path: "packages/*/package.json"
+      instructions: "`dependencies` must stay empty in every published package. UI libraries and their compilers belong in an adapter's `peerDependencies`."
+    - path: "packages/hamur/src/**"
+      instructions: "The core never imports a UI library. ESM and Web standards only: no `require`, `module.exports` or `__dirname`. Bun and Node APIs only in build, dev, CLI, presets and storage drivers. A changed public interface needs its docs page and samples in `apps/web/` in the same pull request."
+    - path: "packages/adapter-*/src/**"
+      instructions: "Adapters must not re-implement routing, payload, head or state; they call the core. Check the behaviour stays the same across React, Vue, Preact, Svelte, Solid, Angular and HTML."
+    - path: "apps/web/**"
+      instructions: "Docs must match what the code does: options, defaults, error codes and messages. Every code sample lives in `apps/web/samples/` and type checks."
+    - path: "**/*.test.ts"
+      instructions: "A test verifies behaviour, not the implementation. Flag a test weakened to pass (a loosened assertion, a skip, a removed case)."
+  tools:
+    oxc:
+      enabled: true
+    gitleaks:
+      enabled: true
+    actionlint:
+      enabled: true
+    shellcheck:
+      enabled: true
+    yamllint:
+      enabled: true
+    biome:
+      enabled: false
+    eslint:
+      enabled: false
+    markdownlint:
+      enabled: false
+    languagetool:
+      enabled: false
+chat:
+  auto_reply: true
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "AGENTS.md"
+      - "CONTRIBUTING.md"
