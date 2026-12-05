@@ -130,19 +130,19 @@ export async function fetchPayloadList(
   }
 }
 
-/** The text of the payload part `hash`; rejects when it cannot be read. */
-export type PartReader = (hash: string, priority?: RequestPriority) => Promise<string>
+/** The parsed payload part `hash`, one shared object per hash; rejects when it cannot be read or parsed. */
+export type PartReader = (hash: string, priority?: RequestPriority) => Promise<unknown>
 
 /** How many payload parts a part reader holds. */
 export const HELD_PARTS = 32
 
-/** Reads `<publicPath>payload/<hash>.json`, holding the texts of the last `HELD_PARTS` parts it read by hash. */
+/** Reads and parses `<publicPath>payload/<hash>.json`, holding the last `HELD_PARTS` parsed parts by hash. */
 export function createPartReader(
   publicPath: string,
   fetcher: Fetcher = (input, init) => globalThis.fetch(input, init),
   credentials?: RequestCredentials,
 ): PartReader {
-  const held = new Map<string, Promise<string>>()
+  const held = new Map<string, Promise<unknown>>()
   return (hash, priority) => {
     const found = held.get(hash)
     if (found) {
@@ -151,17 +151,17 @@ export function createPartReader(
       return found
     }
     const url = `${publicPath}payload/${encodeURIComponent(hash)}.json`
-    const text = fetcher(url, {
+    const value = fetcher(url, {
       ...(credentials ? { credentials } : {}),
       ...(priority ? { priority } : {}),
-    }).then((response) => {
+    }).then(async (response) => {
       if (!response.ok) throw new Error(`${response.status} ${url}`)
-      return response.text()
+      return parse(await response.text())
     })
-    held.set(hash, text)
-    text.catch(() => held.get(hash) === text && held.delete(hash))
+    held.set(hash, value)
+    value.catch(() => held.get(hash) === value && held.delete(hash))
     while (held.size > HELD_PARTS) held.delete(held.keys().next().value!)
-    return text
+    return value
   }
 }
 
@@ -176,8 +176,8 @@ async function fillParts(
   if (!entries.length) return true
   if (!read || entries.some(([, hash]) => typeof hash !== "string")) return false
   try {
-    const texts = await Promise.all(entries.map(([, hash]) => read(hash as string, priority)))
-    entries.forEach(([route], at) => (data[route] = parse(texts[at]!)))
+    const values = await Promise.all(entries.map(([, hash]) => read(hash as string, priority)))
+    entries.forEach(([route], at) => (data[route] = values[at]))
     return true
   } catch {
     return false

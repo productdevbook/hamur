@@ -52,9 +52,15 @@ export default function Account({ children }) {
       `export const meta = { layout: "account" };\nexport default function Page() { return <h1>${name}</h1>; }`,
     ]),
   ),
-  "app/layouts/guide.tsx": `import { useData } from "@hamur/adapter-react";
+  "app/layouts/guide.tsx": `import { useMemo } from "react";
+import { useData } from "@hamur/adapter-react";
 export default function Guide({ children }) {
-  return <><p id="items">{useData<{ items: string[] }>().items.length}</p><a href="/guide-b">to /guide-b</a>{children}</>;
+  const data = useData<{ items: string[] }>();
+  const items = useMemo(() => {
+    globalThis.guideRuns = (globalThis.guideRuns ?? 0) + 1;
+    return data.items.length;
+  }, [data]);
+  return <><p id="items">{items}</p><a href="/guide-a">to /guide-a</a><a href="/guide-b">to /guide-b</a>{children}</>;
 }`,
   "app/layouts/guide.load.ts": `import { tree } from "#server";\nexport const load = () => tree();`,
   ...Object.fromEntries(
@@ -226,6 +232,20 @@ browserDescribe("payload files on the cloudflare preset", () => {
       await text(page, "#items", "300")
       expect(await shown("to /guide-b", "guide-b")).toEqual(["/guide-b/_payload.json?_b"])
       await text(page, "#items", "300")
+      expect(page.documents).toHaveLength(1)
+    },
+  )
+
+  browserTest(
+    "a memoized layout over a shared part runs once across two clicks between pages that share it",
+    target,
+    async (page) => {
+      await page.goto("/plain")
+      await visit(page, "to /guide-a", "guide-a")
+      await visit(page, "to /guide-b", "guide-b")
+      await visit(page, "to /guide-a", "guide-a")
+      await text(page, "#items", "300")
+      expect(await page.evaluate<number>("globalThis.guideRuns")).toBe(1)
       expect(page.documents).toHaveLength(1)
     },
   )

@@ -3393,6 +3393,36 @@ describe("the payload list", () => {
     expect(updates.map(({ data }) => data)).toEqual([{ slow: { tree: [1, 2] } }, { fast: { tree: [1, 2] } }])
   })
 
+  test("pages that share a part give adapter.update one object for it, each page's file is still read, and a navigation asks for the part with no priority", async () => {
+    const sent: Array<{ path: string; priority?: RequestPriority }> = []
+    const { updates, navigator } = listSetup(() => undefined, {
+      routes: [
+        page("index", "/"),
+        { ...page("docs", "/docs", true), children: [page("docs-a", "/docs/a"), page("docs-b", "/docs/b")] },
+      ],
+      fetch: async (input, init) => {
+        const { pathname } = new URL(input, "http://localhost")
+        sent.push({ path: pathname, ...(init?.priority ? { priority: init.priority } : {}) })
+        if (pathname === "/_payloads.json") return listAnswer(["/docs/a", "/docs/b"])
+        if (pathname.startsWith("/_hamur/payload/")) return new Response(stringify({ tree: [1, 2] }))
+        return jsonResponse({ route: "docs", data: {}, parts: { docs: "0123456789abcdef" }, state: {}, buildId: "b1" })
+      },
+    })
+    await navigator.navigate("/docs/a")
+    await navigator.navigate("/docs/b")
+    await navigator.navigate("/docs/a")
+    expect(sent).toEqual([
+      { path: "/_payloads.json" },
+      { path: "/docs/a/_payload.json" },
+      { path: "/_hamur/payload/0123456789abcdef.json" },
+      { path: "/docs/b/_payload.json" },
+    ])
+    const [first, ...rest] = updates.map(({ data }) => (data as { docs?: unknown }).docs)
+    expect(first).toEqual({ tree: [1, 2] })
+    expect(rest).toHaveLength(2)
+    for (const docs of rest) expect(docs).toBe(first)
+  })
+
   test("a part that fails runs load", async () => {
     const { requests, updates, navigator } = listSetup(({ pathname }) => {
       if (pathname === "/_payloads.json") return listAnswer(["/slow"])
@@ -3444,6 +3474,39 @@ describe("ahead of the click", () => {
       expect(stats().chunkLoads).toBeGreaterThanOrEqual(100)
       expect(files()).toEqual([{ path: "/blog/p99/_payload.json", priority: "low" }])
       expect(sent.filter(({ path }) => path.startsWith("/blog/") && !path.endsWith("/_payload.json"))).toEqual([])
+    } finally {
+      cleanup()
+    }
+  })
+
+  test("a visible prefetch of three pages that share a part asks for the part once, at low priority", async () => {
+    setBuildId("b1")
+    const sent: Array<{ path: string; priority?: RequestPriority }> = []
+    const { showAll, runIdle, cleanup } = prefetchSetup(undefined, {
+      paths: { ...emptyClientPaths(), payloads: true },
+      fetch: async (input, init) => {
+        const { pathname } = new URL(input, "http://localhost")
+        sent.push({ path: pathname, ...(init?.priority ? { priority: init.priority } : {}) })
+        if (pathname === "/_payloads.json") return listAnswer(["/blog/p1", "/blog/p2", "/blog/p3"])
+        if (pathname.startsWith("/_hamur/payload/")) return new Response(stringify({ tree: [1] }))
+        if (pathname.endsWith("/_payload.json"))
+          return jsonResponse({
+            route: "post",
+            data: {},
+            parts: { post: "0123456789abcdef" },
+            state: {},
+            buildId: "b1",
+          })
+        return routesAnswer({ post: { from: "load" } })
+      },
+    })
+    try {
+      showAll()
+      await runIdle()
+      expect(sent.filter(({ path }) => path.endsWith("/_payload.json"))).toHaveLength(3)
+      expect(sent.filter(({ path }) => path.startsWith("/_hamur/payload/"))).toEqual([
+        { path: "/_hamur/payload/0123456789abcdef.json", priority: "low" },
+      ])
     } finally {
       cleanup()
     }

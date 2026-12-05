@@ -1,7 +1,15 @@
 import { expect, test } from "bun:test"
 import { createError } from "./error.ts"
 import { stringify } from "../shared/serialize.ts"
-import { fetchData, hasLoaders, payloadFile, setBuildId, setPrerenderedData } from "./data.ts"
+import {
+  createPartReader,
+  fetchData,
+  HELD_PARTS,
+  hasLoaders,
+  payloadFile,
+  setBuildId,
+  setPrerenderedData,
+} from "./data.ts"
 
 const jsonResponse = (value: unknown, init: ResponseInit = {}) =>
   new Response(stringify(value), { ...init, headers: { "content-type": "application/json" } })
@@ -158,5 +166,61 @@ test("a payload file of another build is a full load once the client knows its b
   } finally {
     setPrerenderedData(false)
     setBuildId(undefined)
+  }
+})
+
+test("two answers that name one part get the same object, fetched and parsed once", async () => {
+  const part = stringify({ tree: [1, 2] })
+  const sent: string[] = []
+  const fetcher = async (url: string) => {
+    sent.push(url)
+    if (url === "/_hamur/payload/0123456789abcdef.json") return new Response(part)
+    return jsonResponse({ route: "docs", data: {}, parts: { docs: "0123456789abcdef" }, state: {} })
+  }
+  const read = createPartReader("/_hamur/", fetcher)
+  const native = JSON.parse
+  let parsed = 0
+  JSON.parse = ((text: string) => {
+    if (text === part) parsed++
+    return native(text)
+  }) as typeof JSON.parse
+  try {
+    const [a, b] = await Promise.all(
+      ["/a/_payload.json", "/b/_payload.json"].map((url) => fetchData(url, undefined, fetcher, undefined, read)),
+    )
+    const c = await fetchData("/c/_payload.json", undefined, fetcher, undefined, read)
+    const docs = (result: typeof a) => (result!.type === "data" ? result.data.docs : undefined)
+    expect(docs(a)).toEqual({ tree: [1, 2] })
+    expect(docs(b)).toBe(docs(a))
+    expect(docs(c)).toBe(docs(a))
+    expect(parsed).toBe(1)
+    expect(sent.filter((url) => url.startsWith("/_hamur/payload/"))).toHaveLength(1)
+  } finally {
+    JSON.parse = native
+  }
+})
+
+test("a part reader sends the caller's priority, holds the last parts read, and drops a part it could not read", async () => {
+  const sent: Array<{ url: string; priority?: RequestPriority }> = []
+  const bodies: Record<string, () => Response> = {
+    "/p/payload/missing.json": () => new Response("missing", { status: 404 }),
+    "/p/payload/html.json": () => new Response("<!DOCTYPE html>"),
+  }
+  const read = createPartReader("/p/", async (url, init) => {
+    sent.push({ url, ...(init?.priority ? { priority: init.priority } : {}) })
+    return bodies[url]?.() ?? new Response(stringify({ url }))
+  })
+  const count = (url: string) => sent.filter((request) => request.url === url).length
+  expect(await read("h0", "low")).toEqual({ url: "/p/payload/h0.json" })
+  expect(sent).toEqual([{ url: "/p/payload/h0.json", priority: "low" }])
+  for (let at = 1; at <= HELD_PARTS; at++) await read(`h${at}`)
+  await read(`h${HELD_PARTS}`)
+  expect(count(`/p/payload/h${HELD_PARTS}.json`)).toBe(1)
+  await read("h0")
+  expect(count("/p/payload/h0.json")).toBe(2)
+  for (const hash of ["missing", "html"]) {
+    await expect(read(hash)).rejects.toThrow()
+    await expect(read(hash)).rejects.toThrow()
+    expect(count(`/p/payload/${hash}.json`)).toBe(2)
   }
 })
