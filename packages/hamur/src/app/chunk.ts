@@ -74,10 +74,14 @@ export function peekChunk<T>(load: () => Promise<T>): T | undefined {
   return held.get(load) as T | undefined
 }
 
-/** Calls `load` once more after `CHUNK_RETRY_DELAY` when it fails with a chunk error and `retry` is set; what it resolved to is held by `load` and handed back without calling it again. */
-export async function loadChunk<T>(load: () => Promise<T>, retry = true): Promise<T> {
+/**
+ * Calls `load` once more after `CHUNK_RETRY_DELAY` when it fails with a chunk error and `retry` is set; what it resolved
+ * to is held by `load` and handed back without calling it again, unless `check` threw on it.
+ */
+export async function loadChunk<T>(load: () => Promise<T>, retry = true, check?: (module: T) => void): Promise<T> {
   if (held.has(load)) return held.get(load) as T
   const module = await retried(load, retry)
+  check?.(module)
   if (holding) held.set(load, module)
   return module
 }

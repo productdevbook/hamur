@@ -139,6 +139,19 @@ describe("held chunks", () => {
     expect(calls).toBe(2)
   })
 
+  test("a module its check throws on is not held, so the next call loads again", async () => {
+    let calls = 0
+    const load = async () => ({ default: ++calls === 1 ? undefined : "page" })
+    const check = (module: { default?: string }) => {
+      if (module.default === undefined) throw new Error("no default export")
+    }
+    await expect(loadChunk(load, true, check)).rejects.toThrow("no default export")
+    expect(peekChunk(load)).toBeUndefined()
+    expect(await loadChunk(load, true, check)).toEqual({ default: "page" })
+    expect(await loadChunk(load, true, check)).toEqual({ default: "page" })
+    expect(calls).toBe(2)
+  })
+
   test("a chunk error is retried once and the module it then resolved to is held", async () => {
     jest.useFakeTimers()
     let calls = 0

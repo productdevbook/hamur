@@ -835,7 +835,7 @@ async function loadsOf(routes: Routes): Promise<{ pages: number; layouts: number
   return loads
 }
 
-test("a production server build loads a page and a layout once; dev, the client and tests load on every call", async () => {
+test("a production build, server or client, loads a page and a layout once; dev and tests load on every call", async () => {
   expect(await loadsOf(await bundled({ "import.meta.server": "true", "import.meta.dev": "false" }))).toEqual({
     pages: 1,
     layouts: 1,
@@ -845,8 +845,8 @@ test("a production server build loads a page and a layout once; dev, the client 
     layouts: 3,
   })
   expect(await loadsOf(await bundled({ "import.meta.server": "false", "import.meta.dev": "false" }))).toEqual({
-    pages: 3,
-    layouts: 3,
+    pages: 1,
+    layouts: 1,
   })
   expect(await loadsOf({ loadModules, loadLayout } as Routes)).toEqual({ pages: 3, layouts: 3 })
 })

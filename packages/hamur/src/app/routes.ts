@@ -358,17 +358,18 @@ function assertRead(route: LazyRoute, module: PageModule): void {
 export function loadModules(chain: LazyRoute[], retry = true): Promise<PageModule[]> {
   return Promise.all(
     chain.map(async (route) => {
-      const module = await loadChunk(route.component, retry)
-      if (module.default === undefined)
-        throw new Error(`The page ${pageName(route)} has no default export; export its component as default`)
+      const module = await loadChunk(route.component, retry, (loaded) => {
+        if (loaded.default === undefined)
+          throw new Error(`The page ${pageName(route)} has no default export; export its component as default`)
+        if ((loaded.meta?.parents === false) !== (route.parents === false)) {
+          throw createError({
+            status: 500,
+            message: `The page ${pageName(route)} sets meta.parents in a form the build cannot read; write parents as a literal key of export const meta = { … }`,
+          })
+        }
+        if (route.read) assertRead(route, loaded)
+      })
       pageNames.set(module, pageName(route))
-      if ((module.meta?.parents === false) !== (route.parents === false)) {
-        throw createError({
-          status: 500,
-          message: `The page ${pageName(route)} sets meta.parents in a form the build cannot read; write parents as a literal key of export const meta = { … }`,
-        })
-      }
-      if (route.read) assertRead(route, module)
       if (route.folderConfig?.length) {
         const configs = await Promise.all(route.folderConfig.map((load) => loadChunk(load, retry)))
         folderConfigs.set(
@@ -684,9 +685,10 @@ async function loadCovering(
   retry: boolean,
 ): Promise<unknown> {
   if (!load) return undefined
-  const module = await loadChunk(load, retry)
-  if (module.default === undefined)
-    throw new Error(`The ${kind} of ${pageName(route)} has no default export; export its component as default`)
+  const module = await loadChunk(load, retry, (loaded) => {
+    if (loaded.default === undefined)
+      throw new Error(`The ${kind} of ${pageName(route)} has no default export; export its component as default`)
+  })
   return module.default
 }
 
@@ -717,11 +719,12 @@ export function loadTemplates(chain: LazyRoute[], retry = true): Promise<unknown
     chain.map(async (route) => {
       const load = route.template
       if (!load) return undefined
-      const module = await loadChunk(load, retry)
-      if (module.default === undefined)
-        throw new Error(
-          `The route template of ${pageName(route)} has no default export; export its component as default`,
-        )
+      const module = await loadChunk(load, retry, (loaded) => {
+        if (loaded.default === undefined)
+          throw new Error(
+            `The route template of ${pageName(route)} has no default export; export its component as default`,
+          )
+      })
       return module.default
     }),
   )
