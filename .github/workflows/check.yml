@@ -481,13 +481,18 @@ jobs:
         with:
           node-version: 24
       - run: bun install --frozen-lockfile
+      # A release commit rehearses its own release, as its tag builds it; any other commit, the next patch.
       - name: Build and pack the packages
         run: |
-          version=$(jq -r .version packages/hamur/package.json)
-          bun scripts/release.ts "${version%.*}.$((${version##*.} + 1))" --dry-run --skip-git --skip-checks
+          bun scripts/release.ts --rehearse
           mkdir "$RUNNER_TEMP/tarballs"
           for dir in dist-publish/*/; do
             (cd "$dir" && npm pack --silent --ignore-scripts --pack-destination "$RUNNER_TEMP/tarballs")
+          done
+      - name: Rehearse the publish
+        run: |
+          for file in "$RUNNER_TEMP"/tarballs/*.tgz; do
+            npm publish "$file" --dry-run --ignore-scripts --access public
           done
       - name: Try them in new apps
         run: bun scripts/packed-apps.ts "$RUNNER_TEMP/tarballs"

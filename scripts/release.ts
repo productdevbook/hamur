@@ -128,11 +128,27 @@ function appManifests(dir: string): string[] {
 }
 
 const PLUGIN_MANIFEST = "plugins/hamur/.claude-plugin/plugin.json"
+const LOCKFILE = "bun.lock"
+const EXAMPLE_FOLDERS = ["examples", "apps/web/samples"]
 
-/** The manifests a release may rewrite: each package's, the app manifests a starter ships, and the plugin's. */
+/** The `package.json` of every example and sample app, which depend on the released packages from npm. */
+function exampleManifests(root: string): string[] {
+  return EXAMPLE_FOLDERS.flatMap((folder) => {
+    const base = join(root, folder)
+    if (!existsSync(base)) return []
+    return readdirSync(base, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(base, entry.name, "package.json")))
+      .map((entry) => join(base, entry.name, "package.json"))
+      .sort()
+  })
+}
+
+/** The files a release may rewrite: each package's manifest, the app manifests a starter ships, the plugin's, the examples' and the lockfile. */
 const releasedManifests = (root: string, dirs: string[]): string[] => [
   ...dirs.flatMap((dir) => [join(dir, "package.json"), ...appManifests(dir)]),
   ...(existsSync(join(root, PLUGIN_MANIFEST)) ? [join(root, PLUGIN_MANIFEST)] : []),
+  ...exampleManifests(root),
+  ...(existsSync(join(root, LOCKFILE)) ? [join(root, LOCKFILE)] : []),
 ]
 
 const PREVIEW_URL = "https://pkg.pr.new/productdevbook/hamur"
@@ -191,6 +207,63 @@ function setVersions(
   if (released.has("hamur") && existsSync(plugin)) {
     const value = { ...(JSON.parse(readFileSync(plugin, "utf8")) as Json), version: versions.get("hamur") }
     if (writeJsonIfChanged(plugin, value)) written.push(plugin)
+  }
+  return written
+}
+
+const DEPENDENCY_SECTIONS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]
+
+/**
+ * Moves each `^` range an example or sample app holds on a package that got a new version to that version, and the same lines and
+ * the workspace versions in `bun.lock`, so that `bun install --frozen-lockfile` still resolves them from the workspace. The files it wrote.
+ */
+export function moveExamples(
+  root: string,
+  versions: ReadonlyMap<string, string>,
+  released: ReadonlySet<string>,
+): string[] {
+  const moved = (name: string, range: string): string | undefined =>
+    isFrameworkPackage(name) && released.has(name) && range.startsWith("^") ? `^${versions.get(name)}` : undefined
+  const written: string[] = []
+  for (const file of exampleManifests(root)) {
+    const app = JSON.parse(readFileSync(file, "utf8")) as Json
+    for (const section of DEPENDENCY_SECTIONS) {
+      const ranges = app[section] as Record<string, string> | undefined
+      for (const [name, range] of Object.entries(ranges ?? {})) ranges![name] = moved(name, range) ?? range
+    }
+    if (writeJsonIfChanged(file, app)) written.push(file)
+  }
+  const lock = join(root, LOCKFILE)
+  if (!existsSync(lock)) return written
+  let workspace = ""
+  let name = ""
+  const lines = readFileSync(lock, "utf8").split("\n")
+  let inWorkspaces = false
+  const text = lines
+    .map((line) => {
+      if (line === '  "workspaces": {') inWorkspaces = true
+      else if (inWorkspaces && line === "  },") inWorkspaces = false
+      if (!inWorkspaces) return line
+      const entry = /^ {4}"([^"]+)": \{$/.exec(line)
+      if (entry) {
+        workspace = entry[1]!
+        name = ""
+        return line
+      }
+      const own = /^ {6}"name": "([^"]+)",$/.exec(line)
+      if (own) name = own[1]!
+      if (workspace.startsWith("packages/")) {
+        const version = /^( {6}"version": )"[^"]+"(,?)$/.exec(line)
+        return version && released.has(name) ? `${version[1]}"${versions.get(name)}"${version[2]}` : line
+      }
+      const range = workspace.startsWith("examples/") && /^( {8}"([^"]+)": )"(\^[^"]+)"(,?)$/.exec(line)
+      const next = range && moved(range[2]!, range[3]!)
+      return next ? `${range[1]}"${next}"${range[4]}` : line
+    })
+    .join("\n")
+  if (text !== readFileSync(lock, "utf8")) {
+    writeFileSync(lock, text)
+    written.push(lock)
   }
   return written
 }
@@ -1047,7 +1120,7 @@ async function publishCopies(options: ReleaseOptions, all: string[], dirs: strin
       decisions.set(name, { name, from: workspace.get(name), version, reason: reason || undefined, released: true })
 
     const released = new Set([...decisions.values()].filter((item) => item.released).map((item) => item.name))
-    const written = setVersions(options, dirs, versions, released)
+    const written = [...setVersions(options, dirs, versions, released), ...moveExamples(root, versions, released)]
     for (const dir of dirs) {
       const name = nameOf(dir)
       const copy = built.get(name)
@@ -1174,14 +1247,17 @@ async function changelogStep(
   return notes
 }
 
-/** The release workflow on a tag: builds the packages the release commit gave a new version, as that commit holds them. */
-export async function releaseTag(root: string, tag: string, docs?: string): Promise<string[]> {
+/**
+ * The release workflow on a tag: builds the packages the release commit gave a new version, as that commit holds them. `ref` is the
+ * commit when the tag is not made yet.
+ */
+export async function releaseTag(root: string, tag: string, docs?: string, ref = tag): Promise<string[]> {
   const core = readPackageJson(join(root, "packages/hamur")) as Json
   if (tag !== `v${core.version}`) fail(`The tag is ${tag} and hamur is ${core.version} in packages/hamur/package.json`)
   const entries = internalEntries(core)
   const all = packageDirs(root)
   const versions = new Map(all.map((dir) => [nameOf(dir), versionOf(dir)]))
-  const released = new Set((await releasedAt(root, tag)).map((item) => item.dir))
+  const released = new Set((await releasedAt(root, tag, ref)).map((item) => item.dir))
   const options: ReleaseOptions = { root, version: core.version, docs, skipGit: true, skipChecks: true }
   rmSync(join(root, "dist-publish"), { recursive: true, force: true })
   const publishDirs: string[] = []
@@ -1199,6 +1275,24 @@ export async function releaseTag(root: string, tag: string, docs?: string): Prom
   return publishDirs
 }
 
+/**
+ * What `check` rehearses on the commit at `root`: the release it sets, built as its tag will build it, while no tag names the version
+ * of `hamur` yet; every other commit, the next patch release, which needs the checkout and npm to agree.
+ */
+export async function rehearse(root: string, docs?: string): Promise<string[]> {
+  const { version } = readPackageJson(join(root, "packages/hamur")) as Json
+  const tag = `v${version}`
+  const tagged = (await run(["git", "tag", "--merged", "HEAD", "--list", tag], root, true)).trim()
+  if (!tagged) return releaseTag(root, tag, docs, "HEAD")
+  return release({
+    root,
+    version: nextVersion(version, { breaking: false, feat: false }),
+    dryRun: true,
+    skipGit: true,
+    skipChecks: true,
+  })
+}
+
 if (import.meta.main) {
   const args = process.argv.slice(2)
   const flag = (name: string) => args.includes(name)
@@ -1209,15 +1303,16 @@ if (import.meta.main) {
   const version = args.find((arg) => !arg.startsWith("--"))
   const preview = args.find((arg) => /^--preview(?:=|$)/.test(arg))?.slice("--preview=".length)
   const tag = args.find((arg) => arg.startsWith("--tag="))?.slice("--tag=".length)
-  if (!version && preview === undefined && !tag) {
+  if (!version && preview === undefined && !tag && !flag("--rehearse")) {
     console.error(
-      "Usage: bun scripts/release.ts <version> [--dry-run] [--skip-git] [--skip-checks] [--only=<dirs>]\n       bun scripts/release.ts --tag=<tag>\n       bun scripts/release.ts --preview=<sha>",
+      "Usage: bun scripts/release.ts <version> [--dry-run] [--skip-git] [--skip-checks] [--only=<dirs>]\n       bun scripts/release.ts --tag=<tag>\n       bun scripts/release.ts --rehearse\n       bun scripts/release.ts --preview=<sha>",
     )
     process.exit(2)
   }
   const root = resolve(import.meta.dir, "..")
   try {
-    if (tag) await releaseTag(root, tag)
+    if (flag("--rehearse")) await rehearse(root)
+    else if (tag) await releaseTag(root, tag)
     else
       await release(
         preview === undefined

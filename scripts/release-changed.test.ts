@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { basename, dirname, join, resolve } from "node:path"
+import { basename, dirname, join, relative, resolve } from "node:path"
 import {
   breakNeeds,
   coreReason,
@@ -11,6 +11,8 @@ import {
   packageCommits,
   packedDifference,
   peerOrder,
+  moveExamples,
+  rehearse,
   release,
   releaseTag,
   removedExports,
@@ -223,6 +225,77 @@ test("a package's commits start after the commit that set its version, and a com
   const commits = await packageCommits(root, "icon")
   expect(commits.map((commit) => commit.subject)).toEqual(["fix(icon): a fix"])
   expect(nextVersion("0.0.3", { breaking: commits.some((c) => c.breaking.length > 0), feat: false })).toBe("0.0.4")
+})
+
+test("moveExamples moves each ^ range of a released first-party package in the examples, the samples and bun.lock, and nothing else", () => {
+  const lock = (version: string, range: string) => `{
+  "lockfileVersion": 2,
+  "workspaces": {
+    "": {
+      "name": "root",
+      "devDependencies": {
+        "hamur": "^0.0.1",
+      },
+    },
+    "examples/site": {
+      "name": "site",
+      "dependencies": {
+        "@hamur/same": "^0.0.2",
+        "hamur": "${range}",
+        "react": "^0.0.2",
+      },
+    },
+    "packages/hamur": {
+      "name": "hamur",
+      "version": "${version}",
+    },
+    "packages/same": {
+      "name": "@hamur/same",
+      "version": "0.0.2",
+      "peerDependencies": {
+        "hamur": "workspace:*",
+      },
+    },
+  },
+  "packages": {
+    "hamur": ["hamur@workspace:packages/hamur"],
+  },
+}
+`
+  const manifest = (dependencies: Record<string, string>, section = "dependencies") =>
+    json({ name: "x", [section]: dependencies })
+  const root = folder({
+    "examples/site/package.json": manifest({ "@hamur/same": "^0.0.2", hamur: "^0.0.2", react: "^0.0.2" }),
+    "examples/linked/package.json": manifest(
+      { hamur: "workspace:*", "@hamur/adapter-ui": "^0.0.2" },
+      "devDependencies",
+    ),
+    "apps/web/samples/modules/package.json": manifest({ hamur: "^0.0.2" }, "peerDependencies"),
+    "bun.lock": lock("0.0.2", "^0.0.2"),
+  })
+  const versions = new Map([
+    ["hamur", "0.0.3"],
+    ["@hamur/same", "0.0.2"],
+  ])
+  const written = moveExamples(root, versions, new Set(["hamur"]))
+  expect(written.map((file) => relative(root, file))).toEqual([
+    "examples/site/package.json",
+    "apps/web/samples/modules/package.json",
+    "bun.lock",
+  ])
+  const read = (file: string) => JSON.parse(readFileSync(join(root, file), "utf8"))
+  expect(read("examples/site/package.json").dependencies).toEqual({
+    "@hamur/same": "^0.0.2",
+    hamur: "^0.0.3",
+    react: "^0.0.2",
+  })
+  expect(read("examples/linked/package.json").devDependencies).toEqual({
+    "@hamur/adapter-ui": "^0.0.2",
+    hamur: "workspace:*",
+  })
+  expect(read("apps/web/samples/modules/package.json").peerDependencies).toEqual({ hamur: "^0.0.3" })
+  expect(readFileSync(join(root, "bun.lock"), "utf8")).toBe(lock("0.0.3", "^0.0.3"))
+  expect(moveExamples(root, versions, new Set(["hamur"]))).toEqual([])
 })
 
 describe("a release against a registry", () => {
@@ -461,6 +534,60 @@ describe("a release against a registry", () => {
     expect(lines).toContain("@hamur/mod 0.0.2 → 0.1.0 (imports hamur/server/internal)")
   }, 180_000)
 
+  test("a release moves the examples and bun.lock to the new versions and lists them in its git add line", async () => {
+    const lock = (version: string) => `{
+  "lockfileVersion": 2,
+  "workspaces": {
+    "examples/site": {
+      "name": "site",
+      "dependencies": {
+        "@hamur/mod": "^${version}",
+        "hamur": "^${version}",
+        "react": "^0.0.2",
+      },
+    },
+    "packages/hamur": {
+      "name": "hamur",
+      "version": "${version}",
+    },
+    "packages/mod": {
+      "name": "@hamur/mod",
+      "version": "${version}",
+    },
+  },
+}
+`
+    write(root, {
+      "examples/site/package.json": json({
+        name: "site",
+        dependencies: { "@hamur/mod": "^0.0.2", hamur: "^0.0.2", react: "^0.0.2" },
+      }),
+      "bun.lock": lock("0.0.2"),
+    })
+    git(root, "add", ".")
+    git(root, "commit", "-q", "-m", "chore: the examples")
+    const log = spyOn(console, "log").mockImplementation(() => {})
+    const out = spyOn(process.stdout, "write").mockImplementation(() => true)
+    let printed: string[] = []
+    try {
+      await release({ root, version: "0.1.0", docs, skipGit: true, skipChecks: true })
+      printed = log.mock.calls.map((call: unknown[]) => String(call[0]))
+    } finally {
+      log.mockRestore()
+      out.mockRestore()
+    }
+    try {
+      const site = JSON.parse(readFileSync(join(root, "examples/site/package.json"), "utf8"))
+      expect(site.dependencies).toEqual({ "@hamur/mod": "^0.1.0", hamur: "^0.1.0", react: "^0.0.2" })
+      expect(readFileSync(join(root, "bun.lock"), "utf8")).toBe(lock("0.1.0"))
+      const add = printed.find((line) => line.startsWith("  git add "))!
+      expect(add.split(" ")).toEqual(expect.arrayContaining(["examples/site/package.json", "bun.lock"]))
+    } finally {
+      git(root, "checkout", "--", ".")
+      rmSync(join(root, "CHANGELOG.md"), { force: true })
+    }
+  }, 180_000)
+
   test("--tag builds the packages whose version the tag changed, makes no request, and checks the tag and the internal entries", async () => {
     git(root, "tag", "v0.0.2")
     for (const dir of ["hamur", "mod"]) {
@@ -495,5 +622,33 @@ describe("a release against a registry", () => {
     await expect(quietly(() => releaseTag(root, "v0.0.4", docs))).rejects.toThrow(
       "@hamur/mod 0.0.5 imports hamur/server/internal and hamur is 0.0.4; it must be released at hamur's version",
     )
+  }, 180_000)
+
+  test("--rehearse builds the release the commit sets while no tag names it, and the next patch once one does", async () => {
+    const stdout = spyOn(process.stdout, "write").mockImplementation(() => true)
+    const log = spyOn(console, "log").mockImplementation(() => {})
+    try {
+      await expect(rehearse(root)).rejects.toThrow(
+        "hamur 0.0.4 in packages/hamur/package.json is not on npm; finish the release that set it (run the release workflow of its tag again) first",
+      )
+      git(root, "tag", "-d", "v0.0.4")
+      writeFileSync(
+        join(root, "packages/mod/package.json"),
+        readFileSync(join(root, "packages/mod/package.json"), "utf8").replace(
+          '"version": "0.0.5"',
+          '"version": "0.0.4"',
+        ),
+      )
+      git(root, "commit", "-q", "-a", "--amend", "--no-edit")
+      requests.length = 0
+      const dirs = await rehearse(root, docs)
+      expect(dirs.map((dir) => basename(dir))).toEqual(["hamur", "mod"])
+      expect(manifestOf("hamur").version).toBe("0.0.4")
+      expect(manifestOf("mod")).toMatchObject({ version: "0.0.4", peerDependencies: { hamur: "0.0.4" } })
+      expect(requests).toEqual([])
+    } finally {
+      stdout.mockRestore()
+      log.mockRestore()
+    }
   }, 180_000)
 })
