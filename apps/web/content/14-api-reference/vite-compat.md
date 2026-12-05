@@ -24,14 +24,14 @@ export default defineConfig({ modules: [fromVite(svgr())] })
 
 Errors and warnings:
 
-| When                                                                                                                            | Message                                                                                                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a hook of [What does not run](/vite-plugins#what-does-not-run) is defined                                                       | `[hamur] vite plugin "<name>": <hook> is not run by @hamur/vite-compat`, once per plugin and hook                                                       |
-| `config()` returns a key other than `define`, `resolve.alias` included                                                          | `[hamur] vite plugin "<name>": config() returned <key>, which Hamur does not read` (`resolve.<key>` for a key under `resolve`)                          |
-| `resolveId` without a hook filter, in `hamur dev`                                                                               | `[hamur] vite plugin "<name>" resolves every import; Bun's dev bundler then reloads every module on each hot update. A resolveId hook filter avoids it` |
-| `this.getModuleInfo`, `this.getModuleIds`, `this.parse`, `this.load`, `this.setAssetSource`, `this.emitFile({ type: "chunk" })` | throws `vite plugin "<name>": this.parse is not available in @hamur/vite-compat`                                                                        |
-| `this.error(message)`                                                                                                           | throws `vite plugin "<name>": <message>`                                                                                                                |
-| `this.emitFile({ type: "asset" })` with a `name` without an extension                                                           | throws `vite plugin "<name>": this.emitFile name "logo" needs an extension`                                                                             |
+| When                                                                                                                            | Message                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| a hook of [What does not run](/vite-plugins#what-does-not-run) is defined                                                       | `[hamur] vite plugin "<name>": <hook> is not run by @hamur/vite-compat`, once per plugin and hook                              |
+| `config()` returns a key other than `define`, `resolve.alias` included                                                          | `[hamur] vite plugin "<name>": config() returned <key>, which Hamur does not read` (`resolve.<key>` for a key under `resolve`) |
+| `resolveId` without a hook filter, in `hamur dev`                                                                               | `[hamur] vite plugin "<name>" resolves every import, so each edit reloads the page. A resolveId hook filter avoids it`         |
+| `this.getModuleInfo`, `this.getModuleIds`, `this.parse`, `this.load`, `this.setAssetSource`, `this.emitFile({ type: "chunk" })` | throws `vite plugin "<name>": this.parse is not available in @hamur/vite-compat`                                               |
+| `this.error(message)`                                                                                                           | throws `vite plugin "<name>": <message>`                                                                                       |
+| `this.emitFile({ type: "asset" })` with a `name` without an extension                                                           | throws `vite plugin "<name>": this.emitFile name "logo" needs an extension`                                                    |
 
 ### Imports a plugin claims
 

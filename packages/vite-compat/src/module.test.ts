@@ -214,11 +214,10 @@ test("a hook filter narrows Bun's filter, gates the call, and gives load an onLo
     },
   })
   const client = capture(bunPlugin(hamur, "x"))
-  expect(client.resolves.map(({ constraints }) => constraints.filter.source)).toEqual([
-    "^virtual:",
-    "^(?:\\.{1,2}\\/|\\/)",
-    "^(?!react-refresh\\/)",
-  ])
+  const [own, claim, imports] = client.resolves.map(({ constraints }) => constraints.filter)
+  expect([own!.source, imports!.source]).toEqual(["^virtual:", "^(?!react-refresh\\/)"])
+  const specifiers = ["./a", "./a.ts", "/app/a.tsx", "../a.css", "lucide-react", "./a.md", "/app/a.svg", "./a.ts?mine"]
+  expect(specifiers.filter((specifier) => claim!.test(specifier))).toEqual(["./a.md", "/app/a.svg", "./a.ts?mine"])
   await resolveWith(client, "virtual:a")
   await resolveWith(client, "react")
   expect(calls).toEqual(["virtual:a"])
@@ -393,7 +392,7 @@ test("an unsupported hook logs once per plugin and hook, and a resolveId without
       "[hamur] " +
         diagnostic(
           "HAMUR_W6606",
-          `vite plugin "${name}" resolves every import; Bun's dev bundler then reloads every module on each hot update. A resolveId hook filter avoids it`,
+          `vite plugin "${name}" resolves every import, so each edit reloads the page. A resolveId hook filter avoids it`,
         ),
     )
   expect(dev.filter((entry) => entry.includes("HAMUR_W6606"))).toEqual([
@@ -624,6 +623,18 @@ test("a vite-namespace module's imports resolve from the importer's folder and t
   expect(await resolveWith(client, "virtual:a", importer)).toEqual({ path: "a", namespace: "vite" })
   expect(await resolveWith(client, "../dep.ts", "a", "vite")).toEqual({ path: join(app.root, "app/dep.ts") })
   expect(await resolveWith(client, "../dep.ts", join(app.root, "app/pages/other.ts"))).toBeUndefined()
+})
+
+test("in hamur dev the client has no onResolve for every import of a plugin whose resolveId has a filter, and the server has one", async () => {
+  const { hamur } = await context(
+    { name: "x", resolveId: { filter: { id: /^virtual:/ }, handler: () => null }, load: () => null },
+    { dev: true },
+  )
+  const matching = (captured: Captured) =>
+    captured.resolves.filter(({ constraints }) => constraints.filter.test("react")).length
+  expect(matching(capture(bunPlugin(hamur, "x")))).toBe(0)
+  expect(matching(capture(bunPlugin(hamur, "x"), { target: "bun", define: { "import.meta.server": "true" } }))).toBe(1)
+  expect(hamur.options.devServer.hmr).toBe(true)
 })
 
 test("an onResolve that would match every import skips react-refresh, which Bun's dev bundler injects and resolves itself", async () => {
