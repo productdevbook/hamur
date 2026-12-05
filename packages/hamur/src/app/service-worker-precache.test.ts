@@ -68,6 +68,26 @@ describe("install and activate", () => {
     expect(worker.skipped).toBe(true)
   })
 
+  test("activate enables navigation preload, and ignores a missing API or a rejection", async () => {
+    const worker = start()
+    await worker.dispatch("activate")
+    expect(worker.preloadEnabled).toBe(true)
+    const missing = start()
+    missing.withoutNavigationPreload()
+    await missing.dispatch("activate")
+    expect(missing.claimed).toBe(true)
+    const failing = start()
+    failing.failNavigationPreload()
+    await failing.dispatch("activate")
+    expect(failing.preloadEnabled).toBe(false)
+  })
+
+  test("the dev worker does not enable navigation preload", async () => {
+    const worker = start({ revision: "dev", immutable: [], publicFiles: [], prerendered: [] })
+    await worker.dispatch("activate")
+    expect(worker.preloadEnabled).toBe(false)
+  })
+
   test('in dev (revision "dev") only message and activate are listened to', () => {
     const worker = start({ revision: "dev", immutable: [], publicFiles: [], prerendered: [] })
     expect([worker.has("message"), worker.has("activate"), worker.has("install"), worker.has("fetch")]).toEqual([
@@ -99,6 +119,46 @@ describe("fetch", () => {
     worker.offline = true
     expect(await text(await worker.request({ url: "/about", mode: "navigate" }))).toBe("content of /about")
     await expect(worker.request({ url: "/missing", mode: "navigate" })).rejects.toThrow("Failed to fetch")
+  })
+
+  test("a navigation uses the preloaded response without a fetch, and stores it", async () => {
+    const worker = start()
+    await worker.dispatch("install")
+    const before = worker.network.length
+    const response = await worker.request({ url: "/about", mode: "navigate", preload: new Response("early") })
+    expect(await text(response)).toBe("early")
+    expect(worker.network.length).toBe(before)
+    expect(await text(worker.stores.get(CACHE)!.get("http://localhost/about"))).toBe("early")
+  })
+
+  test("a navigation without a preloaded response fetches once", async () => {
+    const worker = start()
+    await worker.dispatch("install")
+    const before = worker.network.length
+    expect(await text(await worker.request({ url: "/about", mode: "navigate" }))).toBe("content of /about")
+    expect(worker.network.length).toBe(before + 1)
+  })
+
+  test("a rejected preload answers the cached copy or fails, with no fetch", async () => {
+    const worker = start()
+    await worker.dispatch("install")
+    await worker.request({ url: "/about", mode: "navigate" })
+    const before = worker.network.length
+    const failed = () => Promise.reject(new TypeError("preload failed"))
+    expect(await text(await worker.request({ url: "/about", mode: "navigate", preload: failed() }))).toBe(
+      "content of /about",
+    )
+    await expect(worker.request({ url: "/missing", mode: "navigate", preload: failed() })).rejects.toThrow(
+      "preload failed",
+    )
+    expect(worker.network.length).toBe(before)
+  })
+
+  test("a precached URL never reads the preloaded response", async () => {
+    const worker = start()
+    await worker.dispatch("install")
+    const response = await worker.request({ url: "/robots.txt", mode: "navigate", preload: new Response("early") })
+    expect(await text(response)).toBe("content of /robots.txt")
   })
 
   test("a payload file matches ignoring the query, and GET <baseURL>_hamur/fn/ is network first", async () => {

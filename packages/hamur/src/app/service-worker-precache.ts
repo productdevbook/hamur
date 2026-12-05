@@ -13,6 +13,7 @@ interface ExtendableEvent {
 
 interface FetchEvent extends ExtendableEvent {
   request: Request
+  preloadResponse?: Promise<Response | undefined>
   respondWith(response: Promise<Response>): void
 }
 
@@ -21,6 +22,7 @@ export interface PrecacheScope {
   addEventListener(type: string, listener: (event: never) => void): void
   skipWaiting(): Promise<void>
   clients: { claim(): Promise<void> }
+  registration: { navigationPreload?: { enable(): Promise<void> } }
   caches: CacheStorage
   fetch: typeof fetch
   location: { origin: string }
@@ -48,6 +50,13 @@ export function createPrecache(
     const precached = new Set(files)
     const origins = new Set([origin, ...manifest.immutable.map((file) => new URL(file.url, origin).origin)])
 
+    const enablePreload = async (): Promise<void> => {
+      if (manifest.revision === "dev") return
+      try {
+        await scope.registration.navigationPreload?.enable()
+      } catch {}
+    }
+
     scope.addEventListener("activate", (event: ExtendableEvent) => {
       event.waitUntil(
         scope.caches
@@ -59,7 +68,8 @@ export function createPrecache(
                 .map((name) => scope.caches.delete(name)),
             ),
           )
-          .then(() => scope.clients.claim()),
+          .then(() => scope.clients.claim())
+          .then(() => enablePreload()),
       )
     })
 
@@ -102,8 +112,11 @@ export function createPrecache(
           return response
         })
 
-    const networkFirst = (event: FetchEvent, key: string, ignoreSearch: boolean): Promise<Response> =>
-      scope.fetch(event.request).then(
+    const networkFirst = (event: FetchEvent, key: string, ignoreSearch: boolean, preload = false): Promise<Response> =>
+      (preload
+        ? Promise.resolve(event.preloadResponse).then((early) => early ?? scope.fetch(event.request))
+        : scope.fetch(event.request)
+      ).then(
         (response) => {
           if (storable(event.request, response)) store(event, key, response)
           return response
@@ -124,7 +137,7 @@ export function createPrecache(
       const same = url.origin === origin
       if (same && (url.pathname === `${base}sw.js` || url.pathname === `${base}${VERSION_FILE}`)) return
       if (precached.has(key)) return void event.respondWith(cacheFirst(event, key, false))
-      if (request.mode === "navigate" && same) return void event.respondWith(networkFirst(event, key, false))
+      if (request.mode === "navigate" && same) return void event.respondWith(networkFirst(event, key, false, true))
       if (same && url.pathname.endsWith("/_payload.json")) return void event.respondWith(networkFirst(event, key, true))
       if (same && url.pathname.startsWith(`${base}_hamur/fn/`))
         return void event.respondWith(networkFirst(event, key, false))
