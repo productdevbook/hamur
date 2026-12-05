@@ -16,9 +16,19 @@ import { cssURL, integrityOf } from "./preload.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
 import type { CrossOrigin } from "../shared/csp.ts"
 import { createAppUpdate } from "../app/app-update.ts"
-import { fetchData, hasLoaders, isPrerenderedData, payloadURL, setBuildId, setDeploymentId } from "../app/data.ts"
+import {
+  createPartReader,
+  fetchData,
+  hasLoaders,
+  isPrerenderedData,
+  payloadURL,
+  setBuildId,
+  setDeploymentId,
+  type PartReader,
+} from "../app/data.ts"
 import {
   CHUNK_FAILED_MESSAGE,
+  CHUNK_RETRY_DELAY,
   callChunkError,
   chunkErrorsMode,
   isChunkError,
@@ -710,6 +720,8 @@ async function startApp(
     createAppUpdate(app).start({ buildId: payload.buildId, baseURL, ...update })
   if (deferred) reviveAfterPlugins(app, payload)
   receiveResolves(pending)
+  const publicPath = publicPathOf(cdnURLOf(cdnURL) ?? baseURL, buildAssetsDir ?? "/_hamur/")
+  const readPart = createPartReader(publicPath, undefined, crossOrigin === "use-credentials" ? "include" : undefined)
   const navigatorOptions = {
     routes,
     fixedParams,
@@ -733,7 +745,8 @@ async function startApp(
     trailingSlash,
     cssURL,
     subresource,
-    publicPath: publicPathOf(cdnURLOf(cdnURL) ?? baseURL, buildAssetsDir ?? "/_hamur/"),
+    publicPath,
+    readPart,
     prefetchPreloadTags,
     pageTransition,
     layoutTransition,
@@ -947,6 +960,22 @@ async function startApp(
         : []
     }
     let layoutRecords = layoutChain()
+    if (payload.parts !== undefined) {
+      const failed = await readLinkedParts(payload.parts, (payload.data ??= {}) as Record<string, unknown>, readPart)
+      delete payload.parts
+      const unread = [...new Map(failed.map((entry) => [entry.hash, entry])).values()].map(
+        ({ hash, error }) =>
+          `the payload part ${hash} of this page could not be read (${error instanceof Error ? error.message : String(error)})`,
+      )
+      if (unread.length && isPrerenderedData())
+        throw createError({ status: 503, message: `${unread.join("; ")}; a static build has no load to run instead` })
+      for (const line of unread) logClient("warn", `[hamur] ${line}; its load runs in the browser`)
+      if (failed.length)
+        payload.omitted = [
+          ...(Array.isArray(payload.omitted) ? (payload.omitted as string[]) : []),
+          ...failed.map(({ route }) => route),
+        ]
+    }
     const omitted = hydrating && Array.isArray(payload.omitted) ? (payload.omitted as string[]) : []
     const signal = new AbortController().signal
     const loaderRecords = () => [...layoutRecords, ...match.chain.slice(0, shownTo)]
@@ -1208,6 +1237,30 @@ async function startApp(
     return showStartError(raw)
   }
   await render(route, () => tree, undefined, boundary !== undefined, later)
+}
+
+/** Puts each payload part a prerendered document links into `data`, a part that fails read once more after `CHUNK_RETRY_DELAY`; the routes whose part still fails. */
+async function readLinkedParts(
+  parts: unknown,
+  data: Record<string, unknown>,
+  read: PartReader,
+): Promise<Array<{ route: string; hash: string; error: unknown }>> {
+  const failed: Array<{ route: string; hash: string; error: unknown }> = []
+  if (typeof parts !== "object" || parts === null) return failed
+  await Promise.all(
+    Object.entries(parts).map(async ([route, hash]) => {
+      if (typeof hash !== "string") return
+      try {
+        data[route] = await read(hash).catch(async () => {
+          await new Promise((resolve) => setTimeout(resolve, CHUNK_RETRY_DELAY))
+          return read(hash)
+        })
+      } catch (error) {
+        failed.push({ route, hash, error })
+      }
+    }),
+  )
+  return failed
 }
 
 /** The route boundary the server rendered in the document, from `payload.boundary`. */

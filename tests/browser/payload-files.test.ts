@@ -250,6 +250,26 @@ browserDescribe("payload files on the cloudflare preset", () => {
     },
   )
 
+  browserTest(
+    "a direct load of a page that shares a part shows the layout from one request for the part, and a click to a sibling asks for none",
+    target,
+    async (page) => {
+      await page.goto("/guide-a")
+      await text(page, "#items", "300")
+      const parts = () => page.requests.filter((url) => new URL(url).pathname.startsWith("/_hamur/payload/"))
+      expect(parts()).toHaveLength(1)
+      expect(
+        await page.evaluate<boolean>(
+          `(() => { const text = document.getElementById("__hamur_payload").textContent; return text.includes('"parts"') && !text.includes("item 299"); })()`,
+        ),
+      ).toBe(true)
+      expect(await visit(page, "to /guide-b", "guide-b")).toEqual(["/guide-b/_payload.json?_b"])
+      await text(page, "#items", "300")
+      expect(parts()).toHaveLength(1)
+      expect(page.documents).toHaveLength(1)
+    },
+  )
+
   browserTest("a missing payload file runs load without a document load", target, async (page) => {
     await page.goto("/plain")
     expect(await visit(page, "to /gone", "gone browser")).toEqual(["/gone/_payload.json?_b"])

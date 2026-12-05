@@ -51,7 +51,7 @@ import {
   type StoredPage,
 } from "./prerender-cache.ts"
 import { mapStack } from "./stack.ts"
-import { writePayloadParts } from "./payload-files.ts"
+import { payloadOpen, writePayloadParts } from "./payload-files.ts"
 import {
   answerText,
   inProcessServer,
@@ -379,8 +379,6 @@ function inside(dir: string, name: string): string | undefined {
   const target = resolve(dir, name)
   return target.startsWith(`${resolve(dir)}${sep}`) ? target : undefined
 }
-
-const payloadOpen = (appId: string) => `<script type="application/json" id="${payloadId(appId)}">`
 
 interface PagePayload {
   route?: string
@@ -1058,9 +1056,10 @@ async function prerenderRoutes(
   const keys = new Map<string, string>()
   const stored = new Map<string, StoredPage>()
   const payloadFiles = new Map<string, string>()
+  const payloadDocuments = new Map<string, string>()
   let reused = 0
 
-  async function writePayloadFile(path: string, html: string, files: string[]): Promise<void> {
+  async function writePayloadFile(path: string, html: string, files: string[], htmlName?: string): Promise<void> {
     const text = payloadText(html, options.appId)
     if (text === undefined) {
       if (!everything || !html.includes('<script type="module"')) return
@@ -1123,6 +1122,7 @@ async function prerenderRoutes(
     ) {
       files.push(nameOf(name))
       payloadFiles.set(path, nameOf(name))
+      if (htmlName !== undefined) payloadDocuments.set(nameOf(name), htmlName)
     }
   }
 
@@ -1250,6 +1250,7 @@ async function prerenderRoutes(
     const links = isHtml ? pageLinks(html) : []
     const file = isHtml ? pageFile(path) : path
     const dropped = building?.shell && everything ? omittedRoutes(html, options.appId) : []
+    let htmlName: string | undefined
     if (dropped.length) {
       failures.push(
         `${path}: the payload of a shell leaves out the data of ${dropped.join(", ")} (serialization "never", or "auto" over ${AUTO_SERIALIZATION_LIMIT} bytes); on the static preset a shell has no payload file, so its document must hold every route's data`,
@@ -1277,6 +1278,7 @@ async function prerenderRoutes(
       ) {
         written.push(path)
         if (isHtml) {
+          htmlName = nameOf(file)
           htmlWritten = true
           htmlPaths.push(path)
           ids.set(canonical(trimSlash(path)), pageIds(html))
@@ -1293,7 +1295,7 @@ async function prerenderRoutes(
     }
     // A page written as a file of its own name (`/v1.2`) has no directory for `_payload.json`, a shell's holes are filled by its own document, and an `isr` page changes after the build.
     if (!checkOnly && isHtml && file !== path && !building && !onDemand)
-      await writePayloadFile(path, html, stored.get(path)?.files ?? [])
+      await writePayloadFile(path, html, stored.get(path)?.files ?? [], htmlName)
     for (const handedPath of handed) await follow(handedPath, path)
     if (!crawl || !isHtml) return
     await followLinks(links, path)
@@ -1338,6 +1340,7 @@ async function prerenderRoutes(
     const isHtml = !redirect && main!.endsWith(".html")
     if (!redirect) pageFiles.add(main!)
     const read = (index: number) => () => Bun.file(sources[index]!).bytes()
+    let htmlName: string | undefined
     if (
       await write(
         main!,
@@ -1348,6 +1351,7 @@ async function prerenderRoutes(
       written.push(path)
       pages.push({ path, status: page.status, file: main! })
       if (isHtml) {
+        htmlName = main
         htmlWritten = true
         htmlPaths.push(path)
       }
@@ -1358,8 +1362,10 @@ async function prerenderRoutes(
       if (
         (await write(name, read(index + 1), `the payload file of ${path} is not written`)) &&
         name === nameOf(payloadFile(path))
-      )
+      ) {
         payloadFiles.set(path, name)
+        if (htmlName !== undefined) payloadDocuments.set(name, htmlName)
+      }
     await followLinks(page.links, path)
     return true
   }
@@ -1660,7 +1666,7 @@ async function prerenderRoutes(
       log.warn(`prerender.cache: ${relative(options.rootDir, cacheDir)} was not written: ${messageOf(error)}`)
     }
   }
-  if (!checkOnly) await writePayloadParts(hamur, payloadFiles.values())
+  if (!checkOnly) await writePayloadParts(hamur, payloadFiles.values(), payloadDocuments)
   if (options.prerender.cache && !checkOnly)
     log.info(`Prerender: ${written.length - reused} rendered, ${reused} reused`)
   const exists = async (path: string): Promise<boolean> => {
