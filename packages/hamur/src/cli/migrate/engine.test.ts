@@ -113,7 +113,7 @@ describe("readApp", () => {
       "nuxt.config.ts:3 app.head same yes",
       "nuxt.config.ts:3 app.rootId same no",
       "nuxt.config.ts:4 unknownKey none no",
-      "nuxt.config.ts:5 @nuxt/image manual no",
+      "nuxt.config.ts:5 @nuxt/image manual yes",
       "nuxt.config.ts:5 modules same yes",
       "nuxt.config.ts:5 nuxt-unknown none no",
     ])
@@ -289,9 +289,9 @@ describe("planApp", () => {
     const { migration, changes } = await planApp(dir, nuxt)
     const after = (path: string) => changes.find((change) => change.path === path)!.after
     expect(after("server/api/item.ts")).toBe(
-      'import { defineHandler, getQuery } from "hamur/server";\n\nexport const apiItem = defineHandler({ route: "/api/item", method: "*", raw: true, handler: (_, { event }) => getQuery(event) })\n',
+      `import { defineHandler, getQuery } from 'hamur/server'\n\nexport const apiItem = defineHandler({ route: "/api/item", method: "*", raw: true, handler: (_, { event }) => getQuery(event) })\n`,
     )
-    expect(after("server/api/other.get.ts")).toContain('import { defineHandler as handler } from "hamur/server"')
+    expect(after("server/api/other.get.ts")).toContain("import { defineHandler as handler } from 'hamur/server'")
     expect(after("server/api/other.get.ts")).toContain("export const getApiOther = handler({")
     expect(after("server/index.ts")).toBe(
       'export { apiItem } from "./api/item.ts";\nexport { getApiOther } from "./api/other.get.ts";\n',

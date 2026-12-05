@@ -201,7 +201,13 @@ const vueApis: Api[] = [
 
 /** Names a module of the app adds to the auto-imports, listed for the modules the trial apps use; each applies when the app depends on one of the packages. */
 const moduleApis: Api[] = [
-  { name: "useBreakpoints", from: "@vueuse/core", status: "manual", when: ["@vueuse/nuxt"] },
+  {
+    name: "useBreakpoints",
+    from: "@vueuse/core",
+    status: "manual",
+    note: "added by `@vueuse/nuxt`",
+    when: ["@vueuse/nuxt"],
+  },
   {
     name: "useToast",
     status: "none",
