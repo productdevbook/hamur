@@ -1064,12 +1064,12 @@ export function createNavigator({
     `${path}${search} ${loaders.filter((record) => record.hasLoader).map((record) => record.name)}`
 
   let partReader: PartReader | undefined
-  const readPart: PartReader = (hash) =>
+  const readPart: PartReader = (hash, priority) =>
     (partReader ??= createPartReader(
       publicPath,
       fetcher,
       subresource?.(publicPath).crossOrigin === "use-credentials" ? "include" : undefined,
-    ))(hash)
+    ))(hash, priority)
   let payloadList: Promise<Set<string>> | undefined
   let listed: ReadonlySet<string> | undefined
   /** `_payloads.json`, asked for once per document where the build writes it. */

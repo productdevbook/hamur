@@ -124,6 +124,8 @@ A prerendered page is written once, at build time, and served as a file:
 
 A link to that page reads the data the build wrote, so its `load` does not run in the browser. `refresh()` and a URL with a query run `load`. See [Navigating to a prerendered page](/route-rules#navigating-to-a-prerendered-page).
 
+When prerendered pages share a layout's data, such as a navigation tree, every page gets the same object for it, so a `useMemo` on that data does not run again on the next page. Treat it as read-only: it is not frozen, and a change you make to it shows on every page that shares it. Copy it before you change it.
+
 ### Pages to prerender with `entries` and `dynamicParams`
 
 For a page such as `posts/[id].tsx`, the build has to know the ids. List them with `entries` in its `load` file:
