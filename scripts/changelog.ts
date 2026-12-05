@@ -214,7 +214,8 @@ function packagesSection({ published, unchanged }: NonNullable<RenderOptions["re
   const row = (cells: string[]) => `| ${cells.map((cell, column) => cell.padEnd(widths[column]!)).join(" | ")} |`
   const table = [row(rows[0]!), row(widths.map((width) => "-".repeat(width))), ...rows.slice(1).map(row)].join("\n")
   const rest = [...unchanged].sort(byName).map(([name, version]) => `${name} ${version}`)
-  return `### Packages\n\n${table}${rest.length ? `\n\nUnchanged, and still the versions to install with it: ${rest.join(", ")}.` : ""}`
+  const summary = `<details>\n<summary>Packages (${published.length})</summary>\n\n${table}\n\n</details>`
+  return `${summary}${rest.length ? `\n\nUnchanged, and still the versions to install with it: ${rest.join(", ")}.` : ""}`
 }
 
 export function renderNotes(commits: Commit[], options: RenderOptions = {}): string {
