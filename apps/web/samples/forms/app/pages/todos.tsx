@@ -28,7 +28,7 @@ export default function Todos() {
         <button disabled={form.pending}>Add</button>
       </Form>
       {form.pending ? <p>Saving…</p> : null}
-      {removal.failure ? <p role="alert">{(removal.failure.data as { message: string }).message}</p> : null}
+      {removal.failure ? <p role="alert">{removal.failure.data.message}</p> : null}
     </main>
   )
 }

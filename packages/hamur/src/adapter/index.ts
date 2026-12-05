@@ -170,6 +170,8 @@ export type {
   ActionRunner,
   ActionRunnerConfig,
   ActionSnapshot,
+  ActionValue,
+  FailureOf,
   RestoredResult,
 } from "../app/action-runner.ts"
 export type { Handler } from "../app/server-function.ts"

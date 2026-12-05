@@ -108,6 +108,8 @@ import type {
 import type {
   ActionOptions,
   ActionRunner,
+  ActionValue,
+  FailureOf,
   PrefetchOn,
   Handler,
   AfterNavigateHook,
@@ -122,7 +124,6 @@ import type {
 } from "hamur/adapter"
 import type { HandlerForm, HamurLinkProps } from "hamur/app"
 import type {
-  ActionFailure,
   AppContext,
   PickFrom,
   RouteLocation,
@@ -1189,10 +1190,10 @@ export function useAction<I, O>(
   options: ActionOptions<O> & { instance?: string | number } = {},
 ): {
   run: ActionRunner<I, O>["run"]
-  readonly state: O | undefined
+  readonly state: ActionValue<O> | undefined
   readonly pending: boolean
   readonly error: HamurError | undefined
-  readonly failure: ActionFailure | undefined
+  readonly failure: FailureOf<O> | undefined
   reset(): void
   subscribe(listener: () => void): () => void
 } {

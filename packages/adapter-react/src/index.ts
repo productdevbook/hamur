@@ -127,6 +127,8 @@ import type { LinkDefaults, LinkSlot, ResolvedLinkDefaults, UseLinkOptions } fro
 import type {
   ActionOptions,
   ActionRunner,
+  ActionValue,
+  FailureOf,
   FormStatus,
   PrefetchOn,
   Handler,
@@ -159,7 +161,6 @@ import type {
   RouterApi,
 } from "hamur/adapter"
 import type {
-  ActionFailure,
   AppContext,
   FormSubmitArgs,
   PendingRun,
@@ -649,10 +650,10 @@ export function useForm<I, O>(fn: Handler<I, O>): HandlerForm<I, O> {
 
 export interface UseActionResult<I, O> {
   run: ActionRunner<I, O>["run"]
-  state: O | undefined
+  state: ActionValue<O> | undefined
   pending: boolean
   error: HamurError | undefined
-  failure: ActionFailure | undefined
+  failure: FailureOf<O> | undefined
   reset(): void
 }
 

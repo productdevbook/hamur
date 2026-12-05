@@ -6,7 +6,7 @@ export default function Forms() {
   const data = useData<{ notes: string[] }>()
   const add = useAction(addNote)
   const clear = useAction(clearNotes)
-  const failure = () => add.failure() as { data: { text: string } } | undefined
+  const failure = add.failure
   return (
     <main>
       <h1>Forms</h1>
@@ -22,8 +22,8 @@ export default function Forms() {
       </Form>
       {add.pending() ? <p>Saving…</p> : null}
       {failure() ? <p>{failure()!.data.text}</p> : null}
-      {typeof add.state() === "string" ? <p>{add.state() as string}</p> : null}
-      {typeof clear.state() === "string" ? <p>{clear.state() as string}</p> : null}
+      {typeof add.state() === "string" ? <p>{add.state()}</p> : null}
+      {typeof clear.state() === "string" ? <p>{clear.state()}</p> : null}
       <nav>
         <Link to="/">Home</Link>
       </nav>

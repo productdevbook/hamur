@@ -111,6 +111,8 @@ import { prehydrate } from "hamur/adapter"
 import type {
   ActionOptions,
   ActionRunner,
+  ActionValue,
+  FailureOf,
   FormStatus,
   Handler,
   AfterNavigateHook,
@@ -151,7 +153,6 @@ import type {
   RouterApi,
 } from "hamur/adapter"
 import type {
-  ActionFailure,
   AppContext,
   PendingRun,
   PickFrom,
@@ -894,10 +895,10 @@ export function useForm<I, O>(fn: Handler<I, O>): HandlerForm<I, O> {
 
 export interface UseActionResult<I, O> {
   readonly run: ActionRunner<I, O>["run"]
-  readonly state: O | undefined
+  readonly state: ActionValue<O> | undefined
   readonly pending: boolean
   readonly error: HamurError | undefined
-  readonly failure: ActionFailure | undefined
+  readonly failure: FailureOf<O> | undefined
   reset(): void
 }
 

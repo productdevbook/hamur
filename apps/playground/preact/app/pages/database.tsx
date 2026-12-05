@@ -4,7 +4,7 @@ import { addTodo, clearTodos } from "#server"
 export default function Database() {
   const { todos } = useData<{ todos: Array<{ id: number; title: string }> }>()
   const add = useAction(addTodo)
-  const failure = add.failure as { data: { title: string } } | undefined
+  const { failure } = add
   return (
     <main>
       <h1>Database</h1>

@@ -30,6 +30,6 @@ export default class Database {
   readonly add = injectAction(addTodo)
 
   failure(): string | undefined {
-    return (this.add.failure()?.data as { title?: string } | undefined)?.title
+    return this.add.failure()?.data.title
   }
 }
