@@ -1249,6 +1249,7 @@ export function createNavigator({
   const linkMarks = dom ? createLinkMarks(document, baseURL) : undefined
   let pendingSince: number | undefined
   let counter = 0
+  let navigations = 0
   let committedId = 0
   /** The last tree `update` got is a pending tree. */
   let pendingShown = false
@@ -2200,6 +2201,7 @@ export function createNavigator({
   }
 
   function cancelPending(): void {
+    navigations++
     nextId()
     restoreScreen()
     unpainted = false
@@ -2725,6 +2727,7 @@ export function createNavigator({
     pop?: EntryState,
     steps = new Set<string>(),
   ): Promise<void> {
+    navigations++
     const id = nextId()
     skipView()
     dropPrimedReads()
@@ -5074,9 +5077,10 @@ export function createNavigator({
       !anchor.hasAttribute("data-hamur-trim") &&
       heldNavigation(new URL(decision.to, appLocation()), options.viewTransition)
     ) {
-      const seen = counter
+      const seen = navigations
       nextTask(() => {
-        if (destroyed || click !== clickCounter || seen !== counter) return dropSharedPrefetches(pageOf(target.href))
+        if (destroyed || click !== clickCounter || seen !== navigations)
+          return dropSharedPrefetches(pageOf(target.href))
         begin()
       })
       return true

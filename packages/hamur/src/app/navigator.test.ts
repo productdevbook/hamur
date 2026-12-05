@@ -851,6 +851,24 @@ describe("the repaint before a click navigation", () => {
       expect(location.href).toBe("http://localhost/plain")
     })
 
+    test("a refresh before the task does not drop the click", async () => {
+      const { started, navigator } = await heldSetup()
+      click("/fast")
+      void navigator.refresh()
+      await settle()
+      expect(started.map((entry) => entry.path)).toEqual(["/fast"])
+      expect(location.href).toBe("http://localhost/fast")
+    })
+
+    test("a pop back to the page on screen before the task drops the click", async () => {
+      const { started } = await heldSetup()
+      click("/fast")
+      pop("/", entry())
+      await settle()
+      expect(started).toEqual([])
+      expect(location.href).toBe("http://localhost/")
+    })
+
     test("a popstate that arrives before the task drops the click", async () => {
       const { started, navigator } = await heldSetup()
       const away = navigator.navigate("/plain")
