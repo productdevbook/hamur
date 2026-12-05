@@ -2095,8 +2095,8 @@ describe("apply works from what it applied", () => {
     const doc = fakeDocument()
     const counts = { scans: 0, created: 0 }
     for (const root of [doc.head, doc.body]) {
-      const query = root.querySelectorAll
-      root.querySelectorAll = (selector) => {
+      const query: (selector: string) => FakeElement[] = root.querySelectorAll
+      root.querySelectorAll = (selector: string) => {
         if (selector === "[data-hamur-head]") counts.scans++
         return query(selector)
       }
