@@ -779,7 +779,8 @@ function narrowSearch(search: string, keys: Iterable<string>): string {
 }
 
 /**
- * What a route's data was loaded for, the values of the params and query keys its run read (`reads`); without a record,
+ * What a route's data was loaded for, the values of the params and query keys its run read (`reads`) and the names of
+ * all of them, since a run that only asked for a name (`in`, `Object.keys`) recorded nothing; without a record,
  * its own params (a layout: all of them) and the query (with `searchKeys`, those keys). Equal for a route that may be kept.
  */
 function loadedFor(record: LazyRoute, params: ResolvedRoute["params"], search: string, reads?: UrlReads): string {
@@ -796,10 +797,15 @@ function loadedFor(record: LazyRoute, params: ResolvedRoute["params"], search: s
         ? reads.search.filter((key) => record.searchKeys!.includes(key))
         : reads.search
       : record.searchKeys
-  return JSON.stringify([
+  const values = [
     names.map((name) => [name, Object.hasOwn(params, name) ? params[name] : null]),
     keys ? narrowSearch(search, keys) : search,
-  ])
+  ]
+  if (!reads) return JSON.stringify(values)
+  const present = [...new Set(new URLSearchParams(search).keys())].filter(
+    (key) => !record.searchKeys || record.searchKeys.includes(key),
+  )
+  return JSON.stringify([...values, Object.keys(params).sort(), present.sort()])
 }
 
 /**

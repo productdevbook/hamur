@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
+import { createFetchLoop } from "../shared/fetch.ts"
 import { runLoaders, type BaseLoaderContext, type LoaderContext, type LoaderModule } from "./loader.ts"
 import { trackUrlReads, urlReadsOf, type UrlReads } from "./url-reads.ts"
 
@@ -35,27 +36,37 @@ async function readsOf(load: (ctx: LoaderContext) => unknown, searchKeys?: strin
 
 const nothing = { params: [], search: [] }
 
-test("a param read by name, by `in` or through ctx.route.params records that param", async () => {
+test("a param read by name or through ctx.route.params records that param", async () => {
   expect(await readsOf(({ params }) => params.lang)).toEqual({ params: ["lang"], search: [] })
-  expect(await readsOf(({ params }) => "slug" in params)).toEqual({ params: ["slug"], search: [] })
   expect(await readsOf(({ route }) => route.params.slug)).toEqual({ params: ["slug"], search: [] })
   expect(await readsOf(({ params: { lang } }) => lang)).toEqual({ params: ["lang"], search: [] })
 })
 
-test("any listing of ctx.params or ctx.route.params records every param", async () => {
-  const listings: Array<(ctx: LoaderContext) => unknown> = [
+test("asking only for names (`in`, `Object.keys`, `for…in`, an absent key) records nothing: the navigator compares the names of the params and query keys itself", async () => {
+  const names: Array<(ctx: LoaderContext) => unknown> = [
+    ({ params }) => "slug" in params,
     ({ params }) => Object.keys(params),
+    ({ params }) => {
+      const found: string[] = []
+      for (const name in params) found.push(name)
+      return found
+    },
+    ({ params }) => (params as Record<string, unknown>).missing,
+    ({ query }) => Object.keys(query),
+    ({ query }) => "q" in query,
+    ({ route }) => "page" in route.search,
+  ]
+  for (const load of names) expect(await readsOf(load)).toEqual(nothing)
+})
+
+test("any listing of ctx.params or ctx.route.params that reads the values records every param", async () => {
+  const listings: Array<(ctx: LoaderContext) => unknown> = [
     ({ params }) => Object.entries(params),
     ({ params }) => ({ ...params }),
-    ({ params }) => {
-      const names: string[] = []
-      for (const name in params) names.push(name)
-      return names
-    },
     ({ params }) => JSON.stringify(params),
     ({ route }) => Object.values(route.params),
   ]
-  for (const load of listings) expect(await readsOf(load)).toEqual({ params: true, search: [] })
+  for (const load of listings) expect(await readsOf(load)).toEqual({ params: ["lang", "slug"], search: [] })
 })
 
 test("a query key read from ctx.query, ctx.route.query or url.searchParams get, getAll and has records that key", async () => {
@@ -66,11 +77,17 @@ test("a query key read from ctx.query, ctx.route.query or url.searchParams get, 
   expect(await readsOf(({ url }) => url.searchParams.has("q"))).toEqual({ params: [], search: ["q"] })
 })
 
-test("any listing of ctx.query, ctx.route.query or url.searchParams records every key", async () => {
+test("any listing of ctx.query or ctx.route.query that reads the values records each key", async () => {
   const listings: Array<(ctx: LoaderContext) => unknown> = [
-    ({ query }) => Object.keys(query),
+    ({ query }) => Object.values(query),
     ({ query }) => ({ ...query }),
     ({ route }) => JSON.stringify(route.query),
+  ]
+  for (const load of listings) expect(await readsOf(load)).toEqual({ params: [], search: ["page", "tab"] })
+})
+
+test("any listing of url.searchParams records every key", async () => {
+  const listings: Array<(ctx: LoaderContext) => unknown> = [
     ({ url }) => [...url.searchParams.keys()],
     ({ url }) => [...url.searchParams.entries()],
     ({ url }) => url.searchParams.forEach(() => {}),
@@ -83,7 +100,7 @@ test("any listing of ctx.query, ctx.route.query or url.searchParams records ever
 
 test("any read of ctx.search records every key", async () => {
   expect(await readsOf(({ search }) => search.page)).toEqual({ params: [], search: true })
-  expect(await readsOf(({ route }) => "page" in route.search)).toEqual({ params: [], search: true })
+  expect(await readsOf(({ route }) => route.search.tab)).toEqual({ params: [], search: true })
 })
 
 test("without a search schema ctx.search is ctx.query, so a read of one key records that key", async () => {
@@ -105,6 +122,45 @@ test("without a search schema ctx.search is ctx.query, so a read of one key reco
     [true, true, "2"],
     { params: [], search: ["page"] },
   ])
+})
+
+test("structuredClone, JSON.stringify, a spread and a $fetch body take params, query and search as before and record every key", async () => {
+  const sent: unknown[] = []
+  const fetchSpy = spyOn(globalThis, "fetch").mockImplementation((async (_input: unknown, init?: RequestInit) => {
+    sent.push(JSON.parse(String(init?.body)))
+    return new Response("{}", { headers: { "content-type": "application/json" } })
+  }) as typeof fetch)
+  try {
+    const $fetch = createFetchLoop()
+    const uses: Array<[string, (value: object) => unknown]> = [
+      ["structuredClone", (value) => structuredClone(value)],
+      ["JSON.stringify", (value) => JSON.parse(JSON.stringify(value))],
+      ["spread", (value) => ({ ...value })],
+      [
+        "$fetch body",
+        async (value) => (await $fetch("http://localhost/api", { method: "POST", body: value }), sent.at(-1)),
+      ],
+    ]
+    for (const [name, use] of uses) {
+      const ctx = context()
+      for (const part of ["params", "query", "search"] as const) {
+        const [outcome] = await runLoaders(
+          [{ name: "doc", loader: async () => ({ load: (run: LoaderContext) => use(run[part]) }) as LoaderModule }],
+          ctx,
+        )
+        expect([name, part, outcome?.type === "data" && outcome.data]).toEqual([name, part, { ...ctx[part] }])
+        expect([name, part, outcome?.type === "data" && outcome.urlReads]).toEqual([
+          name,
+          part,
+          part === "params"
+            ? { params: ["lang", "slug"], search: [] }
+            : { params: [], search: part === "query" ? ["page", "tab"] : true },
+        ])
+      }
+    }
+  } finally {
+    fetchSpy.mockRestore()
+  }
 })
 
 test("url.pathname and route.path record every param", async () => {

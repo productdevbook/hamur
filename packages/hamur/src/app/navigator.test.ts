@@ -5317,7 +5317,7 @@ describe("URL reads", () => {
     expect(runs).toEqual({ layout: 2, page: 2 })
   })
 
-  test("a page whose load reads query.page is kept when another key changes and runs when page changes", async () => {
+  test("a page whose load reads query.page is kept when another key changes its value, and runs when page changes or a key comes or goes", async () => {
     const byPage: Load = ({ query }) => ({ page: query.page })
     const { nav, runs } = readsSetup(
       { layout: () => ({ tree: "" }), page: byPage },
@@ -5332,6 +5332,8 @@ describe("URL reads", () => {
     expect(runs).toEqual({ layout: 0, page: 0 })
     await nav.navigate("/list?tab=b&page=2")
     expect(runs).toEqual({ layout: 0, page: 1 })
+    await nav.navigate("/list?page=2")
+    expect(runs).toEqual({ layout: 1, page: 2 })
   })
 
   test("a page below a layout that ran is not kept, though the parts it read are the same", async () => {

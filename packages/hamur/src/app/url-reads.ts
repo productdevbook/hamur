@@ -23,7 +23,13 @@ export interface UrlReadsTracker {
   reads(): UrlReads
 }
 
-/** Records what a `load` run reads from its URL parts; nothing while `quiet()` holds (inside `ctx.untrack`) or after `stop()`. */
+/**
+ * Records what a `load` run reads from its URL parts; nothing while `quiet()` holds (inside `ctx.untrack`) or after `stop()`.
+ * `params`, `query`, `search` and `route` are plain objects whose own properties record the read, so `structuredClone`,
+ * `postMessage` and a fetch body take them as before, and a listing that reads the values records each key; asking only
+ * for names (`in`, `Object.keys`) records nothing, which is why a route is kept only while the names of its params and
+ * query keys are the same too. Once the run settled, the views hold their values as plain data.
+ */
 export function trackUrlReads(quiet: () => boolean = () => false): UrlReadsTracker {
   const params = new Set<string>()
   const keys = new Set<string>()
@@ -37,28 +43,33 @@ export function trackUrlReads(quiet: () => boolean = () => false): UrlReadsTrack
   const everyKey = () => void (on() && (allKeys = true))
   const everything = () => (everyParam(), everyKey())
 
-  function record<T extends object>(target: T, one: (name: string) => void, every: () => void): T {
-    return new Proxy(target, {
-      get(object, prop, receiver) {
-        if (typeof prop === "string") one(prop)
-        return Reflect.get(object, prop, receiver)
-      },
-      has(object, prop) {
-        if (typeof prop === "string") one(prop)
-        return Reflect.has(object, prop)
-      },
-      getOwnPropertyDescriptor(object, prop) {
-        if (typeof prop === "string") one(prop)
-        return Reflect.getOwnPropertyDescriptor(object, prop)
-      },
-      ownKeys(object) {
-        every()
-        return Reflect.ownKeys(object)
-      },
+  const settled: Array<() => void> = []
+
+  function accessors<T extends object>(target: T, get: (name: string) => () => unknown): T {
+    const view = {} as T
+    const own = (name: string, value: unknown) =>
+      void Object.defineProperty(view, name, { value, enumerable: true, configurable: true, writable: true })
+    for (const name of Object.keys(target))
+      Object.defineProperty(view, name, {
+        enumerable: true,
+        configurable: true,
+        get: get(name),
+        set(value: unknown) {
+          own(name, value)
+        },
+      })
+    settled.push(() => {
+      for (const name of Object.keys(view))
+        if (Object.getOwnPropertyDescriptor(view, name)?.get) own(name, (target as Record<string, unknown>)[name])
     })
+    return view
   }
 
-  const whole = <T extends object>(target: T): T => record(target, everyKey, everyKey)
+  function record<T extends object>(target: T, read: (name: string) => void): T {
+    return accessors(target, (name) => () => (read(name), (target as Record<string, unknown>)[name]))
+  }
+
+  const whole = <T extends object>(target: T): T => record(target, everyKey)
 
   function searchParams(target: URLSearchParams): URLSearchParams {
     return new Proxy(target, {
@@ -96,22 +107,21 @@ export function trackUrlReads(quiet: () => boolean = () => false): UrlReadsTrack
       if (!view) views[kind].set(target, (view = make(target)))
       return view
     })
-  const paramsView = <T>(value: T) => viewOf("params", value, (target) => record(target, param, everyParam))
-  const queryView = <T>(value: T) => viewOf("query", value, (target) => record(target, key, everyKey))
+  const paramsView = <T>(value: T) => viewOf("params", value, (target) => record(target, param))
+  const queryView = <T>(value: T) => viewOf("query", value, (target) => record(target, key))
   const searchView = <T>(value: T, query: unknown) =>
     (value as unknown) === query ? queryView(value) : viewOf("search", value, whole)
 
   function route(target: ResolvedRoute): ResolvedRoute {
-    return new Proxy(target, {
-      get(object, prop, receiver) {
-        if (prop === "params") return paramsView(object.params)
-        if (prop === "query") return queryView(object.query)
-        if (prop === "search") return searchView(object.search, object.query)
-        if (prop === "path") everyParam()
-        else if (prop === "fullPath" || prop === "mask") everything()
-        return Reflect.get(object, prop, receiver)
-      },
-    })
+    const parts: Record<string, () => unknown> = {
+      params: () => paramsView(target.params),
+      query: () => queryView(target.query),
+      search: () => searchView(target.search, target.query),
+      path: () => (everyParam(), target.path),
+      fullPath: () => (everything(), target.fullPath),
+      mask: () => (everything(), target.mask),
+    }
+    return accessors(target, (name) => parts[name] ?? (() => (target as unknown as Record<string, unknown>)[name]))
   }
 
   return {
@@ -123,7 +133,10 @@ export function trackUrlReads(quiet: () => boolean = () => false): UrlReadsTrack
       url: watch(parts.url, url),
       route: watch(parts.route, route),
     }),
-    stop: () => void (stopped = true),
+    stop() {
+      stopped = true
+      for (const settle of settled.splice(0)) settle()
+    },
     reads: () => ({
       params: allParams || [...params].sort(),
       search: allKeys || [...keys].sort(),
