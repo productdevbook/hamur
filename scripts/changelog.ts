@@ -286,10 +286,10 @@ export async function packagesAt(root: string, ref: string): Promise<PackageAt[]
   return found
 }
 
-/** The packages whose `version` at `tag` differs from the one at the tag before it; a package new since then counts, and every one when there is no tag before. */
-export async function releasedAt(root: string, tag: string): Promise<PackageAt[]> {
-  const now = await packagesAt(root, tag)
-  const before = await previousTag(root, tag, tag)
+/** The packages whose `version` at `ref` (the tag by default) differs from the one at the tag before `tag`; a package new since then counts, and every one when there is no tag before. */
+export async function releasedAt(root: string, tag: string, ref = tag): Promise<PackageAt[]> {
+  const now = await packagesAt(root, ref)
+  const before = await previousTag(root, tag, ref)
   if (!before) return now
   const then = new Map((await packagesAt(root, before)).map((item) => [item.dir, item.version]))
   return now.filter((item) => then.get(item.dir) !== item.version)

@@ -162,6 +162,7 @@ describe("the preview packages", () => {
 
 describe("the release", () => {
   const { workflow } = workflows.find(({ file }) => file === "release.yml")!
+  const check = workflows.find(({ file }) => file === "check.yml")!.workflow
 
   test("publishes without a token, in a job that runs nothing of the repository", () => {
     expect(JSON.stringify(workflow)).not.toMatch(/NPM_TOKEN|_authToken/)
@@ -207,6 +208,19 @@ describe("the release", () => {
     }
   })
 
+  test("check rehearses a release commit's own release, and the next patch on any other commit", () => {
+    const { steps: packed } = check.jobs.packed!
+    const names = packed.map(({ name }) => name)
+    const build = packed.find(({ name }) => name === "Build and pack the packages")!.run!
+    expect(build.split("\n")[0]).toBe("bun scripts/release.ts --rehearse")
+    expect(build).not.toMatch(/--dry-run|version=/)
+    const dryRun = packed.find(({ name }) => name === "Rehearse the publish")!.run!
+    expect(dryRun).toContain("npm publish")
+    expect(dryRun).toContain("--dry-run")
+    expect(names.indexOf("Build and pack the packages")).toBeLessThan(names.indexOf("Rehearse the publish"))
+    expect(names.indexOf("Rehearse the publish")).toBeLessThan(names.indexOf("Try them in new apps"))
+  })
+
   test("every other step that builds publish copies rehearses the next patch as the release does by hand", () => {
     const rehearsal =
       /^ *version=\$\(jq -r \.version packages\/hamur\/package\.json\)\n *bun scripts\/release\.ts "\$\{version%\.\*\}\.\$\(\(\$\{version##\*\.\} \+ 1\)\)" --dry-run --skip-git --skip-checks$/m
@@ -220,9 +234,9 @@ describe("the release", () => {
       const calls = step.run!.split("\n").filter((line) => line.includes("scripts/release.ts"))
       for (const call of calls)
         expect(`${at}: ${call.trim()}`).toMatch(
-          /--preview="\$SHA"$|--tag="\$GITHUB_REF_NAME"$|--dry-run --skip-git --skip-checks$/,
+          /--preview="\$SHA"$|--tag="\$GITHUB_REF_NAME"$|--rehearse$|--dry-run --skip-git --skip-checks$/,
         )
-      if (!at.startsWith("preview.yml")) expect(step.run!, at).toMatch(rehearsal)
+      if (at.startsWith("release.yml")) expect(step.run!, at).toMatch(rehearsal)
     }
   })
 
