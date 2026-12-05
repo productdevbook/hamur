@@ -1,5 +1,7 @@
 <script lang="ts">
-export const meta = { rules: { stream: true } }
+import type { PageMeta } from "hamur/app"
+
+export const meta = { rules: { stream: true } } satisfies PageMeta
 </script>
 
 <script setup lang="ts">

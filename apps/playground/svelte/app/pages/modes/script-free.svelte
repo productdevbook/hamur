@@ -1,5 +1,7 @@
 <script module lang="ts">
-  export const meta = { scripts: false }
+  import type { PageMeta } from "hamur/app"
+
+  export const meta = { scripts: false } satisfies PageMeta
 </script>
 
 <h1>Script-free</h1>

@@ -1,7 +1,8 @@
 import { Await, ServerIsland, useData } from "@hamur/adapter-react"
+import type { PageMeta } from "hamur/app"
 import type { Route } from "./+types/shell"
 
-export const meta = { rules: { prerender: "shell" } }
+export const meta = { rules: { prerender: "shell" } } satisfies PageMeta
 
 export default function Shell() {
   const { name, stock } = useData<Route.Name>()

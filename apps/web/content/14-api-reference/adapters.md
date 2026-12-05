@@ -220,8 +220,11 @@ The islands of one page share one state store, made from the payload's `state`: 
 | `IslandProps`                            | exported                                | exported                                   | exported                      | —                               | exported                                      | —                                              |
 
 ```tsx
+import type { PageMeta } from "hamur/app"
 import Counter from "../islands/Counter"
+
 export const meta = { hydrate: "islands" } satisfies PageMeta
+
 export default function Post() {
   return (
     <>
@@ -237,8 +240,11 @@ export default function Post() {
 
 ```vue
 <script lang="ts">
-export const meta = { hydrate: "islands" }
+import type { PageMeta } from "hamur/app"
+
+export const meta = { hydrate: "islands" } satisfies PageMeta
 </script>
+
 <script setup lang="ts">
 import { Island } from "@hamur/adapter-vue"
 import Counter from "../islands/Counter.vue"
@@ -253,9 +259,10 @@ In Angular, `Island` is the component `hamur-island` with the inputs `component`
 ```ts
 import { Component } from "@angular/core"
 import { Island } from "@hamur/adapter-angular"
+import type { PageMeta } from "hamur/app"
 import Counter from "../islands/Counter.ts"
 
-export const meta = { hydrate: "islands" }
+export const meta = { hydrate: "islands" } satisfies PageMeta
 
 @Component({
   imports: [Island],
@@ -289,8 +296,11 @@ export default defineIsland<{ start: number }>({
 
 // app/pages/blog/[slug].ts
 import { island } from "@hamur/adapter-html"
+import type { PageMeta } from "hamur/app"
 import counter from "../../islands/counter.ts"
-export const meta = { hydrate: "islands" }
+
+export const meta = { hydrate: "islands" } satisfies PageMeta
+
 export default () => `<article>…${island(counter, { start: 2 }, { on: "visible" })}</article>`
 ```
 
@@ -302,8 +312,11 @@ export default { framework: "html", experimental: { islands: { libraries: ["reac
 
 // app/pages/index.ts
 import { island } from "@hamur/adapter-html"
+import type { PageMeta } from "hamur/app"
 import Counter from "../islands/Counter.tsx"
-export const meta = { hydrate: "islands" }
+
+export const meta = { hydrate: "islands" } satisfies PageMeta
+
 export default () => `<article>…${island(Counter, { start: 2 }, { on: "visible" })}</article>`
 ```
 

@@ -169,7 +169,7 @@ export const add: Command = {
         const local = camelName(leaf)
         const binding = local === "" || isReserved(local) ? "middleware" : local
         const from = posix(relative(pagesDir, path))
-        hint = `Import it where it runs, for every route in ${shown(join(pagesDir, "_meta.ts"))}: import ${binding} from "${from.startsWith(".") ? from : `./${from}`}"; export const meta = { middleware: [${binding}] }`
+        hint = `Import it where it runs, for every route in ${shown(join(pagesDir, "_meta.ts"))}: import type { PageMeta } from "hamur/app"; import ${binding} from "${from.startsWith(".") ? from : `./${from}`}"; export const meta = { middleware: [${binding}] } satisfies PageMeta`
         break
       }
       case "plugin":

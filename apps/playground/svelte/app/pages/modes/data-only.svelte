@@ -1,5 +1,7 @@
 <script module lang="ts">
-  export const meta = { ssr: "data-only" }
+  import type { PageMeta } from "hamur/app"
+
+  export const meta = { ssr: "data-only" } satisfies PageMeta
 </script>
 
 <script lang="ts">

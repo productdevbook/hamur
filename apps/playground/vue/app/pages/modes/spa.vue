@@ -1,5 +1,7 @@
 <script lang="ts">
-export const meta = { ssr: false }
+import type { PageMeta } from "hamur/app"
+
+export const meta = { ssr: false } satisfies PageMeta
 </script>
 
 <template>
