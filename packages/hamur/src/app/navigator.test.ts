@@ -2484,7 +2484,7 @@ describe("tap, render and prefetchDelay", () => {
     const sent: unknown[] = []
     const refuse = async (input: unknown) => {
       sent.push(input)
-      return jsonResponse({ status: 401, message: "Sign in first" }, { status: 401 })
+      return routesAnswer({ post: { error: { status: 401, message: "Sign in first" } } })
     }
     const { fire, cleanup } = prefetchSetup(undefined, { fetch: refuse })
     try {

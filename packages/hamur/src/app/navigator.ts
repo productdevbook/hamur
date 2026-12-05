@@ -5033,7 +5033,6 @@ export function createNavigator({
     const mode = anchor && linkOption(anchor, "data-hamur-prefetch")
     if (
       !href ||
-      (event.type === "focusin" && anchor === pressed) ||
       mode == null ||
       !prefetchMode(mode).hover ||
       hoverTimers.has(anchor!) ||
@@ -5062,7 +5061,7 @@ export function createNavigator({
     hoverTimers.delete(anchor!)
   }
   listen("mouseover", onHover)
-  listen("focusin", onHover)
+  listen("focusin", (event) => void (anchorOf(event) === pressed || onHover(event)))
   listen("mouseout", onLeave)
   listen("focusout", onLeave)
   // A press focuses the link it is over; the hover has prefetched it, and a second request can only repeat a refused answer before the click.
