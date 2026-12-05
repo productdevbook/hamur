@@ -48,9 +48,8 @@ function entangledRoutes(data: Record<string, unknown>): Set<string> {
         continue
       }
       owners.set(item, route)
-      if (item instanceof Map) for (const entry of item) stack.push(...entry)
-      else if (item instanceof Set) stack.push(...item)
-      else stack.push(...Object.values(item))
+      if (item instanceof Map) for (const [key, entry] of item) stack.push(key, entry)
+      else for (const entry of item instanceof Set ? item : Object.values(item)) stack.push(entry)
     }
   }
   return entangled
