@@ -3,6 +3,7 @@ import type { DataResult } from "./data.ts"
 import {
   canAutoPrefetch,
   createDataCache,
+  createHeldPayloads,
   createPrefetchQueue,
   prefetchAttribute,
   prefetchDelayOf,
@@ -20,21 +21,22 @@ test("prefetchMode reads a space-separated list", () => {
   expect(prefetchMode("hover render")).toEqual({ ...off, hover: true, render: true })
   expect(prefetchMode("none")).toEqual(off)
   expect(prefetchMode("false")).toEqual(off)
-  expect(prefetchMode(null)).toEqual({ ...off, hover: true })
-  expect(prefetchMode("")).toEqual({ ...off, hover: true })
-  expect(prefetchMode("bogus")).toEqual({ ...off, hover: true })
+  const fallback = { hover: true, visible: true, tap: true, render: false }
+  expect(prefetchMode(null)).toEqual(fallback)
+  expect(prefetchMode("")).toEqual(fallback)
+  expect(prefetchMode("yes")).toEqual(fallback)
 })
 
 test("prefetchAttribute renders the trigger list", () => {
-  expect(prefetchAttribute({})).toBe("hover")
+  expect(prefetchAttribute({})).toBe("hover visible tap")
   expect(prefetchAttribute({ prefetchOn: "interaction" })).toBe("hover")
   expect(prefetchAttribute({ prefetchOn: "visibility" })).toBe("visible")
   expect(prefetchAttribute({ prefetchOn: { visibility: true, interaction: true } })).toBe("hover visible")
   expect(prefetchAttribute({ prefetchOn: { visibility: true } })).toBe("visible")
   expect(prefetchAttribute({ prefetchOn: {} })).toBe("none")
-  expect(prefetchAttribute({ prefetch: true })).toBe("hover")
+  expect(prefetchAttribute({ prefetch: true })).toBe("hover visible tap")
   expect(prefetchAttribute({ prefetch: false })).toBe("none")
-  expect(prefetchAttribute({ prefetch: "hover" as never })).toBe("hover")
+  expect(prefetchAttribute({ prefetch: "hover" as never })).toBe("hover visible tap")
   expect(prefetchAttribute({ prefetchOn: "tap" })).toBe("tap")
   expect(prefetchAttribute({ prefetchOn: "render" })).toBe("render")
   expect(prefetchAttribute({ prefetchOn: { interaction: true, tap: true, render: true } })).toBe("hover tap render")
@@ -122,6 +124,39 @@ test("the prefetch queue starts the last added first, at most limit at once, and
   await Bun.sleep(0)
   expect(idle).toEqual([])
   expect(started).toEqual(["e", "d", "c"])
+})
+
+test("remove takes a queued item out before it starts", () => {
+  const idle: Array<() => void> = []
+  const started: string[] = []
+  const queue = createPrefetchQueue<string>(async (href) => void started.push(href), {
+    idle: (fn) => void idle.push(fn),
+  })
+  for (const href of ["a", "b", "c"]) queue.add(href)
+  expect(queue.remove("b")).toBe(true)
+  expect(queue.remove("x")).toBe(false)
+  idle.shift()!()
+  expect(started).toEqual(["c", "a"])
+  expect(queue.remove("a")).toBe(false)
+})
+
+test("held payloads answer a URL once until cleared, keep only data, and drop the least recently used past max", async () => {
+  const held = createHeldPayloads({ max: 2 })
+  let reads = 0
+  const read = async () => data(++reads)
+  expect(await held.read("/a", read)).toEqual(data(1))
+  expect(await held.read("/a", read)).toEqual(data(1))
+  await held.read("/b", read)
+  await held.read("/a", read)
+  await held.read("/c", read)
+  expect([held.has("/a"), held.has("/b"), held.has("/c")]).toEqual([true, false, true])
+  held.read("/r", async () => ({ type: "reload" }))
+  held.read("/f", async () => Promise.reject(new Error("offline")))
+  await Bun.sleep(0)
+  expect([held.has("/r"), held.has("/f")]).toEqual([false, false])
+  held.clear()
+  expect(held.has("/a")).toBe(false)
+  expect(reads).toBe(3)
 })
 
 test("automatic prefetch is off under saveData or a 2g connection", () => {

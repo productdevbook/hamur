@@ -289,7 +289,6 @@ export function createDefaults(dev: boolean): HamurConfig {
         pendingClass: "router-link-pending",
         externalRelAttribute: "noopener noreferrer",
         prefetch: true,
-        prefetchOn: "interaction",
         prefetchDelay: 0,
       },
       speculationRules: false,

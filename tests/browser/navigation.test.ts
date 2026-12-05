@@ -5,6 +5,7 @@ import {
   browserTest,
   doorId,
   eachPreview,
+  editFile,
   preview,
   previewChanged,
   SERVER_TIMEOUT,
@@ -430,6 +431,9 @@ browserDescribe("stable client chunks through the import map", () => {
       let manifest: { routes: Record<string, { js: string[] }>; importMap: Record<string, string> }
       beforeAll(async () => {
         server = await previewChanged(library, "c200", async (root) => {
+          await editFile(root, "hamur.config.ts", (source) =>
+            source.replace("app: {", 'app: { link: { prefetchOn: "interaction" },'),
+          )
           await Bun.write(join(root, "app/utils/heavy.ts"), heavyModule)
           await Bun.write(join(root, "app/utils/lazy.ts"), lazyModule)
           for (const [path, text] of Object.entries(files)) await Bun.write(join(root, path), text)
@@ -919,4 +923,45 @@ browserDescribe("a layout load runs again only when the URL parts it read change
       expect(page.problems()).toEqual([])
     },
   )
+})
+
+const restorePage = (name: string, other: string) => `import { Link, useData } from "@hamur/adapter-react";
+export default function Restore() {
+  return (<main><h1>{"Restore " + useData<{ name: string }>().name}</h1><Link to="/restore-${other}">to restore ${other}</Link></main>);
+}
+`
+
+browserDescribe("back and forward show what the entry showed", () => {
+  let server: Awaited<ReturnType<typeof previewChanged>>
+  beforeAll(async () => {
+    server = await previewChanged("react", "restore", async (root) => {
+      for (const [name, other] of [
+        ["a", "b"],
+        ["b", "a"],
+      ] as const) {
+        await Bun.write(join(root, `app/pages/restore-${name}.tsx`), restorePage(name, other))
+        await Bun.write(
+          join(root, `app/pages/restore-${name}.load.ts`),
+          `export const load = () => ({ name: "${name}" });\n`,
+        )
+      }
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "restore-react", origin: () => server.origin, output: () => server?.output() ?? "" }
+
+  browserTest("back and forward between two pages with a load send no request", target, async (page) => {
+    await page.goto("/restore-a")
+    await page.waitForPage("Restore a", "/restore-a")
+    await page.click("to restore b")
+    await page.waitForPage("Restore b", "/restore-b")
+    const before = page.requests.length
+    await page.back()
+    await page.waitForPage("Restore a", "/restore-a")
+    await page.forward()
+    await page.waitForPage("Restore b", "/restore-b")
+    expect(page.requests.slice(before)).toEqual([])
+    expect(page.documents).toHaveLength(1)
+    expect(page.problems()).toEqual([])
+  })
 })

@@ -1,7 +1,6 @@
 import type { BunPlugin } from "bun"
 import type { HeadInput } from "../app/head.ts"
 import type { LinkDefaults } from "../app/link.ts"
-import type { PrefetchOn } from "../app/prefetch.ts"
 import type { GraphQLConfig, ResolvedGraphQLConfig } from "./graphql.ts"
 import type { HamurContext, HamurHooks } from "../build/context.ts"
 import type { HamurModule } from "../kit/module.ts"
@@ -857,7 +856,6 @@ export interface ResolvedConfig {
       pendingClass: string
       externalRelAttribute: string | false
       prefetch: boolean
-      prefetchOn: PrefetchOn
       prefetchDelay: number
     }
     speculationRules: false | SpeculationRules

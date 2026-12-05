@@ -131,7 +131,7 @@ export async function fetchPayloadList(
 }
 
 /** The text of the payload part `hash`; rejects when it cannot be read. */
-export type PartReader = (hash: string) => Promise<string>
+export type PartReader = (hash: string, priority?: RequestPriority) => Promise<string>
 
 /** How many payload parts a part reader holds. */
 export const HELD_PARTS = 32
@@ -143,7 +143,7 @@ export function createPartReader(
   credentials?: RequestCredentials,
 ): PartReader {
   const held = new Map<string, Promise<string>>()
-  return (hash) => {
+  return (hash, priority) => {
     const found = held.get(hash)
     if (found) {
       held.delete(hash)
@@ -151,7 +151,10 @@ export function createPartReader(
       return found
     }
     const url = `${publicPath}payload/${encodeURIComponent(hash)}.json`
-    const text = fetcher(url, credentials ? { credentials } : {}).then((response) => {
+    const text = fetcher(url, {
+      ...(credentials ? { credentials } : {}),
+      ...(priority ? { priority } : {}),
+    }).then((response) => {
       if (!response.ok) throw new Error(`${response.status} ${url}`)
       return response.text()
     })
@@ -167,12 +170,13 @@ async function fillParts(
   data: Record<string, unknown>,
   parts: Record<string, unknown>,
   read: PartReader | undefined,
+  priority?: RequestPriority,
 ): Promise<boolean> {
   const entries = Object.entries(parts)
   if (!entries.length) return true
   if (!read || entries.some(([, hash]) => typeof hash !== "string")) return false
   try {
-    const texts = await Promise.all(entries.map(([, hash]) => read(hash as string)))
+    const texts = await Promise.all(entries.map(([, hash]) => read(hash as string, priority)))
     entries.forEach(([route], at) => (data[route] = parse(texts[at]!)))
     return true
   } catch {
@@ -223,11 +227,13 @@ export async function fetchData(
   fetcher: Fetcher = (input, init) => globalThis.fetch(input, init),
   cache?: RequestCache,
   parts?: PartReader,
+  priority?: RequestPriority,
 ): Promise<DataResult> {
   const response = await fetcher(url, {
     headers: { accept: "application/json", ...deploymentHeaders() },
     signal,
     ...(cache ? { cache } : {}),
+    ...(priority ? { priority } : {}),
   })
   if (response.status === 401 && BROWSER_CHALLENGE.test(response.headers.get("www-authenticate") ?? ""))
     return { type: "reload" }
@@ -252,7 +258,7 @@ export async function fetchData(
   if (!response.ok || !isRecord(body?.data))
     return { type: "error", error: body?.error ?? new Error(`${response.status} ${url}`) }
   if (buildId && body.buildId !== buildId) return { type: "reload" }
-  if (body.parts !== undefined && !(isRecord(body.parts) && (await fillParts(body.data, body.parts, parts))))
+  if (body.parts !== undefined && !(isRecord(body.parts) && (await fillParts(body.data, body.parts, parts, priority))))
     return { type: "reload" }
   const { $async, $deferred, ...routes } = body.data
   return (
@@ -274,9 +280,10 @@ export async function fetchPayload(
   signal?: AbortSignal,
   fetcher?: Fetcher,
   parts?: PartReader,
+  priority?: RequestPriority,
 ): Promise<DataResult> {
   try {
-    const result = await fetchData(url, signal, fetcher, undefined, parts)
+    const result = await fetchData(url, signal, fetcher, undefined, parts, priority)
     return result.type === "data" ? result : { type: "reload" }
   } catch {
     return { type: "reload" }

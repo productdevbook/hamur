@@ -8,7 +8,7 @@ export interface PrefetchMode {
   render: boolean
 }
 
-/** `data-hamur-prefetch` value, a space-separated list of `hover`, `visible`, `tap` and `render`, or `none` (or `false`); an empty or unknown value means the default, `hover`. */
+/** `data-hamur-prefetch` value, a space-separated list of `hover`, `visible`, `tap` and `render`, or `none` (or `false`); an empty or unknown value means the default, `hover visible tap`. */
 export function prefetchMode(value: string | null): PrefetchMode {
   const words = (value ?? "").split(/\s+/)
   const mode = {
@@ -18,7 +18,8 @@ export function prefetchMode(value: string | null): PrefetchMode {
     render: words.includes("render"),
   }
   if (mode.hover || mode.visible || mode.tap || mode.render) return mode
-  return { ...mode, hover: !(words.includes("none") || words.includes("false")) }
+  const on = !(words.includes("none") || words.includes("false"))
+  return { hover: on, visible: on, tap: on, render: false }
 }
 
 export type PrefetchOn =
@@ -33,10 +34,13 @@ export interface PrefetchProps {
   prefetchOn?: PrefetchOn
 }
 
+/** What a `Link` prefetches on when neither it nor `app.link` names a trigger. */
+const DEFAULT_PREFETCH_ON = { interaction: true, visibility: true, tap: true } as const
+
 /** The `data-hamur-prefetch` value of a `Link`. */
 export function prefetchAttribute({ prefetch, prefetchOn }: PrefetchProps): string {
   if (prefetch === false) return "none"
-  const on = prefetchOn ?? "interaction"
+  const on: PrefetchOn = prefetchOn ?? DEFAULT_PREFETCH_ON
   const has = (name: "interaction" | "visibility" | "tap" | "render") =>
     on === name || (typeof on === "object" && on[name] === true)
   const words = [
@@ -111,7 +115,47 @@ export function createDataCache({
   }
 }
 
+/** How many payload answers a navigator holds. */
+export const HELD_PAYLOADS = 100
+
+export interface HeldPayloads {
+  /** The held answer of `url`, else `fetch()`'s, held once it is `data`. */
+  read(url: string, fetch: () => Promise<DataResult>): Promise<DataResult>
+  has(url: string): boolean
+  clear(): void
+}
+
+/** Payload file answers, held for the life of the document, the least recently used going first past `max`. */
+export function createHeldPayloads({ max = HELD_PAYLOADS }: { max?: number } = {}): HeldPayloads {
+  const entries = new Map<string, Promise<DataResult>>()
+  return {
+    read(url, fetch) {
+      const found = entries.get(url)
+      if (found) {
+        entries.delete(url)
+        entries.set(url, found)
+        return found
+      }
+      const answer = fetch()
+      entries.set(url, answer)
+      const drop = () => {
+        if (entries.get(url) === answer) entries.delete(url)
+      }
+      answer.then((result) => result.type === "data" || drop(), drop)
+      while (entries.size > max) entries.delete(entries.keys().next().value!)
+      return answer
+    },
+    has: (url) => entries.has(url),
+    clear() {
+      entries.clear()
+    },
+  }
+}
+
 export const VISIBLE_PREFETCH_LIMIT = 4
+
+/** How many payload files visible and render prefetches read for one page shown. */
+export const VISIBLE_DATA_LIMIT = 32
 
 /** Hover, focus, visible and render prefetches stay off under data-saver, a 2g connection or `prefers-reduced-data: reduce`; `tap` and `prefetch()` itself always run. */
 export function canAutoPrefetch(connection: { saveData?: boolean; effectiveType?: string } | undefined): boolean {
@@ -127,6 +171,8 @@ export function prefetchDelayOf(value: string | null): number {
 
 export interface PrefetchQueue<T> {
   add(item: T): void
+  /** Takes `item` out of the queue when it has not started; whether it was there. */
+  remove(item: T): boolean
   /** Drops the entries not yet started and returns them. */
   clear(): T[]
 }
@@ -163,6 +209,11 @@ export function createPrefetchQueue<T>(
     add(item) {
       queue.push(item)
       schedule()
+    },
+    remove(item) {
+      const at = queue.lastIndexOf(item)
+      if (at >= 0) queue.splice(at, 1)
+      return at >= 0
     },
     clear: () => queue.splice(0),
   }

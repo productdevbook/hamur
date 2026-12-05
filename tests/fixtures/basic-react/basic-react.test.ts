@@ -15,7 +15,7 @@ test("/ renders the home page with a Link", async () => {
   const html = await response.text()
   expect(html).toContain("<h1>Home</h1>")
   expect(html).toContain("Route <!-- -->/")
-  expect(html).toContain('<a href="/about" data-hamur-prefetch="hover">About</a>')
+  expect(html).toContain('<a href="/about" data-hamur-prefetch="hover visible tap">About</a>')
 })
 
 test("/about renders the about page with a replace Link", async () => {
@@ -24,7 +24,7 @@ test("/about renders the about page with a replace Link", async () => {
   const html = await fixture.html("/about")
   expect(html).toContain("<h1>About</h1>")
   expect(html).toContain("Route <!-- -->/about")
-  expect(html).toContain('<a href="/" data-hamur-prefetch="hover" data-hamur-replace="">Home</a>')
+  expect(html).toContain('<a href="/" data-hamur-prefetch="hover visible tap" data-hamur-replace="">Home</a>')
 })
 
 test("the document carries the payload and the client entry", async () => {

@@ -104,6 +104,8 @@ Give the data of a `load` a name with `depends`:
 
 By default every click on a link loads the page's data again. `staleTime` keeps it for a while: the page above sets 30 seconds, so going away and back within that time loads nothing.
 
+Back and forward are different: they show the page as you left it, with no request, for up to `gcTime` (five minutes) after you left it, unless a form, a server function, `refresh()` or a cookie change made its data old. A page that must load again on back exports `shouldRefresh`.
+
 Set it in a page's `meta`, or for every page with `app.data.staleTime`. See [the cache settings](/api-reference/data-details#the-client-data-cache).
 
 A `load` runs again only when a param or query key it read has changed: a layout that reads `params.lang` keeps its data while the visitor moves between pages of one language. Anything that lists `params` or the query, or reads the whole URL, counts as reading all of it.

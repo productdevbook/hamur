@@ -90,9 +90,11 @@ import { createRouteContextValues, RouteContextUnavailableError, type RouteConte
 import {
   canAutoPrefetch,
   createDataCache,
+  createHeldPayloads,
   createPrefetchQueue,
   prefetchDelayOf,
   prefetchMode,
+  VISIBLE_DATA_LIMIT,
   type PrefetchOptions,
   type PrefetchResult,
 } from "./prefetch.ts"
@@ -1062,12 +1064,12 @@ export function createNavigator({
       : undefined
   if (dom && paths.payloads) whenAppReady(app, () => void readPayloadList())
 
-  /** The payload file a server preset's page at `url` is read from instead of running its `load`; none for a URL with a query or in preview mode. */
-  async function payloadSource(url: URL, path: string): Promise<string | undefined> {
+  /** The payload file a server preset's page at `url` is read from instead of running its `load`; none for a URL with a query or in preview mode. A promise only while `_payloads.json` is on its way. */
+  function payloadSource(url: URL, path: string): string | undefined | Promise<string | undefined> {
     if (isPrerenderedData() || url.search || isPreviewMode(app)) return undefined
     if (hasPayloadFile(path, paths, listed)) return payloadURL(baseURL, path)
     const list = listed ? undefined : readPayloadList()
-    return list && hasPayloadFile(path, paths, await list) ? payloadURL(baseURL, path) : undefined
+    return list?.then((found) => (hasPayloadFile(path, paths, found) ? payloadURL(baseURL, path) : undefined))
   }
 
   /** `request`, waited out offline when `experimental.offlineRetry` is on. */
@@ -1129,6 +1131,19 @@ export function createNavigator({
   /** The kept routes' data each prefetched shared run read; it is used only while the navigation holds the same. */
   /** The data load each navigation runs now, by source; a prefetch of the same source joins it instead of running `load` again. */
   const inFlight = new Map<string, Promise<DataResult>>()
+  const heldPayloads = createHeldPayloads()
+  /** The payload files visible and render links asked for since the page on screen was shown. */
+  let visibleFiles = 0
+  /** A payload file's answer, held for the life of the document; an answer of another build drops every held one. */
+  function readFile(path: string, priority?: RequestPriority): Promise<DataResult> {
+    return heldPayloads.read(path, async () => {
+      const result = await (isPrerenderedData()
+        ? sendData(() => fetchData(path, undefined, fetcher, undefined, readPart, priority))
+        : fetchPayload(path, undefined, fetcher, readPart, priority))
+      if (result.type === "reload") heldPayloads.clear()
+      return result
+    })
+  }
   const sharedPrefetches = new Map<string, { page: string; held: Record<string, unknown>; run: AbortController }>()
   /** The target of an anchor's `href`; under the hash history `#/about` is the app path `/about`. */
   const anchorTarget = (href: string) => (hashed && href.startsWith("#/") ? withBase(href.slice(1), baseURL) : href)
@@ -1141,8 +1156,13 @@ export function createNavigator({
     anchor.classList.remove(...mark.classes)
   }
   /** Prefetches an anchor's target and adds its `data-hamur-prefetched-class` classes once it loaded, for as long as its `href` stays the same. */
-  async function prefetchAnchor(anchor: Element, href: string, options: PrefetchOptions): Promise<void> {
-    const result = await prefetch(anchorTarget(href), options, anchor.hasAttribute("data-hamur-reload"))
+  async function prefetchAnchor(
+    anchor: Element,
+    href: string,
+    options: PrefetchOptions,
+    visible = false,
+  ): Promise<void> {
+    const result = await prefetch(anchorTarget(href), options, anchor.hasAttribute("data-hamur-reload"), visible)
     const wanted = anchor.getAttribute("data-hamur-prefetched-class")?.split(/\s+/).filter(Boolean)
     if (
       !wanted?.length ||
@@ -1163,9 +1183,11 @@ export function createNavigator({
     hrefWatch.observe(document.body, { attributes: true, attributeFilter: ["href"], subtree: true })
     cleanups.push(() => hrefWatch?.disconnect())
   }
+  let visibleStarted: (anchor: Element) => void = noop
   const visibleQueue = createPrefetchQueue<Element>(async (anchor) => {
+    visibleStarted(anchor)
     const href = anchor.getAttribute("href")
-    if (href) await prefetchAnchor(anchor, href, { data: false })
+    if (href) await prefetchAnchor(anchor, href, { data: false }, true)
   })
   const chunkGraphPrefetch = () =>
     (globalThis as unknown as Record<string, (() => void) | undefined>)[appGlobal("_prefetch", appId)]
@@ -3119,6 +3141,7 @@ export function createNavigator({
 
     const commitHistory = () => {
       if (!unpainted && key === screenKey) saveScroll()
+      visibleFiles = 0
       committedId = id
       committing = true
       navigated = true
@@ -3388,9 +3411,12 @@ export function createNavigator({
     const loaders = loaderChain(caught.failure ? match.chain.slice(0, caught.failure.index) : match.chain, route.meta)
     const reuse = !(options.fresh || options.refreshAll || (!popstate && pageOf(url.href) === rendered))
     const forced = new Set<string>()
+    const restoreKey = popstate && reuse ? pop?.hamurKey : undefined
     let screenKept: Set<string>
+    let restorePages: Map<LazyRoute, PageModule> | undefined
     try {
       screenKept = reuse ? await keptRoutes(url, match, loaders, forced) : new Set()
+      if (restoreKey !== undefined) restorePages = await pageModules(loaders)
     } catch (error) {
       return failToErrorPage(error)
     }
@@ -3419,7 +3445,16 @@ export function createNavigator({
               popstate ? pop?.hamurKey : undefined,
             )
         const entry = found && underRuns(found, above) ? found : undefined
-        if (entry && now() - entry.loadedAt < times.staleTime) fromCache.set(record.name, entry)
+        const restoring = restoreKey !== undefined && !!entry?.historyKeys.has(restoreKey)
+        const refreshing =
+          restoring &&
+          askPage(restorePages?.get(record), {
+            currentUrl: new URL(rendered, base),
+            nextUrl: url,
+            defaultShouldRefresh: false,
+          }) === true
+        if (refreshing) break
+        if (entry && (restoring || now() - entry.loadedAt < times.staleTime)) fromCache.set(record.name, entry)
         else if (entry && times.background && !payloadPath)
           (fromCache.set(record.name, entry), staleNames.add(record.name))
         else break
@@ -3479,11 +3514,8 @@ export function createNavigator({
     let file: DataResult | undefined
     if (payloadPath !== undefined) {
       const fileStart = now()
-      const prefetched = dataCache.take(payloadPath)
-      const running = prefetched ?? fetchPayload(payloadPath, current.signal, fetcher, readPart)
-      inFlight.set(payloadPath, running)
-      const answer = await running
-      if (inFlight.get(payloadPath) === running) inFlight.delete(payloadPath)
+      const prefetched = heldPayloads.has(payloadPath)
+      const answer = await readFile(payloadPath)
       record.dataMs += now() - fileStart
       if (stale()) return dropStyles(id, await cssLoad)
       if (answer.type === "data") {
@@ -3525,21 +3557,23 @@ export function createNavigator({
         if (file) data = file
         else if (!fromFile && allKept() && (sameChain || fromCache.size > 0))
           data = { type: "data", data: {}, ...keptStatus() }
-        else if (fromFile || localRoutes(loaders, kept).size) {
+        else if (fromFile) {
+          const source = await loadSource(loaders, match.path, url.search)
+          if (heldPayloads.has(source)) prefetchedData = true
+          const dataStart = now()
+          data = await readFile(source)
+          record.dataMs += now() - dataStart
+        } else if (localRoutes(loaders, kept).size) {
           const source = await loadSource(loaders, match.path, url.search)
           const heldData = (shownPayload.data ?? {}) as Record<string, unknown>
           const held = (name: string) => (fromCache.has(name) ? fromCache.get(name)!.data : heldData[name])
-          const load = () =>
-            fromFile
-              ? sendData(() => fetchData(source, current.signal, fetcher, undefined, readPart), current.signal)
-              : localData(loaders, url, route, kept, held, current.signal, navigationContext)
+          const load = () => localData(loaders, url, route, kept, held, current.signal, navigationContext)
           const shared = sharedPrefetches.get(source)
           sharedPrefetches.delete(source)
           if (
-            !fromFile &&
-            (!shared ||
-              kept.size !== Object.keys(shared.held).length ||
-              [...kept].some((name) => !Object.hasOwn(shared.held, name) || shared.held[name] !== held(name)))
+            !shared ||
+            kept.size !== Object.keys(shared.held).length ||
+            [...kept].some((name) => !Object.hasOwn(shared.held, name) || shared.held[name] !== held(name))
           ) {
             shared?.run.abort()
             dataCache.take(source)
@@ -4064,10 +4098,12 @@ export function createNavigator({
     settle(record, { commit: true })
   }
 
+  /** `visible` is a visible or render link's prefetch: the chunks and, within the page's count, the payload file; never a `load`. */
   async function prefetch(
     to: string,
     { data = true }: PrefetchOptions = {},
     asDocument = false,
+    visible = false,
   ): Promise<PrefetchResult> {
     let url: URL
     try {
@@ -4094,26 +4130,28 @@ export function createNavigator({
     const loaders = shownLayout ? [shownLayout, ...match.chain] : match.chain
     let held: Promise<DataResult> | undefined
     let run: AbortController | undefined
-    const listing = data && listed === undefined && readPayloadList() !== undefined
+    const reading = data || (visible && visibleFiles < VISIBLE_DATA_LIMIT)
+    const listing = reading && listed === undefined && readPayloadList() !== undefined
     if (listing) loadModules(match.chain, false).catch(noop)
-    const payloadPath = data ? await payloadSource(url, match.path) : undefined
+    const source = !reading
+      ? undefined
+      : isPrerenderedData()
+        ? payloadURL(baseURL, match.path)
+        : payloadSource(url, match.path)
+    let payloadPath = source instanceof Promise ? await source : source
+    if (payloadPath !== undefined && visible && !heldPayloads.has(payloadPath)) {
+      if (visibleFiles < VISIBLE_DATA_LIMIT) visibleFiles++
+      else payloadPath = undefined
+    }
     if (payloadPath !== undefined) {
       if (!listing) loadModules(match.chain, false).catch(noop)
-      const file =
-        inFlight.get(payloadPath) ??
-        dataCache.prefetch(payloadPath, () => fetchPayload(payloadPath, undefined, fetcher, readPart))
-      if ((await file).type === "data") held = file
+      const file = readFile(payloadPath, visible ? "low" : undefined)
+      if ((await file).type === "data" || isPrerenderedData()) held = file
     }
-    if (!held && data && (isPrerenderedData() || hasLoaders(loaders))) {
-      const kept = isPrerenderedData()
-        ? new Set<string>()
-        : await keptRoutes(url, match, loaders).catch(() => new Set<string>())
+    if (!held && data && !isPrerenderedData() && hasLoaders(loaders)) {
+      const kept = await keptRoutes(url, match, loaders).catch(() => new Set<string>())
       const source = await loadSource(loaders, match.path, url.search)
       if (inFlight.has(source)) held = inFlight.get(source)
-      else if (isPrerenderedData())
-        held = dataCache.prefetch(source, () =>
-          sendData(() => fetchData(source, undefined, fetcher, undefined, readPart)),
-        )
       else if (localRoutes(loaders, kept).size) {
         const shown = (shownPayload.data ?? {}) as Record<string, unknown>
         const heldRoutes = Object.fromEntries([...kept].map((name) => [name, shown[name]]))
@@ -4135,7 +4173,13 @@ export function createNavigator({
       if (resolved.meta.scripts === false) return prefetchDocument(url)
       const name = layoutName(resolved.meta, layouts)
       if (cssURL) prefetchStyles(targetCss(match.chain, name))
+      const loadChunks = loaderChain(match.chain, resolved.meta).flatMap((record) =>
+        record.hasLoader && typeof record.sharedLoader === "function"
+          ? [(record.sharedLoader as () => Promise<unknown>)()]
+          : [],
+      )
       if (name !== undefined) await layouts[name]!()
+      await Promise.all(loadChunks)
     } catch (error) {
       chunkError = error
     }
@@ -5115,6 +5159,7 @@ export function createNavigator({
       (globalThis.navigator as { connection?: { saveData?: boolean; effectiveType?: string } } | undefined)?.connection,
     )
   let pressed: Element | undefined
+  let hoverPrefetched: Element | undefined
   const onHover = (event: Event) => {
     const anchor = anchorOf(event)
     const href = anchor?.getAttribute("href")
@@ -5129,13 +5174,17 @@ export function createNavigator({
     )
       return
     const delay = prefetchDelayOf(linkOption(anchor!, "data-hamur-prefetch-delay"))
-    if (!delay) return void prefetchAnchor(anchor!, href, { data: dataPrefetch })
+    if (!delay) {
+      hoverPrefetched = anchor!
+      return void prefetchAnchor(anchor!, href, { data: dataPrefetch })
+    }
     hoverTimers.set(
       anchor!,
       setTimeout(() => {
         hoverTimers.delete(anchor!)
-        if (anchor!.isConnected && anchor!.getAttribute("href") === href)
-          void prefetchAnchor(anchor!, href, { data: dataPrefetch })
+        if (!anchor!.isConnected || anchor!.getAttribute("href") !== href) return
+        hoverPrefetched = anchor!
+        void prefetchAnchor(anchor!, href, { data: dataPrefetch })
       }, delay),
     )
   }
@@ -5156,12 +5205,12 @@ export function createNavigator({
   listen("mousedown", (event) => void (pressed = anchorOf(event)))
   listen("mouseup", () => void (pressed = undefined))
   cleanups.push(clearHoverTimers)
-  // tap predicts the click about 100 ms later and fetches what it would, so canAutoPrefetch does not hold it back.
+  // tap predicts the click about 100 ms later and fetches what it would, so canAutoPrefetch does not hold it back; a link the hover prefetched is not asked again.
   const onTap = (event: Event) => {
     const anchor = anchorOf(event)
     const href = anchor?.getAttribute("href")
     const mode = anchor && linkOption(anchor, "data-hamur-prefetch")
-    if (href && mode != null && prefetchMode(mode).tap && !speculated(anchor!))
+    if (href && mode != null && prefetchMode(mode).tap && anchor !== hoverPrefetched && !speculated(anchor!))
       void prefetchAnchor(anchor!, href, { data: dataPrefetch })
   }
   listen(typeof PointerEvent === "function" ? "pointerdown" : "touchstart", onTap)
@@ -5173,14 +5222,14 @@ export function createNavigator({
     }
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
-        if (!entry.isIntersecting) continue
-        observer.unobserve(entry.target)
-        queue(entry.target)
+        visibleQueue.remove(entry.target)
+        if (entry.isIntersecting) queue(entry.target)
       }
     })
+    visibleStarted = (anchor) => observer.unobserve(anchor)
     const scan = (within: ParentNode) => {
       for (const anchor of within.querySelectorAll<HTMLAnchorElement>(
-        "a[data-hamur-prefetch~=visible], [data-hamur-prefetch~=visible] a[href], a[data-hamur-prefetch~=render], [data-hamur-prefetch~=render] a[href]",
+        "a[data-hamur-prefetch], [data-hamur-prefetch] a[href]",
       )) {
         if (seen.has(anchor) || (roots && nearestRoot(nodePath(anchor), roots) !== root)) continue
         const mode = prefetchMode(linkOption(anchor, "data-hamur-prefetch"))
@@ -5196,7 +5245,10 @@ export function createNavigator({
       for (const anchor of anchors) {
         if (!anchor.isConnected) continue
         if (prefetchMode(linkOption(anchor, "data-hamur-prefetch")).render) queue(anchor)
-        else observer.observe(anchor)
+        else {
+          observer.unobserve(anchor)
+          observer.observe(anchor)
+        }
       }
     }
     let scanning = false
@@ -5342,6 +5394,7 @@ export function createNavigator({
       stopWatching()
       linkMarks?.clear()
       dataCache.clear()
+      heldPayloads.clear()
       visibleQueue.clear()
       chunkQueue.clear()
       for (const cleanup of cleanups.splice(0)) cleanup()

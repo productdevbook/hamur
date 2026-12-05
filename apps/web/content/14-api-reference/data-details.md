@@ -147,7 +147,7 @@ The browser keeps the data of the `load` files it ran, by route and the values o
 | `app.data.refreshOnFocus`                | `false`      | a number of milliseconds: `refresh()` when the tab becomes visible, at most once in that time |
 | `app.data.refreshOnReconnect`            | `false`      | `true` calls `refresh()` when the browser is online again                                     |
 
-- Back and forward show the data the entry showed, under the same rule.
+- Back and forward show the data the entry showed, fresh or stale, with no request, until `gcTime` after it left the screen or a drop below; a page whose `shouldRefresh` answers `true` (asked with `defaultShouldRefresh: false`) loads instead. A prerendered page's data file is read once per tab.
 - The cache holds 100 entries.
 - A fresh entry skips the `load`, and with it any redirect or check inside. The handlers still check every call.
 - Every entry is dropped by `router.refresh()`, a successful `useAction` or `Form` call of a non-`GET` handler (unless it sets `refresh: false`), a non-`GET` `$fetch`, a GraphQL mutation and a cookie change. `refresh(key)` drops the entries with that key.

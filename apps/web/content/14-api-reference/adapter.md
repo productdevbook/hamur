@@ -1149,7 +1149,7 @@ function checkTransitionName(name: string): string
 
 ### `prefetchAttribute`, `PrefetchOn`, `PrefetchProps`, `PrefetchOptions`, `PrefetchResult`
 
-The rule behind the prefetch props of `Link`: `prefetchAttribute({ prefetch, prefetchOn })` returns the `data-hamur-prefetch` value. `prefetch: false` gives `none`; otherwise `prefetchOn` (default `"interaction"`) gives the words of its triggers in the order `hover` (`interaction`), `visible` (`visibility`), `tap` and `render`, such as `hover visible` or `hover tap`, and an object with no flag true gives `none`. `prefetch` is a boolean: the old strings `"hover"`, `"visible"` and `"none"` are ignored.
+The rule behind the prefetch props of `Link`: `prefetchAttribute({ prefetch, prefetchOn })` returns the `data-hamur-prefetch` value. `prefetch: false` gives `none`; otherwise `prefetchOn` (default `{ interaction: true, visibility: true, tap: true }`, so `hover visible tap`) gives the words of its triggers in the order `hover` (`interaction`), `visible` (`visibility`), `tap` and `render`, such as `hover visible` or `hover tap`, and an object with no flag true gives `none`. `prefetch` is a boolean: the old strings `"hover"`, `"visible"` and `"none"` are ignored.
 
 ```ts
 type PrefetchOn =

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
-import { browserDescribe, browserTest, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import { browserDescribe, browserTest, editFile, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 const CARD = "prefetch-lazy-card-marker"
 const TARGET = "prefetch-target-marker"
@@ -130,4 +130,60 @@ browserDescribe("chunk graph prefetch and prefetch with data: false", () => {
       )
     })
   }
+})
+
+const aheadPage = (name: string) => `import { useData } from "@hamur/adapter-react";
+export const meta = { layout: "ahead" };
+export default function Ahead() {
+  return <h1>{"ahead ${name} " + useData<{ n: number }>().n}</h1>;
+}
+`
+
+browserDescribe("links ahead of the click", () => {
+  let server: Awaited<ReturnType<typeof previewChanged>>
+  beforeAll(async () => {
+    server = await previewChanged("react", "ahead", async (root) => {
+      await editFile(root, "hamur.config.ts", (source) =>
+        source.replace(
+          "routeRules: {",
+          'routeRules: {\n    "/ahead-one": { prerender: true },\n    "/ahead-two": { prerender: true },',
+        ),
+      )
+      await Bun.write(
+        join(root, "app/layouts/ahead.tsx"),
+        `import { Link, useData } from "@hamur/adapter-react";
+export default function AheadLayout({ children }) {
+  return <><p id="items">{useData<{ items: number }>().items}</p><nav><Link to="/ahead-one">to one</Link> <Link to="/ahead-two">to two</Link></nav>{children}</>;
+}
+`,
+      )
+      await Bun.write(join(root, "app/layouts/ahead.load.ts"), `export const load = () => ({ items: 3 });\n`)
+      for (const [name, n] of [
+        ["one", 1],
+        ["two", 2],
+      ] as const) {
+        await Bun.write(join(root, `app/pages/ahead-${name}.tsx`), aheadPage(name))
+        await Bun.write(join(root, `app/pages/ahead-${name}.load.ts`), `export const load = () => ({ n: ${n} });\n`)
+      }
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "ahead-react", origin: () => server.origin, output: () => server?.output() ?? "" }
+
+  browserTest("a click on a link that was visible while the page was idle sends no request", target, async (page) => {
+    await page.goto("/ahead-one")
+    await page.waitForText("ahead one 1")
+    await page.waitFor(
+      async () => page.requests.some((url) => new URL(url).pathname === "/ahead-two/_payload.json"),
+      Boolean,
+      "the payload file of /ahead-two, fetched while idle",
+    )
+    await page.evaluate(`new Promise((resolve) => requestIdleCallback(() => setTimeout(resolve, 50)))`)
+    const before = page.requests.length
+    await page.click("to two")
+    await page.waitForText("ahead two 2")
+    expect(page.requests.slice(before)).toEqual([])
+    expect(page.documents).toHaveLength(1)
+    expect(page.problems()).toEqual([])
+  })
 })

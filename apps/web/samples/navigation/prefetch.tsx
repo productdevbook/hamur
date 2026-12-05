@@ -4,7 +4,7 @@ export default function Triggers() {
   const router = useRouter()
   return (
     <nav>
-      <Link to="/a">Hover or focus (default)</Link>
+      <Link to="/a">In view, hover, focus or tap (default)</Link>
       <Link to="/b" prefetchOn="interaction" prefetchDelay={150}>
         Hover, after 150 ms
       </Link>

@@ -292,16 +292,16 @@ describe("Link", () => {
 
   test('a javascript: target renders href="#" and a mailto: target is kept', async () => {
     expect(await html(() => h(Link, { to: "javascript:alert(1)" as string }, () => "X"))).toBe(
-      '<a href="#" data-hamur-prefetch="hover"><!--[-->X<!--]--></a>',
+      '<a href="#" data-hamur-prefetch="hover visible tap"><!--[-->X<!--]--></a>',
     )
     expect(await html(() => h(Link, { to: "mailto:a@b.c" }, () => "M"))).toBe(
-      '<a href="mailto:a@b.c" data-hamur-prefetch="hover"><!--[-->M<!--]--></a>',
+      '<a href="mailto:a@b.c" data-hamur-prefetch="hover visible tap"><!--[-->M<!--]--></a>',
     )
   })
 
   test("renders a plain anchor with prefetch data attribute", async () => {
     expect(await html(() => h(Link, { to: "/about" }, () => "About"))).toBe(
-      '<a href="/about" data-hamur-prefetch="hover"><!--[-->About<!--]--></a>',
+      '<a href="/about" data-hamur-prefetch="hover visible tap"><!--[-->About<!--]--></a>',
     )
   })
 
@@ -361,13 +361,13 @@ describe("Link", () => {
     ).toContain('data-hamur-prefetch="hover visible"')
     expect(await html(() => h(Link, { to: "/a", prefetch: false }, () => "A"))).toContain('data-hamur-prefetch="none"')
     expect(await html(() => h(Link, { to: "/a", noPrefetch: true }, () => "A"))).toBe(
-      '<a href="/a" data-hamur-prefetch="hover"><!--[-->A<!--]--></a>',
+      '<a href="/a" data-hamur-prefetch="hover visible tap"><!--[-->A<!--]--></a>',
     )
     expect(await html(() => h(Link, { to: "/a", href: "/b" }, () => "A"))).toBe(
-      '<a href="/a" data-hamur-prefetch="hover"><!--[-->A<!--]--></a>',
+      '<a href="/a" data-hamur-prefetch="hover visible tap"><!--[-->A<!--]--></a>',
     )
     expect(await html(() => h(Link, { to: "/a", prefetch: "hover" as never }, () => "A"))).toContain(
-      'data-hamur-prefetch="hover"',
+      'data-hamur-prefetch="hover visible tap"',
     )
   })
 
@@ -403,7 +403,7 @@ describe("Link", () => {
     expect(markup).toContain('data-hamur-prefetched-class="ready"')
     expect(markup).toContain('data-hamur-scroll="false"')
     expect(await html(() => h(Link, { to: "/a", scroll: true }, () => "A"))).toBe(
-      '<a href="/a" data-hamur-prefetch="hover"><!--[-->A<!--]--></a>',
+      '<a href="/a" data-hamur-prefetch="hover visible tap"><!--[-->A<!--]--></a>',
     )
   })
 
@@ -450,7 +450,7 @@ describe("Link", () => {
     expect(slot.attrs).toEqual({
       "aria-current": "page",
       href: "/base/b",
-      "data-hamur-prefetch": "hover",
+      "data-hamur-prefetch": "hover visible tap",
       "data-hamur-replace": "",
       "data-hamur-scroll": "false",
     })
@@ -484,7 +484,7 @@ describe("Link", () => {
 
     test("a Link with no app.link renders what it rendered before", async () => {
       expect(await page(() => h(Link, { to: "/a" }, () => "A"), withApp({}))).toBe(
-        '<a href="/a" data-hamur-prefetch="hover"><!--[-->A<!--]--></a>',
+        '<a href="/a" data-hamur-prefetch="hover visible tap"><!--[-->A<!--]--></a>',
       )
     })
 
@@ -553,7 +553,9 @@ describe("Link", () => {
         ...here,
         navigator: recordingNavigator(calls),
       } as Partial<RenderContext>)
-      expect(markup).toBe('<a aria-current="page" href="/about" data-hamur-prefetch="hover" data-hamur-replace>Go</a>')
+      expect(markup).toBe(
+        '<a aria-current="page" href="/about" data-hamur-prefetch="hover visible tap" data-hamur-replace>Go</a>',
+      )
       expect(slot).toMatchObject({ href: "/about", active: true, exact: true, pending: false })
       let prevented = false
       await slot.navigate({ preventDefault: () => (prevented = true) } as unknown as Event)
@@ -2512,7 +2514,7 @@ test("DefaultErrorPage is styled and links home with Link", async () => {
   expect(html).toMatch(/<main[^>]*style="[^"]*system-ui[^"]*text-align:\s?center[^"]*"/)
   expect(html).toMatch(/<h1[^>]*style="[^"]*font-size:\s?4rem[^"]*"[^>]*>404<\/h1>/)
   expect(html).toMatch(
-    /<a[^>]*href="\/"[^>]*data-hamur-prefetch="hover"[^>]*>Back home<\/a>|<a[^>]*data-hamur-prefetch="hover"[^>]*href="\/"[^>]*>Back home<\/a>/,
+    /<a[^>]*href="\/"[^>]*data-hamur-prefetch="hover visible tap"[^>]*>Back home<\/a>|<a[^>]*data-hamur-prefetch="hover visible tap"[^>]*href="\/"[^>]*>Back home<\/a>/,
   )
 })
 
