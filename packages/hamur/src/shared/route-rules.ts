@@ -927,7 +927,10 @@ export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
       const met = (defined.length ? defined : [route]).filter(
         (rule): rule is Exclude<RouteRule[K], false | undefined> => Boolean(rule),
       )
-      return { files: [...new Map(met.map((rule) => [accessId(rule), rule])).values()], route }
+      return {
+        files: met.filter((rule, index) => met.findIndex((one) => accessId(one) === accessId(rule)) === index),
+        route,
+      }
     },
   }
 }

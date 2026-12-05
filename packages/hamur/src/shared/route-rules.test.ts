@@ -280,7 +280,7 @@ test("a file name stands for its route only as a served file, and a path with an
   }
   for (const key of ["basicAuth", "ipRestriction"] as const) {
     const access = createAccessRules(config, key)
-    const guarded = config["/admin/**"]![key]
+    const guarded = config["/admin/**"]![key] as Exclude<RouteRule[typeof key], false | undefined>
     for (const path of ["/admin/help.html", "/admin/help/index.html", "/admin/help.gz", "/admin/help/_payload.json"])
       expect([key, path, access.match(path)]).toEqual([key, path, { files: [], route: guarded }])
     expect(access.match("/admin/help")).toEqual({ files: [], route: false })
@@ -291,7 +291,7 @@ test("a file name stands for its route only as a served file, and a path with an
       "/admin//help/index.html",
       "/admin/%2Fhelp",
     ])
-      expect([key, path, access.match(path)]).toEqual([key, path, { files: [guarded!], route: guarded }])
+      expect([key, path, access.match(path)]).toEqual([key, path, { files: [guarded], route: guarded }])
   }
 })
 
