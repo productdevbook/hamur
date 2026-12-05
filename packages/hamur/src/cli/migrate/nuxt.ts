@@ -211,19 +211,19 @@ const moduleApis: Api[] = [
   {
     name: "useToast",
     status: "none",
-    note: "added by `@nuxt/ui`, which has no Hamur counterpart",
+    note: "added by `@nuxt/ui`, which runs through a plugin of your own; see `docs/nuxt-ui.md`",
     when: ["@nuxt/ui"],
   },
   {
     name: "defineShortcuts",
     status: "none",
-    note: "added by `@nuxt/ui`, which has no Hamur counterpart",
+    note: "added by `@nuxt/ui`, which runs through a plugin of your own; see `docs/nuxt-ui.md`",
     when: ["@nuxt/ui"],
   },
   {
     name: "useColorMode",
     status: "none",
-    note: "added by `@nuxtjs/color-mode`, which has no Hamur counterpart",
+    note: "added by `@nuxtjs/color-mode`; write the composable of `docs/nuxt-ui.md`",
     when: ["@nuxt/ui", "@nuxtjs/color-mode"],
   },
 ]
@@ -982,22 +982,25 @@ export const nuxt: MigrationSource = {
         to: "@hamur/seo",
         note: "`bun add @hamur/seo`; its options go under `seo`",
       })),
-      { name: "@nuxtjs/tailwindcss", note: "Tailwind v4 runs as `@tailwindcss/postcss` under `@hamur/css`" },
+      {
+        name: "@nuxtjs/tailwindcss",
+        note: "`bun add -d @hamur/tailwind` and list it in `modules`; see `docs/styling.md`",
+      },
       {
         name: "@nuxt/ui",
         key: "ui",
-        note: "no Hamur counterpart; its components and composables are not imported for you",
+        note: "does not run; its components run through a Bun plugin of your own, see `docs/nuxt-ui.md`",
       },
       {
         name: "@nuxt/eslint",
         key: "eslint",
-        note: "no Hamur counterpart; lint with an `eslint.config.mjs` of your own",
+        note: "no `.nuxt/eslint.config.mjs`; build the config with `createConfigForNuxt`, see `docs/nuxt-ui.md`#eslint",
       },
       { name: "@vueuse/nuxt", note: "no Hamur counterpart; import from `@vueuse/core` where it is used" },
       {
         name: "@nuxtjs/color-mode",
         key: "colorMode",
-        note: "no Hamur counterpart; `useColorMode` is not added for you",
+        note: "write the `useColorMode` composable of `docs/nuxt-ui.md`, which keeps the key `nuxt-color-mode`",
       },
     ]),
   ],
