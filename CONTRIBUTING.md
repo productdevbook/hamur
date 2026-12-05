@@ -1,5 +1,7 @@
 # Contributing to Hamur
 
+The docs have the short version of this file, [Contributing](apps/web/content/16.6-contributing.md), and it links back here.
+
 ## Setup
 
 Bun 1.4.4 or newer.
@@ -50,8 +52,8 @@ each package. Add a module by its URL too: `hamur module add` looks for it on np
 
 [AGENTS.md](AGENTS.md) has the same rules in full.
 
-A large change, or a new public contract (a config key, a hook, a CLI command, a file convention), starts as a
-[Discussion](https://github.com/productdevbook/hamur/discussions) in the category "Ideas". Open it before you write the code.
+A large change, or a new public contract (a config key, a hook, a CLI command, a file convention), starts as an
+issue, opened with the "Feature request" form before you write the code.
 
 ## Commits and pull requests
 
@@ -85,7 +87,7 @@ It needs a local Chrome. Run one file with `bun test --preload ./tests/browser/s
 
 ## Questions and security
 
-Ask in [Discussions](https://github.com/productdevbook/hamur/discussions) or chat on [Discord](https://discord.hamur.dev). Use issues for bugs and feature requests.
+Ask on [Discord](https://discord.hamur.dev). Use issues for bugs and feature requests.
 
 Report a security problem privately, as [SECURITY.md](SECURITY.md) says. Do not open a public issue for it.
 
