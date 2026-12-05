@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "../../utils/app.ts"
 import { restoreFixtureAfterEach } from "../../utils/restore.ts"
-import { typedPathsTest, useFetchInputTest } from "../../utils/typegen.ts"
+import { INCREMENTAL, typedPathsTest, useFetchInputTest } from "../../utils/typegen.ts"
 import { metaNamesTest } from "../../utils/typegen-meta.ts"
 import { routeErrorTest, routeNameTest } from "../../utils/typegen-route.ts"
 
@@ -21,7 +21,8 @@ async function run(cmd: string[]) {
   return { stdout: stdout + stderr, code }
 }
 
-const tsc = () => run([process.execPath, join(REPO, "node_modules/typescript/bin/tsc"), "-p", "tsconfig.json"])
+const tsc = () =>
+  run([process.execPath, join(REPO, "node_modules/typescript/bin/tsc"), "-p", "tsconfig.json", ...INCREMENTAL])
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "hamur-typegen-"))

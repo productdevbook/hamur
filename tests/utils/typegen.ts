@@ -10,6 +10,9 @@ const REPO = join(import.meta.dir, "../..")
 /** vue-tsc loads the TypeScript 6 JavaScript API, which typescript 7 does not ship; the vue example installs both. Run by its shebang: under bun it does not load `.vue` files. */
 export const VUE_TSC = join(REPO, "examples/vue-basic/node_modules/vue-tsc/bin/vue-tsc.js")
 
+/** A test runs the checker before and after a mistake: the second run checks what the changed file reaches, not the whole program. */
+export const INCREMENTAL = ["--incremental", "--tsBuildInfoFile", "node_modules/.tsbuildinfo"]
+
 export interface TypegenFixture {
   root(): string
   run(cmd: string[]): Promise<{ stdout: string; code: number }>
@@ -54,6 +57,7 @@ export function typegenFixture(
       "--noEmit",
       "-p",
       "tsconfig.json",
+      ...INCREMENTAL,
     ])
 
   beforeAll(async () => {
