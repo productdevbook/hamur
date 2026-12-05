@@ -3,6 +3,7 @@ import { createSocket } from "node:dgram"
 import { existsSync } from "node:fs"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { request } from "node:http"
+import { request as httpsRequest } from "node:https"
 import { connect as connectHttp2 } from "node:http2"
 import type { Server } from "node:http"
 import { tmpdir } from "node:os"
@@ -606,6 +607,33 @@ describe("the bun server with HTTP/2 and HTTP/3", () => {
       expect(await udpBind(off.port)).toBeUndefined()
     } finally {
       await off.server.stop()
+    }
+  }, 60_000)
+
+  test("an alt-svc header of a route rule is sent beside Bun's own, not instead of it", async () => {
+    const custom = await createApp(
+      PROTOCOL_FILES,
+      `export default { framework: "fake", preset: "bun", routeRules: { "/api/**": { headers: { "alt-svc": 'h3=":443"; ma=3600' } } } };`,
+    )
+    apps.push(custom)
+    await build(await createContext({ rootDir: custom.root }))
+    const port = freePort()
+    const server = start("bun", custom.root, { PORT: String(port), HAMUR_HTTP3: "1", ...tlsEnv() })
+    try {
+      const url = `https://127.0.0.1:${port}/api/ping`
+      await until(() => fetch(url, { tls: { rejectUnauthorized: false } }).catch(() => undefined), server.output())
+      const raw = await new Promise<string[]>((resolve, reject) => {
+        httpsRequest(url, { rejectUnauthorized: false } as never, (res) => {
+          res.resume()
+          res.on("end", () => resolve(res.rawHeaders))
+        })
+          .on("error", reject)
+          .end()
+      })
+      const values = raw.flatMap((entry, i) => (i % 2 === 0 && entry.toLowerCase() === "alt-svc" ? [raw[i + 1]] : []))
+      expect(values.sort()).toEqual([`h3=":${port}"; ma=86400`, 'h3=":443"; ma=3600'].sort())
+    } finally {
+      await server.stop()
     }
   }, 60_000)
 
