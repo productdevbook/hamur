@@ -207,6 +207,25 @@ describe("the release", () => {
     }
   })
 
+  test("every other step that builds publish copies rehearses the next patch as the release does by hand", () => {
+    const rehearsal =
+      /^ *version=\$\(jq -r \.version packages\/hamur\/package\.json\)\n *bun scripts\/release\.ts "\$\{version%\.\*\}\.\$\(\(\$\{version##\*\.\} \+ 1\)\)" --dry-run --skip-git --skip-checks$/m
+    const builds = steps.filter(({ step }) => step.run?.includes("scripts/release.ts"))
+    expect(builds.map(({ at }) => at)).toEqual([
+      "check.yml packed Build and pack the packages",
+      "preview.yml preview Build the preview packages",
+      "release.yml build Build the publish copies",
+    ])
+    for (const { at, step } of builds) {
+      const calls = step.run!.split("\n").filter((line) => line.includes("scripts/release.ts"))
+      for (const call of calls)
+        expect(`${at}: ${call.trim()}`).toMatch(
+          /--preview="\$SHA"$|--tag="\$GITHUB_REF_NAME"$|--dry-run --skip-git --skip-checks$/,
+        )
+      if (!at.startsWith("preview.yml")) expect(step.run!, at).toMatch(rehearsal)
+    }
+  })
+
   test("publishes only tarballs that new apps of every library ran with", () => {
     const { build, publish } = workflow.jobs
     expect(publish!.needs).toBe("build")

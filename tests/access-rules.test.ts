@@ -122,6 +122,16 @@ async function serve(preset: string, root: string): Promise<string> {
   return origin
 }
 
+/** The body at `url`, asked again when the server resets the connection: workerd under wrangler dev drops a few under load. */
+async function bodyOf(url: string, tries = 3): Promise<string> {
+  try {
+    return await (await fetch(url)).text()
+  } catch (error) {
+    if (tries > 1 && (error as { code?: string }).code === "ECONNRESET") return bodyOf(url, tries - 1)
+    throw error
+  }
+}
+
 const presets = ["bun", "node", ...(WRANGLER ? ["cloudflare", "cloudflare-pages"] : [])]
 for (const [preset, baseURL] of presets.flatMap((preset) => ["/", "/app/"].map((base) => [preset, base] as const))) {
   describe(`access rules on the ${preset} preset at ${baseURL}`, () => {
@@ -139,11 +149,11 @@ for (const [preset, baseURL] of presets.flatMap((preset) => ["/", "/app/"].map((
       const passed: string[] = []
       const targets = [...guarded.values()].flatMap(addressesOf).flatMap((address) => [`${base}${address}`, address])
       const asked = [...new Set(targets)]
+      const together = preset.startsWith("cloudflare") ? 4 : 16
       while (asked.length)
         await Promise.all(
-          asked.splice(0, 16).map(async (target) => {
-            const answer = await fetch(origin + target)
-            const file = guarded.get(await answer.text())
+          asked.splice(0, together).map(async (target) => {
+            const file = guarded.get(await bodyOf(origin + target))
             if (file !== undefined) passed.push(`${target} answered ${file}`)
           }),
         )
