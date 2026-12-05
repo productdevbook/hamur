@@ -127,6 +127,8 @@ For an API that other programs call, Hamur signs and verifies JSON Web Tokens on
 
 A route rule matches a path the way the page router reads it: an empty segment is kept, and it matches only a last `**`. With `"/admin/**": { basicAuth }` and `"/admin/help": { basicAuth: false }`, a page `app/pages/admin/[...path].tsx` serves `/admin//help`, `/admin/help//` and `/admin/%2Fhelp`, and each of them asks for the password; only `/admin/help` itself is open. The same holds for `ipRestriction`, `rateLimit`, `headers`, `redirect` and every other rule key. On Netlify, Cloudflare and a static build, the `headers` and `redirect` of a rule also go into the platform's `_headers` and `_redirects` files, which the platform matches itself and may read `//` as `/`; `basicAuth`, `ipRestriction` and `rateLimit` never go there and run in the server only.
 
+A file can fall under more than one `basicAuth` or `ipRestriction` rule: with `"/docs.html"` and `"/docs/**"`, `public/docs/index.html` is under both. A request must then pass each of them, so two rules with different credentials over one file keep it closed to everyone; give them the same credentials.
+
 A password that is a shared secret in a header is for a metrics endpoint or a webhook, not for people: sign people in with [Auth](/auth).
 
 ## CORS

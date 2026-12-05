@@ -219,6 +219,21 @@ describe("where the basicAuth rule can run", () => {
       )
     })
 
+    test(`a page or a public/ file a rule names by its file fails the ${platform} build`, async () => {
+      const page = await outcome(platform, { "/admin.html": rule, "/admin": { prerender: true } }, withoutPublic)
+      expect(page.error).toBe(
+        `Route rule "/admin.html" basicAuth does not protect /admin/index.html, which the ${platform} platform serves itself; drop prerender for these paths`,
+      )
+      const file = await outcome(
+        platform,
+        { "/files/:name(.*\\.pdf)": rule },
+        { ...withoutPublic, "public/files/a.pdf": "x" },
+      )
+      expect(file.error).toBe(
+        `Route rule "/files/:name(.*\\\\.pdf)" basicAuth does not protect /files/a.pdf, which the ${platform} platform serves itself; serve the file from a server route instead`,
+      )
+    })
+
     test(`a public/ file under the rule warns once per rule on ${platform}, the build goes on`, async () => {
       const { error, warnings } = await outcome(platform, protectedRule, { ...files, "public/admin/other.txt": "o" })
       expect(error).toBeUndefined()

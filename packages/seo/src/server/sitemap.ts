@@ -10,6 +10,8 @@ import {
   useSiteConfig,
   type HamurEvent,
 } from "hamur/server"
+import { appAccessRuleOf } from "hamur/server/internal"
+import { pathBelow } from "../llms/paths.ts"
 import { mergeUrls, oversize, partCount, partRange, rootXml } from "../sitemap/answer.ts"
 import { readCount, readRows, readSource } from "../sitemap/entries.ts"
 import { absoluteUrl, urlsetXml, type SitemapUrl } from "../sitemap/xml.ts"
@@ -18,6 +20,18 @@ const NEEDS_URL = "@hamur/seo: sitemap needs site.url (set site.url or HAMUR_SIT
 const LOOP = "@hamur/seo: a sitemap source fetched the sitemap"
 const LOOP_HEADER = "x-hamur-sitemap-source"
 const XML = { "content-type": "application/xml; charset=utf-8" }
+
+/** The URLs whose page is as public as the sitemap. */
+function listable(urls: SitemapUrl[], origin: string): SitemapUrl[] {
+  const ruleOf = appAccessRuleOf()
+  if (!ruleOf) return urls
+  const site = new URL(origin).origin
+  return urls.filter(({ loc }) => {
+    const url = new URL(loc)
+    const path = url.origin === site ? pathBelow(url.pathname, baseURL) : undefined
+    return path === undefined || ruleOf(path, "/sitemap.xml") === undefined
+  })
+}
 
 class SourceFailure extends Error {
   constructor(
@@ -89,7 +103,10 @@ const cachedListing = defineCachedFunction(
       return result.value
     })
     return {
-      urls: mergeUrls([pages, ...answers.flatMap((answer) => ("urls" in answer ? [answer.urls] : []))]),
+      urls: listable(
+        mergeUrls([pages, ...answers.flatMap((answer) => ("urls" in answer ? [answer.urls] : []))]),
+        origin,
+      ),
       paged: answers.flatMap((answer) => ("count" in answer ? [answer.count] : [])),
     }
   },
@@ -115,11 +132,14 @@ async function readRange(
       const data = await askSource(source, lo - start, hi - lo)
       try {
         urls.push(
-          ...readSource(source, readRows(source, data, hi - lo), {
+          ...listable(
+            readSource(source, readRows(source, data, hi - lo), {
+              origin,
+              baseURL,
+              warn: (message) => log.warn(message),
+            }),
             origin,
-            baseURL,
-            warn: (message) => log.warn(message),
-          }),
+          ),
         )
       } catch (error) {
         throw new SourceFailure(source, reason(error))

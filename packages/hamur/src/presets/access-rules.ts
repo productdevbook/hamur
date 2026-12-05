@@ -3,8 +3,7 @@ import { join } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { scanPublicFiles } from "../build/client-paths.ts"
 import { buildLogger } from "../log/index.ts"
-import { createRouteRules, everyRouteRule, type RouteRule } from "../shared/route-rules.ts"
-import { routeOfFile } from "../shared/static.ts"
+import { accessRuleOf, createRouteRules, everyRouteRule, type RouteRule } from "../shared/route-rules.ts"
 import { RATE_LIMIT_NEEDS } from "../server/rate-limit.ts"
 import { runtimeName } from "./index.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
@@ -58,47 +57,46 @@ export function ipRestrictionProblems(hamur: HamurContext, preset: string): stri
   )
 }
 
-const ACCESS_KEYS = ["ipRestriction", "basicAuth"] as const
-
 /**
  * After the prerender: the platform answers a prerendered page and a file of the output's `public/` (the app's own files and
- * the build's `/_hamur/` assets) before the function. A prerendered page under an `ipRestriction` or `basicAuth` rule is a build
- * error. A file warns once per rule. Cloudflare does not call it: `run_worker_first` sends those paths to the worker.
+ * the build's `/_hamur/` assets) before the function. A prerendered page under an `ipRestriction` or `basicAuth` rule, found as the
+ * server finds it, is a build error, and so is a file that a rule's pattern names. Any other file warns once per rule. Cloudflare
+ * does not call it: `run_worker_first` sends those paths to the worker.
  */
 export async function checkPlatformServed(hamur: HamurContext, platform: string): Promise<void> {
-  const keys = ACCESS_KEYS.filter((key) => everyRouteRule(hamur.routeRules).some(([, rule]) => rule[key]))
-  if (!keys.length) return
+  const ruleOf = accessRuleOf(hamur.routeRules)
+  if (ruleOf.empty) return
   const rules = createRouteRules(hamur.routeRules)
-  const owner = (path: string, key: (typeof ACCESS_KEYS)[number]): string | undefined => {
-    const hit = (at: string) => rules.match(at).matches.findLast(({ rule }) => rule[key] !== undefined)
-    const served = routeOfFile(path)
-    const found = (served === undefined ? undefined : hit(served)) ?? hit(path)
-    return found?.rule[key] ? found.pattern : undefined
+  const names = (pattern: string, file: string) => {
+    const at = (path: string) => rules.match(path).matches.some((entry) => entry.pattern === pattern)
+    return at(file) && !at(file.replace(/\.[^./]*$/, ""))
   }
   const prerendered = [...(await prerenderedPaths(hamur))].toSorted()
-  const pages = keys.flatMap((key) =>
-    prerendered.flatMap((path) => {
-      const pattern = owner(path, key)
-      const file = `${path.replace(/\/+$/, "")}/index.html`
-      return pattern === undefined
-        ? []
-        : [
-            `Route rule ${JSON.stringify(pattern)} ${key} does not protect ${file}, which the ${platform} platform serves itself; drop prerender for these paths`,
-          ]
-    }),
-  )
-  if (pages.length) throw new Error(pages.join("\n"))
-  const files = await scanPublicFiles(join(hamur.options.outputDir, "public"))
-  for (const key of keys) {
-    const patterns = new Set(files.flatMap((path) => owner(path, key) ?? []))
-    for (const pattern of patterns)
-      buildLogger("hamur").warn(
-        diagnostic(
-          "HAMUR_W2045",
-          `Route rule ${JSON.stringify(pattern)} ${key} does not protect files the ${platform} platform serves itself`,
-        ),
+  const problems = prerendered.flatMap((path) => {
+    const found = ruleOf(path)
+    const file = `${path.replace(/\/+$/, "")}/index.html`
+    return found === undefined
+      ? []
+      : [
+          `Route rule ${JSON.stringify(found.pattern)} ${found.key} does not protect ${file}, which the ${platform} platform serves itself; drop prerender for these paths`,
+        ]
+  })
+  const warned = new Map<string, string>()
+  for (const file of await scanPublicFiles(join(hamur.options.outputDir, "public"))) {
+    const path = file.split("/").map(encodeURIComponent).join("/")
+    const found = ruleOf(path)
+    if (found === undefined) continue
+    if (names(found.pattern, path))
+      problems.push(
+        `Route rule ${JSON.stringify(found.pattern)} ${found.key} does not protect ${path}, which the ${platform} platform serves itself; serve the file from a server route instead`,
       )
+    else warned.set(`${found.pattern} ${found.key}`, `Route rule ${JSON.stringify(found.pattern)} ${found.key}`)
   }
+  if (problems.length) throw new Error(problems.join("\n"))
+  for (const rule of warned.values())
+    buildLogger("hamur").warn(
+      diagnostic("HAMUR_W2045", `${rule} does not protect files the ${platform} platform serves itself`),
+    )
 }
 
 const rateLimitPatterns = (hamur: HamurContext): string[] =>

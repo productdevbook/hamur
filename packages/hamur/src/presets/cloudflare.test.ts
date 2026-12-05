@@ -33,6 +33,7 @@ import {
   durableBinding,
   durableObjects,
   socketObjectConfig,
+  globsIntersect,
   workerFirstPatterns,
 } from "./output.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
@@ -381,6 +382,17 @@ export default () => ({ config: read(), plugin: globalThis.__cfPluginSecret });`
 })
 
 describe("compatibility_date, cloudflare.env and the deploy config", () => {
+  test("a segment Cloudflare writes another way than browsers do is listed in both", () => {
+    expect(workerFirstPatterns("/@team/**", "/")).toEqual([
+      "/@team",
+      "/@team.html",
+      "/@team/*",
+      "/%40team",
+      "/%40team.html",
+      "/%40team/*",
+    ])
+  })
+
   let app: FakeApp
   const output = async () => (await Bun.file(join(app.root, ".output/wrangler.json")).json()) as Record<string, unknown>
 
@@ -516,14 +528,13 @@ describe("run_worker_first and the assets binding", () => {
   test("a route rule pattern becomes Cloudflare patterns in which * matches /", () => {
     expect(workerFirstPatterns("/api/**", "/")).toEqual(["/api", "/api.html", "/api/*"])
     expect(workerFirstPatterns("/api/**:rest", "/")).toEqual(["/api", "/api.html", "/api/*"])
-    expect(workerFirstPatterns("/", "/")).toEqual(["/", "/index.html", "/_payload.json"])
+    expect(workerFirstPatterns("/", "/")).toEqual(["/", "/index.html"])
     expect(workerFirstPatterns("/**", "/")).toEqual(["/", "/*"])
     expect(workerFirstPatterns("/users/:id/edit", "/")).toEqual([
       "/users/*/edit",
       "/users/*/edit.html",
       "/users/*/edit/",
       "/users/*/edit/index.html",
-      "/users/*/edit/_payload.json",
     ])
     expect(workerFirstPatterns("/blog/*", "/")).toEqual(["/blog/*"])
     expect(workerFirstPatterns("/files/:name(\\d+)", "/")).toEqual(["/files/*"])
@@ -532,21 +543,14 @@ describe("run_worker_first and the assets binding", () => {
       "/docs.html",
       "/docs/",
       "/docs/index.html",
-      "/docs/_payload.json",
       "/docs/*",
     ])
     expect(workerFirstPatterns("/api/**", "/app/")).toEqual(["/app/api", "/app/api.html", "/app/api/*"])
     expect(workerFirstPatterns("/**", "/app/")).toEqual(["/app", "/app.html", "/app/*"])
   })
 
-  test("an exact path also lists its slash, .html, /index.html and /_payload.json names, which the assets would serve", () => {
-    expect(workerFirstPatterns("/admin", "/")).toEqual([
-      "/admin",
-      "/admin.html",
-      "/admin/",
-      "/admin/index.html",
-      "/admin/_payload.json",
-    ])
+  test("an exact path also lists its slash, .html and /index.html names, which every html_handling mode serves from the assets", () => {
+    expect(workerFirstPatterns("/admin", "/")).toEqual(["/admin", "/admin.html", "/admin/", "/admin/index.html"])
   })
 
   test("a static segment is listed raw and percent-encoded when they differ", () => {
@@ -612,21 +616,27 @@ describe("run_worker_first and the assets binding", () => {
     expect(((await output()).assets.run_worker_first as string[]).toSorted()).toEqual(
       [
         "/admin",
-        "/admin.html",
+        "/admin.*",
         "/admin/",
-        "/admin/index.html",
-        "/admin/_payload.json",
+        "/admin/_payload.json*",
+        "/admin/index*",
         "/api",
         "/api.html",
         "/api/*",
         "/office",
-        "/office.html",
+        "/office.*",
         "/office/*",
         "/upstream",
         "/upstream.html",
         "/upstream/*",
       ].toSorted(),
     )
+  })
+
+  test("no entry covers another, which wrangler refuses", async () => {
+    await rebuild({ routeRules: { "/api/**": { cors: true }, "/api/open": { cors: true }, "/all/**": { cors: true } } })
+    const first = (await output()).assets.run_worker_first as string[]
+    expect(first.toSorted()).toEqual(["/all", "/all.html", "/all/*", "/api", "/api.html", "/api/*"])
   })
 
   test("a header set to false that _headers cannot remove sends the path to the worker; a security header it can detach does not", async () => {
@@ -720,6 +730,25 @@ describe("run_worker_first and the assets binding", () => {
     expect((await output()).assets.run_worker_first as string[]).toContain("!/admin/static/*")
   })
 
+  test("a ! pattern beside a guarded page builds, and one over a file of the page fails", async () => {
+    const guarded = { routeRules: { "/admin": { basicAuth: { username: "a", password: "a-literal-password" } } } }
+    const patterns = ["!/admin.css", "!/*.css", "!/admin/index.js"]
+    await rebuild({ ...guarded, cloudflare: { runWorkerFirst: patterns } })
+    expect((await output()).assets.run_worker_first).toEqual(expect.arrayContaining(patterns))
+    for (const pattern of ["!/admin.html", "!/admin/_payload.json", "!/admin/index", "!/*.html"])
+      await expect(rebuild({ ...guarded, cloudflare: { runWorkerFirst: [pattern] } })).rejects.toThrow(
+        `cloudflare.runWorkerFirst pattern "${pattern}" excludes paths that route rule "/admin" protects with basicAuth`,
+      )
+  })
+
+  test("no entry is longer than the 100 characters Cloudflare allows", async () => {
+    const path = `/${"a".repeat(88)}`
+    await rebuild({ routeRules: { [path]: { basicAuth: { username: "a", password: "a-literal-password" } } } })
+    const first = (await output()).assets.run_worker_first as string[]
+    expect(first.filter((entry) => entry.length > 100)).toEqual([])
+    expect(first.some((entry) => globsIntersect(entry, `${path}/_payload.json`))).toBe(true)
+  })
+
   test("a ! pattern over a cors rule warns and a disjoint one is quiet", async () => {
     const routeRules = { "/api/**": { cors: true } }
     expect(await rebuild({ routeRules, cloudflare: { runWorkerFirst: ["!/other/*"] } })).toEqual([])
@@ -753,6 +782,30 @@ describe("run_worker_first and the assets binding", () => {
     await app.write("wrangler.json", JSON.stringify({ assets: { not_found_handling: "none" } }))
     expect(await rebuild()).toEqual([])
     await rm(join(app.root, "wrangler.json"))
+  })
+
+  test("with app.baseURL the public files are below it, and the home page keeps its slash unless a redirect decides it", async () => {
+    const at = (name: string) => Bun.file(join(app.root, ".output/public", name))
+    const overrides: HamurConfig = { app: { baseURL: "/app/" }, prerender: { routes: ["/"] } }
+    await app.write("public/below.txt", "below")
+    await app.write("public/_redirects", "/app/old /app/new 301\n")
+    await app.write("wrangler.json", JSON.stringify({ assets: { base_path: "/app/" } }))
+    expect(await rebuild(overrides)).toContain(
+      "[hamur] " +
+        diagnostic(
+          "HAMUR_W2060",
+          'assets.base_path "/app/" is left out: the public files are already below app.baseURL "/app/"',
+        ),
+    )
+    expect((await output()).assets).not.toHaveProperty("base_path")
+    expect(await at("app/below.txt").text()).toBe("below")
+    expect(await at("below.txt").exists()).toBe(false)
+    expect(await at("app/_redirects").exists()).toBe(false)
+    expect(await at("_redirects").text()).toBe("/app/old /app/new 301\n/app/ /app 200\n")
+    await app.write("public/_redirects", "/app/* /moved 301\n")
+    await rebuild(overrides)
+    expect(await at("_redirects").text()).toBe("/app/* /moved 301\n")
+    for (const name of ["wrangler.json", "public/_redirects", "public/below.txt"]) await rm(join(app.root, name))
   })
 
   test("with a non-empty run_worker_first the entry asks env.ASSETS for a public file; without it, it does not", async () => {

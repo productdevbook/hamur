@@ -860,6 +860,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W6005](/errors/HAMUR_W6005) | image.sources.blob is set on a preset that transforms at build |  |
 | [HAMUR_W6006](/errors/HAMUR_W6006) | image.format "avif" is set with the hamur provider |  |
 | [HAMUR_W6007](/errors/HAMUR_W6007) | A file in an image source directory is not an image source |  |
+| [HAMUR_E6008](/errors/HAMUR_E6008) | An image under an access rule would be public once optimized |  |
 
 ## @hamur/og-image (6101 – 6200)
 

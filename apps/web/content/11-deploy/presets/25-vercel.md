@@ -17,7 +17,7 @@ The build writes `.vercel/output/`: `static/` for the files, one Node function f
 ```text
 .vercel/output/             Build Output API v3
   config.json                routes: immutable headers, headers and noindex rules, proxy rewrites
-  static/                    the public files
+  static/                    the public files, under app.baseURL
   functions/
     __hamur.func/            one function for everything else (.vc-config.json, index.mjs)
 ```

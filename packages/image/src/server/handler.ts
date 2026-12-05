@@ -3,6 +3,7 @@ import endpoint, { useBlob } from "#hamur/image/endpoint"
 import options from "#hamur/image/options"
 import sources from "#hamur/image/sources"
 import { defineHandler, readAsset, useLogger, useStorage } from "hamur/server"
+import { requireFileAccess } from "hamur/server/internal"
 import { createImageEndpoint, readFromDirs } from "./endpoint.ts"
 
 const bytesOf = async (response: Response): Promise<Uint8Array | undefined> =>
@@ -29,5 +30,5 @@ export const imageEndpoint = defineHandler({
   route: "/_hamur/image/**:path",
   method: "GET",
   raw: true,
-  handler: (_, { event }) => answer(event.request),
+  handler: (_, { event }) => answer(event.request, (path) => requireFileAccess(event, path)),
 })

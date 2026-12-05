@@ -2,6 +2,7 @@ import { DiagnosticError, emitPublicAsset, type HamurContext } from "hamur/kit"
 import { rawPath } from "../runtime/raw-path.ts"
 import { runQuery, type QueryClause, type QueryCondition } from "../runtime/query.ts"
 import type { ContentConfig, ContentEntry, ContentOptions, LlmsOptions, PageEntry } from "../types.ts"
+import { publicIn } from "./access.ts"
 import type { ContentIndex } from "./index.ts"
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -130,10 +131,12 @@ export function setupRaw(
       const file = index.file(entry.collection, entry.id)
       return file === undefined ? undefined : Bun.file(file).text()
     }
+    const isPublic = publicIn(hamur)
     if (raw) {
       for (const [name, collection] of Object.entries(config.collections)) {
         if (collection.type !== "page") continue
         for (const entry of (entries[name] ?? []) as PageEntry[]) {
+          if (!isPublic(entry, rawPath(entry.path))) continue
           const source = await text(entry)
           if (source !== undefined) emitPublicAsset(rawPath(entry.path), source)
         }
@@ -141,12 +144,16 @@ export function setupRaw(
     }
     if (llms) {
       const sections = llmsSections(llms, config, entries)
-      emitPublicAsset("/llms.txt", llmsText(llms, sections, hamur.options.site.url!, hamur.options.app.baseURL))
+      const listed = sections.map(({ title, entries }) => ({
+        title,
+        entries: entries.filter((entry) => isPublic(entry, "/llms.txt")),
+      }))
+      emitPublicAsset("/llms.txt", llmsText(llms, listed, hamur.options.site.url!, hamur.options.app.baseURL))
       const seen = new Set<string>()
       const sources: string[] = []
       for (const entry of sections.flatMap((section) => section.entries)) {
         const key = `${entry.collection}\0${entry.id}`
-        if (seen.has(key)) continue
+        if (seen.has(key) || !isPublic(entry, "/llms-full.txt")) continue
         seen.add(key)
         const source = await text(entry)
         if (source !== undefined) sources.push(source.trimEnd())

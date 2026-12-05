@@ -15,7 +15,7 @@ import {
   samplePath,
   type RouteRuleTable,
 } from "../shared/route-rules.ts"
-import { isPublicPath } from "../shared/static.ts"
+import { isPublicPath, routeOfFile } from "../shared/static.ts"
 
 /** A `public/` directory holding more than this many files (at any depth) is one `/<dir>/**` entry. */
 export const MAX_DIR_FILES = 50
@@ -101,7 +101,7 @@ export function payloadPatterns(rules: RouteRuleTable): string[] {
       rule.prerender === true &&
       (rule.ssr ?? true) === true &&
       isrSeconds(rule) === undefined &&
-      !access.some((one) => one.match(path).route || one.match(file).file)
+      !access.some((one) => one.match(path).route || one.match(file).files.length)
     if (!reads) {
       if (out.length) out.push(`!${pattern}`)
       continue
@@ -116,12 +116,22 @@ export function payloadPatterns(rules: RouteRuleTable): string[] {
   return out.filter((entry, at) => out.lastIndexOf(entry) === at)
 }
 
-/** The patterns of the pages whose path or payload file `pattern` matches: `/a/*` also covers `/a/_payload.json`, the file of `/a`. */
+/**
+ * The patterns of the pages whose path or payload file `pattern` covers: `/a/*` also covers `/a/_payload.json`, the file of `/a`, and a
+ * pattern that names a page's file (`/a.html`, `/:name(.*\.html)`) covers the page's other files.
+ */
 function guardedPages(pattern: string): string[] {
+  const out = [pattern]
+  const route = routeOfFile(pattern)
+  if (route !== undefined) out.push(route)
   const above = ruleSegments(pattern)
   const last = above.pop()
-  if (last?.kind !== "one" && !(last?.kind === "static" && last.text === "_payload.json")) return [pattern]
-  return [pattern, `/${above.map((segment) => (segment.kind === "static" ? segment.text : "*")).join("/")}`]
+  const dir = `/${above.map((segment) => (segment.kind === "static" ? segment.text : "*")).join("/")}`
+  if (last?.kind === "one") {
+    out.push(dir)
+    if (last.test?.test("index.html") && !last.test.test("index")) out.push(`${dir === "/" ? "" : dir}/*`)
+  }
+  return out
 }
 
 /**

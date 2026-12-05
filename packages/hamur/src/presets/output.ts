@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
-import { readdirSync, readFileSync, type Dirent } from "node:fs"
-import { cp, mkdir, readdir, rm, rmdir } from "node:fs/promises"
+import { existsSync, readdirSync, readFileSync, type Dirent } from "node:fs"
+import { cp, mkdir, readdir, rename, rm, rmdir } from "node:fs/promises"
 import { basename, dirname, join, relative, sep } from "node:path"
 import hamurPackage from "../../package.json" with { type: "json" }
 import { wranglerConfigPath } from "../dev/bindings.ts"
@@ -33,6 +33,7 @@ import {
   type RuleEntry,
   type RuleSegment,
 } from "../shared/route-rules.ts"
+import { routeOfFile } from "../shared/static.ts"
 import { assertWildcardHost, redirectTarget, rewriteTarget, slashForm } from "../shared/url.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
 import { vercelIsrRoutes, writeVercelIsr } from "./vercel-isr.ts"
@@ -403,12 +404,19 @@ export function branchRoutes(table: Record<string, string>): Map<string, string[
 
 /** Cloudflare allows at most this many `assets.run_worker_first` entries. */
 const WORKER_FIRST_LIMIT = 100
+/** The longest entry Cloudflare takes. */
+const WORKER_FIRST_LENGTH = 100
 
-/** A route rule pattern as Cloudflare `run_worker_first` patterns, where `*` also matches `/`; an exact path also as its `/`, `.html`, `/index.html` and `/_payload.json` names, so every `html_handling` mode and the page's payload file reach the worker, each static segment raw and percent-encoded. */
-export function workerFirstPatterns(pattern: string, baseURL: string): string[] {
+/**
+ * A route rule pattern as Cloudflare `run_worker_first` patterns, where `*` also matches `/`; an exact path also as its `/`, `.html` and
+ * `/index.html` names, so every `html_handling` mode reaches the worker, each static segment raw, as browsers send it and as Cloudflare
+ * writes it. With `files`, for an access rule, an exact path also covers every other file that stands for it (`routeOfFile`): `"names"`
+ * lists them, `"globs"` covers them with fewer patterns, which match other files too.
+ */
+export function workerFirstPatterns(pattern: string, baseURL: string, files?: "globs" | "names"): string[] {
   const patterns = new Set<string>()
   const segments = ruleSegments(pattern)
-  for (const encode of [false, true]) {
+  for (const encode of [String, encodeURI, encodeURIComponent]) {
     let path = baseURL.replace(/\/+$/, "")
     const exact: string[] = []
     let rest = false
@@ -418,19 +426,36 @@ export function workerFirstPatterns(pattern: string, baseURL: string): string[] 
         break
       }
       if (segment.kind === "optional") exact.push(path)
-      path += segment.kind === "static" ? `/${encode ? encodeURI(segment.text) : segment.text}` : "/*"
+      path += segment.kind === "static" ? `/${encode(segment.text)}` : "/*"
     }
     for (const one of rest ? [path] : [...exact, path]) {
       patterns.add(one || "/")
-      if (one && !one.endsWith("*")) patterns.add(`${one}.html`)
-      if (!rest && !one.endsWith("*")) {
-        patterns.add(`${one}/`)
-        patterns.add(`${one}/index.html`)
-        patterns.add(`${one}/_payload.json`)
+      if (one.endsWith("*")) continue
+      if (files === "names") {
+        const named = one ? ["", ".html"] : []
+        const below = rest ? [] : ["/index.html", "/_payload.json"]
+        for (const name of [...named, ...below])
+          for (const suffix of ["", ".br", ".gz", ".zst"]) if (name || suffix) patterns.add(`${one}${name}${suffix}`)
+        if (!rest) patterns.add(`${one}/`).add(`${one}/index`)
+        continue
       }
+      if (one) patterns.add(`${one}${files ? ".*" : ".html"}`)
+      if (rest) continue
+      patterns.add(`${one}/`)
+      patterns.add(`${one}/index${files ? "*" : ".html"}`)
+      if (files) patterns.add(`${one}/_payload.json*`)
     }
     if (rest) patterns.add(`${path}/*`)
   }
+  if (!files) return [...patterns]
+  const last = segments.at(-1)
+  // `/docs/:name(.*\.html)` names the file that answers `/docs`
+  const home =
+    last?.kind === "one" && last.test?.test("index.html") && !last.test.test("index")
+      ? pattern.slice(0, pattern.lastIndexOf("/:")) || "/"
+      : undefined
+  for (const route of [routeOfFile(pattern), home])
+    if (route) for (const one of workerFirstPatterns(route, baseURL, files)) patterns.add(one)
   return [...patterns]
 }
 
@@ -477,14 +502,14 @@ function ruleFilesOverflow(hamur: HamurContext): { headers: boolean; redirects: 
   }
 }
 
-/** `assets.run_worker_first` from the route rules the assets binding would answer around, `cloudflare.runWorkerFirst` and the app's own entries; `true`, or more than 100 entries, is `true`. */
+/** `assets.run_worker_first` from the route rules the assets binding would answer around, `cloudflare.runWorkerFirst` and the app's own entries; `true`, or more than 100 entries, is `true`. `needed`: the paths no exception may leave out. */
 export function runWorkerFirst(
   hamur: HamurContext,
   own: Record<string, unknown>,
-): { value: string[] | true; warnings: string[] } {
+): { value: string[] | true; needed: string[] | true; warnings: string[] } {
   const configured = hamur.options.cloudflare.runWorkerFirst
   const given = isRecord(own.assets) ? own.assets.run_worker_first : undefined
-  if (configured === true || given === true) return { value: true, warnings: [] }
+  if (configured === true || given === true) return { value: true, needed: true, warnings: [] }
   const overflow = ruleFilesOverflow(hamur)
   const securityHeaders = hamur.options.server.securityHeaders
   const patterns = new Set<string>()
@@ -496,7 +521,9 @@ export function runWorkerFirst(
   }> = []
   const lifts: Array<{ kind: "basicAuth" | "ipRestriction"; paths: string[] }> = []
   for (const { pattern, entries } of routeRuleKeys(hamur.routeRules)) {
-    const paths = workerFirstPatterns(pattern, hamur.options.app.baseURL)
+    const guarded = entries.some((entry) => entry.basicAuth || entry.ipRestriction)
+    const { baseURL } = hamur.options.app
+    const paths = workerFirstPatterns(pattern, baseURL, guarded ? "names" : undefined)
     for (const kind of ["basicAuth", "ipRestriction"] as const)
       if (entries.some((entry) => entry[kind] === false)) lifts.push({ kind, paths })
     const guards = (["basicAuth", "ipRestriction"] as const).filter((kind) => entries.some((entry) => entry[kind]))
@@ -513,7 +540,8 @@ export function runWorkerFirst(
       others.push("headers")
     if (!guards.length && !others.length) continue
     needed.push({ pattern, paths, guards, others: [...new Set(others)] })
-    for (const path of paths) if (guards.length || !path.endsWith("/_payload.json")) patterns.add(path)
+    for (const path of guarded ? workerFirstPatterns(pattern, baseURL, "globs") : paths)
+      patterns.add(path.length > WORKER_FIRST_LENGTH ? `${path.slice(0, WORKER_FIRST_LENGTH - 1)}*` : path)
   }
   const written: Array<[string, string]> = [
     ...(configured ?? []).map((path): [string, string] => [path, "cloudflare.runWorkerFirst"]),
@@ -542,16 +570,22 @@ export function runWorkerFirst(
         )
     }
   }
+  // wrangler refuses a list in which one entry covers another
+  for (const path of patterns)
+    if (path.endsWith("*"))
+      for (const other of patterns) if (other !== path && other.startsWith(path.slice(0, -1))) patterns.delete(other)
+  const paths = [...needed.flatMap((entry) => entry.paths), ...written.map(([path]) => path)]
   if (patterns.size > WORKER_FIRST_LIMIT) {
     return {
       value: true,
+      needed: paths,
       warnings: [
         ...warnings,
         `run_worker_first needs ${patterns.size} patterns, past Cloudflare's ${WORKER_FIRST_LIMIT}; using true: every request runs the worker`,
       ],
     }
   }
-  return { value: [...patterns], warnings }
+  return { value: [...patterns], needed: paths, warnings }
 }
 
 /** Whether the cloudflare entry takes public files from `env.ASSETS.fetch`, because `run_worker_first` sends requests for them to the worker. */
@@ -586,6 +620,17 @@ function keptHtmlHandling(hamur: HamurContext, given: unknown): string | undefin
   return `assets.html_handling ${JSON.stringify(given)} in the app's wrangler config makes Cloudflare ${effect}, while app.trailingSlash ${JSON.stringify(trailingSlash)} links to ${always ? "/about/" : "/about"}; the preset would write ${JSON.stringify(derived)}, so remove the key to get it`
 }
 
+/** Takes `assets.base_path` out of `given` when the output already has the files below `app.baseURL`, and says so. */
+function dropBasePath(hamur: HamurContext, given: Record<string, unknown>): string[] {
+  const { baseURL } = hamur.options.app
+  if (baseURL === "/" || given.base_path === undefined) return []
+  const path = JSON.stringify(given.base_path)
+  delete given.base_path
+  return [
+    `assets.base_path ${path} is left out: the public files are already below app.baseURL ${JSON.stringify(baseURL)}`,
+  ]
+}
+
 /** The `assets` key of the `cloudflare-static` `.output/wrangler.json`: the derived `html_handling` and `404-page` under the app's keys, `directory` always `"public"`; no `binding` and no `run_worker_first`, since nothing runs. */
 export function cloudflareStaticAssets(
   hamur: HamurContext,
@@ -594,7 +639,7 @@ export function cloudflareStaticAssets(
   const given = { ...(isRecord(own.assets) ? own.assets : {}) }
   delete given.binding
   delete given.run_worker_first
-  const warnings: string[] = []
+  const warnings = dropBasePath(hamur, given)
   const handling = keptHtmlHandling(hamur, given.html_handling)
   if (handling) warnings.push(handling)
   if (given.directory !== undefined && given.directory !== "public")
@@ -617,9 +662,12 @@ function cloudflareAssets(
   hamur: HamurContext,
   own: Record<string, unknown>,
 ): { assets: Record<string, unknown>; warnings: string[] } {
-  const given = isRecord(own.assets) ? own.assets : {}
+  const given = { ...(isRecord(own.assets) ? own.assets : {}) }
   const { value, warnings: workerWarnings } = runWorkerFirst(hamur, own)
-  const warnings = workerWarnings.map((warning) => diagnostic("HAMUR_W2061", warning))
+  const warnings = [
+    ...workerWarnings.map((warning) => diagnostic("HAMUR_W2061", warning)),
+    ...dropBasePath(hamur, given).map((warning) => diagnostic("HAMUR_W2060", warning)),
+  ]
   const handling = given.not_found_handling
   if (handling !== undefined && handling !== "none")
     warnings.push(
@@ -639,6 +687,67 @@ function cloudflareAssets(
     },
     warnings,
   }
+}
+
+/** What Cloudflare reads at the root of the public files and never serves. */
+const PAGES_META = new Set(["_routes.json", "_headers", "_redirects"])
+
+/** The folder for `app.baseURL` in a directory whose files a platform serves at their path there. */
+const belowBase = (dir: string, baseURL: string): string => join(dir, ...baseURL.split("/").map(decodeURIComponent))
+
+/** Copies `.output/public/` to `dir` below `app.baseURL`; what the platform reads stays at the root of `dir`. */
+export async function copyPublicBelowBase(hamur: HamurContext, dir: string): Promise<void> {
+  const below = belowBase(dir, hamur.options.app.baseURL)
+  await cp(join(hamur.options.outputDir, "public"), below, { recursive: true })
+  if (below === dir) return
+  for (const name of ["_headers", "_redirects"])
+    if (existsSync(join(below, name))) await rename(join(below, name), join(dir, name))
+  // without a function, the platform answers a miss with it
+  if (runtimeName(hamur.options.preset) === "static" && existsSync(join(below, "404.html")))
+    await cp(join(below, "404.html"), join(dir, "404.html"))
+}
+
+const CLOUDFLARE_PRESETS = new Set(["cloudflare", "cloudflare-pages", "cloudflare-pages-static", "cloudflare-static"])
+
+/** The folder in which a finished build has the files of `app.baseURL`. */
+export const builtPublicDir = (
+  preset: string,
+  { app, outputDir }: Pick<ResolvedConfig, "app" | "outputDir">,
+): string =>
+  CLOUDFLARE_PRESETS.has(preset) ? belowBase(join(outputDir, "public"), app.baseURL) : join(outputDir, "public")
+
+/** Moves the files of `.output/public/` below `app.baseURL`, since Cloudflare serves a file at its path in that directory. */
+export async function movePublicBelowBase(hamur: HamurContext): Promise<void> {
+  const { app, outputDir } = hamur.options
+  const publicDir = join(outputDir, "public")
+  const below = belowBase(publicDir, app.baseURL)
+  if (below === publicDir) return
+  const held = join(outputDir, "public-moving")
+  await rm(held, { recursive: true, force: true })
+  await rename(publicDir, held)
+  await mkdir(dirname(below), { recursive: true })
+  await rename(held, below)
+  for (const name of [...PAGES_META, "_worker.js"])
+    if (existsSync(join(below, name))) await rename(join(below, name), join(publicDir, name))
+}
+
+/**
+ * Adds the `_redirects` line that answers a prerendered home page at `/app/`: `drop-trailing-slash` would redirect it to `/app`,
+ * which is outside the cookies and the service worker of `/app/`. A line that already decides the home page stays alone.
+ */
+export async function keepHomeSlash(hamur: HamurContext, handling: unknown): Promise<void> {
+  const home = hamur.options.app.baseURL
+  const publicDir = join(hamur.options.outputDir, "public")
+  if (home === "/" || handling !== "drop-trailing-slash") return
+  if (!existsSync(join(publicDir, decodeURIComponent(home), "index.html"))) return
+  const file = Bun.file(join(publicDir, "_redirects"))
+  const text = (await file.exists()) ? await file.text() : ""
+  const bare = home.slice(0, -1)
+  const decided = rulesOf(text).some((line) => {
+    const from = line.trim().split(/\s+/)[0]!.replace(/:\w+/g, "*")
+    return globsIntersect(from, home) || globsIntersect(from, bare)
+  })
+  if (!decided) await Bun.write(file, `${text}${text === "" || text.endsWith("\n") ? "" : "\n"}${home} ${bare} 200\n`)
 }
 
 /** `.output/wrangler.json` for `wrangler deploy`: the app's `wrangler.json`, `.jsonc` or `.toml` with the preset's keys over it, and `.wrangler/deploy/config.json` pointing at it. */
@@ -678,11 +787,11 @@ export async function finalizeCloudflare(hamur: HamurContext): Promise<void> {
   const deployConfig = join(hamur.options.rootDir, ".wrangler/deploy/config.json")
   const configPath = relative(dirname(deployConfig), output).split(sep).join("/")
   await Bun.write(deployConfig, `${JSON.stringify({ configPath }, null, 2)}\n`)
+  await movePublicBelowBase(hamur)
   await writeRuleFiles(hamur, join(hamur.options.outputDir, "public"), true)
+  await keepHomeSlash(hamur, assets.html_handling)
   buildLogger("hamur").info(`Deploy with: ${WRANGLER_DEPLOY}`)
 }
-
-const PAGES_META = new Set(["_routes.json", "_headers", "_redirects"])
 
 /** A page or handler path as a glob, each param segment (`:id`, `:id?`, `**`, `**:rest`) a `*`. */
 export function pathGlob(path: string): string {
@@ -745,20 +854,25 @@ export async function finalizeCloudflarePages(hamur: HamurContext): Promise<void
   await rateLimitInMemory(hamur, "cloudflare-pages")
   const log = buildLogger("hamur")
   const publicDir = join(hamur.options.outputDir, "public")
+  await movePublicBelowBase(hamur)
   await writeRuleFiles(hamur, publicDir, true)
   const own = selectEnvironment(appWranglerConfig(hamur.options.rootDir), hamur.options.cloudflare.env)
-  const { value, warnings: workerWarnings } = runWorkerFirst(hamur, {})
+  const { value, needed, warnings: workerWarnings } = runWorkerFirst(hamur, {})
   for (const warning of workerWarnings) log.warn(diagnostic("HAMUR_W2061", warning))
   const base = hamur.options.app.baseURL.replace(/\/+$/, "")
   const files = (await readdir(publicDir, { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile())
     .map((entry) => `/${relative(publicDir, join(entry.parentPath, entry.name)).split(sep).join("/")}`)
     .filter((path) => !PAGES_META.has(path.slice(1)) && !path.startsWith("/_worker.js/"))
-    .map((path) => `${base}${path}`)
+  // Without it Pages answers a path no file has with the home page, status 200
+  const notFound = Bun.file(join(publicDir, "404.html"))
+  if (!(await notFound.exists())) await Bun.write(notFound, "Not Found")
   const { include, exclude, warnings } = pagesRoutes({
     files,
     home: `${base}/`,
     needed: value,
+    kept: needed,
+    guarded: everyRouteRule(hamur.routeRules).some(([, rule]) => rule.basicAuth || rule.ipRestriction),
     routes: [
       ...pageGlobs(hamur.routes),
       ...hamur.serverRoutes.map((route) => pathGlob(route.path)),
@@ -1168,7 +1282,7 @@ export async function finalizeVercel(hamur: HamurContext): Promise<void> {
   const func = join(out, "functions/__hamur.func")
   await rm(out, { recursive: true, force: true })
   await mkdir(func, { recursive: true })
-  await cp(join(hamur.options.outputDir, "public"), join(out, "static"), { recursive: true })
+  await copyPublicBelowBase(hamur, join(out, "static"))
   const server = join(hamur.options.outputDir, "server")
   await cp(server, func, {
     recursive: true,
@@ -1611,7 +1725,7 @@ export async function finalizeNetlify(hamur: HamurContext): Promise<void> {
   const { rootDir, outputDir } = hamur.options
   const dist = join(rootDir, "dist")
   await rm(dist, { recursive: true, force: true })
-  await cp(join(outputDir, "public"), dist, { recursive: true })
+  await copyPublicBelowBase(hamur, dist)
   await writeRuleFiles(hamur, dist)
   await writeNetlifyConfig(hamur)
   const func = join(rootDir, ".netlify/v1/functions/server")
@@ -1732,7 +1846,7 @@ export function edgeExcludedPaths(hamur: HamurContext, files: string[]): { paths
     ...workerEndpoints(hamur),
   ].map((path) => `${base}${path}`)
   const found = publicExclusions({
-    files: netlifyServed(files.map((file) => `${base}${file}`)),
+    files: netlifyServed(files),
     home: `${base}/`,
     routes,
     room: EDGE_EXCLUDED_LIMIT,
@@ -1892,7 +2006,7 @@ export async function finalizeNetlifyEdge(hamur: HamurContext): Promise<void> {
   const { rootDir, outputDir } = hamur.options
   const dist = join(rootDir, "dist")
   await rm(dist, { recursive: true, force: true })
-  await cp(join(outputDir, "public"), dist, { recursive: true })
+  await copyPublicBelowBase(hamur, dist)
   await writeRuleFiles(hamur, dist)
   await writeNetlifyConfig(hamur)
   const files = (await readdir(dist, { recursive: true, withFileTypes: true }))

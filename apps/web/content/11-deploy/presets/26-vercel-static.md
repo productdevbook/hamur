@@ -17,7 +17,7 @@
 ```text
 .vercel/output/
   config.json                version 3; headers, noindex and redirect rules as routes
-  static/                    the prerendered pages
+  static/                    the prerendered pages, under app.baseURL
 ```
 
 ### Config keys

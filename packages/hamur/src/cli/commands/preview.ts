@@ -10,6 +10,7 @@ import { loadConfig, type ConfigFlags } from "../../config/load.ts"
 import { executableName } from "../../presets/bun-compile-output.ts"
 import type { ResolvedConfig } from "../../config/types.ts"
 import { getPreset, loadPreset, type Preset } from "../../presets/index.ts"
+import { builtPublicDir } from "../../presets/output.ts"
 import { PREVIEW_HOSTS_ENV, refuseHost, type HostOptions } from "../../dev/hosts.ts"
 import { isWildcardHost, networkUrls, serveOnPort } from "../../dev/listen.ts"
 import { ArchiveError, readArchiveFiles } from "../../shared/archive-fetch.ts"
@@ -212,7 +213,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
   const preset = await builtPreset(info, config)
   if (config.app.cdnURL)
     out(
-      `[hamur] app.cdnURL is set: pages load their files from ${config.app.cdnURL}; upload ${relative(config.rootDir, join(config.outputDir, "public"))}${config.app.buildAssetsDir} there first`,
+      `[hamur] app.cdnURL is set: pages load their files from ${config.app.cdnURL}; upload ${relative(config.rootDir, builtPublicDir(preset.name, config))}${config.app.buildAssetsDir} there first`,
     )
   const { port } = options
   const hostname = options.host
@@ -243,7 +244,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
   }
 
   if (preset.prerender) {
-    const publicDir = join(config.outputDir, "public")
+    const publicDir = builtPublicDir(preset.name, config)
     if (!(await Bun.file(join(publicDir, "index.html")).exists()))
       throw new CliError(
         "HAMUR_E0091",

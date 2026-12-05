@@ -3763,7 +3763,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2060: {
     title: "The cloudflare preset replaces assets keys of the app's wrangler config",
-    messages: ['assets.not_found_handling "<handling>" is replaced by "none": Hamur answers a miss itself'],
+    messages: [
+      'assets.not_found_handling "<handling>" is replaced by "none": Hamur answers a miss itself',
+      'assets.base_path "<path>" is left out: the public files are already below app.baseURL "<base>"',
+    ],
     cause:
       "The app's wrangler config sets an `assets` key that the `cloudflare` preset replaces, for example `assets.not_found_handling`. Hamur answers a miss itself.",
     fix: "Remove the key from the wrangler config.",
@@ -5222,6 +5225,16 @@ export const DIAGNOSTICS = {
     ],
     cause: "A file in an image source folder cannot be used as an image source.",
     fix: "Rename it, as the message says, or move it out of the folder.",
+  },
+  HAMUR_E6008: {
+    title: "An image under an access rule would be public once optimized",
+    messages: [
+      'Route rule "<found>" <key> does not protect the variants of <source> (in <url>), which are public files; use the "none" provider for this image',
+      'Route rule "<found>" <key> does not protect <path>, which the <service> image service reads itself; move the image out of public/ or set image.provider to "none"',
+    ],
+    cause:
+      "An image has a `basicAuth` or `ipRestriction` route rule, and this preset serves its optimized form where the rule does not run.",
+    fix: "Use the `none` provider for the image, or a preset that transforms at run time.",
   },
   HAMUR_E6101: {
     title: "An og-image option has an invalid value",

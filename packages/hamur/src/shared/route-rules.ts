@@ -4,7 +4,7 @@ import { createError } from "../app/error.ts"
 import type { EnvRef } from "./env-ref.ts"
 import { merge } from "./merge.ts"
 import { rewriteQuery } from "./rewrite-query.ts"
-import { routeOfFile } from "./static.ts"
+import { routeOfFile, staticCandidates } from "./static.ts"
 import { assertWildcardHost, redirectTarget, rewriteTarget } from "./url.ts"
 
 export { rewriteQuery }
@@ -864,27 +864,33 @@ export function matchRouteRules(routeRules: RouteRuleTable, request: RouteRuleQu
   return resolveRouteRules(createRouteRules(routeRules), request)
 }
 
-/** The path with its last segment in one spelling, since the file lookup decodes it: `/a/%5Fpayload%2Ejson` is `/a/_payload.json`. */
-function plainName(path: string): string {
-  const cut = path.lastIndexOf("/") + 1
-  return `${path.slice(0, cut)}${encodeURIComponent(decodeSegment(path.slice(cut)))}`
-}
+const encodedPath = (segments: string[]): string => `/${segments.map(encodeURIComponent).join("/")}`
 
 /**
- * The `basicAuth` or `ipRestriction` rule of a path, twice. `file` holds when a file of the asset table answers the path:
- * a path that is a file stands for its route (`/admin/index.html` is `/admin`), whose rule decides when it has one, `false` included.
- * `route` holds when the page or server router answers it: the path's own rule, since a file name that no file serves is a path like
- * any other (`/admin/help.html` is the catch-all's `["help.html"]`). They are the same value when the path stands for no route, and a
- * path with an empty segment (`/admin/help//index.html`), which no file serves, stands for none.
+ * The `basicAuth` or `ipRestriction` rules of a path. `files` holds when a file answers the path, and a request must pass each of them:
+ * each file that can (`staticCandidates`) stands for its route (`/admin/index.html` is `/admin`), whose rule decides when it has one,
+ * `false` included, and a rule on one of them wins over none. A pattern that names a file (`/sheet.html`, `/:name(.*\.html)`) covers the
+ * file at its route too, besides the route's own rule. `route` holds when the page or server router answers: the path's own rule, since
+ * a file name that no file serves is a path like any other (`/admin/help.html` is the catch-all's `["help.html"]`).
  */
 export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
   rules: RouteRuleTable,
   key: K,
-): { match(path: string, request?: RuleRequest): { file: RouteRule[K]; route: RouteRule[K] } } {
+): {
+  match(
+    path: string,
+    request?: RuleRequest,
+  ): { files: Array<Exclude<RouteRule[K], false | undefined>>; route: RouteRule[K] }
+} {
   const picked: RouteRuleTable = {}
+  const named: RouteRuleTable = {}
   for (const [pattern, value] of Object.entries(rules)) {
     if (!Array.isArray(value)) {
-      if (value[key] !== undefined) picked[pattern] = { [key]: value[key] }
+      if (value[key] === undefined) continue
+      picked[pattern] = { [key]: value[key] }
+      const { method, pattern: path } = splitRuleKey(pattern)
+      const route = routeOfFile(path)
+      if (value[key] && route) named[method === undefined ? route : `${method} ${route}`] = picked[pattern]
     } else if (value.some((entry) => entry[key] !== undefined)) {
       picked[pattern] = value.map((entry) => ({
         ...(entry.when ? { when: entry.when } : {}),
@@ -893,14 +899,88 @@ export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
     }
   }
   const compiled = createRouteRules(picked)
+  const files = createRouteRules(named)
+  /** The rule of a pattern that matches `file` for its extension, so not the name without it. */
+  const ruleOfFile = (file: string, request?: RuleRequest): RouteRule[K] => {
+    const { rule, matches } = compiled.match(file, request)
+    if (!rule[key]) return undefined
+    const stem = compiled.match(file.replace(/\.[^./]*$/, ""), request).matches.map(({ pattern }) => pattern)
+    return matches.some((entry) => entry.rule[key] && !stem.includes(entry.pattern)) ? rule[key] : undefined
+  }
   return {
     match(path, request) {
       const route = compiled.match(path, request).rule[key]
-      const served = pathSegments(path).raw.includes("") ? undefined : routeOfFile(plainName(path))
-      const stands = served === undefined ? undefined : compiled.match(served, request).rule[key]
-      return { file: stands !== undefined ? stands : route, route }
+      const asked = encodedPath(pathSegments(path).decoded)
+      const served = staticCandidates(path).map((name) => encodedPath(name.split("/")))
+      const found = [
+        ...served.flatMap((file) => {
+          const page = /^(.*)\/_payload\.json(?:\.\w+)?$/.exec(file)?.[1]
+          const names = page === undefined ? [file] : [file, `${page}/index.html`, ...(page ? [`${page}.html`] : [])]
+          return names.map((name) => ruleOfFile(name, request))
+        }),
+        ...[...new Set(served.map((file) => routeOfFile(file) ?? file))].flatMap((address) => [
+          files.match(address, request).rule[key],
+          address === asked ? route : compiled.match(address, request).rule[key],
+        ]),
+      ]
+      const defined = found.filter((rule) => rule !== undefined)
+      const met = (defined.length ? defined : [route]).filter(
+        (rule): rule is Exclude<RouteRule[K], false | undefined> => Boolean(rule),
+      )
+      return {
+        files: met.filter((rule, index) => met.findIndex((one) => accessId(one) === accessId(rule)) === index),
+        route,
+      }
     },
   }
+}
+
+/** What a request must show to pass the rule, whatever its realm and the order of its lists. */
+function accessId(rule: RouteRule["basicAuth"] | RouteRule["ipRestriction"]): string | undefined {
+  if (!rule) return undefined
+  return "username" in rule
+    ? JSON.stringify([rule.username, rule.password])
+    : JSON.stringify([rule.allow?.toSorted(), rule.deny?.toSorted()])
+}
+
+/**
+ * The pattern whose `basicAuth` or `ipRestriction` a GET of `path` meets, and which of the two; `undefined` when `path` is public.
+ * `beside` names a file made of it: where the file has the same rule, from the same pattern or another, it needs no more.
+ */
+export function accessRuleOf(rules: RouteRuleTable): ((
+  path: string,
+  beside?: string,
+) => { pattern: string; key: "basicAuth" | "ipRestriction" } | undefined) & {
+  /** The table has no access rule. */
+  empty: boolean
+} {
+  const keys = (["basicAuth", "ipRestriction"] as const).flatMap((key) => {
+    const table: RouteRuleTable = {}
+    for (const [pattern, value] of Object.entries(rules)) {
+      const found = Array.isArray(value) ? value.find((entry) => entry[key])?.[key] : value[key]
+      if (found !== undefined) table[pattern] = { [key]: found }
+    }
+    const guards = createRouteRules(table)
+    const patterns = Object.entries(table).flatMap(([pattern, rule]) => ((rule as RouteRule)[key] ? [pattern] : []))
+    if (!patterns.length) return []
+    const access = createAccessRules(table, key)
+    const patternOf = (path: string, id: string): string =>
+      guards.match(path).matches.findLast(({ rule }) => rule[key])?.pattern ??
+      patterns.find((one) => accessId((table[one] as RouteRule)[key]) === id) ??
+      patterns[0]!
+    return [{ key, access, patternOf }]
+  })
+  const ruleOf = (path: string, beside?: string) => {
+    for (const { key, access, patternOf } of keys) {
+      const { files, route } = access.match(path)
+      const met = [...files.map(accessId), accessId(route)].filter((id) => id !== undefined)
+      if (!met.length) continue
+      const copy = new Set(beside === undefined ? [] : access.match(beside).files.map(accessId))
+      if (met.some((id) => !copy.has(id))) return { pattern: patternOf(path, met[0]!), key }
+    }
+    return undefined
+  }
+  return Object.assign(ruleOf, { empty: !keys.length })
 }
 
 /** The `appLayout` and `scripts` of each pattern without a method that sets one, in the table's order; the server and the client path list both read this. */

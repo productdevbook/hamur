@@ -2,6 +2,7 @@ import { relative } from "node:path"
 import {
   DiagnosticError,
   addAppPlugin,
+  addRouteRules,
   addRouteMiddleware,
   addTemplate,
   createResolver,
@@ -13,6 +14,7 @@ import {
 } from "hamur/kit"
 import { parsePattern, type RouteTable, type Segment } from "../runtime/match.ts"
 import type { ResolvedI18nOptions } from "../types.ts"
+import { localeAccessRules } from "./access.ts"
 
 const SEPARATOR = "___"
 
@@ -215,11 +217,17 @@ const PRERENDER_WARNING = 'i18n: "/" is prerendered, so detect.redirect "root" n
 export function setupRoutes(options: ResolvedI18nOptions, hamur: HamurContext): void {
   const r = createResolver(import.meta.url)
   let table: RouteTable = { copies: [], routes: {} }
+  let made = new Set<string>()
   extendPages((routes) => {
+    const originals = [...routes]
     const localized = localizeRoutes(routes, options, hamur.options.rootDir)
     routes.splice(0, routes.length, ...localized.routes)
     table = localized.table
     rememberRouteTable(hamur, table)
+    const own = Object.fromEntries(Object.entries(hamur.routeRules).filter(([key]) => !made.has(key)))
+    const access = localeAccessRules(own, originals, table, options.defaultLocale)
+    made = new Set(Object.keys(access))
+    if (made.size) addRouteRules(access)
   })
   const exports = (values: Record<string, unknown>) =>
     Object.entries(values)

@@ -1,4 +1,4 @@
-import { createError, type StandardJSONSchemaV1, type StandardSchemaV1 } from "hamur/server"
+import { createError, type HamurEvent, type StandardJSONSchemaV1, type StandardSchemaV1 } from "hamur/server"
 import {
   QueryError,
   runQuery,
@@ -8,6 +8,7 @@ import {
   type QueryOperator,
 } from "../runtime/query.ts"
 import type { ContentStore } from "../runtime/store.ts"
+import { accessFor } from "./access.ts"
 
 /** The most entries one REST answer holds, and its `limit` when none is sent. */
 export const REST_LIMIT = 100
@@ -86,12 +87,19 @@ export function restQuery(input: unknown): CollectionQuery {
   return query
 }
 
-/** Runs `query` (built by `build`, which may throw a `QueryError`) over an exposed collection: 404 for one the store does not expose, 400 for a query the engine refuses. REST and GraphQL both answer through it. */
-export async function answerExposed(store: ContentStore, name: string, build: () => CollectionQuery): Promise<unknown> {
+/** Runs `query` (built by `build`, which may throw a `QueryError`) over an exposed collection: 404 for one the store does not expose, 400 for a query the engine refuses. REST and GraphQL both answer through it, with the documents `event` may read. */
+export async function answerExposed(
+  store: ContentStore,
+  name: string,
+  build: () => CollectionQuery,
+  event?: HamurEvent,
+): Promise<unknown> {
   const meta = Object.hasOwn(store.collections, name) ? store.collections[name] : undefined
   if (!meta?.expose) throw createError({ status: 404, message: `unknown collection ${shown(name)}` })
   try {
-    return runQuery(name, meta, await store.entries(name), build())
+    const entries = await store.entries(name)
+    const visible = event && meta.type === "page" ? await accessFor(event).visible(entries) : undefined
+    return runQuery(name, meta, entries, build(), visible)
   } catch (error) {
     if (error instanceof QueryError) throw createError({ status: 400, message: error.message })
     throw error
@@ -99,8 +107,8 @@ export async function answerExposed(store: ContentStore, name: string, build: ()
 }
 
 /** The answer of `GET /api/_content/<name>`. */
-export const answerRest = (store: ContentStore, name: string, input: unknown): Promise<unknown> =>
-  answerExposed(store, name, () => restQuery(input))
+export const answerRest = (store: ContentStore, name: string, input: unknown, event?: HamurEvent): Promise<unknown> =>
+  answerExposed(store, name, () => restQuery(input), event)
 
 /** `GET /api/_content/<name>` of a name with no route: unknown, or not exposed. */
 export function missingCollection(input: unknown): never {

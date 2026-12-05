@@ -264,6 +264,7 @@ import {
 import { originCheck as checkOrigin, SAFE_METHODS } from "../server/origin.ts"
 import { appendLinks, preloadLinks, sendEarlyHints } from "../server/early-hints.ts"
 import { setAppRouteRules } from "../server/route-rules.ts"
+import { createFileAccess, setFileAccess } from "../server/file-access.ts"
 import { createFetch, markNetworkAnswer, setAppFetch, setFetchCache } from "../server/fetch.ts"
 import { hasFetchRecord, noteCacheState, setFetchLog, type FetchLogOptions } from "../server/fetch-log.ts"
 import { FetchError } from "../shared/fetch.ts"
@@ -388,7 +389,7 @@ import { dumpHydration } from "../app/hydration.ts"
 import { formatPath, stringify, type DeferredWrite } from "../shared/serialize.ts"
 import { deferredEntries, settledOf } from "../shared/deferred.ts"
 import { deferValues, settleWithin, type DeferredValues, type SettlingValues } from "./deferred.ts"
-import { resolveStaticPath, servePublic, type StaticOptions } from "../shared/static.ts"
+import { resolveStaticPath, servePublic, staticCandidates, type StaticOptions } from "../shared/static.ts"
 import { rerouteInput } from "../shared/reroute.ts"
 import { redirectTarget, rewriteTarget, setLinkProtocols, slashForm, stripBase } from "../shared/url.ts"
 import { SECURITY_HEADERS } from "../config/defaults.ts"
@@ -4010,7 +4011,9 @@ export function createAppHandler({
     pass: boolean,
   ): Promise<Response | undefined> {
     if (request.method !== "GET" && request.method !== "HEAD") return undefined
-    if (stripBase(url.pathname, baseURL) === undefined) return undefined
+    const below = stripBase(url.pathname, baseURL)
+    // 404.html is the platform's answer to a miss, not a page
+    if (below === undefined || /^\/404\/?$/.test(below) || !staticCandidates(below).length) return undefined
     const binding = runtimeInfo(event).env?.ASSETS as { fetch(request: Request): Promise<Response> } | undefined
     if (typeof binding?.fetch !== "function") return undefined
     const draft = isDraftRequest(event) || forTenant(event)
@@ -5240,14 +5243,16 @@ export function createAppHandler({
       const restriction = below === undefined ? undefined : ipRestrictionRules.match(below, asked)
       const guard = below === undefined ? undefined : basicAuthRules.match(below, asked)
       const checkAccess = async (served: boolean) => {
-        const ip = served ? restriction?.file : restriction?.route
-        if (ip && !isPrerender(request)) {
+        if (isPrerender(request)) return
+        const met = <T>(found: { files: T[]; route: T | false | undefined } | undefined): T[] =>
+          !found ? [] : served ? found.files : found.route ? [found.route] : []
+        for (const ip of met(restriction)) {
           api = true
           restrictByRule(event, ip)
           api = false
         }
-        const auth = served ? guard?.file : guard?.route
-        if (auth && !isPrerender(request) && !(rule.cors && isCorsPreflight(event))) {
+        if (rule.cors && isCorsPreflight(event)) return
+        for (const auth of met(guard)) {
           api = true
           await requireBasicAuth(event, auth)
           api = false
@@ -5578,7 +5583,9 @@ export function createAppHandler({
             ? await bindingAnswer(request, event, url, rule, pass !== undefined)
             : undefined
       // The access rules of a path apply whoever answers it; a file name stands for its route only when that file answers, so the rule is known once the file is looked up.
-      const fileDecides = restriction?.file !== restriction?.route || guard?.file !== guard?.route
+      const decides = (found: { files: unknown[]; route: unknown } | undefined) =>
+        found !== undefined && JSON.stringify(found.files) !== JSON.stringify(found.route ? [found.route] : [])
+      const fileDecides = decides(restriction) || decides(guard)
       let lookedUp: { file: Response | undefined; taken: boolean } | undefined
       if (fileDecides && runsStage("staticFiles", event)) {
         lookedUp = { file: await lookUpFile(), taken: false }
@@ -6110,6 +6117,7 @@ export function createAppHandler({
     })
   else setDevWarnings(undefined)
   setAppRouteRules(rules)
+  setFileAccess(createFileAccess(routeRules))
   setServerLogger(log.logger)
   setCacheConfig(server.cache)
   setRouteCacheInvalidator(invalidateRoutes)

@@ -23,16 +23,16 @@ export function publicFileGuard(
     const url = new URL(request.url)
     const below = stripBase(url.pathname, baseURL)
     const asked = ruleRequest(request, url, () => url.hostname)
-    const restriction = below === undefined ? undefined : restrictions.match(below, asked).file
-    const guard = below === undefined ? undefined : guards.match(below, asked).file
-    if (!restriction && !guard) return undefined
+    const ips = below === undefined ? [] : restrictions.match(below, asked).files
+    const auths = below === undefined ? [] : guards.match(below, asked).files
+    if (!ips.length && !auths.length) return undefined
     const event = createEvent(request, {
       ...(address === undefined ? {} : { address }),
       ...(requestIP ? { requestIP } : {}),
     })
     try {
-      if (restriction) restrictByRule(event, restriction)
-      if (guard) await requireBasicAuth(event, guard)
+      for (const ip of ips) restrictByRule(event, ip)
+      for (const auth of auths) await requireBasicAuth(event, auth)
       return undefined
     } catch (error) {
       const status = isHamurError(error) ? error.status : 500

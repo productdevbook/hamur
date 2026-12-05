@@ -132,8 +132,8 @@ export function contentGraphQL(config: ContentConfig, runtime: string): ContentG
       `  ${name}Item(${key}: String!): ${type}`,
     )
     query.push(
-      `    ${name}: (_parent: unknown, args: ListArgs) => contentList(store, ${q(name)}, args),`,
-      `    ${name}Item: (_parent: unknown, args: { ${key}: string }) => contentItem(store, ${q(name)}, ${q(key)}, args.${key}),`,
+      `    ${name}: (_parent: unknown, args: ListArgs, { event }: Context) => contentList(store, ${q(name)}, args, event),`,
+      `    ${name}Item: (_parent: unknown, args: { ${key}: string }, { event }: Context) => contentItem(store, ${q(name)}, ${q(key)}, args.${key}, event),`,
     )
   }
   for (const shared of ["ContentWhere", "ContentOrder", "ContentDirection", "Query"]) {
@@ -171,7 +171,10 @@ export function contentGraphQL(config: ContentConfig, runtime: string): ContentG
     .map(([name, { json }]) => `  ${name}: { ${json.map((field) => `${field}: jsonField(${q(field)})`).join(", ")} },`)
   const resolvers = [
     `import store from "#hamur/content/store";`,
+    `import type { HamurEvent } from "hamur/server";`,
     `import { contentItem, contentList, jsonField, type ListArgs } from ${q(runtime)};`,
+    "",
+    "type Context = { event: HamurEvent };",
     "",
     "export default {",
     "  Query: {",

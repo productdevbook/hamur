@@ -11,6 +11,10 @@ export interface PagesRoutesInput {
   home?: string
   /** Patterns that must reach the worker (`run_worker_first` form), or `true` for every path. */
   needed: string[] | true
+  /** The paths a given `exclude` must leave to the worker; default `needed`. */
+  kept?: string[] | true
+  /** An access rule exists, so a given `include` must cover every path. */
+  guarded?: boolean
   /** Globs of the app's pages, handlers and runtime endpoints: a directory that one of them can answer in is not collapsed. */
   routes: string[]
   /** `cloudflarePages.routes`. */
@@ -46,25 +50,26 @@ export function globCovers(outer: string, inner: string): boolean {
 }
 
 /** `_routes.json` `include` and `exclude`; the exclusions are the public files collapsed by directory to fit Cloudflare's limit, never a path the worker is needed for. */
-export function pagesRoutes({ files, home = "/", needed, routes, given }: PagesRoutesInput): {
+export function pagesRoutes({ files, home = "/", needed, kept = needed, guarded, routes, given }: PagesRoutesInput): {
   include: string[]
   exclude: string[]
   warnings: string[]
 } {
   const warnings: string[] = []
   const include = given?.include ?? ["/*"]
-  const blocked = (glob: string) =>
-    needed === true || needed.some((pattern) => !pattern.startsWith("!") && globsIntersect(glob, pattern))
+  const reaches = (patterns: string[] | true, glob: string) =>
+    patterns === true || patterns.some((pattern) => !pattern.startsWith("!") && globsIntersect(glob, pattern))
+  const blocked = (glob: string) => reaches(needed, glob)
   if (given?.exclude) {
     for (const rule of given.exclude) {
-      if (blocked(rule))
+      if (reaches(kept, rule))
         throw new Error(
           `cloudflarePages.routes.exclude entry ${JSON.stringify(rule)} excludes paths that route rules need the worker for; Pages would serve them without it; narrow the entry`,
         )
     }
   }
   if (given?.include) {
-    for (const pattern of needed === true ? ["/*"] : needed.filter((one) => !one.startsWith("!"))) {
+    for (const pattern of needed === true || guarded ? ["/*"] : needed.filter((one) => !one.startsWith("!"))) {
       if (!given.include.some((rule) => globCovers(rule, pattern))) {
         throw new Error(
           `cloudflarePages.routes.include does not cover ${JSON.stringify(pattern)}, which route rules need the worker for; Pages would serve it without the worker; add an entry that covers it`,
