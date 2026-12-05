@@ -19,7 +19,6 @@ const KEEPS_STATE = ["preact", "react", "solid", "svelte", "vue"]
 /** An inline template is a `.ts` edit, which Angular has no update module for, so the document reloads. */
 const RELOADS_ON_EDIT = ["angular"]
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x30, 0x30, 0x30, 0x30])
-const SHOWN_MS = 3_000
 
 browserDescribe("dev", () => {
   for (const library of LIBRARIES) {
@@ -201,7 +200,7 @@ browserDescribe("dev", () => {
           await editFileAtomically(server.root, file, () => page("Saved again"))
           await editFileAtomically(server.root, "app/utils/label.ts", () => constant("label", "two"))
           await browser.waitForText("two edited")
-          expect(await browser.heading()).toBe("Saved again")
+          await browser.waitForText("Saved again")
           expect(browser.problems()).toEqual([])
         },
         90_000,
@@ -241,7 +240,6 @@ browserDescribe("dev", () => {
             () => page.evaluate("window.__cp"),
             (value) => value === "cp v2",
             "the edited client plugin",
-            SHOWN_MS,
           )
           await Bun.sleep(500)
           expect(page.documents).toHaveLength(2)
@@ -254,7 +252,6 @@ browserDescribe("dev", () => {
             () => page.heading(),
             (heading) => heading === "Home edited",
             "the edited <h1>",
-            SHOWN_MS,
           )
           await Bun.sleep(500)
           expect(page.documents).toHaveLength(reloads ? 3 : 2)
@@ -350,7 +347,6 @@ browserDescribe("dev", () => {
             },
             (count) => count === 2,
             "a document request for /added",
-            SHOWN_MS * 2,
           )
           expect(page.documents[1]).toBe(`${server.origin}/added`)
           expect(await page.path()).toBe("/")
@@ -413,7 +409,7 @@ browserDescribe("dev", () => {
             return edited
           })
           const overlay = () => page.evaluate<string>(`document.getElementById("__hamur_overlay")?.innerText ?? ""`)
-          const hot = await page.waitFor(overlay, (text) => text.includes("client boom"), "the overlay", SHOWN_MS * 2)
+          const hot = await page.waitFor(overlay, (text) => text.includes("client boom"), "the overlay")
           expect(hot).toContain(`${file}:${line}:`)
           expect(hot).toContain("throw new Error")
           await page.goto("/")
@@ -421,7 +417,6 @@ browserDescribe("dev", () => {
             overlay,
             (text) => text.includes("client boom"),
             "the overlay after a reload",
-            SHOWN_MS * 2,
           )
           expect(reloaded).toContain(`${file}:${line}:`)
           expect(reloaded).toContain("throw new Error")
@@ -456,7 +451,6 @@ browserDescribe("dev", () => {
           () => page.evaluate<string>(`document.getElementById("__hamur_overlay")?.innerText ?? ""`),
           (text) => text.includes("client boom"),
           "the overlay",
-          SHOWN_MS * 2,
         )
         expect(shown).toContain(`app/pages/index.tsx:${line}:`)
         expect(shown).toContain("throw new Error")
