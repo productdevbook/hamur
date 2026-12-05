@@ -101,7 +101,7 @@ export function payloadPatterns(rules: RouteRuleTable): string[] {
       rule.prerender === true &&
       (rule.ssr ?? true) === true &&
       isrSeconds(rule) === undefined &&
-      !access.some((one) => one.match(path).route || one.match(file).file)
+      !access.some((one) => one.match(path).route || one.match(file).files.length)
     if (!reads) {
       if (out.length) out.push(`!${pattern}`)
       continue

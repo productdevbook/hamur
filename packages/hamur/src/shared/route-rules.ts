@@ -867,16 +867,21 @@ export function matchRouteRules(routeRules: RouteRuleTable, request: RouteRuleQu
 const encodedPath = (segments: string[]): string => `/${segments.map(encodeURIComponent).join("/")}`
 
 /**
- * The `basicAuth` or `ipRestriction` rule of a path, twice. `file` holds when a file answers the path: each file that can (`staticCandidates`)
- * stands for its route (`/admin/index.html` is `/admin`), whose rule decides when it has one, `false` included, and a rule on one of them wins
- * over none. A pattern that names a file (`/sheet.html`, `/:name(.*\.html)`) covers the file at its route too, whatever the route's rule.
- * `route` holds when the page or server router answers: the path's own rule, since a file name that no file serves is a path like
- * any other (`/admin/help.html` is the catch-all's `["help.html"]`). They are the same value when no file can answer the path.
+ * The `basicAuth` or `ipRestriction` rules of a path. `files` holds when a file answers the path, and a request must pass each of them:
+ * each file that can (`staticCandidates`) stands for its route (`/admin/index.html` is `/admin`), whose rule decides when it has one,
+ * `false` included, and a rule on one of them wins over none. A pattern that names a file (`/sheet.html`, `/:name(.*\.html)`) covers the
+ * file at its route too, besides the route's own rule. `route` holds when the page or server router answers: the path's own rule, since
+ * a file name that no file serves is a path like any other (`/admin/help.html` is the catch-all's `["help.html"]`).
  */
 export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
   rules: RouteRuleTable,
   key: K,
-): { match(path: string, request?: RuleRequest): { file: RouteRule[K]; route: RouteRule[K] } } {
+): {
+  match(
+    path: string,
+    request?: RuleRequest,
+  ): { files: Array<Exclude<RouteRule[K], false | undefined>>; route: RouteRule[K] }
+} {
   const picked: RouteRuleTable = {}
   const named: RouteRuleTable = {}
   for (const [pattern, value] of Object.entries(rules)) {
@@ -913,13 +918,16 @@ export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
           const names = page === undefined ? [file] : [file, `${page}/index.html`, ...(page ? [`${page}.html`] : [])]
           return names.map((name) => ruleOfFile(name, request))
         }),
-        ...[...new Set(served.map((file) => routeOfFile(file) ?? file))].map(
-          (address) =>
-            files.match(address, request).rule[key] ??
-            (address === asked ? route : compiled.match(address, request).rule[key]),
-        ),
+        ...[...new Set(served.map((file) => routeOfFile(file) ?? file))].flatMap((address) => [
+          files.match(address, request).rule[key],
+          address === asked ? route : compiled.match(address, request).rule[key],
+        ]),
       ]
-      return { file: found.find(Boolean) ?? found.find((rule) => rule !== undefined) ?? route, route }
+      const defined = found.filter((rule) => rule !== undefined)
+      const met = (defined.length ? defined : [route]).filter(
+        (rule): rule is Exclude<RouteRule[K], false | undefined> => Boolean(rule),
+      )
+      return { files: [...new Map(met.map((rule) => [accessId(rule), rule])).values()], route }
     },
   }
 }
@@ -961,11 +969,11 @@ export function accessRuleOf(rules: RouteRuleTable): ((
   })
   const ruleOf = (path: string, beside?: string) => {
     for (const { key, access, patternOf } of keys) {
-      const { file, route } = access.match(path)
-      const met = [accessId(file), accessId(route)].filter((id) => id !== undefined)
+      const { files, route } = access.match(path)
+      const met = [...files.map(accessId), accessId(route)].filter((id) => id !== undefined)
       if (!met.length) continue
-      const copy = beside === undefined ? undefined : accessId(access.match(beside).file)
-      if (copy === undefined || met.some((id) => id !== copy)) return { pattern: patternOf(path, met[0]!), key }
+      const copy = new Set(beside === undefined ? [] : access.match(beside).files.map(accessId))
+      if (met.some((id) => !copy.has(id))) return { pattern: patternOf(path, met[0]!), key }
     }
     return undefined
   }

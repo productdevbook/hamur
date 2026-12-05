@@ -50,8 +50,8 @@ export function createFileAccess(table: RouteRuleTable): FileAccess | undefined 
     const ip = ips.match(path)
     const auth = auths.match(path)
     const rules: AccessRule[] = [
-      ...[ip.file, ip.route].map((ipRestriction) => ({ ipRestriction })),
-      ...[auth.file, auth.route].map((basicAuth) => ({ basicAuth })),
+      ...[...ip.files, ip.route].map((ipRestriction) => ({ ipRestriction })),
+      ...[...auth.files, auth.route].map((basicAuth) => ({ basicAuth })),
     ].filter((rule: AccessRule) => rule.ipRestriction || rule.basicAuth)
     return new Map(rules.map((rule) => [JSON.stringify(rule), rule]))
   }

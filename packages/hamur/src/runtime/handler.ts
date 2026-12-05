@@ -5243,14 +5243,16 @@ export function createAppHandler({
       const restriction = below === undefined ? undefined : ipRestrictionRules.match(below, asked)
       const guard = below === undefined ? undefined : basicAuthRules.match(below, asked)
       const checkAccess = async (served: boolean) => {
-        const ip = served ? restriction?.file : restriction?.route
-        if (ip && !isPrerender(request)) {
+        if (isPrerender(request)) return
+        const met = <T>(found: { files: T[]; route: T | false | undefined } | undefined): T[] =>
+          !found ? [] : served ? found.files : found.route ? [found.route] : []
+        for (const ip of met(restriction)) {
           api = true
           restrictByRule(event, ip)
           api = false
         }
-        const auth = served ? guard?.file : guard?.route
-        if (auth && !isPrerender(request) && !(rule.cors && isCorsPreflight(event))) {
+        if (rule.cors && isCorsPreflight(event)) return
+        for (const auth of met(guard)) {
           api = true
           await requireBasicAuth(event, auth)
           api = false

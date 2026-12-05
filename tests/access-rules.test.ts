@@ -189,3 +189,22 @@ for (const [preset, baseURL] of presets.flatMap((preset) => ["/", "/app/"].map((
     }, 300_000)
   })
 }
+
+test("a file under two access rules with different credentials opens with neither alone", async () => {
+  const first = { username: "a", password: "one" }
+  const second = { username: "b", password: "two" }
+  const app = await createApp(
+    { "app/pages/index.ts": page("home page"), "public/docs/index.html": "docs index" },
+    `export default { framework: "fake", preset: "bun", routeRules: ${JSON.stringify({ "/docs.html": { basicAuth: first }, "/docs/**": { basicAuth: second } })} };`,
+  )
+  apps.push(app)
+  await build(await createContext({ rootDir: app.root }))
+  const origin = await serve("bun", app.root)
+  for (const { username, password } of [first, second])
+    for (const path of ["/docs", "/docs/", "/docs/index.html"]) {
+      const answer = await fetch(origin + path, {
+        headers: { authorization: `Basic ${btoa(`${username}:${password}`)}` },
+      })
+      expect([username, path, answer.status]).toEqual([username, path, 401])
+    }
+}, 120_000)

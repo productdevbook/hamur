@@ -282,8 +282,8 @@ test("a file name stands for its route only as a served file, and a path with an
     const access = createAccessRules(config, key)
     const guarded = config["/admin/**"]![key]
     for (const path of ["/admin/help.html", "/admin/help/index.html", "/admin/help.gz", "/admin/help/_payload.json"])
-      expect([key, path, access.match(path)]).toEqual([key, path, { file: false, route: guarded }])
-    expect(access.match("/admin/help")).toEqual({ file: false, route: false })
+      expect([key, path, access.match(path)]).toEqual([key, path, { files: [], route: guarded }])
+    expect(access.match("/admin/help")).toEqual({ files: [], route: false })
     for (const path of [
       "/admin//help",
       "/admin/help//",
@@ -291,7 +291,7 @@ test("a file name stands for its route only as a served file, and a path with an
       "/admin//help/index.html",
       "/admin/%2Fhelp",
     ])
-      expect([key, path, access.match(path)]).toEqual([key, path, { file: guarded, route: guarded }])
+      expect([key, path, access.match(path)]).toEqual([key, path, { files: [guarded!], route: guarded }])
   }
 })
 
@@ -307,26 +307,42 @@ test("the rule of a page covers its files in every percent-encoded spelling the 
     "/admin%2Ehtml",
     "/admin/_payload%2Ejson%2Egz",
   ])
-    expect([path, access.match(path).file]).toEqual([path, basicAuth])
-  expect(access.match("/other/%5Fpayload.json").file).toBeUndefined()
+    expect([path, access.match(path).files]).toEqual([path, [basicAuth]])
+  expect(access.match("/other/%5Fpayload.json").files).toEqual([])
 })
 
 test("a file has the rule of the route it stands for at every address; a rule on a path's children leaves the path itself", () => {
   const basicAuth = { username: "admin", password: "x" }
   const exact = createAccessRules({ "/admin": { basicAuth }, "/sheet.html": { basicAuth } }, "basicAuth")
   for (const path of ["/admin/index", "/admin/%5Fpayload.json", "/%61dmin/%69ndex.html", "/sheet", "/sheet/"])
-    expect([path, exact.match(path)]).toEqual([path, { file: basicAuth, route: undefined }])
-  expect(exact.match("/other/index")).toEqual({ file: undefined, route: undefined })
+    expect([path, exact.match(path)]).toEqual([path, { files: [basicAuth], route: undefined }])
+  expect(exact.match("/other/index")).toEqual({ files: [], route: undefined })
   const named = createAccessRules(
     { "/a/**": { basicAuth: false }, "/a/:file(.*\\.(?:gz|html))": { basicAuth }, "/b/:file([\\w.]+)": { basicAuth } },
     "basicAuth",
   )
   for (const path of ["/a", "/a/z.gz", "/a/k", "/a/k.html", "/a/k/_payload.json", "/b/k"])
-    expect([path, named.match(path).file]).toEqual([path, basicAuth])
-  for (const path of ["/a/z.txt", "/b"]) expect([path, named.match(path).file]).not.toEqual([path, basicAuth])
+    expect([path, named.match(path).files]).toEqual([path, [basicAuth]])
+  for (const path of ["/a/z.txt", "/b"]) expect([path, named.match(path).files]).toEqual([path, []])
   const children = createAccessRules({ "/*": { basicAuth } }, "basicAuth")
-  expect(children.match("/")).toEqual({ file: undefined, route: undefined })
-  expect(children.match("/a")).toEqual({ file: basicAuth, route: basicAuth })
+  expect(children.match("/")).toEqual({ files: [], route: undefined })
+  expect(children.match("/a")).toEqual({ files: [basicAuth], route: basicAuth })
+})
+
+test("a file under two access rules needs each of them; the same credentials count once", () => {
+  const first = { username: "a", password: "one" }
+  const second = { username: "b", password: "two" }
+  const access = createAccessRules(
+    { "/docs.html": { basicAuth: first }, "/docs/**": { basicAuth: second } },
+    "basicAuth",
+  )
+  for (const path of ["/docs", "/docs/", "/docs/index.html", "/docs/_payload.json"])
+    expect([path, access.match(path).files]).toEqual([path, [first, second]])
+  const same = createAccessRules(
+    { "/docs.html": { basicAuth: first }, "/docs/**": { basicAuth: { ...first, realm: "Docs" } } },
+    "basicAuth",
+  )
+  expect(same.match("/docs/index.html").files).toEqual([first])
 })
 
 test("a rewrite target fills ** as a redirect does and must be an app path; its query is the request's with the target's keys over it", () => {
