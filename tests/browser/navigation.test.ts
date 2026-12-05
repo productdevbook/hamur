@@ -44,12 +44,14 @@ browserDescribe("navigation", () => {
         await page.settle()
         const before = page.requests.length
         const started = await page.evaluate<string>(`new Promise((resolve) => {
-          let returned = false
-          document.addEventListener("hamur:beforenavigate", () => resolve(returned ? "after the click" : "inside the click"), { once: true })
+          let marker = false
+          const channel = new MessageChannel()
+          channel.port1.onmessage = () => (marker = true)
+          channel.port2.postMessage(null)
+          document.addEventListener("hamur:beforenavigate", () => resolve(marker ? "after the click task" : "in the click task"), { once: true })
           ;[...document.querySelectorAll("a")].find((node) => node.textContent.trim() === "About").click()
-          returned = true
         })`)
-        expect(started).toBe("after the click")
+        expect(started).toBe("after the click task")
         await page.waitForPage("About", "/about")
         expect(page.requests.slice(before).filter((url) => /about/i.test(new URL(url).pathname))).toEqual([])
         expect(page.documents).toHaveLength(1)

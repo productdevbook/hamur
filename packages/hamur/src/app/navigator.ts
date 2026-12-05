@@ -5074,8 +5074,9 @@ export function createNavigator({
       !anchor.hasAttribute("data-hamur-trim") &&
       heldNavigation(new URL(decision.to, appLocation()), options.viewTransition)
     ) {
+      const seen = counter
       nextTask(() => {
-        if (destroyed || click !== clickCounter) return dropSharedPrefetches(pageOf(target.href))
+        if (destroyed || click !== clickCounter || seen !== counter) return dropSharedPrefetches(pageOf(target.href))
         begin()
       })
       return true
