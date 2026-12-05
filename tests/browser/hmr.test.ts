@@ -229,6 +229,43 @@ browserDescribe("dev", () => {
     })
   }
 
+  describe("conformance-react · dev, a save while the page starts", () => {
+    const START_MS = 1_500
+    const label = (value: string) => `export const label = "${value}";\n`
+    let server: Awaited<ReturnType<typeof dev>>
+    beforeAll(async () => {
+      server = await dev("react", async (root) => {
+        await Bun.write(join(root, "app/utils/label.ts"), label("one"))
+        await Bun.write(
+          join(root, "app/plugins/busy.client.ts"),
+          `const end = Date.now() + ${START_MS};\nwhile (Date.now() < end);\nexport default () => {};\n`,
+        )
+        await Bun.write(
+          join(root, "app/pages/starting.tsx"),
+          `import { label } from "../utils/label";\n\nexport default function Starting() {\n  return <main><h1>Starting</h1><p suppressHydrationWarning>{label}</p></main>;\n}\n`,
+        )
+      })
+    }, SERVER_TIMEOUT)
+    afterAll(() => server?.stop())
+    const target = { label: "react-dev-starting", origin: () => server.origin, output: () => server?.output() ?? "" }
+
+    browserTest(
+      "the edit shows",
+      target,
+      async (page) => {
+        await page.goto("/")
+        const opened = page.goto("/starting")
+        while (!server.output().includes("GET /starting 200")) await Bun.sleep(10)
+        await Bun.sleep(START_MS / 3)
+        await editFileAtomically(server.root, "app/utils/label.ts", () => label("two"))
+        await opened
+        await page.waitForText("two")
+        expect(page.problems()).toEqual([])
+      },
+      90_000,
+    )
+  })
+
   for (const library of LIBRARIES) {
     describe(`conformance-${library} · dev, client plugin`, () => {
       const plugin = (value: string) =>

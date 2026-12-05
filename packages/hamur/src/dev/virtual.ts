@@ -42,6 +42,7 @@ import { appGlobal, payloadId, scopedApp } from "../shared/app-id.ts"
 
 const RUNTIME_CLIENT = join(import.meta.dir, "../runtime/client.ts")
 const RUNTIME_OVERLAY = join(import.meta.dir, "../runtime/overlay.ts")
+const RUNTIME_CLIENT_BUNDLE = join(import.meta.dir, "../runtime/client-bundle.ts")
 const RUNTIME_DEV_CONSOLE = join(import.meta.dir, "../runtime/dev-console.ts")
 const RUNTIME_CLIENT_APP = join(import.meta.dir, "../app/client-app.ts")
 const RUNTIME_CHUNK = join(import.meta.dir, "../app/chunk.ts")
@@ -82,7 +83,7 @@ export interface DevVirtual {
   status(state: "ok" | "building" | "failed"): void
   /** Sends a `{ type: "custom" }` message text to every page that loaded the client entry, or with `"devtools"` to every devtools socket. */
   broadcast(text: string, to?: DevChannelTarget): void
-  /** Handles a message a page sent on the reload socket: a `custom` one goes to the handlers of `useDevChannel().on`, a `console` one of at most `CONSOLE_MAX_BYTES` to `onConsole`, a `hydration` one of at most `HYDRATION_MAX_BYTES` to `onHydration` unless `devServer.hydrationMismatch` is `false`. */
+  /** Handles a message a page sent on the reload socket: a `custom` one goes to the handlers of `useDevChannel().on`, a `console` one of at most `CONSOLE_MAX_BYTES` to `onConsole`, a `bundle` one is answered `stale` when the page runs an older client bundle, a `hydration` one of at most `HYDRATION_MAX_BYTES` to `onHydration` unless `devServer.hydrationMismatch` is `false`. */
   message(socket: ReloadSocket, raw: string | Uint8Array): void
   /** Makes the browser re-run the current route's loaders and update the page without a reload. */
   refreshData(): Promise<void>
@@ -112,6 +113,7 @@ export function createDevVirtual(
   onConsole?: (message: unknown) => void,
   onHydration?: (message: unknown) => void,
   onWrite?: (files: string[]) => void,
+  isCurrent?: (script: string) => Promise<boolean>,
 ): DevVirtual {
   const dir = join(devDir, "virtual")
   const staging = join(devDir, "staging")
@@ -231,6 +233,7 @@ export function createDevVirtual(
             `  reload.addEventListener("open", hydration.flush);`,
           ]
         : []),
+      `  checkClientBundle(reload);`,
       `  reload.onmessage = (event) => {`,
       `    let message;`,
       `    try { message = JSON.parse(event.data); } catch { return; }`,
@@ -266,6 +269,7 @@ export function createDevVirtual(
     return [
       ...globalCssImports(hamur),
       `import { installOverlay, showOverlay } from ${q(RUNTIME_OVERLAY)};`,
+      `import { checkClientBundle } from ${q(RUNTIME_CLIENT_BUNDLE)};`,
       ...consoleImports(),
       ...indicatorImports(),
       `import "./${REFRESH_FILE}";`,
@@ -309,6 +313,7 @@ export function createDevVirtual(
       `import * as adapter from ${q(adapterEntry)};`,
       `import { ${holds ? "holdClicks, start" : "start"} } from ${q(RUNTIME_CLIENT)};`,
       `import { installOverlay, showOverlay } from ${q(RUNTIME_OVERLAY)};`,
+      `import { checkClientBundle } from ${q(RUNTIME_CLIENT_BUNDLE)};`,
       ...consoleImports(),
       `import { getClientApp } from ${q(RUNTIME_CLIENT_APP)};`,
       `import { setChunkErrors } from ${q(RUNTIME_CHUNK)};`,
@@ -476,7 +481,7 @@ export function createDevVirtual(
     message(socket, raw) {
       if (socket.data.devtools) return
       const text = typeof raw === "string" ? raw : new TextDecoder().decode(raw)
-      let message: { type?: unknown; event?: unknown; data?: unknown }
+      let message: { type?: unknown; event?: unknown; data?: unknown; script?: unknown }
       try {
         message = JSON.parse(text)
       } catch {
@@ -490,6 +495,15 @@ export function createDevVirtual(
           Buffer.byteLength(text) <= HYDRATION_MAX_BYTES &&
           onHydration?.(message)
         )
+      if (message?.type === "bundle") {
+        if (typeof message.script === "string")
+          isCurrent?.(message.script)
+            .then((current) => {
+              if (!current) socket.send(JSON.stringify({ type: "stale" }))
+            })
+            .catch(() => {})
+        return
+      }
       if (message?.type !== "custom" || typeof message.event !== "string" || devEventNameProblem(message.event)) return
       const event = message.event
       const data = message.data
