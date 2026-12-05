@@ -5,7 +5,8 @@ export type Status = "same" | "manual" | "none"
 export type Match =
   /** `below` also matches every specifier under `from`: `$lib` and `$lib/utils`. */
   | { kind: "import"; from: string; name?: string; below?: true }
-  | { kind: "global"; name: string; side?: "app" | "server" }
+  /** `call` limits it to a use that is called: `h(`. */
+  | { kind: "global"; name: string; side?: "app" | "server"; call?: true }
   | { kind: "call"; name: string }
   | { kind: "element"; name: string }
   | { kind: "attribute"; name: string }
@@ -19,12 +20,14 @@ export type Match =
 
 export type Rewrite =
   | { kind: "rename"; to: string }
-  /** `below` also matches every specifier under `from`: `$lib` and `$lib/utils`. */
+  /** `below` also matches every specifier under `from`: `$lib` and `$lib/utils`. On a `module` row the `modules` entry becomes the default import of `from`. */
   | { kind: "import"; from: string; name?: string; below?: true }
   | { kind: "add-import"; from: string }
   | { kind: "key"; to: string }
   | { kind: "move"; to: string }
   | { kind: "transform"; name: string }
+  /** A config key, or an entry of `modules`, that the config no longer holds. */
+  | { kind: "remove" }
 
 export interface MigrationRow {
   match: Match
@@ -33,8 +36,10 @@ export interface MigrationRow {
   status: Status
   /** Required for `manual` and `none`: one sentence without a full stop. */
   note?: string
-  /** Never on a `none` row. */
+  /** Never on a `none` row, except `remove`. */
   rewrite?: Rewrite
+  /** For a `global` row: it applies when `dependencies` or `devDependencies` of the app lists one of these packages, which add the name. */
+  when?: string[]
   /** For `none`: the item that would add it. */
   issue?: `C-${number}`
 }

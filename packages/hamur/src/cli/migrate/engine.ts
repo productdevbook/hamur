@@ -15,6 +15,7 @@ import {
 import { literalOf } from "../../scan/page-meta.ts"
 import { SCRIPT_FILE, SCRIPT_LOADERS } from "../../scan/pages.ts"
 import { CliError } from "../types.ts"
+import { importName } from "../../config/imports.ts"
 import { isPlainObject } from "../../shared/merge.ts"
 import { unifiedDiff, writeAtomically } from "../upgrade.ts"
 import type { FixResult, Match, MigrationRow, MigrationSource, SourceFile, Status } from "./types.ts"
@@ -72,6 +73,8 @@ type Fix =
   | { kind: "key"; key: Span; member: Span; colon: number; path: string; to: string; object: Holder }
   | { kind: "move"; to: string }
   | { kind: "transform"; name: string }
+  | { kind: "remove"; member: Span; object: Holder }
+  | { kind: "module"; entry: Span; from: string; local: string }
 
 /** An object literal of the config, and the member of the object around it whose value it is. */
 interface Holder {
@@ -247,14 +250,16 @@ interface Entry {
   from?: string
   default?: boolean
   transform?: string
+  call?: boolean
 }
 
 function entryOf(row: MigrationRow, name: string): Entry {
   const { rewrite } = row
-  if (rewrite?.kind === "transform") return { item: itemOf(row), transform: rewrite.name }
-  if (rewrite?.kind === "add-import") return { item: itemOf(row), to: name, from: rewrite.from }
-  if (rewrite?.kind === "import") return { item: itemOf(row), to: rewrite.name ?? name, from: rewrite.from }
-  return { item: itemOf(row) }
+  const call = row.match.kind === "global" && row.match.call === true
+  if (rewrite?.kind === "transform") return { item: itemOf(row), transform: rewrite.name, call }
+  if (rewrite?.kind === "add-import") return { item: itemOf(row), to: name, from: rewrite.from, call }
+  if (rewrite?.kind === "import") return { item: itemOf(row), to: rewrite.name ?? name, from: rewrite.from, call }
+  return { item: itemOf(row), call }
 }
 
 /** What Nuxt imports for the app from its own `composables/`, `utils/` and `components/` (each is a manual row). */
@@ -310,6 +315,8 @@ interface Context {
   components: Map<string, Entry>
   globs: Array<[Bun.Glob, MigrationRow]>
   paths: Set<string>
+  /** The `dependencies` and `devDependencies` of `package.json`. */
+  dependencies: Set<string>
 }
 
 function sideOf(path: string, context: Context): "app" | "server" | undefined {
@@ -465,6 +472,8 @@ function codeUses(file: SourceFile, context: Context): Found[] {
   for (const row of rows) {
     if (row.match.kind !== "global" || (row.match.side && row.match.side !== side) || globals.has(row.match.name))
       continue
+    if (row.when && (context.exports.has(row.match.name) || !row.when.some((name) => context.dependencies.has(name))))
+      continue
     globals.set(row.match.name, entryOf(row, row.match.name))
   }
   if (side === "app") for (const [name, entry] of context.exports) if (!globals.has(name)) globals.set(name, entry)
@@ -492,7 +501,7 @@ function codeUses(file: SourceFile, context: Context): Found[] {
     for (const [name, entry] of globals) {
       if (locals.has(name)) continue
       for (const use of masked.matchAll(
-        new RegExp(`(?<![\\w$.])${nameRegExp(name)}(?![\\w$])(?!\\s*\\??\\s*:)`, "g"),
+        new RegExp(`(?<![\\w$.])${nameRegExp(name)}(?![\\w$])${entry.call ? "(?=\\s*\\()" : "(?!\\s*\\??\\s*:)"}`, "g"),
       )) {
         if (outsideImports(range.start + use.index))
           found.push({ item: entry.item, at: range.start + use.index, fix: fixOf(entry, name, index) })
@@ -550,6 +559,16 @@ function configLiteral(masked: string): { open: number } | { at: number } {
   return open === undefined || closing(masked, open) === -1 ? { at: exported.index } : { open }
 }
 
+/** The string literal that starts at the first non-space character from `from`, with a quote on each side and no escape. */
+function stringAt(masked: string, source: string, from: number): Span | undefined {
+  const start = from + masked.slice(from).search(/\S/)
+  const quote = source[start]
+  if (masked[start] !== quote || (quote !== '"' && quote !== "'")) return undefined
+  const end = source.indexOf(quote, start + 1)
+  if (end === -1 || source.slice(start, end).includes("\\")) return undefined
+  return { start, end: end + 1 }
+}
+
 const KEY = /^\s*(?:([A-Za-z_$][\w$]*)|(["'])( *)\2)\s*:/
 const BARE_KEY = /^\s*(?:async\s+)?([A-Za-z_$][\w$]*)\s*(?:\(|$)/
 
@@ -561,6 +580,7 @@ function configUses(file: SourceFile, context: Context): Found[] {
   )
   const found: Found[] = []
   const literal = configLiteral(masked)
+  const cjs = /(?<![\w$.])module\.exports\s*=/.test(masked)
   if ("at" in literal) {
     found.push({
       item: item("export default", "`defineConfig` (`hamur`)", "manual", "the config is not an object literal", false),
@@ -604,8 +624,14 @@ function configUses(file: SourceFile, context: Context): Found[] {
       const value = colon === undefined ? undefined : literalOf(source.slice(colon, member.end + 1))
       const row = longest(path)
       if (!row) found.push({ item: unknown(path, children ? NOT_LITERAL : UNKNOWN), at })
-      else if (row.status === "none") found.push({ item: itemOf(row), at })
-      else if (value === undefined) found.push({ item: itemOf(row, NOT_LITERAL, false), at })
+      else if (row.status === "none") {
+        const removed = prefix === "" && row.rewrite?.kind === "remove" && row.match.key === path
+        found.push({
+          item: itemOf(row, row.note, removed),
+          at,
+          fix: removed ? { kind: "remove", member, object } : undefined,
+        })
+      } else if (value === undefined) found.push({ item: itemOf(row, NOT_LITERAL, false), at })
       else {
         const to = row.rewrite?.kind === "key" && row.match.key === path ? row.rewrite.to : undefined
         const fix: Fix | undefined =
@@ -626,8 +652,14 @@ function configUses(file: SourceFile, context: Context): Found[] {
           fix,
         })
       }
-      if (row?.match.key !== "modules" || !Array.isArray(value) || valueAt === undefined) continue
-      for (const entry of members(masked, valueAt, closing(masked, valueAt))) {
+      if (path !== "modules" || row?.match.key !== "modules" || !Array.isArray(value) || valueAt === undefined) continue
+      const list: Holder = {
+        open: valueAt,
+        close: closing(masked, valueAt),
+        holder: { member, open: object.open, close: object.close },
+      }
+      const bound = new Set<string>()
+      for (const entry of members(masked, list.open, list.close)) {
         const written = literalOf(`:${source.slice(entry.start, entry.end)}}`)
         const name =
           typeof written === "string"
@@ -637,15 +669,41 @@ function configUses(file: SourceFile, context: Context): Found[] {
               : undefined
         if (name === undefined) continue
         const listed = rows.find((candidate) => candidate.match.kind === "module" && candidate.match.name === name)
-        found.push({
-          item: listed ? itemOf(listed) : unknown(name),
-          at: entry.start + masked.slice(entry.start, entry.end).search(/\S/),
-        })
+        const at = entry.start + masked.slice(entry.start, entry.end).search(/\S/)
+        let fix: Fix | undefined
+        if (listed?.rewrite?.kind === "remove") fix = { kind: "remove", member: entry, object: list }
+        else if (listed?.rewrite?.kind === "import" && !cjs) {
+          const { from } = listed.rewrite
+          const local = importName(from)
+          const string = stringAt(masked, source, Array.isArray(written) ? at + 1 : at)
+          if (bound.has(from)) fix = { kind: "remove", member: entry, object: list }
+          else if (string && !new RegExp(`(?<![\\w$.])${local}(?![\\w$])`).test(masked)) {
+            fix = { kind: "module", entry: string, from, local }
+            bound.add(from)
+          }
+        }
+        found.push({ item: listed ? itemOf(listed, listed.note, fix !== undefined) : unknown(name), at, fix })
       }
     }
   }
   walk({ open: literal.open, close: closing(masked, literal.open) }, "")
   return found
+}
+
+function dependencyNames(text: string | undefined): Set<string> {
+  const names = new Set<string>()
+  if (text === undefined) return names
+  let manifest: Record<string, unknown>
+  try {
+    manifest = JSON.parse(text) as Record<string, unknown>
+  } catch {
+    return names
+  }
+  for (const field of ["dependencies", "devDependencies"]) {
+    const declaredIn = manifest[field]
+    if (isPlainObject(declaredIn)) for (const name of Object.keys(declaredIn)) names.add(name)
+  }
+  return names
 }
 
 function dependencyUses(text: string, context: Context): Found[] {
@@ -826,12 +884,16 @@ function importEdits(
   return edits
 }
 
-/** The member `index` of an object literal, with its comma, as an edit that removes it. */
-function removal(masked: string, list: Span[], index: number): Span {
-  const member = list[index]!
-  if (masked[member.end] === ",") return { start: member.start, end: member.end + 1 }
-  const end = member.start + masked.slice(member.start, member.end).trimEnd().length
-  return index > 0 ? { start: list[index - 1]!.end, end } : { start: member.start, end }
+/** The members `from` to `to` of an object literal, with a comma, as an edit that removes them; the last of the literal takes the comma before it. */
+function removal(masked: string, list: Span[], from: number, to = from): Span {
+  const first = list[from]!
+  const last = list[to]!
+  if (masked[last.end] === ",") {
+    const gap = from === 0 ? /^[ \t]*(?:\r?\n(?=[ \t]*\r?\n))?/.exec(masked.slice(last.end + 1))![0].length : 0
+    return { start: first.start, end: last.end + 1 + gap }
+  }
+  const end = last.start + masked.slice(last.start, last.end).trimEnd().length
+  return from > 0 ? { start: list[from - 1]!.end, end } : { start: first.start, end }
 }
 
 /** Members written into an object literal after its last one, on lines of their own when the literal spans lines. */
@@ -863,7 +925,7 @@ const keyOf = (masked: string, source: string, member: Span): string | undefined
 /** Config keys moved within the literal; a parent object left empty goes with them. */
 function keyEdits(
   file: SourceFile,
-  found: Array<Found & { fix: Extract<Fix, { kind: "key" }> }>,
+  found: Array<Found & { fix: Extract<Fix, { kind: "key" | "remove" }> }>,
   left: Map<Found, string>,
 ): Edit[] {
   const { source, masked } = file
@@ -876,6 +938,12 @@ function keyEdits(
   const inserts = new Map<string, string[]>()
   for (const entry of found) {
     const { fix } = entry
+    if (fix.kind === "remove") {
+      const group = leaving.get(fix.object.open) ?? { object: fix.object, members: [] }
+      group.members.push(fix.member)
+      leaving.set(fix.object.open, group)
+      continue
+    }
     const parts = fix.to.split(".")
     const key = parts.pop()!
     const parent = parts.join(".")
@@ -926,15 +994,17 @@ function keyEdits(
           outer.findIndex((member) => member.start === object.holder!.member.start),
         ),
       )
-    } else
-      for (const member of gone)
-        removals.push(
-          removal(
-            masked,
-            list,
-            list.findIndex((candidate) => candidate.start === member.start),
-          ),
-        )
+    } else {
+      const indices = gone
+        .map((member) => list.findIndex((candidate) => candidate.start === member.start))
+        .sort((a, b) => a - b)
+      for (let from = 0; from < indices.length;) {
+        let to = from
+        while (indices[to + 1] === indices[to]! + 1) to++
+        removals.push(removal(masked, list, indices[from]!, indices[to]))
+        from = to + 1
+      }
+    }
   }
   removals.sort((a, b) => a.start - b.start)
   for (const span of removals) {
@@ -997,7 +1067,7 @@ function fileEdits(
     }
   }
   const closed = new Set<string>()
-  const keys: Array<Found & { fix: Extract<Fix, { kind: "key" }> }> = []
+  const keys: Array<Found & { fix: Extract<Fix, { kind: "key" | "remove" }> }> = []
   for (const entry of found) {
     const { fix } = entry
     if (!fix) continue
@@ -1043,7 +1113,10 @@ function fileEdits(
         if (!statements.some((statement) => at >= statement.start && at < statement.end))
           edits.push({ start: at, end: at + binding.local.length, text: imported })
       }
-    } else if (fix.kind === "key") keys.push({ ...entry, fix })
+    } else if (fix.kind === "module") {
+      edits.push({ ...fix.entry, text: fix.local })
+      need(0, fix.from, fix.local, fix.local, true)
+    } else if (fix.kind === "key" || fix.kind === "remove") keys.push({ ...entry, fix })
   }
   if (keys.length) {
     const keyLeft = new Map<Found, string>()
@@ -1166,6 +1239,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     config,
     ...(autoImports ? ownNames(texts) : { exports: new Map<string, Entry>(), components: new Map<string, Entry>() }),
     paths: new Set(files),
+    dependencies: dependencyNames(texts.get("package.json")),
     globs: source.rows.flatMap((row): Array<[Bun.Glob, MigrationRow]> =>
       row.match.kind === "file" ? [[new Bun.Glob(row.match.glob), row]] : [],
     ),

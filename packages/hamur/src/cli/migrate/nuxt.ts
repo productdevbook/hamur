@@ -22,6 +22,10 @@ interface Api {
   note?: string
   /** A named transform of `transforms` that rewrites a use without an import. */
   transform?: string
+  /** Only a use as a call, `h(`, is a use of the name. */
+  call?: true
+  /** The packages of the app that add the name: it is not an auto-import without one of them. */
+  when?: string[]
 }
 
 const code = (text: string): string => `\`${text}\``
@@ -31,10 +35,21 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
 /** The rows of names Nuxt or Nitro imports for the app: one for a use without an import, one per specifier it can be imported from. */
 function autoImported(side: "app" | "server" | undefined, specifiers: string[], apis: Api[]): MigrationRow[] {
   return apis.flatMap((api): MigrationRow[] => {
-    const global: Match = side ? { kind: "global", name: api.name, side } : { kind: "global", name: api.name }
+    const global: Match = {
+      kind: "global",
+      name: api.name,
+      ...(side ? { side } : {}),
+      ...(api.call ? { call: true as const } : {}),
+    }
     const imports = specifiers.map((from): Match => ({ kind: "import", from, name: api.name }))
     if (api.status === "none")
-      return [global, ...imports].map((match): MigrationRow => ({ match, hamur: "–", status: "none", note: api.note }))
+      return [global, ...imports].map((match): MigrationRow => ({
+        match,
+        hamur: "–",
+        status: "none",
+        note: api.note,
+        ...(api.when && match.kind === "global" ? { when: api.when } : {}),
+      }))
     const to = api.to ?? api.name
     const hamur = api.hamur ?? importedFrom(to, api.from!)
     const from = IDENTIFIER.test(to) ? api.from : undefined
@@ -53,6 +68,7 @@ function autoImported(side: "app" | "server" | undefined, specifiers: string[], 
         status: "manual",
         note: api.note ? `${api.note}; used without an import` : NO_AUTO_IMPORT,
         rewrite: api.transform ? { kind: "transform", name: api.transform } : added,
+        ...(api.when ? { when: api.when } : {}),
       },
       ...imports.map((match): MigrationRow => ({ match, hamur, status: api.status, note: api.note, rewrite: moved })),
     ]
@@ -73,10 +89,12 @@ function elements(list: Array<{ name: string; to?: string; from?: string; note?:
   )
 }
 
-function configKeys(list: Array<{ key: string; to?: string; status: Status; note?: string }>): MigrationRow[] {
-  return list.map(({ key, to = key, status, note }): MigrationRow =>
+function configKeys(
+  list: Array<{ key: string; to?: string; status: Status; note?: string; remove?: true }>,
+): MigrationRow[] {
+  return list.map(({ key, to = key, status, note, remove }): MigrationRow =>
     status === "none"
-      ? { match: { kind: "config", key }, hamur: "–", status, note }
+      ? { match: { kind: "config", key }, hamur: "–", status, note, rewrite: remove ? { kind: "remove" } : undefined }
       : {
           match: { kind: "config", key },
           hamur: code(to),
@@ -87,15 +105,25 @@ function configKeys(list: Array<{ key: string; to?: string; status: Status; note
   )
 }
 
-/** A Nuxt module and its package: a `modules` entry and a dependency are the same row. */
-function modules(list: Array<{ name: string; to?: string; note: string }>): MigrationRow[] {
-  return list.flatMap(({ name, to, note }): MigrationRow[] =>
-    (["module", "dependency"] as const).map((kind): MigrationRow =>
-      to
-        ? { match: { kind, name }, hamur: code(to), status: "manual", note }
-        : { match: { kind, name }, hamur: "–", status: "none", note },
-    ),
-  )
+/**
+ * A Nuxt module and its package: a `modules` entry and a dependency are the same row. The entry becomes the import of `to`,
+ * which is a module, or goes when `to` is not one or there is none; `key` is the key of its options, which goes with it.
+ */
+function modules(
+  list: Array<{ name: string; to?: string; module?: false; key?: string; note: string }>,
+): MigrationRow[] {
+  return list.flatMap(({ name, to, module, key, note }): MigrationRow[] => [
+    ...(["module", "dependency"] as const).map((kind): MigrationRow => {
+      const rewrite: Rewrite | undefined =
+        kind === "dependency" ? undefined : to && module !== false ? { kind: "import", from: to } : { kind: "remove" }
+      return to
+        ? { match: { kind, name }, hamur: code(to), status: "manual", note, rewrite }
+        : { match: { kind, name }, hamur: "–", status: "none", note, rewrite }
+    }),
+    ...(key
+      ? configKeys([{ key, status: "none", note: `the options of ${code(name)}; remove it`, remove: true }])
+      : []),
+  ])
 }
 
 const ROOT_DIRS = ["pages", "layouts", "middleware", "plugins", "composables", "utils", "components"]
@@ -103,23 +131,96 @@ const ROOT_FILES = ["app.vue", "error.vue"]
 const PUBLIC_CONFIG =
   "move its keys under `runtimeConfig.public` in `hamur.config.ts`; read them with `useRuntimeConfig().public`"
 
+const CALLED = new Set(["h", "readonly", "effect"])
+
 const vueApis: Api[] = [
-  "ref",
-  "computed",
-  "reactive",
-  "watch",
-  "watchEffect",
-  "onMounted",
-  "onUnmounted",
-  "nextTick",
-  "toRef",
-  "toRefs",
-  "shallowRef",
-  "unref",
-  "defineComponent",
-  "provide",
-  "inject",
-].map((name): Api => ({ name, from: "vue", status: "same" }))
+  ...["withCtx", "withDirectives", "withKeys", "withMemo", "withModifiers", "withScopeId"],
+  ...[
+    "onActivated",
+    "onBeforeMount",
+    "onBeforeUnmount",
+    "onBeforeUpdate",
+    "onDeactivated",
+    "onErrorCaptured",
+    "onMounted",
+    "onRenderTracked",
+    "onRenderTriggered",
+    "onServerPrefetch",
+    "onUnmounted",
+    "onUpdated",
+  ],
+  ...[
+    "computed",
+    "customRef",
+    "isProxy",
+    "isReactive",
+    "isReadonly",
+    "isRef",
+    "isShallow",
+    "markRaw",
+    "proxyRefs",
+    "reactive",
+    "readonly",
+    "ref",
+    "shallowReactive",
+    "shallowReadonly",
+    "shallowRef",
+    "toRaw",
+    "toRef",
+    "toRefs",
+    "triggerRef",
+    "unref",
+    "watch",
+    "watchEffect",
+    "watchPostEffect",
+    "watchSyncEffect",
+    "onWatcherCleanup",
+  ],
+  ...["effect", "effectScope", "getCurrentScope", "onScopeDispose"],
+  ...[
+    "defineComponent",
+    "defineAsyncComponent",
+    "resolveComponent",
+    "getCurrentInstance",
+    "h",
+    "inject",
+    "hasInjectionContext",
+    "nextTick",
+    "provide",
+    "toValue",
+    "useModel",
+    "useAttrs",
+    "useCssModule",
+    "useCssVars",
+    "useSlots",
+    "useTransitionState",
+    "useTemplateRef",
+    "useShadowRoot",
+  ],
+].map((name): Api => ({ name, from: "vue", status: "same", ...(CALLED.has(name) ? { call: true as const } : {}) }))
+
+/** Names a module of the app adds to the auto-imports, listed for the modules the trial apps use; each applies when the app depends on one of the packages. */
+const moduleApis: Api[] = [
+  { name: "useBreakpoints", from: "@vueuse/core", status: "manual", when: ["@vueuse/nuxt"] },
+  {
+    name: "useToast",
+    status: "none",
+    note: "added by `@nuxt/ui`, which has no Hamur counterpart",
+    when: ["@nuxt/ui"],
+  },
+  {
+    name: "defineShortcuts",
+    status: "none",
+    note: "added by `@nuxt/ui`, which has no Hamur counterpart",
+    when: ["@nuxt/ui"],
+  },
+  {
+    name: "useColorMode",
+    status: "none",
+    note: "added by `@nuxtjs/color-mode`, which has no Hamur counterpart",
+    when: ["@nuxt/ui", "@nuxtjs/color-mode"],
+  },
+]
 
 const appApis: Api[] = [
   { name: "useFetch", from: VUE, status: "same" },
@@ -395,7 +496,7 @@ function route(file: SourceFile): FixResult {
   const { source, masked } = file
   const callees = new Set(["defineEventHandler"])
   for (const statement of parseImports(source, masked)) {
-    if (statement.specifier === "h3")
+    if (statement.specifier === "h3" || statement.specifier === "nuxt/server")
       for (const binding of statement.bindings)
         if (binding.imported === "defineEventHandler") callees.add(binding.local)
   }
@@ -654,7 +755,8 @@ export const nuxt: MigrationSource = {
     ),
     ...autoImported("app", ["#imports", "#app", "nuxt/app"], appApis),
     ...autoImported("app", ["#imports"], vueApis),
-    ...autoImported("server", ["h3"], serverApis),
+    ...autoImported("app", ["#imports"], moduleApis),
+    ...autoImported("server", ["h3", "nuxt/server"], serverApis),
     {
       match: { kind: "element", name: "NuxtLayout" },
       hamur: code("meta.layout"),
@@ -800,7 +902,7 @@ export const nuxt: MigrationSource = {
       { key: "features.devLogs", to: "devServer.ssrLogs", status: "same" },
       { key: "imports", status: "none", note: "import each name in the file that uses it" },
       { key: "components", status: "none", note: "import each component in the file that uses it" },
-      { key: "compatibilityDate", status: "none", note: "remove it; Hamur has no compatibility date" },
+      { key: "compatibilityDate", status: "none", note: "remove it; Hamur has no compatibility date", remove: true },
       ...[
         "experimental",
         "features",
@@ -822,7 +924,7 @@ export const nuxt: MigrationSource = {
         "extensions",
         "watch",
         "watchers",
-      ].map((key) => ({ key, status: "none" as const, note: REMOVE })),
+      ].map((key) => ({ key, status: "none" as const, note: REMOVE, remove: true as const })),
     ]),
     ...modules([
       {
@@ -861,6 +963,7 @@ export const nuxt: MigrationSource = {
       {
         name: "@nuxt/test-utils",
         to: "@hamur/test-utils",
+        module: false,
         note: "`bun add @hamur/test-utils`; tests run under `bun test`",
       },
       {
@@ -874,6 +977,22 @@ export const nuxt: MigrationSource = {
         note: "`bun add @hamur/seo`; its options go under `seo`",
       })),
       { name: "@nuxtjs/tailwindcss", note: "Tailwind v4 runs as `@tailwindcss/postcss` under `@hamur/css`" },
+      {
+        name: "@nuxt/ui",
+        key: "ui",
+        note: "no Hamur counterpart; its components and composables are not imported for you",
+      },
+      {
+        name: "@nuxt/eslint",
+        key: "eslint",
+        note: "no Hamur counterpart; lint with an `eslint.config.mjs` of your own",
+      },
+      { name: "@vueuse/nuxt", note: "no Hamur counterpart; import from `@vueuse/core` where it is used" },
+      {
+        name: "@nuxtjs/color-mode",
+        key: "colorMode",
+        note: "no Hamur counterpart; `useColorMode` is not added for you",
+      },
     ]),
   ],
   transforms: { route, pageMeta, layout },

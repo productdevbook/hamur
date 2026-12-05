@@ -55,7 +55,7 @@ test("hamur migrate nuxt writes tests/fixtures/migrate-nuxt-report.md byte for b
   expect(err).toEqual([])
   expect(code).toBe(0)
   expect(out).toEqual([
-    "hamur migrate nuxt: 45 uses in 11 files: 14 same, 27 manual, 4 none",
+    "hamur migrate nuxt: 53 uses in 13 files: 16 same, 31 manual, 6 none",
     "Wrote hamur-migration.md",
   ])
   expect(await readFile(join(dir, "hamur-migration.md"), "utf8")).toBe(await readFile(EXPECTED, "utf8"))
@@ -99,8 +99,8 @@ test("--write on a copy of migrate-nuxt-in gives tests/fixtures/migrate-nuxt-out
   expect(err).toEqual([])
   expect(code).toBe(0)
   expect(out).toEqual([
-    "hamur migrate nuxt: 45 uses in 11 files: 14 same, 27 manual, 4 none",
-    "Rewrote 10 files, moved 9; 8 uses are left to do (hamur-migration.md)",
+    "hamur migrate nuxt: 53 uses in 13 files: 16 same, 31 manual, 6 none",
+    "Rewrote 12 files, moved 10; 4 uses are left to do (hamur-migration.md)",
   ])
   expect(await contents(dir)).toEqual(await contents(OUT))
 })
@@ -123,8 +123,8 @@ test("--write --dry-run prints a unified diff and writes nothing", async () => {
     ]),
   )
   expect(out.slice(-2)).toEqual([
-    "would hamur migrate nuxt: 45 uses in 11 files: 14 same, 27 manual, 4 none",
-    "would rewrite 10 files, move 9; 8 uses are left to do",
+    "would hamur migrate nuxt: 53 uses in 13 files: 16 same, 31 manual, 6 none",
+    "would rewrite 12 files, move 10; 4 uses are left to do",
   ])
   expect(await snapshot(dir)).toEqual(before)
 })
@@ -185,7 +185,7 @@ test("--force without --write, and a move through a linked folder out of dir, fa
 
 test("the migrated copy builds with hamur build and / answers 200", async () => {
   const app = await buildFixture("migrate-nuxt-in", {
-    // What the report leaves to the user before a build: the adapter installed, and the Nuxt modules taken out of `modules`.
+    // What the report leaves to the user before a build: the adapter installed, and the Hamur modules it names not added yet.
     framework: "vue",
     prepare: async (root) => {
       const { code, err } = await hamur("migrate", "nuxt", root, "--write")
@@ -193,7 +193,9 @@ test("the migrated copy builds with hamur build and / answers 200", async () => 
       const config = join(root, "hamur.config.ts")
       await writeFile(
         config,
-        (await readFile(config, "utf8")).replace('  modules: ["@nuxt/image", "@nuxtjs/color-mode"],\n', ""),
+        (await readFile(config, "utf8"))
+          .replace('import image from "@hamur/image";\n', "")
+          .replace("  modules: [image],\n", ""),
       )
     },
   })
