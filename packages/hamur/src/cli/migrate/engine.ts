@@ -75,6 +75,7 @@ type Fix =
   | { kind: "transform"; name: string }
   | { kind: "remove"; member: Span; object: Holder }
   | { kind: "module"; entry: Span; from: string; local: string }
+  | { kind: "delete"; span: Span }
 
 /** An object literal of the config, and the member of the object around it whose value it is. */
 interface Holder {
@@ -139,7 +140,12 @@ const TEMPLATE_NOISE = /<!--[\s\S]*?-->|<style\b[^>]*>[\s\S]*?<\/style>/g
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/
 
 /** Where code is: a script file is code throughout; a `.vue` or `.svelte` file's `<script>` blocks, an `.astro` file's frontmatter, and a template around them. */
-export function sourceFile(path: string, source: string): SourceFile {
+export function sourceFile(path: string, source: string, aliases?: SourceFile["aliases"]): SourceFile {
+  const file = codeRanges(path, source)
+  return aliases ? { ...file, aliases } : file
+}
+
+function codeRanges(path: string, source: string): SourceFile {
   const script = SCRIPT_FILE.exec(path)
   if (script)
     return {
@@ -389,6 +395,17 @@ function directivesOf(file: SourceFile, range: { start: number; end: number }, n
   return found.sort((a, b) => a - b)
 }
 
+/** The lines of the directive at `at` (`"use client"`, `length` with its quotes), and the blank line after them, when it stands alone on its lines. */
+function directiveLines(source: string, at: number, length: number): Span | undefined {
+  const start = source.lastIndexOf("\n", at - 1) + 1
+  if (!/^[ \t]*$/.test(source.slice(start, at))) return undefined
+  const rest = /^[ \t]*;?[ \t]*(?:\r?\n|$)/.exec(source.slice(at + length))
+  if (!rest) return undefined
+  const end = at + length + rest[0].length
+  const blank = /^[ \t]*\r?\n/.exec(source.slice(end))
+  return { start, end: end + (blank?.[0].length ?? 0) }
+}
+
 const fixOf = (entry: Entry, name: string, range: number): Fix | undefined =>
   entry.transform
     ? { kind: "transform", name: entry.transform }
@@ -429,15 +446,17 @@ function codeUses(file: SourceFile, context: Context): Found[] {
         if (!specifiers.test(statement.specifier)) continue
       }
       const rowOf = (name?: string) => matching.find((row) => row.match.kind === "import" && row.match.name === name)
+      const owned = specifiers.test(statement.specifier)
       if (!statement.bindings.length) {
         const row = rowOf()
-        found.push({ item: row ? itemOf(row, row.note, false) : unknown(statement.specifier), at })
+        if (row || owned) found.push({ item: row ? itemOf(row, row.note, false) : unknown(statement.specifier), at })
         continue
       }
       for (const binding of statement.bindings) {
         const row = rowOf(binding.imported) ?? rowOf()
         if (!row) {
-          found.push({ item: unknown(binding.kind === "named" ? binding.imported : statement.specifier), at })
+          if (owned)
+            found.push({ item: unknown(binding.kind === "named" ? binding.imported : statement.specifier), at })
           continue
         }
         const rewrite =
@@ -496,7 +515,15 @@ function codeUses(file: SourceFile, context: Context): Found[] {
         })
     }
     for (const row of directives)
-      for (const at of directivesOf(file, range, row.match.name)) found.push({ item: itemOf(row, row.note, false), at })
+      for (const at of directivesOf(file, range, row.match.name)) {
+        const span =
+          row.rewrite?.kind === "remove" ? directiveLines(file.source, at, row.match.name.length + 2) : undefined
+        found.push({
+          item: itemOf(row, row.note, span !== undefined),
+          at,
+          fix: span && { kind: "delete", span },
+        })
+      }
     const masked = file.masked.slice(range.start, range.end)
     for (const [name, entry] of globals) {
       if (locals.has(name)) continue
@@ -804,6 +831,13 @@ interface Need {
   default?: string
 }
 
+/** The quote and the semicolon the file writes its imports with, from the first one; double quotes and a semicolon when it has none. */
+function importStyle(source: string, statements: ImportStatement[]): { quote: string; semicolon: string } {
+  const first = statements[0]
+  const written = first && /(["'])(?:(?!\1)[^\n])*\1[ \t]*(;?)$/.exec(source.slice(first.start, first.end))
+  return written ? { quote: written[1]!, semicolon: written[2]! } : { quote: '"', semicolon: ";" }
+}
+
 function clauseText(def: string | undefined, namespace: string | undefined, named: string[]): string {
   return [def, namespace, named.length ? `{ ${named.join(", ")} }` : undefined].filter(Boolean).join(", ")
 }
@@ -825,6 +859,7 @@ function importEdits(
   )
   const added = new Map<ImportStatement, { named: string[]; default?: string }>()
   const lines: string[] = []
+  const { quote, semicolon } = importStyle(source, statements)
   for (const [from, need] of [...needs].sort(([a], [b]) => order(a, b))) {
     const into = statements.find(
       (statement) =>
@@ -836,7 +871,7 @@ function importEdits(
     )
     if (!into) {
       lines.push(
-        `import ${clauseText(need.default, undefined, [...need.named.values()].sort(order))} from ${JSON.stringify(from)};`,
+        `import ${clauseText(need.default, undefined, [...need.named.values()].sort(order))} from ${quote}${from}${quote}${semicolon}`,
       )
       continue
     }
@@ -1113,7 +1148,8 @@ function fileEdits(
         if (!statements.some((statement) => at >= statement.start && at < statement.end))
           edits.push({ start: at, end: at + binding.local.length, text: imported })
       }
-    } else if (fix.kind === "module") {
+    } else if (fix.kind === "delete") edits.push({ ...fix.span, text: "" })
+    else if (fix.kind === "module") {
       edits.push({ ...fix.entry, text: fix.local })
       need(0, fix.from, fix.local, fix.local, true)
     } else if (fix.kind === "key" || fix.kind === "remove") keys.push({ ...entry, fix })
@@ -1169,9 +1205,8 @@ function movedNames(moves: Map<string, string>): Map<string, string> {
   return names
 }
 
-/** `text`, written for `path`, with its relative imports naming the same files from `to`, after the moves in `names`. */
-function withRelativeImports(text: string, path: string, to: string, names: Map<string, string>): string {
-  const file = sourceFile(to, text)
+/** The offset of the opening quote of each module specifier of a file: an import, an `export … from`, an `import()` or a `require()`. */
+export function specifierQuotes(file: SourceFile): number[] {
   const { masked } = file
   const quotes = importsOf(file)
     .flat()
@@ -1183,8 +1218,15 @@ function withRelativeImports(text: string, path: string, to: string, names: Map<
     for (const pattern of [EXPORT_FROM, CALLED_PATH])
       for (const found of masked.slice(start, end).matchAll(pattern))
         quotes.push(start + found.index + found[0].length - 1)
+  return [...new Set(quotes)]
+}
+
+/** `text`, written for `path`, with its relative imports naming the same files from `to`, after the moves in `names`. */
+function withRelativeImports(text: string, path: string, to: string, names: Map<string, string>): string {
+  const file = sourceFile(to, text)
+  const { masked } = file
   const edits: Edit[] = []
-  for (const quote of new Set(quotes)) {
+  for (const quote of specifierQuotes(file)) {
     const end = masked.indexOf(masked[quote]!, quote + 1)
     const specifier = text.slice(quote + 1, end)
     if (!/^\.\.?(?:\/|$)/.test(specifier) || GENERATED.test(specifier)) continue
@@ -1229,6 +1271,32 @@ function parseError(path: string, text: string): string | undefined {
 }
 
 /** Reads the app in `dir` as text, without running it, and computes every edit `--write` would make. */
+/** `compilerOptions.paths` of the app's `tsconfig.json`, or its `jsconfig.json`: the entries that map `prefix*` to one folder `dir/*`, inside `dir`. */
+async function readAliases(dir: string): Promise<NonNullable<SourceFile["aliases"]>> {
+  for (const name of ["tsconfig.json", "jsconfig.json"]) {
+    const text = await readFile(join(dir, name), "utf8").catch(() => undefined)
+    if (text === undefined) continue
+    let options: unknown
+    try {
+      options = (Bun.JSONC.parse(text) as { compilerOptions?: unknown }).compilerOptions
+    } catch {
+      return []
+    }
+    if (!isPlainObject(options) || !isPlainObject(options.paths)) return []
+    const base = typeof options.baseUrl === "string" ? options.baseUrl : "."
+    const found: NonNullable<SourceFile["aliases"]> = []
+    for (const [pattern, targets] of Object.entries(options.paths)) {
+      const target = Array.isArray(targets) && targets.length === 1 ? targets[0] : undefined
+      if (!pattern.endsWith("/*") || typeof target !== "string" || !target.endsWith("/*")) continue
+      const folder = posix.normalize(posix.join(base, target.slice(0, -2)))
+      if (folder === ".." || folder.startsWith("../") || posix.isAbsolute(folder)) continue
+      found.push({ prefix: pattern.slice(0, -1), dir: folder === "." ? "" : folder })
+    }
+    return found
+  }
+  return []
+}
+
 export async function planApp(dir: string, source: MigrationSource): Promise<Plan> {
   const { files, notRead, config } = await collect(dir, source, source.dirs.includes(""))
   const texts = new Map<string, string>()
@@ -1244,6 +1312,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
       row.match.kind === "file" ? [[new Bun.Glob(row.match.glob), row]] : [],
     ),
   }
+  const aliases = source.aliases ? await readAliases(dir) : undefined
   const leave = (source.leave ?? []).map((glob) => new Bun.Glob(glob))
   const read = new Map<string, { file?: SourceFile; found: Found[]; results: Map<string, FixResult> }>()
   for (const [path, text] of texts) {
@@ -1253,7 +1322,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
       read.set(path, { found, results: new Map() })
       continue
     }
-    const file = sourceFile(path, text)
+    const file = sourceFile(path, text, aliases)
     found.push(...codeUses(file, context))
     if (path === config) found.push(...configUses(file, context))
     if (leave.some((glob) => glob.match(path)))

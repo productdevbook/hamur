@@ -67,6 +67,8 @@ export interface MigrationSource {
   ) => { to: string; left?: string } | false | undefined
   /** Globs of files that `--write` reports and never rewrites. */
   leave?: string[]
+  /** Reads `paths` of `tsconfig.json` or `jsconfig.json` into the `aliases` of each `SourceFile`. */
+  aliases?: true
   transforms?: Record<string, (file: SourceFile) => FixResult>
   /** Rewrites that run over every code file `--write` may change, with no row to name them: a prop the source and Hamur spell differently. */
   renames?: Record<string, (file: SourceFile) => FixResult>
@@ -81,6 +83,8 @@ export interface SourceFile {
   code: Array<{ start: number; end: number; lang: "ts" | "js" }>
   /** `.vue`, `.svelte` and `.astro` only. */
   template: Array<{ start: number; end: number }>
+  /** For a source with `aliases`: each `paths` entry of the form `"@/*": ["./src/*"]` as its prefix (`@/`) and its folder from `dir` (`src`, `""` for `dir` itself). */
+  aliases?: Array<{ prefix: string; dir: string }>
 }
 
 export interface FixResult {

@@ -72,7 +72,7 @@ test("--write on a copy of migrate-next-in gives tests/fixtures/migrate-next-out
   const { code, out, err } = await hamur("migrate", "next", dir, "--write")
   expect(err).toEqual([])
   expect(code).toBe(0)
-  expect(out).toEqual([SUMMARY, "Rewrote 6 files, moved 4; 19 uses are left to do (hamur-migration.md)"])
+  expect(out).toEqual([SUMMARY, "Rewrote 7 files, moved 4; 18 uses are left to do (hamur-migration.md)"])
   const written = await contents(dir)
   expect(written).toEqual(await contents(OUT))
   expect(written["middleware.ts"]).toBe((await contents(FIXTURE))["middleware.ts"]!)
@@ -85,7 +85,7 @@ test("--write on a copy of migrate-next-app-in gives tests/fixtures/migrate-next
   const written = await contents(dir)
   expect(written).toEqual(await contents(join(import.meta.dir, "fixtures/migrate-next-app-out")))
   const second = await hamur("migrate", "next", dir, "--write")
-  expect(second.out.at(-1)).toBe("Rewrote 0 files, moved 0; 14 uses are left to do (hamur-migration.md)")
+  expect(second.out.at(-1)).toBe("Rewrote 0 files, moved 0; 11 uses are left to do (hamur-migration.md)")
   const again = await contents(dir)
   for (const files of [written, again]) delete files["hamur-migration.md"]
   expect(again).toEqual(written)
@@ -153,7 +153,7 @@ test("--write --dry-run prints a unified diff and writes nothing", async () => {
       '+export { loadPostsId } from "./pages/posts/[id].ts";',
     ]),
   )
-  expect(out.slice(-2)).toEqual([`would ${SUMMARY}`, "would rewrite 6 files, move 4; 19 uses are left to do"])
+  expect(out.slice(-2)).toEqual([`would ${SUMMARY}`, "would rewrite 7 files, move 4; 18 uses are left to do"])
   expect(await contents(dir, true)).toEqual(before)
 })
 

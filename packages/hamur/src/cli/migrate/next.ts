@@ -9,7 +9,7 @@ import {
   type Edit,
   type ImportStatement,
 } from "../../build/source-scan.ts"
-import { exportsOf } from "./engine.ts"
+import { exportsOf, importsOf, specifierQuotes } from "./engine.ts"
 import { nextLinkHref } from "./renames.ts"
 import type { FixResult, MigrationRow, MigrationSource, Rewrite, SourceFile, Status } from "./types.ts"
 
@@ -241,6 +241,7 @@ function returned(
     [...target.keys()].some((name) => !["destination", "permanent", "statusCode"].includes(name))
   )
     return undefined
+  if (!isAppPath(destination)) return undefined
   const permanent = target.get("permanent")?.text
   const status =
     target.get("statusCode")?.text ?? (permanent === "true" ? "308" : permanent === "false" ? "307" : undefined)
@@ -485,6 +486,35 @@ function returnBefore(masked: string, at: number): number | undefined {
   return found.index
 }
 
+/** `@/…` of the `paths` of `tsconfig.json` becomes the path relative to the file, which the moves of files then follow as for every relative import. */
+function alias(file: SourceFile): FixResult {
+  const { source, masked } = file
+  const result: FixResult = { edits: [], left: [] }
+  const starts = new Map(
+    importsOf(file)
+      .flat()
+      .map((statement) => [statement.specifier, statement.start]),
+  )
+  for (const quote of specifierQuotes(file)) {
+    const end = masked.indexOf(masked[quote]!, quote + 1)
+    const specifier = source.slice(quote + 1, end)
+    if (!specifier.startsWith("@/")) continue
+    const entry = file.aliases?.find((candidate) => candidate.prefix === "@/")
+    if (!entry) {
+      const at = starts.get(specifier)
+      if (at !== undefined)
+        result.left.push({
+          at,
+          reason: "`paths` of `tsconfig.json` has no `@/*` that maps to one folder; write the path by hand",
+        })
+      continue
+    }
+    const relative = posix.relative(posix.dirname(file.path), posix.join(entry.dir, specifier.slice(2))) || "."
+    result.edits.push({ start: quote + 1, end, text: relative.startsWith(".") ? relative : `./${relative}` })
+  }
+  return result
+}
+
 /** Each `<Head>` of `next/head` in JSX becomes a `useHead({ … })` call before the `return` that renders it. */
 function head(file: SourceFile): FixResult {
   const { source, masked } = file
@@ -547,6 +577,9 @@ function head(file: SourceFile): FixResult {
   }
 }
 
+/** Whether the text of a redirect target is a string or a template that starts with an app path: `"/pricing"`, `` `/sign-up?next=${to}` ``. */
+const isAppPath = (text: string): boolean => /^(["'`])\/(?!\/)/.test(text.trim())
+
 /** Whether a statement may start at `at` of masked code, so that `throw` may stand there. */
 function startsStatement(masked: string, at: number): boolean {
   const before = masked.slice(0, at).trimEnd()
@@ -584,6 +617,10 @@ const thrown =
         for (const call of calls) {
           if (members(code, call.open, call.close).length !== 1)
             return leave(`\`${local}\` is called with a type; Hamur's takes a status or options there`)
+          if (!isAppPath(source.slice(call.open + 1, call.close)))
+            return leave(
+              `a call of \`${local}\` has a target that is not a literal app path; Hamur's takes an app path, and another origin needs \`{ external: true }\``,
+            )
           const returns = /(?<![\w$.])return[ \t]+$/.exec(code.slice(0, call.start))
           if (returns) result.edits.push({ start: returns.index, end: returns.index + "return".length, text: "throw" })
           else if (startsStatement(code, call.start))
@@ -667,6 +704,7 @@ export const next: MigrationSource = {
   skip: ["node_modules", ".next", "dist", "/public", "/out", "/build"],
   specifiers: SPECIFIERS,
   leave: ["middleware.*", "proxy.*", "src/middleware.*", "src/proxy.*"],
+  aliases: true,
   place,
   rows: [
     ...files([
@@ -811,6 +849,7 @@ export const next: MigrationSource = {
       hamur: "–",
       status: "none",
       note: "remove it; every component renders on the server and hydrates in the browser",
+      rewrite: { kind: "remove" },
     },
     {
       match: { kind: "directive", name: "use server" },
@@ -837,7 +876,7 @@ export const next: MigrationSource = {
         name: "getStaticProps",
         hamur: `${code("load")} (${code("x.load.ts")})`,
         status: "manual",
-        note: "the page is prerendered for its `entries`; `revalidate` becomes an `isr` route rule",
+        note: "the page is prerendered for its `entries`; `revalidate` becomes an `isr` route rule, which is no use where the page or its layout shows the signed-in user",
       },
       {
         name: "getStaticPaths",
@@ -867,7 +906,7 @@ export const next: MigrationSource = {
         name: "revalidate",
         hamur: code("isr"),
         status: "manual",
-        note: "an `isr` route rule for the page's path, in seconds",
+        note: "an `isr` route rule for the page's path, in seconds; it caches the page for every visitor, so not where the page or its layout shows the signed-in user",
       },
       {
         name: "dynamic",
@@ -875,6 +914,30 @@ export const next: MigrationSource = {
         note: "remove it; a page renders on each request unless a route rule prerenders it",
       },
       { name: "runtime", status: "none", note: "remove it; the preset picks the runtime" },
+    ]),
+    {
+      match: { kind: "import", from: "@", below: true },
+      hamur: "a path relative to the file",
+      status: "manual",
+      note: "Hamur has no `@` alias; the path is written relative to the file",
+      rewrite: { kind: "transform", name: "alias" },
+    },
+    ...imports("react", [
+      {
+        name: "useActionState",
+        hamur: importedFrom("useAction", REACT),
+        status: "manual",
+        note: "`useAction(fn, { initial })` gives `{ state, failure, error, pending }`, not a tuple",
+      },
+    ]),
+    ...imports("react-dom", [
+      {
+        name: "useFormStatus",
+        hamur: importedFrom("useFormStatus", REACT),
+        status: "manual",
+        note: "it reads the `Form` it is in; `action` is a string",
+        rewrite: { kind: "import", from: REACT },
+      },
     ]),
     ...imports("next/link", [
       { hamur: importedFrom("Link", REACT), status: "same", rewrite: { kind: "import", from: REACT, name: "Link" } },
@@ -1066,6 +1129,12 @@ export const next: MigrationSource = {
       { key: "reactStrictMode", status: "none", note: "remove it" },
     ]),
   ],
-  transforms: { serverSideProps, head, redirect: thrown("redirect"), permanentRedirect: thrown("permanentRedirect") },
+  transforms: {
+    serverSideProps,
+    head,
+    alias,
+    redirect: thrown("redirect"),
+    permanentRedirect: thrown("permanentRedirect"),
+  },
   renames: { nextLinkHref },
 }

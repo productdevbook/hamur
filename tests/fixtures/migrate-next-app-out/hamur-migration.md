@@ -1,6 +1,6 @@
 # Migration report: Next.js
 
-`hamur migrate next` read 25 files: 32 uses, 14 same, 14 manual, 4 none. `--write` rewrites 18 of them.
+`hamur migrate next` read 25 files: 32 uses, 14 same, 14 manual, 4 none. `--write` rewrites 21 of them.
 
 | Source | Hamur | Status | Where | Rewrite | Note |
 |---|---|---|---|---|---|
@@ -14,9 +14,9 @@
 | `app/**/loading.*` | `app/pages/blog/_pending.tsx` | same | `app/blog/loading.tsx:1` | done | – |
 | `app/**/page.*` | `app/pages/blog/index.tsx` | same | `app/blog/page.tsx:1` | done | – |
 | `next/link` | `Link` (`@hamur/adapter-react`) | same | `app/blog/post-link.tsx:1` | done | – |
-| `"use client"` | – | none | `app/pages/_error.tsx:1` | no | remove it; every component renders on the server and hydrates in the browser |
+| `"use client"` | – | none | `app/error.tsx:1` | done | remove it; every component renders on the server and hydrates in the browser |
 | `app/error.*` | `app/pages/_error.tsx` | manual | `app/error.tsx:1` | done | the route boundary of the folder; `reset` and `retry` are `clearError()` |
-| `"use client"` | – | none | `app/error.tsx:1` | no | remove it; every component renders on the server and hydrates in the browser |
+| `"use client"` | – | none | `app/global-error.tsx:1` | done | remove it; every component renders on the server and hydrates in the browser |
 | `app/global-error.*` | `app/error.tsx` | manual | `app/global-error.tsx:1` | done | the app error page; Hamur writes `<html>` and `<body>`, and `reset` and `retry` are `clearError()` |
 | `app/layout.*` | `app/layouts/default.tsx` | manual | `app/layout.tsx:1` | no | Hamur writes `<html>` and `<body>`; the layout renders what was inside `<body>` |
 | `metadata` | `head` (`x.load.ts`) | manual | `app/layout.tsx:4` | no | a `head` beside `load` returns the page's head; Open Graph and Twitter tags go under `seo` |
@@ -26,10 +26,10 @@
 | `next/link` | `Link` (`@hamur/adapter-react`) | same | `app/page.tsx:1` | done | – |
 | `app/**/page.*` | `app/pages/photos/@modal/index.tsx` | manual | `app/photos/@modal/page.tsx:1` | no | a parallel or intercepting route is a slot of its parent page; move it by hand |
 | `app/template.*` | `app/pages/_template.tsx` | same | `app/template.tsx:1` | done | – |
-| `"use client"` | – | none | `components/nav.tsx:1` | no | remove it; every component renders on the server and hydrates in the browser |
+| `"use client"` | – | none | `components/nav.tsx:1` | done | remove it; every component renders on the server and hydrates in the browser |
 | `next/link` | `Link` (`@hamur/adapter-react`) | same | `components/nav.tsx:3` | done | – |
 | `useLinkStatus` | `useLinkStatus` (`@hamur/adapter-react`) | same | `components/nav.tsx:3` | done | – |
-| `usePathname` | `useRoute` (`@hamur/adapter-react`) | manual | `components/nav.tsx:3` | no | `useRoute().path` |
+| `usePathname` | `useRoute` (`@hamur/adapter-react`) | manual | `components/nav.tsx:1` | no | `useRoute().path` |
 | `useRouter` | `useRouter` (`@hamur/adapter-react`) | manual | `components/nav.tsx:4` | done | `push` and `replace` take a path; `refresh()` re-reads the page's data |
 | `"use server"` | `defineHandler` (`hamur/server`) | manual | `lib/actions.ts:1` | no | there is no directive; a handler is an export of `server/index.ts`, and a form posts to it with `Form action={fn}` |
 | `redirect` | `redirect` (`hamur/app`) | manual | `lib/session.ts:1` | done | thrown in a `load`, a handler or route middleware, not in a component; another origin needs `{ external: true }` |

@@ -1,5 +1,3 @@
-"use client";
-
 import { usePathname } from "next/navigation";
 import { Link, useLinkStatus, useRouter } from "@hamur/adapter-react";
 

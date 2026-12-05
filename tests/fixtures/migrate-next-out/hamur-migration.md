@@ -1,6 +1,6 @@
 # Migration report: Next.js
 
-`hamur migrate next` read 9 files: 30 uses, 6 same, 18 manual, 6 none. `--write` rewrites 11 of them.
+`hamur migrate next` read 9 files: 30 uses, 6 same, 18 manual, 6 none. `--write` rewrites 12 of them.
 
 | Source | Hamur | Status | Where | Rewrite | Note |
 |---|---|---|---|---|---|
@@ -11,7 +11,7 @@
 | `generateStaticParams` | `entries` (`x.load.ts`) | manual | `app/pages/blog/[slug].tsx:7` | no | it returns the params of each path |
 | `async default` | `load` (`x.load.ts`) | manual | `app/pages/blog/[slug].tsx:11` | no | an async Server Component reads its data in a `load`, and renders what `useData()` returns |
 | `"use server"` | `defineHandler` (`hamur/server`) | manual | `app/blog/actions.ts:1` | no | there is no directive; a handler is an export of `server/index.ts`, and a form posts to it with `Form action={fn}` |
-| `"use client"` | – | none | `app/blog/like-button.tsx:1` | no | remove it; every component renders on the server and hydrates in the browser |
+| `"use client"` | – | none | `app/blog/like-button.tsx:1` | done | remove it; every component renders on the server and hydrates in the browser |
 | `NextRequest` | `event.request` | manual | `middleware.ts:1` | no | a plain `Request`, on the event |
 | `NextResponse` | `Response` | manual | `middleware.ts:1` | no | a plain `Response`; a request step returns `rewrite(path)` or `redirect(to)` |
 | `middleware.*` | `defineServer({ middleware })` | manual | `middleware.ts:1` | no | a request step in `server/index.ts`; `NextResponse.rewrite(url)` becomes `return rewrite(path)` |
