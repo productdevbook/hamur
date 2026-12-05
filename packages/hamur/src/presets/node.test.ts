@@ -124,7 +124,7 @@ test("a res destroyed while waiting for drain cancels the reader once", async ()
   expect(res.written.length).toBe(1)
 })
 
-test("sendResponse writes a ready or buffered body whole with its content-length, and streams an unmarked one without", async () => {
+test("sendResponse writes a ready body whole with its content-length, and streams a buffered or unmarked one without", async () => {
   const sent = async (response: Response) => {
     const res = new FakeResponse()
     const headers: Record<string, unknown> = {}
@@ -132,19 +132,35 @@ test("sendResponse writes a ready or buffered body whole with its content-length
     res.setHeader = ((name: string, value: unknown) => void (headers[name] = value)) as typeof res.setHeader
     res.end = ((chunk?: unknown) => void (res.ended++, chunk !== undefined && ended.push(chunk))) as typeof res.end
     await sendResponse(res as unknown as ServerResponse, response)
-    return { headers, written: res.written.length, ended }
+    return { headers, written: res.written, ended }
   }
   const html = "<p>é</p>"
   const length = new TextEncoder().encode(html).byteLength
-  for (const mark of [markReadyBody, markBufferedBody]) {
-    const whole = await sent(mark(new Response(html, { headers: { "content-type": "text/html" } })))
-    expect(whole.headers["content-length"]).toBe(length)
-    expect(whole.written).toBe(0)
-    expect(new TextDecoder().decode(whole.ended[0] as Uint8Array)).toBe(html)
+  const whole = await sent(markReadyBody(new Response(html, { headers: { "content-type": "text/html" } })))
+  expect(whole.headers["content-length"]).toBe(length)
+  expect(whole.written).toEqual([])
+  expect(new TextDecoder().decode(whole.ended[0] as Uint8Array)).toBe(html)
+  for (const response of [
+    markBufferedBody(new Response(new Blob([html]), { headers: { "content-type": "text/html" } })),
+    new Response(html, { headers: { "content-type": "text/html" } }),
+  ]) {
+    const streamed = await sent(response)
+    expect(streamed.headers["content-length"]).toBeUndefined()
+    expect(streamed.written.length).toBeGreaterThan(0)
+    expect(Buffer.concat(streamed.written).toString()).toBe(html)
   }
-  const streamed = await sent(new Response(html, { headers: { "content-type": "text/html" } }))
-  expect(streamed.headers["content-length"]).toBeUndefined()
-  expect(streamed.written).toBeGreaterThan(0)
+})
+
+test("sendResponse destroys the socket when a ready body fails to read, and never ends it", async () => {
+  const res = new FakeResponse()
+  const failing = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.error(new Error("gone"))
+    },
+  })
+  await sendResponse(res as unknown as ServerResponse, markReadyBody(new Response(failing)))
+  expect(res.destroyed).toBe(true)
+  expect(res.ended).toBe(0)
 })
 
 test("sendResponse for HEAD ends at once with the headers, cancels the body and never reads it", async () => {
