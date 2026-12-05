@@ -13,6 +13,8 @@ const STYLE_NAMESPACE = "hamur-vue-style"
  * SFC hot hashes. Every version of the module shares one class-map object, so the registered component sees a new map;
  * a block turned `scoped` reloads, since Vue patches an existing element without adding its scope attribute; a block added or
  * removed loads the document again, since Bun 1.4.4 does not link a CSS import added to a self-accepting module.
+ * One update can hold the component and a module it imports. Bun runs the component first, so what it imports is compared
+ * once the update is done.
  */
 function hmrFooter(
   id: string,
@@ -42,8 +44,31 @@ import.meta.hot.accept((mod) => {
   for (const name of Object.keys(maps)) delete maps[name];
   next.__cssModules = Object.assign(maps, next.__cssModules);
   if (next.__compileId === ${compile} || next.__scriptHash !== ${script} || (next.__scopeId && !_sfc_main.__scopeId)) hmr.reload(${hmrId}, next);
-  else if (next.__templateHash !== ${template} || next.__cssModulesHash !== ${cssModules}) hmr.rerender(${hmrId}, next.render);
+  else {
+    if (next.__templateHash !== ${template} || next.__cssModulesHash !== ${cssModules}) hmr.rerender(${hmrId}, next.render);
+    const before = _sfc_main.__dependencies();
+    setTimeout(() => {
+      if (next.__dependencies().some((module, index) => module !== before[index])) hmr.reload(${hmrId}, next);
+    });
+  }
 });`
+}
+
+/** Imports whose namespace says nothing about code: Vue itself, other components (they accept themselves), Hamur's virtual modules, styles, assets and data. */
+const NOT_A_MODULE =
+  /^vue$|^#hamur\/|\.(?:vue|css|scss|sass|less|styl|svg|png|jpe?g|gif|webp|avif|ico|json|txt|md|wasm|html)(?:\?.*)?$|\?/i
+
+/** `__dependencies` gives the namespaces of the modules the script imports: a new one means that module ran again. */
+function dependencyLines(script: string, loader: "ts" | "js"): string {
+  const paths = new Bun.Transpiler({ loader })
+    .scanImports(script)
+    .filter(({ kind, path }) => kind === "import-statement" && !NOT_A_MODULE.test(path))
+    .map(({ path }) => path)
+  const names = [...new Set(paths)].map((path, index) => ({ path, name: `__hamurDep${index}` }))
+  return [
+    ...names.map(({ path, name }) => `import * as ${name} from ${JSON.stringify(path)};`),
+    `_sfc_main.__dependencies = () => [${names.map(({ name }) => name).join(", ")}];`,
+  ].join("\n")
 }
 
 const PREPROCESSED: Record<string, string> = {
@@ -230,6 +255,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
         const parts: Array<{ text: string; map?: MapPiece["map"]; sourceLine?: number; sourceColumn?: number }> = [
           { text: script.content, map: script.map },
         ]
+        const loader = script.lang === "ts" || script.lang === "tsx" ? "ts" : "js"
         const hot = ctx.hmr && !ssr
         let templateCode = ""
 
@@ -301,6 +327,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
             template: hash(templateCode),
             cssModules: hash(JSON.stringify(cssModules)),
           }
+          parts.push({ text: dependencyLines(script.content, loader) })
           parts.push({ text: hmrFooter(id, hashes, descriptor.styles.length, `${SESSION}.${++compiles}`) })
         }
 
@@ -322,7 +349,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
           }
           contents += `\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify(inline)).toString("base64")}`
         }
-        return { contents, loader: script.lang === "ts" || script.lang === "tsx" ? "ts" : "js" }
+        return { contents, loader }
       })
 
       build.onResolve({ filter: new RegExp(`^${STYLE_NAMESPACE}:`) }, ({ path }) => ({

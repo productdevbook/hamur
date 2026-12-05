@@ -3,8 +3,8 @@ import type { BunPlugin, OnLoadCallback, OnLoadResult, PluginBuilder, PluginCons
 export interface SourceCss {
   /** The plugin, with every CSS module its `onLoad` returns importing the stamp file first. */
   wrap(plugin: BunPlugin): BunPlugin
-  /** Rewrites the stamp file when a changed file is not one of those CSS modules. */
-  changed(files: string[]): Promise<void>
+  /** Rewrites the stamp file when a changed file is not one of those CSS modules; returns the files written. */
+  changed(files: string[]): Promise<string[]>
 }
 
 const CHARSET = /^@charset\s+("[^"]*"|'[^']*')\s*;/
@@ -49,7 +49,9 @@ export async function createSourceCss(stamp: string): Promise<SourceCss> {
       },
     }),
     async changed(files) {
-      if (modules.size && files.some((file) => !modules.has(file))) await write()
+      if (!modules.size || files.every((file) => modules.has(file))) return []
+      await write()
+      return [stamp]
     },
   }
 }

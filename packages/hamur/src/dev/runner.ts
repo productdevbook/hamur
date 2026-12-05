@@ -113,6 +113,7 @@ import { createDevDataGuard, createDevToken, DEV_TOKEN_ENV, DEV_TOKEN_PARAM, wit
 import { devCertDir, devTls, usesDevCertificate } from "./tls.ts"
 import { createSeen, rewriteInPlace } from "./rewrite.ts"
 import { warmup } from "./warmup.ts"
+import { createClientLoads } from "./client-loads.ts"
 import { createSourceCss } from "./source-css.ts"
 import { createPublicPatches } from "./public-patches.ts"
 import { createSsrWorkers, type DevSocket, type DevSocketData } from "./ssr.ts"
@@ -333,11 +334,16 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   await publicSources(hamur)
   const devHandlers = await loadDevHandlers(hamur)
 
+  const clientLoads = createClientLoads(() => virtual.tick())
+  const expectLoads = (files: string[]) => {
+    if (hamur.options.devServer.hmr) clientLoads.expect(files).catch(report)
+  }
   const virtual = createDevVirtual(
     hamur,
     devDir,
     (message) => forwardConsole(message),
     (message) => printHydration(message),
+    expectLoads,
   )
   kitState(hamur).devChannel.broadcast = virtual.broadcast
   const assets = createDevAssets(hamur)
@@ -376,7 +382,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       { guard, warn },
     ),
   ]
-  ;(globalThis as Record<string, unknown>)[DEV_PLUGINS_KEY] = clientPlugins
+  ;(globalThis as Record<string, unknown>)[DEV_PLUGINS_KEY] = [clientLoads.plugin, ...clientPlugins]
   const webWorkers = createDevWorkers(hamur, clientPlugins)
   const serviceWorker = createDevServiceWorker(hamur, clientPlugins)
   await virtual.write()
@@ -1264,6 +1270,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   async function passOn(files: string[]): Promise<void> {
     if (poll === false || !watcher) return
     const touched = await Promise.all(files.filter((file) => !serverOnly(file)).map((file) => watcher!.touch(file)))
+    expectLoads(files)
     if (touched.includes(false)) {
       await virtual.reload()
       log("Reloading the browser")
@@ -1274,7 +1281,11 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   watcher = watchFiles(
     [...rootDirs, ...(await existingDirs(publicFolders)), ...(await globDirsOutside())],
     (files) => {
-      sourceCss.changed(files).catch(report)
+      sourceCss
+        .changed(files)
+        .then((written) => expectLoads(written))
+        .catch(report)
+      if (poll === false) expectLoads(files)
       const upTo = seen
       queue = queue
         .then(() => handle(files))

@@ -41,12 +41,13 @@ interface Module {
   __cssModulesHash: string
   __cssModules: Record<string, Record<string, string>>
   __styleCount: number
+  __dependencies(): unknown[]
   __scopeId?: string
   render?: unknown
 }
 
 /** Runs the HMR footer of a dev client module as the registered component and returns what its accept callback calls for `next`. */
-function acceptWith(contents: string, next: Module): { calls: string[]; live: Module } {
+function acceptWith(contents: string, next: Module, dependencies: unknown[] = []): { calls: string[]; live: Module } {
   const footer = contents.slice(contents.indexOf("_sfc_main.__hmrId"), contents.indexOf("export default _sfc_main;"))
   const calls: string[] = []
   let callback: ((mod: { default: Module }) => void) | undefined
@@ -57,7 +58,7 @@ function acceptWith(contents: string, next: Module): { calls: string[]; live: Mo
   }
   const hot = { accept: (cb: typeof callback) => void (callback = cb) }
   const location = { reload: () => void calls.push("location.reload") }
-  const live = hashes(contents)
+  const live = { ...hashes(contents), __dependencies: () => dependencies }
   new Function("_sfc_main", "hot", "globalThis", "location", footer.replaceAll("import.meta.hot", "hot"))(
     live,
     hot,
@@ -80,6 +81,7 @@ const hashes = (contents: string): Module => ({
   __cssModulesHash: field(contents, "__cssModulesHash")!,
   __cssModules: JSON.parse(contents.match(/_sfc_main\.__cssModules = (.+);/)?.[1] ?? "{}"),
   __styleCount: Number(contents.match(/_sfc_main\.__styleCount = (\d+);/)![1]),
+  __dependencies: () => [],
   ...(field(contents, "__scopeId") ? { __scopeId: field(contents, "__scopeId") } : {}),
 })
 
@@ -114,6 +116,22 @@ describe("vuePlugin dev client HMR footer", () => {
     expect(accept(one, hashes(one))).toEqual(["reload"])
     const script = await devClient(page("one").replace(`from "./format";`, `from "./format";\nconst extra = 1;`))
     expect(accept(one, hashes(script))).toEqual(["reload"])
+  })
+
+  test("a module the script imports that ran again in the same update reloads", async () => {
+    const one = await devClient(page("one"))
+    expect(one).toContain(`import * as __hamurDep0 from "./format";`)
+    expect(one).toContain("_sfc_main.__dependencies = () => [__hamurDep0];")
+    const next = hashes(await devClient(page("two")))
+    let format = {}
+    next.__dependencies = () => [format]
+    const { calls } = acceptWith(one, next, [format])
+    format = {}
+    await Bun.sleep(1)
+    expect(calls).toEqual(["rerender", "reload"])
+    const same = acceptWith(one, next, [format])
+    await Bun.sleep(1)
+    expect(same.calls).toEqual(["rerender"])
   })
 })
 
