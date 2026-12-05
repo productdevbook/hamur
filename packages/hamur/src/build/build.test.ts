@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addRouteRules, defineModule } from "../kit/index.ts"
 import { build } from "./build.ts"
+import type { BuildReport } from "./route-report.ts"
 import { createContext } from "./context.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
 
@@ -122,4 +123,61 @@ test("a route rule with appMiddleware fails at load and names the folder config"
   await expect(createContext({ rootDir: app.root })).rejects.toThrow(
     'routeRules["/admin/**"].appMiddleware was removed; put the middleware in app/pages/admin/_meta.ts',
   )
+}, 60_000)
+
+const PHASE_NAMES = ["scan", "checks", "cache", "client", "server", "store", "prerender", "output"] as const
+
+function expectPhases(report: BuildReport, from: number, to: number) {
+  expect(Object.keys(report.phases)).toEqual([...PHASE_NAMES])
+  let previous = -Infinity
+  for (const name of PHASE_NAMES) {
+    const { start, ms } = report.phases[name]
+    expect(Number.isFinite(start) && Number.isFinite(ms), name).toBe(true)
+    expect(ms, name).toBeGreaterThanOrEqual(0)
+    expect(start, name).toBeGreaterThanOrEqual(previous)
+    expect(start, name).toBeGreaterThanOrEqual(from - 0.11)
+    expect(start + ms, name).toBeLessThanOrEqual(to + 0.11)
+    previous = start
+  }
+}
+
+const phaseApp = (build: string, preset = "bun") =>
+  createApp(
+    { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
+    `export default { framework: "fake", preset: "${preset}", build: ${build} };`,
+  )
+
+test("the report times every build phase and says the cache is off", async () => {
+  app = await phaseApp("{ cache: false }")
+  const from = performance.now()
+  const hamur = await createContext({ rootDir: app.root })
+  const { report } = await build(hamur)
+  expectPhases(report, from, performance.now())
+  expect(report.cache).toBe("off")
+  expect(report.phases.cache.ms).toBe(0)
+  expect(report.phases.store.ms).toBe(0)
+}, 60_000)
+
+test("with build.cache the first build is a miss that stores, the second a hit that builds nothing", async () => {
+  app = await phaseApp("{ cache: true }")
+  const missFrom = performance.now()
+  const miss = (await build(await createContext({ rootDir: app.root }))).report
+  expectPhases(miss, missFrom, performance.now())
+  expect(miss.cache).toBe("miss")
+  expect(miss.phases.store.ms).toBeGreaterThan(0)
+  const hitFrom = performance.now()
+  const hit = (await build(await createContext({ rootDir: app.root }))).report
+  expectPhases(hit, hitFrom, performance.now())
+  expect(hit.cache).toBe("hit")
+  expect(hit.phases.cache.ms).toBeGreaterThan(0)
+  expect([hit.phases.client.ms, hit.phases.server.ms, hit.phases.store.ms]).toEqual([0, 0, 0])
+}, 60_000)
+
+test("hamur generate's build has every phase too", async () => {
+  app = await phaseApp("{ cache: false }", "static")
+  const from = performance.now()
+  const hamur = await createContext({ rootDir: app.root, generate: true })
+  const { report } = await build(hamur)
+  expectPhases(report, from, performance.now())
+  expect(report.cache).toBe("off")
 }, 60_000)

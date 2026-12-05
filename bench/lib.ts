@@ -1,5 +1,6 @@
-import { existsSync, realpathSync } from "node:fs"
+import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs"
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { dirname, join, relative, resolve } from "node:path"
 import { gzipSync } from "node:zlib"
 
@@ -103,6 +104,41 @@ export function oha(
     p99Ms: json.latencyPercentiles.p99 * 1000,
     ok: json.statusCodeDistribution["200"] ?? 0,
     total,
+  }
+}
+
+export interface TimedRun {
+  seconds: number
+  userSeconds: number | null
+  systemSeconds: number | null
+  rssMb: number | null
+  stdout: string
+  stderr: string
+}
+
+/** Runs `cmd` under `/usr/bin/time` where it exists: wall seconds are the harness's own clock, user and system seconds and peak RSS come from `time`. */
+export function timedRun(cmd: string[], cwd: string, env: Record<string, string> = {}): TimedRun {
+  const hasTime = process.platform === "linux" && existsSync("/usr/bin/time")
+  const record = join(tmpdir(), `bench-time-${process.pid}-${Math.random().toString(36).slice(2)}`)
+  const t0 = performance.now()
+  const r = Bun.spawnSync(hasTime ? ["/usr/bin/time", "-o", record, "-f", "%e %U %S %M", ...cmd] : cmd, {
+    cwd,
+    env: { ...process.env, NODE_ENV: "production", ...env },
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const seconds = (performance.now() - t0) / 1000
+  const timed = hasTime ? readFileSync(record, "utf8").trim().split("\n").pop()! : ""
+  if (hasTime) rmSync(record, { force: true })
+  if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")} (cwd ${cwd}) exited ${r.exitCode}\n${r.stdout}\n${r.stderr}`)
+  const [, user, system, rss] = timed.match(/^[\d.]+ ([\d.]+) ([\d.]+) (\d+)$/) ?? []
+  return {
+    seconds,
+    userSeconds: user === undefined ? null : Number(user),
+    systemSeconds: system === undefined ? null : Number(system),
+    rssMb: rss === undefined ? null : Number(rss) / 1024,
+    stdout: r.stdout.toString(),
+    stderr: r.stderr.toString(),
   }
 }
 
