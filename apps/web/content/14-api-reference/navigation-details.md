@@ -102,7 +102,7 @@ An object, such as `{ visibility: true, interaction: true }`, turns on several. 
 
 @include samples/navigation/prefetch.tsx
 
-- A prefetched answer lives 30 seconds and is used once.
+- A prefetched answer lives 30 seconds and is used once. An error or redirect answer is not kept: the navigation asks again, so a refused prefetch is never shown. The focus that a mouse press gives a link prefetches nothing, since the hover already did.
 - `router.prefetch(to)` always runs; `{ data: false }` loads the chunks only. [`useRouter`](/api-reference/adapters#userouter) lists its results.
 - A link to a page the browser loads as a document adds one `<link rel="prefetch" as="document">` instead.
 - A production build also prefetches, when idle, the chunks that the page on screen loads with `import()`, as `<link rel="prefetch">`, once per file. It sets `crossorigin` where `app.crossOrigin` does.

@@ -5026,12 +5026,14 @@ export function createNavigator({
     canAutoPrefetch(
       (globalThis.navigator as { connection?: { saveData?: boolean; effectiveType?: string } } | undefined)?.connection,
     )
+  let pressed: Element | undefined
   const onHover = (event: Event) => {
     const anchor = anchorOf(event)
     const href = anchor?.getAttribute("href")
     const mode = anchor && linkOption(anchor, "data-hamur-prefetch")
     if (
       !href ||
+      (event.type === "focusin" && anchor === pressed) ||
       mode == null ||
       !prefetchMode(mode).hover ||
       hoverTimers.has(anchor!) ||
@@ -5063,6 +5065,9 @@ export function createNavigator({
   listen("focusin", onHover)
   listen("mouseout", onLeave)
   listen("focusout", onLeave)
+  // A press focuses the link it is over; the hover has prefetched it, and a second request can only repeat a refused answer before the click.
+  listen("mousedown", (event) => void (pressed = anchorOf(event)))
+  listen("mouseup", () => void (pressed = undefined))
   cleanups.push(clearHoverTimers)
   // tap predicts the click about 100 ms later and fetches what it would, so canAutoPrefetch does not hold it back.
   const onTap = (event: Event) => {

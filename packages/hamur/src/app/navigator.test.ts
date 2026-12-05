@@ -2480,6 +2480,31 @@ describe("tap, render and prefetchDelay", () => {
     }
   })
 
+  test("a refused hover prefetch is not kept, and the press that focuses the link sends no second one; keyboard focus does", async () => {
+    const sent: unknown[] = []
+    const refuse = async (input: unknown) => {
+      sent.push(input)
+      return jsonResponse({ status: 401, message: "Sign in first" }, { status: 401 })
+    }
+    const { fire, cleanup } = prefetchSetup(undefined, { fetch: refuse })
+    try {
+      const anchor = new hoverAnchor("/blog/h")
+      fire("mouseover", anchor)
+      await until(() => sent.length === 1)
+      await Bun.sleep(20)
+      fire("mousedown", anchor)
+      fire("focusin", anchor)
+      fire("mouseup", anchor)
+      await Bun.sleep(20)
+      expect(sent).toHaveLength(1)
+      fire("focusin", anchor)
+      await until(() => sent.length === 2)
+      expect(sent).toHaveLength(2)
+    } finally {
+      cleanup()
+    }
+  })
+
   test("a mouseout into the link's own child keeps the delayed prefetch", async () => {
     const { fire, requests, cleanup } = prefetchSetup()
     try {
