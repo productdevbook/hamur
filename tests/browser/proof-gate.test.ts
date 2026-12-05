@@ -23,6 +23,16 @@ const hover = async (page: Page, text: string) => {
   })()`)
   await page.session.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point })
 }
+const heldClick = async (page: Page, text: string, hold: number) => {
+  const point = await page.evaluate<{ x: number; y: number }>(`(() => {
+    const rect = [...document.querySelectorAll("a")].find((node) => node.textContent.trim() === ${JSON.stringify(text)}).getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  })()`)
+  const press = { ...point, button: "left", clickCount: 1 }
+  await page.session.send("Input.dispatchMouseEvent", { type: "mousePressed", ...press, buttons: 1 })
+  await Bun.sleep(hold)
+  await page.session.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...press, buttons: 0 })
+}
 const clickLinks = (page: Page, ...texts: string[]) =>
   page.evaluate(
     `for (const text of ${JSON.stringify(texts)}) [...document.querySelectorAll("a")].find((node) => node.textContent.trim() === text).click()`,
@@ -144,7 +154,7 @@ browserDescribe("the proof gate", () => {
             "the hover's read",
           )
         await page.settle()
-        await page.click("Chain b")
+        await heldClick(page, "Chain b", 300)
         await page.waitForText("401 Sign in first")
         await page.settle()
         expect(await page.text()).not.toContain("K78 chain b")
