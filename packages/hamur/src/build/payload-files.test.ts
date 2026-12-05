@@ -189,3 +189,28 @@ test("a build links the layout part two prerendered pages share, in the document
     expect(html).not.toContain("t".repeat(20000))
   }
 })
+
+test("route data that shares an object with another route's data stays in the payload file and the document, so the reference survives", async () => {
+  const out = await output()
+  const before: Record<string, string> = {}
+  for (const page of ["a", "b"]) {
+    const items = Array.from({ length: 200 }, (_, at) => ({ title: `item ${at}` }))
+    const data = { "layout:default": { items }, [page]: { selected: items[3] } }
+    before[page] = documentOf(documentPayload(page, data))
+    await out.page(
+      page,
+      before[page],
+      stringify({ route: page, data, state: { theme: "dark" }, buildId: "b1" }, "payload"),
+    )
+  }
+  const files = { a: await out.file("a/_payload.json").text(), b: await out.file("b/_payload.json").text() }
+  await out.write(["a/_payload.json", "b/_payload.json"])
+  for (const page of ["a", "b"] as const) {
+    expect(await out.file(`${page}/_payload.json`).text()).toBe(files[page])
+    expect(await out.file(`${page}/index.html`).text()).toBe(before[page]!)
+    const { data } = scriptOf(before[page]!)
+    expect((data[page] as { selected: unknown }).selected).toBe(
+      (data["layout:default"] as { items: unknown[] }).items[3],
+    )
+  }
+})

@@ -32,10 +32,38 @@ export const payloadOpen = (appId: string): string => `<script type="application
 
 const hashOf = (text: string) => new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 16)
 
-/** The routes of `data` whose text may become a part, with it: route data, not `$async`, of `PART_MIN_BYTES` or more, without a deferred value. */
+/** The routes of `data` that hold an object another route's data holds too; the serializer writes one payload's shared objects once. */
+function entangledRoutes(data: Record<string, unknown>): Set<string> {
+  const owners = new Map<object, string>()
+  const entangled = new Set<string>()
+  for (const [route, value] of Object.entries(data)) {
+    const stack = [value]
+    while (stack.length) {
+      const item = stack.pop()
+      if (typeof item !== "object" || item === null) continue
+      const owner = owners.get(item)
+      if (owner === route) continue
+      if (owner !== undefined) {
+        entangled.add(owner).add(route)
+        continue
+      }
+      owners.set(item, route)
+      if (item instanceof Map) for (const entry of item) stack.push(...entry)
+      else if (item instanceof Set) stack.push(...item)
+      else stack.push(...Object.values(item))
+    }
+  }
+  return entangled
+}
+
+/**
+ * The routes of `data` whose text may become a part, with it: route data, not `$async`, of `PART_MIN_BYTES` or more, without a
+ * deferred value, sharing no object with another route's data (a part would make two copies of it).
+ */
 function partTexts(data: Record<string, unknown> = {}): Array<{ route: string; text: string; hash: string }> {
+  const entangled = entangledRoutes(data)
   return Object.entries(data).flatMap(([route, value]) => {
-    if (route.startsWith("$") || deferredEntries({ [route]: value }).length) return []
+    if (route.startsWith("$") || entangled.has(route) || deferredEntries({ [route]: value }).length) return []
     const text = stringify(value, `payload.data[${JSON.stringify(route)}]`)
     return Buffer.byteLength(text) < PART_MIN_BYTES ? [] : [{ route, text, hash: hashOf(text) }]
   })
