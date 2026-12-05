@@ -147,7 +147,7 @@ test("sendResponse writes a ready body whole with its content-length, and stream
     const streamed = await sent(response)
     expect(streamed.headers["content-length"]).toBeUndefined()
     expect(streamed.written.length).toBeGreaterThan(0)
-    expect(await new Blob(streamed.written).text()).toBe(html)
+    expect(Buffer.concat(streamed.written).toString()).toBe(html)
   }
 })
 
