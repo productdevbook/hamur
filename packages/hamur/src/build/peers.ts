@@ -55,7 +55,7 @@ function peerRanges(name: string, rootDir: string): Record<string, string> {
   }
 }
 
-/** The lines for the app's `@hamur/*` packages and `hamur`: a peer range the installed version fails, and a major.minor that differs from the installed `hamur`'s. */
+/** The lines for the app's `@hamur/*` packages and `hamur`: a peer range the installed version fails, and a `hamur` peer range without the installed `hamur`. */
 export function versionWarnings(rootDir: string): string[] {
   let manifest: { dependencies?: unknown; devDependencies?: unknown } | null
   try {
@@ -72,28 +72,31 @@ export function versionWarnings(rootDir: string): string[] {
     .filter((name) => name !== "hamur" && isFrameworkPackage(name))
     .sort()
   const core = installedVersion("hamur", rootDir) ?? pkg.version
-  const step = (version: string) => /^(\d+)\.(\d+)\./.exec(version)?.slice(1, 3).join(".")
   const peers = (name: string, version: string) =>
     Object.entries(peerRanges(name, rootDir)).flatMap(([peer, range]) => {
       const found = peer === "hamur" ? core : installedVersion(peer, rootDir)
-      return found !== undefined && !range.includes(":") && !Bun.semver.satisfies(found, range)
-        ? [diagnostic("HAMUR_W1183", name + " " + version + " needs " + peer + " " + range + "; found " + found)]
-        : []
+      if (found === undefined || range.includes(":") || Bun.semver.satisfies(found, range)) return []
+      if (peer === "hamur" && name !== "hamur")
+        return [
+          diagnostic(
+            "HAMUR_W1184",
+            name +
+              " " +
+              version +
+              " and hamur " +
+              core +
+              " are out of step (it accepts hamur " +
+              range +
+              "); run hamur upgrade",
+          ),
+        ]
+      return [diagnostic("HAMUR_W1183", name + " " + version + " needs " + peer + " " + range + "; found " + found)]
     })
   return [
     ...peers("hamur", core),
     ...names.flatMap((name) => {
       const version = installedVersion(name, rootDir)
-      if (version === undefined) return []
-      const lines = peers(name, version)
-      if (step(version) !== step(core))
-        lines.push(
-          diagnostic(
-            "HAMUR_W1184",
-            name + " " + version + " and hamur " + core + " are out of step; run hamur upgrade",
-          ),
-        )
-      return lines
+      return version === undefined ? [] : peers(name, version)
     }),
   ]
 }

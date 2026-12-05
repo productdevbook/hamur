@@ -2,7 +2,7 @@ import { join, resolve } from "node:path"
 import { findConfigFile, loadConfig } from "../../config/load.ts"
 import { importName } from "../../config/imports.ts"
 import { addModule } from "../config-edit.ts"
-import { CORE_VERSION, FIRST_PARTY_MODULES, findFirstPartyModule } from "../modules.ts"
+import { FIRST_PARTY_MODULES, findFirstPartyModule, moduleRange } from "../modules.ts"
 import { dependencySpans, registryJson, registryURL, unifiedDiff } from "../upgrade.ts"
 import { CliError, type Command } from "../types.ts"
 import { packageManager } from "./info.ts"
@@ -19,7 +19,7 @@ export interface Target {
 
 export function resolveTarget(name: string): Target {
   const known = findFirstPartyModule(name)
-  if (known) return { name, package: known.package, range: "^" + CORE_VERSION, libraries: known.libraries }
+  if (known) return { name, package: known.package, range: moduleRange(known.package), libraries: known.libraries }
   if (name.startsWith(".") || name.startsWith("/") || name.startsWith("~"))
     throw new CliError("HAMUR_E0122", "hamur module add takes a package name; list a local file in modules yourself")
   if (name.length > 214 || !PACKAGE_NAME.test(name))
@@ -31,7 +31,7 @@ export function resolveTarget(name: string): Target {
     )
   const first = FIRST_PARTY_MODULES.find((item) => item.package === name)
   return first
-    ? { name, package: name, range: "^" + CORE_VERSION, libraries: first.libraries }
+    ? { name, package: name, range: moduleRange(name), libraries: first.libraries }
     : { name, package: name, range: "latest" }
 }
 
@@ -203,7 +203,7 @@ async function search(query: string, json: boolean, out: (line: string) => void)
       firstParty: firstParty.map((item) => ({
         name: item.name,
         package: item.package,
-        version: CORE_VERSION,
+        version: moduleRange(item.package).replace(/^\^/, ""),
         description: item.description,
       })),
       registry,
@@ -220,7 +220,7 @@ async function search(query: string, json: boolean, out: (line: string) => void)
         "  " +
         item.package.padEnd(packageWidth) +
         "  " +
-        CORE_VERSION +
+        moduleRange(item.package).replace(/^\^/, "") +
         "  " +
         item.description,
     )

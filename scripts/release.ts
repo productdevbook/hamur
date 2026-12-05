@@ -7,13 +7,15 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { tokenize, type Token } from "../packages/hamur/src/scan/tokens.ts"
-import { changelog, prependSection, previousTag } from "./changelog.ts"
-import { isFrameworkPackage } from "../packages/hamur/src/shared/packages.ts"
+import { commitsBetween, changelog, prependSection, previousTag, releasedAt, type Commit } from "./changelog.ts"
+import { compatibleRange, isFrameworkPackage } from "../packages/hamur/src/shared/packages.ts"
+import { registryURL, type Registry } from "../packages/hamur/src/cli/upgrade.ts"
 import { SOURCE_CONDITION } from "../packages/hamur/src/build/source-condition.ts"
 import { packageDirs, readPackageJson } from "./lib/source.ts"
 
@@ -35,9 +37,9 @@ type Json = Record<string, any>
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 const ROOT_TOKEN = "__HAMUR_ROOT__"
 const RUNTIME_KEYS = /^\.\/(?:app|runtime(?:\/.*)?)$/
-const INTERNAL_ENTRY = "hamur/server/internal"
 const SCANNED = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
 const SCRIPT_BLOCK = /<script\b[^>]*>([\s\S]*?)<\/script>/g
+const ABBREVIATED = "application/vnd.npm.install-v1+json"
 
 function fail(message: string): never {
   throw new Error(message)
@@ -94,6 +96,14 @@ function writeJson(file: string, value: unknown): void {
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`)
 }
 
+/** Writes `value` unless the file already holds that text; whether it wrote. */
+function writeJsonIfChanged(file: string, value: unknown): boolean {
+  const text = `${JSON.stringify(value, null, 2)}\n`
+  if (existsSync(file) && readFileSync(file, "utf8") === text) return false
+  writeFileSync(file, text)
+  return true
+}
+
 const REPOSITORY_URL = "git+https://github.com/productdevbook/hamur.git"
 
 /** What npm checks a provenance statement against: the repository and the folder the package is built from. */
@@ -117,61 +127,87 @@ function appManifests(dir: string): string[] {
   return manifests.sort()
 }
 
-/** The plugin for coding agents has the version of `hamur`, so it is released with it. */
-function pluginManifests(root: string, dirs: string[]): string[] {
-  const file = join(root, "plugins/hamur/.claude-plugin/plugin.json")
-  return dirs.includes(join(root, "packages/hamur")) && existsSync(file) ? [file] : []
-}
+const PLUGIN_MANIFEST = "plugins/hamur/.claude-plugin/plugin.json"
 
-/** The manifests a release rewrites: each package's, the app manifests a starter ships, and the plugin's. */
+/** The manifests a release may rewrite: each package's, the app manifests a starter ships, and the plugin's. */
 const releasedManifests = (root: string, dirs: string[]): string[] => [
   ...dirs.flatMap((dir) => [join(dir, "package.json"), ...appManifests(dir)]),
-  ...pluginManifests(root, dirs),
+  ...(existsSync(join(root, PLUGIN_MANIFEST)) ? [join(root, PLUGIN_MANIFEST)] : []),
 ]
 
 const PREVIEW_URL = "https://pkg.pr.new/productdevbook/hamur"
 
-/** `create-hamur` and `hamur init` download these from npm by version, where a preview is not. */
-const NOT_PREVIEWED = new Set(["create-hamur", "@hamur/starters"])
+/**
+ * Released at `hamur`'s version, like a package that imports an internal entry: `create-hamur` runs `hamur init` of its own
+ * version, and `hamur init` downloads `@hamur/starters` at the core's. Both come from npm by version, where a preview is not.
+ */
+const CORE_VERSIONED = new Set(["create-hamur", "@hamur/starters"])
 
 export function previewOptions(root: string, sha: string): ReleaseOptions {
   if (!/^[0-9a-f]{40}$/.test(sha)) fail(`--preview needs a full commit SHA (got "${sha}")`)
   return { root, version: `0.0.0-preview-${sha.slice(0, 7)}`, preview: sha, skipGit: true, skipChecks: true }
 }
 
-function setVersions({ root, version, preview }: ReleaseOptions, dirs: string[]): void {
-  const rangeOf = (name: string) => (preview ? `${PREVIEW_URL}/${name}@${preview}` : `^${version}`)
+const nameOf = (dir: string): string => (readPackageJson(dir) as Json).name
+const versionOf = (dir: string): string => (readPackageJson(dir) as Json).version
+
+/**
+ * Writes `version` into the manifests of the released packages, and `^` with the version after this release of every first-party
+ * package into `hamur.templateVersions` and the starters' app manifests (a preview: the preview URL). The files it wrote.
+ */
+function setVersions(
+  { root, preview }: ReleaseOptions,
+  dirs: string[],
+  versions: ReadonlyMap<string, string>,
+  released: ReadonlySet<string>,
+): string[] {
+  const rangeOf = (name: string) => (preview ? `${PREVIEW_URL}/${name}@${preview}` : `^${versions.get(name)}`)
+  const firstParty = [...versions.keys()]
+    .filter(isFrameworkPackage)
+    .sort((a, b) => (a === "hamur" ? -1 : b === "hamur" ? 1 : a.localeCompare(b)))
+  const written: string[] = []
   for (const dir of dirs) {
     const file = join(dir, "package.json")
     const pkg = readPackageJson(dir) as Json
-    pkg.version = version
-    const versions = pkg.hamur?.templateVersions as Record<string, string> | undefined
-    if (versions) {
-      for (const name of Object.keys(versions)) if (isFrameworkPackage(name)) versions[name] = rangeOf(name)
+    if (!released.has(pkg.name)) continue
+    pkg.version = versions.get(pkg.name)
+    const current = pkg.hamur?.templateVersions as Record<string, string> | undefined
+    if (current) {
+      const others = Object.entries(current).filter(([name]) => !isFrameworkPackage(name))
+      pkg.hamur.templateVersions = Object.fromEntries([...firstParty.map((name) => [name, rangeOf(name)]), ...others])
     }
-    writeJson(file, pkg)
+    if (writeJsonIfChanged(file, pkg)) written.push(file)
     for (const manifest of appManifests(dir)) {
       const app = JSON.parse(readFileSync(manifest, "utf8")) as Json
       for (const section of ["dependencies", "devDependencies"]) {
         const ranges = app[section] as Record<string, string> | undefined
-        for (const name of Object.keys(ranges ?? {})) if (isFrameworkPackage(name)) ranges![name] = rangeOf(name)
+        for (const name of Object.keys(ranges ?? {}))
+          if (isFrameworkPackage(name) && versions.has(name)) ranges![name] = rangeOf(name)
       }
-      writeJson(manifest, app)
+      if (writeJsonIfChanged(manifest, app)) written.push(manifest)
     }
   }
-  for (const file of pluginManifests(root, dirs))
-    writeJson(file, { ...(JSON.parse(readFileSync(file, "utf8")) as Json), version })
+  const plugin = join(root, PLUGIN_MANIFEST)
+  if (released.has("hamur") && existsSync(plugin)) {
+    const value = { ...(JSON.parse(readFileSync(plugin, "utf8")) as Json), version: versions.get("hamur") }
+    if (writeJsonIfChanged(plugin, value)) written.push(plugin)
+  }
+  return written
 }
 
-/** A package of folders: every folder but `node_modules` and `dist`, as the source holds it, and a manifest that exports only `package.json`. */
-function publishFolders(pkg: Json, version: string, dir: string, publishDir: string, repository: Json): void {
+/** A package of folders: every folder but `node_modules` and `dist`, as the source holds it. */
+function publishFolders(dir: string, publishDir: string): void {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory() && entry.name !== "node_modules" && entry.name !== "dist")
       cpSync(join(dir, entry.name), join(publishDir, entry.name), { recursive: true })
   }
-  writeJson(join(publishDir, "package.json"), {
+}
+
+/** The manifest of a package of folders, which exports only `package.json`. */
+function foldersManifest(pkg: Json, repository: Json): Json {
+  return {
     name: pkg.name,
-    version,
+    version: pkg.version,
     type: "module",
     license: pkg.license,
     repository,
@@ -179,7 +215,7 @@ function publishFolders(pkg: Json, version: string, dir: string, publishDir: str
     exports: { "./package.json": "./package.json" },
     files: pkg.files,
     dependencies: {},
-  })
+  }
 }
 
 interface Entry {
@@ -498,34 +534,54 @@ async function copyDocs(options: ReleaseOptions, publishDir: string): Promise<vo
   for (const name of files) cpSync(join(source, name), join(publishDir, "docs", name))
 }
 
-/** A published file that imports `hamur/server/internal`, whose names change in a minor release of `hamur`. */
-function importsInternal(publishDir: string, files: string[]): boolean {
-  return files.some((dir) => {
-    const base = join(publishDir, dir)
-    if (!existsSync(base)) return false
-    return (readdirSync(base, { recursive: true }) as string[]).some(
-      (name) => SCANNED.test(name) && fileImportsInternal(join(base, name)),
-    )
-  })
+/** The core's `exports` keys whose last segment is `internal`, as the specifiers a package imports them by. */
+export function internalEntries(core: Json): string[] {
+  return Object.keys((core.exports ?? {}) as Json)
+    .filter((key) => key.split("/").at(-1) === "internal")
+    .map((key) => `${core.name}${key.slice(1)}`)
 }
 
-function fileImportsInternal(file: string): boolean {
+/** The first internal entry a published file of `files` imports a value of; a type-only import, a comment or a string does not count. */
+export function importsInternal(publishDir: string, files: string[], entries: string[]): string | undefined {
+  for (const dir of files) {
+    const base = join(publishDir, dir)
+    if (!existsSync(base)) continue
+    for (const name of (readdirSync(base, { recursive: true }) as string[]).sort()) {
+      if (!SCANNED.test(name)) continue
+      const found = fileImportsInternal(join(base, name), entries)
+      if (found) return found
+    }
+  }
+  return undefined
+}
+
+function fileImportsInternal(file: string, entries: string[]): string | undefined {
   const text = readFileSync(file, "utf8")
-  if (!text.includes(INTERNAL_ENTRY)) return false
+  if (!entries.some((entry) => text.includes(entry))) return undefined
   const component = /\.(?:vue|svelte)$/.test(file)
   const transpiler = new Bun.Transpiler({
     loader: component || /\.[cm]?tsx$|\.jsx$/.test(file) ? "tsx" : /\.[cm]?ts$/.test(file) ? "ts" : "js",
   })
   const blocks = component ? [...text.matchAll(SCRIPT_BLOCK)].map((block) => block[1]!) : [text]
-  return blocks.some((code) => {
+  for (const code of blocks) {
+    let paths: string[]
     try {
-      return transpiler
-        .scanImports(code)
-        .some(({ path }) => path === INTERNAL_ENTRY || path.startsWith(`${INTERNAL_ENTRY}/`))
+      paths = transpiler.scanImports(code).map(({ path }) => path)
     } catch {
-      return false
+      continue
     }
-  })
+    const found = entries.find((entry) => paths.some((path) => path === entry || path.startsWith(`${entry}/`)))
+    if (found) return found
+  }
+  return undefined
+}
+
+/** Why a package is released at `hamur`'s version (`""` for `hamur`), or `undefined` for an independent package. */
+export function coreReason(name: string, publishDir: string, entries: string[]): string | undefined {
+  if (name === "hamur") return ""
+  if (CORE_VERSIONED.has(name)) return "names hamur's version"
+  const entry = importsInternal(publishDir, ["dist", "src", "templates"], entries)
+  return entry === undefined ? undefined : `imports ${entry}`
 }
 
 /**
@@ -535,13 +591,13 @@ function fileImportsInternal(file: string): boolean {
  */
 function publishManifest(
   pkg: Json,
-  version: string,
   names: Map<string, string>,
   entries: Entry[],
   pkgDir: string,
   files: string[],
-  publishDir: string,
   repository: Json,
+  versions: ReadonlyMap<string, string>,
+  exact: boolean,
 ): Json {
   const exportsMap: Record<string, unknown> = {}
   for (const entry of entries) {
@@ -562,18 +618,23 @@ function publishManifest(
     }
   }
   exportsMap["./package.json"] = "./package.json"
-  const out: Json = { name: pkg.name, version, type: "module", license: pkg.license, repository }
+  const out: Json = { name: pkg.name, version: pkg.version, type: "module", license: pkg.license, repository }
   if (pkg.bin) out.bin = pkg.bin
   out.exports = exportsMap
   if (pkg.imports) out.imports = pkg.imports
   out.files = files
   out.dependencies = {}
   if (pkg.peerDependencies) {
-    const hamurRange = importsInternal(publishDir, files) ? `~${version}` : `^${version}`
+    const versionOfPeer = (name: string) =>
+      versions.get(name) ?? fail(`${pkg.name} peers on ${name}, which is not in packages/`)
     out.peerDependencies = Object.fromEntries(
       Object.entries(pkg.peerDependencies as Record<string, string>).map(([name, range]) => [
         name,
-        range.startsWith("workspace:") ? (name === "hamur" ? hamurRange : `^${version}`) : range,
+        !range.startsWith("workspace:")
+          ? range
+          : name === "hamur" && exact
+            ? versionOfPeer(name)
+            : compatibleRange(versionOfPeer(name)),
       ]),
     )
   }
@@ -582,32 +643,518 @@ function publishManifest(
   return out
 }
 
+interface Built {
+  dir: string
+  publishDir: string
+  pkg: Json
+  manifest(versions: ReadonlyMap<string, string>, exact: boolean): Json
+}
+
+/** Builds the publish copy of `dir` at the version its `package.json` holds, all but its `package.json`. */
+async function buildCopy(options: ReleaseOptions, dir: string): Promise<Built> {
+  const { root } = options
+  const pkg = readPackageJson(dir) as Json
+  const publishDir = join(root, "dist-publish", basename(dir))
+  const repository = repositoryOf(root, dir)
+  console.log(`Building ${pkg.name} ${pkg.version}`)
+  rmSync(publishDir, { recursive: true, force: true })
+  mkdirSync(publishDir, { recursive: true })
+  if (existsSync(join(root, "LICENSE"))) cpSync(join(root, "LICENSE"), join(publishDir, "LICENSE"))
+  if (existsSync(join(dir, "README.md"))) cpSync(join(dir, "README.md"), join(publishDir, "README.md"))
+  if (!pkg.exports) {
+    publishFolders(dir, publishDir)
+    return { dir, publishDir, pkg, manifest: () => foldersManifest(pkg, repository) }
+  }
+  const isCore = pkg.name === "hamur"
+  const outdir = join(dir, "dist")
+  rmSync(outdir, { recursive: true, force: true })
+  const entries = exportEntries(dir, pkg)
+  const angular = await angularPartial(dir, pkg)
+  const names = await bundle(dir, entries, pkg, outdir, angular)
+  await declarations(root, dir, outdir, isCore)
+
+  cpSync(outdir, join(publishDir, "dist"), { recursive: true })
+  copySources(dir, publishDir, isCore)
+  if (angular) writeAngularFiles(angular, dir, publishDir)
+  if (pkg.bin) cpSync(join(dir, "bin"), join(publishDir, "bin"), { recursive: true })
+  if (isCore) {
+    await copyDocs(options, publishDir)
+    if (existsSync(join(dir, "skills"))) cpSync(join(dir, "skills"), join(publishDir, "skills"), { recursive: true })
+  }
+  const files = [
+    "dist",
+    "src",
+    ...(pkg.bin ? ["bin"] : []),
+    ...(existsSync(join(publishDir, "templates")) ? ["templates"] : []),
+    ...(isCore ? ["docs", "skills"] : []),
+  ]
+  return {
+    dir,
+    publishDir,
+    pkg,
+    manifest: (versions, exact) => publishManifest(pkg, names, entries, dir, files, repository, versions, exact),
+  }
+}
+
+const writeManifest = (built: Built, versions: ReadonlyMap<string, string>, exact: boolean): void =>
+  writeJson(join(built.publishDir, "package.json"), built.manifest(versions, exact))
+
+/** Every file below `dir`, relative and `/`-separated, sorted. */
+function filesBelow(dir: string): string[] {
+  return (readdirSync(dir, { recursive: true }) as string[])
+    .filter((name) => statSync(join(dir, name)).isFile())
+    .map((name) => name.split("\\").join("/"))
+    .sort()
+}
+
+/** A `package.json` without what a release rewrites: `version` and the range of each first-party peer, whose key stays. */
+function comparable(manifest: Json): string {
+  const { version: _, ...rest } = manifest
+  if (rest.peerDependencies)
+    rest.peerDependencies = Object.fromEntries(
+      Object.entries(rest.peerDependencies as Record<string, string>).map(([name, range]) => [
+        name,
+        isFrameworkPackage(name) ? "" : range,
+      ]),
+    )
+  const sorted = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : value && typeof value === "object"
+        ? Object.fromEntries(
+            Object.keys(value)
+              .sort()
+              .map((key) => [key, sorted((value as Json)[key])]),
+          )
+        : value
+  return JSON.stringify(sorted(rest))
+}
+
+/** The paths in which two extracted packages differ, sorted; `[]` when only what a release rewrites differs. */
+export function packedDifference(published: string, candidate: string): string[] {
+  const left = new Set(filesBelow(published))
+  const right = new Set(filesBelow(candidate))
+  const differ: string[] = []
+  for (const path of new Set([...left, ...right])) {
+    if (!left.has(path) || !right.has(path)) {
+      differ.push(path)
+      continue
+    }
+    const a = readFileSync(join(published, path))
+    const b = readFileSync(join(candidate, path))
+    if (path === "package.json") {
+      if (comparable(JSON.parse(a.toString("utf8"))) !== comparable(JSON.parse(b.toString("utf8")))) differ.push(path)
+    } else if (!a.equals(b)) differ.push(path)
+  }
+  return differ.sort()
+}
+
+const SCRIPT_FILE = /\.(?:[cm]?[jt]sx?)$/
+
+function exportNames(dir: string, target: string): string[] {
+  const loader = /\.[cm]?tsx$|\.jsx$/.test(target) ? "tsx" : /\.[cm]?ts$/.test(target) ? "ts" : "js"
+  try {
+    return new Bun.Transpiler({ loader }).scan(readFileSync(join(dir, target), "utf8")).exports
+  } catch {
+    return []
+  }
+}
+
+function exportTarget(value: unknown): string | undefined {
+  if (typeof value === "string") return value
+  if (value && typeof value === "object") {
+    const conditions = value as Json
+    return typeof conditions.node === "string"
+      ? conditions.node
+      : typeof conditions.default === "string"
+        ? conditions.default
+        : undefined
+  }
+  return undefined
+}
+
+/** What the published package exports and the candidate does not: a key as its specifier, a name as `<specifier> <export>`; sorted. */
+export function removedExports(published: string, candidate: string): string[] {
+  const read = (dir: string) => JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Json
+  const before = read(published)
+  const after = read(candidate)
+  const removed: string[] = []
+  for (const [key, value] of Object.entries((before.exports ?? {}) as Json)) {
+    if (key === "./package.json" || key.split("/").at(-1) === "internal") continue
+    const specifier = key === "." ? before.name : `${before.name}${key.slice(1)}`
+    const next = (after.exports as Json | undefined)?.[key]
+    if (next === undefined) {
+      removed.push(specifier)
+      continue
+    }
+    const target = exportTarget(value)
+    const nextTarget = exportTarget(next)
+    if (!target || !nextTarget || !SCRIPT_FILE.test(target)) continue
+    const kept = new Set(exportNames(candidate, nextTarget))
+    for (const name of exportNames(published, target)) if (!kept.has(name)) removed.push(`${specifier} ${name}`)
+  }
+  return removed.sort()
+}
+
+/** The version after `latest` for a change: a breaking one is a minor below 1.0 and a major from 1.0, a `feat` a minor from 1.0. */
+export function nextVersion(latest: string, change: { breaking: boolean; feat: boolean }): string {
+  const [major = 0, minor = 0, patch = 0] = latest.split(/[.+-]/).map(Number)
+  if (major === 0) return change.breaking ? `0.${minor + 1}.0` : `0.${minor}.${patch + 1}`
+  if (change.breaking) return `${major + 1}.0.0`
+  return change.feat ? `${major}.${minor + 1}.0` : `${major}.${minor}.${patch + 1}`
+}
+
+/** The names in an order that puts a peer before each package that names it; a cycle stops the release. */
+export function peerOrder(packages: { name: string; peers: string[] }[]): string[] {
+  const byName = new Map(packages.map((item) => [item.name, item]))
+  const order: string[] = []
+  const state = new Map<string, "visiting" | "done">()
+  const visit = (name: string, path: string[]): void => {
+    if (state.get(name) === "done") return
+    if (state.get(name) === "visiting") {
+      const cycle = [...path.slice(path.indexOf(name)), name]
+      fail(`The first-party peers of the independent packages form a cycle: ${cycle.join(" → ")}`)
+    }
+    state.set(name, "visiting")
+    for (const peer of byName.get(name)!.peers) if (byName.has(peer)) visit(peer, [...path, name])
+    state.set(name, "done")
+    order.push(name)
+  }
+  for (const item of packages) visit(item.name, [])
+  return order
+}
+
+/** The commits since the release that set `packages/<dir>/package.json`'s version that change the package, its tests left out. */
+export async function packageCommits(root: string, dir: string): Promise<Commit[]> {
+  if (!existsSync(join(root, ".git"))) return []
+  const base = (
+    await run(["git", "log", "-1", "--format=%H", `-G"version":`, "--", `packages/${dir}/package.json`], root, true)
+  ).trim()
+  return (await commitsBetween(root, base || undefined, "HEAD")).filter((commit) => (commit.changed[dir] ?? 0) > 0)
+}
+
+/** `hamur`'s next version that a break needs, when `version` is not one: below 1.0 a minor, from 1.0 a major. */
+export function breakNeeds(version: string, latest: string): { kind: "patch" | "minor"; next: string } | undefined {
+  const [major = 0, minor = 0] = latest.split(/[.+-]/).map(Number)
+  const [nextMajor = 0, nextMinor = 0] = version.split(/[.+-]/).map(Number)
+  const enough = major === 0 ? nextMajor > 0 || nextMinor > minor : nextMajor > major
+  if (enough) return undefined
+  return {
+    kind: nextMajor === major && nextMinor === minor ? "patch" : "minor",
+    next: major === 0 ? `0.${minor + 1}.0` : `${major + 1}.0.0`,
+  }
+}
+
+/** The first `n` paths, then how many more. */
+const listed = (paths: string[], n = 3): string =>
+  paths.length > n ? `${paths.slice(0, n).join(", ")} and ${paths.length - n} more` : paths.join(", ")
+
+async function registryDocument(registry: Registry, name: string): Promise<Json | undefined> {
+  const response = await fetch(`${registry.url}/${name.replace("/", "%2F")}`, {
+    headers: { accept: ABBREVIATED },
+    signal: AbortSignal.timeout(30_000),
+  }).catch((error: unknown) =>
+    fail(`Cannot reach ${registry.shown}: ${error instanceof Error ? error.message : String(error)}`),
+  )
+  if (response.status === 404) {
+    await response.body?.cancel()
+    return undefined
+  }
+  if (!response.ok) fail(`Cannot reach ${registry.shown}: ${response.status} ${response.statusText}`.trimEnd())
+  const doc = (await response.json().catch(() => undefined)) as Json | undefined
+  if (!doc || doc.name !== name || typeof doc.versions !== "object" || typeof doc["dist-tags"] !== "object")
+    fail(`${registry.shown} did not answer with a package for ${name}`)
+  return doc
+}
+
+/** The `package` folder of a tarball, extracted into a new folder below `scratch`. */
+async function extract(tarball: string, scratch: string): Promise<string> {
+  const into = mkdtempSync(join(scratch, "x-"))
+  await run(["tar", "-xzf", tarball, "-C", into], scratch, true)
+  return join(into, "package")
+}
+
+async function downloaded(doc: Json, version: string, scratch: string): Promise<string> {
+  const url = doc.versions[version]?.dist?.tarball
+  if (typeof url !== "string") fail(`The registry document of ${doc.name} has no tarball for ${version}`)
+  const response = await fetch(url, { signal: AbortSignal.timeout(120_000) })
+  if (!response.ok) fail(`Cannot download ${doc.name} ${version}: ${response.status} ${response.statusText}`.trimEnd())
+  const file = join(mkdtempSync(join(scratch, "t-")), "package.tgz")
+  await Bun.write(file, response)
+  return extract(file, scratch)
+}
+
+async function packed(publishDir: string, scratch: string): Promise<string> {
+  const into = mkdtempSync(join(scratch, "p-"))
+  await run(["npm", "pack", "--silent", "--ignore-scripts", "--pack-destination", into], publishDir, true)
+  const [file] = readdirSync(into).filter((name) => name.endsWith(".tgz"))
+  if (!file) fail(`npm pack wrote no tarball for ${publishDir}`)
+  return extract(join(into, file), scratch)
+}
+
+const latestOf = (doc: Json | undefined): string | undefined => doc?.["dist-tags"]?.latest
+
+/** The workspace version of a package on npm is its npm `latest`, the version the last release committed. */
+function checkAgreement(dir: string, doc: Json | undefined): void {
+  if (!doc) return
+  const { name, version } = readPackageJson(dir) as Json
+  const latest = latestOf(doc)
+  if (!Object.hasOwn(doc.versions, version))
+    fail(
+      `${name} ${version} in packages/${basename(dir)}/package.json is not on npm; finish the release that set it (run the release workflow of its tag again) first`,
+    )
+  if (version !== latest)
+    fail(
+      `${name} is ${version} in packages/${basename(dir)}/package.json and ${latest} on npm; they must agree before a release`,
+    )
+}
+
+interface Decision {
+  name: string
+  from?: string
+  version: string
+  reason?: string
+  released: boolean
+}
+
 export async function release(options: ReleaseOptions): Promise<string[]> {
   const { root, version, preview } = options
   if (!VERSION.test(version)) fail(`"${version}" is not a semver version such as 0.1.0`)
   if (!options.skipGit) await checkGit(root)
   if (!options.skipChecks) await run(["bun", "run", "check"], root)
 
-  const notes = !preview && existsSync(join(root, ".git")) ? await changelogStep(options) : undefined
-
-  const dirs = packageDirs(root)
+  const all = packageDirs(root)
+  const dirs = all
     .filter((dir) => !options.only || options.only.includes(basename(dir)))
-    .filter((dir) => !preview || !NOT_PREVIEWED.has((readPackageJson(dir) as Json).name))
+    .filter((dir) => !preview || !CORE_VERSIONED.has(nameOf(dir)))
   if (!dirs.length) fail("No packages to release")
-  const originals =
-    options.dryRun || preview
-      ? releasedManifests(root, dirs).map((file) => [file, readFileSync(file, "utf8")] as const)
-      : []
+  const originals = releasedManifests(root, all).map((file) => [file, readFileSync(file, "utf8")] as const)
+  let finished = false
   try {
-    const publishDirs = await publishCopies(options, dirs)
-    if (notes) writeFileSync(join(root, "dist-publish", "release-notes.md"), notes)
+    const publishDirs = preview ? await previewCopies(options, all, dirs) : await publishCopies(options, all, dirs)
+    finished = true
     return publishDirs
   } finally {
-    for (const [file, text] of originals) writeFileSync(file, text)
+    if (options.dryRun || preview || !finished) for (const [file, text] of originals) writeFileSync(file, text)
   }
 }
 
-async function changelogStep(options: ReleaseOptions): Promise<string> {
+async function previewCopies(options: ReleaseOptions, all: string[], dirs: string[]): Promise<string[]> {
+  const { root, version } = options
+  const entries = internalEntries(readPackageJson(join(root, "packages/hamur")) as Json)
+  const versions = new Map(all.map((dir) => [nameOf(dir), version]))
+  setVersions(options, dirs, versions, new Set(dirs.map(nameOf)))
+  rmSync(join(root, "dist-publish"), { recursive: true, force: true })
+  const publishDirs: string[] = []
+  for (const dir of dirs) {
+    const built = await buildCopy(options, dir)
+    writeManifest(built, versions, coreReason(built.pkg.name, built.publishDir, entries) !== undefined)
+    publishDirs.push(built.publishDir)
+  }
+  console.log(`\nPublish copies ready in ${relative(process.cwd(), join(root, "dist-publish")) || "dist-publish"}.`)
+  return publishDirs
+}
+
+/** Why a package is released at `hamur`'s version, read from the sources of its publish copy before it is built. */
+function stagedReason(root: string, dir: string, entries: string[]): string | undefined {
+  const pkg = readPackageJson(dir) as Json
+  if (pkg.name === "hamur" || CORE_VERSIONED.has(pkg.name) || !pkg.exports) return coreReason(pkg.name, dir, [])
+  const publishDir = join(root, "dist-publish", basename(dir))
+  rmSync(publishDir, { recursive: true, force: true })
+  copySources(dir, publishDir, false)
+  return coreReason(pkg.name, publishDir, entries)
+}
+
+async function publishCopies(options: ReleaseOptions, all: string[], dirs: string[]): Promise<string[]> {
+  const { root, version } = options
+  const registry = registryURL()
+  const entries = internalEntries(readPackageJson(join(root, "packages/hamur")) as Json)
+  const workspace = new Map(all.map((dir) => [nameOf(dir), versionOf(dir)]))
+  const docs = new Map(
+    await Promise.all(
+      [...new Set(["hamur", ...dirs.map(nameOf)])].map(
+        async (name) => [name, await registryDocument(registry, name)] as const,
+      ),
+    ),
+  )
+  for (const dir of dirs) checkAgreement(dir, docs.get(nameOf(dir)))
+  const hamurLatest = latestOf(docs.get("hamur"))
+  if (hamurLatest && Bun.semver.order(version, hamurLatest) <= 0)
+    fail(`hamur ${version} is not newer than ${hamurLatest}, the latest hamur on npm`)
+
+  const scratch = mkdtempSync(join(tmpdir(), "hamur-release-"))
+  try {
+    rmSync(join(root, "dist-publish"), { recursive: true, force: true })
+    const versions = new Map(workspace)
+    versions.set("hamur", version)
+    const reasons = new Map<string, string>()
+    for (const dir of dirs) {
+      const reason = stagedReason(root, dir, entries)
+      if (reason === undefined) continue
+      reasons.set(nameOf(dir), reason)
+      versions.set(nameOf(dir), version)
+    }
+
+    const independent = dirs.filter((dir) => !reasons.has(nameOf(dir)))
+    const byName = new Map(independent.map((dir) => [nameOf(dir), dir]))
+    const order = peerOrder(
+      independent.map((dir) => ({
+        name: nameOf(dir),
+        peers: Object.entries(((readPackageJson(dir) as Json).peerDependencies ?? {}) as Record<string, string>)
+          .filter(([, range]) => range.startsWith("workspace:"))
+          .map(([peer]) => peer),
+      })),
+    )
+    const decisions = new Map<string, Decision>()
+    const built = new Map<string, Built>()
+    for (const name of order) {
+      const dir = byName.get(name)!
+      const doc = docs.get(name)
+      const copy = await buildCopy(options, dir)
+      built.set(name, copy)
+      if (!doc) {
+        decisions.set(name, { name, version: copy.pkg.version, reason: "first release", released: true })
+        continue
+      }
+      const latest = latestOf(doc)!
+      writeManifest(copy, versions, false)
+      const candidate = await packed(copy.publishDir, scratch)
+      const published = await downloaded(doc, latest, scratch)
+      let reason: string | undefined
+      for (const [peer, range] of Object.entries(
+        (doc.versions[latest].peerDependencies ?? {}) as Record<string, string>,
+      )) {
+        const next = versions.get(peer)
+        if (!isFrameworkPackage(peer) || next === undefined || Bun.semver.satisfies(next, range)) continue
+        reason = `its peer ${peer} ${range} does not accept ${next}`
+        break
+      }
+      const difference = packedDifference(published, candidate)
+      reason ??= difference.length ? `changed: ${listed(difference)}` : undefined
+      if (!reason) {
+        decisions.set(name, { name, version: latest, released: false })
+        continue
+      }
+      const commits = await packageCommits(root, basename(dir))
+      const next = nextVersion(latest, {
+        breaking: commits.some((commit) => commit.breaking.length) || removedExports(published, candidate).length > 0,
+        feat: commits.some((commit) => commit.type === "feat"),
+      })
+      versions.set(name, next)
+      decisions.set(name, { name, from: latest, version: next, reason, released: true })
+    }
+    for (const [name, reason] of reasons)
+      decisions.set(name, { name, from: workspace.get(name), version, reason: reason || undefined, released: true })
+
+    const released = new Set([...decisions.values()].filter((item) => item.released).map((item) => item.name))
+    const written = setVersions(options, dirs, versions, released)
+    for (const dir of dirs) {
+      const name = nameOf(dir)
+      const copy = built.get(name)
+      if (!released.has(name)) {
+        rmSync(copy!.publishDir, { recursive: true, force: true })
+        continue
+      }
+      const current = copy && copy.pkg.version === versionOf(dir) ? copy : await buildCopy(options, dir)
+      built.set(name, current)
+      writeManifest(current, versions, reasons.has(name))
+    }
+    if (hamurLatest) await checkBreaks(root, version, hamurLatest, built, reasons, docs, scratch)
+    return await finish(options, all, dirs, workspace, decisions, written)
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
+/** A break of `hamur` or of a core-versioned package since the last tag needs a minor below 1.0 and a major from 1.0. */
+async function checkBreaks(
+  root: string,
+  version: string,
+  latest: string,
+  built: ReadonlyMap<string, Built>,
+  reasons: ReadonlyMap<string, string>,
+  docs: ReadonlyMap<string, Json | undefined>,
+  scratch: string,
+): Promise<void> {
+  const needs = breakNeeds(version, latest)
+  if (!needs) return
+  const from = existsSync(join(root, ".git")) ? await previousTag(root, `v${version}`) : undefined
+  const commits = existsSync(join(root, ".git")) ? await commitsBetween(root, from, "HEAD") : []
+  for (const name of reasons.keys()) {
+    const copy = built.get(name)!
+    const dir = basename(copy.dir)
+    const commit = commits.find((item) => (item.changed[dir] ?? 0) > 0 && item.breaking.length)
+    let what = commit && `${commit.hash.slice(0, 7)} ${commit.subject}`
+    const doc = docs.get(name)
+    const latestOfPackage = latestOf(doc)
+    if (!what && doc && latestOfPackage) {
+      const [removed] = removedExports(await downloaded(doc, latestOfPackage, scratch), copy.publishDir)
+      if (removed) what = `removes ${removed}`
+    }
+    if (what)
+      fail(
+        `hamur ${version} is a ${needs.kind} release, but ${name} has a breaking change (${what}); release ${needs.next}`,
+      )
+  }
+}
+
+async function finish(
+  options: ReleaseOptions,
+  all: string[],
+  dirs: string[],
+  workspace: ReadonlyMap<string, string>,
+  decisions: ReadonlyMap<string, Decision>,
+  written: string[],
+): Promise<string[]> {
+  const { root, version } = options
+  const published: [string, string][] = []
+  const unchanged: [string, string][] = []
+  const publishDirs: string[] = []
+  for (const dir of all) {
+    const name = nameOf(dir)
+    const decision = dirs.includes(dir) ? decisions.get(name) : undefined
+    if (!decision?.released) {
+      const at = decision?.version ?? workspace.get(name)!
+      unchanged.push([name, at])
+      console.log(`${name} ${at} unchanged`)
+      continue
+    }
+    published.push([name, decision.version])
+    publishDirs.push(join(root, "dist-publish", basename(dir)))
+    if (decision.from === undefined) console.log(`${name} ${decision.version} (${decision.reason})`)
+    else console.log(`${name} ${decision.from} → ${decision.version}${decision.reason ? ` (${decision.reason})` : ""}`)
+  }
+
+  const notes = existsSync(join(root, ".git")) ? await changelogStep(options, { published, unchanged }) : undefined
+  const publishRoot = join(root, "dist-publish")
+  if (notes) writeFileSync(join(publishRoot, "release-notes.md"), notes)
+
+  if (options.dryRun) {
+    for (const dir of publishDirs) {
+      console.log(`\nnpm pack --dry-run ${relative(root, dir)}`)
+      process.stdout.write(await run(["npm", "pack", "--dry-run"], dir, true))
+    }
+  }
+  console.log(
+    `\nPublish copies ready in ${relative(process.cwd(), publishRoot) || publishRoot}. Nothing was tagged or published.`,
+  )
+  if (options.dryRun) {
+    console.log("Dry run: the package.json files are back at their previous versions.")
+    return publishDirs
+  }
+  const added = [...written, ...(notes ? [join(root, "CHANGELOG.md")] : [])]
+  console.log("Next, if names and license are confirmed (#97):")
+  console.log(`  git add ${added.map((file) => relative(root, file)).join(" ")}`)
+  console.log(`  git commit -m "chore: release v${version}"`)
+  console.log(`  git tag v${version}`)
+  console.log(`  git push origin main v${version}`)
+  return publishDirs
+}
+
+async function changelogStep(
+  options: ReleaseOptions,
+  released: { published: [string, string][]; unchanged: [string, string][] },
+): Promise<string> {
   const { root, version } = options
   const from = await previousTag(root, `v${version}`)
   const { section, notes } = await changelog({
@@ -617,6 +1164,7 @@ async function changelogStep(options: ReleaseOptions): Promise<string> {
     tag: `v${version}`,
     version,
     date: new Date().toISOString().slice(0, 10),
+    released,
   })
   if (options.dryRun) {
     console.log(`CHANGELOG.md would start with:\n\n${section}`)
@@ -626,83 +1174,28 @@ async function changelogStep(options: ReleaseOptions): Promise<string> {
   return notes
 }
 
-async function publishCopies(options: ReleaseOptions, dirs: string[]): Promise<string[]> {
-  const { root, version } = options
-  setVersions(options, dirs)
-
-  const publishRoot = join(root, "dist-publish")
-  rmSync(publishRoot, { recursive: true, force: true })
+/** The release workflow on a tag: builds the packages the release commit gave a new version, as that commit holds them. */
+export async function releaseTag(root: string, tag: string, docs?: string): Promise<string[]> {
+  const core = readPackageJson(join(root, "packages/hamur")) as Json
+  if (tag !== `v${core.version}`) fail(`The tag is ${tag} and hamur is ${core.version} in packages/hamur/package.json`)
+  const entries = internalEntries(core)
+  const all = packageDirs(root)
+  const versions = new Map(all.map((dir) => [nameOf(dir), versionOf(dir)]))
+  const released = new Set((await releasedAt(root, tag)).map((item) => item.dir))
+  const options: ReleaseOptions = { root, version: core.version, docs, skipGit: true, skipChecks: true }
+  rmSync(join(root, "dist-publish"), { recursive: true, force: true })
   const publishDirs: string[] = []
-  for (const dir of dirs) {
-    const pkg = readPackageJson(dir) as Json
-    const name = basename(dir)
-    console.log(`Building ${pkg.name} ${version}`)
-    const publishDir = join(publishRoot, name)
-    if (!pkg.exports) {
-      mkdirSync(publishDir, { recursive: true })
-      publishFolders(pkg, version, dir, publishDir, repositoryOf(root, dir))
-      if (existsSync(join(root, "LICENSE"))) cpSync(join(root, "LICENSE"), join(publishDir, "LICENSE"))
-      if (existsSync(join(dir, "README.md"))) cpSync(join(dir, "README.md"), join(publishDir, "README.md"))
-      publishDirs.push(publishDir)
-      continue
-    }
-    const outdir = join(dir, "dist")
-    rmSync(outdir, { recursive: true, force: true })
-    const entries = exportEntries(dir, pkg)
-    const angular = await angularPartial(dir, pkg)
-    const names = await bundle(dir, entries, pkg, outdir, angular)
-    await declarations(root, dir, outdir, pkg.name === "hamur")
-
-    mkdirSync(publishDir, { recursive: true })
-    cpSync(outdir, join(publishDir, "dist"), { recursive: true })
-    copySources(dir, publishDir, pkg.name === "hamur")
-    if (angular) writeAngularFiles(angular, dir, publishDir)
-    if (pkg.bin) cpSync(join(dir, "bin"), join(publishDir, "bin"), { recursive: true })
-    if (existsSync(join(root, "LICENSE"))) cpSync(join(root, "LICENSE"), join(publishDir, "LICENSE"))
-    if (existsSync(join(dir, "README.md"))) cpSync(join(dir, "README.md"), join(publishDir, "README.md"))
-    const isCore = pkg.name === "hamur"
-    if (isCore) {
-      await copyDocs(options, publishDir)
-      if (existsSync(join(dir, "skills"))) cpSync(join(dir, "skills"), join(publishDir, "skills"), { recursive: true })
-    }
-    const files = [
-      "dist",
-      "src",
-      ...(pkg.bin ? ["bin"] : []),
-      ...(existsSync(join(publishDir, "templates")) ? ["templates"] : []),
-      ...(isCore ? ["docs", "skills"] : []),
-    ]
-    writeJson(
-      join(publishDir, "package.json"),
-      publishManifest(pkg, version, names, entries, dir, files, publishDir, repositoryOf(root, dir)),
-    )
-    publishDirs.push(publishDir)
+  for (const dir of all.filter((item) => released.has(basename(item)))) {
+    const built = await buildCopy(options, dir)
+    const { name, version } = built.pkg
+    const entry =
+      name === "hamur" ? undefined : importsInternal(built.publishDir, ["dist", "src", "templates"], entries)
+    if (entry !== undefined && version !== core.version)
+      fail(`${name} ${version} imports ${entry} and hamur is ${core.version}; it must be released at hamur's version`)
+    writeManifest(built, versions, coreReason(name, built.publishDir, entries) !== undefined)
+    publishDirs.push(built.publishDir)
   }
-
-  if (options.dryRun) {
-    for (const dir of publishDirs) {
-      console.log(`\nnpm pack --dry-run ${relative(root, dir)}`)
-      process.stdout.write(await run(["npm", "pack", "--dry-run"], dir, true))
-    }
-  }
-
-  console.log(
-    `\nPublish copies ready in ${relative(process.cwd(), publishRoot) || publishRoot}. Nothing was tagged or published.`,
-  )
-  if (options.dryRun) {
-    console.log("Dry run: the package.json files are back at their previous versions.")
-    return publishDirs
-  }
-  if (options.preview) return publishDirs
-  console.log("Next, if names and license are confirmed (#97):")
-  console.log(
-    `  git add ${releasedManifests(root, dirs)
-      .map((file) => relative(root, file))
-      .join(" ")}`,
-  )
-  console.log(`  git commit -m "chore: release v${version}"`)
-  console.log(`  git tag v${version}`)
-  console.log(`  git push origin main v${version}`)
+  console.log(`\nPublish copies of ${tag} ready in dist-publish: ${publishDirs.map((dir) => basename(dir)).join(", ")}`)
   return publishDirs
 }
 
@@ -715,24 +1208,29 @@ if (import.meta.main) {
     .split(",")
   const version = args.find((arg) => !arg.startsWith("--"))
   const preview = args.find((arg) => /^--preview(?:=|$)/.test(arg))?.slice("--preview=".length)
-  if (!version && preview === undefined) {
-    console.error("Usage: bun scripts/release.ts <version> [--dry-run]\n       bun scripts/release.ts --preview=<sha>")
+  const tag = args.find((arg) => arg.startsWith("--tag="))?.slice("--tag=".length)
+  if (!version && preview === undefined && !tag) {
+    console.error(
+      "Usage: bun scripts/release.ts <version> [--dry-run] [--skip-git] [--skip-checks] [--only=<dirs>]\n       bun scripts/release.ts --tag=<tag>\n       bun scripts/release.ts --preview=<sha>",
+    )
     process.exit(2)
   }
   const root = resolve(import.meta.dir, "..")
   try {
-    await release(
-      preview === undefined
-        ? {
-            root,
-            version: version!,
-            dryRun: flag("--dry-run"),
-            skipGit: flag("--skip-git"),
-            skipChecks: flag("--skip-checks"),
-            only,
-          }
-        : { ...previewOptions(root, preview), only },
-    )
+    if (tag) await releaseTag(root, tag)
+    else
+      await release(
+        preview === undefined
+          ? {
+              root,
+              version: version!,
+              dryRun: flag("--dry-run"),
+              skipGit: flag("--skip-git"),
+              skipChecks: flag("--skip-checks"),
+              only,
+            }
+          : { ...previewOptions(root, preview), only },
+      )
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     process.exit(1)

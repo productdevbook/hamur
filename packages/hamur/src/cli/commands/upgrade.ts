@@ -3,24 +3,25 @@ import { basename, isAbsolute, join, relative, resolve, sep } from "node:path"
 import pkg from "../../../package.json" with { type: "json" }
 import {
   dependencySpans,
-  isNewMajor,
   isPackument,
   lowestVersion,
   overrideNotes,
   peerRaise,
-  peerRanges,
   pickTarget,
+  pickVersion,
   registryJson,
   registryURL,
   rewriteRanges,
   unifiedDiff,
+  versionPeers,
   writeAtomically,
   type DependencySpan,
+  type Packument,
 } from "../upgrade.ts"
 import { configFileOf, loadConfig } from "../../config/load.ts"
 import { buildLogger } from "../../log/index.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
-import { isFrameworkPackage } from "../../shared/packages.ts"
+import { compatibleRange, isFrameworkPackage } from "../../shared/packages.ts"
 import { checkPlan, planDiff, planFixes, uncommitted, writePlan } from "../migrate/engine.ts"
 import { fixes } from "../migrate/deprecations.ts"
 import { CliError, type Command, type CommandContext } from "../types.ts"
@@ -32,7 +33,9 @@ import { packageManager } from "./info.ts"
 const ADAPTER = /^@hamur\/adapter-[a-z0-9-]+$/
 const LIBRARY_SECTIONS = new Set(["dependencies", "devDependencies", "optionalDependencies"])
 
-const highest = (versions: string[]): string => versions.reduce((a, b) => (Bun.semver.order(a, b) >= 0 ? a : b))
+const ABBREVIATED = "application/vnd.npm.install-v1+json"
+
+const lowestOf = (versions: string[]): string => versions.reduce((a, b) => (Bun.semver.order(a, b) <= 0 ? a : b))
 
 const counted = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`
 const posix = (path: string): string => path.split(sep).join("/")
@@ -111,7 +114,7 @@ async function fix({ root, values, config: flags, out }: CommandContext): Promis
 
 export const upgrade: Command = {
   name: "upgrade",
-  summary: "Move hamur and every @hamur/* package of the app to one version",
+  summary: "Move hamur to a version, and each @hamur/* package to its newest version that accepts it",
   usage:
     "hamur upgrade [root] [--to <version|latest|next>] [--major] [--dry-run] [--no-install] [--fix] [--force] [--debug]",
   positional: "root",
@@ -154,55 +157,99 @@ export const upgrade: Command = {
       .map((span) => "peerDependencies " + JSON.stringify(span.name) + " is left as it is; check it")
     if (!own.length) throw new CliError("HAMUR_E0133", "No hamur or @hamur/* package in " + file)
     const ranges = own.map((span) => ({ span, lowest: lowestVersion(span.range) }))
-    const readable = ranges.flatMap(({ lowest }) => (lowest ? [lowest] : []))
-    if (!readable.length) {
+    const cores = ranges.filter(({ span }) => span.name === "hamur")
+    if (!cores.length)
+      throw new CliError(
+        "HAMUR_E0230",
+        "No hamur in " +
+          file +
+          "; hamur upgrade picks the @hamur/* versions that accept a hamur version, so add hamur first",
+      )
+    const readable = cores.flatMap(({ lowest }) => (lowest ? [lowest] : []))
+    if (!readable.length)
       throw new CliError(
         "HAMUR_E0134",
-        "No hamur or @hamur/* range in " +
+        "hamur in " +
           file +
-          " is a version range (" +
-          own.map((span) => span.name + " " + span.range).join(", ") +
+          " is not a version range (" +
+          cores[0]!.span.range +
           "); hamur upgrade changes version ranges only",
       )
-    }
 
     const registry = registryURL()
-    const doc = await registryJson(registry, "hamur", { accept: "application/vnd.npm.install-v1+json" })
+    const doc = await registryJson(registry, "hamur", { accept: ABBREVIATED })
     if (!isPackument(doc, "hamur"))
       throw new CliError("HAMUR_E0135", registry.shown + " did not answer with a package for hamur")
     const target = pickTarget(doc, typeof values.to === "string" ? values.to : undefined, registry.shown)
     const changelog = pkg.hamur.docsURL + "/changelog"
-
-    const current = highest(readable)
-    if (values.major !== true) {
-      if (Bun.semver.order(target, current) < 0)
+    const major = values.major === true
+    const guard = (name: string, version: string, current: string): void => {
+      if (major) return
+      if (Bun.semver.order(version, current) < 0)
         throw new CliError(
           "HAMUR_E0136",
-          "hamur " +
-            target +
+          name +
+            " " +
+            version +
             " is older than " +
             current +
             " in package.json; run hamur upgrade --to " +
             target +
             " --major to move back",
         )
-      if (isNewMajor(current, target))
+      if (!Bun.semver.satisfies(version, compatibleRange(current)))
         throw new CliError(
           "HAMUR_E0137",
-          "hamur " + target + " is a new major; read " + changelog + " and run hamur upgrade --major",
+          name +
+            " " +
+            version +
+            " has breaking changes since " +
+            current +
+            "; read " +
+            changelog +
+            " and run hamur upgrade --major",
         )
     }
+    guard("hamur", target, lowestOf(readable))
 
+    const picks = new Map<string, string>([["hamur", target]])
+    const docs = new Map<string, Packument>()
     const names = [...new Set(ranges.filter(({ lowest }) => lowest).map(({ span }) => span.name))]
-    const peersOf = new Map<string, Record<string, string>>()
     for (const name of names.filter((item) => item !== "hamur")) {
-      const missing = name + " " + target + " is not published"
-      const answer = await registryJson(registry, name.replace("/", "%2F") + "/" + encodeURIComponent(target), {
-        missing,
-      })
-      const peers = peerRanges(answer, name)
-      if (!peers) throw new CliError("HAMUR_E0135", registry.shown + " did not answer with a package for " + name)
-      peersOf.set(name, peers)
+      const none = new CliError("HAMUR_E0231", "No version of " + name + " accepts hamur " + target)
+      const answer = await registryJson(registry, name.replace("/", "%2F"), { accept: ABBREVIATED, missing: none })
+      if (!isPackument(answer, name))
+        throw new CliError("HAMUR_E0135", registry.shown + " did not answer with a package for " + name)
+      const pick = pickVersion(answer, name, target)
+      if (!pick) throw none
+      docs.set(name, answer)
+      picks.set(name, pick)
+    }
+    for (const [name, answer] of docs) {
+      for (const [peer, range] of Object.entries(versionPeers(answer, name, picks.get(name)!))) {
+        const other = picks.get(peer)
+        if (peer === "hamur" || other === undefined || Bun.semver.satisfies(other, range)) continue
+        throw new CliError(
+          "HAMUR_E0232",
+          name +
+            " " +
+            picks.get(name) +
+            " needs " +
+            peer +
+            " " +
+            range +
+            ", and hamur " +
+            target +
+            " takes " +
+            peer +
+            " " +
+            other,
+        )
+      }
+    }
+    for (const name of docs.keys()) {
+      const lowest = lowestOf(ranges.flatMap(({ span, lowest }) => (span.name === name && lowest ? [lowest] : [])))
+      guard(name, picks.get(name)!, lowest)
     }
 
     const edits: Array<{ span: DependencySpan; range: string }> = []
@@ -213,14 +260,15 @@ export const upgrade: Command = {
         notes.push(span.name + " " + span.range + " is not a version range; left as it is")
         continue
       }
-      if (span.range === "^" + target) continue
-      edits.push({ span, range: "^" + target })
-      changes.push(span.name + " " + lowest + " → " + target)
+      const pick = picks.get(span.name)!
+      if (span.range === "^" + pick) continue
+      edits.push({ span, range: "^" + pick })
+      changes.push(span.name + " " + lowest + " → " + pick)
     }
 
-    for (const [adapter, peers] of peersOf) {
+    for (const [adapter, answer] of docs) {
       if (!ADAPTER.test(adapter)) continue
-      for (const [library, peer] of Object.entries(peers)) {
+      for (const [library, peer] of Object.entries(versionPeers(answer, adapter, picks.get(adapter)!))) {
         if (isFrameworkPackage(library)) continue
         for (const span of spans.filter(
           (item) =>

@@ -16,7 +16,7 @@ const entry = (name: string, description: string, libraries: string[] = ALL): Fi
   libraries,
 })
 
-/** The first-party modules; first-party modules release in lock step with the core, so the version of each is the core's. */
+/** The first-party modules; each has a version of its own, the one `hamur.templateVersions` of this core names. */
 export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
   entry("alpine", "Alpine.js for html apps", ["html"]),
   entry("auth", "Sessions, providers and guards"),
@@ -40,7 +40,10 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
   entry("vite-compat", "Run Vite plugins in a Hamur build"),
 ]
 
-export const CORE_VERSION: string = pkg.version
+const TEMPLATE_VERSIONS: Record<string, string> = pkg.hamur.templateVersions
+
+/** The range an app writes for a first-party package: `^` and its version at this core's release. */
+export const moduleRange = (name: string): string => TEMPLATE_VERSIONS[name]!
 
 export function findFirstPartyModule(name: string): FirstPartyModule | undefined {
   return FIRST_PARTY_MODULES.find((item) => item.name === name)

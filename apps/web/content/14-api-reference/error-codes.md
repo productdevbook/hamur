@@ -119,7 +119,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0111](/errors/HAMUR_E0111) | hamur warm finds no build |  |
 | [HAMUR_E0112](/errors/HAMUR_E0112) | npm_config_registry is not an http or https URL |  |
 | [HAMUR_E0113](/errors/HAMUR_E0113) | The package registry cannot be reached |  |
-| [HAMUR_E0114](/errors/HAMUR_E0114) | A package version is not published on the registry |  |
+| [HAMUR_E0114](/errors/HAMUR_E0114) | A package version is not published on the registry | retired |
 | [HAMUR_E0115](/errors/HAMUR_E0115) | hamur has no such dist-tag |  |
 | [HAMUR_E0116](/errors/HAMUR_E0116) | The registry answers a dist-tag with something that is not a version |  |
 | [HAMUR_E0117](/errors/HAMUR_E0117) | hamur has no such version |  |
@@ -139,10 +139,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0131](/errors/HAMUR_E0131) | --dry-run or --no-install is passed to a command other than hamur module add |  |
 | [HAMUR_E0132](/errors/HAMUR_E0132) | package.json changes while hamur upgrade runs |  |
 | [HAMUR_E0133](/errors/HAMUR_E0133) | package.json depends on no Hamur package |  |
-| [HAMUR_E0134](/errors/HAMUR_E0134) | No Hamur dependency has a version range |  |
+| [HAMUR_E0134](/errors/HAMUR_E0134) | The hamur dependency has no version range |  |
 | [HAMUR_E0135](/errors/HAMUR_E0135) | The registry answers with no package document |  |
 | [HAMUR_E0136](/errors/HAMUR_E0136) | The target version is older than the installed one |  |
-| [HAMUR_E0137](/errors/HAMUR_E0137) | The target version is a new major |  |
+| [HAMUR_E0137](/errors/HAMUR_E0137) | The target version has breaking changes |  |
 | [HAMUR_E0138](/errors/HAMUR_E0138) | --json is combined with --markdown or --copy |  |
 | [HAMUR_E0139](/errors/HAMUR_E0139) | The task does not exist |  |
 | [HAMUR_E0140](/errors/HAMUR_E0140) | The task fails |  |
@@ -235,6 +235,9 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0227](/errors/HAMUR_E0227) | hamur down or hamur up in process with a mount that is not shared |  |
 | [HAMUR_E0228](/errors/HAMUR_E0228) | hamur task failed or retry runs without the db queue |  |
 | [HAMUR_E0229](/errors/HAMUR_E0229) | hamur task retry has no run id |  |
+| [HAMUR_E0230](/errors/HAMUR_E0230) | hamur upgrade finds @hamur packages without hamur |  |
+| [HAMUR_E0231](/errors/HAMUR_E0231) | No version of an @hamur package accepts the target hamur |  |
+| [HAMUR_E0232](/errors/HAMUR_E0232) | Two @hamur packages picked by hamur upgrade do not fit |  |
 
 ## Scan, build and dev (1001 – 1999)
 

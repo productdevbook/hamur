@@ -3,7 +3,7 @@ name: release
 on:
   push:
     tags: ["v*"]
-  # Builds everything and runs `npm publish --dry-run`; only a tag publishes.
+  # Rehearses the next patch release and runs `npm publish --dry-run`; only a tag publishes.
   workflow_dispatch:
 
 permissions:
@@ -39,18 +39,18 @@ jobs:
           bun-version: 1.4.5
           no-cache: true
       - run: bun install --frozen-lockfile
-      - name: Build the publish copies
-        run: |
-          version=$(jq -r .version packages/hamur/package.json)
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::the tag is $GITHUB_REF_NAME and the packages are at $version"
-            exit 1
-          fi
-          bun scripts/release.ts "$version" --skip-git --skip-checks
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Build the publish copies
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            bun scripts/release.ts --tag="$GITHUB_REF_NAME"
+          else
+            version=$(jq -r .version packages/hamur/package.json)
+            bun scripts/release.ts "${version%.*}.$((${version##*.} + 1))" --dry-run --skip-git --skip-checks
+          fi
       - name: Pack, and rehearse the publish
         run: |
           mkdir tarballs

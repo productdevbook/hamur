@@ -775,6 +775,7 @@ export const DIAGNOSTICS = {
     title: "A package version is not published on the registry",
     cause: "The registry answers 404 for a package or version the command asked for.",
     fix: "Check the name or version you passed.",
+    retired: true,
   },
   HAMUR_E0115: {
     title: "hamur has no such dist-tag",
@@ -900,13 +901,11 @@ export const DIAGNOSTICS = {
     fix: "Run the command in the app's folder.",
   },
   HAMUR_E0134: {
-    title: "No Hamur dependency has a version range",
-    messages: [
-      "No hamur or @hamur/* range in <file> is a version range (<own>); hamur upgrade changes version ranges only",
-    ],
+    title: "The hamur dependency has no version range",
+    messages: ["hamur in <file> is not a version range (<range>); hamur upgrade changes version ranges only"],
     cause:
-      "Every Hamur dependency in `package.json` is a path, tag or workspace entry, not a version range. `hamur upgrade` changes version ranges only.",
-    fix: "Change the versions by hand, or write them as ranges such as `^1.2.0`.",
+      "The `hamur` entry of `package.json` is a path, tag or workspace entry, not a version range. `hamur upgrade` reads the version to move from in that range, and changes version ranges only.",
+    fix: "Change the versions by hand, or write `hamur` as a range such as `^1.2.0`.",
   },
   HAMUR_E0135: {
     title: "The registry answers with no package document",
@@ -920,15 +919,17 @@ export const DIAGNOSTICS = {
   HAMUR_E0136: {
     title: "The target version is older than the installed one",
     messages: [
-      "hamur <target> is older than <current> in package.json; run hamur upgrade --to <target> --major to move back",
+      "<name> <version> is older than <current> in package.json; run hamur upgrade --to <target> --major to move back",
     ],
-    cause: "The version to upgrade to is older than the one in `package.json`.",
+    cause:
+      "The version `hamur upgrade` would move `hamur` to, or the newest version of an `@hamur/*` package that accepts it, is older than the lowest version of its range in `package.json`.",
     fix: "Add `--major` to the command, to move back.",
   },
   HAMUR_E0137: {
-    title: "The target version is a new major",
-    messages: ["hamur <target> is a new major; read <changelog> and run hamur upgrade --major"],
-    cause: "The version to upgrade to is a new major version.",
+    title: "The target version has breaking changes",
+    messages: ["<name> <version> has breaking changes since <current>; read <changelog> and run hamur upgrade --major"],
+    cause:
+      "The version `hamur upgrade` would move a package to is outside the range that keeps the API of the version in `package.json`: a new major, and below 1.0 a new minor (`0.0.9` to `0.1.0`). A patch below 1.0, `0.0.9` to `0.0.10`, needs no flag.",
     fix: "Read the changelog the message names, then run `hamur upgrade --major`.",
   },
   HAMUR_E0138: {
@@ -1569,6 +1570,29 @@ export const DIAGNOSTICS = {
     messages: ["hamur task retry needs the id of a failed run (hamur task failed lists them)"],
     cause: "`hamur task retry` is run without the id of a failed queue row.",
     fix: "Run `hamur task failed`, then pass one of the ids it prints.",
+  },
+  HAMUR_E0230: {
+    title: "hamur upgrade finds @hamur packages without hamur",
+    messages: [
+      "No hamur in <file>; hamur upgrade picks the @hamur/* versions that accept a hamur version, so add hamur first",
+    ],
+    cause:
+      "`package.json` lists `@hamur/*` packages but not `hamur`. Each `@hamur/*` package has a version of its own, and `hamur upgrade` picks the one whose `hamur` peer accepts the `hamur` it moves to.",
+    fix: "Add `hamur` to `package.json`, then run `hamur upgrade` again.",
+  },
+  HAMUR_E0231: {
+    title: "No version of an @hamur package accepts the target hamur",
+    messages: ["No version of <name> accepts hamur <target>"],
+    cause:
+      "The registry has no version of the package that is not deprecated, is no prerelease (unless the target is one) and has a `hamur` peer range that holds the target.",
+    fix: "Move `hamur` to a version the package supports with `--to`, or remove the package.",
+  },
+  HAMUR_E0232: {
+    title: "Two @hamur packages picked by hamur upgrade do not fit",
+    messages: ["<name> <version> needs <peer> <range>, and hamur <target> takes <peer> <other>"],
+    cause:
+      "The newest version of one `@hamur/*` package of the app names another one as a peer, and the version `hamur upgrade` picked for that other package is outside the range.",
+    fix: "Move `hamur` with `--to` to a version both support, or change one of the two packages by hand.",
   },
   HAMUR_E1001: {
     title: "A page file has the name of a metadata file",
@@ -2765,10 +2789,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1184: {
     title: "An @hamur package is out of step with hamur",
-    messages: ["<name> <version> and hamur <core> are out of step; run hamur upgrade"],
+    messages: ["<name> <version> and hamur <core> are out of step (it accepts hamur <range>); run hamur upgrade"],
     cause:
-      "An `@hamur/*` package that is released with `hamur` has another version than `hamur`. The UI kit's packages (`@hamur/react`, `@hamur/vue` and the rest) have their own versions and are not checked.",
-    fix: "Run `hamur upgrade`.",
+      "The `hamur` peer range of an installed `@hamur/*` package does not hold the installed `hamur`. A package that uses only public API accepts `hamur` from the version it was released with up to the next minor below 1.0 (`>=0.0.9 <0.1.0`); one that imports an internal entry accepts exactly the `hamur` it was released with. The UI kit's packages (`@hamur/react`, `@hamur/vue` and the rest) have their own versions and are not checked.",
+    fix: "Run `hamur upgrade`, which moves each `@hamur/*` package to its newest version that accepts `hamur`.",
   },
   HAMUR_W1185: {
     title: "A dotfile in public/ is not published",
