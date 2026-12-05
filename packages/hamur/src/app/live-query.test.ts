@@ -417,3 +417,56 @@ test("a query called in process runs its first value once, at the first then or 
   ).toBe(404)
   expect(failing.error?.status).toBe(404)
 })
+
+test("pagehide aborts the connection with no retry; pageshow persisted opens it again for the holders", async () => {
+  const time = waits()
+  const listeners = new Map<string, Set<(event: object) => void>>()
+  const saved = {
+    add: Object.getOwnPropertyDescriptor(globalThis, "addEventListener"),
+    remove: Object.getOwnPropertyDescriptor(globalThis, "removeEventListener"),
+  }
+  Object.defineProperty(globalThis, "addEventListener", {
+    value: (type: string, fn: (event: object) => void) =>
+      void (listeners.get(type) ?? listeners.set(type, new Set()).get(type)!).add(fn),
+    configurable: true,
+    writable: true,
+  })
+  Object.defineProperty(globalThis, "removeEventListener", {
+    value: (type: string, fn: (event: object) => void) => void listeners.get(type)?.delete(fn),
+    configurable: true,
+    writable: true,
+  })
+  restores.push(() => {
+    for (const [key, descriptor] of [
+      ["addEventListener", saved.add],
+      ["removeEventListener", saved.remove],
+    ] as const) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else delete (globalThis as Record<string, unknown>)[key]
+    }
+  })
+  const fire = (type: string, event: object = {}) => {
+    for (const fn of [...(listeners.get(type) ?? [])]) fn(event)
+  }
+  const { open, connections, opened } = source()
+  const query = createLiveQuery(open)
+  let waiting = opened()
+  const heard = listen(query)
+  await waiting
+  connections[0]!.send(1)
+  await heard.next()
+  fire("pagehide")
+  expect([connections[0]!.signal.aborted, query.connected, time.list]).toEqual([true, false, []])
+  fire("pageshow", { persisted: false })
+  expect(connections).toHaveLength(1)
+  waiting = opened()
+  fire("pageshow", { persisted: true })
+  await waiting
+  expect(connections).toHaveLength(2)
+  connections[1]!.send(2)
+  await heard.next()
+  expect(heard.seen).toEqual([1, 2])
+  heard.stop()
+  await Promise.resolve()
+  expect([listeners.get("pagehide")?.size, listeners.get("pageshow")?.size]).toEqual([0, 0])
+})

@@ -47,8 +47,8 @@ class FakeSocket {
 }
 
 const last = () => sockets.at(-1)!
-const fire = (type: string) => {
-  for (const fn of [...(windowListeners.get(type) ?? [])]) fn({})
+const fire = (type: string, event: object = {}) => {
+  for (const fn of [...(windowListeners.get(type) ?? [])]) fn(event)
 }
 
 async function fresh() {
@@ -219,4 +219,25 @@ test("with server.syncedState off nothing opens and get() stays initial", async 
   state.subscribe(() => {})
   state.set(4)
   expect([sockets, state.get(), state.connected]).toEqual([[], 3, false])
+})
+
+test("pagehide closes the socket without a retry; pageshow persisted reopens it and subscribes every key again", async () => {
+  const { syncedState } = await fresh()
+  const a = syncedState("a", 0)
+  a.subscribe(() => {})
+  syncedState("b", 0).subscribe(() => {})
+  last().open()
+  expect(a.connected).toBe(true)
+  fire("pagehide")
+  expect(a.connected).toBe(false)
+  jest.advanceTimersByTime(LIVE_RETRY.max * 2)
+  expect(sockets).toHaveLength(1)
+  fire("pageshow", { persisted: true })
+  expect(sockets).toHaveLength(2)
+  last().open()
+  expect(a.connected).toBe(true)
+  expect(last().frames()).toEqual([
+    { t: "sub", room: "default", key: "a" },
+    { t: "sub", room: "default", key: "b" },
+  ])
 })

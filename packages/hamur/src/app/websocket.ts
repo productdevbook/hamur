@@ -2,6 +2,7 @@ import { createRouter } from "../router/index.ts"
 import type { FindPath } from "../shared/fetch.ts"
 import { logClient } from "./client-log.ts"
 import { subscribeOnline } from "./online.ts"
+import { trackPage } from "./page-cache.ts"
 
 /**
  * Filled in by `.hamur/types/websocket.d.ts` (typegen) when the app has a socket route, in the shape of `HamurFetchRoutes`:
@@ -110,13 +111,16 @@ export function connectWebSocket<P extends string>(
   let attempt = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let ended = false
+  let hidden = false
   let stopOnline = () => {}
+  let untrack = () => {}
 
   const end = () => {
     ended = true
     clearTimeout(timer)
     timer = undefined
     stopOnline()
+    untrack()
     queue.length = 0
   }
   const connect = () => {
@@ -156,9 +160,26 @@ export function connectWebSocket<P extends string>(
 
   if (reconnect) {
     stopOnline = subscribeOnline((online) => {
-      if (online && !ended && !socket) connect()
+      if (online && !ended && !hidden && !socket) connect()
     })
   }
+  untrack = trackPage({
+    hide() {
+      if (ended || hidden || !socket) return
+      hidden = true
+      const ws = socket
+      ws.onopen = ws.onmessage = ws.onclose = null
+      socket = undefined
+      status = "closed"
+      ws.close(1001, "pagehide")
+      for (const cb of [...listeners.close]) cb(1001, "pagehide")
+    },
+    show() {
+      if (ended || !hidden) return
+      hidden = false
+      if (!socket) connect()
+    },
+  })
   connect()
   return {
     get status() {

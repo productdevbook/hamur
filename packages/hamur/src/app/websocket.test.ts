@@ -45,8 +45,8 @@ class FakeSocket {
 }
 
 const listenerCount = (type: string) => windowListeners.get(type)?.size ?? 0
-const fire = (type: string) => {
-  for (const fn of [...(windowListeners.get(type) ?? [])]) fn({})
+const fire = (type: string, event: object = {}) => {
+  for (const fn of [...(windowListeners.get(type) ?? [])]) fn(event)
 }
 const last = () => sockets.at(-1)!
 
@@ -244,4 +244,60 @@ test("reconnect: false stays closed and listens for nothing", () => {
   jest.advanceTimersByTime(60_000)
   client.send("late")
   expect([sockets.length, client.status, last().sent]).toEqual([1, "closed", []])
+})
+
+test("pagehide closes an open or connecting client with 1001 and no backoff; pageshow persisted reopens at once and flushes the queue", () => {
+  jest.useFakeTimers()
+  const client = connectWebSocket("/ws")
+  const closes: [number, string][] = []
+  client.on("close", (code, reason) => void closes.push([code, reason]))
+  const connecting = connectWebSocket("/other")
+  sockets[0]!.open()
+  expect(listenerCount("pagehide")).toBe(1)
+  fire("pagehide")
+  expect([sockets[0]!.closedWith, sockets[1]!.closedWith]).toEqual([
+    [1001, "pagehide"],
+    [1001, "pagehide"],
+  ])
+  expect([client.status, connecting.status, closes]).toEqual(["closed", "closed", [[1001, "pagehide"]]])
+  client.send("while hidden")
+  jest.advanceTimersByTime(60_000)
+  fire("online")
+  expect(sockets).toHaveLength(2)
+  fire("pageshow", { persisted: true })
+  expect(sockets).toHaveLength(4)
+  expect(client.status).toBe("connecting")
+  sockets[2]!.open()
+  expect(sockets[2]!.sent).toEqual(["while hidden"])
+  fire("pageshow", { persisted: true })
+  expect(sockets).toHaveLength(4)
+  sockets[2]!.drop()
+  jest.advanceTimersByTime(500 * 1.2)
+  expect(sockets).toHaveLength(5)
+})
+
+test("pageshow without persisted, or without a hide, does nothing; a client the app closed is left alone", () => {
+  const client = connectWebSocket("/ws", { reconnect: false })
+  const closed = connectWebSocket("/gone")
+  closed.close()
+  sockets[0]!.open()
+  fire("pageshow", { persisted: true })
+  expect(sockets).toHaveLength(2)
+  fire("pagehide")
+  fire("pageshow", { persisted: false })
+  expect([sockets, client.status]).toEqual([sockets, "closed"])
+  expect(sockets).toHaveLength(2)
+  expect(closed.status).toBe("closed")
+  fire("pageshow", { persisted: true })
+  expect(sockets).toHaveLength(3)
+})
+
+test("the pagehide and pageshow listeners are removed after the last client closes", () => {
+  const a = connectWebSocket("/a")
+  const b = connectWebSocket("/b")
+  expect([listenerCount("pagehide"), listenerCount("pageshow")]).toEqual([1, 1])
+  a.close()
+  expect(listenerCount("pagehide")).toBe(1)
+  b.close()
+  expect([listenerCount("pagehide"), listenerCount("pageshow")]).toEqual([0, 0])
 })
