@@ -7,7 +7,7 @@ const ROOT = join(import.meta.dir, "..")
 
 test.each([
   ["check", SHARDS.length],
-  ["browser", 8],
+  ["browser", 6],
 ])("every test file is in exactly one shard of %s, also one without a time", async (name, shards) => {
   const files = [...(await testFiles(ROOT)), "tests/not-measured-yet.test.ts"]
   const { files: times } = await Bun.file(join(ROOT, `tests/timings/${name}.json`)).json()

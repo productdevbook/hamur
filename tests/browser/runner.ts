@@ -1,6 +1,6 @@
 import { beforeAll, describe, test } from "bun:test"
 import { cp, mkdir, mkdtemp, rename, rm } from "node:fs/promises"
-import { readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -210,7 +210,7 @@ async function buildCopy(root: string, command: "build" | "generate", name: stri
 
 async function buildAndPreview(
   library: string,
-  label = "preview",
+  label: string,
   prepare?: (root: string) => Promise<void>,
   command: "build" | "generate" = "build",
   source?: string,
@@ -244,12 +244,51 @@ export async function generateFixture(
   return started
 }
 
+/** A directory the workers of one `bun test --parallel` run share, so that only one of them builds a fixture that all use. */
+const SHARED_BUILDS = process.env.HAMUR_BROWSER_BUILDS
+
+const copyBuild = (from: string, to: string) => cp(from, to, { recursive: true, verbatimSymlinks: true })
+
+/** A temp copy of `conformance-<library>` with its `hamur build`. */
+async function builtFixture(library: string): Promise<string> {
+  const build = async () => {
+    const root = await copyFixture(library, "preview")
+    await buildCopy(root, "build", `conformance-${library}`)
+    return root
+  }
+  if (!SHARED_BUILDS) return build()
+  const shared = join(SHARED_BUILDS, library)
+  const lock = `${shared}.lock`
+  await mkdir(SHARED_BUILDS, { recursive: true })
+  while (!existsSync(shared)) {
+    try {
+      await mkdir(lock)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
+      await Bun.sleep(100)
+      continue
+    }
+    try {
+      const root = await build()
+      await copyBuild(root, `${shared}.part`)
+      await rename(`${shared}.part`, shared)
+      return root
+    } catch (error) {
+      await rm(lock, { recursive: true, force: true })
+      throw error
+    }
+  }
+  const root = await mkdtemp(join(tmpdir(), `hamur-browser-preview-${library}-`))
+  await copyBuild(shared, root)
+  return root
+}
+
 const previews = new Map<string, Promise<Started>>()
 
-/** `hamur build` then `hamur preview` of a temp copy of `conformance-<library>`, once per run and shared by the files. */
+/** `hamur build` then `hamur preview` of a temp copy of `conformance-<library>`, once per worker and shared by its files. */
 export function preview(library: string): Promise<Started> {
   let started = previews.get(library)
-  if (!started) previews.set(library, (started = buildAndPreview(library)))
+  if (!started) previews.set(library, (started = builtFixture(library).then((root) => startCli(root, "preview"))))
   return started
 }
 
