@@ -17,7 +17,7 @@
 ```text
 dist/
   _headers, _redirects
-  ...                        the prerendered pages
+  ...                        the prerendered pages under app.baseURL
 ```
 
 ### Config keys

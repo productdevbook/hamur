@@ -17,7 +17,7 @@ The build writes `dist/`, the folder to publish, with `_headers` and `_redirects
 ```text
 dist/                       the publish directory
   _headers, _redirects       from your route rules
-  ...                        the public files and /_hamur/
+  ...                        the public files and /_hamur/, under app.baseURL
 .netlify/v1/functions/server/
   server.mjs
   app/                       a copy of .output/server/

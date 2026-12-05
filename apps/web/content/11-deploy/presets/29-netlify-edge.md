@@ -17,7 +17,7 @@
 ```text
 .netlify/v1/edge-functions/
   server.mjs                 the whole bundle, then the `config` export Netlify reads
-dist/                        public files, _headers and _redirects
+dist/                        public files under app.baseURL, _headers and _redirects
 ```
 
 ### Config keys

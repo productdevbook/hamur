@@ -17,7 +17,7 @@
 ```text
 .output/
   hamur.json
-  public/                    the prerendered pages, 200.html, 404.html, _headers and _redirects
+  public/                    the prerendered pages under app.baseURL, 200.html, 404.html, _headers and _redirects
 ```
 
 ### Config keys

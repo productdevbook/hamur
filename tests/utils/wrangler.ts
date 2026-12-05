@@ -6,7 +6,7 @@ import { track } from "./processes.ts"
 /** The directory of an installed `wrangler`; CI installs one outside the repository. */
 export const WRANGLER = process.env.HAMUR_TEST_WRANGLER
 
-/** Runs the build in `root` with `wrangler dev`, or with `wrangler pages dev` for the cloudflare-pages preset. */
+/** Runs the build in `root` with `wrangler dev`, or with `wrangler pages dev` for the presets of Cloudflare Pages. */
 export async function serveWrangler(
   root: string,
   preset: string,
@@ -15,8 +15,9 @@ export async function serveWrangler(
   const { bin } = await Bun.file(join(WRANGLER, "package.json")).json()
   const script = join(WRANGLER, typeof bin === "string" ? bin : bin.wrangler)
   const port = freePort()
-  const command =
-    preset === "cloudflare-pages" ? ["pages", "dev", ".output/public"] : ["dev", "--config", ".output/wrangler.json"]
+  const command = preset.startsWith("cloudflare-pages")
+    ? ["pages", "dev", ".output/public"]
+    : ["dev", "--config", ".output/wrangler.json"]
   const child = track(
     Bun.spawn(["node", script, ...command, "--port", String(port), "--ip", "127.0.0.1"], {
       cwd: root,

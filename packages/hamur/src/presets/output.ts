@@ -620,6 +620,17 @@ function keptHtmlHandling(hamur: HamurContext, given: unknown): string | undefin
   return `assets.html_handling ${JSON.stringify(given)} in the app's wrangler config makes Cloudflare ${effect}, while app.trailingSlash ${JSON.stringify(trailingSlash)} links to ${always ? "/about/" : "/about"}; the preset would write ${JSON.stringify(derived)}, so remove the key to get it`
 }
 
+/** Takes `assets.base_path` out of `given` when the output already has the files below `app.baseURL`, and says so. */
+function dropBasePath(hamur: HamurContext, given: Record<string, unknown>): string[] {
+  const { baseURL } = hamur.options.app
+  if (baseURL === "/" || given.base_path === undefined) return []
+  const path = JSON.stringify(given.base_path)
+  delete given.base_path
+  return [
+    `assets.base_path ${path} is left out: the public files are already below app.baseURL ${JSON.stringify(baseURL)}`,
+  ]
+}
+
 /** The `assets` key of the `cloudflare-static` `.output/wrangler.json`: the derived `html_handling` and `404-page` under the app's keys, `directory` always `"public"`; no `binding` and no `run_worker_first`, since nothing runs. */
 export function cloudflareStaticAssets(
   hamur: HamurContext,
@@ -628,7 +639,7 @@ export function cloudflareStaticAssets(
   const given = { ...(isRecord(own.assets) ? own.assets : {}) }
   delete given.binding
   delete given.run_worker_first
-  const warnings: string[] = []
+  const warnings = dropBasePath(hamur, given)
   const handling = keptHtmlHandling(hamur, given.html_handling)
   if (handling) warnings.push(handling)
   if (given.directory !== undefined && given.directory !== "public")
@@ -653,17 +664,10 @@ function cloudflareAssets(
 ): { assets: Record<string, unknown>; warnings: string[] } {
   const given = { ...(isRecord(own.assets) ? own.assets : {}) }
   const { value, warnings: workerWarnings } = runWorkerFirst(hamur, own)
-  const warnings = workerWarnings.map((warning) => diagnostic("HAMUR_W2061", warning))
-  const { baseURL } = hamur.options.app
-  if (baseURL !== "/" && given.base_path !== undefined) {
-    warnings.push(
-      diagnostic(
-        "HAMUR_W2060",
-        `assets.base_path ${JSON.stringify(given.base_path)} is left out: the public files are already below app.baseURL ${JSON.stringify(baseURL)}`,
-      ),
-    )
-    delete given.base_path
-  }
+  const warnings = [
+    ...workerWarnings.map((warning) => diagnostic("HAMUR_W2061", warning)),
+    ...dropBasePath(hamur, given).map((warning) => diagnostic("HAMUR_W2060", warning)),
+  ]
   const handling = given.not_found_handling
   if (handling !== undefined && handling !== "none")
     warnings.push(
@@ -688,13 +692,36 @@ function cloudflareAssets(
 /** What Cloudflare reads at the root of the public files and never serves. */
 const PAGES_META = new Set(["_routes.json", "_headers", "_redirects"])
 
+/** The folder for `app.baseURL` in a directory whose files a platform serves at their path there. */
+const belowBase = (dir: string, baseURL: string): string => join(dir, ...baseURL.split("/").map(decodeURIComponent))
+
+/** Copies `.output/public/` to `dir` below `app.baseURL`; what the platform reads stays at the root of `dir`. */
+export async function copyPublicBelowBase(hamur: HamurContext, dir: string): Promise<void> {
+  const below = belowBase(dir, hamur.options.app.baseURL)
+  await cp(join(hamur.options.outputDir, "public"), below, { recursive: true })
+  if (below === dir) return
+  for (const name of ["_headers", "_redirects"])
+    if (existsSync(join(below, name))) await rename(join(below, name), join(dir, name))
+  // without a function, the platform answers a miss with it
+  if (runtimeName(hamur.options.preset) === "static" && existsSync(join(below, "404.html")))
+    await cp(join(below, "404.html"), join(dir, "404.html"))
+}
+
+const CLOUDFLARE_PRESETS = new Set(["cloudflare", "cloudflare-pages", "cloudflare-pages-static", "cloudflare-static"])
+
+/** The folder in which a finished build has the files of `app.baseURL`. */
+export const builtPublicDir = (
+  preset: string,
+  { app, outputDir }: Pick<ResolvedConfig, "app" | "outputDir">,
+): string =>
+  CLOUDFLARE_PRESETS.has(preset) ? belowBase(join(outputDir, "public"), app.baseURL) : join(outputDir, "public")
+
 /** Moves the files of `.output/public/` below `app.baseURL`, since Cloudflare serves a file at its path in that directory. */
-async function movePublicBelowBase(hamur: HamurContext): Promise<void> {
+export async function movePublicBelowBase(hamur: HamurContext): Promise<void> {
   const { app, outputDir } = hamur.options
-  const base = app.baseURL.split("/").filter(Boolean).map(decodeURIComponent)
-  if (!base.length) return
   const publicDir = join(outputDir, "public")
-  const below = join(publicDir, ...base)
+  const below = belowBase(publicDir, app.baseURL)
+  if (below === publicDir) return
   const held = join(outputDir, "public-moving")
   await rm(held, { recursive: true, force: true })
   await rename(publicDir, held)
@@ -708,7 +735,7 @@ async function movePublicBelowBase(hamur: HamurContext): Promise<void> {
  * Adds the `_redirects` line that answers a prerendered home page at `/app/`: `drop-trailing-slash` would redirect it to `/app`,
  * which is outside the cookies and the service worker of `/app/`. A line that already decides the home page stays alone.
  */
-async function keepHomeSlash(hamur: HamurContext, handling: unknown): Promise<void> {
+export async function keepHomeSlash(hamur: HamurContext, handling: unknown): Promise<void> {
   const home = hamur.options.app.baseURL
   const publicDir = join(hamur.options.outputDir, "public")
   if (home === "/" || handling !== "drop-trailing-slash") return
@@ -1255,7 +1282,7 @@ export async function finalizeVercel(hamur: HamurContext): Promise<void> {
   const func = join(out, "functions/__hamur.func")
   await rm(out, { recursive: true, force: true })
   await mkdir(func, { recursive: true })
-  await cp(join(hamur.options.outputDir, "public"), join(out, "static"), { recursive: true })
+  await copyPublicBelowBase(hamur, join(out, "static"))
   const server = join(hamur.options.outputDir, "server")
   await cp(server, func, {
     recursive: true,
@@ -1698,7 +1725,7 @@ export async function finalizeNetlify(hamur: HamurContext): Promise<void> {
   const { rootDir, outputDir } = hamur.options
   const dist = join(rootDir, "dist")
   await rm(dist, { recursive: true, force: true })
-  await cp(join(outputDir, "public"), dist, { recursive: true })
+  await copyPublicBelowBase(hamur, dist)
   await writeRuleFiles(hamur, dist)
   await writeNetlifyConfig(hamur)
   const func = join(rootDir, ".netlify/v1/functions/server")
@@ -1819,7 +1846,7 @@ export function edgeExcludedPaths(hamur: HamurContext, files: string[]): { paths
     ...workerEndpoints(hamur),
   ].map((path) => `${base}${path}`)
   const found = publicExclusions({
-    files: netlifyServed(files.map((file) => `${base}${file}`)),
+    files: netlifyServed(files),
     home: `${base}/`,
     routes,
     room: EDGE_EXCLUDED_LIMIT,
@@ -1979,7 +2006,7 @@ export async function finalizeNetlifyEdge(hamur: HamurContext): Promise<void> {
   const { rootDir, outputDir } = hamur.options
   const dist = join(rootDir, "dist")
   await rm(dist, { recursive: true, force: true })
-  await cp(join(outputDir, "public"), dist, { recursive: true })
+  await copyPublicBelowBase(hamur, dist)
   await writeRuleFiles(hamur, dist)
   await writeNetlifyConfig(hamur)
   const files = (await readdir(dist, { recursive: true, withFileTypes: true }))

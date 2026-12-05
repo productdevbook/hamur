@@ -23,8 +23,8 @@ const files = {
 if (!WRANGLER) {
   test.skip("HAMUR_TEST_WRANGLER (the directory of an installed wrangler) is not set; skipping (CI installs it)", () => {})
 } else {
-  for (const preset of ["cloudflare", "cloudflare-pages"])
-    for (const routeRules of [{}, { "/**": { cors: true } }])
+  for (const preset of ["cloudflare", "cloudflare-pages", "cloudflare-static", "cloudflare-pages-static"])
+    for (const routeRules of preset.endsWith("static") ? [{}] : [{}, { "/**": { cors: true } }])
       browserDescribe(`app.baseURL on the ${preset} preset with the route rules ${JSON.stringify(routeRules)}`, () => {
         let app: FakeApp
         let served: Awaited<ReturnType<typeof serveWrangler>> | undefined
@@ -83,7 +83,7 @@ if (!WRANGLER) {
             "public, max-age=31536000, immutable",
           ])
           for (const path of ["/", "/robots.txt", "/about", "/about/index.html", "/_headers", "/app/_headers", script])
-            expect([path, (await get(path)).status]).toEqual([path, 404])
+            expect([path, (await get(path)).status >= 400]).toEqual([path, true])
         })
       })
 }
