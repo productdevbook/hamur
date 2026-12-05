@@ -494,6 +494,7 @@ import {
   resolveScript,
   speculationRulesTag,
   speculationRulesText,
+  stylePreloads,
   swapScript,
   withImportMap,
   type RenderHtmlParts,
@@ -1053,6 +1054,12 @@ function islandAssets(islands: NonNullable<Manifest["islands"]>, keys: string[],
     js: [...islands.js, ...eager.flatMap((chunk) => chunk.js)],
     css: chunks.flatMap((chunk) => chunk.css),
   }
+}
+
+/** A page's stylesheet preloads, for before the import map, and its asset tags. */
+interface RouteTags {
+  styles: string[]
+  assets: string[]
 }
 
 /** The route every island reads, on the server and in the browser: `meta` and `matched` stay on the server and the server never sees the hash. */
@@ -1673,7 +1680,7 @@ export function createAppHandler({
     return match
   }
 
-  const assetTagCache = new WeakMap<LazyRoute, Map<string, string[]>>()
+  const assetTagCache = new WeakMap<LazyRoute, Map<string, RouteTags>>()
   /** The empty-slot lines `hamur dev` logged, once per slot and URL. */
   const warnedSlots = new Set<string>()
   const warnedSsr = new Set<string>()
@@ -1686,18 +1693,21 @@ export function createAppHandler({
     bare: boolean,
     lost = false,
     slots: string[] = [],
-  ): string[] {
+  ): RouteTags {
     const leaf = chain.at(-1)
-    if (nonce || !leaf) return assetTags(routeAssets(manifest, chain, layout, lost, slots), nonce, bare, subresources)
+    const tagsOf = (): RouteTags => {
+      const assets = routeAssets(manifest, chain, layout, lost, slots)
+      return {
+        styles: importMap ? stylePreloads(assets, nonce, subresources) : [],
+        assets: assetTags(assets, nonce, bare, subresources),
+      }
+    }
+    if (nonce || !leaf) return tagsOf()
     let byLayout = assetTagCache.get(leaf)
     if (!byLayout) assetTagCache.set(leaf, (byLayout = new Map()))
     const key = `${bare ? "bare" : "full"}:${lost ? "lost:" : ""}${layout ?? ""}${slots.length ? `\0${slots.join("\0")}` : ""}`
     let tags = byLayout.get(key)
-    if (!tags)
-      byLayout.set(
-        key,
-        (tags = assetTags(routeAssets(manifest, chain, layout, lost, slots), undefined, bare, subresources)),
-      )
+    if (!tags) byLayout.set(key, (tags = tagsOf()))
     return tags
   }
 
@@ -2334,15 +2344,16 @@ export function createAppHandler({
           url.pathname,
           islandPage ? (shipped ?? { entry: "", js: [] }) : routeAssets(manifest, chain, layout, outlet, slotAssets),
         ))
+      const routeTags = routeAssetTags(chain, layout, nonce, bare || islandPage !== undefined, outlet, slotAssets)
       let headTags = withImportMap(
         documentTags(event, documentHead.head, nonce, unscripted, speculationRulesTag(rulesText, nonce)),
+        ...(unscripted ? [] : routeTags.styles),
         trace && !cached && !bare ? traceMeta(trace) : "",
       )
       if (policy && policy.meta) headTags = withCspMeta(headTags, policy.meta)
       if (result.head) headTags.push(result.head)
       for (const tag of islands?.head ?? []) headTags.push(tag)
-      for (const tag of routeAssetTags(chain, layout, nonce, bare || islandPage !== undefined, outlet, slotAssets))
-        headTags.push(tag)
+      for (const tag of routeTags.assets) headTags.push(tag)
       if (shipped) for (const tag of assetTags(shipped, nonce, false, subresources)) headTags.push(tag)
       const written: DeferredWrite | undefined = deferred && {
         ids: deferred.ids,
@@ -5985,7 +5996,10 @@ export function createAppHandler({
       mode &&
       (await documentPolicy(event, mode, nonce, documentHead, scriptHashes ?? [], !scripted, url.pathname, assets))
     const head = [
-      ...documentTags(event, documentHead.head, nonce, !scripted),
+      ...withImportMap(
+        documentTags(event, documentHead.head, nonce, !scripted),
+        ...(scripted && importMap ? stylePreloads(assets, nonce, subresources) : []),
+      ),
       ...(result.head ? [result.head] : []),
       ...assetTags(assets, nonce, !scripted, subresources),
     ]

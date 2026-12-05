@@ -175,14 +175,18 @@ test("/ answers 200 with the document", async () => {
 function expectImportMapFirst(html: string, imports: Record<string, string>) {
   const tag = `<script type="importmap">${JSON.stringify({ imports })}</script>`
   const head = html.slice(html.indexOf("<head>") + "<head>".length, html.indexOf("</head>"))
-  expect(head.replace(/^(<meta charset=[^>]*>)?(<meta name="viewport"[^>]*>)?/, "").startsWith(tag)).toBe(true)
+  expect(
+    head
+      .replace(/^(<meta charset=[^>]*>)?(<meta name="viewport"[^>]*>)?(<link rel="preload" as="style"[^>]*>)*/, "")
+      .startsWith(tag),
+  ).toBe(true)
   const at = html.indexOf(tag)
   expect(at).toBeLessThan(html.indexOf('<link rel="modulepreload"'))
   expect(at).toBeLessThan(html.indexOf('<script type="module"'))
   expect(html.indexOf(tag, at + 1)).toBe(-1)
 }
 
-test("the import map is the first head tag after the charset and viewport metas, in an SSR and a shell answer", async () => {
+test("the import map is the first head tag after the charset and viewport metas and the stylesheet preloads, in an SSR and a shell answer", async () => {
   const { hamur, fetch } = await builtFetch(pages)
   const imports = hamur.manifest.importMap!
   expect(imports["#hamur-chunk/entry"]).toBe(hamur.manifest.entry)
@@ -2972,6 +2976,32 @@ test("a route reading an incomplete body answers 400 without the error hook or a
   } finally {
     console.error = original
   }
+})
+
+test("the page's stylesheets are preloaded before the import map, and not on a script-free page or without an import map", async () => {
+  const answer = async (importMap: Record<string, string> | undefined, rules = {}) => {
+    const handler = createAppHandler({
+      routes: [route("post", "/post")],
+      adapter: { render: async () => ({ body: "page" }) },
+      rootId: "r",
+      routeRules: rules,
+      manifest: {
+        entry: "/_hamur/e.js",
+        css: ["/_hamur/global.css"],
+        routes: { post: { js: ["/_hamur/post.js"], css: ["/_hamur/post.css", "/_hamur/global.css"] } },
+        ...(importMap ? { importMap } : {}),
+      },
+    })
+    return (await handler.fetch(new Request("http://localhost/post", { headers: { accept: "text/html" } }))).text()
+  }
+  const imports = { "#hamur-chunk/entry": "/_hamur/e.js" }
+  const html = await answer(imports)
+  expect(html).toContain(
+    '<link rel="preload" as="style" href="/_hamur/global.css"><link rel="preload" as="style" href="/_hamur/post.css"><script type="importmap">',
+  )
+  expect(html.match(/<link rel="stylesheet"[^>]*>/g)).toHaveLength(2)
+  expect(await answer(undefined)).not.toContain('rel="preload"')
+  expect(await answer(imports, { "/post": { scripts: false } })).not.toContain('rel="preload"')
 })
 
 test("stylesheets are the global CSS, then root, layout and routes outermost first, each URL once, all but the global CSS with data-hamur-css", async () => {

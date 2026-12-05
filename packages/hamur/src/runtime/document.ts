@@ -97,6 +97,20 @@ export function assetTags(
   ]
 }
 
+/** Preloads of the linked stylesheets. They go before the import map, which names every chunk and would hold back the links after it. */
+export function stylePreloads(
+  { css, routeCss = [] }: Pick<DocumentAssets, "css" | "routeCss">,
+  nonce?: string,
+  subresources: Subresources = {},
+): string[] {
+  return [...new Set([...css, ...routeCss])]
+    .filter((url) => url && subresources.inline?.[url] === undefined)
+    .map(
+      (url) =>
+        `<link rel="preload" as="style" href="${escapeHtml(url)}"${attributes("stylesheet", url, nonce, subresources)}>`,
+    )
+}
+
 /**
  * The text of the import map script, or `""` without one; its hash is what a hash policy lists for it. With
  * `integrity` the map gains an `integrity` section for the URLs it names that have a digest.

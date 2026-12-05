@@ -1810,14 +1810,13 @@ test("cloudflare.runWorkerFirst loads true or an array of patterns, and anything
   )
 })
 
-test("build.chunkSizeWarningLimit is 500 and build.minChunkSize 0 by default", async () => {
+test("build.chunkSizeWarningLimit is 500 and build.minChunkSize 16384 by default", async () => {
   const root = await app({ "package.json": pkg({ "@hamur/adapter-react": "1" }) })
   const build = (await loadConfig({ rootDir: root })).build
-  expect([build.chunkSizeWarningLimit, build.minChunkSize]).toEqual([500, 0])
+  expect([build.chunkSizeWarningLimit, build.minChunkSize]).toEqual([500, 16384])
   expect(
-    (await loadConfig({ rootDir: root, overrides: { build: { minChunkSize: 16384, chunkSizeWarningLimit: 0 } } }))
-      .build,
-  ).toMatchObject({ minChunkSize: 16384, chunkSizeWarningLimit: 0 })
+    (await loadConfig({ rootDir: root, overrides: { build: { minChunkSize: 0, chunkSizeWarningLimit: 0 } } })).build,
+  ).toMatchObject({ minChunkSize: 0, chunkSizeWarningLimit: 0 })
   await expect(loadConfig({ rootDir: root, overrides: { build: { minChunkSize: "16k" as never } } })).rejects.toThrow(
     'build.minChunkSize must be a non-negative integer (got "16k")',
   )

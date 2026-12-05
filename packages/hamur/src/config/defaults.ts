@@ -360,7 +360,7 @@ export function createDefaults(dev: boolean): HamurConfig {
       cssModules: { localsConvention: "asIs", generateScopedName: "[name]_[local]_[hash]" },
       hashSalt: "",
       chunkSizeWarningLimit: 500,
-      minChunkSize: 0,
+      minChunkSize: 16384,
       clientBundle: "split",
       license: false,
       assetsInclude: [],

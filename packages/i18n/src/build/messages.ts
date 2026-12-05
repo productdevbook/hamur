@@ -292,6 +292,7 @@ export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, ham
           throw: false,
         }
         delete probe.outdir
+        delete probe.minChunkSize
         const result = await Bun.build(probe)
         if (!result.success) return
         inputs = Object.keys(result.metafile?.inputs ?? {})
