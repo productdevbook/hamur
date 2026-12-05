@@ -37,6 +37,9 @@ function fakeElement(tagName: string, children?: FakeElement[], meta?: NonceMeta
     getAttribute: (name) => attrs.get(name) ?? null,
     setAttribute: (name, value) => void attrs.set(name, String(value)),
     removeAttribute: (name) => void attrs.delete(name),
+    get isConnected() {
+      return el.parent !== undefined
+    },
     remove() {
       if (el.parent) el.parent.children.splice(el.parent.children.indexOf(el), 1)
       el.parent = undefined
@@ -2083,6 +2086,206 @@ describe("function innerHTML and hydrationSafe", () => {
     client.push({ bodyAttrs: { "data-theme": "dark" }, hydrationSafe: ["data-theme"] })
     client.apply()
     expect(doc.body.getAttribute("data-theme")).toBe("dark")
+  })
+})
+
+describe("apply works from what it applied", () => {
+  /** A document whose `[data-hamur-head]` scans and `createElement` calls are counted. */
+  function countedDocument() {
+    const doc = fakeDocument()
+    const counts = { scans: 0, created: 0 }
+    for (const root of [doc.head, doc.body]) {
+      const query = root.querySelectorAll
+      root.querySelectorAll = (selector) => {
+        if (selector === "[data-hamur-head]") counts.scans++
+        return query(selector)
+      }
+    }
+    const create = doc.createElement
+    doc.createElement = (name) => {
+      counts.created++
+      return create(name)
+    }
+    return { doc, counts }
+  }
+  const markup = (root: FakeElement): string =>
+    root.children
+      .map((el) => {
+        const attrs = [...el.attrs].map(([name, value]) => ` ${name}="${value}"`).join("")
+        return `<${el.tagName.toLowerCase()}${attrs}>${el.textContent ?? ""}</${el.tagName.toLowerCase()}>`
+      })
+      .join("")
+
+  test("a second apply() with the same entries reads and writes nothing", () => {
+    const { doc, counts } = countedDocument()
+    const head = createHead({ document: doc })
+    head.push({
+      title: "T",
+      meta: [{ name: "description", content: "d" }],
+      link: [{ rel: "stylesheet", href: "/a.css" }],
+      script: [{ src: "/end.js", tagPosition: "bodyClose" }],
+    })
+    head.apply()
+    expect(counts.scans).toBe(2)
+    const before = { scans: counts.scans, created: counts.created, head: [...doc.head.children] }
+    head.apply()
+    head.apply()
+    expect(counts.scans).toBe(before.scans)
+    expect(counts.created).toBe(before.created)
+    expect(doc.head.children).toHaveLength(before.head.length)
+    expect(doc.head.children.every((el, index) => el === before.head[index])).toBe(true)
+  })
+
+  test("a navigation that changes the description and keeps 20 other tags creates one element and removes one", () => {
+    const { doc, counts } = countedDocument()
+    const head = createHead({ document: doc })
+    const kept = Array.from({ length: 20 }, (_, index) => ({ name: `kept-${index}`, content: String(index) }))
+    head.push({ meta: kept }, { layer: "config" })
+    const page = head.push({ meta: [{ name: "description", content: "one" }] })
+    head.apply()
+    const first = [...doc.head.children]
+    const description = first.find((el) => el.getAttribute("name") === "description")!
+    const created = counts.created
+    page.dispose()
+    head.push({ meta: [{ name: "description", content: "two" }] })
+    head.apply()
+    expect(counts.created).toBe(created + 1)
+    expect(description.isConnected).toBe(false)
+    expect(doc.head.children).toHaveLength(21)
+    expect(first.filter((el) => el !== description).every((el) => el.isConnected)).toBe(true)
+    expect(doc.head.children.find((el) => el.getAttribute("name") === "description")!.getAttribute("content")).toBe(
+      "two",
+    )
+  })
+
+  test("a tag a script removed is written again by the next apply()", () => {
+    const doc = fakeDocument()
+    const head = createHead({ document: doc })
+    head.push({ meta: [{ name: "description", content: "d" }], style: [{ innerHTML: "a{}", tagPosition: "bodyOpen" }] })
+    head.apply()
+    const [meta] = doc.head.children
+    const [style] = doc.body.children
+    meta!.remove()
+    style!.remove()
+    head.apply()
+    expect(doc.head.children).toHaveLength(1)
+    expect(doc.head.children[0]).not.toBe(meta)
+    expect(doc.head.children[0]!.getAttribute("content")).toBe("d")
+    expect(doc.body.children).toHaveLength(1)
+    expect(doc.body.children[0]!.textContent).toBe("a{}")
+  })
+
+  test("a server-held tag goes when an entry takes its slot on a later apply()", () => {
+    const doc = fakeDocument()
+    const served = fakeElement("meta")
+    served.setAttribute("name", "description")
+    served.setAttribute("content", "server")
+    served.setAttribute("data-hamur-head", "s")
+    doc.head.append(served)
+    const head = createHead({ document: doc })
+    head.push({ meta: [{ name: "robots", content: "all" }] })
+    head.apply()
+    expect(served.isConnected).toBe(true)
+    head.push({ meta: [{ name: "description", content: "client" }] })
+    head.apply()
+    expect(served.isConnected).toBe(false)
+    expect(doc.head.children.map((el) => el.getAttribute("content"))).toEqual(["all", "client"])
+  })
+
+  test("the first apply() after holdApply's release scans the document again", () => {
+    const doc = fakeDocument()
+    const head = createHead({ document: doc })
+    head.push({ meta: [{ name: "robots", content: "all" }] })
+    head.apply()
+    const stale = fakeElement("meta")
+    stale.setAttribute("name", "description")
+    stale.setAttribute("data-hamur-head", "")
+    doc.head.append(stale)
+    const held = holdApply(head)
+    held.release()
+    held.head.apply()
+    expect(stale.isConnected).toBe(false)
+    expect(doc.head.children.map((el) => el.getAttribute("name"))).toEqual(["robots"])
+  })
+
+  test("a random sequence of push, dispose, apply and removed tags ends as a new manager over that document would", () => {
+    const pool: HeadInput[] = [
+      { title: "A", meta: [{ name: "description", content: "a" }] },
+      {
+        meta: [
+          { name: "description", content: "b" },
+          { property: "og:image", content: "1" },
+          { property: "og:image", content: "2" },
+        ],
+      },
+      { link: [{ rel: "stylesheet", href: "/a.css" }], style: [{ innerHTML: "a{}" }] },
+      { style: [{ innerHTML: "a{}" }, { innerHTML: "a{}", key: "again" }] },
+      { script: [{ src: "/x.js", tagPosition: "bodyClose" }], noscript: [{ innerHTML: "n", tagPosition: "bodyOpen" }] },
+      { style: [{ innerHTML: "o{}", tagPosition: "bodyOpen" }], meta: [{ name: "robots", content: "all" }] },
+      { noscript: [{ innerHTML: "n", tagPosition: "bodyOpen" }], link: [{ rel: "icon", href: "/i.png" }] },
+      { meta: [{ name: "description", content: "c" }, { charset: "utf-8" }], base: { href: "/" } },
+    ]
+    const clone = (from: FakeElement, to: FakeElement) => {
+      for (const child of from.children) {
+        const copy = fakeElement(child.tagName.toLowerCase())
+        for (const [name, value] of child.attrs) copy.setAttribute(name, value)
+        copy.textContent = child.textContent
+        to.append(copy)
+      }
+    }
+    for (let seed = 1; seed <= 40; seed++) {
+      let x = seed
+      const random = (n: number) => {
+        x = (Math.imul(x, 1103515245) + 12345) >>> 0
+        return Math.floor((x / 4294967296) * n)
+      }
+      const server = createHead()
+      server.push(pool[random(pool.length)]!)
+      server.push({ meta: [{ name: "description", content: "held" }] }, { server: true })
+      const rendered = server.render()
+      const doc = fakeDocument()
+      for (const [where, list] of [
+        [doc.head, rendered.head],
+        [doc.body, [...rendered.bodyOpen, ...rendered.bodyClose]],
+      ] as const) {
+        for (const html of list) {
+          const match = /^<(\w+)((?: [^>]*)?)>([\s\S]*?)(?:<\/\w+>)?$/.exec(html)!
+          if (match[1] === "title") continue
+          const el = fakeElement(match[1]!)
+          for (const [, name, value] of match[2]!.matchAll(/ ([\w:-]+)(?:="([^"]*)")?/g))
+            el.setAttribute(name!, value ?? "")
+          el.textContent = match[3] ?? ""
+          where.append(el)
+        }
+      }
+      const head = createHead({ document: doc })
+      const live: Array<{ input: HeadInput; entry: { dispose(): void } }> = []
+      const push = () => {
+        const input = pool[random(pool.length)]!
+        live.push({ input, entry: head.push(input) })
+      }
+      push()
+      head.apply()
+      for (let step = 0; step < 30; step++) {
+        const op = random(4)
+        if (op === 0) push()
+        else if (op === 1 && live.length) live.splice(random(live.length), 1)[0]!.entry.dispose()
+        else if (op === 2) head.apply()
+        else {
+          const marked = [...doc.head.children, ...doc.body.children].filter((el) => el.attrs.has("data-hamur-head"))
+          if (marked.length) marked[random(marked.length)]!.remove()
+        }
+      }
+      const fresh = fakeDocument()
+      clone(doc.head, fresh.head)
+      clone(doc.body, fresh.body)
+      const made = createHead({ document: fresh })
+      for (const { input } of live) made.push(input)
+      head.apply()
+      made.apply()
+      expect(markup(doc.head), `seed ${seed}`).toBe(markup(fresh.head))
+      expect(markup(doc.body), `seed ${seed}`).toBe(markup(fresh.body))
+    }
   })
 })
 

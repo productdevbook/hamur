@@ -242,6 +242,38 @@ test("a navigation without a call announces its own text, and a later set announ
   expect(store.get().message).toBe("Later")
 })
 
+test("a navigation's text given as a function is read once, when the 50 ms timer writes it", () => {
+  const store = createRouteAnnouncer(app())
+  const token = store.begin()
+  let reads = 0
+  store.finish(token, () => {
+    reads++
+    return "Docs"
+  })
+  jest.advanceTimersByTime(49)
+  expect(reads).toBe(0)
+  expect(store.get().message).toBe("")
+  jest.advanceTimersByTime(1)
+  expect(reads).toBe(1)
+  expect(store.get().message).toBe("Docs")
+  jest.advanceTimersByTime(100)
+  expect(reads).toBe(1)
+})
+
+test("a set during a navigation replaces its function, which is never called", () => {
+  const store = createRouteAnnouncer(app())
+  const token = store.begin()
+  store.set("Results")
+  let reads = 0
+  store.finish(token, () => {
+    reads++
+    return "Search"
+  })
+  jest.advanceTimersByTime(50)
+  expect(store.get().message).toBe("Results")
+  expect(reads).toBe(0)
+})
+
 test("an aborted or superseded navigation announces nothing and drops the text a call set", () => {
   const store = createRouteAnnouncer(app())
   const first = store.begin()

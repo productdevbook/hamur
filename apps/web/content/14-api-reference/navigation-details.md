@@ -210,6 +210,7 @@ A kept page is dropped when the entry above it leaves the screen, when the layou
 - A navigation that replaces a pending one starts pending, so a redirect chain does not flash.
 - The link that started it is marked at once: `aria-busy="true"` and the pending class, `router-link-pending` by default and none for `""`. A redirect moves the mark to the links of the new target.
 - `Link`s are marked, and hand-written links with `data-hamur-prefetch` or `data-hamur-pending-class`. [`useLinkStatus()`](/api-reference/adapters#uselinkstatus) reads the state inside a `Link`.
+- A link is found by its `href`: the target's path, the origin and path, `#/path` under the hash history, or a page-relative `href`. A hand-written `href` that spells the path otherwise (raw non-ASCII, another case) is not marked; a `Link` never writes one.
 
 @include samples/navigation/pending.tsx
 
@@ -242,7 +243,7 @@ After the focus the navigator writes the page's title into a hidden live region,
 | `{ politeness: "off" }`              | `aria-live="off"`, no role              |
 | `false`                              | none, and nothing is announced          |
 
-- The text is cleared and written 50 ms later, so the same text is read twice. In a view transition the focus and the text wait for the update.
+- The text is cleared and written 50 ms later, so the same text is read twice. The title and the `h1` are read then, not at the commit. In a view transition the focus and the text wait for the update.
 - Nothing is announced on the first load, for another query or hash only, `shallow`, `refreshAll` and `refresh`.
 - `useRouteAnnouncer().set("3 results")` replaces the text of the navigation under way. `<RouteAnnouncer />` places the region in your layout. Render it once ([HAMUR_W3004](/errors/HAMUR_W3004)).
 - [`useAnnouncer()`](/api-reference/adapters#routeannouncer-userouteannouncer-announcer-useannouncer-routeannouncerprops) is for changes inside a page.

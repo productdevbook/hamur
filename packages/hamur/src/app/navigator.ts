@@ -3974,7 +3974,7 @@ export function createNavigator({
       if (record.announcing === undefined) return
       const token = record.announcing
       record.announcing = undefined
-      routeAnnouncer!.finish(token, pageAnnouncement(done.entering ?? [], root, url.pathname))
+      routeAnnouncer!.finish(token, () => pageAnnouncement(done.entering ?? [], root, url.pathname))
     }
     if (!view) {
       await frame()

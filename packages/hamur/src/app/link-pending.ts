@@ -1,10 +1,37 @@
-import { withBase } from "./location.ts"
+import { withBase, withoutBase } from "./location.ts"
 import type { NavigationState } from "./navigator.ts"
 
 export const PENDING_CLASS_ATTRIBUTE = "data-hamur-pending-class"
 
 const DEFAULT_CLASS = "router-link-pending"
-const ANCHORS = `a[data-hamur-prefetch], a[${PENDING_CLASS_ATTRIBUTE}]`
+const MARKED = ["a[data-hamur-prefetch]", `a[${PENDING_CLASS_ATTRIBUTE}]`]
+const RELATIVE = ':not([href^="/"], [href^="#"], [href*=":"])'
+
+const quoted = (value: string) => `"${value.replace(/["\\]/g, "\\$&")}"`
+
+/** The anchors whose `href` can name one of `targets`: by path, origin and path, `#path` of the hash history, or page-relative. */
+function candidates(targets: Array<string | undefined>, baseURL: string): string {
+  const base = typeof location === "object" && location !== null ? location.href : "http://hamur"
+  const prefixes = new Set<string>()
+  for (const to of targets) {
+    if (to === undefined) continue
+    let url: URL
+    try {
+      url = new URL(to, base)
+    } catch {
+      continue
+    }
+    prefixes.add(url.pathname)
+    prefixes.add(`${url.origin}${url.pathname}`)
+    prefixes.add(`#${withoutBase(url.pathname, baseURL)}`)
+  }
+  const selectors: string[] = []
+  for (const anchor of MARKED) {
+    for (const prefix of prefixes) selectors.push(`${anchor}[href^=${quoted(prefix)}]`)
+    selectors.push(`${anchor}${RELATIVE}`)
+  }
+  return selectors.join(", ")
+}
 
 function pathAndQuery(href: string, base: string, baseURL: string): string | undefined {
   try {
@@ -43,7 +70,7 @@ export interface PendingRoot {
 }
 
 export interface LinkMarks {
-  /** Marks the anchors `linkPending` matches for `state` and unmarks the others; every anchor is unmarked once the state is not loading. */
+  /** Marks the anchors `linkPending` matches for `state` and unmarks the others; every anchor is unmarked once the state is not loading. Only anchors whose `href` can name `state.to` or `state.requested` are read. */
   sync(state: NavigationState): void
   clear(): void
 }
@@ -97,9 +124,12 @@ export function createLinkMarks(root: PendingRoot, baseURL = "/"): LinkMarks {
     sync(state) {
       if (state.state !== "loading") return clear()
       const found =
-        typeof root.querySelectorAll === "function" ? Array.from(root.querySelectorAll(ANCHORS)).filter(isAnchor) : []
+        typeof root.querySelectorAll === "function"
+          ? Array.from(root.querySelectorAll(candidates([state.to, state.requested], baseURL))).filter(isAnchor)
+          : []
       const wanted = new Set<PendingAnchor>()
-      for (const anchor of found) {
+      for (const anchor of [...found, ...marked.keys()]) {
+        if (wanted.has(anchor)) continue
         const href = anchor.getAttribute("href")
         if (href !== null && linkPending(href, state, baseURL)) wanted.add(anchor)
       }
