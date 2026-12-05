@@ -1,6 +1,6 @@
 # Bun
 
-The default. `bun .output/server/index.mjs` starts the server itself and listens on `PORT` (default 3000) and `HOST`; importing the entry starts nothing. Started with `node`, the entry prints one line and exits with code 1: build with `--preset node` to run on Node. It runs [WebSockets](/server#websockets), as `node` does. It is the only preset that runs the `sqlite` storage driver, and the only one that runs the `bun-sql` and `bun-sqlite` connections of [`@hamur/db`](/database#connections). The `redis` storage driver also runs on `node` and `cloudflare`, and `s3` on every preset.
+The default. `bun .output/server/index.mjs` starts the server itself and listens on `PORT` (default 3000) and `HOST`; importing the entry starts nothing. A port that is in use stops the start with `Port 3000 is in use; pick another with PORT`; the server never shares a port with another process. Started with `node`, the entry prints one line and exits with code 1: build with `--preset node` to run on Node. It runs [WebSockets](/server#websockets), as `node` does. It is the only preset that runs the `sqlite` storage driver, and the only one that runs the `bun-sql` and `bun-sqlite` connections of [`@hamur/db`](/database#connections). The `redis` storage driver also runs on `node` and `cloudflare`, and `s3` on every preset.
 
 ## Reference
 

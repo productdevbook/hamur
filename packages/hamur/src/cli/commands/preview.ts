@@ -262,7 +262,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
       secure = true
     }
     return inProcess(
-      serveOnPort((port) => Bun.serve({ port, hostname, fetch, ...(tls ? { tls } : {}) }), listen),
+      serveOnPort((port) => Bun.serve({ port, hostname, reusePort: false, fetch, ...(tls ? { tls } : {}) }), listen),
       origin,
       paths,
       hostname,
@@ -287,7 +287,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
       return file ?? app.fetch(request, { waitUntil: (promise) => void promise.catch(() => {}) })
     }
     return inProcess(
-      serveOnPort((port) => Bun.serve({ port, hostname, fetch }), listen),
+      serveOnPort((port) => Bun.serve({ port, hostname, reusePort: false, fetch }), listen),
       origin,
       paths,
       hostname,
@@ -308,7 +308,10 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
     : join(config.outputDir, "server/index.mjs")
   if (!(await Bun.file(entry).exists()))
     throw new CliError("HAMUR_E0092", `Nothing to preview: ${entry} does not exist. Run \`hamur build\` first`)
-  const probe = serveOnPort((port) => Bun.serve({ port, hostname, fetch: () => new Response() }), listen)
+  const probe = serveOnPort(
+    (port) => Bun.serve({ port, hostname, reusePort: false, fetch: () => new Response() }),
+    listen,
+  )
   const free = probe.port!
   probe.stop(true)
   const runtime = preset.serverTarget === "node" ? "node" : process.execPath
