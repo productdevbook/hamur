@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { readdir, readFile } from "node:fs/promises"
 import { join, relative } from "node:path"
+import { parse } from "../shared/serialize.ts"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
@@ -141,6 +142,28 @@ test("a server preset lists the prerendered pages and their payload files", asyn
     "/about",
     "/about/_payload.json",
   ])
+}, 60_000)
+
+test("immutable lists every payload part a precached document links, so the installed app hydrates offline", async () => {
+  const { root } = await app({
+    "app/sw.ts": SW,
+    "app/layouts/default.ts": `export default ({ children }) => children;`,
+    "app/layouts/default.load.ts": `export const load = () => ({ tree: "t".repeat(20000) });`,
+  })
+  const manifest = await built(root)
+  const linked = new Set<string>()
+  for (const { url } of manifest.prerendered) {
+    if (url.endsWith(".json")) continue
+    const html = await Bun.file(
+      join(root, ".output/public", url === "/" ? "index.html" : `${url.slice(1)}/index.html`),
+    ).text()
+    const text = html.match(/id="__hamur_payload">([^<]*)<\/script>/)![1]!
+    for (const hash of Object.values((parse(text) as { parts?: Record<string, string> }).parts ?? {}))
+      linked.add(`/_hamur/payload/${hash}.json`)
+  }
+  expect(linked.size).toBe(1)
+  const immutable = manifest.immutable.map((file) => file.url)
+  for (const url of linked) expect(immutable).toContain(url)
 }, 60_000)
 
 describe("the import guard", () => {

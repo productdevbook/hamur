@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { setPrerenderedData } from "../app/data.ts"
+import type { Payload } from "../adapter/types.ts"
+import { setBuildId, setPrerenderedData } from "../app/data.ts"
+import { emptyClientPaths } from "../app/client-paths.ts"
 import { runtimeConfigOf, type AppContext, type ClientRuntimeConfig } from "../app/app.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
 import type { LazyRoute } from "../app/routes.ts"
@@ -1589,4 +1591,132 @@ test("a navigation that starts while a data-only page hydrates and never paints 
   } finally {
     navigator?.destroy()
   }
+})
+
+const PART = "0123456789abcdef"
+const docsRoutes = (calls: string[]): LazyRoute[] => [
+  {
+    name: "docs",
+    path: "/docs",
+    hasLoader: true,
+    component: async () => (calls.push("chunk docs"), { default: "docs" }),
+    children: ["a", "b"].map((page) => ({
+      name: `docs-${page}`,
+      path: `/docs/${page}`,
+      children: [],
+      component: async () => (calls.push(`chunk docs-${page}`), { default: page }),
+    })),
+  },
+]
+
+function linkedDocument(): void {
+  install({
+    route: "docs-a",
+    data: { "docs-a": { page: "a" } },
+    parts: { docs: PART },
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+    prerendered: true,
+    buildId: "b1",
+  })
+  ;(location as unknown as { href: string }).href = "http://localhost/docs/a"
+}
+
+test("a document that links a part reads it after the plugins and the route chunks, before hydrate; hydrate gets the data without parts, and the first navigation does not fetch the part again", async () => {
+  linkedDocument()
+  const page = clickable()
+  const calls: string[] = []
+  const sent: string[] = []
+  let hydrated: { data: Record<string, unknown>; parts: boolean } | undefined
+  let navigator: Navigator | undefined
+  const updates: Payload[] = []
+  try {
+    await withFetch(
+      async (input) => {
+        const { pathname } = new URL(input, "http://localhost")
+        sent.push(pathname)
+        if (pathname === `/_hamur/payload/${PART}.json`) {
+          calls.push("part")
+          return new Response(stringify({ tree: [1, 2] }))
+        }
+        if (pathname === "/_payloads.json") return jsonResponse({ buildId: "b1", paths: ["/docs/a", "/docs/b"] })
+        if (pathname === "/docs/b/_payload.json")
+          return jsonResponse({
+            route: "docs-b",
+            data: { "docs-b": { page: "b" } },
+            parts: { docs: PART },
+            state: {},
+            buildId: "b1",
+          })
+        return new Response("missing", { status: 404 })
+      },
+      async () => {
+        await start({
+          routes: docsRoutes(calls),
+          rootId: "__hamur",
+          paths: { ...emptyClientPaths(), payloads: true },
+          navigation: { focus: "none" as const },
+          plugins: [record("plugin", () => void calls.push("plugin"))],
+          onNavigator: (made) => void (navigator = made),
+          adapter: {
+            hydrate: (ctx) => {
+              calls.push("hydrate")
+              hydrated = { data: { ...(ctx.payload.data as Record<string, unknown>) }, parts: "parts" in ctx.payload }
+            },
+            mount() {},
+            update: (ctx) => void updates.push(ctx.payload),
+          },
+        })
+        await navigator!.navigate("/docs/b")
+      },
+    )
+    expect(calls).toEqual(["plugin", "chunk docs", "chunk docs-a", "part", "hydrate"])
+    expect(hydrated).toEqual({ data: { "docs-a": { page: "a" }, docs: { tree: [1, 2] } }, parts: false })
+    expect(sent.filter((path) => path.startsWith("/_hamur/payload/"))).toEqual([`/_hamur/payload/${PART}.json`])
+    expect(sent).toContain("/docs/b/_payload.json")
+    expect((updates.at(-1)!.data as Record<string, unknown>).docs).toBe(hydrated!.data.docs)
+  } finally {
+    navigator?.destroy()
+    page.restore()
+    setBuildId(undefined)
+  }
+})
+
+test("a linked part that fails is read again after 250 ms, then logs and reloads; a refusing reload stamp leaves hydrate uncalled", async () => {
+  linkedDocument()
+  const warnings: unknown[] = []
+  const original = console.warn
+  console.warn = (value: unknown) => void warnings.push(value)
+  const hydrated: string[] = []
+  const sent: number[] = []
+  const run = () =>
+    start({
+      routes: docsRoutes([]),
+      rootId: "__hamur",
+      adapter: { hydrate: () => void hydrated.push("hydrate"), mount() {}, update() {} },
+    })
+  try {
+    await withFetch(
+      async () => (sent.push(Date.now()), new Response("missing", { status: 404 })),
+      async () => {
+        await run()
+        expect(sent).toHaveLength(2)
+        expect(sent[1]! - sent[0]!).toBeGreaterThanOrEqual(240)
+        expect(reloads).toBe(1)
+        await run()
+      },
+    )
+  } finally {
+    console.warn = original
+    setBuildId(undefined)
+  }
+  expect(warnings).toEqual(
+    Array(2).fill(
+      `[hamur] the payload part ${PART} of this page could not be read (404 /_hamur/payload/${PART}.json); loading the page again`,
+    ),
+  )
+  expect(sent).toHaveLength(4)
+  expect(reloads).toBe(1)
+  expect(hydrated).toEqual([])
 })

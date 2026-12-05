@@ -410,6 +410,8 @@ export interface NavigatorOptions {
   subresource?: (url: string) => AssetAttributes
   /** The prefix of the build's files, `<app.cdnURL or baseURL><app.buildAssetsDir>`, where payload parts are read; `<baseURL>_hamur/` without it. */
   publicPath?: string
+  /** The document's part reader, which already holds the parts the document linked; one of its own on `publicPath` without it. */
+  readPart?: PartReader
   /** Config `app.data`: the client loader-data cache. */
   data?: DataCacheOptions
   /** `experimental.offlineRetry`: a data request that failed with a network error waits for `online` and is sent again. */
@@ -907,6 +909,7 @@ export function createNavigator({
   cssURL,
   subresource,
   publicPath = publicPathOf(baseURL, "/_hamur/"),
+  readPart: documentParts,
   data: dataOptions = {},
   offlineRetry = false,
   dataPrefetch = true,
@@ -1063,7 +1066,7 @@ export function createNavigator({
   const sourceKey = (loaders: LazyRoute[], path: string, search: string) =>
     `${path}${search} ${loaders.filter((record) => record.hasLoader).map((record) => record.name)}`
 
-  let partReader: PartReader | undefined
+  let partReader: PartReader | undefined = documentParts
   const readPart: PartReader = (hash, priority) =>
     (partReader ??= createPartReader(
       publicPath,

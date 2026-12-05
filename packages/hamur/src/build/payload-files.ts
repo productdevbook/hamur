@@ -2,11 +2,13 @@ import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { runtimeName } from "../presets/index.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
+import { payloadId } from "../shared/app-id.ts"
 import { deferredEntries, deferredIds } from "../shared/deferred.ts"
+import { escapeHtml } from "../shared/escape.ts"
 import { KEEP_PAYLOAD_TYPES, parse, stringify } from "../shared/serialize.ts"
 import { payloadListPaths } from "./client-paths.ts"
 import type { HamurContext } from "./context.ts"
-import { assetsPath } from "./shared.ts"
+import { assetsPath, publicPath } from "./shared.ts"
 
 /** Route data this large or larger that two or more payload files hold is written once, as a payload part. */
 export const PART_MIN_BYTES = 1024
@@ -23,7 +25,10 @@ export async function writePayloadList(hamur: HamurContext, written: Iterable<st
   await Bun.write(join(hamur.options.outputDir, "public", "_payloads.json"), `${JSON.stringify(list)}\n`)
 }
 
-type PayloadFile = Record<string, unknown> & { data?: Record<string, unknown> }
+type PayloadFile = Record<string, unknown> & { data?: Record<string, unknown>; islands?: unknown }
+
+/** The opening tag of the payload script of a prerendered page. */
+export const payloadOpen = (appId: string): string => `<script type="application/json" id="${payloadId(appId)}">`
 
 const hashOf = (text: string) => new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 16)
 
@@ -39,8 +44,13 @@ function partTexts(data: Record<string, unknown> = {}): Array<{ route: string; t
 /**
  * Writes the data of a route that two or more of the payload files `names` (below the public output) hold byte for byte once, as
  * `<buildAssetsDir>payload/<hash>.json`, and writes each such file again with `parts` (route → hash) in place of that route's data.
+ * `documents` maps a payload file to the prerendered page it was read from, which then links the same parts instead of inlining them.
  */
-export async function writePayloadParts(hamur: HamurContext, names: Iterable<string>): Promise<void> {
+export async function writePayloadParts(
+  hamur: HamurContext,
+  names: Iterable<string>,
+  documents: ReadonlyMap<string, string> = new Map(),
+): Promise<void> {
   const publicDir = join(hamur.options.outputDir, "public")
   const read = async (name: string) =>
     parse(await Bun.file(join(publicDir, name)).text(), undefined, KEEP_PAYLOAD_TYPES) as PayloadFile
@@ -72,5 +82,44 @@ export async function writePayloadParts(hamur: HamurContext, names: Iterable<str
       join(publicDir, name),
       stringify({ ...payload, data, parts }, "payload", undefined, undefined, undefined, { ids: deferredIds(data) }),
     )
+    const page = documents.get(name)
+    if (page !== undefined) await linkParts(hamur, join(publicDir, page), parts)
   }
+}
+
+/**
+ * Rewrites the prerendered page `file` so that its payload names each of `parts` its data holds byte for byte instead of
+ * inlining it, with a `<link rel="preload" as="fetch">` per part in the head; a page with a deferred value, or of islands, is left as it is.
+ */
+async function linkParts(hamur: HamurContext, file: string, parts: Record<string, string>): Promise<void> {
+  const { appId, app } = hamur.options
+  const html = await Bun.file(file).text()
+  const open = payloadOpen(appId)
+  const start = html.indexOf(open)
+  const end = start === -1 ? -1 : html.indexOf("</script>", start + open.length)
+  if (end === -1) return
+  const payload = parse(html.slice(start + open.length, end), undefined, KEEP_PAYLOAD_TYPES, new Map()) as PayloadFile
+  if (!payload.data || payload.islands === true || deferredEntries(payload.data).length) return
+  const data = { ...payload.data }
+  const linked: Record<string, string> = {}
+  for (const { route, hash } of partTexts(payload.data)) {
+    if (parts[route] !== hash) continue
+    delete data[route]
+    linked[route] = hash
+  }
+  if (!Object.keys(linked).length) return
+  const crossOrigin = app.crossOrigin === "use-credentials" ? `="use-credentials"` : ""
+  const preloads = [...new Set(Object.values(linked))]
+    .map(
+      (hash) =>
+        `<link rel="preload" as="fetch" href="${escapeHtml(`${publicPath(hamur)}payload/${hash}.json`)}" crossorigin${crossOrigin}>`,
+    )
+    .join("")
+  const before = html.slice(0, start)
+  const modules = before.indexOf('<link rel="modulepreload"')
+  const at = modules === -1 ? before.indexOf("</head>") : modules
+  await Bun.write(
+    file,
+    `${at === -1 ? before : `${before.slice(0, at)}${preloads}${before.slice(at)}`}${open}${stringify({ ...payload, data, parts: linked }, "payload")}${html.slice(end)}`,
+  )
 }
