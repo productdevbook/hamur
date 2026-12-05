@@ -4,7 +4,7 @@ import { connect } from "node:net"
 import type { ServerResponse } from "node:http"
 import { freePort } from "../../../../tests/utils/app.ts"
 import { createAppHandler } from "../runtime/handler.ts"
-import { eventHandler } from "../server/handler.ts"
+import { eventHandler, markBufferedBody, markReadyBody } from "../server/handler.ts"
 import type { HamurServer } from "../server/plugin.ts"
 import type { ReadonlySpan } from "../server/telemetry/trace.ts"
 import { listenNode, nodeListener, sendResponse } from "./node.ts"
@@ -122,6 +122,29 @@ test("a res destroyed while waiting for drain cancels the reader once", async ()
   await Bun.sleep(0)
   expect(counts.cancel).toBe(1)
   expect(res.written.length).toBe(1)
+})
+
+test("sendResponse writes a ready or buffered body whole with its content-length, and streams an unmarked one without", async () => {
+  const sent = async (response: Response) => {
+    const res = new FakeResponse()
+    const headers: Record<string, unknown> = {}
+    const ended: unknown[] = []
+    res.setHeader = ((name: string, value: unknown) => void (headers[name] = value)) as typeof res.setHeader
+    res.end = ((chunk?: unknown) => void (res.ended++, chunk !== undefined && ended.push(chunk))) as typeof res.end
+    await sendResponse(res as unknown as ServerResponse, response)
+    return { headers, written: res.written.length, ended }
+  }
+  const html = "<p>é</p>"
+  const length = new TextEncoder().encode(html).byteLength
+  for (const mark of [markReadyBody, markBufferedBody]) {
+    const whole = await sent(mark(new Response(html, { headers: { "content-type": "text/html" } })))
+    expect(whole.headers["content-length"]).toBe(length)
+    expect(whole.written).toBe(0)
+    expect(new TextDecoder().decode(whole.ended[0] as Uint8Array)).toBe(html)
+  }
+  const streamed = await sent(new Response(html, { headers: { "content-type": "text/html" } }))
+  expect(streamed.headers["content-length"]).toBeUndefined()
+  expect(streamed.written).toBeGreaterThan(0)
 })
 
 test("sendResponse for HEAD ends at once with the headers, cancels the body and never reads it", async () => {

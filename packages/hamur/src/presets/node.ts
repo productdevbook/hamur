@@ -6,6 +6,7 @@ import type { CompressOptions } from "../config/types.ts"
 import { blockedHostHeader, blockedHostResponse, previewHosts, withPreviewHosts } from "../dev/hosts.ts"
 import { startSchedules, type ScheduledTask } from "../server/cron.ts"
 import { useLogger } from "../server/event.ts"
+import { isBufferedBody, isReadyBody } from "../server/handler.ts"
 import { runScheduled } from "../server/task.ts"
 import type { AppHandler, EntryHandler } from "./bun.ts"
 import { bounded, drainOnSignal, isMain } from "./drain.ts"
@@ -104,6 +105,11 @@ export async function sendResponse(res: ServerResponse, response: Response): Pro
     return void res.end()
   }
   if (res.destroyed) return void response.body.cancel().catch(() => {})
+  if (!response.headers.has("content-length") && (isReadyBody(response) || isBufferedBody(response))) {
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    res.setHeader("content-length", bytes.byteLength)
+    return void res.end(bytes)
+  }
   const reader = response.body.getReader()
   let settled = false
   const cancel = () => {

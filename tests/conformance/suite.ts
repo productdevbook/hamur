@@ -1929,6 +1929,16 @@ function pages(library: string) {
       })
 
       const BOT = { accept: "text/html", "user-agent": "facebookexternalhit/1.1" }
+      /** The content-length of a body and the byte length of the body as sent; a compressed one is fetched again undecoded. */
+      const sentLength = async (path: string, headers: Record<string, string>, response: Response, html: string) => {
+        if (!response.headers.has("content-encoding"))
+          return {
+            header: response.headers.get("content-length"),
+            bytes: String(new TextEncoder().encode(html).length),
+          }
+        const raw = await app.fetch(path, { headers, decompress: false } as RequestInit)
+        return { header: raw.headers.get("content-length"), bytes: String((await raw.arrayBuffer()).byteLength) }
+      }
       const chunksInTime = library !== "svelte" && library !== "html"
       const nonceOf = (html: string) => html.match(/<meta property="csp-nonce" nonce="([^"]+)">/)?.[1]
       const deferredEntry = (html: string) =>
@@ -2033,11 +2043,8 @@ function pages(library: string) {
             childAt!,
             `${library} /stream as a bot: ms between the first chunk and the chunk holding "K67 child ready"`,
           ).toBeLessThan(150)
-          const length = response.headers.get("content-length")
-          if (length !== null)
-            expect(length, `${library} /stream as a bot: content-length`).toBe(
-              String(new TextEncoder().encode(html).length),
-            )
+          const sent = await sentLength("/stream", BOT, response, html)
+          if (sent.header !== null) expect(sent.header, `${library} /stream as a bot: content-length`).toBe(sent.bytes)
           const text = stripped(html)
           expect(
             text.includes("K67 child ready"),
@@ -2074,9 +2081,8 @@ function pages(library: string) {
             childAt!,
             `${library} /stream-off: ms between the first chunk and the chunk holding "K67 child ready"`,
           ).toBeLessThan(150)
-          const length = response.headers.get("content-length")
-          if (length !== null)
-            expect(length, `${library} /stream-off: content-length`).toBe(String(new TextEncoder().encode(html).length))
+          const sent = await sentLength("/stream-off", HTML, response, html)
+          if (sent.header !== null) expect(sent.header, `${library} /stream-off: content-length`).toBe(sent.bytes)
           const text = stripped(html)
           expect(text.includes("K67 child ready"), `${library} /stream-off: the body holds "K67 child ready"`).toBe(
             true,

@@ -276,11 +276,14 @@ import { isDraftRequest, readDraftMode } from "../server/draft.ts"
 import { isHtmlString } from "../server/html.ts"
 import {
   acceptsHtml,
+  drainIfReady,
   eventHandler,
   errorJson,
   isBufferedBody,
+  isReadyBody,
   isSerializedJson,
   markBufferedBody,
+  markReadyBody,
   markSerializedJson,
   prefersHtml,
   runHandler,
@@ -357,6 +360,7 @@ import {
   type RouteRuleMatch,
   type RouteRuleTable,
 } from "../shared/route-rules.ts"
+import { keepsImports, memoImport } from "../shared/memo-import.ts"
 import type { FixedParamsTable } from "../shared/fixed-params.ts"
 import { redirectKey, type ListedRedirect } from "../shared/redirects.ts"
 import { ruleRequest } from "./rule-request.ts"
@@ -1110,7 +1114,7 @@ export function createAppHandler({
   assetsBinding = false,
   errorPage,
   redirectPage,
-  serverRoutes = [],
+  serverRoutes: builtServerRoutes = [],
   serverComponents = new Map(),
   serverIslands = new Map(),
   islandDirectives = [],
@@ -1186,9 +1190,9 @@ export function createAppHandler({
       name,
       {
         name: `layout:${name}`,
-        loader,
+        loader: memoImport(loader),
         ...(layoutSearchKeys[name] ? { searchKeys: layoutSearchKeys[name] } : {}),
-        ...(Object.hasOwn(layoutSharedLoaders, name) ? { sharedLoader: layoutSharedLoaders[name] } : {}),
+        ...(Object.hasOwn(layoutSharedLoaders, name) ? { sharedLoader: memoImport(layoutSharedLoaders[name]!) } : {}),
       },
     ]),
   )
@@ -1461,6 +1465,9 @@ export function createAppHandler({
   const rules = createRouteRules(routeRules)
   const ipRestrictionRules = createAccessRules(routeRules, "ipRestriction")
   const basicAuthRules = createAccessRules(routeRules, "basicAuth")
+  const restricts = !ipRestrictionRules.empty
+  const guards = !basicAuthRules.empty
+  const serverRoutes = builtServerRoutes.map((route) => ({ ...route, handler: memoImport(route.handler) }))
   const serverRouter = createServerRouter(serverRoutes, baseURL)
   const configHead = fixedHead(withHeadBase(head, builtBaseURL, baseURL))
   const createRequestHead = (site: SiteConfig | undefined, nonce?: string, error?: HamurError, url?: URL) => {
@@ -1954,7 +1961,7 @@ export function createAppHandler({
         owner: slot.owner,
         outcomes: await loadersOf(
           event,
-          tracedLoaders(trace, slot.match.chain),
+          tracedLoaders(trace, loaderChain(slot.match.chain, undefined)),
           { ...ctx, ...(await slotInput(url, slot.match)) },
           app ? { shared: sharedContext(app, event) } : {},
         ),
@@ -2691,7 +2698,12 @@ export function createAppHandler({
       const runs = await Promise.all([
         loadersOf(event, loaderChain(chain, layout), ctx, shared),
         ...slotLoads(match).map(async (slot) =>
-          loadersOf(event, slot.match.chain, { ...ctx, ...(await slotInput(url, slot.match)) }, shared),
+          loadersOf(
+            event,
+            loaderChain(slot.match.chain, undefined),
+            { ...ctx, ...(await slotInput(url, slot.match)) },
+            shared,
+          ),
         ),
       ])
       for (const outcome of runs.flat()) {
@@ -2850,11 +2862,29 @@ export function createAppHandler({
     return template
   }
 
+  const keptLoaderRoutes = new WeakMap<LazyRoute, LazyRoute>()
+
   /** The chain's loaders, as one `loader` entry with the names of the routes whose loader ran. */
   /** The layout's loader runs first in the chain, so `parent()` of a page loader with no loader above it gets the layout's data. */
   function loaderChain(chain: LazyRoute[], layout: string | undefined): LoaderRoute[] {
     const route = layout === undefined ? undefined : layoutRoutes.get(layout)
-    return route ? [route, ...chain] : chain
+    const kept = keepsImports() ? chain.map((entry) => keptLoaders(entry)) : chain
+    return route ? [route, ...kept] : kept
+  }
+
+  /** The build's records are shared with the prerender and the dev server, so a kept loader goes on a copy of its route. */
+  function keptLoaders(route: LazyRoute): LazyRoute {
+    if (!route.loader) return route
+    let kept = keptLoaderRoutes.get(route)
+    if (!kept) {
+      kept = {
+        ...route,
+        loader: memoImport(route.loader),
+        ...(route.sharedLoader ? { sharedLoader: memoImport(route.sharedLoader) } : {}),
+      }
+      keptLoaderRoutes.set(route, kept)
+    }
+    return kept
   }
 
   /** The build asks a page's `x.load.ts` for its `entries`; the answer is `{ entries }` or `{ threw }` in the payload format. */
@@ -3206,19 +3236,26 @@ export function createAppHandler({
       )
     }
     const mark = (response: Response) => (parts.nonce ? markNonce(response) : response)
+    const init = { status, ...(text ? { statusText: text } : {}), headers }
     if (typeof result.body === "string" && !scripts) {
       const html = `${start}${parts.body}${end()}`
       if (policy?.recorded) await warnUnrecorded(html, policy)
       return mark(
-        new Response(transform ? await new Response(await transform(oneChunk(html))).text() : html, {
-          status,
-          ...(text ? { statusText: text } : {}),
-          headers,
-        }),
+        markReadyBody(
+          new Response(transform ? await new Response(await transform(oneChunk(html))).text() : html, init),
+        ),
       )
     }
-    const body = typeof result.body === "string" ? oneChunk(parts.body) : result.body
-    const init = { status, ...(text ? { statusText: text } : {}), headers }
+    let body = typeof result.body === "string" ? oneChunk(parts.body) : result.body
+    if (typeof result.body !== "string" && !scripts && !transform && typeof setImmediate === "function") {
+      const drained = await drainIfReady(result.body)
+      if ("stream" in drained) body = drained.stream
+      else {
+        const html = new Blob([start, ...(drained.chunks as BlobPart[]), end()])
+        if (policy?.recorded) await warnUnrecorded(await html.text(), policy)
+        return mark(markReadyBody(new Response(html, init)))
+      }
+    }
     const source: { cancel?: (reason: unknown) => void } = {}
     const answer = async (stream: ReadableStream<Uint8Array>) => {
       let piped = stream
@@ -4699,6 +4736,7 @@ export function createAppHandler({
       const copy = new Response(response.body, response)
       apply(copy.headers)
       if (isSerializedJson(response)) markSerializedJson(copy)
+      if (isReadyBody(response)) markReadyBody(copy)
       return isStreamBody(response) ? markStreamBody(copy) : copy
     }
   }
@@ -4717,6 +4755,7 @@ export function createAppHandler({
     const copy = new Response(answer.body, answer)
     for (const cookie of cookies) copy.headers.append("set-cookie", cookie)
     if (isSerializedJson(answer)) markSerializedJson(copy)
+    if (isReadyBody(answer)) markReadyBody(copy)
     return isStreamBody(answer) ? markStreamBody(copy) : copy
   }
 
@@ -5244,8 +5283,8 @@ export function createAppHandler({
       if (!pass) await hooks.callHook("request", event)
       const below = stripBase(url.pathname, baseURL)
       const asked = ruleRequest(request, url, () => getRequestURL(event).hostname)
-      const restriction = below === undefined ? undefined : ipRestrictionRules.match(below, asked)
-      const guard = below === undefined ? undefined : basicAuthRules.match(below, asked)
+      const restriction = below === undefined || !restricts ? undefined : ipRestrictionRules.match(below, asked)
+      const guard = below === undefined || !guards ? undefined : basicAuthRules.match(below, asked)
       const checkAccess = async (served: boolean) => {
         if (isPrerender(request)) return
         const met = <T>(found: { files: T[]; route: T | false | undefined } | undefined): T[] =>

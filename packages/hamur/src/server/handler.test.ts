@@ -5,8 +5,12 @@ import { createAppHandler } from "../runtime/handler.ts"
 import { createEvent } from "./event.ts"
 import {
   acceptsHtml,
+  drainIfReady,
   eventHandler,
   errorJson,
+  isBufferedBody,
+  isReadyBody,
+  markReadyBody,
   prefersHtml,
   runHandler,
   toEventHandler,
@@ -390,5 +394,120 @@ describe("status range and null bodies", () => {
     expect(head.status).toBe(200)
     expect(head.headers.get("content-type")).toBe("application/json; charset=utf-8")
     expect(await head.text()).toBe("")
+  })
+})
+
+describe("drainIfReady", () => {
+  const encoder = new TextEncoder()
+  const decoder = new TextDecoder()
+  const textOf = async (stream: ReadableStream<Uint8Array>) => await new Response(stream).text()
+
+  test("a stream that ends within the turn comes back as its chunks, in order", async () => {
+    const drained = await drainIfReady(
+      new ReadableStream<Uint8Array>({
+        async start(controller) {
+          controller.enqueue(encoder.encode("a"))
+          await Promise.resolve()
+          controller.enqueue(encoder.encode("b"))
+          controller.enqueue(encoder.encode("c"))
+          controller.close()
+        },
+      }),
+    )
+    expect("chunks" in drained).toBe(true)
+    if (!("chunks" in drained)) return
+    expect(drained.chunks.map((chunk) => decoder.decode(chunk))).toEqual(["a", "b", "c"])
+  })
+
+  test("a stream with a gap is handed on after the turn, first chunk first, and keeps its order", async () => {
+    let release!: () => void
+    const gap = new Promise<void>((resolve) => (release = resolve))
+    const drained = await drainIfReady(
+      new ReadableStream<Uint8Array>({
+        async start(controller) {
+          controller.enqueue(encoder.encode("one"))
+          controller.enqueue(encoder.encode("two"))
+          await gap
+          controller.enqueue(encoder.encode("three"))
+          controller.close()
+        },
+      }),
+    )
+    expect("stream" in drained).toBe(true)
+    if (!("stream" in drained)) return
+    const reader = drained.stream.getReader()
+    expect(decoder.decode((await reader.read()).value)).toBe("one")
+    expect(decoder.decode((await reader.read()).value)).toBe("two")
+    release()
+    expect(decoder.decode((await reader.read()).value)).toBe("three")
+    expect((await reader.read()).done).toBe(true)
+  })
+
+  test("a stream that never sends is handed on without waiting for it", async () => {
+    const drained = await drainIfReady(new ReadableStream<Uint8Array>({ pull: () => new Promise(() => {}) }))
+    expect("stream" in drained).toBe(true)
+  })
+
+  test("a failure within the turn gives the chunks read, then the failure", async () => {
+    const reason = new Error("broke")
+    const drained = await drainIfReady(
+      new ReadableStream<Uint8Array>({
+        async start(controller) {
+          controller.enqueue(encoder.encode("kept"))
+          await Promise.resolve()
+          controller.error(reason)
+        },
+      }),
+    )
+    expect("stream" in drained).toBe(true)
+    if (!("stream" in drained)) return
+    const reader = drained.stream.getReader()
+    expect(decoder.decode((await reader.read()).value)).toBe("kept")
+    await expect(reader.read()).rejects.toBe(reason)
+  })
+
+  test("cancelling the handed-on stream cancels the source with the reason", async () => {
+    const cancelled = Promise.withResolvers<unknown>()
+    const drained = await drainIfReady(
+      new ReadableStream<Uint8Array>({
+        pull: () => new Promise(() => {}),
+        cancel: (reason) => cancelled.resolve(reason),
+      }),
+    )
+    if (!("stream" in drained)) throw new Error("expected a stream")
+    await drained.stream.cancel("left")
+    expect(await cancelled.promise).toBe("left")
+  })
+
+  test("the bytes of a handed-on stream are the source's", async () => {
+    let release!: () => void
+    const gap = new Promise<void>((resolve) => (release = resolve))
+    const drained = await drainIfReady(
+      new ReadableStream<Uint8Array>({
+        async start(controller) {
+          controller.enqueue(encoder.encode("<p>é"))
+          await gap
+          controller.enqueue(encoder.encode("😀</p>"))
+          controller.close()
+        },
+      }),
+    )
+    if (!("stream" in drained)) throw new Error("expected a stream")
+    release()
+    expect(await textOf(drained.stream)).toBe("<p>é😀</p>")
+  })
+})
+
+describe("the ready-body mark", () => {
+  test("is neither the buffered-body mark nor lost when toResponse adds the event's headers", () => {
+    const e = event()
+    e.response.headers.set("x-added", "1")
+    const answer = markReadyBody(new Response("<p>x</p>", { headers: { "content-type": "text/html" } }))
+    expect(isBufferedBody(answer)).toBe(false)
+    const copy = toResponse(answer, e)
+    expect(copy).not.toBe(answer)
+    expect(copy.headers.get("x-added")).toBe("1")
+    expect(isReadyBody(copy)).toBe(true)
+    expect(isReadyBody(toResponse("<p>x</p>", e))).toBe(false)
   })
 })

@@ -89,6 +89,55 @@ export function markBufferedBody<R extends Response>(response: R): R {
   return response
 }
 
+const ready = /* @__PURE__ */ new WeakSet<Response>()
+
+/** True for an answer whose whole body was in memory when it was built but which `toResponse` did not build, such as a page sent whole. */
+export function isReadyBody(response: Response): boolean {
+  return ready.has(response)
+}
+
+export function markReadyBody<R extends Response>(response: R): R {
+  ready.add(response)
+  return response
+}
+
+/**
+ * Reads `stream` until it ends or one `setImmediate` callback has run. Ended: every chunk in order. Not ended, or failed
+ * within the turn: a stream that gives the chunks read so far, then goes on with the same reader (or its failure).
+ */
+export async function drainIfReady(
+  stream: ReadableStream<Uint8Array>,
+): Promise<{ chunks: Uint8Array[] } | { stream: ReadableStream<Uint8Array> }> {
+  const reader = stream.getReader()
+  const chunks: Uint8Array[] = []
+  const turn = new Promise<undefined>((resolve) => setImmediate(() => resolve(undefined)))
+  let next: ReturnType<typeof reader.read> | undefined = reader.read()
+  try {
+    for (;;) {
+      const read = await Promise.race([next, turn])
+      if (read === undefined) break
+      if (read.done) return { chunks }
+      chunks.push(read.value)
+      next = reader.read()
+    }
+  } catch {
+    // `next` holds the rejection; the stream below gives it after the chunks read so far
+  }
+  let at = 0
+  return {
+    stream: new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        if (at < chunks.length) return controller.enqueue(chunks[at++]!)
+        const read = await (next ?? reader.read())
+        next = undefined
+        if (read.done) controller.close()
+        else controller.enqueue(read.value)
+      },
+      cancel: (reason) => reader.cancel(reason),
+    }),
+  }
+}
+
 function withHeaders(response: Response, extra: Headers): Response {
   if (extra.keys().next().done) return response
   const headers = new Headers(extra)
@@ -97,6 +146,7 @@ function withHeaders(response: Response, extra: Headers): Response {
   for (const cookie of response.headers.getSetCookie()) if (!own.has(cookie)) headers.append("set-cookie", cookie)
   const copy = new Response(response.body, { status: response.status, statusText: response.statusText, headers })
   if (isSerializedJson(response)) markSerializedJson(copy)
+  if (isReadyBody(response)) markReadyBody(copy)
   return isStreamBody(response) ? markStreamBody(copy) : copy
 }
 

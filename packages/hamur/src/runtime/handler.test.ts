@@ -29,7 +29,7 @@ import type { HamurServer } from "../server/plugin.ts"
 import { cachedHandler, invalidateRouteCache } from "../server/cache.ts"
 import { $fetch, createFetch } from "../server/fetch.ts"
 import { FetchError } from "../shared/fetch.ts"
-import { NOOP_SPAN, withSpan } from "../server/telemetry/trace.ts"
+import { isStreamBody, NOOP_SPAN, withSpan } from "../server/telemetry/trace.ts"
 import { setServerTiming } from "../server/telemetry/server-timing.ts"
 import { createServerMetrics, type MetricsSnapshot } from "../server/telemetry/metrics.ts"
 import { AsyncLocalStorage } from "node:async_hooks"
@@ -38,7 +38,8 @@ import { resolveCsp, resolveSecurityHeaders } from "../config/defaults.ts"
 import { isHeld, settledOf } from "../shared/deferred.ts"
 import { handleCacheHeaders } from "../server/validators.ts"
 import { getRequestHeader, getRequestIP, setHeader, setResponseStatus, useGlobalCss } from "../server/utils.ts"
-import { eventHandler } from "../server/handler.ts"
+import { eventHandler, isBufferedBody, isReadyBody } from "../server/handler.ts"
+import { keepImports } from "../shared/memo-import.ts"
 import { getCookie, setCookie } from "../server/cookie.ts"
 import { csrf } from "../server/csrf.ts"
 import { useSession } from "../server/session.ts"
@@ -6307,5 +6308,201 @@ describe("server.health", () => {
       writeLine: () => {},
     })
     expect((await handler.fetch(new Request("http://localhost/_hamur/health"))).status).toBe(404)
+  })
+})
+
+describe("a page whose stream ends within the turn", () => {
+  const encoder = new TextEncoder()
+  const page = (
+    body: () => ReadableStream<Uint8Array> | string,
+    options: Partial<Parameters<typeof createAppHandler>[0]> = {},
+  ) =>
+    createAppHandler({
+      routes: [route("index", "/")],
+      adapter: { render: async () => ({ body: body() }) },
+      rootId: "r",
+      ...options,
+    })
+  const get = (handler: ReturnType<typeof createAppHandler>, init?: RequestInit) =>
+    handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" }, ...init }))
+  const gapped = (first: string, rest: string, gate: Promise<void>) =>
+    new ReadableStream<Uint8Array>({
+      async start(controller) {
+        controller.enqueue(encoder.encode(first))
+        await gate
+        controller.enqueue(encoder.encode(rest))
+        controller.close()
+      },
+    })
+
+  test("is sent as one body with a content-length, in the order of its chunks, as the string page is", async () => {
+    const chunks = ["<p>a", "b", "</p><i>c</i>"]
+    const drained = await get(page(() => streamOf(chunks)))
+    expect([isReadyBody(drained), isStreamBody(drained), isBufferedBody(drained)]).toEqual([true, false, false])
+    const reader = drained.body!.getReader()
+    const one = await reader.read()
+    expect((await reader.read()).done).toBe(true)
+    const text = new TextDecoder().decode(one.value)
+    expect(text).toBe(await (await get(page(() => chunks.join("")))).text())
+    expect(text).toContain('<div id="r"><p>ab</p><i>c</i></div>')
+    const handler = page(() => streamOf(chunks))
+    using server = Bun.serve({ port: 0, fetch: (request) => handler.fetch(request) })
+    const wire = await fetch(server.url, { headers: { accept: "text/html" } })
+    const html = await wire.text()
+    expect(wire.headers.get("content-length")).toBe(String(encoder.encode(html).byteLength))
+    const head = await fetch(server.url, { method: "HEAD", headers: { accept: "text/html" } })
+    expect([head.status, head.headers.get("content-type")]).toEqual([200, wire.headers.get("content-type")])
+    expect(await head.text()).toBe("")
+  })
+
+  test("a string page carries the ready-body mark", async () => {
+    const answer = await get(page(() => "<p>x</p>"))
+    expect([isReadyBody(answer), isStreamBody(answer), isBufferedBody(answer)]).toEqual([true, false, false])
+  })
+
+  test("a stream with a gap hands on its first chunk before the gap ends", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const answer = await get(page(() => gapped("<p>shell</p>", "<p>rest</p>", gate)))
+    expect([isReadyBody(answer), isStreamBody(answer)]).toEqual([false, true])
+    const reader = answer.body!.getReader()
+    let text = ""
+    while (!text.includes("<p>shell</p>")) text += new TextDecoder().decode((await reader.read()).value)
+    expect(text).not.toContain("<p>rest</p>")
+    release()
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
+      text += new TextDecoder().decode(chunk.value)
+    expect(text).toContain('<div id="r"><p>shell</p><p>rest</p></div>')
+  })
+
+  test("a page with a deferred value streams", async () => {
+    const handler = createAppHandler({
+      routes: [loaderRoute("page", "/", () => ({ slow: delay(20, 2) }))],
+      adapter: { render: async () => ({ body: streamOf(["<p>page</p>"]) }) },
+      rootId: "r",
+      manifest: ENTRY_MANIFEST,
+    })
+    const answer = await get(handler)
+    expect([isReadyBody(answer), isStreamBody(answer)]).toEqual([false, true])
+    expect(await answer.text()).toContain("__hamur_resolve")
+  })
+
+  test("a page under a render:stream hook streams", async () => {
+    const handler = page(() => streamOf(["<p>page</p>"]))
+    handler.hooks.hook("render:stream", (stream) => stream.pipeThrough(injectBefore("</head>", '<meta name="x">')))
+    const answer = await get(handler)
+    expect([isReadyBody(answer), isStreamBody(answer)]).toEqual([false, true])
+    expect(await answer.text()).toContain('<meta name="x"></head>')
+  })
+
+  test("a source that fails within the turn answers as one that fails after it", async () => {
+    const reason = new Error("render broke")
+    const failing = (wait: () => Promise<unknown>) => () => {
+      let pulls = 0
+      return new ReadableStream<Uint8Array>(
+        {
+          async pull(controller) {
+            if (pulls++ === 0) return controller.enqueue(encoder.encode("<p>a</p>"))
+            await wait()
+            throw reason
+          },
+        },
+        { highWaterMark: 0 },
+      )
+    }
+    const outcome = async (wait: () => Promise<unknown>) => {
+      const answer = await get(page(failing(wait)))
+      const reader = answer.body!.getReader()
+      let text = ""
+      let failure: unknown
+      try {
+        let chunk = await reader.read()
+        while (!chunk.done) {
+          text += new TextDecoder().decode(chunk.value)
+          chunk = await reader.read()
+        }
+      } catch (error) {
+        failure = error
+      }
+      return { status: answer.status, stream: isStreamBody(answer), ready: isReadyBody(answer), text, failure }
+    }
+    const within = await outcome(() => Promise.resolve())
+    expect(within).toEqual(await outcome(() => delay(5, undefined)))
+    expect([within.status, within.stream, within.ready]).toEqual([200, true, false])
+    expect(within.text).toStartWith("<!DOCTYPE html>")
+    expect(within.text).toContain("<p>a</p>")
+  })
+
+  test("with server.etag a dynamic page has no etag while a server route's string answer has one", async () => {
+    const handler = page(() => streamOf(["<p>page</p>"]), {
+      server: { etag: "weak" },
+      serverRoutes: rawRoutes([serverRoute("text", "/api/text", () => "plain text")]),
+    })
+    const answer = await get(handler)
+    expect(answer.status).toBe(200)
+    expect(answer.headers.has("etag")).toBe(false)
+    const text = await handler.fetch(new Request("http://localhost/api/text"))
+    expect(text.headers.get("etag")).toMatch(/^W\/"[0-9a-f]{32}"$/)
+  })
+})
+
+describe("kept imports", () => {
+  afterEach(() => keepImports(false))
+
+  const counted = () => {
+    const seen = { route: 0, loader: 0 }
+    const [record] = rawRoutes([serverRoute("text", "/api/text", () => "ok")])
+    const handler = createAppHandler({
+      routes: [
+        {
+          ...loaderRoute("page", "/"),
+          loader: async () => (seen.loader++, { load: () => ({ n: 1 }) }),
+        },
+      ],
+      adapter: stringAdapter,
+      rootId: "r",
+      serverRoutes: [{ ...record!, handler: () => (seen.route++, record!.handler()) }],
+    })
+    return { seen, handler }
+  }
+  const twice = async (handler: ReturnType<typeof createAppHandler>) => {
+    for (let i = 0; i < 2; i++) {
+      expect((await handler.fetch(new Request("http://localhost/api/text"))).status).toBe(200)
+      expect((await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))).status).toBe(
+        200,
+      )
+    }
+  }
+
+  test("two requests import a server route and a load file once when kept, and twice when not", async () => {
+    const off = counted()
+    await twice(off.handler)
+    expect(off.seen).toEqual({ route: 2, loader: 2 })
+    keepImports(true)
+    const on = counted()
+    await twice(on.handler)
+    expect(on.seen).toEqual({ route: 1, loader: 1 })
+  })
+
+  test("a rejected import is tried again by the next request", async () => {
+    keepImports(true)
+    let calls = 0
+    const [record] = rawRoutes([serverRoute("text", "/api/text", () => "ok")])
+    const handler = createAppHandler({
+      routes: [],
+      adapter: stringAdapter,
+      rootId: "r",
+      writeLine: () => {},
+      serverRoutes: [
+        {
+          ...record!,
+          handler: () => (++calls === 1 ? Promise.reject(new Error("chunk failed")) : record!.handler()),
+        },
+      ],
+    })
+    expect((await handler.fetch(new Request("http://localhost/api/text"))).status).toBe(500)
+    expect((await handler.fetch(new Request("http://localhost/api/text"))).status).toBe(200)
+    expect((await handler.fetch(new Request("http://localhost/api/text"))).status).toBe(200)
+    expect(calls).toBe(2)
   })
 })

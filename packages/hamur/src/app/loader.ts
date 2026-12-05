@@ -1,6 +1,7 @@
 import type { ResolvedRoute } from "../adapter/types.ts"
 import type { HamurEvent } from "../server/event.ts"
 import type { $Fetch, FetchOptions } from "../shared/fetch.ts"
+import { keepsImports } from "../shared/memo-import.ts"
 import { asyncDataKey, type HandlerReference } from "./async-data.ts"
 import { loadHeadInput, type HeadInput, type SeoMetaInput } from "./head.ts"
 import type { ErrorPageProps } from "./error.ts"
@@ -183,8 +184,6 @@ export function primedEntries(
   return entries
 }
 
-const memoize =
-  (import.meta as { server?: boolean }).server === true && (import.meta as { dev?: boolean }).dev === false
 const loadedLoaders = new WeakMap<LoaderRoute, LoaderModule>()
 
 const NO_LOAD = Symbol("no load")
@@ -333,7 +332,7 @@ export async function runLoaders(
       return value
     }
     starts[index] = () => {
-      const loaded = memoize ? loadedLoaders.get(route) : undefined
+      const loaded = keepsImports() ? loadedLoaders.get(route) : undefined
       if (loaded) {
         try {
           return Promise.resolve(run(loaded))
@@ -342,7 +341,7 @@ export async function runLoaders(
         }
       }
       return loader().then((mod) => {
-        if (memoize && mod) loadedLoaders.set(route, mod)
+        if (keepsImports() && mod) loadedLoaders.set(route, mod)
         return run(mod)
       })
     }
