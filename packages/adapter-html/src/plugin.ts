@@ -25,7 +25,8 @@ export function hotTransform(source: string, id: string): string {
     `import { hot as __hamurHot, rerender as __hamurRerender } from ${JSON.stringify(HMR_RUNTIME)};`,
     `const __hamurDefault = __hamurHot(${JSON.stringify(id)}, ${named ?? "__hamurImpl"});`,
     `export default __hamurDefault;`,
-    `if (import.meta.hot) import.meta.hot.accept(() => __hamurRerender());`,
+    // Bun calls this before it runs the other modules of the same update, which the page may import.
+    `if (import.meta.hot) import.meta.hot.accept(() => void setTimeout(__hamurRerender));`,
   ].join("\n")
 }
 

@@ -67,6 +67,8 @@ export interface DevVirtual {
   plugin: BunPlugin
   /** Writes every client virtual module whose source changed; returns the ids written. */
   write(): Promise<string[]>
+  /** Rewrites a module that changes nothing in the page, and returns its path. */
+  tick(): Promise<string>
   /** Makes every open page reload. */
   reload(): Promise<void>
   /** The reload channel: each page gets the latest reload number when it connects and after every `reload`, and reloads when it differs from its own. */
@@ -109,6 +111,7 @@ export function createDevVirtual(
   devDir: string,
   onConsole?: (message: unknown) => void,
   onHydration?: (message: unknown) => void,
+  onWrite?: (files: string[]) => void,
 ): DevVirtual {
   const dir = join(devDir, "virtual")
   const staging = join(devDir, "staging")
@@ -391,6 +394,7 @@ export function createDevVirtual(
     for (const [name, contents] of files) await Bun.write(join(staging, name), contents)
     for (const name of files.keys()) mkdirSync(dirname(join(dir, name)), { recursive: true })
     for (const name of files.keys()) renameSync(join(staging, name), join(dir, name))
+    if (!files.has(TICK_FILE)) onWrite?.([...files.keys()].map((name) => join(dir, name)))
   }
 
   async function writeRefresh(): Promise<void> {
@@ -422,8 +426,13 @@ export function createDevVirtual(
     written.set(MODES_FILE, contents)
   }
 
-  async function tick(): Promise<void> {
-    await writeFiles(new Map([[TICK_FILE, `if (import.meta.hot) import.meta.hot.accept();\n// tick ${ticks++}\n`]]))
+  let ticking: Promise<void> | undefined
+  async function tick(): Promise<string> {
+    ticking ??= writeFiles(
+      new Map([[TICK_FILE, `if (import.meta.hot) import.meta.hot.accept();\n// tick ${ticks++}\n`]]),
+    ).finally(() => (ticking = undefined))
+    await ticking
+    return join(dir, TICK_FILE)
   }
 
   async function write(): Promise<string[]> {
@@ -445,6 +454,7 @@ export function createDevVirtual(
   return {
     dir,
     write,
+    tick,
     async reload() {
       reloads++
       await write()

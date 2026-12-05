@@ -153,6 +153,63 @@ browserDescribe("dev", () => {
   })
 
   for (const library of LIBRARIES) {
+    describe(`conformance-${library} · dev, a page and a module it imports saved while the client bundles`, () => {
+      const BUNDLE_MS = 800
+      const SLOW = `import { addTransform } from "hamur/kit";\n\nexport default {\n  meta: { name: "slow" },\n  setup() {\n    addTransform({ name: "slow", target: "client", filter: { id: /slow\\.ts$/, code: /edited/ }, transform: () => Bun.sleep(${BUNDLE_MS}).then(() => undefined) });\n  },\n};\n`
+      const IMPORTS = `import { label } from "../utils/label";\nimport { slow } from "../utils/slow";\n`
+      const page = (heading: string) => {
+        const body = `<main><h1>${heading}</h1><p>{label + slow}</p></main>`
+        if (library === "vue")
+          return `<script setup lang="ts">\n${IMPORTS}</script>\n\n<template>\n  <main><h1>${heading}</h1><p>{{ label + slow }}</p></main>\n</template>\n`
+        if (library === "svelte") return `<script lang="ts">\n${IMPORTS}</script>\n\n${body}\n`
+        if (library === "html")
+          return `${IMPORTS}\nexport default (): string => \`<main><h1>${heading}</h1><p>\${label + slow}</p></main>\`;\n`
+        if (library === "angular")
+          return `import { Component } from "@angular/core";\n${IMPORTS}\n@Component({ template: "<main><h1>${heading}</h1><p>{{ text }}</p></main>" })\nexport default class Saved {\n  text = label + slow;\n}\n`
+        return `${IMPORTS}\nexport default function Saved() {\n  return ${body};\n}\n`
+      }
+      const file = `app/pages/saved${pageFile(library, "index")!.replace("index", "")}`
+      const constant = (name: string, value: string) => `export const ${name} = "${value}";\n`
+      let server: Awaited<ReturnType<typeof dev>>
+      beforeAll(async () => {
+        server = await dev(library, async (root) => {
+          const config = join(root, "hamur.config.ts")
+          await Bun.write(join(root, "slow-module.ts"), SLOW)
+          await Bun.write(
+            config,
+            `import slow from "./slow-module.ts";\n${(await Bun.file(config).text()).replace("export default {", "export default {\n  modules: [slow],")}`,
+          )
+          await Bun.write(join(root, "app/utils/label.ts"), constant("label", "one"))
+          await Bun.write(join(root, "app/utils/slow.ts"), constant("slow", " first"))
+          await Bun.write(join(root, file), page("Saved"))
+        })
+      }, SERVER_TIMEOUT)
+      afterAll(() => server?.stop())
+      const target = {
+        label: `${library}-dev-saved`,
+        origin: () => server.origin,
+        output: () => server?.output() ?? "",
+      }
+
+      browserTest(
+        "both edits show",
+        target,
+        async (browser) => {
+          await browser.goto("/saved")
+          await editFileAtomically(server.root, "app/utils/slow.ts", () => constant("slow", " edited"))
+          await Bun.sleep(BUNDLE_MS / 4)
+          await editFileAtomically(server.root, file, () => page("Saved again"))
+          await editFileAtomically(server.root, "app/utils/label.ts", () => constant("label", "two"))
+          await browser.waitForText("two edited")
+          expect(await browser.heading()).toBe("Saved again")
+          expect(browser.problems()).toEqual([])
+        },
+        90_000,
+      )
+    })
+  }
+
+  for (const library of LIBRARIES) {
     describe(`conformance-${library} · dev, client plugin`, () => {
       const plugin = (value: string) =>
         `import { definePlugin } from "hamur/app";\n\nexport default definePlugin(() => {\n  Object.assign(window, { __cp: "${value}" });\n});\n`
