@@ -17,7 +17,7 @@ import {
 } from "./error.ts"
 import { createHead, type Head, type HeadDocument, type HeadInput } from "./head.ts"
 import type { AppHooks } from "./hooks.ts"
-import { CHUNK_FAILED_MESSAGE, RELOAD_KEY, setChunkErrors, type ChunkErrorInfo } from "./chunk.ts"
+import { CHUNK_FAILED_MESSAGE, RELOAD_KEY, holdChunks, setChunkErrors, type ChunkErrorInfo } from "./chunk.ts"
 import { FEATURE_CHUNKS } from "./features.ts"
 import { setFunctionPage } from "./function-page.ts"
 import { createFixedSource } from "./fixed-params.ts"
@@ -680,9 +680,10 @@ describe("the repaint before a click navigation", () => {
       await Bun.sleep(1)
     }
   }
-  const repaintSetup = (navigation?: { repaint?: boolean }) => {
+  const repaintSetup = (navigation?: { repaint?: boolean }, app = testApp()) => {
     const calls: string[] = []
     navigator = makeNavigator({
+      app,
       root,
       routes: [
         page("index", "/"),
@@ -703,10 +704,18 @@ describe("the repaint before a click navigation", () => {
     })
     return { calls, navigator }
   }
-  const click = (href: string) => {
-    const target = { getAttribute: (name: string) => (name === "href" ? href : null), hasAttribute: () => false }
+  const click = (href: string, attributes: Record<string, string> = {}) => {
+    const all: Record<string, string> = { href, ...attributes }
+    const target = {
+      getAttribute: (name: string) => all[name] ?? null,
+      hasAttribute: (name: string) => Object.hasOwn(all, name),
+    }
     for (const fn of documentListeners.get("click") ?? [])
       fn({ target: { closest: () => target }, button: 0, defaultPrevented: false, preventDefault() {} } as never)
+  }
+  /** Runs the microtasks queued by now and those they queue, and no task. */
+  const microtasks = async () => {
+    for (let turn = 0; turn < 500; turn++) await Promise.resolve()
   }
   beforeEach(() => {
     Object.defineProperty(globalThis, "HTMLAnchorElement", { value: Object, configurable: true, writable: true })
@@ -787,6 +796,118 @@ describe("the repaint before a click navigation", () => {
     await settle()
     expect(calls).toEqual([])
     expect(location.href).toBe("http://localhost/")
+  })
+
+  describe("a click whose page is held", () => {
+    beforeEach(() => holdChunks(true))
+    afterEach(() => holdChunks(false))
+
+    /** A navigator whose `/fast` page was shown once, so its chunk is held, with the page `/` on screen again. */
+    const heldSetup = async (navigation?: { repaint?: boolean }) => {
+      const app = testApp()
+      const started: Array<{ path: string; frames: number }> = []
+      app.hooks!.hook("page:beforeNavigate", ({ to }) => void started.push({ path: to!.path, frames: frames.length }))
+      const { calls, navigator } = repaintSetup(navigation, app)
+      const shown = navigator.navigate("/fast")
+      await settle()
+      await shown
+      const back = navigator.navigate("/")
+      await settle()
+      await back
+      calls.length = 0
+      started.length = 0
+      return { calls, started, navigator }
+    }
+
+    test("starts inside the click, before any task and with no frame", async () => {
+      const { calls, started } = await heldSetup()
+      const frameCount = frames.length
+      let task = false
+      setTimeout(() => (task = true), 0)
+      click("/fast")
+      await microtasks()
+      expect(task).toBe(false)
+      expect(started).toEqual([{ path: "/fast", frames: frameCount }])
+      await until(() => calls.length > 0)
+      expect(calls).toEqual(["/fast"])
+      await settle()
+      expect(location.href).toBe("http://localhost/fast")
+    })
+
+    test("a click to a page whose chunk is not held still waits for the frame", async () => {
+      const { started } = await heldSetup()
+      const frameCount = frames.length
+      click("/plain")
+      await microtasks()
+      expect(started).toEqual([])
+      expect(frames).toHaveLength(frameCount + 1)
+      await settle()
+      await until(() => started.length > 0)
+      expect(started.map((entry) => entry.path)).toEqual(["/plain"])
+    })
+
+    test("repaint: false starts a held and a waiting click at once", async () => {
+      const { started } = await heldSetup({ repaint: false })
+      const frameCount = frames.length
+      click("/fast")
+      await microtasks()
+      expect(started).toEqual([{ path: "/fast", frames: frameCount }])
+      await settle()
+      started.length = 0
+      click("/plain")
+      await microtasks()
+      expect(started.map((entry) => entry.path)).toEqual(["/plain"])
+      await settle()
+    })
+
+    test("a held click ends an older click that waits for its frame", async () => {
+      const { started, calls } = await heldSetup()
+      click("/plain")
+      click("/fast")
+      await settle()
+      await until(() => location.href === "http://localhost/fast" && calls.length > 0)
+      await settle()
+      expect(started.map((entry) => entry.path)).toEqual(["/fast"])
+      expect(location.href).toBe("http://localhost/fast")
+    })
+
+    test("a held click on a link with data-hamur-reload is left to the browser", async () => {
+      const { started } = await heldSetup()
+      const frameCount = frames.length
+      click("/fast", { "data-hamur-reload": "" })
+      await settle()
+      expect(started).toEqual([])
+      expect(frames.length).toBe(frameCount)
+      expect(location.href).toBe("http://localhost/")
+    })
+
+    test("a click on a page whose data a prefetch holds starts inside the click and sends no request", async () => {
+      const requests: string[] = []
+      const app = testApp()
+      const started: string[] = []
+      app.hooks!.hook("page:beforeNavigate", ({ to }) => void started.push(to!.path))
+      navigator = makeNavigator({
+        app,
+        root,
+        routes: [page("index", "/"), page("docs", "/docs", true)],
+        baseURL: "/",
+        payload: {},
+        adapter: { update() {} },
+        fetch: async (input) => (requests.push(input), routesAnswer({ docs: { title: "Docs" } })),
+      })
+      const result = await navigator.prefetch("/docs")
+      expect(result).toEqual({ type: "loaded", data: { docs: { title: "Docs" } } })
+      expect(requests).toEqual(["/docs"])
+      const frameCount = frames.length
+      click("/docs")
+      await microtasks()
+      expect(started).toEqual(["/docs"])
+      expect(frames.length).toBe(frameCount)
+      await settle()
+      await until(() => navigator!.get().state === "idle" && location.href === "http://localhost/docs")
+      expect(requests).toEqual(["/docs"])
+      expect(navigator.get().state).toBe("idle")
+    })
   })
 })
 

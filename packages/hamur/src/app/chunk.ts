@@ -59,8 +59,30 @@ export function isChunkError(error: unknown): error is Error {
   )
 }
 
-/** Calls `load` once more after `CHUNK_RETRY_DELAY` when it fails with a chunk error and `retry` is set. */
+/** `hamur dev` re-evaluates edited modules through `import()`, so only a build holds what a loader resolved to. */
+let holding = (import.meta as { dev?: boolean }).dev === false
+let held = new WeakMap<object, unknown>()
+
+/** Turns holding on or off and forgets every held module; for tests. */
+export function holdChunks(on: boolean): void {
+  holding = on
+  held = new WeakMap()
+}
+
+/** What `load` resolved to through `loadChunk`, when it is held. */
+export function peekChunk<T>(load: () => Promise<T>): T | undefined {
+  return held.get(load) as T | undefined
+}
+
+/** Calls `load` once more after `CHUNK_RETRY_DELAY` when it fails with a chunk error and `retry` is set; what it resolved to is held by `load` and handed back without calling it again. */
 export async function loadChunk<T>(load: () => Promise<T>, retry = true): Promise<T> {
+  if (held.has(load)) return held.get(load) as T
+  const module = await retried(load, retry)
+  if (holding) held.set(load, module)
+  return module
+}
+
+async function retried<T>(load: () => Promise<T>, retry: boolean): Promise<T> {
   try {
     return await ownedLoad(load)
   } catch (error) {

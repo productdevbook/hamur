@@ -6,8 +6,10 @@ import { setClientApp } from "./client-app.ts"
 import {
   RELOAD_KEY,
   CHUNK_RETRY_DELAY,
+  holdChunks,
   isChunkError,
   loadChunk,
+  peekChunk,
   reserveChunkReload,
   setChunkErrors,
   type ChunkErrorInfo,
@@ -106,6 +108,62 @@ test("loadChunk does not retry another error, nor a chunk error with retry false
   expect(calls).toBe(1)
   await expect(loadChunk(async () => (calls++, Promise.reject(chunkError())), false)).rejects.toThrow(CHROME)
   expect(calls).toBe(2)
+})
+
+describe("held chunks", () => {
+  beforeEach(() => holdChunks(true))
+  afterEach(() => holdChunks(false))
+
+  test("a loader that resolved is not called again and peekChunk reads its module", async () => {
+    let calls = 0
+    const module = { default: "page" }
+    const load = async () => (calls++, module)
+    expect(peekChunk(load)).toBeUndefined()
+    expect(await loadChunk(load)).toBe(module)
+    expect(peekChunk(load)).toBe(module)
+    expect(await loadChunk(load, false)).toBe(module)
+    expect(calls).toBe(1)
+    const other = async () => module
+    expect(peekChunk(other)).toBeUndefined()
+  })
+
+  test("a rejection is not held, so the next call loads again", async () => {
+    let calls = 0
+    const load = async () => {
+      if (++calls === 1) throw new TypeError("x is not a function")
+      return { default: "page" }
+    }
+    await expect(loadChunk(load)).rejects.toThrow("x is not a function")
+    expect(peekChunk(load)).toBeUndefined()
+    expect(await loadChunk(load)).toEqual({ default: "page" })
+    expect(calls).toBe(2)
+  })
+
+  test("a chunk error is retried once and the module it then resolved to is held", async () => {
+    jest.useFakeTimers()
+    let calls = 0
+    const load = async () => {
+      if (++calls === 1) throw chunkError()
+      return { default: "page" }
+    }
+    const pending = loadChunk(load)
+    await Promise.resolve()
+    await Promise.resolve()
+    jest.advanceTimersByTime(CHUNK_RETRY_DELAY)
+    expect(await pending).toEqual({ default: "page" })
+    expect(await loadChunk(load)).toEqual({ default: "page" })
+    expect(calls).toBe(2)
+  })
+
+  test("without holding, as in hamur dev and unit tests, every call loads", async () => {
+    holdChunks(false)
+    let calls = 0
+    const load = async () => (calls++, { default: "page" })
+    await loadChunk(load)
+    await loadChunk(load)
+    expect(calls).toBe(2)
+    expect(peekChunk(load)).toBeUndefined()
+  })
 })
 
 test("reserveChunkReload allows one reload per URL and 10 s, ignoring the hash", () => {

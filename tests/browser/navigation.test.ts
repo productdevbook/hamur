@@ -33,6 +33,31 @@ browserDescribe("navigation", () => {
     )
 
     browserTest(
+      "a click on a link to a page shown before starts inside the click and fetches nothing for it",
+      target,
+      async (page) => {
+        await page.goto("/")
+        await page.click("About")
+        await page.waitForPage("About", "/about")
+        await page.click("Home")
+        await page.waitForPage("Home", "/")
+        await page.settle()
+        const before = page.requests.length
+        const started = await page.evaluate<string>(`new Promise((resolve) => {
+          let task = false
+          setTimeout(() => (task = true), 0)
+          document.addEventListener("hamur:beforenavigate", () => resolve(task ? "after a task" : "inside the click"), { once: true })
+          ;[...document.querySelectorAll("a")].find((node) => node.textContent.trim() === "About").click()
+        })`)
+        expect(started).toBe("inside the click")
+        await page.waitForPage("About", "/about")
+        expect(page.requests.slice(before).filter((url) => /about/i.test(new URL(url).pathname))).toEqual([])
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
       "/k61-nav → /slow · while it loads the clicked anchor has router-link-pending and aria-busy, another link has neither, and nothing stays marked",
       target,
       async (page) => {

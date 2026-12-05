@@ -1,4 +1,5 @@
 import type { HamurEvent } from "../server/event.ts"
+import { loadChunk } from "./chunk.ts"
 import type { DataResult } from "./data.ts"
 import type { NamedRoute } from "./location.ts"
 import { loadHeadInput, type Head, type HeadEntry, type HeadInput, type SeoMetaInput } from "./head.ts"
@@ -131,7 +132,7 @@ export async function chainData(options: ChainDataOptions): Promise<DataResult> 
         name,
         ...(record.searchKeys ? { searchKeys: record.searchKeys } : {}),
         loader: async (): Promise<LoaderModule> => {
-          const module = await shared()
+          const module = await loadChunk(shared)
           const { load } = module
           const { head: _head, ...rest } = module
           return typeof load === "function" ? { ...rest, load: (ctx) => within(run, () => load(ctx)) } : rest
@@ -210,7 +211,7 @@ export async function chainHeads(
   const withLoad = chain.filter((record) => record.hasLoader && record.sharedLoader)
   const results = await Promise.all(
     withLoad.map(async (record, at) => {
-      const module = await (record.sharedLoader as () => Promise<LoaderModule>)()
+      const module = await loadChunk(record.sharedLoader as () => Promise<LoaderModule>)
       if (typeof module.head !== "function" || (module.blocking === false && typeof module.load === "function"))
         return undefined
       const base = { ...context, event: undefined as never }

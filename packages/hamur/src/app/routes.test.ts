@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { holdChunks } from "./chunk.ts"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -652,6 +653,37 @@ test("the app root is the outermost entry, around the layout or the pages", asyn
   ])
   expect(renderTree(match, modules, undefined, root).components.map((entry) => entry.id)).toEqual(["app:root", "index"])
   expect(await loadAppRoot(undefined)).toBeUndefined()
+})
+
+test("with chunks held, each module of a page is imported once across two navigations", async () => {
+  const calls: string[] = []
+  const counted =
+    <T>(name: string, module: T) =>
+    async () => (calls.push(name), module)
+  const config = counted("config", { meta: { layout: "docs" } })
+  const record: LazyRoute = {
+    ...route("docs", "/docs"),
+    component: counted("page", { default: "P" }),
+    folderConfig: [config],
+    error: counted("error", { default: "E" }),
+    notFound: counted("not-found", { default: "N" }),
+    template: counted("template", { default: "T" }),
+  }
+  const layouts = { docs: counted("layout", { default: "L" }) }
+  const appRoot = counted("root", { default: "R" })
+  holdChunks(true)
+  try {
+    for (let visit = 0; visit < 2; visit++) {
+      expect(await loadModules([record])).toEqual([{ default: "P" }])
+      expect(await loadLayout({ layout: "docs" }, layouts)).toEqual({ name: "docs", component: "L" })
+      expect(await loadAppRoot(appRoot)).toBe("R")
+      expect(await loadBoundaries([record])).toEqual([{ error: "E", notFound: "N" }])
+      expect(await loadTemplates([record])).toEqual(["T"])
+    }
+  } finally {
+    holdChunks(false)
+  }
+  expect(calls.sort()).toEqual(["config", "error", "layout", "not-found", "page", "root", "template"])
 })
 
 test("parent + parent/index share a path: the table matches it through the index child", () => {
