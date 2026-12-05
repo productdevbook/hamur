@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { holdChunks } from "./chunk.ts"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -654,6 +655,37 @@ test("the app root is the outermost entry, around the layout or the pages", asyn
   expect(await loadAppRoot(undefined)).toBeUndefined()
 })
 
+test("with chunks held, each module of a page is imported once across two navigations", async () => {
+  const calls: string[] = []
+  const counted =
+    <T>(name: string, module: T) =>
+    async () => (calls.push(name), module)
+  const config = counted("config", { meta: { layout: "docs" } })
+  const record: LazyRoute = {
+    ...route("docs", "/docs"),
+    component: counted("page", { default: "P" }),
+    folderConfig: [config],
+    error: counted("error", { default: "E" }),
+    notFound: counted("not-found", { default: "N" }),
+    template: counted("template", { default: "T" }),
+  }
+  const layouts = { docs: counted("layout", { default: "L" }) }
+  const appRoot = counted("root", { default: "R" })
+  holdChunks(true)
+  try {
+    for (let visit = 0; visit < 2; visit++) {
+      expect(await loadModules([record])).toEqual([{ default: "P" }])
+      expect(await loadLayout({ layout: "docs" }, layouts)).toEqual({ name: "docs", component: "L" })
+      expect(await loadAppRoot(appRoot)).toBe("R")
+      expect(await loadBoundaries([record])).toEqual([{ error: "E", notFound: "N" }])
+      expect(await loadTemplates([record])).toEqual(["T"])
+    }
+  } finally {
+    holdChunks(false)
+  }
+  expect(calls.sort()).toEqual(["config", "error", "layout", "not-found", "page", "root", "template"])
+})
+
 test("parent + parent/index share a path: the table matches it through the index child", () => {
   const table = createRouteTable([
     route("parent", "/parent", [route("parent-index", "/parent"), route("parent-child", "/parent/child")]),
@@ -803,7 +835,7 @@ async function loadsOf(routes: Routes): Promise<{ pages: number; layouts: number
   return loads
 }
 
-test("a production server build loads a page and a layout once; dev, the client and tests load on every call", async () => {
+test("a production build, server or client, loads a page and a layout once; dev and tests load on every call", async () => {
   expect(await loadsOf(await bundled({ "import.meta.server": "true", "import.meta.dev": "false" }))).toEqual({
     pages: 1,
     layouts: 1,
@@ -813,8 +845,8 @@ test("a production server build loads a page and a layout once; dev, the client 
     layouts: 3,
   })
   expect(await loadsOf(await bundled({ "import.meta.server": "false", "import.meta.dev": "false" }))).toEqual({
-    pages: 3,
-    layouts: 3,
+    pages: 1,
+    layouts: 1,
   })
   expect(await loadsOf({ loadModules, loadLayout } as Routes)).toEqual({ pages: 3, layouts: 3 })
 })

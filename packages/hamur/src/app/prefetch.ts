@@ -75,6 +75,8 @@ export interface DataCache {
   take(url: string): Promise<DataResult> | undefined
   /** When the fresh entry of `url` was sent, by `now`. */
   sentAt(url: string): number | undefined
+  /** Whether `url` has a fresh entry that already resolved to data. */
+  ready(url: string): boolean
   clear(): void
 }
 
@@ -83,6 +85,7 @@ export function createDataCache({
   now = Date.now,
 }: { ttl?: number; now?: () => number } = {}): DataCache {
   const entries = new Map<string, { at: number; result: Promise<DataResult> }>()
+  const resolved = new WeakSet<Promise<DataResult>>()
 
   function fresh(url: string) {
     const entry = entries.get(url)
@@ -100,7 +103,7 @@ export function createDataCache({
       const drop = () => {
         if (entries.get(url) === entry) entries.delete(url)
       }
-      entry.result.then((result) => result.type === "data" || drop(), drop)
+      entry.result.then((result) => (result.type === "data" ? resolved.add(entry.result) : drop()), drop)
       return entry.result
     },
     take(url) {
@@ -109,6 +112,10 @@ export function createDataCache({
       return entry?.result
     },
     sentAt: (url) => fresh(url)?.at,
+    ready(url) {
+      const entry = entries.get(url)
+      return entry !== undefined && now() - entry.at < ttl && resolved.has(entry.result)
+    },
     clear() {
       entries.clear()
     },
@@ -122,12 +129,15 @@ export interface HeldPayloads {
   /** The held answer of `url`, else `fetch()`'s, held once it is `data`. */
   read(url: string, fetch: () => Promise<DataResult>): Promise<DataResult>
   has(url: string): boolean
+  /** Whether the held answer of `url` already resolved to data. */
+  ready(url: string): boolean
   clear(): void
 }
 
 /** Payload file answers, held for the life of the document, the least recently used going first past `max`. */
 export function createHeldPayloads({ max = HELD_PAYLOADS }: { max?: number } = {}): HeldPayloads {
   const entries = new Map<string, Promise<DataResult>>()
+  const resolved = new WeakSet<Promise<DataResult>>()
   return {
     read(url, fetch) {
       const found = entries.get(url)
@@ -141,11 +151,15 @@ export function createHeldPayloads({ max = HELD_PAYLOADS }: { max?: number } = {
       const drop = () => {
         if (entries.get(url) === answer) entries.delete(url)
       }
-      answer.then((result) => result.type === "data" || drop(), drop)
+      answer.then((result) => (result.type === "data" ? resolved.add(answer) : drop()), drop)
       while (entries.size > max) entries.delete(entries.keys().next().value!)
       return answer
     },
     has: (url) => entries.has(url),
+    ready(url) {
+      const found = entries.get(url)
+      return found !== undefined && resolved.has(found)
+    },
     clear() {
       entries.clear()
     },
