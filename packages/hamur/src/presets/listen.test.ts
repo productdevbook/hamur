@@ -633,6 +633,23 @@ describe("the bun server with HTTP/2 and HTTP/3", () => {
     ).toEqual(['HAMUR_HTTP3 must be 1, true, 0 or false (got "yes")'])
   }, 60_000)
 
+  test("a UDP port in use stops the HTTP/3 start with one line and no stack", async () => {
+    const port = freePort()
+    const holder = createSocket("udp4")
+    await new Promise<void>((resolve) => holder.bind(port, "127.0.0.1", resolve))
+    try {
+      const server = start("bun", root, { PORT: String(port), HAMUR_HTTP3: "1", ...tlsEnv() })
+      expect(await server.exited).toBe(1)
+      expect(server.output()).toContain(
+        `UDP port ${port} is in use, and HTTP/3 needs it; free it, pick another with PORT, or turn HTTP/3 off`,
+      )
+      expect(server.output()).not.toContain("    at ")
+      expect(server.output().trim().split("\n")).toHaveLength(1)
+    } finally {
+      holder.close()
+    }
+  }, 60_000)
+
   test("listen() rejects with HAMUR_E2084 when HTTP/3 is on and there is no TLS", async () => {
     const child = track(
       Bun.spawn(

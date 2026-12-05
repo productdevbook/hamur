@@ -234,7 +234,13 @@ function bind(options: Bun.Serve.Options<SocketBinding>): Bun.Server<SocketBindi
   try {
     return Bun.serve({ ...options, reusePort: false } as Bun.Serve.Options<SocketBinding>)
   } catch (error) {
-    if ((error as { code?: unknown } | undefined)?.code !== "EADDRINUSE" || options.port === undefined) throw error
+    if (options.port === undefined) throw error
+    // Bun's UDP bind error has no `code`, so the message is all there is to match.
+    if (options.http3 && String((error as Error | undefined)?.message).startsWith("Failed to listen on UDP port"))
+      throw new PortInUseError(
+        `UDP port ${options.port} is in use, and HTTP/3 needs it; free it, pick another with PORT, or turn HTTP/3 off`,
+      )
+    if ((error as { code?: unknown } | undefined)?.code !== "EADDRINUSE") throw error
     throw new PortInUseError(`Port ${options.port} is in use; pick another with PORT`)
   }
 }
