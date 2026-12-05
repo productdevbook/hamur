@@ -225,7 +225,7 @@ export interface ClientOptions {
   features?: ClientFeatures
   /** `Adapter.keepAliveOutlet` as a loader, written by the generated entry; the core's keep-alive feature loads it and hands it to the adapter's `installKeepAlive`. */
   loadKeepAliveOutlet?: () => Promise<object>
-  /** Config `devServer.prefetch`, written by `hamur dev` only: `true` keeps data prefetch on in dev. */
+  /** Config `devServer.prefetch`, written by `hamur dev` only: `false` turns visible prefetch off and keeps hover, focus and tap to chunks. */
   devPrefetch?: boolean
   /** Called with each navigator `start` creates (the dev client uses it to re-run loaders). */
   onNavigator?(navigator: Navigator): void
@@ -559,7 +559,7 @@ async function startApp(
     offlineRetry = false,
     features = {},
     loadKeepAliveOutlet,
-    devPrefetch = false,
+    devPrefetch,
     onNavigator,
     discoverRoutes,
     routeSegments = [],
@@ -719,7 +719,7 @@ async function startApp(
     layoutSharedLoaders,
     data,
     offlineRetry,
-    dataPrefetch: (import.meta as { dev?: boolean }).dev !== true || devPrefetch,
+    dataPrefetch: devPrefetch !== false,
     appRoot,
     middleware,
     baseURL,

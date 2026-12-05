@@ -91,23 +91,24 @@ A listed scheme other than `http` and `https`, such as `mailto:`, needs `{ exter
 
 ## Prefetch
 
-| `prefetchOn`              | Starts                                                                              | Fetches                                                                                    | Held back by                             |
-| ------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------- |
-| `"interaction"` (default) | on hover or focus, after `prefetchDelay` ms                                         | the page's JavaScript and CSS, and its `load` data: one request that runs the `load` files | data saver, `2g`, `prefers-reduced-data` |
-| `"visibility"`            | when the link scrolls into view                                                     | JavaScript and CSS only; at most 4 at a time, when the browser is idle                     | the same                                 |
-| `"render"`                | when the link is in the page, after hydration or a navigation                       | as `"visibility"`                                                                          | the same                                 |
-| `"tap"`                   | on `pointerdown` (`touchstart` without `PointerEvent`), about 100 ms before a click | what the click would fetch                                                                 | nothing                                  |
+| `prefetchOn`                                 | Starts                                                                              | Fetches                                                                                                                            | Held back by                             |
+| -------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `{ visibility, interaction, tap }` (default) | each of the three rows below                                                        | as each of the three rows below                                                                                                    | as each of the three rows below          |
+| `"interaction"`                              | on hover or focus, after `prefetchDelay` ms                                         | the page's JavaScript and CSS, and its `load` data: one request that runs the `load` files                                         | data saver, `2g`, `prefers-reduced-data` |
+| `"visibility"`                               | when the link scrolls into view                                                     | JavaScript and CSS, and the prerendered page's data file; at most 4 at a time and 32 data files per page, when the browser is idle | the same                                 |
+| `"render"`                                   | when the link is in the page, after hydration or a navigation                       | as `"visibility"`                                                                                                                  | the same                                 |
+| `"tap"`                                      | on `pointerdown` (`touchstart` without `PointerEvent`), about 100 ms before a click | what the click would fetch                                                                                                         | nothing                                  |
 
-An object, such as `{ visibility: true, interaction: true }`, turns on several. The data is the costly part: a hover on a long list of links is a long list of requests. Use `"visibility"` for such a list, a `prefetchDelay` for a menu the mouse crosses, and `prefetch={false}` for a page with a side effect.
+An object, such as `{ visibility: true, interaction: true }`, turns on several. A link in view never runs a `load`, so a long list of links on screen sends your server no request; only a hover, focus or tap does. `prefetchOn="interaction"` prefetches on hover and focus only, a `prefetchDelay` suits a menu the mouse crosses, and `prefetch={false}` a page with a side effect. A link that leaves the view before its turn waits until it is back.
 
 @include samples/navigation/prefetch.tsx
 
-- A prefetched answer lives 30 seconds and is used once. An error or redirect answer is not kept: the navigation asks again, so a refused prefetch is never shown. The focus that a mouse press gives a link prefetches nothing, since the hover already did.
+- A prefetched `load` answer lives 30 seconds and is used once; a prerendered page's data file is kept until the tab closes. An error or redirect answer is not kept: the navigation asks again, so a refused prefetch is never shown. The focus that a mouse press gives a link prefetches nothing, since the hover already did.
 - `router.prefetch(to)` always runs; `{ data: false }` loads the chunks only. [`useRouter`](/api-reference/adapters#userouter) lists its results.
 - A link to a page the browser loads as a document adds one `<link rel="prefetch" as="document">` instead.
 - A production build also prefetches, when idle, the chunks that the page on screen loads with `import()`, as `<link rel="prefetch">`, once per file. It sets `crossorigin` where `app.crossOrigin` does.
 - `hamur dev` prefetches chunks only, on hover, focus and tap, unless `devServer.prefetch` is `true`.
-- A hand-written link takes `data-hamur-prefetch` with `hover`, `visible`, `tap` or `render`, also when it is added later.
+- A hand-written link takes `data-hamur-prefetch` with `hover`, `visible`, `tap` or `render`, also when it is added later; an empty value means `hover visible tap`.
 
 ## Speculation Rules
 

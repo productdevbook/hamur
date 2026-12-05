@@ -324,7 +324,7 @@ describe("useRuntimeConfig", () => {
 describe("Link", () => {
   test("renders plain anchors with prefetch data attributes", async () => {
     expect(await html([{ id: "p", component: Links }])).toBe(
-      '<a href="/about" data-hamur-prefetch="hover">About</a> <a href="/a" data-hamur-prefetch="visible" data-hamur-replace="">A</a> <a class="nav" href="/b" data-hamur-prefetch="none">B</a> <a href="/c" data-hamur-prefetch="hover visible">C</a> <a href="/d" data-hamur-prefetch="none">D</a>',
+      '<a href="/about" data-hamur-prefetch="hover visible tap">About</a> <a href="/a" data-hamur-prefetch="visible" data-hamur-replace="">A</a> <a class="nav" href="/b" data-hamur-prefetch="none">B</a> <a href="/c" data-hamur-prefetch="hover visible">C</a> <a href="/d" data-hamur-prefetch="none">D</a>',
     )
   })
 
@@ -370,10 +370,10 @@ describe("Link", () => {
     expect(attribute(anchors[3]!, "rel")).toBe("nofollow")
     expect(attribute(anchors[4]!, "rel")).toBeNull()
     expect(attribute(anchors[5]!, "href")).toBe("/h")
-    expect(anchors[6]!.trim()).toBe('href="/t" data-hamur-prefetch="hover">T</a>')
+    expect(anchors[6]!.trim()).toBe('href="/t" data-hamur-prefetch="hover visible tap">T</a>')
     expect(attribute(anchors[7]!, "data-hamur-prefetched-class")).toBe("ready")
     expect(attribute(anchors[7]!, "data-hamur-scroll")).toBe("false")
-    expect(anchors[8]).toBe('href="/q" data-hamur-prefetch="hover">Q</a>')
+    expect(anchors[8]).toBe('href="/q" data-hamur-prefetch="hover visible tap">Q</a>')
   })
 
   test("app.trailingSlash: always gives the href the slash form", async () => {
@@ -396,7 +396,7 @@ describe("Link", () => {
     expect(slot.attrs).toEqual({
       "aria-current": "page",
       href: "/base/b",
-      "data-hamur-prefetch": "hover",
+      "data-hamur-prefetch": "hover visible tap",
       "data-hamur-replace": "",
       "data-hamur-scroll": "false",
     })
@@ -427,7 +427,9 @@ describe("Link", () => {
     })
 
     test("a Link with no app.link renders what it rendered before", async () => {
-      expect((await anchors(withApp({})))[0]!.trim()).toBe('href="/about" data-hamur-prefetch="hover">A</a>')
+      expect((await anchors(withApp({})))[0]!.trim()).toBe(
+        'href="/about" data-hamur-prefetch="hover visible tap">A</a>',
+      )
     })
 
     test("app.link.prefetchOn render and prefetchDelay reach every Link without the prop; a prop wins", async () => {
@@ -477,7 +479,7 @@ describe("Link", () => {
 
   test('a javascript: target renders href="#" and a mailto: target is kept', async () => {
     expect(await html([{ id: "p", component: SchemeLinks }])).toBe(
-      '<a href="#" data-hamur-prefetch="hover">X</a> <a href="mailto:a@b.c" data-hamur-prefetch="hover">M</a>',
+      '<a href="#" data-hamur-prefetch="hover visible tap">X</a> <a href="mailto:a@b.c" data-hamur-prefetch="hover visible tap">M</a>',
     )
   })
 })
@@ -1118,7 +1120,7 @@ test("DefaultErrorPage is styled and links home with Link", () => {
   expect(html).toMatch(/<main[^>]*style="[^"]*system-ui[^"]*text-align:\s?center[^"]*"/)
   expect(html).toMatch(/<h1[^>]*style="[^"]*font-size:\s?4rem[^"]*"[^>]*>404<\/h1>/)
   expect(html).toMatch(
-    /<a[^>]*href="\/"[^>]*data-hamur-prefetch="hover"[^>]*>Back home<\/a>|<a[^>]*data-hamur-prefetch="hover"[^>]*href="\/"[^>]*>Back home<\/a>/,
+    /<a[^>]*href="\/"[^>]*data-hamur-prefetch="hover visible tap"[^>]*>Back home<\/a>|<a[^>]*data-hamur-prefetch="hover visible tap"[^>]*href="\/"[^>]*>Back home<\/a>/,
   )
 })
 

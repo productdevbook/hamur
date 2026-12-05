@@ -180,7 +180,6 @@ test("no config file is valid and every default applies", async () => {
       pendingClass: "router-link-pending",
       externalRelAttribute: "noopener noreferrer",
       prefetch: true,
-      prefetchOn: "interaction",
       prefetchDelay: 0,
     },
     speculationRules: false,

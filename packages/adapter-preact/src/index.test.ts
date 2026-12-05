@@ -238,16 +238,16 @@ describe("Link", () => {
 
   test('a javascript: target renders href="#" and a mailto: target is kept', async () => {
     expect(await html(h(Link, { to: "javascript:alert(1)" as string }, "X"))).toBe(
-      '<a href="#" data-hamur-prefetch="hover">X</a>',
+      '<a href="#" data-hamur-prefetch="hover visible tap">X</a>',
     )
     expect(await html(h(Link, { to: "mailto:a@b.c" }, "M"))).toBe(
-      '<a href="mailto:a@b.c" data-hamur-prefetch="hover">M</a>',
+      '<a href="mailto:a@b.c" data-hamur-prefetch="hover visible tap">M</a>',
     )
   })
 
   test("renders a plain anchor with prefetch data attribute", async () => {
     expect(await html(h(Link, { to: "/about" }, "About"))).toBe(
-      '<a href="/about" data-hamur-prefetch="hover">About</a>',
+      '<a href="/about" data-hamur-prefetch="hover visible tap">About</a>',
     )
   })
 
@@ -286,9 +286,11 @@ describe("Link", () => {
     )
     expect(await html(h(Link, { to: "/a", prefetch: false }, "A"))).toContain('data-hamur-prefetch="none"')
     expect(await html(h(Link, { to: "/a", noPrefetch: true as never }, "A"))).toBe(
-      '<a href="/a" data-hamur-prefetch="hover">A</a>',
+      '<a href="/a" data-hamur-prefetch="hover visible tap">A</a>',
     )
-    expect(await html(h(Link, { to: "/a", prefetch: "hover" as never }, "A"))).toContain('data-hamur-prefetch="hover"')
+    expect(await html(h(Link, { to: "/a", prefetch: "hover" as never }, "A"))).toContain(
+      'data-hamur-prefetch="hover visible tap"',
+    )
   })
 
   test("the removed Link props fail tsc", () => {
@@ -327,15 +329,17 @@ describe("Link", () => {
 
   test("href is not an alias of to: it is ignored and never reaches the anchor", async () => {
     expect(await html(h(Link, { to: "/a", href: "/b" as never }, "A"))).toBe(
-      '<a href="/a" data-hamur-prefetch="hover">A</a>',
+      '<a href="/a" data-hamur-prefetch="hover visible tap">A</a>',
     )
   })
 
   test("prefetchedClass and scroll={false} render their attributes and nothing otherwise", async () => {
     expect(await html(h(Link, { to: "/a", prefetchedClass: "ready", scroll: false }, "A"))).toBe(
-      '<a href="/a" data-hamur-prefetch="hover" data-hamur-prefetched-class="ready" data-hamur-scroll="false">A</a>',
+      '<a href="/a" data-hamur-prefetch="hover visible tap" data-hamur-prefetched-class="ready" data-hamur-scroll="false">A</a>',
     )
-    expect(await html(h(Link, { to: "/a", scroll: true }, "A"))).toBe('<a href="/a" data-hamur-prefetch="hover">A</a>')
+    expect(await html(h(Link, { to: "/a", scroll: true }, "A"))).toBe(
+      '<a href="/a" data-hamur-prefetch="hover visible tap">A</a>',
+    )
   })
 
   test("app.trailingSlash: always gives the href the slash form", async () => {
@@ -375,7 +379,7 @@ describe("Link", () => {
     expect(slot.attrs).toEqual({
       "aria-current": "page",
       href: "/base/b",
-      "data-hamur-prefetch": "hover",
+      "data-hamur-prefetch": "hover visible tap",
       "data-hamur-replace": "",
       "data-hamur-scroll": "false",
     })
@@ -406,7 +410,7 @@ describe("Link", () => {
 
     test("a Link with no app.link renders what it rendered before", async () => {
       expect(await page(() => h(Link, { to: "/a" }, "A"), withApp({}))).toBe(
-        '<a href="/a" data-hamur-prefetch="hover">A</a>',
+        '<a href="/a" data-hamur-prefetch="hover visible tap">A</a>',
       )
     })
 
@@ -480,7 +484,9 @@ describe("Link", () => {
         ...here,
         navigator: recordingNavigator(calls),
       } as Partial<RenderContext>)
-      expect(markup).toBe('<a aria-current="page" href="/about" data-hamur-prefetch="hover" data-hamur-replace>Go</a>')
+      expect(markup).toBe(
+        '<a aria-current="page" href="/about" data-hamur-prefetch="hover visible tap" data-hamur-replace>Go</a>',
+      )
       expect(slot).toMatchObject({ href: "/about", active: true, exact: true, pending: false })
       let prevented = false
       await slot.navigate({ preventDefault: () => (prevented = true) } as unknown as Event)

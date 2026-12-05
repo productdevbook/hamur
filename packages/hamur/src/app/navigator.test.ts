@@ -2408,6 +2408,8 @@ function prefetchSetup(connection?: object, navigatorOptions: Partial<NavigatorO
   }
   return {
     observed,
+    anchors,
+    report: (entries: Array<{ isIntersecting: boolean; target: unknown }>) => observerCallback(entries),
     requests,
     showAll,
     runIdle,
@@ -2440,6 +2442,20 @@ describe("tap, render and prefetchDelay", () => {
       await until(() => stats().chunkLoads > 0)
       expect(stats().chunkLoads).toBeGreaterThan(0)
       expect(documentListeners.get("touchstart") ?? []).toHaveLength(0)
+    } finally {
+      cleanup()
+    }
+  })
+
+  test("the pointerdown on a default link the hover prefetched sends no second request", async () => {
+    const { fire, requests, cleanup } = prefetchSetup()
+    try {
+      const anchor = new hoverAnchor("/blog/h")
+      fire("mouseover", anchor)
+      await until(() => requests.length > 0)
+      fire("pointerdown", anchor)
+      await Bun.sleep(20)
+      expect(requests).toEqual(["/blog/h"])
     } finally {
       cleanup()
     }
@@ -3270,6 +3286,238 @@ describe("the payload list", () => {
       "/slow",
     ])
     expect(updates.at(-1)?.data).toEqual({ slow: { from: "load" } })
+  })
+})
+
+describe("ahead of the click", () => {
+  afterEach(() => setBuildId(undefined))
+
+  const postFile = (pathname: string) =>
+    jsonResponse({ route: "post", data: { post: { from: pathname } }, state: {}, buildId: "b1" })
+
+  /** 100 visible links to `/blog/p<n>` on a server preset build whose `_payloads.json` lists `listed`. */
+  function visibleSetup(listed: string[], connection?: object) {
+    setBuildId("b1")
+    const sent: Array<{ path: string; priority?: RequestPriority }> = []
+    const setup = prefetchSetup(connection, {
+      paths: { ...emptyClientPaths(), payloads: true },
+      fetch: async (input, init) => {
+        const { pathname } = new URL(input, "http://localhost")
+        sent.push({ path: pathname, ...(init?.priority ? { priority: init.priority } : {}) })
+        if (pathname === "/_payloads.json") return listAnswer(listed)
+        if (pathname.endsWith("/_payload.json")) return postFile(pathname)
+        return routesAnswer({ post: { from: "load" } })
+      },
+    })
+    const files = () => sent.filter(({ path }) => path.endsWith("/_payload.json"))
+    return { ...setup, sent, files }
+  }
+
+  test("a visible link to a page with a payload file fetches its chunks and the file at low priority and runs no load; one without a file loads chunks only", async () => {
+    const { showAll, runIdle, sent, files, cleanup, stats } = visibleSetup(["/blog/p99"])
+    try {
+      showAll()
+      await runIdle()
+      expect(stats().chunkLoads).toBeGreaterThanOrEqual(100)
+      expect(files()).toEqual([{ path: "/blog/p99/_payload.json", priority: "low" }])
+      expect(sent.filter(({ path }) => path.startsWith("/blog/") && !path.endsWith("/_payload.json"))).toEqual([])
+    } finally {
+      cleanup()
+    }
+  })
+
+  test("the 33rd payload file of one page is not fetched, and a navigation starts a new count", async () => {
+    const all = Array.from({ length: 100 }, (_, at) => `/blog/p${at}`)
+    const { showAll, runIdle, files, cleanup } = visibleSetup(all)
+    try {
+      showAll()
+      await runIdle()
+      expect(files()).toHaveLength(32)
+      await navigator!.navigate("/plain")
+      showAll()
+      await runIdle()
+      expect(files()).toHaveLength(64)
+      expect(new Set(files().map(({ path }) => path)).size).toBe(64)
+    } finally {
+      cleanup()
+    }
+  })
+
+  test("a link that leaves the viewport before its turn is not fetched, and is queued again when it comes back", async () => {
+    const { anchors, report, showAll, runIdle, idle, cleanup, stats } = prefetchSetup()
+    try {
+      showAll()
+      report([{ isIntersecting: false, target: anchors[0] }])
+      expect(idle).toHaveLength(1)
+      await runIdle()
+      expect(stats().chunkLoads).toBe(99)
+      report([{ isIntersecting: true, target: anchors[0] }])
+      await runIdle()
+      expect(stats().chunkLoads).toBe(100)
+    } finally {
+      cleanup()
+    }
+  })
+
+  test("data saver holds visible links back", async () => {
+    const { showAll, runIdle, sent, cleanup, stats } = visibleSetup(["/blog/p99"], { saveData: true })
+    try {
+      showAll()
+      await runIdle()
+      expect(stats().chunkLoads).toBe(0)
+      expect(sent.filter(({ path }) => path.endsWith("/_payload.json"))).toEqual([])
+    } finally {
+      cleanup()
+    }
+  })
+
+  test("a payload answer is read once for a prefetch, two navigations and a back", async () => {
+    const { requests, updates, navigator } = listSetup(({ pathname }) =>
+      pathname === "/_payloads.json"
+        ? listAnswer(["/slow"])
+        : pathname === "/slow/_payload.json"
+          ? jsonResponse({ route: "slow", data: { slow: { from: "file" } }, state: {}, buildId: "b1" })
+          : undefined,
+    )
+    await navigator.prefetch("/slow")
+    await navigator.navigate("/slow")
+    const first = entry()
+    await navigator.navigate("/fast")
+    const fast = entry()
+    await navigator.navigate("/slow")
+    pop("/fast", fast)
+    await settle()
+    pop("/slow", first)
+    await settle()
+    expect(sentPaths(requests)).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1", "/fast"])
+    expect(updates.map(({ route }) => route)).toEqual(["slow", "fast", "slow", "fast", "slow"])
+    expect(updates.at(-1)?.data).toEqual({ slow: { from: "file" } })
+  })
+
+  test("a payload answer of another build drops the held answers", async () => {
+    const { requests, navigator } = listSetup(({ pathname }) => {
+      if (pathname === "/_payloads.json") return listAnswer(["/slow", "/fast"])
+      if (pathname === "/slow/_payload.json")
+        return jsonResponse({ route: "slow", data: { slow: { from: "file" } }, state: {}, buildId: "b1" })
+      if (pathname === "/fast/_payload.json")
+        return jsonResponse({ route: "fast", data: { fast: { from: "file" } }, state: {}, buildId: "b0" })
+      return undefined
+    })
+    await navigator.navigate("/slow")
+    await navigator.navigate("/fast")
+    await navigator.navigate("/slow")
+    expect(sentPaths(requests)).toEqual([
+      "/_payloads.json?_b=b1",
+      "/slow/_payload.json?_b=b1",
+      "/fast/_payload.json?_b=b1",
+      "/fast",
+      "/slow/_payload.json?_b=b1",
+    ])
+  })
+
+  test("the URL stays while the data is pending and changes in the commit, before adapter.update", async () => {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const seen: string[] = []
+    const { navigator } = setup(async () => (await held, routesAnswer({ slow: {} })), {
+      adapter: { update: () => void seen.push(location.href) },
+    })
+    const going = navigator.navigate("/slow")
+    await Bun.sleep(5)
+    expect(location.href).toBe("http://localhost/")
+    release()
+    await going
+    expect(seen).toEqual(["http://localhost/slow"])
+  })
+})
+
+describe("history restore", () => {
+  /** `/slow` depends on `posts`, `/fast` on `users`. */
+  function restoreSetup(extra: Partial<NavigatorOptions> = {}) {
+    const answers = setup(
+      async (url) =>
+        url.startsWith("/slow")
+          ? jsonResponse({ routes: { slow: { n: 1 } }, deps: { slow: ["posts"] } })
+          : jsonResponse({ routes: { fast: { n: 2 } }, deps: { fast: ["users"] } }),
+      extra,
+    )
+    return { ...answers, paths: () => answers.requests.map(({ url }) => url) }
+  }
+
+  test("with staleTime 0, back shows the data the entry showed with no request, and so does forward", async () => {
+    const { navigator, updates, paths } = restoreSetup()
+    await navigator.navigate("/slow")
+    const slow = entry()
+    await navigator.navigate("/fast")
+    const fast = entry()
+    pop("/slow", slow)
+    await settle()
+    expect(updates.at(-1)).toEqual({ route: "slow", data: { slow: { n: 1 } }, path: "/slow" })
+    pop("/fast", fast)
+    await settle()
+    expect(updates.at(-1)).toEqual({ route: "fast", data: { fast: { n: 2 } }, path: "/fast" })
+    expect(paths()).toEqual(["/slow", "/fast"])
+  })
+
+  test("after a server function succeeds, back loads", async () => {
+    const { navigator, paths } = restoreSetup()
+    await navigator.navigate("/slow")
+    const slow = entry()
+    await navigator.navigate("/fast")
+    const fn = Object.assign(async () => "ok", { method: "POST" }) as unknown as Handler<void, string>
+    await createActionRunner(fn, { options: () => ({}), refresh: () => navigator.refresh() }).run()
+    pop("/slow", slow)
+    await settle()
+    expect(paths()).toEqual(["/slow", "/fast", "/fast", "/slow"])
+  })
+
+  test("after refresh(key) the entries that depend on the key load and the others are restored", async () => {
+    const { navigator, paths } = restoreSetup()
+    await navigator.navigate("/slow")
+    const slow = entry()
+    await navigator.navigate("/fast")
+    const fast = entry()
+    await navigator.refresh("posts")
+    pop("/slow", slow)
+    await settle()
+    pop("/fast", fast)
+    await settle()
+    expect(paths()).toEqual(["/slow", "/fast", "/slow"])
+  })
+
+  test("a page whose shouldRefresh answers true loads on back", async () => {
+    const asked: unknown[] = []
+    const { navigator, paths } = restoreSetup({
+      routes: routes.map((record) =>
+        record.name === "slow"
+          ? {
+              ...record,
+              component: async () => ({
+                default: "slow",
+                shouldRefresh: (args: unknown) => (asked.push(args), true),
+              }),
+            }
+          : record,
+      ),
+    })
+    await navigator.navigate("/slow")
+    const slow = entry()
+    await navigator.navigate("/fast")
+    pop("/slow", slow)
+    await settle()
+    expect(paths()).toEqual(["/slow", "/fast", "/slow"])
+    expect(asked).toContainEqual(expect.objectContaining({ defaultShouldRefresh: false }))
+  })
+
+  test("past gcTime back loads", async () => {
+    const { navigator, paths } = restoreSetup({ data: { gcTime: 0 } })
+    await navigator.navigate("/slow")
+    const slow = entry()
+    await navigator.navigate("/fast")
+    await Bun.sleep(5)
+    pop("/slow", slow)
+    await settle()
+    expect(paths()).toEqual(["/slow", "/fast", "/slow"])
   })
 })
 
@@ -4622,7 +4870,7 @@ describe("back and forward between two queries of one page", () => {
     return { navigator, updates, runs }
   }
 
-  test("back and forward run the load of the entry they land on", async () => {
+  test("back and forward show the data of the entry they land on with no load, at staleTime 0", async () => {
     const { navigator, updates, runs } = paged()
     await navigator.navigate("/list")
     const first = entry()
@@ -4634,7 +4882,7 @@ describe("back and forward between two queries of one page", () => {
     pop("/list?page=2", second)
     await settle()
     expect(JSON.stringify(updates.at(-1))).toContain('"page":"2"')
-    expect(runs).toEqual(["1", "2", "1", "2"])
+    expect(runs).toEqual(["1", "2"])
   })
 
   test("back and forward show the cached data of the entry within staleTime", async () => {

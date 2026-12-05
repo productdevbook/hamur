@@ -910,7 +910,7 @@ Default: `{ politeness: "polite" }`.
 
 ### `app.link`
 
-Default: `{ activeClass: "router-link-active", exactActiveClass: "router-link-exact-active", pendingClass: "router-link-pending", externalRelAttribute: "noopener noreferrer", prefetch: true, prefetchOn: "interaction", prefetchDelay: 0 }`.
+Default: `{ activeClass: "router-link-active", exactActiveClass: "router-link-exact-active", pendingClass: "router-link-pending", externalRelAttribute: "noopener noreferrer", prefetch: true, prefetchOn: { interaction: true, visibility: true, tap: true }, prefetchDelay: 0 }`.
 
 - The defaults of every `Link` and every [`defineLink`](/api-reference/adapters#definelink-uselink-linkdefaults-uselinkoptions) link, set in one place; a prop on the element still wins.
 - `activeClass`, `exactActiveClass`, `pendingClass` and `prefetchedClass` (none by default) are class names; `externalRelAttribute` is the `rel` of a `target="_blank"` or other-origin link, `false` for none; `prefetch` and `prefetchOn` (`"interaction"`, `"visibility"`, `"tap"`, `"render"` or an object of those keys) set the prefetch of a link that gives neither `prefetch` nor `prefetchOn`; `prefetchDelay` is the milliseconds a hover or focus waits before it prefetches, for a link without the prop.

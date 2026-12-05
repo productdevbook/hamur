@@ -336,7 +336,7 @@ describe("useRuntimeConfig", () => {
 describe("Link", () => {
   test("renders plain anchors with prefetch data attributes", async () => {
     expect(await html([{ id: "p", component: Links }])).toBe(
-      '<a href="/about" data-hamur-prefetch="hover">About</a><a href="/a" data-hamur-prefetch="visible" data-hamur-replace>A</a><a href="/b" data-hamur-prefetch="none" class="nav">B</a><a href="/c" data-hamur-prefetch="hover visible">C</a><a href="/d" data-hamur-prefetch="none">D</a>',
+      '<a href="/about" data-hamur-prefetch="hover visible tap">About</a><a href="/a" data-hamur-prefetch="visible" data-hamur-replace>A</a><a href="/b" data-hamur-prefetch="none" class="nav">B</a><a href="/c" data-hamur-prefetch="hover visible">C</a><a href="/d" data-hamur-prefetch="none">D</a>',
     )
   })
 
@@ -394,17 +394,17 @@ describe("Link", () => {
     expect(attribute(anchors[3]!, "rel")).toBe("nofollow")
     expect(attribute(anchors[4]!, "rel")).toBeNull()
     expect(attribute(anchors[5]!, "href")).toBe("/h")
-    expect(anchors[6]!.trim()).toBe('href="/t" data-hamur-prefetch="hover">T</a>')
+    expect(anchors[6]!.trim()).toBe('href="/t" data-hamur-prefetch="hover visible tap">T</a>')
     expect(anchors[7]).toBe(
-      'href="/p" data-hamur-prefetch="hover" data-hamur-prefetched-class="ready" data-hamur-scroll="false">P</a>',
+      'href="/p" data-hamur-prefetch="hover visible tap" data-hamur-prefetched-class="ready" data-hamur-scroll="false">P</a>',
     )
-    expect(anchors[8]).toBe('href="/q" data-hamur-prefetch="hover">Q</a>')
+    expect(anchors[8]).toBe('href="/q" data-hamur-prefetch="hover visible tap">Q</a>')
   })
 
   test("an element child of a Link is built once, not once to look at it and once to render it", async () => {
     linkChildBuilt.count = 0
     expect(await html([{ id: "p", component: LinkChildOnce }])).toBe(
-      '<a href="/a" data-hamur-prefetch="hover"><i>child</i></a>',
+      '<a href="/a" data-hamur-prefetch="hover visible tap"><i>child</i></a>',
     )
     expect(linkChildBuilt.count).toBe(1)
   })
@@ -428,7 +428,7 @@ describe("Link", () => {
     expect(slot.attrs).toEqual({
       "aria-current": "page",
       href: "/base/b",
-      "data-hamur-prefetch": "hover",
+      "data-hamur-prefetch": "hover visible tap",
       "data-hamur-replace": "",
       "data-hamur-scroll": "false",
     })
@@ -457,7 +457,7 @@ describe("Link", () => {
     })
 
     test("a Link with no app.link renders what it rendered before", async () => {
-      expect((await anchors(withApp({})))[0]).toBe('href="/about" data-hamur-prefetch="hover">A</a>')
+      expect((await anchors(withApp({})))[0]).toBe('href="/about" data-hamur-prefetch="hover visible tap">A</a>')
     })
 
     test("app.link.prefetchOn render and prefetchDelay reach every Link without the prop; a prop wins", async () => {
@@ -493,7 +493,9 @@ describe("Link", () => {
         ...here,
         navigator: recordingNavigator(calls),
       } as Partial<RenderContext>)
-      expect(markup).toBe('<a aria-current="page" href="/about" data-hamur-prefetch="hover" data-hamur-replace>Go</a>')
+      expect(markup).toBe(
+        '<a aria-current="page" href="/about" data-hamur-prefetch="hover visible tap" data-hamur-replace>Go</a>',
+      )
       const slot = useLinkProbe.slot!
       expect(slot).toMatchObject({ href: "/about", active: true, exact: true, pending: false })
       let prevented = false
@@ -505,7 +507,7 @@ describe("Link", () => {
 
   test('a javascript: target renders href="#" and a mailto: target is kept', async () => {
     expect(await html([{ id: "p", component: SchemeLinks }])).toBe(
-      '<a href="#" data-hamur-prefetch="hover">X</a><a href="mailto:a@b.c" data-hamur-prefetch="hover">M</a>',
+      '<a href="#" data-hamur-prefetch="hover visible tap">X</a><a href="mailto:a@b.c" data-hamur-prefetch="hover visible tap">M</a>',
     )
   })
 })

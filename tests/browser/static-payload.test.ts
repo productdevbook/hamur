@@ -24,11 +24,10 @@ browserDescribe("static payload files", () => {
         async (page) => {
           await page.goto("/about")
           await page.waitForPage("About", "/about")
-          const before = page.requests.length
           await page.click("Static fetch")
           await page.waitForLines(["Fetch: 42", "State: from-build"])
           expect(await page.path()).toBe("/static-fetch")
-          const requests = page.requests.slice(before).map((url) => new URL(url))
+          const requests = page.requests.map((url) => new URL(url))
           expect(
             requests.filter(
               (url) => url.pathname === "/static-fetch/_payload.json" && /^\?_b=[0-9a-f]{16}$/.test(url.search),

@@ -22,12 +22,11 @@ browserDescribe("extracted async-data handlers", () => {
       expect(handler).not.toBe("")
       await page.goto("/")
       await page.waitForPage("Home", "/")
-      const before = page.requests.length
       await page.click("Moved")
       await page.waitForPage("Moved", "/moved")
       await page.waitForText("Data: C765-HANDLER-MARKER")
       await Bun.sleep(1500)
-      const requests = page.requests.slice(before).map((url) => new URL(url))
+      const requests = page.requests.map((url) => new URL(url))
       expect(requests.filter((url) => url.pathname === "/moved/_payload.json")).toHaveLength(1)
       expect(requests.filter((url) => url.pathname === handler)).toEqual([])
       expect(page.documents).toHaveLength(1)

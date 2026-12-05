@@ -375,7 +375,7 @@ export function createDevVirtual(
           ...serverIslandsOption(hamur),
           ...offlineRetryOption(hamur),
           ...featureOption(hamur),
-          ...(hamur.options.devServer.prefetch ? ["devPrefetch: true"] : []),
+          `devPrefetch: ${hamur.options.devServer.prefetch === true}`,
           ...appHeadOption(hamur),
           `onNavigator: (navigator) => void (globalThis[${q(NAVIGATOR_KEY)}] = navigator)`,
         ],

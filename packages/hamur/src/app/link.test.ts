@@ -199,7 +199,7 @@ describe("linkRel and linkExtraAttributes", () => {
 
 describe("linkAttributes", () => {
   test("a default link writes href and data-hamur-prefetch only", () => {
-    expect(linkAttributes({ href: "/a" })).toEqual({ href: "/a", "data-hamur-prefetch": "hover" })
+    expect(linkAttributes({ href: "/a" })).toEqual({ href: "/a", "data-hamur-prefetch": "hover visible tap" })
   })
 
   test('every prop that is set writes its attribute; external writes data-hamur-prefetch="false"', () => {
