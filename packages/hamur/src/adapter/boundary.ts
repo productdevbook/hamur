@@ -1,5 +1,5 @@
 import { publicError } from "../app/app.ts"
-import { toHamurError, type ErrorPageProps } from "../app/error.ts"
+import { toPageError, type ErrorPageProps } from "../app/error.ts"
 import { callAppError } from "../app/client-error.ts"
 import { logClient } from "../app/client-log.ts"
 import { setResponseStatus } from "../app/response.ts"
@@ -76,7 +76,7 @@ export function takeClientFallbacks(app: object): { ids: string[]; errors: unkno
 function reportCaught(
   ctx: RenderContext | ClientContext,
   error: unknown,
-  masked: ReturnType<typeof toHamurError>,
+  masked: ReturnType<typeof toPageError>,
 ): void {
   if (ctx.app.event) {
     if (typeof error === "object" && error !== null) {
@@ -112,7 +112,7 @@ export function routeBoundary(
   error: unknown,
 ): { component: unknown; error: ErrorPageProps; id: string; caught: BoundaryKind } | undefined {
   if (!entry.boundary || !boundaryCatches(error)) return undefined
-  const masked = toHamurError(publicError(ctx.app, error))
+  const masked = toPageError(publicError(ctx.app, error))
   const kind = boundaryKind(entry.boundary, masked)
   if (kind === undefined) return undefined
   const component = kind === "not-found" ? entry.boundary.notFound : entry.boundary.error

@@ -114,6 +114,36 @@ export function foreignStatus(value: unknown): number | undefined {
   return typeof found === "number" && errorStatus(found) === found ? found : undefined
 }
 
+/** A same-origin `FetchError`: what another route of the app answered. */
+export function isLocalFetchError(value: unknown): boolean {
+  if (!(value instanceof Error) || value.name !== "FetchError") return false
+  const { url } = value as { url?: unknown }
+  return typeof url === "string" && url.startsWith("/") && !url.startsWith("//")
+}
+
+const foreign = new WeakSet<HamurError>()
+
+/** Marks an error whose status is another library's or server's: a component may read it, no answer takes it. */
+export function markForeign(error: HamurError): HamurError {
+  if (error.status !== 500) foreign.add(error)
+  return error
+}
+
+/** The error an answer or an error page shows for `error`, made from `thrown`: a 500 in place of a foreign status. */
+export function answerError(error: HamurError, thrown: unknown): HamurError {
+  if (!foreign.has(error)) return error
+  return new HamurError({
+    ...(error.message === statusText(error.status) ? {} : { message: error.message }),
+    data: error.data,
+    fatal: error.fatal,
+    cause: thrown,
+  })
+}
+
+export function toPageError(thrown: unknown): HamurError {
+  return answerError(toHamurError(thrown), thrown)
+}
+
 export class HamurError<D = unknown> extends Error {
   readonly status: number
   readonly statusText: string
@@ -243,7 +273,8 @@ export function toHamurError(value: unknown): HamurError {
       fatal: fatal === true,
       cause: value,
     })
-    return value.name === "HamurError" ? withCode(error, own) : error
+    if (value.name === "HamurError") return withCode(error, own)
+    return isLocalFetchError(value) ? error : markForeign(error)
   }
   if (typeof value === "string") return createError(value)
   if (typeof value === "object" && value !== null && typeof (value as ErrorPageProps).status === "number") {

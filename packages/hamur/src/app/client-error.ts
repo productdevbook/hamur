@@ -1,7 +1,7 @@
 import type { Hooks } from "../hooks/index.ts"
 import type { AppErrorSource } from "../shared/client-reports.ts"
 import { logClient } from "./client-log.ts"
-import { isHamurError, toHamurError, type ErrorStore, type HamurError } from "./error.ts"
+import { isHamurError, toHamurError, toPageError, type ErrorStore, type HamurError } from "./error.ts"
 import type { AppHooks } from "./hooks.ts"
 
 export interface ClientErrorApp {
@@ -71,7 +71,7 @@ export function reportClientError(
   { render, source = render ? "render" : "hook" }: ReportClientErrorOptions,
 ): void {
   if (typeof thrown === "object" && thrown !== null && shown.has(thrown)) return
-  const error = toHamurError(thrown)
+  const error = toPageError(thrown)
   callAppError(app, error, source)
   if (!render) {
     if (isHamurError(thrown) && thrown.fatal) show(app, error)

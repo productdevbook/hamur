@@ -143,7 +143,7 @@ test("on the server the call throws the handler's own error, which the guard nar
   expect(isHamurError(error, 422, createPost) && error.data?.field).toBe("title")
 })
 
-test("a call in process during SSR fails as the same call over the wire: declared, foreign-status, hook-chosen and masked errors", async () => {
+test("a call in process during SSR fails as the same call over the wire: declared, foreign, hook-chosen and masked errors", async () => {
   const fns: Record<string, Handler<never, unknown>> = {
     declared: createPost as never,
     foreign: defineHandler({
@@ -215,7 +215,7 @@ test("a call in process during SSR fails as the same call over the wire: declare
   expect(ssr).toEqual(wire)
   expect(ssr).toEqual({
     declared: { hamur: true, status: 409, message: "Taken", data: { conflictId: 7, at: new Date(5) } },
-    foreign: { hamur: true, status: 409, message: "Conflict", data: undefined },
+    foreign: { hamur: true, status: 500, message: "Internal Server Error", data: undefined },
     hooked: { hamur: true, status: 409, message: "Taken", data: { conflictId: 2 } },
     leak: { hamur: true, status: 500, message: "Internal Server Error", data: undefined },
   })

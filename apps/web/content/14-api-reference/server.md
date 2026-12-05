@@ -1469,7 +1469,7 @@ Throw it from a resolver to answer with that message and `extensions`. A thrown 
 
 ### `createError`, `isHamurError`, `HamurError`, `CreateErrorOptions`
 
-The same functions as in [`hamur/app`](/api-reference/app). In a handler, a thrown `HamurError` answers with its status, its `statusText` as the status line text, and a JSON body `{ status, statusText?, message, data? }` (`statusText` only when it is not the default text of the status), or the error page for a browser that asks for HTML; these negotiated answers carry `Vary: Accept`. Any other thrown value with a numeric `status` (else `statusCode`) from 400 to 599, such as the `FetchError` of a `$fetch` that got a 404, answers with that status, the status text in production and its own message in dev, and no `data`; every other value answers 500. A response with status 101, 204, 205 or 304, and every answer to `HEAD`, has no body.
+The same functions as in [`hamur/app`](/api-reference/app). In a handler, a thrown `HamurError` answers with its status, its `statusText` as the status line text, and a JSON body `{ status, statusText?, message, data? }` (`statusText` only when it is not the default text of the status), or the error page for a browser that asks for HTML; these negotiated answers carry `Vary: Accept`. The `FetchError` of a `$fetch` to the app's own URL answers with the status it got. Every other thrown value answers 500, also one with a `status` or `statusCode`, with `Internal Server Error` as the message in production and its own message in dev, and no `data`. A response with status 101, 204, 205 or 304, and every answer to `HEAD`, has no body.
 
 @include samples/api/server-error.ts
 

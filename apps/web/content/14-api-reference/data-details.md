@@ -48,7 +48,7 @@ An entry is dropped when no component on screen uses its key, so a page visited 
 
 ### Errors in production
 
-`error` is what you threw with `createError`, with its status, message and `data`. Any other error becomes a 500 `Internal Server Error` without `data`, or keeps its own HTTP status with that status's text. The original is in the server log.
+`error` is what you threw with `createError`, with its status, message and `data`. Any other error becomes a 500 `Internal Server Error` without `data`. One with an HTTP status, such as the `FetchError` of another server, keeps that status in `error.status` with the status's text; a page that throws it answers 500. The original is in the server log.
 
 ## `load`
 

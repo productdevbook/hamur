@@ -1006,7 +1006,7 @@ test("a failing loader on navigation shows the error page at the target URL", as
   console.error = () => {}
   try {
     const { updates, app, errors, navigator } = errorSetup(() =>
-      jsonResponse({ routes: { fast: { error: Object.assign(new Error("teapot"), { status: 418 }) } } }),
+      jsonResponse({ routes: { fast: { error: createError({ status: 418, message: "teapot" }) } } }),
     )
     await navigator.navigate("/fast")
     expect(updates).toEqual([
@@ -1955,7 +1955,7 @@ test("a loader error on a client navigation calls app:error once", () =>
   quiet(async () => {
     const { hooked, navigator } = renderFailureSetup(
       () => false,
-      async () => routesAnswer({ fast: { error: Object.assign(new Error("teapot"), { status: 418 }) } }),
+      async () => routesAnswer({ fast: { error: createError({ status: 418, message: "teapot" }) } }),
     )
     await navigator.navigate("/fast")
     await Bun.sleep(0)
@@ -1987,7 +1987,7 @@ test("the navigation state is idle after the error page", () =>
   quiet(async () => {
     const { updates, navigator } = renderFailureSetup(
       () => false,
-      async () => routesAnswer({ fast: { error: Object.assign(new Error("teapot"), { status: 418 }) } }),
+      async () => routesAnswer({ fast: { error: createError({ status: 418, message: "teapot" }) } }),
     )
     await navigator.navigate("/fast")
     expect(updates).toEqual(["error"])
@@ -4913,8 +4913,7 @@ describe("the router API", () => {
     quiet(async () => {
       const { navigator, updates } = routerSetup({
         errorPage: "E",
-        respond: () =>
-          jsonResponse({ routes: { fast: { error: Object.assign(new Error("teapot"), { status: 418 }) } } }),
+        respond: () => jsonResponse({ routes: { fast: { error: createError({ status: 418, message: "teapot" }) } } }),
       })
       const seen: Array<[number, string | undefined, number]> = []
       const remove = navigator.onError((error, to) => void seen.push([error.status, to?.name, updates.length]))
