@@ -966,6 +966,46 @@ describe("the repaint before a click navigation", () => {
       expect(requests).toEqual(["/docs"])
       expect(navigator.get().state).toBe("idle")
     })
+
+    const prefetchedDocs = async () => {
+      const requests: string[] = []
+      const app = testApp()
+      const started: string[] = []
+      app.hooks!.hook("page:beforeNavigate", ({ to }) => void started.push(to!.path))
+      navigator = makeNavigator({
+        app,
+        root,
+        routes: [page("index", "/"), page("docs", "/docs", true), page("other", "/other")],
+        baseURL: "/",
+        payload: {},
+        adapter: { update() {} },
+        fetch: async (input) => (requests.push(input), routesAnswer({ docs: { title: "Docs" } })),
+      })
+      await navigator.prefetch("/docs")
+      requests.length = 0
+      return { requests, started, navigator }
+    }
+
+    test("two quick clicks on the page a prefetch holds keep it: the loader runs once and the page starts once", async () => {
+      const { requests, started } = await prefetchedDocs()
+      click("/docs")
+      click("/docs")
+      await settle()
+      await until(() => location.href === "http://localhost/docs")
+      expect(started).toEqual(["/docs"])
+      expect(requests).toEqual([])
+    })
+
+    test("a click on another page after a held click drops the held page's prefetch", async () => {
+      const { requests, started, navigator } = await prefetchedDocs()
+      click("/docs")
+      click("/other")
+      await settle()
+      await until(() => location.href === "http://localhost/other")
+      expect(started).toEqual(["/other"])
+      await navigator.navigate("/docs")
+      expect(requests).toEqual(["/docs"])
+    })
   })
 })
 

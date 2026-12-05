@@ -1462,6 +1462,7 @@ export function createNavigator({
   }
   let destroyed = false
   let clickCounter = 0
+  let clickPage = ""
   /** A click while the first page hydrates stays a document load until `start` hands the clicks over or the page settled. */
   let takingClicks = !hydrated
   let errorValue = initialError
@@ -5072,6 +5073,11 @@ export function createNavigator({
       return true
     }
     const click = ++clickCounter
+    const page = pageOf(target.href)
+    clickPage = page
+    const abandon = () => {
+      if (destroyed || clickPage !== page) dropSharedPrefetches(page)
+    }
     if (
       options.mask === undefined &&
       !anchor.hasAttribute("data-hamur-trim") &&
@@ -5079,14 +5085,14 @@ export function createNavigator({
     ) {
       const seen = navigations
       nextTask(() => {
-        if (destroyed || click !== clickCounter || seen !== navigations)
-          return dropSharedPrefetches(pageOf(target.href))
+        if (destroyed || click !== clickCounter) return abandon()
+        if (seen !== navigations) return dropSharedPrefetches(page)
         begin()
       })
       return true
     }
     void new Promise<void>((resolve) => requestAnimationFrame(() => void setTimeout(resolve, 0))).then(() => {
-      if (destroyed || click !== clickCounter) return dropSharedPrefetches(pageOf(target.href))
+      if (destroyed || click !== clickCounter) return abandon()
       begin()
     })
     return true
