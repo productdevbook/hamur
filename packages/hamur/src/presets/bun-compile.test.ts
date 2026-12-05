@@ -289,3 +289,31 @@ test("bun-compile runs the features bun runs", () => {
   expect(resolveFeatures(getPreset("bun-compile"))).toEqual(resolveFeatures(getPreset("bun")))
   expect(resolveFeatures(getPreset("netlify")).websockets).toBe("unsupported")
 })
+
+/** The `__hamurServeOptions` line of the server entry, which a debug build writes under `.hamur/virtual`. */
+async function serveOptions(root: string): Promise<string> {
+  const dir = join(root, ".hamur/virtual")
+  for await (const name of new Bun.Glob("**/*").scan({ cwd: dir })) {
+    const text = await Bun.file(join(dir, name)).text()
+    const line = text.split("\n").find((candidate) => candidate.includes("const __hamurServeOptions"))
+    if (line) return line
+  }
+  throw new Error("no server entry under .hamur/virtual")
+}
+
+describe("the entry options of server.http2 and server.http3", () => {
+  test("the bun-compile entry carries each flag that is true", async () => {
+    const app = await make(
+      { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
+      `, server: { http2: true, http3: true, https: { key: "k", cert: "c" } }`,
+    )
+    try {
+      await build(await createContext({ rootDir: app.root, debug: true }))
+      const line = await serveOptions(app.root)
+      expect(line).toContain("http2: true")
+      expect(line).toContain("http3: true")
+    } finally {
+      await app.cleanup()
+    }
+  }, 120_000)
+})

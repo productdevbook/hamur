@@ -1898,6 +1898,15 @@ export function validateConfig(config: HamurConfig): string[] {
   const unix = at("server.unix")
   if (unix !== undefined && (typeof unix !== "string" || unix === ""))
     problems.push(`server.unix must be a non-empty string path (got ${show(unix)})`)
+  for (const key of ["http2", "http3"]) {
+    const value = at(`server.${key}`)
+    if (value !== undefined && typeof value !== "boolean")
+      problems.push(`server.${key} must be a boolean (got ${show(value)})`)
+  }
+  if (at("server.http3") === true && typeof unix === "string" && unix !== "")
+    problems.push(
+      "server.http3 and server.unix cannot both be set: HTTP/3 listens on UDP and a Unix socket has no port",
+    )
 
   const serverCompress = at("server.compress")
   if (isObject(serverCompress)) {

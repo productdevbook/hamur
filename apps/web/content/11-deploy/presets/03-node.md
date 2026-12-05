@@ -37,6 +37,8 @@ Needs Node 24 (LTS) or newer. The entry uses `node:http` and serves `public/` it
 | `node.maxConnections`       | no cap                | a positive integer                                                                                         |
 | `node.cluster`              | unset                 | workers forked with `node:cluster`, a positive integer or `"auto"`; env `HAMUR_CLUSTER_WORKERS` wins       |
 
+The node server speaks HTTP/1.1; put a reverse proxy in front for HTTP/2 and HTTP/3. `server.http2` and `server.http3` are read by the `bun` preset only and warn here.
+
 ### Detection
 
 None. Name it with `--preset`, `preset` in the config or `HAMUR_PRESET`; no environment variable selects it.

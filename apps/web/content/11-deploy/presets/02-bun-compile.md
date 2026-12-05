@@ -30,6 +30,8 @@
 | `build.bytecode`    | `false`           | add Bun bytecode of the server to the executable          |
 | `server.https`      | unset             | as on `bun`; env `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` win |
 | `server.unix`       | unset             | as on `bun`; env `HAMUR_UNIX_SOCKET` wins                 |
+| `server.http2`      | `false`           | as on `bun`; env `HAMUR_HTTP2` wins; experimental in Bun  |
+| `server.http3`      | `false`           | as on `bun`; needs TLS; env `HAMUR_HTTP3` wins            |
 
 ### Detection
 
@@ -56,7 +58,7 @@ export default defineConfig({ preset: "bun-compile", bunCompile: { target: "bun-
 
 `build.bytecode: true` (default `false`) adds Bun bytecode of the server to the executable. It needs this preset, since Bun writes ESM bytecode only into a compiled executable; any other preset fails with `build.bytecode needs the bun-compile preset: Bun writes ESM bytecode only into a compiled executable`.
 
-The executable starts the server whenever it runs: it listens on `PORT` (default 3000) and `HOST`, drains on `SIGTERM` and `SIGINT`, and reads `HAMUR_SSL_KEY`, `HAMUR_SSL_CERT` and `HAMUR_UNIX_SOCKET` (or `server.https` and `server.unix`) as the [bun server](/deploy/presets/bun#https-and-unix-sockets) does. `hamur preview` runs it.
+The executable starts the server whenever it runs: it listens on `PORT` (default 3000) and `HOST`, drains on `SIGTERM` and `SIGINT`, and reads `HAMUR_SSL_KEY`, `HAMUR_SSL_CERT` and `HAMUR_UNIX_SOCKET` (or `server.https` and `server.unix`) as the [bun server](/deploy/presets/bun#https-and-unix-sockets) does. It reads `server.http2`, `server.http3`, `HAMUR_HTTP2` and `HAMUR_HTTP3` too ([HTTP/2 and HTTP/3](/deploy/presets/bun#http2-and-http3)). `hamur preview` runs it.
 
 - **Nothing is read from the directory it runs in.** It loads no `.env`, `bunfig.toml` or `tsconfig.json`; its environment is the host's.
 - **Public files are inside it.** `.output/public/` (the `.gz`, `.br` and `.zst` copies and the prerendered pages too) is embedded and answered with the same strong ETags, ranges and `Accept-Encoding` choice as on `bun`. `.output/public/` is still written, so you can serve it from a CDN.

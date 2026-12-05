@@ -587,3 +587,58 @@ describe("server.metrics on a preset without one long-lived process", () => {
     }
   }, 30_000)
 })
+
+describe("the build log of server.http2 and server.http3", () => {
+  const SSL = ["HAMUR_SSL_KEY", "HAMUR_SSL_CERT"] as const
+  const savedSsl = Object.fromEntries(SSL.map((key) => [key, process.env[key]]))
+  afterEach(() => {
+    for (const key of SSL) {
+      if (savedSsl[key] === undefined) delete process.env[key]
+      else process.env[key] = savedSsl[key]
+    }
+  })
+
+  async function warnings(preset: string, server: string): Promise<string[]> {
+    const created = await app({}, `export default { framework: "fake", preset: "${preset}", server: ${server} };`)
+    const records: LogRecord[] = []
+    const remove = addBuildLogSink({ write: (record) => void records.push(record) })
+    try {
+      await checkPreset(await createContext({ rootDir: created.root }), getPreset(preset))
+    } finally {
+      remove()
+    }
+    return records.filter((record) => record.level === "warn").map((record) => record.msg)
+  }
+
+  test("every preset but bun and bun-compile says each key is read by the bun preset only, node included", async () => {
+    for (const preset of ["node", "cloudflare"]) {
+      expect(await warnings(preset, "{ http2: true, http3: true }")).toEqual([
+        diagnostic("HAMUR_W2080", "server.http2 is read by the bun preset only"),
+        diagnostic("HAMUR_W2080", "server.http3 is read by the bun preset only"),
+      ])
+    }
+    expect(await warnings("node", "{ http2: true }")).toEqual([
+      diagnostic("HAMUR_W2080", "server.http2 is read by the bun preset only"),
+    ])
+    expect(await warnings("bun-compile", "{ http2: true }")).toEqual([])
+  }, 60_000)
+
+  test("server.http3 without server.https warns unless the build's environment holds both variables", async () => {
+    const warning = diagnostic(
+      "HAMUR_W2083",
+      "server.http3 needs TLS and server.https is not set; the server starts only with HAMUR_SSL_KEY and HAMUR_SSL_CERT set",
+    )
+    delete process.env.HAMUR_SSL_KEY
+    delete process.env.HAMUR_SSL_CERT
+    expect(await warnings("bun", "{ http3: true }")).toEqual([warning])
+    expect(await warnings("bun-compile", "{ http3: true }")).toEqual([warning])
+    process.env.HAMUR_SSL_KEY = "/tls/key.pem"
+    expect(await warnings("bun", "{ http3: true }")).toEqual([warning])
+    process.env.HAMUR_SSL_CERT = "/tls/cert.pem"
+    expect(await warnings("bun", "{ http3: true }")).toEqual([])
+    delete process.env.HAMUR_SSL_KEY
+    delete process.env.HAMUR_SSL_CERT
+    expect(await warnings("bun", "{ http3: true, https: { key: '/k', cert: '/c' } }")).toEqual([])
+    expect(await warnings("bun", "{ http2: true }")).toEqual([])
+  }, 60_000)
+})

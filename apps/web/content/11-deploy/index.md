@@ -106,6 +106,8 @@ The Limits section of each preset page lists the same levels in words, with the 
 
 ## Platforms
 
+On Cloudflare, Vercel, Netlify and the other platforms, HTTP/2 and HTTP/3 are the platform's; `server.http2` and `server.http3` are read by `bun` only ([HTTP/2 and HTTP/3](/deploy/presets/bun#http2-and-http3)).
+
 - [Workers events](/deploy/platforms/workers-events): `scheduled`, `queue`, `email` and `tail` on the `cloudflare` preset.
 - [Dev bindings and typed env](/deploy/platforms/dev-bindings): the Cloudflare bindings in `hamur dev`, `event.runtime.env` types and `useRuntimeEnv()`.
 - [Server entry exports and pipeline](/deploy/platforms/server-entry): `fetch`, `listen` and `renderPage` of the built entry, and `defineServer` `fetch` with `hamur/pipeline`.

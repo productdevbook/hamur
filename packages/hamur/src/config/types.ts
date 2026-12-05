@@ -606,6 +606,10 @@ export interface HamurConfig extends ModuleOptionsConfig {
     https?: { key: string; cert: string; ca?: string; passphrase?: string }
     /** The bun and node presets listen on this Unix socket instead of `PORT`. Env `HAMUR_UNIX_SOCKET` wins. */
     unix?: string
+    /** The `bun` preset also serves HTTP/2 on the port: over TLS by ALPN, without TLS by prior knowledge (h2c). Env `HAMUR_HTTP2` wins. Experimental in Bun. Default `false`. */
+    http2?: boolean
+    /** The `bun` preset also listens for HTTP/3 (QUIC) on the same port number over UDP; needs TLS and no Unix socket. Env `HAMUR_HTTP3` wins. Experimental in Bun. Default `false`. */
+    http3?: boolean
     /** An absolute `http:` or `https:` URL; a request no public file, server route or page answers is proxied there instead of the 404. Unset by default. */
     fallbackProxy?: string
     openapi?: boolean | OpenAPIConfig
@@ -881,6 +885,8 @@ export interface ResolvedConfig {
     staticRoutesMax: number
     https?: { key: string; cert: string; ca?: string; passphrase?: string }
     unix?: string
+    http2?: boolean
+    http3?: boolean
     fallbackProxy?: string
     openapi:
       | false
