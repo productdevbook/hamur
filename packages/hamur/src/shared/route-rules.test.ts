@@ -295,6 +295,22 @@ test("a file name stands for its route only as a served file, and a path with an
   }
 })
 
+test("the rule of a page covers its files in every percent-encoded spelling the file lookup decodes", () => {
+  const basicAuth = { username: "admin", password: "x" }
+  const access = createAccessRules({ "/admin": { basicAuth } }, "basicAuth")
+  for (const path of [
+    "/admin/_payload.json",
+    "/admin/%5Fpayload.json",
+    "/admin/_payload%2Ejson",
+    "/%61dmin/%5fpayload%2ejson",
+    "/admin/%69ndex.html",
+    "/admin%2Ehtml",
+    "/admin/_payload%2Ejson%2Egz",
+  ])
+    expect([path, access.match(path).file]).toEqual([path, basicAuth])
+  expect(access.match("/other/%5Fpayload.json").file).toBeUndefined()
+})
+
 test("a rewrite target fills ** as a redirect does and must be an app path; its query is the request's with the target's keys over it", () => {
   const rules = createRouteRules({ "/old/**": { rewrite: "/new/**" }, "/old/fixed": { rewrite: "/about?tab=1" } })
   expect(ruleTarget("/new/**", rules.match("/old/a/b"), "rewrite")).toBe("/new/a/b")

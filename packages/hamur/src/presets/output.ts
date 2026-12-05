@@ -404,7 +404,7 @@ export function branchRoutes(table: Record<string, string>): Map<string, string[
 /** Cloudflare allows at most this many `assets.run_worker_first` entries. */
 const WORKER_FIRST_LIMIT = 100
 
-/** A route rule pattern as Cloudflare `run_worker_first` patterns, where `*` also matches `/`; an exact path also as its `/`, `.html` and `/index.html` names, so every `html_handling` mode reaches the worker, each static segment raw and percent-encoded. */
+/** A route rule pattern as Cloudflare `run_worker_first` patterns, where `*` also matches `/`; an exact path also as its `/`, `.html`, `/index.html` and `/_payload.json` names, so every `html_handling` mode and the page's payload file reach the worker, each static segment raw and percent-encoded. */
 export function workerFirstPatterns(pattern: string, baseURL: string): string[] {
   const patterns = new Set<string>()
   const segments = ruleSegments(pattern)
@@ -426,6 +426,7 @@ export function workerFirstPatterns(pattern: string, baseURL: string): string[] 
       if (!rest && !one.endsWith("*")) {
         patterns.add(`${one}/`)
         patterns.add(`${one}/index.html`)
+        patterns.add(`${one}/_payload.json`)
       }
     }
     if (rest) patterns.add(`${path}/*`)
@@ -512,7 +513,7 @@ export function runWorkerFirst(
       others.push("headers")
     if (!guards.length && !others.length) continue
     needed.push({ pattern, paths, guards, others: [...new Set(others)] })
-    for (const path of paths) patterns.add(path)
+    for (const path of paths) if (guards.length || !path.endsWith("/_payload.json")) patterns.add(path)
   }
   const written: Array<[string, string]> = [
     ...(configured ?? []).map((path): [string, string] => [path, "cloudflare.runWorkerFirst"]),

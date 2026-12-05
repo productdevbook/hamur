@@ -537,6 +537,40 @@ describe("createAsyncData", () => {
     expect(store.hydrating).toBe(false)
   })
 
+  test("prime stores the page's entries without hydrating: a first call runs no handler until endHydration, and an entry on screen stays", async () => {
+    const store = createAsyncData()
+    let runs = 0
+    const run = async () => `run ${++runs}`
+    await store.fetch("user", run).promise
+    store.subscribe("user", () => {})
+    store.prime({ user: { data: "file" }, page: { data: "file" }, failed: { error: new Error("x") } })
+    expect([store.hydrating, store.get("user")!.data, store.has("failed")]).toEqual([false, "run 1", false])
+    expect(store.fetch("page", run, { cached: undefined }).status).toBe("success")
+    expect(store.get("page")!.data).toBe("file")
+    expect(runs).toBe(1)
+    store.endHydration()
+    await store.fetch("page", run, { cached: undefined }).promise
+    expect(store.get("page")!.data).toBe("run 2")
+  })
+
+  test("renewPrimed runs the handler of a primed entry still in use, and leaves one that ran or was set here", async () => {
+    const store = createAsyncData()
+    const entries = { user: { data: "file" }, edited: { data: "file" }, gone: { data: "file" } }
+    store.prime(entries)
+    const runs: string[] = []
+    for (const key of Object.keys(entries))
+      store.fetch(key, async () => (runs.push(key), "live"), { cached: undefined })
+    for (const key of ["user", "edited"]) store.subscribe(key, () => {})
+    store.endHydration()
+    store.setData("edited", "mine")
+    expect(runs).toEqual([])
+    store.renewPrimed()
+    await store.settled()
+    expect([runs, store.get("user")!.data, store.get("edited")!.data]).toEqual([["user"], "live", "mine"])
+    store.renewPrimed()
+    expect(runs).toEqual(["user"])
+  })
+
   test("a server: false entry first called after restore waits for endHydration", async () => {
     const store = createAsyncData()
     store.restore({})

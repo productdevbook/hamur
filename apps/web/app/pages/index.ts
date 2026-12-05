@@ -64,6 +64,8 @@ const PRINCIPLES: Array<[string, string]> = [
 const tiles = (items: string[]): string =>
   `<ul class="ds-list ds-card hp-tiles">${items.map((item) => `<li>${item}</li>`).join("")}</ul>`
 
+export const meta = { rules: { prerender: true } }
+
 export default function Home(): string {
   const { block, page } = useData<{ file: string; block: MdElement; page: string }>()
   useHead({ title: "A full-stack web framework for Bun", meta: [{ name: "description", content: DESCRIPTION }] })

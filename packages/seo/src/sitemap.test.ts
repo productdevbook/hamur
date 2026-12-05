@@ -42,6 +42,19 @@ describe("sitemapPaths", () => {
     ).toEqual(["/", "/about", "/extra", "/pricing"])
   })
 
+  test("a /** rule with prerender: true does not list the files that have a rule of their own", () => {
+    const headers = { "cache-control": "no-cache" }
+    const rules = {
+      "/**": { prerender: true as const },
+      "/_version.json": { headers },
+      "/sw.js": { headers },
+      "/robots.txt": { swr: 600 },
+      "/sitemap.xml": { swr: 600 },
+      "/about": { headers },
+    }
+    expect(sitemapPaths({ ...base, rules })).toEqual(["/about"])
+  })
+
   test("a noindex rule, a redirect rule and an exclude pattern leave a path out", () => {
     const rules = { "/admin/**": { noindex: true }, "/old": { redirect: "/new" }, "/admin/public": { noindex: false } }
     const pages = ["/", "/admin", "/admin/users", "/admin/public", "/old", "/private/a", "/private/b/c", "/kept"]

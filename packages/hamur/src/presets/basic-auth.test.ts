@@ -92,13 +92,22 @@ for (const runtime of ["bun", "node"] as const) {
     })
 
     test("an exact-path rule also guards the files that serve its path", async () => {
-      for (const path of ["/exact", "/exact/", "/exact/index.html", "/exact.html"]) {
+      for (const path of [
+        "/exact",
+        "/exact/",
+        "/exact/index.html",
+        "/exact.html",
+        "/exact/_payload.json",
+        "/exact/%5Fpayload.json",
+        "/exact/_payload%2Ejson",
+      ]) {
         const answer = await fetch(`${served.origin}${path}`, { headers: { accept: "text/html" } })
         expect([path, answer.status, answer.headers.get("www-authenticate")]).toEqual([path, 401, CHALLENGE])
         expect(await answer.text()).not.toMatch(/exact rendered|exact file/)
       }
       const headers = { authorization: basic("admin:s3cret:ü") }
       expect(await (await fetch(`${served.origin}/exact/index.html`, { headers })).text()).toContain("exact rendered")
+      expect((await fetch(`${served.origin}/exact/_payload.json`, { headers })).status).toBe(200)
     })
 
     test("wrong, malformed and Bearer credentials answer 401", async () => {

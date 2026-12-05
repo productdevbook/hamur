@@ -25,7 +25,7 @@ function cdnTarget(to: string): string | undefined {
 }
 
 /** Whether a request can match both patterns; unsure counts as yes. */
-function overlaps(a: RuleSegment[], b: RuleSegment[]): boolean {
+export function overlaps(a: RuleSegment[], b: RuleSegment[]): boolean {
   for (let at = 0; ; at++) {
     const x = a[at]
     const y = b[at]

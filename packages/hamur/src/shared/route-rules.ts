@@ -864,6 +864,12 @@ export function matchRouteRules(routeRules: RouteRuleTable, request: RouteRuleQu
   return resolveRouteRules(createRouteRules(routeRules), request)
 }
 
+/** The path with its last segment in one spelling, since the file lookup decodes it: `/a/%5Fpayload%2Ejson` is `/a/_payload.json`. */
+function plainName(path: string): string {
+  const cut = path.lastIndexOf("/") + 1
+  return `${path.slice(0, cut)}${encodeURIComponent(decodeSegment(path.slice(cut)))}`
+}
+
 /**
  * The `basicAuth` or `ipRestriction` rule of a path, twice. `file` holds when a file of the asset table answers the path:
  * a path that is a file stands for its route (`/admin/index.html` is `/admin`), whose rule decides when it has one, `false` included.
@@ -890,7 +896,7 @@ export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
   return {
     match(path, request) {
       const route = compiled.match(path, request).rule[key]
-      const served = pathSegments(path).raw.includes("") ? undefined : routeOfFile(path)
+      const served = pathSegments(path).raw.includes("") ? undefined : routeOfFile(plainName(path))
       const stands = served === undefined ? undefined : compiled.match(served, request).rule[key]
       return { file: stands !== undefined ? stands : route, route }
     },

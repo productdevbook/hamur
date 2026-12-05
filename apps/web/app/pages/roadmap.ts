@@ -18,6 +18,8 @@ const id = (milestone: Milestone) => `<span class="rm-id">${escapeHtml(milestone
 const phase = (title: string, sub: string, side: string) =>
   `<div class="rm-phase"><h3>${title}</h3><span>${sub}</span><span>${side}</span></div>`
 
+export const meta = { rules: { prerender: true } }
+
 export default function Roadmap(): string {
   const description = "What is built, what is being built and what is planned before 1.0."
   useHead({ title: "Roadmap", meta: [{ name: "description", content: description }] })

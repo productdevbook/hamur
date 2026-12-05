@@ -3970,7 +3970,7 @@ export function createAppHandler({
     if (isPrerender(request)) options = withoutHtmlSibling(url, options)
     const tenant = forTenant(event)
     if (!isDraftRequest(event) && !baseMoved && !tenant) return servePublic(request, options)
-    if ((baseMoved || tenant) && PAYLOAD_FILE.test(url.pathname)) return undefined
+    if (PAYLOAD_FILE.test(url.pathname)) return undefined
     const headers = new Headers(request.headers)
     for (const name of ["if-none-match", "if-modified-since", "if-range", "range"]) headers.delete(name)
     const probe = await servePublic(new Request(request.url, { method: "HEAD", headers }), options)
@@ -3999,8 +3999,8 @@ export function createAppHandler({
     if (stripBase(url.pathname, baseURL) === undefined) return undefined
     const binding = runtimeInfo(event).env?.ASSETS as { fetch(request: Request): Promise<Response> } | undefined
     if (typeof binding?.fetch !== "function") return undefined
-    if (forTenant(event) && PAYLOAD_FILE.test(url.pathname)) return undefined
     const draft = isDraftRequest(event) || forTenant(event)
+    if (draft && PAYLOAD_FILE.test(url.pathname)) return undefined
     let asked = request
     if (draft) {
       const headers = new Headers(request.headers)

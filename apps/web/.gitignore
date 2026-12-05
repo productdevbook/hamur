@@ -1,6 +1,5 @@
 node_modules
 .hamur
 .output
-.output-worker
 /test/versions-*/
 /test/mcp-*/
