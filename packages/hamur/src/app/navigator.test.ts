@@ -4977,7 +4977,7 @@ describe("the router API", () => {
 })
 
 describe("layout load files", () => {
-  function loadSetup() {
+  function loadSetup(payload: Record<string, unknown> = {}, options: Partial<NavigatorOptions> = {}) {
     const runs = { layout: 0, a: 0 }
     const seen: unknown[] = []
     const sent: string[] = []
@@ -5028,12 +5028,14 @@ describe("layout load files", () => {
         state: {},
         config: {},
         serverRendered: true,
+        ...payload,
       },
       adapter: { update: () => {} },
       fetch: async (input) => {
         sent.push(input)
         return jsonResponse({ routes: {} })
       },
+      ...options,
     })
     navigator = nav
     return { nav, runs, seen, sent }
@@ -5049,6 +5051,19 @@ describe("layout load files", () => {
     expect(runs.layout).toBe(1)
     expect(seen.at(-1)).toEqual({ user: "ada", run: 1 })
     expect(sent).toEqual([])
+  })
+
+  test("after a prerendered document the first navigation runs the layout's load, unless the browser loaded its data", async () => {
+    const options = { hydrated: true, data: { staleTime: Infinity } }
+    const { nav, runs, seen } = loadSetup({ prerendered: true, loadedAt: Date.now() }, options)
+    await nav.navigate("/b")
+    expect([runs.layout, seen]).toEqual([1, [{ user: "ada", run: 1 }]])
+    await nav.navigate("/a")
+    expect([runs.layout, runs.a]).toEqual([1, 1])
+    nav.destroy()
+    const loaded = loadSetup({ prerendered: true, omitted: ["layout:default"] }, options)
+    await loaded.nav.navigate("/b")
+    expect(loaded.runs.layout).toBe(0)
   })
 })
 

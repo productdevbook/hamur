@@ -641,6 +641,7 @@ async function startApp(
       initial: hydrating
         ? (((payload.data as Record<string, unknown> | undefined)?.$async ?? {}) as CreateAsyncDataOptions["initial"])
         : undefined,
+      prerendered: payload.prerendered === true,
     }),
     config: {
       ...((payload.config as AppConfigs | undefined) ?? { public: {} }),

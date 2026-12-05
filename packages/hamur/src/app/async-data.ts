@@ -113,7 +113,7 @@ export interface AsyncData {
    * stored, and until `endHydration()` a component's first call of it attaches its handler without running it.
    */
   prime(entries: Record<string, AsyncDataSaved>): void
-  /** A page not read from a payload file is on screen: each entry `prime` stored that a component still uses runs its handler. */
+  /** A page not read from a payload file is on screen: each entry with the build's data that a component still uses runs its handler. */
   renewPrimed(): void
 }
 
@@ -131,6 +131,8 @@ export interface CreateAsyncDataOptions {
   ssr?: boolean
   /** `payload.data["$async"]` of the server render. */
   initial?: Record<string, AsyncDataSaved>
+  /** `initial` is of a prerendered page, so `renewPrimed()` runs its entries too. */
+  prerendered?: boolean
   /** What a rejected run stores as `error` (the server's masking); `toHamurError` by default. */
   mask?: (error: unknown) => HamurError
   /** What a thrown redirect stores as `redirect` (the server's target checks); a throw here is the run's error. */
@@ -147,7 +149,7 @@ interface Slot {
   controller?: AbortController
   /** When the entry last started, settled or was stored, on the navigator's clock. */
   changedAt?: number
-  /** The data is the one `prime` stored. */
+  /** The data is the build's: `prime` stored it, or the prerendered page the app started on. */
   primed?: boolean
   /** The handler returned a `LiveQuery`. */
   live?: boolean
@@ -162,6 +164,7 @@ const clock = () => globalThis.performance?.now() ?? Date.now()
 export function createAsyncData({
   ssr = false,
   initial,
+  prerendered = false,
   mask = toHamurError,
   redirect = (target) => target,
   shared,
@@ -317,7 +320,8 @@ export function createAsyncData({
     }
   }
 
-  if (initial) for (const [key, saved] of Object.entries(initial)) slots.set(key, restored(saved))
+  if (initial)
+    for (const [key, saved] of Object.entries(initial)) slots.set(key, { ...restored(saved), primed: prerendered })
 
   function start(key: string, slot: Slot, soon = false): Promise<void> {
     unfollow(slot)
@@ -570,7 +574,8 @@ export function createAsyncData({
         if (since !== undefined && previous?.changedAt !== undefined && previous.changedAt > since) continue
         if (previous) stop(previous)
         deferred.delete(key)
-        slots.set(key, restored(saved))
+        // Without `since` the data may be `initial` again, revived by the plugins' types.
+        slots.set(key, { ...restored(saved), primed: since === undefined && previous?.primed === true })
         notify(key)
       }
     },
