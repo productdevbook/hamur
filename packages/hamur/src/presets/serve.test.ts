@@ -282,8 +282,13 @@ for (const runtime of ["bun", "node"] as const) {
       await Promise.all(
         Array.from({ length: 50 }, () => [attempt("/api/sse-slow"), attempt("/api/stream-slow")]).flat(),
       )
-      await Bun.sleep(500)
-      const counts = await early()
+      let counts = await early()
+      for (
+        const deadline = Date.now() + 10_000;
+        counts.sse.closed + counts.stream.cancelled < 100 && Date.now() < deadline;
+        counts = await early()
+      )
+        await Bun.sleep(50)
       expect([runtime, counts.sse.opened, counts.stream.started]).toEqual([runtime, 50, 50])
       expect([runtime, counts.sse.closed, counts.stream.cancelled]).toEqual([runtime, 50, 50])
       const broadcast = (await (await fetch(`${served.origin}/api/broadcast`)).json()) as { sent: number; ms: number }

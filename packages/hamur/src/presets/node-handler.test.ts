@@ -240,15 +240,16 @@ for (const runtime of ["bun", "node"] as const) {
       const answer = await get("/legacy/stream")
       const reader = answer.body!.getReader()
       const decoder = new TextDecoder()
-      const first = await reader.read()
-      expect(decoder.decode(first.value)).toBe("one\n")
-      let rest = ""
+      const first = decoder.decode((await reader.read()).value)
+      expect(first).toStartWith("one\n")
+      expect(first).not.toContain("done")
+      let all = first
       for (;;) {
         const { done, value } = await reader.read()
         if (done) break
-        rest += decoder.decode(value)
+        all += decoder.decode(value)
       }
-      expect(rest).toBe("two\nthree\ndone\n")
+      expect(all).toBe("one\ntwo\nthree\ndone\n")
     })
 
     test("next() reaches the page, and next(error) is a 500", async () => {

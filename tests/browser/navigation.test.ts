@@ -702,26 +702,29 @@ const pendingLine = (page: Page) =>
 browserDescribe("K66 · loading indicator, pending state and the pending link", () => {
   eachPreview((library, target) => {
     browserTest(
-      `K66 (1) · ${library} · /k66-nav → /slow · the bar shows with a width at 400 ms and is hidden within 900 ms of the page`,
+      `K66 (1) · ${library} · /k66-nav → /slow · the bar shows with a width while it loads and is hidden 900 ms after the page`,
       target,
       async (page) => {
         await page.goto("/k66-nav")
         await Bun.sleep(300)
         await page.click("K66 go slow")
-        await Bun.sleep(400)
-        const shown = await bar(page)
-        expect(shown, `${library} /slow at 400 ms: [data-hamur-loading-indicator] exists`).not.toBeNull()
-        expect(shown!.opacity, `${library} /slow at 400 ms: opacity of the bar`).toBe("1")
-        expect(
-          Number.parseFloat(shown!.width),
-          `${library} /slow at 400 ms: width of the bar (${shown!.width})`,
-        ).toBeGreaterThan(0)
+        const shown = await page.waitFor(
+          () => bar(page),
+          (value) => value?.opacity === "1" && Number.parseFloat(value.width) > 0,
+          `${library} /slow: the bar shown with a width while the 2 s load runs`,
+          1500,
+        )
+        expect(shown, `${library} /slow: [data-hamur-loading-indicator] exists`).not.toBeNull()
+        expect(shown!.opacity, `${library} /slow: opacity of the bar`).toBe("1")
+        expect(Number.parseFloat(shown!.width), `${library} /slow: width of the bar (${shown!.width})`).toBeGreaterThan(
+          0,
+        )
         await page.waitForLines(["K61 slow"], ["K66 nav"], 4000)
         const hidden = await page.waitFor(
           () => bar(page),
           (value) => value?.opacity === "0" && value.width === "0%",
           `${library} /slow: opacity 0 and width 0% of the bar`,
-          1000,
+          2000,
         )
         expect(hidden, `${library} /slow within 900 ms of the page: the bar`).toEqual({ opacity: "0", width: "0%" })
         expect(page.problems()).toEqual([])

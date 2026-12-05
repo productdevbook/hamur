@@ -84,7 +84,11 @@ browserDescribe(".md imports in both bundles", () => {
           await page.waitForText("Third part")
           expect(plain(await served(server!.origin))).toContain("<strong>edited</strong>")
           expect(fromServer(await served(server!.origin), "count")).toBe("3")
-          expect(await fromDom(page, "count")).toBe("3")
+          await page.waitFor(
+            () => fromDom(page, "count"),
+            (count) => count === "3",
+            "the count of the edited headings",
+          )
           expect(page.problems()).toEqual([])
         },
         90_000,
