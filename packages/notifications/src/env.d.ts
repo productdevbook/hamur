@@ -9,7 +9,7 @@ declare module "#hamur/notifications/config" {
   export const loadMail:
     | (() => Promise<{
         deliverMail(
-          message: import("@hamur/mail").MailMessage,
+          message: import("./types.ts").MailMessage,
           delivery: { id: string; site?: string; queued: boolean },
           log: Pick<import("hamur/server").Logger, "error">,
         ): Promise<Error | undefined>

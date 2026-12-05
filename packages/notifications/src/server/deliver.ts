@@ -1,6 +1,5 @@
-import type { MailMessage } from "@hamur/mail"
 import type { Logger } from "hamur/server"
-import type { Delivery, DeliveryRecord, NotificationOptions, Recipient, WebhookTarget } from "../types.ts"
+import type { Delivery, DeliveryRecord, MailMessage, NotificationOptions, Recipient, WebhookTarget } from "../types.ts"
 import type { openTopic } from "./broadcast.ts"
 import type { Inbox } from "./inbox.ts"
 
