@@ -16,3 +16,16 @@ test("measured times replace recorded ones, and a file that is gone loses its en
     ["a.test.ts", 200],
   ])
 })
+
+test("the old time a shard's file holds for the file of another shard does not replace the measured one", () => {
+  const merged = mergeTimings(
+    { version: 1, files: { "a.test.ts": 900, "b.test.ts": 500, "c.test.ts": 400 } },
+    [
+      { version: 1, files: { "a.test.ts": 200, "b.test.ts": 500, "c.test.ts": 400 } },
+      { version: 1, files: { "a.test.ts": 900, "b.test.ts": 600, "c.test.ts": 400 } },
+      { version: 1, files: { "a.test.ts": 900, "b.test.ts": 500, "c.test.ts": 100 } },
+    ],
+    () => true,
+  )
+  expect(merged.files).toEqual({ "b.test.ts": 600, "a.test.ts": 200, "c.test.ts": 100 })
+})

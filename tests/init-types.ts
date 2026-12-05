@@ -124,10 +124,10 @@ function starterTypechecks(app: SharedStarter) {
         const tests = await run(dir, [process.execPath, "test", "test/imports.test.ts"])
         expect(tests.output).toContain("1 pass")
         expect(tests.code).toBe(0)
-        await app.expectValid()
       },
       180_000,
     )
+    test(`${library}: with every valid part of the tests below added`, () => app.expectValid(), 180_000)
   })
 }
 
@@ -379,7 +379,7 @@ function routeTypes(app: SharedStarter) {
 }
 
 /** Registers the type checks of one library's starter. Each library has its own test file, so that they run in parallel. */
-export function initTypes(library: string): void {
+export function initTypes(library: string): SharedStarter {
   beforeAll(async () => {
     parent = await mkdtemp(join(tmpdir(), "hamur-init-types-"))
   })
@@ -394,4 +394,5 @@ export function initTypes(library: string): void {
   namedLink(app)
   routeTypesFile(app)
   routeTypes(app)
+  return app
 }
