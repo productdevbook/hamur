@@ -24,8 +24,8 @@
 | `defineNuxtConfig` | `defineConfig` (`hamur`) | manual | `nuxt.config.ts:2` | done | another name; used without an import |
 | `compatibilityDate` | – | none | `nuxt.config.ts:3` | done | remove it; Hamur has no compatibility date |
 | `@nuxt/image` | `@hamur/image` | manual | `nuxt.config.ts:4` | done | `bun add @hamur/image`; `<NuxtImg>` becomes `Img` of `@hamur/image/vue` |
-| `@nuxt/ui` | – | none | `nuxt.config.ts:4` | done | no Hamur counterpart; its components and composables are not imported for you |
-| `@nuxtjs/color-mode` | – | none | `nuxt.config.ts:4` | done | no Hamur counterpart; `useColorMode` is not added for you |
+| `@nuxt/ui` | – | none | `nuxt.config.ts:4` | done | does not run; its components run through a Bun plugin of your own, see `docs/nuxt-ui.md` |
+| `@nuxtjs/color-mode` | – | none | `nuxt.config.ts:4` | done | write the `useColorMode` composable of `docs/nuxt-ui.md`, which keeps the key `nuxt-color-mode` |
 | `modules` | `modules` | same | `nuxt.config.ts:4` | done | – |
 | `ui` | – | none | `nuxt.config.ts:5` | done | the options of `@nuxt/ui`; remove it |
 | `app.head` | `app.head` | same | `nuxt.config.ts:7` | done | – |
@@ -35,7 +35,7 @@
 | `colorMode` | – | none | `nuxt.config.ts:16` | done | the options of `@nuxtjs/color-mode`; remove it |
 | `@nuxt/image` | `@hamur/image` | manual | `package.json:5` | no | `bun add @hamur/image`; `<NuxtImg>` becomes `Img` of `@hamur/image/vue` |
 | `nuxt` | `hamur`, `@hamur/adapter-vue` | manual | `package.json:6` | no | `bun remove nuxt`, then `bun add hamur @hamur/adapter-vue` |
-| `@nuxtjs/color-mode` | – | none | `package.json:10` | no | no Hamur counterpart; `useColorMode` is not added for you |
+| `@nuxtjs/color-mode` | – | none | `package.json:10` | no | write the `useColorMode` composable of `docs/nuxt-ui.md`, which keeps the key `nuxt-color-mode` |
 | `pages/**` | `app/pages/` | same | `pages/admin.vue:1` | done | – |
 | `definePageMeta` | `export const meta` | manual | `pages/admin.vue:2` | done | a plain object that `satisfies PageMeta`, in a `<script lang="ts">` block of its own; used without an import |
 | `useNuxtApp` | `useApp` (`@hamur/adapter-vue`) | manual | `pages/admin.vue:3` | done | the app holds `state`, `hooks`, `config` and what plugins `provide`; used without an import |
