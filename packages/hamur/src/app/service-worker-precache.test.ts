@@ -157,8 +157,8 @@ describe("fetch", () => {
   test("a precached URL never reads the preloaded response", async () => {
     const worker = start()
     await worker.dispatch("install")
-    const response = await worker.request({ url: "/", mode: "navigate", preload: new Response("early") })
-    expect(await text(response)).toBe("content of /")
+    const response = await worker.request({ url: "/robots.txt", mode: "navigate", preload: new Response("early") })
+    expect(await text(response)).toBe("content of /robots.txt")
   })
 
   test("a payload file matches ignoring the query, and GET <baseURL>_hamur/fn/ is network first", async () => {

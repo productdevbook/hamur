@@ -112,12 +112,7 @@ export function createPrecache(
           return response
         })
 
-    const networkFirst = (
-      event: FetchEvent,
-      key: string,
-      ignoreSearch: boolean,
-      preload = false,
-    ): Promise<Response> =>
+    const networkFirst = (event: FetchEvent, key: string, ignoreSearch: boolean, preload = false): Promise<Response> =>
       (preload
         ? Promise.resolve(event.preloadResponse).then((early) => early ?? scope.fetch(event.request))
         : scope.fetch(event.request)

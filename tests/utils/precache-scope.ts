@@ -123,7 +123,13 @@ export function createPrecacheScope(network: Record<string, string> = {}, origin
       await settle(event)
     },
     /** The answer the worker gave, or `undefined` when it did not call `respondWith`; a failure rejects. */
-    async request({ url, method = "GET", mode = "cors", headers = {}, preload }: FetchRequest): Promise<Response | undefined> {
+    async request({
+      url,
+      method = "GET",
+      mode = "cors",
+      headers = {},
+      preload,
+    }: FetchRequest): Promise<Response | undefined> {
       const answer: { response?: Promise<Response> } = {}
       const event = {
         pending: [] as Promise<unknown>[],
