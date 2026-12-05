@@ -13,13 +13,13 @@
     "postinstall": "hamur typegen"
   },
   "dependencies": {
-    "@hamur/adapter-react": "^0.0.3",
-    "@hamur/css": "^0.0.3",
-    "@hamur/fumadocs": "^0.0.3",
+    "@hamur/adapter-react": "^0.0.4",
+    "@hamur/css": "^0.0.4",
+    "@hamur/fumadocs": "^0.0.4",
     "fumadocs-core": "16.19.8",
     "fumadocs-mdx": "15.6.5",
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.8",
-    "hamur": "^0.0.3",
+    "hamur": "^0.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
