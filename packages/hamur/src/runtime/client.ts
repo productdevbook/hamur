@@ -963,14 +963,16 @@ async function startApp(
     if (payload.parts !== undefined) {
       const failed = await readLinkedParts(payload.parts, (payload.data ??= {}) as Record<string, unknown>, readPart)
       delete payload.parts
-      if (failed) {
-        const reason = failed.error instanceof Error ? failed.error.message : String(failed.error)
+      for (const { hash, error } of new Map(failed.map((entry) => [entry.hash, entry])).values())
         logClient(
           "warn",
-          `[hamur] the payload part ${failed.hash} of this page could not be read (${reason}); loading the page again`,
+          `[hamur] the payload part ${hash} of this page could not be read (${error instanceof Error ? error.message : String(error)}); its load runs in the browser`,
         )
-        return void reloadApp()
-      }
+      if (failed.length)
+        payload.omitted = [
+          ...(Array.isArray(payload.omitted) ? (payload.omitted as string[]) : []),
+          ...failed.map(({ route }) => route),
+        ]
     }
     const omitted = hydrating && Array.isArray(payload.omitted) ? (payload.omitted as string[]) : []
     const signal = new AbortController().signal
@@ -1235,14 +1237,14 @@ async function startApp(
   await render(route, () => tree, undefined, boundary !== undefined, later)
 }
 
-/** Puts each payload part a prerendered document links into `data`, a part that fails read once more after `CHUNK_RETRY_DELAY`; the first that still fails. */
+/** Puts each payload part a prerendered document links into `data`, a part that fails read once more after `CHUNK_RETRY_DELAY`; the routes whose part still fails. */
 async function readLinkedParts(
   parts: unknown,
   data: Record<string, unknown>,
   read: PartReader,
-): Promise<{ hash: string; error: unknown } | undefined> {
-  if (typeof parts !== "object" || parts === null) return undefined
-  let failed: { hash: string; error: unknown } | undefined
+): Promise<Array<{ route: string; hash: string; error: unknown }>> {
+  const failed: Array<{ route: string; hash: string; error: unknown }> = []
+  if (typeof parts !== "object" || parts === null) return failed
   await Promise.all(
     Object.entries(parts).map(async ([route, hash]) => {
       if (typeof hash !== "string") return
@@ -1252,7 +1254,7 @@ async function readLinkedParts(
           return read(hash)
         })
       } catch (error) {
-        failed ??= { hash, error }
+        failed.push({ route, hash, error })
       }
     }),
   )

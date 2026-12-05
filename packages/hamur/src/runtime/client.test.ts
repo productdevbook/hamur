@@ -1683,40 +1683,46 @@ test("a document that links a part reads it after the plugins and the route chun
   }
 })
 
-test("a linked part that fails is read again after 250 ms, then logs and reloads; a refusing reload stamp leaves hydrate uncalled", async () => {
+test("a linked part that fails twice is read again after 250 ms, then warns, runs the route's load and hydrates without a reload", async () => {
   linkedDocument()
   const warnings: unknown[] = []
   const original = console.warn
   console.warn = (value: unknown) => void warnings.push(value)
-  const hydrated: string[] = []
-  const sent: number[] = []
-  const run = () =>
-    start({
-      routes: docsRoutes([]),
-      rootId: "__hamur",
-      adapter: { hydrate: () => void hydrated.push("hydrate"), mount() {}, update() {} },
-    })
+  let hydrated: Record<string, unknown> | undefined
+  const parts: number[] = []
+  const loads: string[] = []
   try {
     await withFetch(
-      async () => (sent.push(Date.now()), new Response("missing", { status: 404 })),
-      async () => {
-        await run()
-        expect(sent).toHaveLength(2)
-        expect(sent[1]! - sent[0]!).toBeGreaterThanOrEqual(240)
-        expect(reloads).toBe(1)
-        await run()
+      async (input) => {
+        const { pathname } = new URL(input, "http://localhost")
+        if (pathname.startsWith("/_hamur/payload/")) {
+          parts.push(Date.now())
+          return new Response("missing", { status: 404 })
+        }
+        loads.push(pathname)
+        return jsonResponse({ routes: { docs: { from: "load" } } })
       },
+      () =>
+        start({
+          routes: docsRoutes([]),
+          rootId: "__hamur",
+          adapter: {
+            hydrate: (ctx) => void (hydrated = { ...(ctx.payload.data as Record<string, unknown>) }),
+            mount() {},
+            update() {},
+          },
+        }),
     )
   } finally {
     console.warn = original
     setBuildId(undefined)
   }
-  expect(warnings).toEqual(
-    Array(2).fill(
-      `[hamur] the payload part ${PART} of this page could not be read (404 /_hamur/payload/${PART}.json); loading the page again`,
-    ),
-  )
-  expect(sent).toHaveLength(4)
-  expect(reloads).toBe(1)
-  expect(hydrated).toEqual([])
+  expect(parts).toHaveLength(2)
+  expect(parts[1]! - parts[0]!).toBeGreaterThanOrEqual(240)
+  expect(warnings).toEqual([
+    `[hamur] the payload part ${PART} of this page could not be read (404 /_hamur/payload/${PART}.json); its load runs in the browser`,
+  ])
+  expect(loads).toHaveLength(1)
+  expect(hydrated).toEqual({ "docs-a": { page: "a" }, docs: { from: "load" } })
+  expect(reloads).toBe(0)
 })
