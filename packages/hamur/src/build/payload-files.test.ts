@@ -95,9 +95,12 @@ test("a document whose layout data became a part names it in parts with one prel
     expect(html.split(preload)).toHaveLength(2)
     expect(html).toContain(`<title>T</title>${preload}<link rel="modulepreload" href="/_hamur/entry.js">`)
     expect(outside(html)).toBe(outside(before[page]!))
-    expect({ ...payload, parts: undefined, data: { ...payload.data, "layout:default": tree } }).toEqual(
-      parse(before[page]!.match(/id="__hamur_payload">([^<]*)<\/script>/)![1]!) as Record<string, unknown>,
-    )
+    const restored: Record<string, unknown> = {
+      ...payload,
+      parts: undefined,
+      data: { ...payload.data, "layout:default": tree },
+    }
+    expect(restored).toEqual(parse(before[page]!.match(/id="__hamur_payload">([^<]*)<\/script>/)![1]!))
   }
 })
 

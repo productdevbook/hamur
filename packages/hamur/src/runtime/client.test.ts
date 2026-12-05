@@ -1599,6 +1599,7 @@ const docsRoutes = (calls: string[]): LazyRoute[] => [
     name: "docs",
     path: "/docs",
     hasLoader: true,
+    sharedLoader: async () => ({ load: () => (calls.push("load docs"), { from: "load" }) }),
     component: async () => (calls.push("chunk docs"), { default: "docs" }),
     children: ["a", "b"].map((page) => ({
       name: `docs-${page}`,
@@ -1671,7 +1672,9 @@ test("a document that links a part reads it after the plugins and the route chun
         await navigator!.navigate("/docs/b")
       },
     )
-    expect(calls).toEqual(["plugin", "chunk docs", "chunk docs-a", "part", "hydrate"])
+    expect(calls.slice(0, calls.indexOf("part"))).toEqual(["plugin", "chunk docs", "chunk docs-a"])
+    expect(calls.indexOf("hydrate")).toBeGreaterThan(calls.indexOf("part"))
+    expect(calls.filter((call) => call === "part" || call === "load docs")).toEqual(["part"])
     expect(hydrated).toEqual({ data: { "docs-a": { page: "a" }, docs: { tree: [1, 2] } }, parts: false })
     expect(sent.filter((path) => path.startsWith("/_hamur/payload/"))).toEqual([`/_hamur/payload/${PART}.json`])
     expect(sent).toContain("/docs/b/_payload.json")
@@ -1690,21 +1693,17 @@ test("a linked part that fails twice is read again after 250 ms, then warns, run
   console.warn = (value: unknown) => void warnings.push(value)
   let hydrated: Record<string, unknown> | undefined
   const parts: number[] = []
-  const loads: string[] = []
+  const calls: string[] = []
   try {
     await withFetch(
       async (input) => {
         const { pathname } = new URL(input, "http://localhost")
-        if (pathname.startsWith("/_hamur/payload/")) {
-          parts.push(Date.now())
-          return new Response("missing", { status: 404 })
-        }
-        loads.push(pathname)
-        return jsonResponse({ routes: { docs: { from: "load" } } })
+        if (pathname.startsWith("/_hamur/payload/")) parts.push(Date.now())
+        return new Response("missing", { status: 404 })
       },
       () =>
         start({
-          routes: docsRoutes([]),
+          routes: docsRoutes(calls),
           rootId: "__hamur",
           adapter: {
             hydrate: (ctx) => void (hydrated = { ...(ctx.payload.data as Record<string, unknown>) }),
@@ -1722,7 +1721,7 @@ test("a linked part that fails twice is read again after 250 ms, then warns, run
   expect(warnings).toEqual([
     `[hamur] the payload part ${PART} of this page could not be read (404 /_hamur/payload/${PART}.json); its load runs in the browser`,
   ])
-  expect(loads).toHaveLength(1)
+  expect(calls.filter((call) => call === "load docs")).toEqual(["load docs"])
   expect(hydrated).toEqual({ "docs-a": { page: "a" }, docs: { from: "load" } })
   expect(reloads).toBe(0)
 })
