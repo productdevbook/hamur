@@ -6397,14 +6397,19 @@ describe("a page whose stream ends within the turn", () => {
 
   test("a source that fails within the turn answers as one that fails after it", async () => {
     const reason = new Error("render broke")
-    const failing = (wait: () => Promise<unknown>) => () =>
-      new ReadableStream<Uint8Array>({
-        async start(controller) {
-          controller.enqueue(encoder.encode("<p>a</p>"))
-          await wait()
-          controller.error(reason)
+    const failing = (wait: () => Promise<unknown>) => () => {
+      let pulls = 0
+      return new ReadableStream<Uint8Array>(
+        {
+          async pull(controller) {
+            if (pulls++ === 0) return controller.enqueue(encoder.encode("<p>a</p>"))
+            await wait()
+            throw reason
+          },
         },
-      })
+        { highWaterMark: 0 },
+      )
+    }
     const outcome = async (wait: () => Promise<unknown>) => {
       const answer = await get(page(failing(wait)))
       const reader = answer.body!.getReader()

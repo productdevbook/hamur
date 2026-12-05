@@ -111,7 +111,7 @@ export async function drainIfReady(
   const reader = stream.getReader()
   const chunks: Uint8Array[] = []
   const turn = new Promise<undefined>((resolve) => setImmediate(() => resolve(undefined)))
-  let next: Promise<ReadableStreamReadResult<Uint8Array>> | undefined = reader.read()
+  let next: ReturnType<typeof reader.read> | undefined = reader.read()
   try {
     for (;;) {
       const read = await Promise.race([next, turn])
