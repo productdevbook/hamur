@@ -998,6 +998,7 @@
 /modules
 /navigation
 /notifications
+/nuxt-ui
 /observability
 /og-image
 /pagination

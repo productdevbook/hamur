@@ -40,6 +40,7 @@ export const SECTIONS: Section[] = [
         pages: {
           "/migration": "Overview",
           "/migrating-from-nuxt": "Nuxt",
+          "/nuxt-ui": "Nuxt UI",
           "/migrating-from-next": "Next.js",
           "/migrating-from-react-router": "Remix and React Router",
           "/migrating-from-sveltekit": "SvelteKit",

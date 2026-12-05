@@ -4,11 +4,11 @@ One core runs every library. An adapter, `@hamur/adapter-<library>`, renders pag
 
 | Library    | Package                  | Install next to it                                                                                                                                                                             | Files     | Server rendering                                                |
 | ---------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------- |
-| React 19   | `@hamur/adapter-react`   | `react`, `react-dom`                                                                                                                                                                           | `.tsx`    | streams                                                         |
-| Vue 3.5    | `@hamur/adapter-vue`     | `vue`                                                                                                                                                                                          | `.vue`    | string; streams a page that sets `meta.rules: { stream: true }` |
-| Preact 11  | `@hamur/adapter-preact`  | `preact`, `preact-render-to-string`                                                                                                                                                            | `.tsx`    | streams, boundaries in the order they settle                    |
-| Svelte 5   | `@hamur/adapter-svelte`  | `svelte`                                                                                                                                                                                       | `.svelte` | the string, sent as one chunk                                   |
-| Solid 2    | `@hamur/adapter-solid`   | `solid-js`, `@solidjs/web`, `@solidjs/babel-plugin`, `@babel/core`, `@babel/preset-typescript`                                                                                                 | `.tsx`    | streams                                                         |
+| React 19   | `@hamur/adapter-react`   | `react` and `react-dom`, 19.3.1 or newer                                                                                                                                                       | `.tsx`    | streams                                                         |
+| Vue 3.5    | `@hamur/adapter-vue`     | `vue`, 3.5.44 or newer                                                                                                                                                                         | `.vue`    | string; streams a page that sets `meta.rules: { stream: true }` |
+| Preact 11  | `@hamur/adapter-preact`  | `preact`, 11.0.2 or newer, and `preact-render-to-string`, 6.8.1 or newer                                                                                                                       | `.tsx`    | streams, boundaries in the order they settle                    |
+| Svelte 5   | `@hamur/adapter-svelte`  | `svelte`, 5.57.2 or newer                                                                                                                                                                      | `.svelte` | the string, sent as one chunk                                   |
+| Solid 2    | `@hamur/adapter-solid`   | `solid-js` and `@solidjs/web`, 2.0.4 or newer, `@solidjs/babel-plugin`, 2.0.3 or newer, `@babel/core`, 8.1.4 or newer, and `@babel/preset-typescript`, 8.0.7 or newer                          | `.tsx`    | streams                                                         |
 | Angular 22 | `@hamur/adapter-angular` | `@angular/core`, `@angular/common`, `@angular/compiler`, `@angular/platform-browser`, `@angular/platform-server`, `@angular/compiler-cli`, `rxjs`, and `typescript@~6.0.3` as a dev dependency | `.ts`     | the string, sent as one chunk                                   |
 | html       | `@hamur/adapter-html`    | nothing                                                                                                                                                                                        | `.ts`     | string, sent as one chunk; no client library                    |
 
@@ -118,6 +118,12 @@ Give the element the same name on both pages. A name that is not a CSS identifie
 `useFetch` and `useAsyncData` return `{ data, error, status, refresh }` in every library, in the form of the library's values: plain values in React and Preact, `ComputedRef`s in Vue, accessors in Solid, getters in Svelte, and plain values with `subscribe` in html. Angular's `injectFetch` and `injectAsyncData` return an `AsyncDataResource`, Angular's `Resource` (`value()`, `status()`, `error()`, `isLoading()`) with `refresh()` and `clear()`. `watch` is a list of values in React and Preact, watch sources in Vue, and accessors or getters in Solid and Svelte; html has no `watch`.
 
 The server waits for the data in every library, as the table in [Data details](/api-reference/data-details#server-rendering) says, so it is in the first HTML.
+
+In Vue the server waits without an `await`. An `await` at the top of `<script setup>` makes the component async, and Vue needs a `Suspense` above it. Hamur puts one around every page, so a page and the components below it may await. `app.vue`, a layout and the components they render have none: wrap such a component in `<Suspense>`, or Vue warns `setup function returned a promise, but no <Suspense> boundary was found` and renders nothing for it.
+
+@include samples/vue/layout-suspense.vue
+
+@include samples/vue/notifications.vue
 
 ## Error boundaries
 

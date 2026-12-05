@@ -36,7 +36,7 @@ async function cli(...args: string[]) {
 describe("the block", () => {
   test("names the library, its adapter and the package manager", () => {
     const vue = agentsBlock("vue", "pnpm")
-    expect(vue).toStartWith(BEGIN + "\n## Hamur\n\nThis app runs on Hamur with Vue (`@hamur/adapter-vue`).\n")
+    expect(vue).toStartWith(BEGIN + "\n\n## Hamur\n\nThis app runs on Hamur with Vue (`@hamur/adapter-vue`).\n")
     expect(vue).toContain("Check a change with `pnpm run typecheck`.")
     expect(vue).toContain("`hamur/app`, `hamur/server`, `@hamur/adapter-vue`")
     expect(vue).toEndWith(END)

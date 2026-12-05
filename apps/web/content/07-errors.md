@@ -46,7 +46,7 @@ Create `app/pages/_not-found.tsx` to design the 404 page:
 
 @include samples/routing/_not-found.tsx
 
-It also shows when a page calls `notFound()`. To keep more of the page around it, see [`app.notFoundMode`](/api-reference/errors-details#notfoundmode).
+It also shows when a page calls `notFound()`. A request that asks for HTML gets the page. One with no `Accept` header or with `Accept: */*`, such as `curl` or `fetch`, gets a JSON 404 `{ status, message }`, because `*/*` does not rank HTML above JSON; Next always sent HTML. To keep more of the page around it, see [`app.notFoundMode`](/api-reference/errors-details#notfoundmode).
 
 ## Catch an error in one component
 
