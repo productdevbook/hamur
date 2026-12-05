@@ -5,7 +5,7 @@ export default function Forms(): string {
   const { notes } = useData<{ notes: string[] }>()
   const add = useAction(addNote)
   const clear = useAction(clearNotes)
-  const failure = add.failure as { data: { text: string } } | undefined
+  const { failure } = add
   return `<main>
   <h1>Forms</h1>
   <ul>${notes.map((note) => `<li>${note}</li>`).join("")}</ul>

@@ -1390,9 +1390,9 @@ The one check of every adapter's `Form`: `assertFormMethod(action, method)` thro
 function assertFormMethod(action: unknown, method: string | undefined): void
 ```
 
-### `createActionRunner`, `ActionRunner`, `ActionRunnerConfig`, `ActionOptions`, `ActionSnapshot`, `Handler`
+### `createActionRunner`, `ActionRunner`, `ActionRunnerConfig`, `ActionOptions`, `ActionSnapshot`, `FailureOf`, `Handler`
 
-What `useAction` is made of: `createActionRunner(fn, { options, refresh })` runs the handler `fn` one call after another and keeps `{ state, pending, error, failure }`. With `app`, each call is listed in `pendingRuns(app)` under `instance`, and `post` is `run` with the entry to list. A `fail()` lands in `failure`, with no `onSuccess` and no refresh, and the next run clears it. `options()` returns the `ActionOptions` (`initial`, `onSuccess`, `onError`, `refresh`) and is read on every call, so an adapter hands in new callbacks without a new runner; `refresh()` is `router.refresh()` and runs after each success unless `refresh` is `false`. `run(input)` queues a call and returns its value, `get()` returns the same `ActionSnapshot` until something changed, `subscribe(listener)` hears each change, and `reset()` aborts the running call, drops the waiting ones and returns to `initial`: none of them commits. `pending` is true from `run` until the call and its refresh ended and the calls behind it did. A redirect rejects `run` and is no error. `Handler<I, O>` is the type of a function and of its client stub (`hamur/server` exports it for server code).
+What `useAction` is made of: `createActionRunner(fn, { options, refresh })` runs the handler `fn` one call after another and keeps `{ state, pending, error, failure }`. With `app`, each call is listed in `pendingRuns(app)` under `instance`, and `post` is `run` with the entry to list. A `fail()` lands in `failure`, with no `onSuccess` and no refresh, and the next run clears it. `FailureOf<O>` is the `ActionFailure<D>` members of `O`, so `failure.data` is what the handler gave `fail()`; it is `ActionFailure` (`data` unknown) when `O` has none. `options()` returns the `ActionOptions` (`initial`, `onSuccess`, `onError`, `refresh`) and is read on every call, so an adapter hands in new callbacks without a new runner; `refresh()` is `router.refresh()` and runs after each success unless `refresh` is `false`. `run(input)` queues a call and returns its value, `get()` returns the same `ActionSnapshot` until something changed, `subscribe(listener)` hears each change, and `reset()` aborts the running call, drops the waiting ones and returns to `initial`: none of them commits. `pending` is true from `run` until the call and its refresh ended and the calls behind it did. A redirect rejects `run` and is no error. `Handler<I, O>` is the type of a function and of its client stub (`hamur/server` exports it for server code).
 
 ```ts
 function createActionRunner<I, O>(
@@ -1416,8 +1416,9 @@ interface ActionSnapshot<O> {
   state: O | undefined
   pending: boolean
   error: HamurError | undefined
-  failure: ActionFailure | undefined
+  failure: FailureOf<O> | undefined
 }
+type FailureOf<O> = [Extract<O, ActionFailure<any>>] extends [never] ? ActionFailure : Extract<O, ActionFailure<any>>
 interface ActionOptions<O> {
   initial?: O
   onSuccess?(value: O): void

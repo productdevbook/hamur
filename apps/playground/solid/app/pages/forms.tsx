@@ -6,7 +6,7 @@ export default function Forms() {
   const data = useData<{ notes: string[] }>()
   const add = useAction(addNote)
   const clear = useAction(clearNotes)
-  const failure = () => add.failure() as { data: { text: string } } | undefined
+  const failure = add.failure
   return (
     <main>
       <h1>Forms</h1>

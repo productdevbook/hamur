@@ -4,7 +4,7 @@ import { addTodo, clearTodos } from "#server"
 
 const data = useData<{ todos: Array<{ id: number; title: string }> }>()
 const add = useAction(addTodo)
-const failure = () => (add.failure?.data as { title?: string } | undefined)?.title
+const failure = () => add.failure?.data.title
 </script>
 
 <template>

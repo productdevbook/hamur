@@ -55,6 +55,7 @@ import type {
   LoadingIndicatorState,
   ActionOptions,
   ActionRunner,
+  FailureOf,
   FormStatus,
   FormStatusStore,
   Handler,
@@ -82,7 +83,6 @@ import {
 import { prehydrate } from "hamur/adapter"
 import type { CheckedTarget, LinkDefaults, LinkSlot, UseLinkOptions } from "hamur/adapter"
 import type {
-  ActionFailure,
   AppContext,
   RouteLocation,
   PendingRun,
@@ -889,7 +889,7 @@ export function useAction<I, O>(
   readonly state: O | undefined
   readonly pending: boolean
   readonly error: HamurError | undefined
-  readonly failure: ActionFailure | undefined
+  readonly failure: FailureOf<O> | undefined
   reset(): void
 } {
   const read = useAppState("useAction")

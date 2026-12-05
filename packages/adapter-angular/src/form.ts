@@ -24,17 +24,9 @@ import {
   restoredResult,
   runFunctionForm,
 } from "hamur/adapter"
-import type { ActionOptions, ActionRunner, FormStatus, FormStatusStore, Handler } from "hamur/adapter"
+import type { ActionOptions, ActionRunner, FailureOf, FormStatus, FormStatusStore, Handler } from "hamur/adapter"
 import { createForm, enhance } from "hamur/app"
-import type {
-  ActionFailure,
-  EnhanceOptions,
-  FieldsOf,
-  HamurError,
-  HandlerFormInstance,
-  PendingRun,
-  RouteLocation,
-} from "hamur/app"
+import type { EnhanceOptions, FieldsOf, HamurError, HandlerFormInstance, PendingRun, RouteLocation } from "hamur/app"
 import {
   HAMUR_APP,
   HAMUR_HREF,
@@ -199,7 +191,7 @@ export interface InjectActionResult<I, O> {
   readonly state: Signal<O | undefined>
   readonly pending: Signal<boolean>
   readonly error: Signal<HamurError | undefined>
-  readonly failure: Signal<ActionFailure | undefined>
+  readonly failure: Signal<FailureOf<O> | undefined>
   reset(): void
 }
 

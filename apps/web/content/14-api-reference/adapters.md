@@ -813,7 +813,7 @@ function useSearch(select?: (search: Search) => S): {
 
 ### `useAction`, `UseActionResult`
 
-Calls a handler (`defineHandler`, see [`hamur/server`](/api-reference/server#definehandler-handler-handleroptions-handlermethod-batchhandleroptions-handlercache-handlerprerender-handlercontext-handlerinit-livehandleroptions-livehandler)) from a component and keeps its pending state, last value, last `fail()` and last error. `run(input)` calls the function and returns its value; calls of one hook run one after another, in the order of the `run` calls, and a failing call does not stop the ones behind it. After a success the route's loaders are fetched again (`useRouter().refresh()`) unless `refresh: false`; `pending` stays true until that has finished. `state` starts as `initial` (after a post without JavaScript to a `Form action={fn}` of this function, as that post's result, `failure` and `error` too) and is the value of the last successful call, `failure` the `{ status, data }` of the last `fail()` (not an error, and nothing is refreshed), `error` the `HamurError` of the last failed call; the next call clears both; a redirect the function returns or throws is not an error (`error` and `onError` stay as they were, `run` rejects with the redirect). `reset()` returns `state` to `initial`, clears `error`, aborts the call that runs (its `signal`) and drops the ones waiting; none of them sets `state` or `error`, calls a callback or refreshes. A callback that throws is logged.
+Calls a handler (`defineHandler`, see [`hamur/server`](/api-reference/server#definehandler-handler-handleroptions-handlermethod-batchhandleroptions-handlercache-handlerprerender-handlercontext-handlerinit-livehandleroptions-livehandler)) from a component and keeps its pending state, last value, last `fail()` and last error. `run(input)` calls the function and returns its value; calls of one hook run one after another, in the order of the `run` calls, and a failing call does not stop the ones behind it. After a success the route's loaders are fetched again (`useRouter().refresh()`) unless `refresh: false`; `pending` stays true until that has finished. `state` starts as `initial` (after a post without JavaScript to a `Form action={fn}` of this function, as that post's result, `failure` and `error` too) and is the value of the last successful call, `failure` the `{ status, data }` of the last `fail()` (not an error, and nothing is refreshed; its type is the `fail()` calls in the handler's return, so `failure.data` has what they were given, and a handler that returns none gives `ActionFailure`, whose `data` is `unknown`), `error` the `HamurError` of the last failed call; the next call clears both; a redirect the function returns or throws is not an error (`error` and `onError` stay as they were, `run` rejects with the redirect). `reset()` returns `state` to `initial`, clears `error`, aborts the call that runs (its `signal`) and drops the ones waiting; none of them sets `state` or `error`, calls a callback or refreshes. A callback that throws is logged.
 
 ```ts
 function useAction<I, O>(
@@ -830,7 +830,7 @@ function useAction<I, O>(
   state: O | undefined
   pending: boolean
   error: HamurError | undefined
-  failure: ActionFailure | undefined
+  failure: FailureOf<O> | undefined
   reset(): void
 }
 ```

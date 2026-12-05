@@ -118,6 +118,7 @@ import type { LinkDefaults, LinkSlot, Navigation, UseLinkOptions } from "hamur/a
 import type {
   ActionOptions,
   ActionRunner,
+  FailureOf,
   FormStatus,
   PrefetchOn,
   Handler,
@@ -135,7 +136,6 @@ import type {
 import type { FieldsOf, HamurLinkProps, HandlerFormInstance } from "hamur/app"
 import { linkPending } from "hamur/adapter"
 import type {
-  ActionFailure,
   AppContext,
   FormSubmitArgs,
   PendingRun,
@@ -778,7 +778,7 @@ export function useAction<I, O>(
   state: Accessor<O | undefined>
   pending: Accessor<boolean>
   error: Accessor<HamurError | undefined>
-  failure: Accessor<ActionFailure | undefined>
+  failure: Accessor<FailureOf<O> | undefined>
   reset(): void
 } {
   const router = useRouter()

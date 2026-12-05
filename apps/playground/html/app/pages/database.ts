@@ -6,7 +6,7 @@ const escape = (value: unknown) => String(value).replace(/[&<>"']/g, (char) => `
 export default function Database(): string {
   const { todos } = useData<{ todos: Array<{ id: number; title: string }> }>()
   const add = useAction(addTodo)
-  const failure = (add.failure as { data: { title: string } } | undefined)?.data.title
+  const failure = add.failure?.data.title
   return `<main>
   <h1>Database</h1>
   <ul>${todos.map((todo) => `<li>${escape(todo.title)}</li>`).join("")}</ul>

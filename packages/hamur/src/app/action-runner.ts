@@ -15,13 +15,20 @@ export interface ActionOptions<O> {
   refresh?: boolean
 }
 
+/** The `fail()` results of a handler's value `O`: the failures in its union, or any failure when it returns none (a `fail()` it throws). */
+export type FailureOf<O> = [Extract<O, ActionFailure<any>>] extends [never]
+  ? ActionFailure
+  : Extract<O, ActionFailure<any>>
+
+const failureOf = <O>(failure: ActionFailure): FailureOf<O> => failure as never
+
 export interface ActionSnapshot<O> {
   state: O | undefined
   /** True from a `run` until its function call and the refresh after it ended, and while calls wait behind it. */
   pending: boolean
   error: HamurError | undefined
   /** The last `fail()`; the next run clears it. */
-  failure: ActionFailure | undefined
+  failure: FailureOf<O> | undefined
 }
 
 export interface ActionRunner<I, O> {
@@ -90,7 +97,7 @@ export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunner
     state: restored && "state" in restored ? restored.state : config.options().initial,
     pending: false,
     error: restored?.error,
-    failure: restored?.failure,
+    failure: restored?.failure && failureOf<O>(restored.failure),
   }
   const listeners = new Set<() => void>()
   let epoch = 0
@@ -135,7 +142,7 @@ export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunner
       }
       if (mine !== epoch) return value
       if (isActionFailure(value)) {
-        set({ failure: value, error: undefined })
+        set({ failure: failureOf<O>(value), error: undefined })
         report({ failure: value })
         return value
       }
@@ -200,7 +207,7 @@ export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunner
     adopt(result, since) {
       if (since !== undefined && since !== epoch) return
       if (result.error) set({ error: result.error, failure: undefined })
-      else if (result.failure) set({ failure: result.failure, error: undefined })
+      else if (result.failure) set({ failure: failureOf<O>(result.failure), error: undefined })
       else set({ state: result.state, error: undefined, failure: undefined })
     },
   }

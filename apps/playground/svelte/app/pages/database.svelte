@@ -4,7 +4,7 @@
 
   const data = useData<{ todos: Array<{ id: number; title: string }> }>()
   const add = useAction(addTodo)
-  const failure = $derived((add.failure?.data as { title?: string } | undefined)?.title)
+  const failure = $derived(add.failure?.data.title)
 </script>
 
 <main>
