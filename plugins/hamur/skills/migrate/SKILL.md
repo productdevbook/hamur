@@ -51,8 +51,8 @@ The docs of this version are now in `node_modules/hamur/docs/`; every `docs/…`
 
 **Then, for every app:**
 
-1. `git mv` what is left of the old framework's code and config to the same path below `old/`: routes, `src/`, its config file, its `tsconfig.json`. What the codemod wrote or moved stays, with the files it imports, and so do `public/`, the database files, scripts and CI. From now on `old/` is the list of what is left to move. If the codemod left more pages broken than you can fix in one part, put those into `old/` too.
-2. `bunx hamur init <a new folder outside the repository> --framework <library>` writes a fresh app. Take over what yours lacks: the `scripts`, `imports` and `devDependencies` of `package.json`, `tsconfig.json`, `hamur.config.ts`, the lines of `.gitignore`. Never run `init` in the app itself.
+1. `git mv` what is left of the old framework's code and config to the same path below `old/`: routes, `src/`, its config file, its `tsconfig.json`. What the codemod wrote or moved stays, with the files it imports, and so do `public/` (`git mv static public`), the database files, scripts and CI. From now on `old/` is the list of what is left to move. If the codemod left more pages broken than you can fix in one part, put those into `old/` too.
+2. `bunx hamur init <a new folder outside the repository> --framework <library>` writes a fresh app. Take over what yours lacks: the `scripts` (not `test` when the app has no tests), `imports` and `devDependencies` of `package.json`, `tsconfig.json`, `hamur.config.ts`, the lines of `.gitignore`. Never run `init` in the app itself.
 3. `bunx hamur agents` writes the Hamur rules into `AGENTS.md`.
 
 ## 4. Move it part by part
@@ -67,7 +67,7 @@ bunx hamur build
 bunx hamur preview --check
 ```
 
-Run the app's tests too. Then start `bunx hamur preview` in the background, request the URLs of the part, and stop it: status, redirect and title are those you saved. Commit. Do not start the next part on a red check, and do not make one green with `any`, `@ts-ignore` or a deleted test.
+Link types know only the pages that exist: a link to a page that has not moved yet fails `typecheck`. So move all the pages in one part. Run the app's tests too. Then start `bunx hamur preview` in the background, request the URLs of the part, and stop it: status, redirect and title are those you saved. Commit. Do not start the next part on a red check, and do not make one green with `any`, `@ts-ignore` or a deleted test.
 
 When you do not know a name, search `node_modules/hamur/docs/`. Never carry a name over from the old framework because it looks right. When Hamur does not do what its docs say, the skill `report` of this plugin reports it; then go on with a workaround.
 
