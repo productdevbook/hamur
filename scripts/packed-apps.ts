@@ -230,9 +230,23 @@ class App {
     })
   }
 
-  /** Every package in one app, each entry imported, with the declarations checked too: `skipLibCheck` hides an error in them. */
+  /** Every package in one app, each entry imported, with the declarations checked too: `skipLibCheck` hides an error in them. A package that another one names an optional peer is added in a second round, so the first is the app of a user who installs the one without the other. */
   private async checkPackages(manifests: Json[]): Promise<void> {
     const packages = this.packages(manifests)
+    const optional = new Set(
+      manifests.flatMap(({ peerDependenciesMeta = {} }) =>
+        Object.entries(peerDependenciesMeta as Json)
+          .filter(([name, peer]) => peer.optional && name.startsWith("@hamur/") && !name.startsWith("@hamur/adapter-"))
+          .map(([name]) => name),
+      ),
+    )
+    const alone = packages.filter(({ name }) => !optional.has(name))
+    const config = readFileSync(join(this.dir, "hamur.config.ts"), "utf8")
+    await this.typecheck(alone, config)
+    if (alone.length < packages.length) await this.typecheck(packages, config)
+  }
+
+  private async typecheck(packages: Json[], config: string): Promise<void> {
     const manifestFile = join(this.dir, "package.json")
     const manifest = JSON.parse(readFileSync(manifestFile, "utf8")) as Json
     for (const { name, version } of packages) manifest.dependencies[name] = version
@@ -242,7 +256,6 @@ class App {
       .filter(({ name, exports }) => exports["."] && name !== "@hamur/devtools" && !NOT_MODULES.has(name))
       .map(({ name }, at) => ({ name, id: `module${at}` }))
     const configFile = join(this.dir, "hamur.config.ts")
-    const config = readFileSync(configFile, "utf8")
     const listed = "modules: [devtools]"
     this.check(config.includes(listed), `hamur.config.ts has ${listed}`)
     writeFileSync(
