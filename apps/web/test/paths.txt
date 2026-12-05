@@ -56,6 +56,7 @@
 /cli
 /configuration
 /content
+/contributing
 /data
 /data-security
 /database

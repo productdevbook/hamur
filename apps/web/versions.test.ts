@@ -8,7 +8,7 @@ const BANNER = "You are reading the docs for Hamur 1.x; the latest is 2.x"
 
 const NEW_ONLY = "content/17-new-only.md"
 const OLD_ONLY = "content/17-old-only.md"
-const REMOVED_IN_OLDER = "content/16-deprecations.md"
+const REMOVED_IN_OLDER = "content/11.65-maintenance-mode.md"
 
 let work = ""
 let app = ""
@@ -85,8 +85,8 @@ test("two majors write two trees, the latest at the root and the older under /v1
   expect(await Bun.file(join(merged, "v1/old-only/index.html")).exists()).toBe(true)
   expect(await Bun.file(join(merged, "v1/index.html")).exists()).toBe(true)
   expect(await Bun.file(join(merged, "old-only/index.html")).exists()).toBe(false)
-  expect(await Bun.file(join(merged, "deprecations/index.html")).exists()).toBe(true)
-  expect(await Bun.file(join(merged, "v1/deprecations/index.html")).exists()).toBe(false)
+  expect(await Bun.file(join(merged, "maintenance-mode/index.html")).exists()).toBe(true)
+  expect(await Bun.file(join(merged, "v1/maintenance-mode/index.html")).exists()).toBe(false)
 })
 
 test("the banner is on every page of the older major and on none of the latest", async () => {
