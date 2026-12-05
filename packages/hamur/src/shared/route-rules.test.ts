@@ -295,6 +295,26 @@ test("a file name stands for its route only as a served file, and a path with an
   }
 })
 
+test("an access table is empty when no entry sets its key to a rule, and then matches nothing", () => {
+  const basicAuth = { username: "admin", password: "x" }
+  expect(createAccessRules({}, "basicAuth").empty).toBe(true)
+  expect(createAccessRules({ "/a": { noindex: true } }, "basicAuth").empty).toBe(true)
+  expect(createAccessRules({ "/a": { basicAuth: false } }, "basicAuth").empty).toBe(true)
+  expect(createAccessRules({ "/a": [{ basicAuth: false }] }, "basicAuth").empty).toBe(true)
+  expect(createAccessRules({ "/a": { basicAuth } }, "ipRestriction").empty).toBe(true)
+  expect(createAccessRules({ "/a": { basicAuth } }, "basicAuth").empty).toBe(false)
+  expect(createAccessRules({ "POST /a": { basicAuth } }, "basicAuth").empty).toBe(false)
+  expect(
+    createAccessRules({ "/a": [{ when: { has: [{ type: "header", key: "x-beta" }] }, basicAuth }] }, "basicAuth").empty,
+  ).toBe(false)
+  const tables: RouteRuleTable[] = [{}, { "/admin/**": { basicAuth: false } }]
+  for (const table of tables) {
+    const access = createAccessRules(table, "basicAuth")
+    for (const path of ["/", "/admin//x", "/admin/x.html", "/admin/_payload.json"])
+      expect([path, access.match(path)]).toEqual([path, { files: [], route: undefined }])
+  }
+})
+
 test("the rule of a page covers its files in every percent-encoded spelling the file lookup decodes", () => {
   const basicAuth = { username: "admin", password: "x" }
   const access = createAccessRules({ "/admin": { basicAuth } }, "basicAuth")

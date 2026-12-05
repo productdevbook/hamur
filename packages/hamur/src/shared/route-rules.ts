@@ -881,7 +881,13 @@ export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
     path: string,
     request?: RuleRequest,
   ): { files: Array<Exclude<RouteRule[K], false | undefined>>; route: RouteRule[K] }
+  /** No entry sets `key` to a rule; `false` removes one and is not one. */
+  empty: boolean
 } {
+  const empty = !Object.values(rules).some((value) =>
+    Array.isArray(value) ? value.some((entry) => entry[key]) : value[key],
+  )
+  if (empty) return { match: () => ({ files: [], route: undefined }), empty }
   const picked: RouteRuleTable = {}
   const named: RouteRuleTable = {}
   for (const [pattern, value] of Object.entries(rules)) {
@@ -908,6 +914,7 @@ export function createAccessRules<K extends "basicAuth" | "ipRestriction">(
     return matches.some((entry) => entry.rule[key] && !stem.includes(entry.pattern)) ? rule[key] : undefined
   }
   return {
+    empty,
     match(path, request) {
       const route = compiled.match(path, request).rule[key]
       const asked = encodedPath(pathSegments(path).decoded)

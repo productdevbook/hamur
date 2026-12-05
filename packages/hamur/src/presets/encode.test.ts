@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test"
+import * as zlib from "node:zlib"
 import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib"
-import { acceptedCodings, compressing, negotiate } from "./encode.ts"
-import { markBufferedBody } from "../server/handler.ts"
+import { acceptedCodings, compressing, negotiate, SYNC_COMPRESS_LIMIT } from "./encode.ts"
+import { markBufferedBody, markReadyBody } from "../server/handler.ts"
 import type { AppHandler } from "./bun.ts"
+import type { CompressCoding } from "../config/types.ts"
 
 const OPTIONS = { threshold: 1024, encodings: ["zstd", "br", "gzip"] as Array<"zstd" | "br" | "gzip" | "deflate"> }
 const HTML = `<html><body>${"hello world ".repeat(300)}</body></html>`
@@ -242,4 +244,59 @@ test("an answer whose headers are immutable and a set-cookie list survive", asyn
   }).get({ "accept-encoding": "gzip" })
   expect(response.headers.getSetCookie()).toEqual(["a=1", "b=2"])
   expect(response.headers.get("content-encoding")).toBe("gzip")
+})
+
+const decoders: Record<CompressCoding, ((bytes: Uint8Array) => Uint8Array) | undefined> = {
+  zstd:
+    typeof zlib.zstdDecompressSync === "function" &&
+    typeof zlib.zstdCompressSync === "function" &&
+    typeof zlib.createZstdCompress === "function"
+      ? zlib.zstdDecompressSync
+      : undefined,
+  br: brotliDecompressSync,
+  gzip: gunzipSync,
+  deflate: inflateSync,
+}
+const ready = (body: string, headers: Record<string, string> = {}) => markReadyBody(html(body, headers))
+
+test("a whole body is compressed in one call at each coding, decodes to the same bytes and carries its compressed length", async () => {
+  for (const [coding, decode] of Object.entries(decoders)) {
+    if (!decode) continue
+    for (const make of [ready, buffered]) {
+      const response = await served(() => make(HTML), { threshold: 1024, encodings: [coding as CompressCoding] }).get({
+        "accept-encoding": coding,
+      })
+      expect([coding, response.headers.get("content-encoding")]).toEqual([coding, coding])
+      expect(response.headers.get("vary")).toBe("Accept-Encoding")
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      expect([coding, response.headers.get("content-length")]).toEqual([coding, String(bytes.length)])
+      expect(new TextDecoder().decode(decode(bytes))).toBe(HTML)
+    }
+  }
+})
+
+test("a whole body under the threshold is sent identity with its length", async () => {
+  const small = "<p>small</p>"
+  const response = await served(() => ready(small)).get({ "accept-encoding": "br" })
+  expect(response.headers.has("content-encoding")).toBe(false)
+  expect(response.headers.get("content-length")).toBe(String(small.length))
+  expect(await response.text()).toBe(small)
+})
+
+test("a whole body above SYNC_COMPRESS_LIMIT goes through the stream encoder and decodes the same", async () => {
+  const large = `<p>${"abcdefghij".repeat(Math.ceil(SYNC_COMPRESS_LIMIT / 10))}</p>`
+  const response = await served(() => ready(large)).get({ "accept-encoding": "gzip" })
+  expect(response.headers.get("content-encoding")).toBe("gzip")
+  expect(response.headers.has("content-length")).toBe(false)
+  expect(await text(response, gunzipSync)).toBe(large)
+})
+
+test("a strong ETag of a whole body gains -<coding>; a Response without either mark takes the stream encoder", async () => {
+  const strong = await served(() => ready(HTML, { etag: '"abc"' })).get({ "accept-encoding": "br" })
+  expect(strong.headers.get("etag")).toBe('"abc-br"')
+  expect(strong.headers.has("content-length")).toBe(true)
+  const unmarked = await served(() => html(HTML)).get({ "accept-encoding": "br" })
+  expect(unmarked.headers.get("content-encoding")).toBe("br")
+  expect(unmarked.headers.has("content-length")).toBe(false)
+  expect(await text(unmarked, brotliDecompressSync)).toBe(HTML)
 })

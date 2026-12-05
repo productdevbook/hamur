@@ -2,7 +2,7 @@ import { constants, createBrotliCompress, createDeflate, createGzip } from "node
 import * as zlib from "node:zlib"
 import type { Transform } from "node:stream"
 import type { CompressCoding, CompressOptions } from "../config/types.ts"
-import { isBufferedBody } from "../server/handler.ts"
+import { isBufferedBody, isReadyBody } from "../server/handler.ts"
 import type { AppHandler } from "./bun.ts"
 
 const COMPRESSIBLE =
@@ -14,6 +14,10 @@ type Fetch = AppHandler["fetch"]
 type Encoder = Transform & { flush(kind: number, callback: () => void): void; flush(callback: () => void): void }
 
 const zstd = (zlib as unknown as { createZstdCompress?: () => Encoder }).createZstdCompress
+const zstdSync = (zlib as unknown as { zstdCompressSync?: (bytes: Uint8Array) => Uint8Array }).zstdCompressSync
+
+/** The largest whole body compressed in one call; a larger one goes through the stream encoder, off the event loop. */
+export const SYNC_COMPRESS_LIMIT = 256 * 1024
 
 function encoder(coding: CompressCoding): Encoder {
   if (coding === "gzip") return createGzip() as Encoder
@@ -24,7 +28,7 @@ function encoder(coding: CompressCoding): Encoder {
 
 /** The codings of `wanted` this runtime can write. */
 function available(wanted: readonly CompressCoding[]): CompressCoding[] {
-  return wanted.filter((coding) => coding !== "zstd" || typeof zstd === "function")
+  return wanted.filter((coding) => coding !== "zstd" || (typeof zstd === "function" && typeof zstdSync === "function"))
 }
 
 /** RFC 9110 §12.5.3: the quality of each coding the header lists; a coding it does not list has `*`'s quality, else 0. */
@@ -70,6 +74,15 @@ function strippedETags(header: string, coding: string): string[] {
   )
 }
 
+function compressSync(bytes: Uint8Array, coding: CompressCoding): Uint8Array {
+  if (coding === "gzip") return zlib.gzipSync(bytes)
+  if (coding === "deflate") return zlib.deflateSync(bytes)
+  if (coding === "zstd") return zstdSync!(bytes)
+  return zlib.brotliCompressSync(bytes, {
+    params: { [constants.BROTLI_PARAM_QUALITY]: 4, [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length },
+  })
+}
+
 function compressedStream(source: ReadableStream<Uint8Array>, coding: CompressCoding): ReadableStream<Uint8Array> {
   const z = encoder(coding)
   const reader = source.getReader()
@@ -109,7 +122,8 @@ function compressedStream(source: ReadableStream<Uint8Array>, coding: CompressCo
 
 /**
  * `server.compress` for the bun and node presets. Picks the first of `encodings` the request accepts and
- * compresses a compressible answer of `threshold` bytes or more when its length is known, and a stream at once, chunk by chunk.
+ * compresses a compressible answer of `threshold` bytes or more when its length is known, a whole body of up to
+ * `SYNC_COMPRESS_LIMIT` bytes in one call, and a stream at once, chunk by chunk.
  */
 export function compressing(handler: AppHandler, options: CompressOptions): { fetch: Fetch } {
   return {
@@ -158,19 +172,25 @@ async function encodeResponse(
   const length = Number(headers.get("content-length"))
   if (headers.has("content-length") && Number.isFinite(length) && length < options.threshold) return response
   let source: ReadableStream<Uint8Array> = response.body
-  if (!headers.has("content-length") && isBufferedBody(response)) {
-    const bytes = new Uint8Array(await response.arrayBuffer())
+  let bytes: Uint8Array | undefined
+  if (!headers.has("content-length") && (isBufferedBody(response) || isReadyBody(response))) {
+    bytes = new Uint8Array(await response.arrayBuffer())
     if (bytes.length < options.threshold) {
       headers.set("content-length", String(bytes.length))
       return new Response(bytes as BodyInit, { ...init, headers })
     }
-    source = new Blob([bytes]).stream()
+    source = new Blob([bytes as BlobPart]).stream()
   }
   appendVary(headers)
   headers.set("content-encoding", coding)
   headers.delete("content-length")
   headers.delete("accept-ranges")
   suffixETag(headers, coding)
+  if (bytes !== undefined && bytes.length <= SYNC_COMPRESS_LIMIT) {
+    const packed = compressSync(bytes, coding)
+    headers.set("content-length", String(packed.byteLength))
+    return new Response(packed as BodyInit, { ...init, headers })
+  }
   return new Response(compressedStream(source, coding), { ...init, headers })
 }
 
