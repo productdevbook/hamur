@@ -14,6 +14,10 @@ const container = {
   childNodes: [],
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30))
+const rendered = async (count: number) => {
+  for (const end = Date.now() + 5000; texts.length < count && Date.now() < end;) await settle()
+  await settle()
+}
 const context = (route: typeof routes.fr, runtime: unknown = i18n) =>
   ({
     url: new URL(`http://localhost${route.path}`),
@@ -31,13 +35,13 @@ if (process.argv[2] === "set-locale") {
     async () => void (await update(context(routes.about, runtime))),
   )
   await mount(context(routes.about, runtime))
-  await settle()
+  await rendered(1)
   await runtime.setLocale("fr")
-  await settle()
+  await rendered(2)
 } else {
   await mount(context(routes.fr))
-  await settle()
+  await rendered(1)
   await update(context(routes.home))
-  await settle()
+  await rendered(2)
 }
 console.log(JSON.stringify({ mounts: mounts.length, texts }))

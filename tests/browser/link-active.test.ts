@@ -28,7 +28,7 @@ browserDescribe("Link marks the active and exact-active link", () => {
         await page.waitForPage("Home", "/")
         await page.waitFor(
           () => marks(page, "Home"),
-          (value) => value.current === "page",
+          (value) => Bun.deepEquals(value, EXACT),
           "Home to be exact-active",
         )
         expect(await marks(page, "Home")).toEqual(EXACT)
