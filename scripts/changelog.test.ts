@@ -283,12 +283,15 @@ test("the notes of a tag begin with the packages it released, then the ones it l
       "@hamur/icon 0.0.2",
     ])
     const later = await changelog({ root: dir, from: "v0.0.1", to: "v0.0.2", version: "0.0.2", date: "x", token: "" })
-    expect(later.notes).toBe(`### Packages
+    expect(later.notes).toBe(`<details>
+<summary>Packages (2)</summary>
 
 | Package     | Version |
 | ----------- | ------- |
 | hamur       | 0.0.2   |
 | @hamur/icon | 0.0.2   |
+
+</details>
 
 Unchanged, and still the versions to install with it: @hamur/alpine 0.0.1, @hamur/fonts 0.0.1.
 
@@ -299,7 +302,8 @@ Unchanged, and still the versions to install with it: @hamur/alpine 0.0.1, @hamu
 ##### [View changes on GitHub](${REPO}/compare/v0.0.1...v0.0.2)
 `)
     const first = await changelog({ root: dir, to: "v0.0.1", version: "0.0.1", date: "x", token: "" })
-    expect(first.notes).toBe(`### Packages
+    expect(first.notes).toBe(`<details>
+<summary>Packages (4)</summary>
 
 | Package       | Version |
 | ------------- | ------- |
@@ -307,6 +311,8 @@ Unchanged, and still the versions to install with it: @hamur/alpine 0.0.1, @hamu
 | @hamur/alpine | 0.0.1   |
 | @hamur/fonts  | 0.0.1   |
 | @hamur/icon   | 0.0.1   |
+
+</details>
 
 No notable changes.
 `)
