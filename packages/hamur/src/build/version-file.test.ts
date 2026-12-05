@@ -45,7 +45,7 @@ test("the static, netlify and vercel presets write it into their public director
 
   const netlify = await app({}, `export default { framework: "fake", preset: "netlify", app: { baseURL: "/base/" } };`)
   await build(await createContext({ rootDir: netlify.root }))
-  expect((await versionOf(join(netlify.root, "dist/_version.json"))).buildId).toMatch(/^[0-9a-f]{16}$/)
+  expect((await versionOf(join(netlify.root, "dist/base/_version.json"))).buildId).toMatch(/^[0-9a-f]{16}$/)
   expect(await readFile(join(netlify.root, "dist/_headers"), "utf8")).toContain(
     "/base/_version.json\n  cache-control: no-cache\n",
   )

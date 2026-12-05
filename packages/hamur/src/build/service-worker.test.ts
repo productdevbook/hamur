@@ -168,17 +168,35 @@ describe("the headers", () => {
     ).toBe(true)
   }, 120_000)
 
-  test("under app.baseURL the worker is still at <outputDir>/public/sw.js and its row sits below the base", async () => {
-    const created = await app(
-      { "app/sw.ts": SW, "app/sw/reply.ts": REPLY },
-      `export default { framework: "fake", preset: "netlify", app: { baseURL: "/base/" } };`,
-    )
-    await build(await createContext({ rootDir: created.root }))
-    expect(await readFile(join(created.root, "dist/sw.js"), "utf8")).toContain("sw-marker")
-    expect(await readFile(join(created.root, "dist/_headers"), "utf8")).toContain(
+  test("under app.baseURL the worker is served at <base>sw.js on each preset, with its no-cache row for that URL", async () => {
+    const files = { "app/sw.ts": SW, "app/sw/reply.ts": REPLY }
+    const config = (preset: string) =>
+      `export default { framework: "fake", preset: ${JSON.stringify(preset)}, app: { baseURL: "/base/" } };`
+    const netlify = await app(files, config("netlify"))
+    await build(await createContext({ rootDir: netlify.root }))
+    expect(await readFile(join(netlify.root, "dist/base/sw.js"), "utf8")).toContain("sw-marker")
+    expect(await Bun.file(join(netlify.root, "dist/sw.js")).exists()).toBe(false)
+    expect(await readFile(join(netlify.root, "dist/_headers"), "utf8")).toContain(
       "/base/sw.js\n  cache-control: no-cache\n",
     )
-  }, 60_000)
+    const vercel = await app(files, config("vercel"))
+    await build(await createContext({ rootDir: vercel.root }))
+    expect(await readFile(join(vercel.root, ".vercel/output/static/base/sw.js"), "utf8")).toContain("sw-marker")
+    const routes = (await Bun.file(join(vercel.root, ".vercel/output/config.json")).json()) as {
+      routes: Array<{ src?: string; headers?: Record<string, string> }>
+    }
+    expect(
+      routes.routes.some(
+        (route) => route.src === vercelSource("/base/sw.js") && route.headers?.["cache-control"] === "no-cache",
+      ),
+    ).toBe(true)
+    const cloudflare = await app(files, config("cloudflare"))
+    await build(await createContext({ rootDir: cloudflare.root }))
+    expect(await readFile(join(cloudflare.root, ".output/public/base/sw.js"), "utf8")).toContain("sw-marker")
+    expect(await readFile(join(cloudflare.root, ".output/public/_headers"), "utf8")).toContain(
+      "/base/sw.js\n  cache-control: no-cache\n",
+    )
+  }, 120_000)
 })
 
 describe("registration and dev", () => {
