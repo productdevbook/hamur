@@ -107,7 +107,7 @@ Return a `Response` to end the request early:
 | `null` or `undefined`               | 204 with no body                                                                                                                                 |
 | any value with status 204 or 304    | sent with no body; an answer to `HEAD` keeps its headers and has no body                                                                         |
 | a thrown `createError`              | its status, as JSON or the HTML error page                                                                                                       |
-| any other throw                     | 500, or the `status`/`statusCode` of the thrown value when it is an HTTP error status (400 to 599); the message is the status text in production |
+| any other throw                     | 500, also when the thrown value has a `status` or `statusCode`; see [what the visitor sees](/api-reference/errors-details#what-the-visitor-sees) |
 
 ## Run an Express or Connect handler
 
@@ -118,7 +118,7 @@ Return a `Response` to end the request early:
 - `res` is a `ServerResponse`-shaped writable with `statusCode`, `statusMessage`, `setHeader`, `getHeader`, `removeHeader`, `hasHeader`, `writeHead`, `write`, `end`, `headersSent`, `flushHeaders` and the `finish` and `close` events. The answer starts at the first `write`, `flushHeaders` or `end`, and later `res.write` chunks stream to the client in order, so a handler can stream.
 - A header value with a line break throws, as in node.
 - `next()` hands the request to the stages after the route (the page, then the 404), as if the route had not matched.
-- `next(error)` fails the request with that error.
+- `next(error)` fails the request with that error: a 500 unless it is a `createError`. Express would answer with its `status`.
 - A handler that throws or rejects fails it too.
 - Every preset that does not run in a browser-like isolate runs it. On `cloudflare`, `vercel` with the edge runtime and the other isolate presets there is no `node:http`: the build fails with `fromNodeHandler in server/legacy.ts#legacy needs a node or bun preset; the "cloudflare" preset has no node:http`.
 

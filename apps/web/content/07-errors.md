@@ -30,7 +30,7 @@ After `if (!product) notFound()`, TypeScript knows that `product` is there.
 | a handler that a page calls                            | the call fails, and the page can show its [`error`](/data#load-one-item) |
 | a handler called by its own URL                        | JSON with `status`, `message` and `data`                                 |
 
-In production, visitors see only messages you wrote with `createError`. Any other error becomes "Internal Server Error", and the real one is in the server's log. See [what keeps its status](/api-reference/errors-details#what-the-visitor-sees).
+In production, visitors see only messages you wrote with `createError`. Any other error becomes a 500 "Internal Server Error", and the real one is in the server's log. See [what keeps its status](/api-reference/errors-details#what-the-visitor-sees).
 
 ## Route boundaries
 

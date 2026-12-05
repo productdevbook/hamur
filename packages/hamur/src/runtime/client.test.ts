@@ -1000,7 +1000,7 @@ test("on an SPA first load a route middleware's throw mounts the route boundary 
   const mounted: Array<{ ids: string[]; boundary: unknown }> = []
   const hooks: unknown[] = []
   const failing = () => {
-    throw Object.assign(new Error("no"), { status: 403 })
+    throw createError({ status: 403, message: "no" })
   }
   try {
     await start({

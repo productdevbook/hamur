@@ -30,6 +30,7 @@ import {
   createError,
   setErrorStore,
   toHamurError,
+  toPageError,
   type ClearErrorOptions,
   type ErrorPageProps,
   type HamurError,
@@ -698,7 +699,7 @@ async function startApp(
   try {
     await runAppPlugins(plugins, app)
   } catch (raw) {
-    callAppError(app, toHamurError(raw), "plugin")
+    callAppError(app, toPageError(raw), "plugin")
     throw raw
   }
   if (typeof payload.buildId === "string" && update)
@@ -863,7 +864,7 @@ async function startApp(
 
   const showStartError = async (raw: unknown) => {
     logShownError(raw)
-    const error = toHamurError(raw)
+    const error = toPageError(raw)
     await app.hooks.callHook("page:error", error).catch(logError)
     const route = matchedRouteName(createRouteTable(routes, baseURL), url.pathname)
     return renderError({
@@ -1105,7 +1106,7 @@ async function startApp(
       if (caught.failure) {
         shownTo = caught.failure.index
         logShownError(caught.failure.error)
-        const error = toHamurError(caught.failure.error)
+        const error = toPageError(caught.failure.error)
         callAppError(app, error, "navigation")
         await app.hooks.callHook("page:error", error).catch(logError)
         boundary = {

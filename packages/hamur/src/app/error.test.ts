@@ -9,6 +9,7 @@ import {
   notFound,
   type HamurError,
   toHamurError,
+  toPageError,
   unauthorized,
 } from "./error.ts"
 import { createHead } from "./head.ts"
@@ -92,6 +93,19 @@ test("createError takes status and statusText only; statusCode and statusMessage
   expect(text).toMatchObject({ status: 500, statusText: "Internal Server Error" })
   // @ts-expect-error statusCode is removed; status wins and the key is ignored
   expect(createError({ status: 410, statusCode: 404 }).status).toBe(410)
+})
+
+test("toPageError is a 500 for another library's status and keeps the app's own", () => {
+  const foreign = Object.assign(new Error("bad key"), { status: 401 })
+  expect(toPageError(foreign)).toMatchObject({ status: 500, message: "bad key", cause: foreign })
+  expect(toPageError(toHamurError(foreign)).status).toBe(500)
+  const fetched = (url: string) => Object.assign(new Error("x"), { name: "FetchError", url, status: 404 })
+  expect(["/api/x", "//host/x", "https://host/x"].map((url) => toPageError(fetched(url)).status)).toEqual([
+    404, 500, 500,
+  ])
+  const own = createError({ status: 404 })
+  expect(toPageError(own)).toBe(own)
+  expect(toPageError(Object.assign(new Error("revived"), { name: "HamurError", status: 403 })).status).toBe(403)
 })
 
 test("a thrown { statusCode: 418 } of another library still gives its status", () => {

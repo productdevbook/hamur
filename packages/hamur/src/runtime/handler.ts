@@ -51,10 +51,13 @@ import {
 import { createAppContext, normalizeRuntimeApp, runtimeConfigOf, type AppConfigs, type AppContext } from "../app/app.ts"
 import { createServerCookieJar } from "./cookie.ts"
 import {
+  answerError,
   answeredError,
   createError,
   foreignStatus,
   isHamurError,
+  isLocalFetchError,
+  markForeign,
   type ErrorPageProps,
   type HamurError,
 } from "../app/error.ts"
@@ -1845,7 +1848,7 @@ export function createAppHandler({
       }
     }
     const serverRendered = chosen.mode !== false
-    const caught = serverRendered ? boundaryCatch(chain) : undefined
+    const caught = serverRendered ? boundaryCatch(chain, normalizeError) : undefined
     if (page) await refuseUnlisted(page, fixedSource, caught)
     const route = await resolveSearch(resolved, modules, caught)
     const rewritten = rewriteOf(event)
@@ -2282,7 +2285,7 @@ export function createAppHandler({
           if (hydration) payload.hydration = hydration
           const asyncData = app.asyncData.dump()
           for (const [key, entry] of Object.entries(asyncData))
-            if ("error" in entry) asyncData[key] = { error: normalizeError(entry.error) }
+            if ("error" in entry) asyncData[key] = { error: maskedValue(entry.error) }
           if (Object.keys(asyncData).length) data.$async = asyncData
           if (app.asyncData.hasDeferred()) data.$deferred = true
           await app.hooks.callHook("app:rendered", {
@@ -5804,23 +5807,24 @@ export function createAppHandler({
   const callErrorHook = (error: unknown, event: HamurEvent) =>
     report(error, event, eventStage(event).phase ?? "request")
 
-  /** A same-origin answer of an in-process call, which keeps its 4xx status. */
+  /** A same-origin 4xx of an in-process call, which keeps its message and data. */
   function isLocalAnswer(raw: unknown): raw is FetchError {
-    return (
-      raw instanceof FetchError &&
-      raw.url.startsWith("/") &&
-      !raw.url.startsWith("//") &&
-      raw.status >= 400 &&
-      raw.status <= 499
-    )
+    return raw instanceof FetchError && isLocalFetchError(raw) && raw.status >= 400 && raw.status <= 499
   }
 
+  /** The masked error an answer takes its status from. */
   function normalizeError(raw: unknown): HamurError {
+    return answerError(maskedValue(raw), raw)
+  }
+
+  /** The masked error a component reads, with the status of a foreign error. */
+  function maskedValue(raw: unknown): HamurError {
     if (isHamurError(raw)) return raw
     if (isLocalAnswer(raw))
       return createError({ status: raw.status, ...answeredError(raw.status, raw.data), cause: raw })
     const message = dev ? (raw instanceof Error ? raw.message : String(raw)) : undefined
-    return createError({ status: foreignStatus(raw) ?? 500, message, cause: raw })
+    const error = createError({ status: foreignStatus(raw) ?? 500, message, cause: raw })
+    return isLocalFetchError(raw) ? error : markForeign(error)
   }
 
   const maskLogged = new WeakSet<object>()
@@ -5837,7 +5841,7 @@ export function createAppHandler({
 
   /** What the app masks while it renders (`useAsyncData` failures, error boundaries) never reaches the `error` hook, so the original is logged here. */
   const maskRendered = (event: HamurEvent) => (raw: unknown) => {
-    const error = normalizeError(raw)
+    const error = maskedValue(raw)
     if (
       !isHamurError(raw) &&
       !isLocalAnswer(raw) &&

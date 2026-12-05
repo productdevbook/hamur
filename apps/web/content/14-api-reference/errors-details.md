@@ -4,14 +4,15 @@ The rules, limits and messages behind the [Errors](/errors) guide. The signature
 
 ## What the visitor sees
 
-| Error                                                    | Status                      | Message and `data` in production                   |
-| -------------------------------------------------------- | --------------------------- | -------------------------------------------------- |
-| thrown with `createError`                                | its `status`                | as you wrote them                                  |
-| any other, with a `status` or `statusCode` of 400 to 599 | that status                 | the status text, such as "Conflict", and no `data` |
-| any other                                                | 500                         | "Internal Server Error" and no `data`              |
-| a URL that nothing matches                               | 404                         |                                                    |
-| a path whose server routes do not take the method        | 405, with an `allow` header |                                                    |
+| Error                                                        | Status                      | Message and `data` in production                                      |
+| ------------------------------------------------------------ | --------------------------- | --------------------------------------------------------------------- |
+| thrown with `createError`                                    | its `status`                | as you wrote them                                                     |
+| a `FetchError` of a `$fetch` to the app's own URL (`/api/…`) | the status of that answer   | for a 4xx the message and `data` of that answer, else the status text |
+| any other                                                    | 500                         | "Internal Server Error" and no `data`                                 |
+| a URL that nothing matches                                   | 404                         |                                                                       |
+| a path whose server routes do not take the method            | 405, with an `allow` header |                                                                       |
 
+- A `status` or `statusCode` on another library's error, or on a `FetchError` from another server, does not count: a payment service's 401 says nothing about your visitor. To answer with it, catch the error and throw `createError({ status })`, or do it for all of them in [`defineErrorHandler`](/errors#changing-the-error-answer).
 - The same holds for the HTML and for the payload. In development the real message and the stack are shown.
 - At a handler's URL and at a URL that nothing matches, a request that prefers `text/html` gets the HTML error page. Any other gets JSON.
 - An error after the first part of a streamed page was sent cannot change the status.

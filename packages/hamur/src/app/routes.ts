@@ -10,7 +10,7 @@ import { inMatcherOrder, matchersOf } from "./params.ts"
 import {
   createError,
   isHamurError,
-  toHamurError,
+  toPageError,
   type HamurError,
   type ClearErrorOptions,
   type ErrorPageProps,
@@ -491,14 +491,15 @@ export function boundaryKind(
   error: unknown,
 ): BoundaryKind | undefined {
   if (!covering || !boundaryCatches(error)) return undefined
-  if (covering.notFound !== undefined && toHamurError(error).status === 404) return "not-found"
+  if (covering.notFound !== undefined && toPageError(error).status === 404) return "not-found"
   return covering.error === undefined ? undefined : "error"
 }
 
-export function boundaryCatch(chain: LazyRoute[]): BoundaryCatch {
+/** `shown` gives the error the page shows for a throw; its status picks the component. */
+export function boundaryCatch(chain: LazyRoute[], shown: (thrown: unknown) => HamurError = toPageError): BoundaryCatch {
   const caught: BoundaryCatch = {
     take(index, error) {
-      if (boundaryKind(chain[index], error) === undefined) return false
+      if (!boundaryCatches(error) || boundaryKind(chain[index], shown(error)) === undefined) return false
       if (!caught.failure || index < caught.failure.index) caught.failure = { index, error }
       return true
     },

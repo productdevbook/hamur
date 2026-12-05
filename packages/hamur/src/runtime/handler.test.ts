@@ -2350,51 +2350,117 @@ test("a local 4xx fetch error never puts the request's query or headers into the
   }
 })
 
-test("a thrown value with statusCode 409 or an error with status 502 keeps it; status 200, 700 and a string status answer 500", async () => {
-  const cases: Array<[unknown, number]> = [
-    [{ statusCode: 409 }, 409],
-    [{ statusCode: 418 }, 418],
-    [Object.assign(new Error("bad gateway"), { status: 502 }), 502],
-    [{ status: 200 }, 500],
-    [{ status: 700 }, 500],
-    [{ status: "404" }, 500],
-    [new Error("plain"), 500],
-  ]
-  for (const [thrown, status] of cases) {
-    const handler = createAppHandler({
-      routes: [],
-      adapter: stringAdapter,
-      rootId: "r",
-      serverRoutes: rawRoutes([
-        serverRoute("boom", "/api/boom", () => {
-          throw thrown
-        }),
-      ]),
-    })
-    const response = await quietly(() => handler.fetch(jsonRequest("/api/boom")))
-    expect(response.status).toBe(status)
-    expect(((await response.json()) as { data?: unknown; message: string }).data).toBeUndefined()
+describe("an error of a library with a status of its own", () => {
+  class ApiError extends Error {
+    readonly data = { key: "sk_live_secret" }
+    constructor(
+      readonly statusCode: number,
+      readonly status?: number,
+    ) {
+      super("Invalid API key sk_live_secret")
+    }
   }
-})
+  const thrown = [new ApiError(401), new ApiError(404, 404), { statusCode: 409 }, { status: 404 }, { status: 502 }]
+  const silent = { adapter: throwingAdapter as never, rootId: "r", dev: false, writeLine: () => {} }
+  const masked = { status: 500, message: "Internal Server Error" }
+  const fails = async (handler: ReturnType<typeof createAppHandler>, request: Request) => {
+    const response = await handler.fetch(request)
+    const text = await response.text()
+    expect([request.url, response.status]).toEqual([request.url, 500])
+    expect(text).not.toContain("sk_live_secret")
+    return text
+  }
 
-test("a thrown 409 in server middleware answers 409", async () => {
-  const handler = createAppHandler({
-    routes: [],
-    adapter: stringAdapter,
-    rootId: "r",
-    serverMiddleware: [
-      {
-        name: "gate",
-        handler: async () => ({
-          default: eventHandler(() => {
-            throw { statusCode: 409 }
-          }),
-        }),
-      },
-    ],
-    serverRoutes: rawRoutes([serverRoute("ok", "/api/ok", () => "ok")]),
+  test("is a 500 without its message in a raw handler, a handler, its own URL and server middleware", async () => {
+    for (const error of thrown) {
+      const handler = createAppHandler({
+        ...silent,
+        routes: [],
+        serverRoutes: rawRoutes([serverRoute("raw", "/api/raw", throwing(error))]),
+        serverFunctions: new Map([
+          [
+            "pay",
+            {
+              name: "pay",
+              label: "pay.ts#pay",
+              method: "GET",
+              load: async () => defineHandler({ method: "GET", handler: throwing(error) }),
+            },
+          ],
+        ]) as never,
+      })
+      expect(JSON.parse(await fails(handler, jsonRequest("/api/raw")))).toEqual(masked)
+      await fails(handler, jsonRequest("/_hamur/fn/pay"))
+      const gated = createAppHandler({
+        ...silent,
+        routes: [],
+        serverMiddleware: [
+          { name: "gate", handler: async () => ({ default: eventHandler(throwing(error)) }) as never },
+        ],
+      })
+      expect(JSON.parse(await fails(gated, jsonRequest("/api/ok")))).toEqual(masked)
+    }
   })
-  expect((await quietly(() => handler.fetch(jsonRequest("/api/ok")))).status).toBe(409)
+
+  test("is a 500 page from a load, route middleware and a render, and a 404 of it is not the not-found component's", async () => {
+    for (const error of thrown) {
+      const notFound = async () => ({ default: "NotFound" })
+      const handler = createAppHandler({
+        ...silent,
+        routes: [
+          loaderRoute("load", "/load", throwing(error)),
+          { ...loaderRoute("covered", "/covered", throwing(error)), notFound },
+          {
+            ...loaderRoute("guarded", "/guarded"),
+            component: async () => ({ default: "x", meta: { middleware: [throwing(error)] } }),
+          },
+          { ...loaderRoute("render", "/render"), component: async () => ({ default: throwing(error) }) },
+        ],
+      })
+      for (const path of ["/load", "/covered", "/guarded", "/render"])
+        expect(await fails(handler, pageRequest(path))).toContain("Internal Server Error")
+    }
+  })
+
+  test("keeps the status in useAsyncData's error, and the page that throws that error is a 500", async () => {
+    let rethrow = false
+    const adapter = {
+      render: async ({ app }: { app: AppContext }) => {
+        await app.asyncData.fetch("k", async () => throwing(new ApiError(401))()).promise
+        const { error } = app.asyncData.get("k") as { error: { status: number; message: string } }
+        if (rethrow) throw error
+        return { body: `<p>${error.status} ${error.message}</p>` }
+      },
+    } as never
+    const handler = createAppHandler({ ...silent, adapter, routes: [route("index", "/")] })
+    const shown = await handler.fetch(pageRequest("/"))
+    const html = await shown.text()
+    expect([shown.status, html.includes("<p>401 Unauthorized</p>")]).toEqual([200, true])
+    expect(payloadOf(html).data.$async.k.error).toMatchObject({ status: 401, message: "Unauthorized" })
+    expect(html).not.toContain("sk_live_secret")
+    rethrow = true
+    await fails(handler, pageRequest("/"))
+  })
+
+  test("an upstream's FetchError is a 500, and the app's own route keeps its status", async () => {
+    const upstream = Bun.serve({ port: 0, fetch: () => Response.json({ message: "sk_live_secret" }, { status: 401 }) })
+    try {
+      const handler = createAppHandler({
+        ...silent,
+        routes: [],
+        serverRoutes: rawRoutes([
+          serverRoute("down", "/api/down", throwing(createError({ status: 503, message: "sk_live_secret" }))),
+          serverRoute("own", "/api/own", () => $fetch("/api/down")),
+          serverRoute("upstream", "/api/upstream", () => $fetch(`http://127.0.0.1:${upstream.port}/x`)),
+        ]),
+      })
+      await fails(handler, jsonRequest("/api/upstream"))
+      const own = await handler.fetch(jsonRequest("/api/own"))
+      expect([own.status, await own.json()]).toEqual([503, { status: 503, message: "Service Unavailable" }])
+    } finally {
+      upstream.stop(true)
+    }
+  })
 })
 
 test("with app.baseURL $fetch, ctx.fetch and AppContext.fetch reach routes below the base", async () => {

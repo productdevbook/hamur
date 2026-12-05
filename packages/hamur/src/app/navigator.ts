@@ -22,7 +22,7 @@ import {
   reloadedRecently,
   reserveChunkReload,
 } from "./chunk.ts"
-import { createError, toHamurError, type ErrorPageProps, type ErrorStore, type HamurError } from "./error.ts"
+import { createError, toPageError, type ErrorPageProps, type ErrorStore, type HamurError } from "./error.ts"
 import { logClient } from "./client-log.ts"
 import { reloadApp, saveReloadState } from "./reload.ts"
 import {
@@ -1588,7 +1588,7 @@ export function createNavigator({
     ;(app.head as Partial<Head> | undefined)?.apply?.()
   }
 
-  if (initialError) pushErrorTitle(toHamurError(initialError))
+  if (initialError) pushErrorTitle(toPageError(initialError))
 
   if (dom && !scoped) history.scrollRestoration = "manual"
   entries.replace(entries.location, { ...(entries.state as object), hamurKey: key, hamurIndex: index })
@@ -1845,7 +1845,7 @@ export function createNavigator({
 
   /** `app:error` and the `onError` handlers for an error a navigation shows or reloads for. */
   function navigationError(raw: unknown, source: AppErrorSource, to: ResolvedRoute | undefined): void {
-    const error = toHamurError(raw)
+    const error = toPageError(raw)
     callAppError(app, error, source)
     for (const { fn } of [...errorHandlers]) {
       try {
@@ -2419,7 +2419,7 @@ export function createNavigator({
 
   /** Renders the error page at `url` without touching history; false when the app has no error page. */
   function renderError(raw: unknown, url: URL): boolean {
-    const error = toHamurError(raw)
+    const error = toPageError(raw)
     void app.hooks?.callHook("page:error", error).catch((hookError) => logClient("error", hookError))
     if (errorPage === undefined) return false
     const route = matchedRouteName(table, url.pathname)
@@ -2478,7 +2478,7 @@ export function createNavigator({
     css: string[],
     id: number,
   ): Promise<void> {
-    const error = toHamurError(raw)
+    const error = toPageError(raw)
     void app.hooks?.callHook("page:error", error).catch((hookError) => logClient("error", hookError))
     const props: ErrorPageProps = { ...error.toJSON(), url: appPathname(url), route: route.name }
     const boundary = { id: failureId(match.chain, failing, error.status), error: props }
@@ -2556,7 +2556,7 @@ export function createNavigator({
     if ((errorPageRendered || !showErrorPage(error, url)) && navigated) loadDocument(url.href)
   }
 
-  const appError = (error: unknown, source: AppErrorSource) => callAppError(app, toHamurError(error), source)
+  const appError = (error: unknown, source: AppErrorSource) => callAppError(app, toPageError(error), source)
 
   /** The route manifest file of `pathname`'s first segment, read before the path is matched; `undefined` when there is none to read. */
   function discover(pathname: string): Promise<void> | undefined {
@@ -2943,7 +2943,7 @@ export function createNavigator({
             void go(next, { ...options, shallow: false, type: "goto", parent: record }, false, undefined, steps)
           } catch (error) {
             if (stale()) return true
-            record.error = toHamurError(error)
+            record.error = toPageError(error)
             navigationError(error, "navigation", route)
             logShownError(error)
             if (errorPage === undefined) {
@@ -2957,9 +2957,9 @@ export function createNavigator({
           }
           return true
         },
-        (error) => void (record.error = toHamurError(error)),
+        (error) => void (record.error = toPageError(error)),
         () => settle(record, { commit: true }),
-      ).catch((error) => void (record.error = toHamurError(error)))
+      ).catch((error) => void (record.error = toPageError(error)))
       return
     }
     controller?.abort()
@@ -3047,7 +3047,7 @@ export function createNavigator({
     const stale = () => current.signal.aborted || id !== counter
     const fail = (error: unknown) => {
       if (stale()) return
-      record.error = toHamurError(error)
+      record.error = toPageError(error)
       navigationError(error, "navigation", target)
       logShownError(error)
       setState({ state: "idle" })
@@ -3081,7 +3081,7 @@ export function createNavigator({
     const failToErrorPage = (error: unknown) => {
       if (stale()) return
       if (errorPage === undefined) return fail(error)
-      record.error = toHamurError(error)
+      record.error = toPageError(error)
       navigationError(error, "navigation", target)
       logShownError(error)
       commitHistory()
@@ -3140,7 +3140,7 @@ export function createNavigator({
       }
       if (errorPage !== undefined)
         return failToErrorPage(createError({ status: 503, message: CHUNK_FAILED_MESSAGE, cause: error }))
-      record.error = toHamurError(error)
+      record.error = toPageError(error)
       navigationError(error, "chunk", target)
       logShownError(error)
       setState({ state: "idle" })
@@ -3626,7 +3626,7 @@ export function createNavigator({
     }
     if (caught.failure) {
       const { index, error } = caught.failure
-      record.error = toHamurError(error)
+      record.error = toPageError(error)
       navigationError(error, "navigation", target)
       logShownError(error)
       commitHistory()
@@ -3756,7 +3756,7 @@ export function createNavigator({
       } catch (error) {
         const deliberate = error === shownDuringUpdate
         shownDuringUpdate = undefined
-        record.error = toHamurError(error)
+        record.error = toPageError(error)
         navigationError(error, "render", target)
         if (!deliberate) logRenderFailure(error)
         if (!showErrorPage(error, url)) fullLoad()
@@ -3765,7 +3765,7 @@ export function createNavigator({
       if (shownDuringUpdate) {
         const shown = shownDuringUpdate
         shownDuringUpdate = undefined
-        record.error = toHamurError(shown)
+        record.error = toPageError(shown)
         navigationError(shown, "render", target)
         if (!showErrorPage(shown, url)) fullLoad()
         return false
@@ -3778,7 +3778,7 @@ export function createNavigator({
           await painted
         } catch (error) {
           if (superseded()) return false
-          record.error = toHamurError(error)
+          record.error = toPageError(error)
           navigationError(error, "render", target)
           logRenderFailure(error)
           if (!showErrorPage(error, url)) fullLoad()
@@ -3931,7 +3931,7 @@ export function createNavigator({
     const leave = (error?: unknown) => {
       if (stale()) return
       if (error !== undefined) {
-        record.error = toHamurError(error)
+        record.error = toPageError(error)
         navigationError(error, "navigation", record.to)
         logShownError(error)
       }
@@ -4078,11 +4078,11 @@ export function createNavigator({
         return { type: "loaded", data: result.data }
       }
       if (result.type === "redirect") return { type: "redirect", location: result.to }
-      if (result.type === "error") return { type: "error", error: toHamurError(result.error) }
+      if (result.type === "error") return { type: "error", error: toPageError(result.error) }
       return { type: "chunks" }
     }
     // a failed chunk load is retried by the real navigation; an unknown layout is reported by the navigation
-    return chunkError === undefined ? { type: "chunks" } : { type: "error", error: toHamurError(chunkError) }
+    return chunkError === undefined ? { type: "chunks" } : { type: "error", error: toPageError(chunkError) }
   }
 
   /**
@@ -4302,7 +4302,7 @@ export function createNavigator({
 
   /** A refresh that failed shows the error page at the current URL with no history entry. */
   function pageFailed(raw: unknown): void {
-    const error = toHamurError(raw)
+    const error = toPageError(raw)
     navigationError(error, "navigation", undefined)
     logShownError(error)
     showErrorPage(error, pageURL())
@@ -5133,7 +5133,7 @@ export function createNavigator({
     },
     show(error) {
       if (updating) {
-        shownDuringUpdate = toHamurError(error)
+        shownDuringUpdate = toPageError(error)
         markShown(shownDuringUpdate)
         throw shownDuringUpdate
       }
