@@ -9,6 +9,8 @@ export interface FetchRequest {
   method?: string
   mode?: string
   headers?: Record<string, string>
+  /** What `event.preloadResponse` resolves to; a rejected promise makes it reject. */
+  preload?: Response | Promise<Response>
 }
 
 /** A service worker global scope with in-memory `caches`, a `fetch` that answers from `network` (or fails while `offline`), and the listeners the worker registered. */
@@ -20,6 +22,9 @@ export function createPrecacheScope(network: Record<string, string> = {}, origin
     offline: false,
     claimed: false,
     skipped: false,
+    preloadSupported: true,
+    preloadEnabled: false,
+    preloadEnableFails: false,
     headers: {} as Record<string, Record<string, string>>,
   }
 
@@ -41,6 +46,18 @@ export function createPrecacheScope(network: Record<string, string> = {}, origin
     addEventListener: (type: string, listener: Listener) => void listeners.set(type, listener),
     skipWaiting: async () => void (state.skipped = true),
     clients: { claim: async () => void (state.claimed = true) },
+    registration: {
+      get navigationPreload() {
+        return state.preloadSupported
+          ? {
+              enable: async () => {
+                if (state.preloadEnableFails) throw new TypeError("Navigation preload failed")
+                state.preloadEnabled = true
+              },
+            }
+          : undefined
+      },
+    },
     location: { origin },
     caches: {
       open: async (name: string) => {
@@ -78,6 +95,17 @@ export function createPrecacheScope(network: Record<string, string> = {}, origin
     get skipped() {
       return state.skipped
     },
+    get preloadEnabled() {
+      return state.preloadEnabled
+    },
+    /** Removes `registration.navigationPreload`, as in a browser without the API. */
+    withoutNavigationPreload() {
+      state.preloadSupported = false
+    },
+    /** Makes `registration.navigationPreload.enable()` reject. */
+    failNavigationPreload() {
+      state.preloadEnableFails = true
+    },
     has: (type: string) => listeners.has(type),
     /** Sets the headers the network answers `pathname` with. */
     answerWith(pathname: string, headers: Record<string, string>) {
@@ -95,11 +123,12 @@ export function createPrecacheScope(network: Record<string, string> = {}, origin
       await settle(event)
     },
     /** The answer the worker gave, or `undefined` when it did not call `respondWith`; a failure rejects. */
-    async request({ url, method = "GET", mode = "cors", headers = {} }: FetchRequest): Promise<Response | undefined> {
+    async request({ url, method = "GET", mode = "cors", headers = {}, preload }: FetchRequest): Promise<Response | undefined> {
       const answer: { response?: Promise<Response> } = {}
       const event = {
         pending: [] as Promise<unknown>[],
         request: { url: new URL(url, origin).href, method, mode, headers: new Headers(headers) },
+        preloadResponse: Promise.resolve(preload),
         waitUntil(promise: Promise<unknown>) {
           this.pending.push(promise)
         },
