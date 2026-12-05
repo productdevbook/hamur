@@ -1003,7 +1003,9 @@ describe("the repaint before a click navigation", () => {
       await settle()
       await until(() => location.href === "http://localhost/other")
       expect(started).toEqual(["/other"])
-      await navigator.navigate("/docs")
+      const shown = navigator.navigate("/docs")
+      await settle()
+      await shown
       expect(requests).toEqual(["/docs"])
     })
   })
