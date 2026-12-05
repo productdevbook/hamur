@@ -26,14 +26,55 @@ async function app(
   return root
 }
 
-test("versionWarnings names a listed @hamur/* package whose major.minor differs from hamur's", async () => {
-  const root = await app(
-    { hamur: "1.2.0", "@hamur/adapter-react": "1.1.0", "@hamur/i18n": "1.2.0" },
-    { hamur: "^1.2.0", "@hamur/adapter-react": "^1.1.0", "@hamur/i18n": "^1.2.0" },
+const outOfStep = (name: string, version: string, core: string, range: string) =>
+  diagnostic(
+    "HAMUR_W1184",
+    `${name} ${version} and hamur ${core} are out of step (it accepts hamur ${range}); run hamur upgrade`,
   )
-  expect(versionWarnings(root)).toEqual([
-    diagnostic("HAMUR_W1184", "@hamur/adapter-react 1.1.0 and hamur 1.2.0 are out of step; run hamur upgrade"),
+
+test("versionWarnings names a listed @hamur/* package whose hamur peer range does not hold the installed hamur", async () => {
+  const adapter = (core: string) =>
+    app(
+      { hamur: core, "@hamur/adapter-react": "0.0.4" },
+      { hamur: `^${core}`, "@hamur/adapter-react": "^0.0.4" },
+      { "@hamur/adapter-react": { hamur: ">=0.0.4 <0.1.0" } },
+    )
+  expect(versionWarnings(await adapter("0.1.0"))).toEqual([
+    outOfStep("@hamur/adapter-react", "0.0.4", "0.1.0", ">=0.0.4 <0.1.0"),
   ])
+  expect(versionWarnings(await adapter("0.0.9"))).toEqual([])
+})
+
+test("a package released at hamur's version is out of step with any other hamur", async () => {
+  const auth = (core: string) =>
+    app(
+      { hamur: core, "@hamur/auth": "0.0.9" },
+      { hamur: `^${core}`, "@hamur/auth": "^0.0.9" },
+      { "@hamur/auth": { hamur: "0.0.9" } },
+    )
+  expect(versionWarnings(await auth("0.0.10"))).toEqual([outOfStep("@hamur/auth", "0.0.9", "0.0.10", "0.0.9")])
+  expect(versionWarnings(await auth("0.0.9"))).toEqual([])
+})
+
+test("a package without a hamur peer is never out of step, and one with a ^ peer of an earlier release is read the same way", async () => {
+  expect(
+    versionWarnings(
+      await app(
+        { hamur: "0.4.0", "@hamur/fumadocs": "0.0.1" },
+        { hamur: "^0.4.0", "@hamur/fumadocs": "^0.0.1" },
+        { "@hamur/fumadocs": { react: "^19.0.0" } },
+      ),
+    ),
+  ).toEqual([])
+  expect(
+    versionWarnings(
+      await app(
+        { hamur: "0.0.4", "@hamur/icon": "0.0.3" },
+        { hamur: "^0.0.4", "@hamur/icon": "^0.0.3" },
+        { "@hamur/icon": { hamur: "^0.0.3" } },
+      ),
+    ),
+  ).toEqual([outOfStep("@hamur/icon", "0.0.3", "0.0.4", "^0.0.3")])
 })
 
 test("versionWarnings leaves a UI kit package of another version alone", async () => {
@@ -86,15 +127,13 @@ test("versionWarnings is empty when the peer is satisfied, not installed, or a p
   ).toHaveLength(1)
 })
 
-test("versionWarnings reads hamur as a peer of an @hamur/* package", async () => {
+test("versionWarnings reads hamur as a peer of an @hamur/* package, with the out-of-step line and no peer line", async () => {
   const root = await app(
     { hamur: "1.1.5", "@hamur/i18n": "1.1.0" },
     { hamur: "^1.1.5", "@hamur/i18n": "^1.1.0" },
     { "@hamur/i18n": { hamur: "^1.2.0" } },
   )
-  expect(versionWarnings(root)).toEqual([
-    diagnostic("HAMUR_W1183", "@hamur/i18n 1.1.0 needs hamur ^1.2.0; found 1.1.5"),
-  ])
+  expect(versionWarnings(root)).toEqual([outOfStep("@hamur/i18n", "1.1.0", "1.1.5", "^1.2.0")])
 })
 
 test("reportVersionWarnings warns once for a root, however often the build context starts again", async () => {

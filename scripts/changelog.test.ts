@@ -10,6 +10,7 @@ import {
   parseCommit,
   prependSection,
   previousTag,
+  releasedAt,
   renderNotes,
 } from "./changelog.ts"
 
@@ -238,4 +239,78 @@ test("fetchLogins skips without a token, and drops failed and unlinked commits",
   expect((await fetchLogins(["ok"], "o/r", undefined, request)).size).toBe(0)
   const logins = await fetchLogins(["ok", "none", "bad", "boom"], "o/r", "t", request)
   expect([...logins]).toEqual([["ok", "octocat"]])
+})
+
+test("the notes of a tag begin with the packages it released, then the ones it left with their versions", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "hamur-changelog-tags-"))
+  const run = (...args: string[]) => {
+    const proc = Bun.spawnSync(["git", ...args], {
+      cwd: dir,
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "t",
+        GIT_AUTHOR_EMAIL: "t@t",
+        GIT_COMMITTER_NAME: "t",
+        GIT_COMMITTER_EMAIL: "t@t",
+      },
+    })
+    if (proc.exitCode !== 0) throw new Error(proc.stderr.toString())
+    return proc.stdout.toString().trim()
+  }
+  const manifest = (name: string, version: string) => {
+    const folder = join(dir, "packages", name === "hamur" ? "hamur" : name.slice("@hamur/".length))
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, "package.json"), JSON.stringify({ name, version }))
+  }
+  try {
+    run("init", "-q", "-b", "main")
+    for (const name of ["hamur", "@hamur/icon", "@hamur/alpine", "@hamur/fonts"]) manifest(name, "0.0.1")
+    run("add", ".")
+    run("commit", "-m", "chore: release v0.0.1")
+    run("tag", "v0.0.1")
+    writeFileSync(join(dir, "packages/icon/index.ts"), "export const x = 1\n")
+    run("add", ".")
+    run("commit", "-m", "feat(icon): add x")
+    const feat = run("rev-parse", "HEAD")
+    manifest("hamur", "0.0.2")
+    manifest("@hamur/icon", "0.0.2")
+    run("add", ".")
+    run("commit", "-m", "chore: release v0.0.2")
+    run("tag", "v0.0.2")
+
+    expect((await releasedAt(dir, "v0.0.2")).map(({ name, version }) => `${name} ${version}`)).toEqual([
+      "hamur 0.0.2",
+      "@hamur/icon 0.0.2",
+    ])
+    const later = await changelog({ root: dir, from: "v0.0.1", to: "v0.0.2", version: "0.0.2", date: "x", token: "" })
+    expect(later.notes).toBe(`### Packages
+
+| Package     | Version |
+| ----------- | ------- |
+| hamur       | 0.0.2   |
+| @hamur/icon | 0.0.2   |
+
+Unchanged, and still the versions to install with it: @hamur/alpine 0.0.1, @hamur/fonts 0.0.1.
+
+### 🚀 Features
+
+- **@hamur/icon**: Add x ([${feat.slice(0, 7)}](${REPO}/commit/${feat}))
+
+##### [View changes on GitHub](${REPO}/compare/v0.0.1...v0.0.2)
+`)
+    const first = await changelog({ root: dir, to: "v0.0.1", version: "0.0.1", date: "x", token: "" })
+    expect(first.notes).toBe(`### Packages
+
+| Package       | Version |
+| ------------- | ------- |
+| hamur         | 0.0.1   |
+| @hamur/alpine | 0.0.1   |
+| @hamur/fonts  | 0.0.1   |
+| @hamur/icon   | 0.0.1   |
+
+No notable changes.
+`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

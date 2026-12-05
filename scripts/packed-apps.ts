@@ -11,7 +11,6 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve, sep } from "node:path"
-import { isFrameworkPackage } from "../packages/hamur/src/shared/packages.ts"
 
 const NPM = "https://registry.npmjs.org"
 const REPO = resolve(import.meta.dir, "..")
@@ -45,7 +44,7 @@ const PACKAGE_ERROR = /^(?:(?:\.\.\/)*node_modules\/(?:@hamur\/[\w-]+|hamur)\/.*
 type Json = Record<string, any>
 type Env = Record<string, string | undefined>
 
-/** An npm registry on a free port: this repository's packages come from `tarballs` alone, every other one from npm. */
+/** An npm registry on a free port: the packages of `tarballs` come from there, every other one from npm, this repository's unreleased packages included. */
 export function serveRegistry(tarballs: string): {
   server: Bun.Server<undefined>
   version: string
@@ -80,7 +79,6 @@ export function serveRegistry(tarballs: string): {
           versions: { [manifest.version]: { ...manifest, dist } },
         })
       }
-      if (isFrameworkPackage(name)) return new Response(`${name} is not packed`, { status: 404 })
       const answer = await fetch(NPM + pathname, { headers: { accept: request.headers.get("accept") ?? "*/*" } })
       const type = answer.headers.get("content-type") ?? "application/json"
       return new Response(answer.body, { status: answer.status, headers: { "content-type": type } })
@@ -288,11 +286,13 @@ class App {
     writeFileSync(join(this.dir, "server/path.ts"), PATH_HANDLER)
     writeFileSync(door, `${readFileSync(door, "utf8")}export { path } from "./path.ts"\n`)
     await this.run(["bun", "install"])
+    const packed = new Map(manifests.map(({ name, version }) => [name as string, version as string]))
     for (const name of ["hamur", `@hamur/adapter-${this.library}`, "@hamur/devtools"]) {
       const dir = realpathSync(join(this.dir, "node_modules", name))
       const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Json
       this.check(dir.startsWith(this.parent + sep), `${name} is installed in the app's folder (${dir})`)
-      this.check(manifest.version === version, `${name} is ${manifest.version}`)
+      const wanted = packed.get(name)
+      this.check(wanted === undefined || manifest.version === wanted, `${name} is ${manifest.version}`)
     }
     const hamur = join(this.dir, "node_modules/.bin/hamur")
     await this.serve([hamur, "dev", "--port", "0"], async (origin) => {

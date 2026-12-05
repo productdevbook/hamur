@@ -126,15 +126,6 @@ export function firstVersion(range: string): string | undefined {
   return isVersion(version) ? version : undefined
 }
 
-/** What `^` keeps fixed: the major, or on 0.x the first non-zero component. */
-const compatible = (version: string): string => {
-  const [major = "0", minor = "0", patch = "0"] = version.split(/[.+-]/)
-  return major !== "0" ? major : minor !== "0" ? "0." + minor : "0.0." + patch
-}
-
-/** A move from `current` to `target` that `^` does not cover: a new major, or a new minor or patch on 0.x. */
-export const isNewMajor = (current: string, target: string): boolean => compatible(current) !== compatible(target)
-
 /**
  * The range a library range becomes for an adapter peer range: `undefined` when its lowest version satisfies the peer, `^<first>`
  * when that version is below the peer's first version and the first version satisfies it, else `"check"` (never a downgrade).
@@ -257,7 +248,7 @@ export function registryURL(env: Record<string, string | undefined> = process.en
 export async function registryJson(
   registry: Registry,
   path: string,
-  options: { accept?: string; missing?: string } = {},
+  options: { accept?: string; missing?: CliError } = {},
 ): Promise<unknown> {
   let response: Response
   try {
@@ -276,7 +267,7 @@ export async function registryJson(
   }
   if (!response.ok) {
     await response.body?.cancel()
-    if (response.status === 404 && options.missing) throw new CliError("HAMUR_E0114", options.missing)
+    if (response.status === 404 && options.missing) throw options.missing
     throw new CliError(
       "HAMUR_E0113",
       ("Cannot reach " + registry.shown + ": " + response.status + " " + response.statusText).trimEnd(),
@@ -332,4 +323,27 @@ export function pickTarget(doc: Packument, to: string | undefined, registry: str
     return wanted
   }
   throw new CliError("HAMUR_E0115", 'hamur has no tag "' + wanted + '"')
+}
+
+/** The `peerDependencies` of `version` in a registry package document; `{}` without them. */
+export function versionPeers(doc: Packument, name: string, version: string): Record<string, string> {
+  const found = doc.versions[version]
+  return (isObject(found) ? peerRanges({ ...found, name }, name) : undefined) ?? {}
+}
+
+/**
+ * The newest version of a package document that `hamur` `target` can take: not deprecated, no prerelease unless the target is one,
+ * and a `hamur` peer range, when it has one, that holds the target.
+ */
+export function pickVersion(doc: Packument, name: string, target: string): string | undefined {
+  const prerelease = target.includes("-")
+  let best: string | undefined
+  for (const [version, found] of Object.entries(doc.versions)) {
+    if (!isVersion(version) || !isObject(found) || found.deprecated !== undefined) continue
+    if (!prerelease && version.includes("-")) continue
+    const hamur = versionPeers(doc, name, version).hamur
+    if (hamur !== undefined && !Bun.semver.satisfies(target, hamur)) continue
+    if (best === undefined || Bun.semver.order(version, best) > 0) best = version
+  }
+  return best
 }

@@ -3,12 +3,12 @@ import { CliError } from "./types.ts"
 import {
   dependencySpans,
   firstVersion,
-  isNewMajor,
   lowestVersion,
   overrideNotes,
   peerRaise,
   peerRanges,
   pickTarget,
+  pickVersion,
   registryURL,
   rewriteRanges,
   unifiedDiff,
@@ -160,12 +160,29 @@ test("dependencySpans also reads optionalDependencies and peerDependencies", () 
   ])
 })
 
-test("isNewMajor: a new major, and on 0.x a change of the first non-zero component", () => {
-  expect(isNewMajor("1.1.0", "2.0.0")).toBe(true)
-  expect(isNewMajor("1.1.0", "1.9.0")).toBe(false)
-  expect(isNewMajor("0.3.0", "0.4.0")).toBe(true)
-  expect(isNewMajor("0.3.0", "0.3.7")).toBe(false)
-  expect(isNewMajor("0.0.3", "0.0.4")).toBe(true)
+test("pickVersion takes the newest version whose hamur peer holds the target, past deprecated ones and prereleases", () => {
+  const doc = {
+    "dist-tags": { latest: "0.0.6" },
+    versions: {
+      "0.0.4": { peerDependencies: { hamur: ">=0.0.4 <0.1.0" } },
+      "0.0.5": { peerDependencies: { hamur: ">=0.0.10 <0.1.0" } },
+      "0.0.6": { peerDependencies: { hamur: ">=0.1.0 <0.2.0" } },
+      "0.0.7": { peerDependencies: { hamur: ">=0.0.10 <0.1.0" }, deprecated: "broken" },
+      "0.0.8-rc.1": { peerDependencies: { hamur: ">=0.0.10 <0.1.0" } },
+    },
+  }
+  expect(pickVersion(doc, "@hamur/icon", "0.0.9")).toBe("0.0.4")
+  expect(pickVersion(doc, "@hamur/icon", "0.0.10")).toBe("0.0.5")
+  expect(pickVersion(doc, "@hamur/icon", "0.1.0")).toBe("0.0.6")
+  expect(pickVersion(doc, "@hamur/icon", "0.2.0")).toBeUndefined()
+  const next = {
+    "dist-tags": { latest: "0.1.0-rc.1" },
+    versions: { "0.1.0-rc.1": { peerDependencies: { hamur: "0.1.0-rc.1" } } },
+  }
+  expect(pickVersion(next, "@hamur/auth", "0.1.0-rc.1")).toBe("0.1.0-rc.1")
+  expect(pickVersion(next, "@hamur/auth", "0.1.0")).toBeUndefined()
+  const free = { "dist-tags": { latest: "0.0.2" }, versions: { "0.0.1": {}, "0.0.2": { peerDependencies: {} } } }
+  expect(pickVersion(free, "@hamur/fumadocs", "9.0.0")).toBe("0.0.2")
 })
 
 test("peerRaise raises a range below the peer, leaves one that fits and never moves a library down", () => {
