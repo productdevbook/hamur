@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, expect, jest, spyOn, test } from "bun:test"
-import { connectWebSocket, reconnectDelay, setSocketRoutes } from "./websocket.ts"
+import { connectWebSocket as connect, reconnectDelay, setSocketRoutes, type WebSocketClient } from "./websocket.ts"
+
+const made: WebSocketClient[] = []
+const connectWebSocket = ((...args: Parameters<typeof connect>) => {
+  const client = connect(...args)
+  made.push(client)
+  return client
+}) as typeof connect
 
 type Listener = (event?: unknown) => void
 const KEYS = ["WebSocket", "location", "addEventListener", "removeEventListener"] as const
@@ -68,6 +75,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  for (const client of made.splice(0)) client.close()
   jest.useRealTimers()
   for (const key of KEYS) {
     const descriptor = saved.get(key)

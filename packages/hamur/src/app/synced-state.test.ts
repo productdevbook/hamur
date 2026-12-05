@@ -76,6 +76,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  for (const socket of sockets) socket.drop()
   jest.useRealTimers()
   for (const key of KEYS) {
     const descriptor = saved.get(key)
