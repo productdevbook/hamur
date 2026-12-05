@@ -81,11 +81,31 @@ export function clientJs(html: string): string[] {
   return [...urls]
 }
 
-export function oha(
-  url: string,
-  seconds: number,
-  extra: string[] = [],
-): { rps: number; p99Ms: number; ok: number; total: number } {
+export interface OhaResult {
+  rps: number
+  p50Ms: number
+  p99Ms: number
+  ok: number
+  total: number
+}
+
+export function parseOha(stdout: string): OhaResult {
+  const json = JSON.parse(stdout) as {
+    summary: { requestsPerSec: number }
+    latencyPercentiles: { p50: number; p99: number }
+    statusCodeDistribution: Record<string, number>
+  }
+  const total = Object.values(json.statusCodeDistribution).reduce((a, b) => a + b, 0)
+  return {
+    rps: json.summary.requestsPerSec,
+    p50Ms: json.latencyPercentiles.p50 * 1000,
+    p99Ms: json.latencyPercentiles.p99 * 1000,
+    ok: json.statusCodeDistribution["200"] ?? 0,
+    total,
+  }
+}
+
+export function oha(url: string, seconds: number, extra: string[] = []): OhaResult {
   const args = ["-z", `${seconds}s`, "-c", String(CONNECTIONS), "--no-tui", "--output-format", "json", ...extra, url]
   const cmd = process.env.BENCH_OHA
     ? [process.env.BENCH_OHA, ...args]
@@ -93,18 +113,7 @@ export function oha(
   const r = Bun.spawnSync(cmd, { cwd: BENCH, env: process.env, stdout: "pipe", stderr: "pipe" })
   if (r.exitCode !== 0)
     throw new Error(`${cmd.join(" ")} (cwd ${BENCH}) exited ${r.exitCode}\n${r.stdout}\n${r.stderr}`)
-  const json = JSON.parse(r.stdout.toString()) as {
-    summary: { requestsPerSec: number }
-    latencyPercentiles: { p99: number }
-    statusCodeDistribution: Record<string, number>
-  }
-  const total = Object.values(json.statusCodeDistribution).reduce((a, b) => a + b, 0)
-  return {
-    rps: json.summary.requestsPerSec,
-    p99Ms: json.latencyPercentiles.p99 * 1000,
-    ok: json.statusCodeDistribution["200"] ?? 0,
-    total,
-  }
+  return parseOha(r.stdout.toString())
 }
 
 export interface TimedRun {

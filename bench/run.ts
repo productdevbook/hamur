@@ -1953,8 +1953,7 @@ async function clientBytesScenario(): Promise<string> {
 }
 
 if (largeApp && !("error" in largeApp)) {
-  const section = await largeAppScenario(largeApp)
-  if (section === undefined) process.exit(0)
+  const { section, exitCode } = await largeAppScenario(largeApp)
   const { start, end } = largeAppMarkers(largeApp.framework)
   const text = await readFile(DOCS, "utf8").catch(() => "")
   const from = text.indexOf(start)
@@ -1965,7 +1964,7 @@ if (largeApp && !("error" in largeApp)) {
       : `${text.slice(0, from)}${section.replace(/\n$/, "")}${text.slice(to + end.length)}`
   await writeFile(DOCS, next)
   console.log(section)
-  process.exit(0)
+  process.exit(exitCode)
 }
 
 if (scenario === "client-bytes") {
