@@ -1,7 +1,6 @@
 import { beforeEach, expect, test } from "bun:test"
-import type { MailMessage } from "@hamur/mail"
 import type { StandardSchemaV1 } from "hamur/server"
-import type { DeliveryRecord, NotificationOptions, Recipient, WebhookTarget } from "../types.ts"
+import type { DeliveryRecord, MailMessage, NotificationOptions, Recipient, WebhookTarget } from "../types.ts"
 import { createNotify, runDelivery, type NotifyDeps } from "./notify.ts"
 import type { QueuedDelivery } from "./queue.ts"
 import { notificationTopic } from "./topic.ts"

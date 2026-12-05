@@ -1,7 +1,6 @@
 import { existsSync, readdirSync } from "node:fs"
 import { rename } from "node:fs/promises"
 import { extname, join } from "node:path"
-import type { FontFaceData, FontFormat, FontProvider } from "@hamur/fonts"
 import {
   coversAny,
   emojiCodePoints,
@@ -12,6 +11,25 @@ import {
   type OgFontData,
 } from "../fonts.ts"
 import { DiagnosticError } from "hamur/kit"
+
+export type FontFormat = "woff2" | "woff" | "ttf" | "otf"
+
+/** What is read of `@hamur/fonts`, declared here so that an app without it still type checks. */
+export interface FontFaceData {
+  src: Array<{ url: string; format?: FontFormat } | { name: string }>
+  weight?: string
+  style?: string
+  unicodeRange?: string
+}
+
+export interface FontProvider {
+  resolveFont(
+    family: string,
+    options: { weights: string[]; styles: string[]; subsets: string[]; formats: FontFormat[]; fetch: typeof fetch },
+  ): Promise<{ fonts: FontFaceData[] } | undefined>
+}
+
+const PROVIDERS = "@hamur/fonts/providers"
 
 export interface FontScope {
   /** The `public/` folders of the app and each layer; `fonts/` below each is searched. */
@@ -53,7 +71,7 @@ export const fontNotFound = (entry: string): string =>
 /** `@hamur/fonts` is an optional peer, loaded when it is there. */
 export async function loadProviders(): Promise<Record<string, FontProvider> | undefined> {
   try {
-    return (await import("@hamur/fonts/providers")).remoteProviders
+    return ((await import(PROVIDERS)) as { remoteProviders: Record<string, FontProvider> }).remoteProviders
   } catch (error) {
     const missing =
       error instanceof Error &&

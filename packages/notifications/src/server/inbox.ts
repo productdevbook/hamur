@@ -1,9 +1,24 @@
-import type { Database, SqlFragment } from "@hamur/db"
-import type { cursorQuery } from "@hamur/db/server"
 import type { CursorPage } from "hamur/server"
 import { createSqlFragment, fromBase64Url } from "hamur/server/internal"
 import type { NotificationName, NotificationRow, Recipient } from "../types.ts"
 import { checkRecipient } from "./recipient.ts"
+
+/** `hamur/server`'s `SqlFragment`, named through the entry that holds its symbol so that it and `@hamur/db`'s resolve to one declaration. */
+type SqlFragment = ReturnType<typeof createSqlFragment>
+
+type Direction = "asc" | "desc"
+
+/** What is used of `@hamur/db`'s `Database`, declared here so that an app without that module still type checks. */
+export interface Database {
+  sql<T>(strings: TemplateStringsArray, ...values: Array<string | number | SqlFragment>): PromiseLike<T[]>
+  run(strings: TemplateStringsArray, ...values: Array<string | number | SqlFragment>): PromiseLike<{ changes: number }>
+}
+
+/** The shape of `cursorQuery` of `@hamur/db/server`. */
+export type CursorQuery = <R extends Record<string, unknown>>(
+  input: { cursor?: string; limit: number },
+  options: { orderBy: ReadonlyArray<readonly [column: string, direction: Direction]> },
+) => { where: SqlFragment; orderBy: SqlFragment; limit: number; page(rows: R[]): CursorPage<R> }
 
 type Owner = Pick<Recipient, "type" | "id">
 
@@ -64,7 +79,7 @@ const among = (ids: string[]): SqlFragment =>
 const raw = (text: string): SqlFragment => createSqlFragment(() => ({ text, values: [] }))
 
 /** The rows of the app's `table`, which every statement but the insert narrows to one recipient. */
-export function createInbox(database: () => Database, keyset: typeof cursorQuery, name: string): Inbox {
+export function createInbox(database: () => Database, keyset: CursorQuery, name: string): Inbox {
   const table = createSqlFragment((dialect) => ({
     text: dialect === "mysql" ? `\`${name}\`` : `"${name}"`,
     values: [],

@@ -1,7 +1,26 @@
-import type { MailAddress, MailMessage } from "@hamur/mail"
 import type { EnvRef } from "hamur"
 import type { StandardSchemaV1 } from "hamur/server"
 import type { HamurNotifications } from "./index.ts"
+
+/** A mail address as `@hamur/mail` takes it, declared here so that an app without that module still type checks. */
+export type MailAddress = string | { name?: string; address: string }
+
+/** The message `@hamur/mail` sends; its templates are typed by that module, which this package does not import. */
+export interface MailMessage {
+  to: MailAddress | MailAddress[]
+  cc?: MailAddress | MailAddress[]
+  bcc?: MailAddress | MailAddress[]
+  from?: MailAddress
+  replyTo?: MailAddress
+  subject: string
+  template?: string
+  props?: unknown
+  html?: string
+  text?: string
+  attachments?: Array<{ filename: string; content: Uint8Array | Blob | string; contentType?: string; cid?: string }>
+  headers?: Record<string, string>
+  tags?: string[]
+}
 
 /** In the order a notification's deliveries are made. */
 export const CHANNELS = ["mail", "database", "broadcast", "webhook"] as const
