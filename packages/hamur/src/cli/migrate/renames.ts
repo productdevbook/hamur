@@ -160,6 +160,7 @@ function linkAttributes(
   regions: SourceFile["code"] | SourceFile["template"],
   names: string[],
   noPrefetch: boolean,
+  passHref = false,
 ): FixResult {
   const result: FixResult = { edits: [], left: [] }
   if (!names.length) return result
@@ -170,7 +171,15 @@ function linkAttributes(
       const attributes = attributesAt(source, region.start + found.index + found[0].length)
       if (!attributes) continue
       const has = (set: Set<string>) => attributes.some((attribute) => set.has(attribute.name))
+      const legacy = attributes.some((attribute) => attribute.name === "legacyBehavior")
       for (const attribute of attributes) {
+        if (passHref && attribute.name === "passHref" && !legacy) {
+          const before = /[ \t]*(?:\r?\n[ \t]*)?$/.exec(
+            source.slice(Math.max(0, attribute.start - 200), attribute.start),
+          )![0].length
+          result.edits.push({ start: attribute.start - before, end: attribute.end, text: "" })
+          continue
+        }
         if (ATTRIBUTE.href.has(attribute.name) && !has(ATTRIBUTE.to)) {
           const prefix = attribute.name.slice(0, attribute.name.length - "href".length)
           result.edits.push({
@@ -196,12 +205,12 @@ export function nuxtLinkProps(file: SourceFile): FixResult {
   return linkAttributes(file, file.template, ["NuxtLink", "nuxt-link"], true)
 }
 
-/** `href` of the `<Link>` that `next/link` is imported as becomes `to`. */
+/** `href` of the `<Link>` that `next/link` is imported as becomes `to`, and its `passHref`, which a link that renders its own `<a>` has no use for, goes. */
 export function nextLinkHref(file: SourceFile): FixResult {
   const names = new Set<string>()
   for (const statement of importsOf(file).flat())
     if (statement.specifier === "next/link")
       for (const binding of statement.bindings)
         if (binding.kind === "default" && !binding.typeOnly) names.add(binding.local)
-  return linkAttributes(file, file.code, [...names], false)
+  return linkAttributes(file, file.code, [...names], false, true)
 }

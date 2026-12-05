@@ -113,7 +113,7 @@ describe("readApp", () => {
       "nuxt.config.ts:3 app.head same yes",
       "nuxt.config.ts:3 app.rootId same no",
       "nuxt.config.ts:4 unknownKey none no",
-      "nuxt.config.ts:5 @nuxt/image manual no",
+      "nuxt.config.ts:5 @nuxt/image manual yes",
       "nuxt.config.ts:5 modules same yes",
       "nuxt.config.ts:5 nuxt-unknown none no",
     ])
@@ -276,6 +276,156 @@ describe("planApp", () => {
     expect(after("pages/index.vue")).toContain('<Link to="/a" :prefetch="false">A</Link>')
     expect(after("pages/index.vue")).toContain('<Link to="/b" href="/c">B</Link>')
     expect(after("server/api/x.ts")).toContain("createError({ status: 418 })")
+  })
+
+  test("defineEventHandler imported from nuxt/server becomes defineHandler of hamur/server, and the route is written", async () => {
+    const dir = await tree({
+      "nuxt.config.ts": "export default {};\n",
+      "server/api/item.ts":
+        "import { defineEventHandler, getQuery } from 'nuxt/server'\n\nexport default defineEventHandler((event) => getQuery(event))\n",
+      "server/api/other.get.ts":
+        "import { defineEventHandler as handler } from 'nuxt/server'\n\nexport default handler(() => ({ a: 1 }))\n",
+    })
+    const { migration, changes } = await planApp(dir, nuxt)
+    const after = (path: string) => changes.find((change) => change.path === path)!.after
+    expect(after("server/api/item.ts")).toBe(
+      `import { defineHandler, getQuery } from 'hamur/server'\n\nexport const apiItem = defineHandler({ route: "/api/item", method: "*", raw: true, handler: (_, { event }) => getQuery(event) })\n`,
+    )
+    expect(after("server/api/other.get.ts")).toContain("import { defineHandler as handler } from 'hamur/server'")
+    expect(after("server/api/other.get.ts")).toContain("export const getApiOther = handler({")
+    expect(after("server/index.ts")).toBe(
+      'export { apiItem } from "./api/item.ts";\nexport { getApiOther } from "./api/other.get.ts";\n',
+    )
+    expect(rows(migration).filter((row) => row.includes("defineEventHandler"))).toEqual([
+      "server/api/item.ts:1 defineEventHandler manual yes",
+      "server/api/other.get.ts:1 defineEventHandler manual yes",
+    ])
+  })
+
+  test("a config key and a module with no Hamur counterpart leave the config, a module with one is imported, and css stays", async () => {
+    const dir = await tree({
+      "nuxt.config.ts": [
+        "export default defineNuxtConfig({",
+        '  modules: ["@nuxt/eslint", "@nuxt/ui", "@nuxt/image", ["@nuxt/image", { a: 1 }], "nuxt-unknown", "@vueuse/nuxt"],',
+        '  css: ["~/assets/main.css"],',
+        "  ui: { colors: { primary: 'green' } },",
+        '  compatibilityDate: "2026-06-30",',
+        "  eslint: { config: { stylistic: true } },",
+        "  ssr: false,",
+        "})",
+        "",
+      ].join("\n"),
+    })
+    const { migration, changes } = await planApp(dir, nuxt)
+    expect(changes.find((change) => change.to === "hamur.config.ts")!.after).toBe(
+      [
+        'import image from "@hamur/image";',
+        'import { defineConfig } from "hamur";',
+        "",
+        "export default defineConfig({",
+        '  modules: [image, "nuxt-unknown"],',
+        '  css: ["~/assets/main.css"],',
+        "  ssr: false,",
+        "})",
+        "",
+      ].join("\n"),
+    )
+    expect(
+      rows(migration)
+        .filter((row) => row.startsWith("nuxt.config.ts"))
+        .sort(),
+    ).toEqual([
+      "nuxt.config.ts:1 defineNuxtConfig manual yes",
+      "nuxt.config.ts:1 nuxt.config.ts same yes",
+      "nuxt.config.ts:2 @nuxt/eslint none yes",
+      "nuxt.config.ts:2 @nuxt/image manual yes",
+      "nuxt.config.ts:2 @nuxt/ui none yes",
+      "nuxt.config.ts:2 @vueuse/nuxt none yes",
+      "nuxt.config.ts:2 modules same yes",
+      "nuxt.config.ts:2 nuxt-unknown none no",
+      "nuxt.config.ts:3 css manual no",
+      "nuxt.config.ts:4 ui none yes",
+      "nuxt.config.ts:5 compatibilityDate none yes",
+      "nuxt.config.ts:6 eslint none yes",
+      "nuxt.config.ts:7 ssr same yes",
+    ])
+  })
+
+  test("a modules list that only holds modules with no counterpart is removed, and a CommonJS config keeps its strings", async () => {
+    const dir = await tree({
+      "nuxt.config.ts": 'export default defineNuxtConfig({\n  modules: ["@nuxt/ui"],\n  ssr: false,\n})\n',
+    })
+    expect((await planApp(dir, nuxt)).changes.find((change) => change.to === "hamur.config.ts")!.after).toBe(
+      'import { defineConfig } from "hamur";\n\nexport default defineConfig({\n  ssr: false,\n})\n',
+    )
+    const cjs = await tree({ "nuxt.config.js": 'module.exports = { modules: ["@nuxt/image"] }\n' })
+    const plan = await planApp(cjs, nuxt)
+    expect(plan.changes).toEqual([])
+    expect(rows(plan.migration)).toEqual([
+      "nuxt.config.js:1 @nuxt/image manual no",
+      "nuxt.config.js:1 modules same yes",
+    ])
+  })
+
+  test("the names Nuxt imports from Vue are imported, and h only when called", async () => {
+    const dir = await tree({
+      "nuxt.config.ts": "export default {};\n",
+      "pages/index.vue": [
+        '<script setup lang="ts">',
+        'const card = resolveComponent("UCard");',
+        'const box = useTemplateRef<HTMLElement>("box");',
+        'const node = h(card, { id: "a" });',
+        "const items = [1, 2].map((n) => ({ h: n, hours: n }));",
+        "const view = { h: 1 };",
+        "</script>",
+        "",
+        '<template><div ref="box" /></template>',
+        "",
+      ].join("\n"),
+    })
+    const { migration, changes } = await planApp(dir, nuxt)
+    expect(rows(migration).filter((row) => /resolveComponent|useTemplateRef| h /.test(row))).toEqual([
+      "pages/index.vue:2 resolveComponent manual yes",
+      "pages/index.vue:3 useTemplateRef manual yes",
+      "pages/index.vue:4 h manual yes",
+    ])
+    expect(changes.find((change) => change.to === "app/pages/index.vue")!.after).toContain(
+      'import { h, resolveComponent, useTemplateRef } from "vue";',
+    )
+  })
+
+  test("a name a module adds is reported with where it is used when the app depends on that module", async () => {
+    const files = {
+      "nuxt.config.ts": "export default {};\n",
+      "app/pages/index.vue":
+        '<script setup lang="ts">\nimport { breakpointsTailwind } from "@vueuse/core";\nconst toast = useToast();\nconst mode = useColorMode();\nconst breakpoints = useBreakpoints(breakpointsTailwind);\ndefineShortcuts({});\n</script>\n',
+    }
+    const used = await tree({
+      ...files,
+      "package.json": JSON.stringify({
+        dependencies: { nuxt: "^4.0.0", "@nuxt/ui": "^4.0.0", "@vueuse/nuxt": "^14.0.0" },
+      }),
+    })
+    const { migration, changes } = await planApp(used, nuxt)
+    expect(rows(migration).filter((row) => row.startsWith("app/pages"))).toEqual([
+      "app/pages/index.vue:3 useToast none no",
+      "app/pages/index.vue:4 useColorMode none no",
+      "app/pages/index.vue:5 useBreakpoints manual yes",
+      "app/pages/index.vue:6 defineShortcuts none no",
+    ])
+    expect(changes.find((change) => change.path === "app/pages/index.vue")!.after).toContain(
+      'import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";',
+    )
+    const plain = await tree({ ...files, "package.json": JSON.stringify({ dependencies: { nuxt: "^4.0.0" } }) })
+    expect(rows(await readApp(plain, nuxt)).filter((row) => row.startsWith("app/pages"))).toEqual([])
+    const own = await tree({
+      ...files,
+      "package.json": JSON.stringify({ dependencies: { nuxt: "^4.0.0", "@nuxt/ui": "^4.0.0" } }),
+      "app/composables/useToast.ts": "export const useToast = () => 1;\n",
+    })
+    expect(rows(await readApp(own, nuxt)).filter((row) => row.includes(" useToast "))).toEqual([
+      "app/pages/index.vue:3 useToast manual yes",
+    ])
   })
 
   test("the href of a next/link Link is written to", async () => {

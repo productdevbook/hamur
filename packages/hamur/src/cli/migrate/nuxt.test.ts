@@ -106,7 +106,8 @@ test("a row has the fields its status needs", () => {
   for (const row of nuxt.rows) {
     const at = `${row.match.kind} ${nameOfRow(row)}`
     if (row.status !== "same") expect(`${at}: ${typeof row.note}`).toBe(`${at}: string`)
-    if (row.status === "none") expect(`${at}: ${row.hamur} ${row.rewrite === undefined}`).toBe(`${at}: – true`)
+    if (row.status === "none")
+      expect(`${at}: ${row.hamur} ${row.rewrite === undefined || row.rewrite.kind === "remove"}`).toBe(`${at}: – true`)
     if (row.note !== undefined) expect(`${at}: ${row.note.endsWith(".")}`).toBe(`${at}: false`)
   }
 })

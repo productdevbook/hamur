@@ -110,7 +110,8 @@ test("a row has the fields its status needs", () => {
   for (const row of next.rows) {
     const at = `${row.match.kind} ${nameOfRow(row)}`
     if (row.status !== "same") expect(`${at}: ${typeof row.note}`).toBe(`${at}: string`)
-    if (row.status === "none") expect(`${at}: ${row.hamur} ${row.rewrite === undefined}`).toBe(`${at}: – true`)
+    if (row.status === "none")
+      expect(`${at}: ${row.hamur} ${row.rewrite === undefined || row.rewrite.kind === "remove"}`).toBe(`${at}: – true`)
     if (row.note !== undefined) expect(`${at}: ${row.note.endsWith(".")}`).toBe(`${at}: false`)
     if (row.status === "same") expect(`${at}: ${row.rewrite !== undefined}`).toBe(`${at}: true`)
   }
@@ -262,4 +263,144 @@ test("the written report names the new place of what is left in a moved file", a
       .find((line) => line.startsWith("| `metadata`"))
   expect(row(false)).toContain("`app/shop/page.tsx:5`")
   expect(row(true)).toContain("`app/pages/shop.tsx:4`")
+})
+
+const TSCONFIG = (paths: Record<string, string[]>, baseUrl = ".") =>
+  `// a comment\n${JSON.stringify({ compilerOptions: { baseUrl, paths } })}\n`
+
+test("an @/ import becomes the path relative to the file, and a moved file keeps it right", async () => {
+  const { migration, changes } = await plan({
+    "tsconfig.json": TSCONFIG({ "@/*": ["./*"] }),
+    "lib/db.ts": "export const db = 1;\n",
+    "app/shop/page.tsx":
+      'import { db } from "@/lib/db";\nexport { db as other } from "@/lib/db";\nconst lazy = () => import("@/lib/db");\nexport default function Shop() {\n  return null;\n}\n',
+    "app/shop/actions.ts": 'import { db } from "@/lib/db";\nimport { x } from "@scope/pkg";\n',
+  })
+  const after = (to: string) => changes.find((change) => change.to === to)!.after
+  expect(after("app/pages/shop.tsx")).toBe(
+    'import { db } from "../../lib/db";\nexport { db as other } from "../../lib/db";\nconst lazy = () => import("../../lib/db");\nexport default function Shop() {\n  return null;\n}\n',
+  )
+  expect(after("app/shop/actions.ts")).toBe('import { db } from "../../lib/db";\nimport { x } from "@scope/pkg";\n')
+  const uses = migration.uses.filter((use) => use.source === "@")
+  expect(uses.map((use) => `${use.path}:${use.lines.join(",")} ${use.status} ${use.rewrite}`)).toEqual([
+    "app/shop/actions.ts:1 manual true",
+    "app/shop/page.tsx:1 manual true",
+  ])
+})
+
+test("an @/ import follows the folder of paths, and one with no @/* in paths is left with its reason", async () => {
+  const { changes } = await plan({
+    "tsconfig.json": TSCONFIG({ "@/*": ["./src/*"] }),
+    "src/app/page.tsx": 'import { db } from "@/lib/db";\nexport default function Home() {\n  return null;\n}\n',
+  })
+  expect(changes.find((change) => change.to === "app/pages/index.tsx")!.after).toStartWith(
+    'import { db } from "../../src/lib/db";',
+  )
+  const left = await plan({
+    "tsconfig.json": TSCONFIG({ "~/*": ["./*"], "@/*": ["./a/*", "./b/*"] }),
+    "lib/x.ts": 'import { db } from "@/lib/db";\n',
+  })
+  expect(left.changes).toEqual([])
+  expect(left.migration.uses.find((use) => use.source === "@")).toMatchObject({
+    rewrite: false,
+    note: "`paths` of `tsconfig.json` has no `@/*` that maps to one folder; write the path by hand",
+  })
+})
+
+test("a redirect to a literal app path is thrown, one to a value that is not a literal is left with its reason", async () => {
+  const from = 'import { redirect } from "next/navigation";\n\n'
+  const literal = `${from}export function go(id: string) {\n  redirect(\`/sign-up?id=\${id}\`);\n  redirect("/pricing");\n}\n`
+  expect((await plan({ "lib/go.ts": literal })).changes.find((change) => change.path === "lib/go.ts")!.after).toBe(
+    'import { redirect } from "hamur/app";\n\nexport function go(id: string) {\n  throw redirect(`/sign-up?id=${id}`);\n  throw redirect("/pricing");\n}\n',
+  )
+  const url = `${from}export function go(session: { url: string }) {\n  redirect(session.url);\n  redirect("/pricing");\n}\n`
+  const { migration, changes } = await plan({ "lib/go.ts": url })
+  expect(changes).toEqual([])
+  expect(migration.uses.find((use) => use.source === "redirect")).toMatchObject({
+    rewrite: false,
+    note: "a call of `redirect` has a target that is not a literal app path; Hamur's takes an app path, and another origin needs `{ external: true }`",
+  })
+})
+
+test('"use client" and passHref are removed, passHref beside legacyBehavior stays', async () => {
+  const { migration, changes } = await plan({
+    "components/nav.tsx": [
+      '"use client";',
+      "",
+      'import Link from "next/link";',
+      "",
+      "export function Nav() {",
+      "  return (",
+      "    <nav>",
+      '      <Link href="/a" passHref>',
+      "        A",
+      "      </Link>",
+      "      <Link",
+      '        href="/b"',
+      "        passHref",
+      "      >",
+      "        B",
+      "      </Link>",
+      '      <Link href="/c" passHref legacyBehavior>',
+      "        <a>C</a>",
+      "      </Link>",
+      "    </nav>",
+      "  );",
+      "}",
+      "",
+    ].join("\n"),
+  })
+  expect(changes.find((change) => change.path === "components/nav.tsx")!.after).toBe(
+    [
+      'import { Link } from "@hamur/adapter-react";',
+      "",
+      "export function Nav() {",
+      "  return (",
+      "    <nav>",
+      '      <Link to="/a">',
+      "        A",
+      "      </Link>",
+      "      <Link",
+      '        to="/b"',
+      "      >",
+      "        B",
+      "      </Link>",
+      '      <Link to="/c" passHref legacyBehavior>',
+      "        <a>C</a>",
+      "      </Link>",
+      "    </nav>",
+      "  );",
+      "}",
+      "",
+    ].join("\n"),
+  )
+  expect(migration.uses.find((use) => use.source === '"use client"')).toMatchObject({ rewrite: true })
+})
+
+test("useActionState and useFormStatus are rows, and the other names of react are not", async () => {
+  const { migration, changes } = await plan({
+    "components/form.tsx":
+      'import { useActionState, useState } from "react";\nimport { useFormStatus } from "react-dom";\nexport const a = [useActionState, useState, useFormStatus];\n',
+  })
+  expect(migration.uses.map((use) => `${use.source} ${use.status} ${use.rewrite}`)).toEqual([
+    "useActionState manual false",
+    "useFormStatus manual true",
+  ])
+  expect(changes.find((change) => change.path === "components/form.tsx")!.after).toBe(
+    'import { useActionState, useState } from "react";\nimport { useFormStatus } from "@hamur/adapter-react";\nexport const a = [useActionState, useState, useFormStatus];\n',
+  )
+})
+
+test("an import the codemod adds is written with the quotes and the semicolon the file uses", async () => {
+  const { changes } = await plan({
+    "pages/index.tsx":
+      "import Link from 'next/link'\nimport { a } from './a'\n\nexport default function Home() {\n  return <Link href='/x'>x</Link>\n}\n",
+    "pages/other.tsx":
+      'import Link from "next/link";\n\nexport default function Other() {\n  return <Link href="/x">x</Link>;\n}\n',
+  })
+  const after = (to: string) => changes.find((change) => change.to === to)!.after
+  expect(after("app/pages/index.tsx")).toBe(
+    "import { a } from '../../pages/a'\nimport { Link } from '@hamur/adapter-react'\n\nexport default function Home() {\n  return <Link to='/x'>x</Link>\n}\n",
+  )
+  expect(after("app/pages/other.tsx")).toStartWith('import { Link } from "@hamur/adapter-react";\n')
 })

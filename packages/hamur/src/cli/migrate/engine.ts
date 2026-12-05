@@ -15,6 +15,7 @@ import {
 import { literalOf } from "../../scan/page-meta.ts"
 import { SCRIPT_FILE, SCRIPT_LOADERS } from "../../scan/pages.ts"
 import { CliError } from "../types.ts"
+import { importName } from "../../config/imports.ts"
 import { isPlainObject } from "../../shared/merge.ts"
 import { unifiedDiff, writeAtomically } from "../upgrade.ts"
 import type { FixResult, Match, MigrationRow, MigrationSource, SourceFile, Status } from "./types.ts"
@@ -72,6 +73,9 @@ type Fix =
   | { kind: "key"; key: Span; member: Span; colon: number; path: string; to: string; object: Holder }
   | { kind: "move"; to: string }
   | { kind: "transform"; name: string }
+  | { kind: "remove"; member: Span; object: Holder }
+  | { kind: "module"; entry: Span; from: string; local: string }
+  | { kind: "delete"; span: Span }
 
 /** An object literal of the config, and the member of the object around it whose value it is. */
 interface Holder {
@@ -136,7 +140,12 @@ const TEMPLATE_NOISE = /<!--[\s\S]*?-->|<style\b[^>]*>[\s\S]*?<\/style>/g
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---/
 
 /** Where code is: a script file is code throughout; a `.vue` or `.svelte` file's `<script>` blocks, an `.astro` file's frontmatter, and a template around them. */
-export function sourceFile(path: string, source: string): SourceFile {
+export function sourceFile(path: string, source: string, aliases?: SourceFile["aliases"]): SourceFile {
+  const file = codeRanges(path, source)
+  return aliases ? { ...file, aliases } : file
+}
+
+function codeRanges(path: string, source: string): SourceFile {
   const script = SCRIPT_FILE.exec(path)
   if (script)
     return {
@@ -247,14 +256,16 @@ interface Entry {
   from?: string
   default?: boolean
   transform?: string
+  call?: boolean
 }
 
 function entryOf(row: MigrationRow, name: string): Entry {
   const { rewrite } = row
-  if (rewrite?.kind === "transform") return { item: itemOf(row), transform: rewrite.name }
-  if (rewrite?.kind === "add-import") return { item: itemOf(row), to: name, from: rewrite.from }
-  if (rewrite?.kind === "import") return { item: itemOf(row), to: rewrite.name ?? name, from: rewrite.from }
-  return { item: itemOf(row) }
+  const call = row.match.kind === "global" && row.match.call === true
+  if (rewrite?.kind === "transform") return { item: itemOf(row), transform: rewrite.name, call }
+  if (rewrite?.kind === "add-import") return { item: itemOf(row), to: name, from: rewrite.from, call }
+  if (rewrite?.kind === "import") return { item: itemOf(row), to: rewrite.name ?? name, from: rewrite.from, call }
+  return { item: itemOf(row), call }
 }
 
 /** What Nuxt imports for the app from its own `composables/`, `utils/` and `components/` (each is a manual row). */
@@ -310,6 +321,8 @@ interface Context {
   components: Map<string, Entry>
   globs: Array<[Bun.Glob, MigrationRow]>
   paths: Set<string>
+  /** The `dependencies` and `devDependencies` of `package.json`. */
+  dependencies: Set<string>
 }
 
 function sideOf(path: string, context: Context): "app" | "server" | undefined {
@@ -382,6 +395,17 @@ function directivesOf(file: SourceFile, range: { start: number; end: number }, n
   return found.sort((a, b) => a - b)
 }
 
+/** The lines of the directive at `at` (`"use client"`, `length` with its quotes), and the blank line after them, when it stands alone on its lines. */
+function directiveLines(source: string, at: number, length: number): Span | undefined {
+  const start = source.lastIndexOf("\n", at - 1) + 1
+  if (!/^[ \t]*$/.test(source.slice(start, at))) return undefined
+  const rest = /^[ \t]*;?[ \t]*(?:\r?\n|$)/.exec(source.slice(at + length))
+  if (!rest) return undefined
+  const end = at + length + rest[0].length
+  const blank = /^[ \t]*\r?\n/.exec(source.slice(end))
+  return { start, end: end + (blank?.[0].length ?? 0) }
+}
+
 const fixOf = (entry: Entry, name: string, range: number): Fix | undefined =>
   entry.transform
     ? { kind: "transform", name: entry.transform }
@@ -422,15 +446,17 @@ function codeUses(file: SourceFile, context: Context): Found[] {
         if (!specifiers.test(statement.specifier)) continue
       }
       const rowOf = (name?: string) => matching.find((row) => row.match.kind === "import" && row.match.name === name)
+      const owned = specifiers.test(statement.specifier)
       if (!statement.bindings.length) {
         const row = rowOf()
-        found.push({ item: row ? itemOf(row, row.note, false) : unknown(statement.specifier), at })
+        if (row || owned) found.push({ item: row ? itemOf(row, row.note, false) : unknown(statement.specifier), at })
         continue
       }
       for (const binding of statement.bindings) {
         const row = rowOf(binding.imported) ?? rowOf()
         if (!row) {
-          found.push({ item: unknown(binding.kind === "named" ? binding.imported : statement.specifier), at })
+          if (owned)
+            found.push({ item: unknown(binding.kind === "named" ? binding.imported : statement.specifier), at })
           continue
         }
         const rewrite =
@@ -465,6 +491,8 @@ function codeUses(file: SourceFile, context: Context): Found[] {
   for (const row of rows) {
     if (row.match.kind !== "global" || (row.match.side && row.match.side !== side) || globals.has(row.match.name))
       continue
+    if (row.when && (context.exports.has(row.match.name) || !row.when.some((name) => context.dependencies.has(name))))
+      continue
     globals.set(row.match.name, entryOf(row, row.match.name))
   }
   if (side === "app") for (const [name, entry] of context.exports) if (!globals.has(name)) globals.set(name, entry)
@@ -487,12 +515,20 @@ function codeUses(file: SourceFile, context: Context): Found[] {
         })
     }
     for (const row of directives)
-      for (const at of directivesOf(file, range, row.match.name)) found.push({ item: itemOf(row, row.note, false), at })
+      for (const at of directivesOf(file, range, row.match.name)) {
+        const span =
+          row.rewrite?.kind === "remove" ? directiveLines(file.source, at, row.match.name.length + 2) : undefined
+        found.push({
+          item: itemOf(row, row.note, span !== undefined),
+          at,
+          fix: span && { kind: "delete", span },
+        })
+      }
     const masked = file.masked.slice(range.start, range.end)
     for (const [name, entry] of globals) {
       if (locals.has(name)) continue
       for (const use of masked.matchAll(
-        new RegExp(`(?<![\\w$.])${nameRegExp(name)}(?![\\w$])(?!\\s*\\??\\s*:)`, "g"),
+        new RegExp(`(?<![\\w$.])${nameRegExp(name)}(?![\\w$])${entry.call ? "(?=\\s*\\()" : "(?!\\s*\\??\\s*:)"}`, "g"),
       )) {
         if (outsideImports(range.start + use.index))
           found.push({ item: entry.item, at: range.start + use.index, fix: fixOf(entry, name, index) })
@@ -550,6 +586,16 @@ function configLiteral(masked: string): { open: number } | { at: number } {
   return open === undefined || closing(masked, open) === -1 ? { at: exported.index } : { open }
 }
 
+/** The string literal that starts at the first non-space character from `from`, with a quote on each side and no escape. */
+function stringAt(masked: string, source: string, from: number): Span | undefined {
+  const start = from + masked.slice(from).search(/\S/)
+  const quote = source[start]
+  if (masked[start] !== quote || (quote !== '"' && quote !== "'")) return undefined
+  const end = source.indexOf(quote, start + 1)
+  if (end === -1 || source.slice(start, end).includes("\\")) return undefined
+  return { start, end: end + 1 }
+}
+
 const KEY = /^\s*(?:([A-Za-z_$][\w$]*)|(["'])( *)\2)\s*:/
 const BARE_KEY = /^\s*(?:async\s+)?([A-Za-z_$][\w$]*)\s*(?:\(|$)/
 
@@ -561,6 +607,7 @@ function configUses(file: SourceFile, context: Context): Found[] {
   )
   const found: Found[] = []
   const literal = configLiteral(masked)
+  const cjs = /(?<![\w$.])module\.exports\s*=/.test(masked)
   if ("at" in literal) {
     found.push({
       item: item("export default", "`defineConfig` (`hamur`)", "manual", "the config is not an object literal", false),
@@ -604,8 +651,14 @@ function configUses(file: SourceFile, context: Context): Found[] {
       const value = colon === undefined ? undefined : literalOf(source.slice(colon, member.end + 1))
       const row = longest(path)
       if (!row) found.push({ item: unknown(path, children ? NOT_LITERAL : UNKNOWN), at })
-      else if (row.status === "none") found.push({ item: itemOf(row), at })
-      else if (value === undefined) found.push({ item: itemOf(row, NOT_LITERAL, false), at })
+      else if (row.status === "none") {
+        const removed = prefix === "" && row.rewrite?.kind === "remove" && row.match.key === path
+        found.push({
+          item: itemOf(row, row.note, removed),
+          at,
+          fix: removed ? { kind: "remove", member, object } : undefined,
+        })
+      } else if (value === undefined) found.push({ item: itemOf(row, NOT_LITERAL, false), at })
       else {
         const to = row.rewrite?.kind === "key" && row.match.key === path ? row.rewrite.to : undefined
         const fix: Fix | undefined =
@@ -626,8 +679,14 @@ function configUses(file: SourceFile, context: Context): Found[] {
           fix,
         })
       }
-      if (row?.match.key !== "modules" || !Array.isArray(value) || valueAt === undefined) continue
-      for (const entry of members(masked, valueAt, closing(masked, valueAt))) {
+      if (path !== "modules" || row?.match.key !== "modules" || !Array.isArray(value) || valueAt === undefined) continue
+      const list: Holder = {
+        open: valueAt,
+        close: closing(masked, valueAt),
+        holder: { member, open: object.open, close: object.close },
+      }
+      const bound = new Set<string>()
+      for (const entry of members(masked, list.open, list.close)) {
         const written = literalOf(`:${source.slice(entry.start, entry.end)}}`)
         const name =
           typeof written === "string"
@@ -637,15 +696,41 @@ function configUses(file: SourceFile, context: Context): Found[] {
               : undefined
         if (name === undefined) continue
         const listed = rows.find((candidate) => candidate.match.kind === "module" && candidate.match.name === name)
-        found.push({
-          item: listed ? itemOf(listed) : unknown(name),
-          at: entry.start + masked.slice(entry.start, entry.end).search(/\S/),
-        })
+        const at = entry.start + masked.slice(entry.start, entry.end).search(/\S/)
+        let fix: Fix | undefined
+        if (listed?.rewrite?.kind === "remove") fix = { kind: "remove", member: entry, object: list }
+        else if (listed?.rewrite?.kind === "import" && !cjs) {
+          const { from } = listed.rewrite
+          const local = importName(from)
+          const string = stringAt(masked, source, Array.isArray(written) ? at + 1 : at)
+          if (bound.has(from)) fix = { kind: "remove", member: entry, object: list }
+          else if (string && !new RegExp(`(?<![\\w$.])${local}(?![\\w$])`).test(masked)) {
+            fix = { kind: "module", entry: string, from, local }
+            bound.add(from)
+          }
+        }
+        found.push({ item: listed ? itemOf(listed, listed.note, fix !== undefined) : unknown(name), at, fix })
       }
     }
   }
   walk({ open: literal.open, close: closing(masked, literal.open) }, "")
   return found
+}
+
+function dependencyNames(text: string | undefined): Set<string> {
+  const names = new Set<string>()
+  if (text === undefined) return names
+  let manifest: Record<string, unknown>
+  try {
+    manifest = JSON.parse(text) as Record<string, unknown>
+  } catch {
+    return names
+  }
+  for (const field of ["dependencies", "devDependencies"]) {
+    const declaredIn = manifest[field]
+    if (isPlainObject(declaredIn)) for (const name of Object.keys(declaredIn)) names.add(name)
+  }
+  return names
 }
 
 function dependencyUses(text: string, context: Context): Found[] {
@@ -746,6 +831,13 @@ interface Need {
   default?: string
 }
 
+/** The quote and the semicolon the file writes its imports with, from the first one; double quotes and a semicolon when it has none. */
+function importStyle(source: string, statements: ImportStatement[]): { quote: string; semicolon: string } {
+  const first = statements[0]
+  const written = first && /(["'])(?:(?!\1)[^\n])*\1[ \t]*(;?)$/.exec(source.slice(first.start, first.end))
+  return written ? { quote: written[1]!, semicolon: written[2]! } : { quote: '"', semicolon: ";" }
+}
+
 function clauseText(def: string | undefined, namespace: string | undefined, named: string[]): string {
   return [def, namespace, named.length ? `{ ${named.join(", ")} }` : undefined].filter(Boolean).join(", ")
 }
@@ -767,6 +859,7 @@ function importEdits(
   )
   const added = new Map<ImportStatement, { named: string[]; default?: string }>()
   const lines: string[] = []
+  const { quote, semicolon } = importStyle(source, statements)
   for (const [from, need] of [...needs].sort(([a], [b]) => order(a, b))) {
     const into = statements.find(
       (statement) =>
@@ -778,7 +871,7 @@ function importEdits(
     )
     if (!into) {
       lines.push(
-        `import ${clauseText(need.default, undefined, [...need.named.values()].sort(order))} from ${JSON.stringify(from)};`,
+        `import ${clauseText(need.default, undefined, [...need.named.values()].sort(order))} from ${quote}${from}${quote}${semicolon}`,
       )
       continue
     }
@@ -826,12 +919,16 @@ function importEdits(
   return edits
 }
 
-/** The member `index` of an object literal, with its comma, as an edit that removes it. */
-function removal(masked: string, list: Span[], index: number): Span {
-  const member = list[index]!
-  if (masked[member.end] === ",") return { start: member.start, end: member.end + 1 }
-  const end = member.start + masked.slice(member.start, member.end).trimEnd().length
-  return index > 0 ? { start: list[index - 1]!.end, end } : { start: member.start, end }
+/** The members `from` to `to` of an object literal, with a comma, as an edit that removes them; the last of the literal takes the comma before it. */
+function removal(masked: string, list: Span[], from: number, to = from): Span {
+  const first = list[from]!
+  const last = list[to]!
+  if (masked[last.end] === ",") {
+    const gap = from === 0 ? /^[ \t]*(?:\r?\n(?=[ \t]*\r?\n))?/.exec(masked.slice(last.end + 1))![0].length : 0
+    return { start: first.start, end: last.end + 1 + gap }
+  }
+  const end = last.start + masked.slice(last.start, last.end).trimEnd().length
+  return from > 0 ? { start: list[from - 1]!.end, end } : { start: first.start, end }
 }
 
 /** Members written into an object literal after its last one, on lines of their own when the literal spans lines. */
@@ -863,7 +960,7 @@ const keyOf = (masked: string, source: string, member: Span): string | undefined
 /** Config keys moved within the literal; a parent object left empty goes with them. */
 function keyEdits(
   file: SourceFile,
-  found: Array<Found & { fix: Extract<Fix, { kind: "key" }> }>,
+  found: Array<Found & { fix: Extract<Fix, { kind: "key" | "remove" }> }>,
   left: Map<Found, string>,
 ): Edit[] {
   const { source, masked } = file
@@ -876,6 +973,12 @@ function keyEdits(
   const inserts = new Map<string, string[]>()
   for (const entry of found) {
     const { fix } = entry
+    if (fix.kind === "remove") {
+      const group = leaving.get(fix.object.open) ?? { object: fix.object, members: [] }
+      group.members.push(fix.member)
+      leaving.set(fix.object.open, group)
+      continue
+    }
     const parts = fix.to.split(".")
     const key = parts.pop()!
     const parent = parts.join(".")
@@ -926,15 +1029,17 @@ function keyEdits(
           outer.findIndex((member) => member.start === object.holder!.member.start),
         ),
       )
-    } else
-      for (const member of gone)
-        removals.push(
-          removal(
-            masked,
-            list,
-            list.findIndex((candidate) => candidate.start === member.start),
-          ),
-        )
+    } else {
+      const indices = gone
+        .map((member) => list.findIndex((candidate) => candidate.start === member.start))
+        .sort((a, b) => a - b)
+      for (let from = 0; from < indices.length;) {
+        let to = from
+        while (indices[to + 1] === indices[to]! + 1) to++
+        removals.push(removal(masked, list, indices[from]!, indices[to]))
+        from = to + 1
+      }
+    }
   }
   removals.sort((a, b) => a.start - b.start)
   for (const span of removals) {
@@ -997,7 +1102,7 @@ function fileEdits(
     }
   }
   const closed = new Set<string>()
-  const keys: Array<Found & { fix: Extract<Fix, { kind: "key" }> }> = []
+  const keys: Array<Found & { fix: Extract<Fix, { kind: "key" | "remove" }> }> = []
   for (const entry of found) {
     const { fix } = entry
     if (!fix) continue
@@ -1043,7 +1148,11 @@ function fileEdits(
         if (!statements.some((statement) => at >= statement.start && at < statement.end))
           edits.push({ start: at, end: at + binding.local.length, text: imported })
       }
-    } else if (fix.kind === "key") keys.push({ ...entry, fix })
+    } else if (fix.kind === "delete") edits.push({ ...fix.span, text: "" })
+    else if (fix.kind === "module") {
+      edits.push({ ...fix.entry, text: fix.local })
+      need(0, fix.from, fix.local, fix.local, true)
+    } else if (fix.kind === "key" || fix.kind === "remove") keys.push({ ...entry, fix })
   }
   if (keys.length) {
     const keyLeft = new Map<Found, string>()
@@ -1096,9 +1205,8 @@ function movedNames(moves: Map<string, string>): Map<string, string> {
   return names
 }
 
-/** `text`, written for `path`, with its relative imports naming the same files from `to`, after the moves in `names`. */
-function withRelativeImports(text: string, path: string, to: string, names: Map<string, string>): string {
-  const file = sourceFile(to, text)
+/** The offset of the opening quote of each module specifier of a file: an import, an `export … from`, an `import()` or a `require()`. */
+export function specifierQuotes(file: SourceFile): number[] {
   const { masked } = file
   const quotes = importsOf(file)
     .flat()
@@ -1110,8 +1218,15 @@ function withRelativeImports(text: string, path: string, to: string, names: Map<
     for (const pattern of [EXPORT_FROM, CALLED_PATH])
       for (const found of masked.slice(start, end).matchAll(pattern))
         quotes.push(start + found.index + found[0].length - 1)
+  return [...new Set(quotes)]
+}
+
+/** `text`, written for `path`, with its relative imports naming the same files from `to`, after the moves in `names`. */
+function withRelativeImports(text: string, path: string, to: string, names: Map<string, string>): string {
+  const file = sourceFile(to, text)
+  const { masked } = file
   const edits: Edit[] = []
-  for (const quote of new Set(quotes)) {
+  for (const quote of specifierQuotes(file)) {
     const end = masked.indexOf(masked[quote]!, quote + 1)
     const specifier = text.slice(quote + 1, end)
     if (!/^\.\.?(?:\/|$)/.test(specifier) || GENERATED.test(specifier)) continue
@@ -1156,6 +1271,32 @@ function parseError(path: string, text: string): string | undefined {
 }
 
 /** Reads the app in `dir` as text, without running it, and computes every edit `--write` would make. */
+/** `compilerOptions.paths` of the app's `tsconfig.json`, or its `jsconfig.json`: the entries that map `prefix*` to one folder `dir/*`, inside `dir`. */
+async function readAliases(dir: string): Promise<NonNullable<SourceFile["aliases"]>> {
+  for (const name of ["tsconfig.json", "jsconfig.json"]) {
+    const text = await readFile(join(dir, name), "utf8").catch(() => undefined)
+    if (text === undefined) continue
+    let options: unknown
+    try {
+      options = (Bun.JSONC.parse(text) as { compilerOptions?: unknown }).compilerOptions
+    } catch {
+      return []
+    }
+    if (!isPlainObject(options) || !isPlainObject(options.paths)) return []
+    const base = typeof options.baseUrl === "string" ? options.baseUrl : "."
+    const found: NonNullable<SourceFile["aliases"]> = []
+    for (const [pattern, targets] of Object.entries(options.paths)) {
+      const target = Array.isArray(targets) && targets.length === 1 ? targets[0] : undefined
+      if (!pattern.endsWith("/*") || typeof target !== "string" || !target.endsWith("/*")) continue
+      const folder = posix.normalize(posix.join(base, target.slice(0, -2)))
+      if (folder === ".." || folder.startsWith("../") || posix.isAbsolute(folder)) continue
+      found.push({ prefix: pattern.slice(0, -1), dir: folder === "." ? "" : folder })
+    }
+    return found
+  }
+  return []
+}
+
 export async function planApp(dir: string, source: MigrationSource): Promise<Plan> {
   const { files, notRead, config } = await collect(dir, source, source.dirs.includes(""))
   const texts = new Map<string, string>()
@@ -1166,10 +1307,12 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     config,
     ...(autoImports ? ownNames(texts) : { exports: new Map<string, Entry>(), components: new Map<string, Entry>() }),
     paths: new Set(files),
+    dependencies: dependencyNames(texts.get("package.json")),
     globs: source.rows.flatMap((row): Array<[Bun.Glob, MigrationRow]> =>
       row.match.kind === "file" ? [[new Bun.Glob(row.match.glob), row]] : [],
     ),
   }
+  const aliases = source.aliases ? await readAliases(dir) : undefined
   const leave = (source.leave ?? []).map((glob) => new Bun.Glob(glob))
   const read = new Map<string, { file?: SourceFile; found: Found[]; results: Map<string, FixResult> }>()
   for (const [path, text] of texts) {
@@ -1179,7 +1322,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
       read.set(path, { found, results: new Map() })
       continue
     }
-    const file = sourceFile(path, text)
+    const file = sourceFile(path, text, aliases)
     found.push(...codeUses(file, context))
     if (path === config) found.push(...configUses(file, context))
     if (leave.some((glob) => glob.match(path)))
