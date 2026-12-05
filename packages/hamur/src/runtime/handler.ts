@@ -5583,7 +5583,9 @@ export function createAppHandler({
             ? await bindingAnswer(request, event, url, rule, pass !== undefined)
             : undefined
       // The access rules of a path apply whoever answers it; a file name stands for its route only when that file answers, so the rule is known once the file is looked up.
-      const fileDecides = restriction?.file !== restriction?.route || guard?.file !== guard?.route
+      const decides = (found: { files: unknown[]; route: unknown } | undefined) =>
+        found !== undefined && JSON.stringify(found.files) !== JSON.stringify(found.route ? [found.route] : [])
+      const fileDecides = decides(restriction) || decides(guard)
       let lookedUp: { file: Response | undefined; taken: boolean } | undefined
       if (fileDecides && runsStage("staticFiles", event)) {
         lookedUp = { file: await lookUpFile(), taken: false }
