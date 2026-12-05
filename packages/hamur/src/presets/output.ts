@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
-import { readdirSync, readFileSync, type Dirent } from "node:fs"
-import { cp, mkdir, readdir, rm, rmdir } from "node:fs/promises"
+import { existsSync, readdirSync, readFileSync, type Dirent } from "node:fs"
+import { cp, mkdir, readdir, rename, rm, rmdir } from "node:fs/promises"
 import { basename, dirname, join, relative, sep } from "node:path"
 import hamurPackage from "../../package.json" with { type: "json" }
 import { wranglerConfigPath } from "../dev/bindings.ts"
@@ -522,8 +522,8 @@ export function runWorkerFirst(
   const lifts: Array<{ kind: "basicAuth" | "ipRestriction"; paths: string[] }> = []
   for (const { pattern, entries } of routeRuleKeys(hamur.routeRules)) {
     const guarded = entries.some((entry) => entry.basicAuth || entry.ipRestriction)
-    const bases = new Set([hamur.options.app.baseURL, ...(guarded ? ["/"] : [])])
-    const paths = [...bases].flatMap((base) => workerFirstPatterns(pattern, base, guarded ? "names" : undefined))
+    const { baseURL } = hamur.options.app
+    const paths = workerFirstPatterns(pattern, baseURL, guarded ? "names" : undefined)
     for (const kind of ["basicAuth", "ipRestriction"] as const)
       if (entries.some((entry) => entry[kind] === false)) lifts.push({ kind, paths })
     const guards = (["basicAuth", "ipRestriction"] as const).filter((kind) => entries.some((entry) => entry[kind]))
@@ -540,7 +540,7 @@ export function runWorkerFirst(
       others.push("headers")
     if (!guards.length && !others.length) continue
     needed.push({ pattern, paths, guards, others: [...new Set(others)] })
-    for (const path of guarded ? [...bases].flatMap((base) => workerFirstPatterns(pattern, base, "globs")) : paths)
+    for (const path of guarded ? workerFirstPatterns(pattern, baseURL, "globs") : paths)
       patterns.add(path.length > WORKER_FIRST_LENGTH ? `${path.slice(0, WORKER_FIRST_LENGTH - 1)}*` : path)
   }
   const written: Array<[string, string]> = [
@@ -651,9 +651,19 @@ function cloudflareAssets(
   hamur: HamurContext,
   own: Record<string, unknown>,
 ): { assets: Record<string, unknown>; warnings: string[] } {
-  const given = isRecord(own.assets) ? own.assets : {}
+  const given = { ...(isRecord(own.assets) ? own.assets : {}) }
   const { value, warnings: workerWarnings } = runWorkerFirst(hamur, own)
   const warnings = workerWarnings.map((warning) => diagnostic("HAMUR_W2061", warning))
+  const { baseURL } = hamur.options.app
+  if (baseURL !== "/" && given.base_path !== undefined) {
+    warnings.push(
+      diagnostic(
+        "HAMUR_W2060",
+        `assets.base_path ${JSON.stringify(given.base_path)} is left out: the public files are already below app.baseURL ${JSON.stringify(baseURL)}`,
+      ),
+    )
+    delete given.base_path
+  }
   const handling = given.not_found_handling
   if (handling !== undefined && handling !== "none")
     warnings.push(
@@ -673,6 +683,44 @@ function cloudflareAssets(
     },
     warnings,
   }
+}
+
+/** What Cloudflare reads at the root of the public files and never serves. */
+const PAGES_META = new Set(["_routes.json", "_headers", "_redirects"])
+
+/** Moves the files of `.output/public/` below `app.baseURL`, since Cloudflare serves a file at its path in that directory. */
+async function movePublicBelowBase(hamur: HamurContext): Promise<void> {
+  const { app, outputDir } = hamur.options
+  const base = app.baseURL.split("/").filter(Boolean).map(decodeURIComponent)
+  if (!base.length) return
+  const publicDir = join(outputDir, "public")
+  const below = join(publicDir, ...base)
+  const held = join(outputDir, "public-moving")
+  await rm(held, { recursive: true, force: true })
+  await rename(publicDir, held)
+  await mkdir(dirname(below), { recursive: true })
+  await rename(held, below)
+  for (const name of [...PAGES_META, "_worker.js"])
+    if (existsSync(join(below, name))) await rename(join(below, name), join(publicDir, name))
+}
+
+/**
+ * Adds the `_redirects` line that answers a prerendered home page at `/app/`: `drop-trailing-slash` would redirect it to `/app`,
+ * which is outside the cookies and the service worker of `/app/`. A line that already decides the home page stays alone.
+ */
+async function keepHomeSlash(hamur: HamurContext, handling: unknown): Promise<void> {
+  const home = hamur.options.app.baseURL
+  const publicDir = join(hamur.options.outputDir, "public")
+  if (home === "/" || handling !== "drop-trailing-slash") return
+  if (!existsSync(join(publicDir, decodeURIComponent(home), "index.html"))) return
+  const file = Bun.file(join(publicDir, "_redirects"))
+  const text = (await file.exists()) ? await file.text() : ""
+  const bare = home.slice(0, -1)
+  const decided = rulesOf(text).some((line) => {
+    const from = line.trim().split(/\s+/)[0]!.replace(/:\w+/g, "*")
+    return globsIntersect(from, home) || globsIntersect(from, bare)
+  })
+  if (!decided) await Bun.write(file, `${text}${text === "" || text.endsWith("\n") ? "" : "\n"}${home} ${bare} 200\n`)
 }
 
 /** `.output/wrangler.json` for `wrangler deploy`: the app's `wrangler.json`, `.jsonc` or `.toml` with the preset's keys over it, and `.wrangler/deploy/config.json` pointing at it. */
@@ -712,11 +760,11 @@ export async function finalizeCloudflare(hamur: HamurContext): Promise<void> {
   const deployConfig = join(hamur.options.rootDir, ".wrangler/deploy/config.json")
   const configPath = relative(dirname(deployConfig), output).split(sep).join("/")
   await Bun.write(deployConfig, `${JSON.stringify({ configPath }, null, 2)}\n`)
+  await movePublicBelowBase(hamur)
   await writeRuleFiles(hamur, join(hamur.options.outputDir, "public"), true)
+  await keepHomeSlash(hamur, assets.html_handling)
   buildLogger("hamur").info(`Deploy with: ${WRANGLER_DEPLOY}`)
 }
-
-const PAGES_META = new Set(["_routes.json", "_headers", "_redirects"])
 
 /** A page or handler path as a glob, each param segment (`:id`, `:id?`, `**`, `**:rest`) a `*`. */
 export function pathGlob(path: string): string {
@@ -779,6 +827,7 @@ export async function finalizeCloudflarePages(hamur: HamurContext): Promise<void
   await rateLimitInMemory(hamur, "cloudflare-pages")
   const log = buildLogger("hamur")
   const publicDir = join(hamur.options.outputDir, "public")
+  await movePublicBelowBase(hamur)
   await writeRuleFiles(hamur, publicDir, true)
   const own = selectEnvironment(appWranglerConfig(hamur.options.rootDir), hamur.options.cloudflare.env)
   const { value, needed, warnings: workerWarnings } = runWorkerFirst(hamur, {})
@@ -788,7 +837,6 @@ export async function finalizeCloudflarePages(hamur: HamurContext): Promise<void
     .filter((entry) => entry.isFile())
     .map((entry) => `/${relative(publicDir, join(entry.parentPath, entry.name)).split(sep).join("/")}`)
     .filter((path) => !PAGES_META.has(path.slice(1)) && !path.startsWith("/_worker.js/"))
-    .map((path) => `${base}${path}`)
   // Without it Pages answers a path no file has with the home page, status 200
   const notFound = Bun.file(join(publicDir, "404.html"))
   if (!(await notFound.exists())) await Bun.write(notFound, "Not Found")

@@ -4,10 +4,7 @@ import { join, relative } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, serveOutput, type FakeApp } from "./utils/app.ts"
-import { freePort } from "./utils/ports.ts"
-import { track } from "./utils/processes.ts"
-
-const WRANGLER = process.env.HAMUR_TEST_WRANGLER
+import { serveWrangler, WRANGLER } from "./utils/wrangler.ts"
 
 const page = (text: string) => `export default () => "<h1>${text}</h1>";`
 const files = {
@@ -96,8 +93,8 @@ function addressesOf(file: string): string[] {
   return [...found].filter((address) => address.startsWith("/"))
 }
 
-async function publicFiles(root: string): Promise<Map<string, string>> {
-  const dir = join(root, ".output/public")
+async function publicFiles(root: string, base: string): Promise<Map<string, string>> {
+  const dir = join(root, ".output/public", base)
   const found = new Map<string, string>()
   for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
     const path = `/${relative(dir, join(entry.parentPath, entry.name))}`
@@ -120,34 +117,9 @@ async function serve(preset: string, root: string): Promise<string> {
     stops.push(served.stop)
     return served.origin
   }
-  const bin = (await Bun.file(join(WRANGLER!, "package.json")).json()).bin
-  const script = join(WRANGLER!, typeof bin === "string" ? bin : bin.wrangler)
-  const port = freePort()
-  const command =
-    preset === "cloudflare" ? ["dev", "--config", ".output/wrangler.json"] : ["pages", "dev", ".output/public"]
-  const child = track(
-    Bun.spawn(["node", script, ...command, "--port", String(port), "--ip", "127.0.0.1"], {
-      cwd: root,
-      stdin: "ignore",
-      stdout: "ignore",
-      stderr: "ignore",
-      env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" },
-    }),
-  )
-  stops.push(async () => {
-    child.kill()
-    await child.exited
-  })
-  const origin = `http://127.0.0.1:${port}`
-  for (const deadline = Date.now() + 90_000; Date.now() < deadline; await Bun.sleep(250))
-    if (
-      await fetch(origin).then(
-        () => true,
-        () => false,
-      )
-    )
-      return origin
-  throw new Error(`wrangler did not answer on ${origin}`)
+  const { origin, stop } = await serveWrangler(root, preset)
+  stops.push(stop)
+  return origin
 }
 
 const presets = ["bun", "node", ...(WRANGLER ? ["cloudflare", "cloudflare-pages"] : [])]
@@ -160,9 +132,9 @@ for (const [preset, baseURL] of presets.flatMap((preset) => ["/", "/app/"].map((
       )
       apps.push(app)
       await build(await createContext({ rootDir: app.root }))
-      const found = await publicFiles(app.root)
-      const origin = await serve(preset, app.root)
       const base = baseURL.slice(0, -1)
+      const found = await publicFiles(app.root, preset.startsWith("cloudflare") ? base : "")
+      const origin = await serve(preset, app.root)
       const guarded = new Map([...found].filter(([path]) => !OPEN.has(path)).map(([path, text]) => [text, path]))
       const passed: string[] = []
       const targets = [...guarded.values()].flatMap(addressesOf).flatMap((address) => [`${base}${address}`, address])
@@ -177,7 +149,6 @@ for (const [preset, baseURL] of presets.flatMap((preset) => ["/", "/app/"].map((
         )
       expect(passed).toEqual([])
 
-      if (preset.startsWith("cloudflare") && base) return
       const inside = await fetch(`${origin}${base}/office/report.pdf`, { headers: CREDENTIALS })
       expect([inside.status, await inside.text()]).toEqual([200, "office report"])
       const open = await fetch(`${origin}${base}/open.txt`)

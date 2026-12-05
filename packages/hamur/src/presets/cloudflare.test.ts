@@ -784,6 +784,30 @@ describe("run_worker_first and the assets binding", () => {
     await rm(join(app.root, "wrangler.json"))
   })
 
+  test("with app.baseURL the public files are below it, and the home page keeps its slash unless a redirect decides it", async () => {
+    const at = (name: string) => Bun.file(join(app.root, ".output/public", name))
+    const overrides: HamurConfig = { app: { baseURL: "/app/" }, prerender: { routes: ["/"] } }
+    await app.write("public/below.txt", "below")
+    await app.write("public/_redirects", "/app/old /app/new 301\n")
+    await app.write("wrangler.json", JSON.stringify({ assets: { base_path: "/app/" } }))
+    expect(await rebuild(overrides)).toContain(
+      "[hamur] " +
+        diagnostic(
+          "HAMUR_W2060",
+          'assets.base_path "/app/" is left out: the public files are already below app.baseURL "/app/"',
+        ),
+    )
+    expect((await output()).assets).not.toHaveProperty("base_path")
+    expect(await at("app/below.txt").text()).toBe("below")
+    expect(await at("below.txt").exists()).toBe(false)
+    expect(await at("app/_redirects").exists()).toBe(false)
+    expect(await at("_redirects").text()).toBe("/app/old /app/new 301\n/app/ /app 200\n")
+    await app.write("public/_redirects", "/app/* /moved 301\n")
+    await rebuild(overrides)
+    expect(await at("_redirects").text()).toBe("/app/* /moved 301\n")
+    for (const name of ["wrangler.json", "public/_redirects", "public/below.txt"]) await rm(join(app.root, name))
+  })
+
   test("with a non-empty run_worker_first the entry asks env.ASSETS for a public file; without it, it does not", async () => {
     await rebuild({ routeRules: { "/api/**": { cors: true } } })
     const asked: string[] = []

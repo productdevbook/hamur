@@ -22,7 +22,7 @@
     _worker.js/index.js      the server, a Pages advanced-mode Worker (fetch only)
     _routes.json             which paths run the Worker
     _headers, _redirects     from your route rules
-    ...                      your public files and /_hamur/
+    ...                      your public files and /_hamur/, under app.baseURL
 ```
 
 ### Config keys
@@ -57,7 +57,7 @@ The levels are the `features` of the preset: `hamur build` warns or fails when t
   _routes.json          which paths run the Worker
   _headers, _redirects  from your route rules
   404.html              yours, or a short one the build writes: without it Pages answers a missing file with the home page
-  ...                   your public files and /_hamur/
+  ...                   your public files and /_hamur/, under app.baseURL
 ```
 
 The Worker serves public files through `env.ASSETS.fetch`, so route rules still apply to them. `_routes.json` is `{ "version": 1, "include": ["/*"], "exclude": [...] }`: `exclude` lists `/_hamur/*` and the public files, which Pages then serves without running the Worker. Pages allows 100 `include` and `exclude` rules together, each at most 100 characters, so the build collapses the files by directory (`/img/*`) until they fit. A directory that a page or handler can answer in stays as separate files. What still does not fit is left to the Worker, and the build warns. A path that a route rule needs the Worker for (`basicAuth`, `ipRestriction`, `cors`, `proxy` and the others listed under [Cloudflare](/deploy/presets/cloudflare)) is never excluded.

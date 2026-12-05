@@ -19,7 +19,7 @@ The build writes a Worker and `.output/wrangler.json`, with the assets binding f
   hamur.json
   wrangler.json              your wrangler config merged with the preset's keys
   server/index.mjs           the Worker module: fetch, scheduled, queue, email, tail
-  public/                    served by the assets binding
+  public/                    served by the assets binding; below app.baseURL, such as public/app/ for "/app/"
 .wrangler/deploy/config.json  points a plain `wrangler deploy` at .output/wrangler.json
 ```
 

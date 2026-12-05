@@ -3763,7 +3763,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2060: {
     title: "The cloudflare preset replaces assets keys of the app's wrangler config",
-    messages: ['assets.not_found_handling "<handling>" is replaced by "none": Hamur answers a miss itself'],
+    messages: [
+      'assets.not_found_handling "<handling>" is replaced by "none": Hamur answers a miss itself',
+      'assets.base_path "<path>" is left out: the public files are already below app.baseURL "<base>"',
+    ],
     cause:
       "The app's wrangler config sets an `assets` key that the `cloudflare` preset replaces, for example `assets.not_found_handling`. Hamur answers a miss itself.",
     fix: "Remove the key from the wrangler config.",
