@@ -832,7 +832,7 @@ function createState(initial?: Record<string, unknown>): State
 
 ### `createAsyncData`, `CreateAsyncDataOptions`
 
-Makes the keyed store behind `useAsyncData` and `useFetch` (`AsyncData` of `hamur/app`). `CreateAsyncDataOptions` is `{ ssr?: boolean; initial?; mask?; redirect? }`: `ssr` makes `server: false` skip the handler and turns off the purge, `initial` restores a server render's entries, `mask` turns the error of a failed run into the one the entry holds (the server passes its error masking), and `redirect` checks a thrown redirect before the entry holds it (the server passes its target checks; a throw there is the run's error).
+Makes the keyed store behind `useAsyncData` and `useFetch` (`AsyncData` of `hamur/app`). `CreateAsyncDataOptions` is `{ ssr?: boolean; initial?; prerendered?: boolean; mask?; redirect? }`: `ssr` makes `server: false` skip the handler and turns off the purge, `initial` restores a server render's entries, `prerendered` says that the build rendered them, so `renewPrimed()` runs them too, `mask` turns the error of a failed run into the one the entry holds (the server passes its error masking), and `redirect` checks a thrown redirect before the entry holds it (the server passes its target checks; a throw there is the run's error).
 
 ```ts
 function createAsyncData(options?: CreateAsyncDataOptions): AsyncData

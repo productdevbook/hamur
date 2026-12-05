@@ -38,6 +38,35 @@ export default function Member({ children }) {
       `export const meta = { layout: "member" };\nexport default function Page() { return <h1>${name}</h1>; }`,
     ]),
   ),
+  "app/layouts/account.tsx": `import { useAsyncData, useData } from "@hamur/adapter-react";
+import { me } from "#server";
+export default function Account({ children }) {
+  const { data } = useAsyncData("me", () => me());
+  return <><p id="account">{[useData<{ user: string }>().user, data?.user].join(" ")}</p>
+    {["/start", "/plans", "/inbox"].map((to) => <a key={to} href={to}>{"to " + to}</a>)}{children}</>;
+}`,
+  "app/layouts/account.load.ts": `import { me } from "#server";\nexport const load = () => me();`,
+  ...Object.fromEntries(
+    ["start", "plans", "inbox"].map((name) => [
+      `app/pages/${name}.tsx`,
+      `export const meta = { layout: "account" };\nexport default function Page() { return <h1>${name}</h1>; }`,
+    ]),
+  ),
+  "server/index.ts": `export { me, signIn } from "./session.ts";`,
+  "server/session.ts": `import { defineHandler, useSession } from "hamur/server";
+const session = (event) => useSession<{ user?: string }>(event, { password: "${"p".repeat(32)}", cookie: { secure: false } });
+export const me = defineHandler({
+  method: "GET",
+  handler: async (_, { event }) => ({ user: (await session(event)).data.user ?? "nobody" }),
+});
+export const signIn = defineHandler({
+  route: "/sign-in",
+  method: "POST",
+  async handler(_, { event }) {
+    await (await session(event)).update({ user: "Ada" });
+    return { ok: true };
+  },
+});`,
   "app/server-islands/Now.tsx": `export default function Now() { return <i id="now">island</i>; }`,
   ...Object.fromEntries(
     ["plain", "open", "gone", "admin"].flatMap((name) => [
@@ -49,6 +78,7 @@ export default function Member({ children }) {
 
 const config = `export default { framework: "react", preset: "cloudflare", experimental: { islands: true }, routeRules: {
   "/open": { prerender: true }, "/gone": { prerender: true }, "/live": { prerender: true }, "/welcome": { prerender: true },
+  "/start": { prerender: true }, "/plans": { prerender: true },
   "/admin": { prerender: true, basicAuth: { username: "a", password: "pw" } },
 } };`
 
@@ -138,6 +168,27 @@ browserDescribe("payload files on the cloudflare preset", () => {
       await text(page, "#member", "build build browser")
       expect(await visit(page, "to /dashboard", "dashboard")).toEqual([])
       await text(page, "#member", "browser browser browser")
+    },
+  )
+
+  browserTest(
+    "after a landing on a prerendered page, the layout shows the user of the session on the next page that is not prerendered",
+    target,
+    async (page) => {
+      await page.goto("/plain")
+      expect(await page.evaluate<number>(`fetch("/sign-in", { method: "POST" }).then((answer) => answer.status)`)).toBe(
+        200,
+      )
+      await page.goto("/start")
+      await text(page, "#account", "nobody nobody")
+      await visit(page, "to /inbox", "inbox")
+      await text(page, "#account", "Ada Ada")
+      await page.goto("/start")
+      expect(await visit(page, "to /plans", "plans")).toEqual(["/plans/_payload.json?_b"])
+      await text(page, "#account", "nobody nobody")
+      await visit(page, "to /inbox", "inbox")
+      await text(page, "#account", "Ada Ada")
+      expect(page.documents).toHaveLength(3)
     },
   )
 

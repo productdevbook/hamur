@@ -1295,7 +1295,7 @@ export function createNavigator({
   const initialMatch = initialError || initialBoundary ? undefined : matchPath(startURL.pathname)
   let shownChain: LazyRoute[] = initialMatch ? loaderChain(initialMatch.chain, initialRoute?.meta) : []
   let shownLoads: Record<string, string> = {}
-  /** The routes on screen whose data a navigation read from a payload file: the build's, so no other page keeps it. */
+  /** The routes on screen whose data is the build's, from a payload file or the prerendered document, so no other page keeps it. */
   let fileRoutes = new Set<string>()
   if (initialMatch && currentRoute) {
     paintedPage = {
@@ -1318,6 +1318,10 @@ export function createNavigator({
     if (record.hasLoader && Object.hasOwn((payload.data ?? {}) as object, record.name))
       shownLoads[record.name] = loadedFor(record, initialMatch!.params, startURL.search)
   }
+  if (hydrated && payload.prerendered === true && !isPrerenderedData()) {
+    const loadedHere = Array.isArray(payload.omitted) ? payload.omitted : []
+    fileRoutes = new Set(Object.keys(shownLoads).filter((name) => !loadedHere.includes(name)))
+  }
   if (initialMatch && !isPrerenderedData()) {
     const loadedAt =
       typeof payload.loadedAt === "number" ? now() - Math.max(0, Date.now() - payload.loadedAt) : -Infinity
@@ -1326,7 +1330,7 @@ export function createNavigator({
     for (const record of shownChain) {
       if (!record.hasLoader) continue
       const entry: LoaderCacheEntry | undefined =
-        record.name in shownLoads
+        record.name in shownLoads && !fileRoutes.has(record.name)
           ? loaderCache.set(
               cacheKey(record, initialMatch.params, startURL.search, shownChain),
               held[record.name],

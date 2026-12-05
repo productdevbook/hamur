@@ -571,6 +571,27 @@ describe("createAsyncData", () => {
     expect(runs).toEqual(["user"])
   })
 
+  test("renewPrimed runs the initial entries of a prerendered page, also after their values were revived", async () => {
+    for (const prerendered of [true, false]) {
+      const initial = { user: { data: "build" }, revived: { data: "raw" }, answered: { data: "build" } }
+      const store = createAsyncData({ initial, prerendered })
+      store.restore({ revived: { data: "build" } })
+      const runs: string[] = []
+      for (const key of Object.keys(initial)) {
+        store.fetch(key, async () => (runs.push(key), "live"), { cached: store.get(key)!.data })
+        store.subscribe(key, () => {})
+      }
+      store.endHydration()
+      store.restore({ answered: { data: "server" } }, performance.now() + 1)
+      store.fetch("answered", async () => (runs.push("answered"), "live"), { cached: "server" })
+      store.endHydration()
+      store.renewPrimed()
+      await store.settled()
+      expect(runs).toEqual(prerendered ? ["user", "revived"] : [])
+      expect(store.get("answered")!.data).toBe("server")
+    }
+  })
+
   test("a server: false entry first called after restore waits for endHydration", async () => {
     const store = createAsyncData()
     store.restore({})
