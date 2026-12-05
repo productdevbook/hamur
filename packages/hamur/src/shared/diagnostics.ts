@@ -3142,8 +3142,9 @@ export const DIAGNOSTICS = {
   HAMUR_W1238: {
     title: "A parent route renders no Outlet",
     messages: ['Route "<parent>" rendered no Outlet; "<child>" is not shown'],
-    cause: "A parent route renders no `Outlet`, so its child page is not shown.",
-    fix: "Render the `Outlet` in the parent page or layout.",
+    cause:
+      "A parent route renders no `Outlet`, so its child page is not shown. A page beside a folder of pages is that folder's parent, and the build warns when the page and the files it imports never render an `Outlet`.",
+    fix: "Render the `Outlet` in the parent page or layout, or move the page to `index` inside its folder.",
   },
   HAMUR_W1239: {
     title: "A loader, middleware, plugin or async data call is still running",
