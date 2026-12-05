@@ -111,6 +111,7 @@ interface RowSpec {
 
 async function measure(dir: string, spec: RowSpec, runs: number): Promise<Row> {
   const samples: Sample[] = []
+  if (spec.edit) timedRun(buildCommand(spec.cache), dir)
   for (let i = 0; i < runs; i++) {
     if (spec.clean) await removeBuilt(dir)
     await spec.edit?.apply(i + 1)
@@ -245,8 +246,8 @@ async function profiled(
   }
 }
 
-function machineLine(started: Date, commit: string, version: string): string {
-  return `Machine: ${cpus().length} logical CPUs (${cpus()[0]!.model}), ${platform()} ${release()}. Load average (1, 5, 15 min) at start: ${load()}. Run on ${started.toISOString().slice(0, 10)}. Bun ${Bun.version}, ${version}, Hamur at commit ${commit} (workspace, not published).`
+function machineLine(started: Date, loadAtStart: string, commit: string, version: string): string {
+  return `Machine: ${cpus().length} logical CPUs (${cpus()[0]!.model}), ${platform()} ${release()}. Load average (1, 5, 15 min) at start: ${loadAtStart}. Run on ${started.toISOString().slice(0, 10)}. Bun ${Bun.version}, ${version}, Hamur at commit ${commit} (workspace, not published).`
 }
 
 async function packageVersion(name: string): Promise<string> {
@@ -259,16 +260,18 @@ async function packageVersion(name: string): Promise<string> {
 }
 
 /** Writes the app, runs the build rows and, with `--profile`, the three profiled builds; returns the section of `bench/results.md`. */
-export async function largeAppScenario(args: LargeAppArgs): Promise<string> {
+export async function largeAppScenario(args: LargeAppArgs): Promise<string | undefined> {
+  const notBuilt = args.rows.filter((r) => r !== "build")
+  if (notBuilt.length) console.log(`large-app: the ${notBuilt.join(" and ")} rows are not run by this version`)
+  if (!args.rows.includes("build")) return undefined
   const started = new Date()
+  const loadAtStart = load()
   const id = `${args.framework}-${args.size}-${args.seed}`
   const dir = join(BENCH, ".work/large-app", id)
   const plan: LargeAppPlan = planLargeApp(args.size, args.seed, args.framework)
   console.log(`large-app: writing ${fmt(plan.files.size)} files to ${relative(REPO, dir)}`)
   await writeLargeApp(dir, plan)
   await linkPackages(dir)
-  const notBuilt = args.rows.filter((r) => r !== "build")
-  if (notBuilt.length) console.log(`large-app: the ${notBuilt.join(" and ")} rows are not run by this version`)
 
   const modules = await moduleCounts(dir)
   const specs: RowSpec[] = [
@@ -320,7 +323,7 @@ export async function largeAppScenario(args: LargeAppArgs): Promise<string> {
     "",
     `Size ${fmt(args.size)}, seed ${args.seed}, ${framework}, plan version ${PLAN_VERSION}${args.label ? `, ${args.label}` : ""}. Information only: no row is a target. Regenerate this section alone with \`bun bench/run.ts large-app --framework ${args.framework}\`.`,
     "",
-    `- ${machineLine(started, Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"], { cwd: REPO }).stdout.toString().trim(), await packageVersion(args.framework === "react" ? "react" : "vue"))}`,
+    `- ${machineLine(started, loadAtStart, Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"], { cwd: REPO }).stdout.toString().trim(), await packageVersion(args.framework === "react" ? "react" : "vue"))}`,
     `- Plan: ${counts}; ${fmt(plan.stats.edges)} import edges, fan-in median ${plan.stats.fanIn.median}, p99 ${plan.stats.fanIn.p99}, maximum ${fmt(plan.stats.fanIn.max)}, fan-out mean ${plan.stats.fanOut.mean.toFixed(1)}, maximum ${fmt(plan.stats.fanOut.max)}; ${fmt(plan.routes.length)} planned routes.`,
     `- Modules in the build: ${fmt(modules.client)} in the client, ${fmt(modules.server)} in the server (\`hamur build --analyze=json\`, untimed; packages and Hamur's own included).`,
     `- Build command: \`hamur build --preset bun --json --debug\` under \`NODE_ENV=production\`, ${args.runs} runs per row; the edit rows build with \`--set build.cache=true\` and restore the file after each run. Load average at end: ${load()}.`,

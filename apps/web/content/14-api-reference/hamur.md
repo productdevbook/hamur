@@ -201,7 +201,7 @@ interface BuildReport {
 type BuildPhase = "scan" | "checks" | "cache" | "client" | "server" | "store" | "prerender" | "output"
 ```
 
-`phases` times the eight stretches of the build: `start` is `performance.now()` at the beginning of the phase, the clock `bun --cpu-prof` starts its samples from, and `ms` its length, both with one decimal. A phase that does not run has `ms: 0`. `cache` is `"off"` without `build.cache`, `"hit"` when the client and server build came from the archive and `"miss"` otherwise.
+`phases` times the eight stretches of the build: `start` is `performance.now()` at the beginning of the phase, the clock `bun --cpu-prof` starts its samples from, and `ms` its length, both with one decimal. A phase that does not run has `ms: 0`. `cache` is `"off"` without `build.cache` or under `--analyze`, which skips the cache, `"hit"` when the client and server build came from the archive and `"miss"` otherwise.
 
 ### `HamurHooks`, `TsConfigFile`
 

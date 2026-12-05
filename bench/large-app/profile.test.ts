@@ -38,13 +38,20 @@ test("the top table is by self time with file and line, and idle time is not Jav
   ])
   expect(phases[0]!.top).toEqual([
     { name: "beta", file: "file:///app/b.ts", line: 10, ms: 200 },
-    { name: "alpha", file: "file:///app/a.ts", line: 5, ms: 100 },
+    { name: "alpha", file: "file:///app/a.ts", line: 5, ms: 150 },
   ])
-  expect(phases[0]!.jsMs).toBe(300)
+  expect(phases[0]!.jsMs).toBe(350)
   expect(phases[1]!.jsMs).toBe(0)
   const text = phaseMarkdown("edit leaf", phases[0]!)
-  expect(text).toContain("JavaScript: 300 ms of 350 ms (85.7 %)")
+  expect(text).toContain("JavaScript: 350 ms of 350 ms (100.0 %)")
   expect(text).toContain("| 200 | `beta` | /app/b.ts:10 |")
+})
+
+test("a sample's duration is clipped to the window, including one that starts before it", () => {
+  const { phases } = splitProfile(profile, [{ name: "mid", start: 150, ms: 100 }])
+  expect(phases[0]!.profile.samples).toEqual([2])
+  expect(phases[0]!.top).toEqual([{ name: "alpha", file: "file:///app/a.ts", line: 5, ms: 100 }])
+  expect(phases[0]!.jsMs).toBe(100)
 })
 
 test("a window past the last sample throws", () => {

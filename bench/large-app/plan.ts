@@ -238,8 +238,9 @@ export function planLargeApp(size: number, seed: number, framework: Framework): 
   const sectionCount = Math.round(components * 0.5)
   const featureCount = Math.max(0, components - lazyCount - primCount - sectionCount)
   const groups = Math.max(1, counts.barrel!)
-  const placeComponent = (kind: Kind, prefix: string, tier: number, index: number) => {
-    const group = int(0, groups - 1)
+  const placeComponent = (kind: Kind, prefix: string, tier: number, index: number, forced?: number) => {
+    const drawn = int(0, groups - 1)
+    const group = forced ?? drawn
     const dir = `app/components/d${pad(group % GROUP_DOMAINS)}/g${pad(group)}`
     const node = make(`${dir}/${prefix}${index}.${ext}`, kind, `${prefix}${index}`, tier, group)
     node.state = index % 10 === 0
@@ -250,7 +251,8 @@ export function planLargeApp(size: number, seed: number, framework: Framework): 
   const sectionNodes: Node[] = []
   const lazies: Node[] = []
   for (let i = 0; i < primCount; i++) prims.push(placeComponent("primitive", "P", 4, i))
-  for (let i = 0; i < featureCount; i++) features.push(placeComponent("feature", "F", 5, i))
+  for (let i = 0; i < featureCount; i++)
+    features.push(placeComponent("feature", "F", 5, i, i < counts.barrel! ? i : undefined))
   for (let i = 0; i < sectionCount; i++) sectionNodes.push(placeComponent("section", "S", 6, i))
   for (let i = 0; i < lazyCount; i++) lazies.push(placeComponent("lazy", "Z", 5, i))
   const barrels: Node[] = []
@@ -351,7 +353,17 @@ export function planLargeApp(size: number, seed: number, framework: Framework): 
   for (const node of lazies) direct(sectionNodes.length ? pick(sectionNodes) : pick(pages), node, true)
   for (const node of features) direct(sectionNodes.length ? pick(sectionNodes) : pick(pages), node)
   for (const node of prims) direct(pick(features.length ? features : sectionNodes.length ? sectionNodes : pages), node)
-  for (const node of barrels) direct(sectionNodes.length ? pick(sectionNodes) : pick(pages), node)
+  const importers = sectionNodes.length ? sectionNodes : pages
+  for (const barrel of barrels) {
+    const members = [...prims, ...features].filter((member) => member.group === barrel.group)
+    if (!members.length) continue
+    const free = (importer: Node) =>
+      members.find((member) => !importer.edges.some((edge) => edge.syms.includes(member.name)))
+    let importer = pick(importers)
+    if (!free(importer)) importer = importers.find((candidate) => free(candidate)) ?? importer
+    const member = free(importer)
+    if (member) importer.edges.push({ to: barrel.path, syms: [member.name], dynamic: false })
+  }
   const anyComponent = [...features, ...sectionNodes, ...prims]
   for (const node of utilHi) direct(pick(anyComponent.length ? anyComponent : pages), node)
   for (const node of utilLo)

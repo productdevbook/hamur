@@ -3,8 +3,8 @@ import { planLargeApp, PLAN_VERSION, type LargeAppPlan } from "./plan.ts"
 
 const FRAMEWORKS = ["react", "vue"] as const
 const PINNED = {
-  react: "19118fab5d36ea9991be43f6214f44ac79869399d5af58a14a442831f43e3cbe",
-  vue: "d9508ddbfd7d1588da8b32e5e0f1e3250cbc1aa31cdf7ba323efe5346d2d34b7",
+  react: "e9b841ad7982b8d1cf8d652da8fe8d5d511722865efd51dd3d80907cb5e73798",
+  vue: "76dc6889c69af0ba5f1253519708b74df8bdb621ae400f3edf8bd68003baa03b",
 }
 
 function digest(plan: LargeAppPlan): string {
@@ -117,6 +117,37 @@ test("every import of the graph is written in the importing file", () => {
       const text = plan.files.get(from)!
       for (const to of targets) expect(text, `${from} -> ${to}`).toContain(to.slice(to.lastIndexOf("/") + 1))
     }
+  }
+})
+
+test("every named import is exported by the file it names", () => {
+  for (const framework of FRAMEWORKS) {
+    const plan = planLargeApp(2_000, 1, framework)
+    const exported = (text: string) =>
+      new Set(
+        [...text.matchAll(/export (?:default )?(?:function|const) (\w+)|export \{ (?:default as )?(\w+) \}/g)].map(
+          (m) => m[1] ?? m[2]!,
+        ),
+      )
+    let checked = 0
+    for (const [from, text] of plan.files) {
+      for (const [, names, spec] of text.matchAll(/import \{([^}]+)\} from "([^"]+)"/g)) {
+        const target = spec!.startsWith("#app/")
+          ? `app/${spec!.slice(5)}`
+          : spec!.startsWith("#shared/")
+            ? `shared/${spec!.slice(8)}`
+            : spec!.startsWith(".")
+              ? new URL(spec!, `file:///${from}`).pathname.slice(1)
+              : undefined
+        const body = target === undefined ? undefined : plan.files.get(target)
+        if (body === undefined) continue
+        for (const name of names!.split(",").map((part) => part.trim())) {
+          expect(exported(body).has(name), `${from}: ${name} from ${target}`).toBe(true)
+          checked++
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(1_000)
   }
 })
 

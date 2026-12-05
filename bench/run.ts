@@ -1954,6 +1954,7 @@ async function clientBytesScenario(): Promise<string> {
 
 if (largeApp && !("error" in largeApp)) {
   const section = await largeAppScenario(largeApp)
+  if (section === undefined) process.exit(0)
   const { start, end } = largeAppMarkers(largeApp.framework)
   const text = await readFile(DOCS, "utf8").catch(() => "")
   const from = text.indexOf(start)

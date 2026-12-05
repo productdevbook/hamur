@@ -47,7 +47,7 @@ const TOP = 30
 
 const shown = (value: number) => Number(value.toFixed(1))
 
-/** Cuts a profile at the build phases' windows; times are milliseconds from the profile's `startTime`, a sample lasting until the next one. */
+/** Cuts a profile at the build phases' windows; times are milliseconds from the profile's `startTime`, a sample lasting until the next one, clipped to the window. */
 export function splitProfile(profile: CpuProfile, windows: readonly PhaseWindow[]): ProfileSplit {
   const times: number[] = []
   let at = 0
@@ -72,20 +72,22 @@ export function splitProfile(profile: CpuProfile, windows: readonly PhaseWindow[
     let previous = window.start
     for (let i = 0; i < times.length; i++) {
       const time = times[i]!
-      if (time < window.start || time >= end) continue
+      const overlap = Math.min(end, times[i + 1] ?? time) - Math.max(window.start, time)
+      const here = time >= window.start && time < end
+      if (!here && !(overlap > 0)) continue
       const id = profile.samples[i]!
-      const node = nodes.get(id)
-      const self = (times[i + 1] ?? time) - time
-      const frame = node?.callFrame
+      const frame = nodes.get(id)?.callFrame
       const name = frame?.functionName || "(anonymous)"
-      samples.push(id)
-      deltas.push(Math.round((time - previous) * 1000))
-      previous = time
-      if (!NOT_JS.has(name)) {
-        jsMs += self
+      if (here) {
+        samples.push(id)
+        deltas.push(Math.round((time - previous) * 1000))
+        previous = time
+      }
+      if (overlap > 0 && !NOT_JS.has(name)) {
+        jsMs += overlap
         const key = `${name}|${frame?.url}|${frame?.lineNumber}`
         const row = byFunction.get(key) ?? { name, file: frame?.url ?? "", line: (frame?.lineNumber ?? -1) + 1, ms: 0 }
-        row.ms += self
+        row.ms += overlap
         byFunction.set(key, row)
       }
     }
