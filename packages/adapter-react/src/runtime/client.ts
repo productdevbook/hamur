@@ -1,4 +1,14 @@
-import { StrictMode, createElement, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react"
+import {
+  StrictMode,
+  createElement,
+  startTransition,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { createRoot, hydrateRoot } from "react-dom/client"
 import type { Root, RootOptions } from "react-dom/client"
 import { setAdapterInstance } from "hamur/adapter"
@@ -28,12 +38,14 @@ export { installKeepAlive } from "../context.ts"
 
 let root: Root | undefined
 let starting: Promise<void> | undefined
+let hydrating = false
 const painting: Array<() => void> = []
 
 export const hydrationCanBeAborted = true
 
 /** A commit shows the newest tree, so it also ends every update rendered before it; an uncaught error ends them all. */
 function painted(done?: () => void): void {
+  hydrating = false
   const upTo = done ? painting.indexOf(done) : painting.length - 1
   for (const resolve of painting.splice(0, upTo + 1)) resolve()
 }
@@ -88,10 +100,19 @@ const element = (ctx: ClientContext, onCommit?: () => void) => {
 export async function hydrate(ctx: ClientContext): Promise<void> {
   await (starting = setAdapterInstance(ctx.app, null))
   return new Promise((resolve) => {
+    hydrating = true
     readStreamedStates(ctx.root)
     for (const id of Array.isArray(ctx.payload.clientFallback) ? ctx.payload.clientFallback : [])
       clientFallbackIds.add(String(id))
-    root = hydrateRoot(ctx.root, element(ctx, resolve), rootOptions(ctx, resolve, devHydration.watch?.(ctx.root)))
+    const hydrated = () => {
+      hydrating = false
+      resolve()
+    }
+    const options = rootOptions(ctx, hydrated, devHydration.watch?.(ctx.root))
+    // React yields to the browser only while it renders a transition.
+    startTransition(() => {
+      root = hydrateRoot(ctx.root, element(ctx, hydrated), options)
+    })
   })
 }
 
@@ -108,7 +129,10 @@ export function update(ctx: ClientContext): Promise<void> {
   const target = root
   return new Promise((resolve) => {
     painting.push(resolve)
-    target.render(element(ctx, () => painted(resolve)))
+    const render = () => target.render(element(ctx, () => painted(resolve)))
+    // An update of a higher priority than the hydration would drop the server's HTML.
+    if (hydrating) startTransition(render)
+    else render()
   })
 }
 
