@@ -15,7 +15,7 @@ const PROBE_HOSTS = ["0.0.0.0", "127.0.0.1", "::1"]
 export function inUse(port: number): boolean {
   for (const hostname of PROBE_HOSTS) {
     try {
-      Bun.serve({ port, hostname, fetch: () => new Response() }).stop(true)
+      Bun.serve({ port, hostname, reusePort: false, fetch: () => new Response() }).stop(true)
     } catch (error) {
       if (codeOf(error) === "EADDRINUSE") return true
     }

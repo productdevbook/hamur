@@ -118,12 +118,20 @@ export function serveBun(handler: AppHandler, options: EntryOptions, main: boole
   const start = () => {
     const { port, hostname, ...rest } = config
     const routes = options.staticRoutes ? staticRoutes(options.staticRoutes, served.fetch) : {}
-    const server = Bun.serve({
-      ...(unix ? { ...rest, unix } : config),
-      ...(Object.keys(routes).length ? { routes } : {}),
-      ...(tls ? { tls } : {}),
-      development: false,
-    } as Bun.Serve.Options<SocketBinding>)
+    let server: Bun.Server<SocketBinding>
+    try {
+      server = bind({
+        ...(unix ? { ...rest, unix } : config),
+        ...(Object.keys(routes).length ? { routes } : {}),
+        ...(tls ? { tls } : {}),
+        development: false,
+      } as Bun.Serve.Options<SocketBinding>)
+    } catch (error) {
+      useLogger()
+        .child({ name: "hamur" })
+        .error(error instanceof PortInUseError ? error.message : error)
+      process.exit(1)
+    }
     const stopCron = startCron(options.scheduledTasks ?? [])
     drainOnSignal(
       {
@@ -165,7 +173,7 @@ export function entryExports(
       const tls = resolveHttps(env, options.https)
       const hostname = host ?? (env.HOST || undefined)
       const routes = options.staticRoutes ? staticRoutes(options.staticRoutes, served.fetch) : {}
-      const server = Bun.serve({
+      const server = bind({
         port: port ?? (Number(env.PORT) || 3000),
         ...(hostname ? { hostname } : {}),
         ...(options.maxRequestBodySize !== undefined ? { maxRequestBodySize: options.maxRequestBodySize } : {}),
@@ -186,6 +194,18 @@ export function entryExports(
       }
     },
     renderPage: (request, renderOptions) => handler.renderPage(request, renderOptions),
+  }
+}
+
+class PortInUseError extends Error {}
+
+/** `Bun.serve` on a port of its own: Bun sets `SO_REUSEPORT` in production, which lets a second server take a port that is in use. */
+function bind(options: Bun.Serve.Options<SocketBinding>): Bun.Server<SocketBinding> {
+  try {
+    return Bun.serve({ ...options, reusePort: false } as Bun.Serve.Options<SocketBinding>)
+  } catch (error) {
+    if ((error as { code?: unknown } | undefined)?.code !== "EADDRINUSE" || options.port === undefined) throw error
+    throw new PortInUseError(`Port ${options.port} is in use; pick another with PORT`)
   }
 }
 

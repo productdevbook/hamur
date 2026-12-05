@@ -229,6 +229,35 @@ function start(runtime: "bun" | "node", root: string, env: Record<string, string
   }
 }
 
+describe("the bun server on a port in use", () => {
+  let root: string
+
+  beforeAll(async () => {
+    const app = await createApp(
+      { "/api/ping": `export default () => ({ ok: true });` },
+      `export default { framework: "fake", preset: "bun" };`,
+    )
+    apps.push(app)
+    root = app.root
+    await build(await createContext({ rootDir: root }))
+  }, 120_000)
+
+  test("a second server stops with the port in its message and the first keeps answering", async () => {
+    const port = freePort()
+    const first = start("bun", root, { PORT: String(port) })
+    try {
+      const url = `http://127.0.0.1:${port}/api/ping`
+      await until(() => fetch(url).catch(() => undefined), `bun answering:\n${first.output()}`)
+      const second = start("bun", root, { PORT: String(port) })
+      expect(await second.exited).toBe(1)
+      expect(second.output()).toContain(`Port ${port} is in use; pick another with PORT`)
+      for (let i = 0; i < 20; i++) expect((await fetch(url)).status).toBe(200)
+    } finally {
+      await first.stop()
+    }
+  }, 60_000)
+})
+
 function viaSocket(runtime: "bun" | "node", socketPath: string): Promise<{ status: number; body: string }> {
   if (runtime === "bun")
     return fetch("http://x/api/ping", { unix: socketPath } as RequestInit).then(async (response) => ({

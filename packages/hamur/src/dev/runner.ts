@@ -814,6 +814,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
         ...(tls ? { tls } : {}),
         port,
         hostname,
+        reusePort: false,
         development: {
           hmr: devServer.hmr,
           console: false,

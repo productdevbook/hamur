@@ -38,9 +38,9 @@ async function built(preset: string): Promise<FakeApp> {
   return app
 }
 
-function preview(root: string) {
+function preview(root: string, port = "0") {
   const child = track(
-    Bun.spawn([process.execPath, CLI, "preview", root, "--port", "0", "--host", "127.0.0.1"], {
+    Bun.spawn([process.execPath, CLI, "preview", root, "--port", port, "--host", "127.0.0.1"], {
       stdout: "pipe",
       stderr: "pipe",
     }),
@@ -92,6 +92,22 @@ describe("hamur preview", () => {
         if (!closed) await Bun.sleep(25)
       }
       expect(closed).toBe(true)
+    })
+  }
+
+  for (const preset of ["bun", "static", "standard"]) {
+    test(`a second preview of the ${preset} preset on a port in use stops and the first keeps answering`, async () => {
+      const app = await built(preset)
+      const first = preview(app.root)
+      const url = await first.url()
+      const port = new URL(url).port
+      const second = preview(app.root, port)
+      expect(await second.child.exited).toBe(1)
+      await second.read
+      expect(second.output()).toContain(`Port ${port} is in use; pick another with --port`)
+      for (let i = 0; i < 20; i++) expect((await fetch(url)).status).toBe(200)
+      first.child.kill("SIGTERM")
+      await first.child.exited
     })
   }
 
