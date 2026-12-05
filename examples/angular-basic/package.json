@@ -19,8 +19,8 @@
     "@angular/core": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/platform-server": "^22.3.0",
-    "@hamur/adapter-angular": "^0.0.2",
-    "hamur": "^0.0.2",
+    "@hamur/adapter-angular": "^0.0.3",
+    "hamur": "^0.0.3",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
