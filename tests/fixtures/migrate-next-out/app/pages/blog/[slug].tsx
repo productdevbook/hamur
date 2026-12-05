@@ -1,6 +1,6 @@
 import Image from "next/image";
-import { notFound } from "next/navigation";
-import { LikeButton } from "../like-button";
+import { LikeButton } from "../../blog/like-button";
+import { notFound } from "hamur/app";
 
 export const metadata = { title: "Blog" };
 

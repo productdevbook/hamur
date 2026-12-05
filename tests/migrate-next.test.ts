@@ -8,13 +8,13 @@ import { buildFixture } from "./utils/app.ts"
 const FIXTURE = join(import.meta.dir, "fixtures/migrate-next-in")
 const EXPECTED = join(import.meta.dir, "fixtures/migrate-next-report.md")
 const OUT = join(import.meta.dir, "fixtures/migrate-next-out")
-const SUMMARY = "hamur migrate next: 29 uses in 9 files: 5 same, 18 manual, 6 none"
+const SUMMARY = "hamur migrate next: 30 uses in 9 files: 6 same, 18 manual, 6 none"
 const made: string[] = []
 
-async function copy(): Promise<string> {
+async function copy(fixture = FIXTURE): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "hamur-migrate-next-"))
   made.push(dir)
-  await cp(FIXTURE, dir, { recursive: true })
+  await cp(fixture, dir, { recursive: true })
   return dir
 }
 
@@ -67,18 +67,76 @@ test("an app that is not Next fails with exit 1 and names next.config.*", async 
   expect(await readdir(empty)).toEqual([])
 })
 
-test("--write on a copy of migrate-next-in gives tests/fixtures/migrate-next-out byte for byte, and leaves the App Router as it was", async () => {
+test("--write on a copy of migrate-next-in gives tests/fixtures/migrate-next-out byte for byte, and leaves the request step as it was", async () => {
   const dir = await copy()
   const { code, out, err } = await hamur("migrate", "next", dir, "--write")
   expect(err).toEqual([])
   expect(code).toBe(0)
-  expect(out).toEqual([SUMMARY, "Rewrote 5 files, moved 3; 20 uses are left to do (hamur-migration.md)"])
+  expect(out).toEqual([SUMMARY, "Rewrote 6 files, moved 4; 19 uses are left to do (hamur-migration.md)"])
   const written = await contents(dir)
   expect(written).toEqual(await contents(OUT))
-  const input = await contents(FIXTURE)
-  for (const path of Object.keys(input).filter((path) => path.startsWith("app/") || path === "middleware.ts"))
-    expect(written[path]).toBe(input[path]!)
+  expect(written["middleware.ts"]).toBe((await contents(FIXTURE))["middleware.ts"]!)
 })
+
+test("--write on a copy of migrate-next-app-in gives tests/fixtures/migrate-next-app-out byte for byte, and a second --write changes only the report", async () => {
+  const dir = await copy(join(import.meta.dir, "fixtures/migrate-next-app-in"))
+  const first = await hamur("migrate", "next", dir, "--write")
+  expect([first.code, first.err]).toEqual([0, []])
+  const written = await contents(dir)
+  expect(written).toEqual(await contents(join(import.meta.dir, "fixtures/migrate-next-app-out")))
+  const second = await hamur("migrate", "next", dir, "--write")
+  expect(second.out.at(-1)).toBe("Rewrote 0 files, moved 0; 14 uses are left to do (hamur-migration.md)")
+  const again = await contents(dir)
+  for (const files of [written, again]) delete files["hamur-migration.md"]
+  expect(again).toEqual(written)
+})
+
+test("an App Router app builds after --write and the manual rows of the report, and its pages answer", async () => {
+  const app = await buildFixture("migrate-next-app-in", {
+    framework: "react",
+    prepare: async (root) => {
+      const { code, err } = await hamur("migrate", "next", root, "--write")
+      expect([code, err]).toEqual([0, []])
+      await writeFile(join(root, "hamur.config.ts"), 'export default { framework: "react" };\n')
+      const nav = join(root, "components/nav.tsx")
+      const text = await readFile(nav, "utf8")
+      await writeFile(
+        nav,
+        text
+          .replace('import { usePathname } from "next/navigation";\n', "")
+          .replace("{ Link, useLinkStatus, useRouter }", "{ Link, useLinkStatus, useRoute, useRouter }")
+          .replace("usePathname()", "useRoute().path"),
+      )
+      await rm(join(root, "app/pages/blog/[slug].tsx"))
+      const home = join(root, "app/pages/index.tsx")
+      await writeFile(
+        home,
+        (await readFile(home, "utf8"))
+          .replace("import {", 'import { Nav } from "../../components/nav";\nimport {')
+          .replace("<Welcome />", "<Nav /><Welcome />"),
+      )
+    },
+  })
+  try {
+    const get = async (path: string) => {
+      const response = await app.fetch(path, { headers: { accept: "text/html" } })
+      return [response.status, await response.text()] as const
+    }
+    const [status, home] = await get("/")
+    expect(status).toBe(200)
+    expect(home).toContain('<div class="template">')
+    expect(home).toContain('data-path="/"')
+    expect(home).toContain('href="/about"')
+    expect((await get("/about"))[1]).toContain("<h1>About</h1>")
+    expect((await get("/account"))[1]).toContain("<h1>Account</h1>")
+    expect((await get("/blog"))[1]).toContain('href="/blog/hello"')
+    const [missing, text] = await get("/none")
+    expect(missing).toBe(404)
+    expect(text).toContain("No such page")
+  } finally {
+    await app.close()
+  }
+}, 120_000)
 
 test("--write --dry-run prints a unified diff and writes nothing", async () => {
   const dir = await copy()
@@ -95,7 +153,7 @@ test("--write --dry-run prints a unified diff and writes nothing", async () => {
       '+export { loadPostsId } from "./pages/posts/[id].ts";',
     ]),
   )
-  expect(out.slice(-2)).toEqual([`would ${SUMMARY}`, "would rewrite 5 files, move 3; 20 uses are left to do"])
+  expect(out.slice(-2)).toEqual([`would ${SUMMARY}`, "would rewrite 6 files, move 4; 19 uses are left to do"])
   expect(await contents(dir, true)).toEqual(before)
 })
 
@@ -105,9 +163,9 @@ test("the migrated copy builds, /posts/1 shows its loader data, and Next's notFo
     prepare: async (root) => {
       const { code, err } = await hamur("migrate", "next", root, "--write")
       expect([code, err]).toEqual([0, []])
-      // What the report leaves to the user before a build: the config written, and the App Router files moved by hand.
+      // What the report leaves to the user before a build: the config written, and the Server Component turned into a page with a load.
       await writeFile(join(root, "hamur.config.ts"), 'export default { framework: "react" };\n')
-      await rm(join(root, "app/blog"), { recursive: true })
+      for (const path of ["app/blog", "app/pages/blog"]) await rm(join(root, path), { recursive: true })
     },
   })
   try {

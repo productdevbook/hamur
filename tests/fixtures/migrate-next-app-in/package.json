@@ -1,0 +1,10 @@
+{
+  "name": "migrate-next-app-in",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}

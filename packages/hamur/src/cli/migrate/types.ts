@@ -12,7 +12,8 @@ export type Match =
   | { kind: "module"; name: string }
   | { kind: "file"; glob: string }
   | { kind: "dependency"; name: string }
-  | { kind: "export"; name: string }
+  /** `name` is an exported name, or `async default`, an `async` default export; `files` limits it to the paths it matches. */
+  | { kind: "export"; name: string; files?: RegExp }
   | { kind: "directive"; name: string }
 
 export type Rewrite =
@@ -44,12 +45,19 @@ export interface MigrationSource {
   config: string[]
   /** A dependency that recognises the app. */
   packages: string[]
-  /** The directories, and root files, that are read besides the config and `package.json`. */
+  /** The directories, and root files, that are read besides the config and `package.json`; `""` is the whole app, without the folders that hold a `package.json` of their own. */
   dirs: string[]
+  /** Names that are never read; `/name` is one only at the root. */
   skip: string[]
   /** The import specifiers, and the package names, the source owns. */
   specifiers: RegExp
   rows: MigrationRow[]
+  /** Corrects the file row of `path`, whose rewrite moves it to `to`: another target, the reason it stays (`left`), or `false` when the file only looks like the convention. */
+  place?: (
+    path: string,
+    to: string | undefined,
+    paths: ReadonlySet<string>,
+  ) => { to: string; left?: string } | false | undefined
   /** Globs of files that `--write` reports and never rewrites. */
   leave?: string[]
   transforms?: Record<string, (file: SourceFile) => FixResult>

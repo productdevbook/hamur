@@ -1,5 +1,8 @@
-import { expect, test } from "bun:test"
+import { afterAll, expect, test } from "bun:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { planApp, reportText } from "./engine.ts"
 import { next } from "./next.ts"
 import type { MigrationRow } from "./types.ts"
 
@@ -111,4 +114,118 @@ test("a row has the fields its status needs", () => {
     if (row.note !== undefined) expect(`${at}: ${row.note.endsWith(".")}`).toBe(`${at}: false`)
     if (row.status === "same") expect(`${at}: ${row.rewrite !== undefined}`).toBe(`${at}: true`)
   }
+})
+
+const made: string[] = []
+afterAll(async () => {
+  for (const dir of made) await rm(dir, { recursive: true, force: true })
+})
+
+async function plan(files: Record<string, string>) {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-migrate-next-app-"))
+  made.push(dir)
+  for (const [path, text] of Object.entries(files)) await Bun.write(join(dir, path), text)
+  return planApp(dir, next)
+}
+const PAGE_FILE = "export default function Page() {\n  return null;\n}\n"
+const moves = async (...paths: string[]) =>
+  Object.fromEntries(
+    (await plan(Object.fromEntries(paths.map((path) => [path, PAGE_FILE])))).changes.map(({ path, to }) => [path, to]),
+  )
+
+test("a page is its folder's index when the folder holds more, and a .js page becomes .jsx", async () => {
+  expect(
+    await moves(
+      "src/app/page.js",
+      "src/app/shop/page.tsx",
+      "src/app/shop/[id]/page.tsx",
+      "src/app/about/page.tsx",
+      "src/app/(home)/team/page.tsx",
+      "src/app/(home)/start/(now)/page.tsx",
+      "src/app/docs/[[...slug]]/page.tsx",
+      "src/app/docs/[[...slug]]/not-found.tsx",
+      "src/app/index/page.tsx",
+    ),
+  ).toEqual({
+    "src/app/page.js": "app/pages/index.jsx",
+    "src/app/shop/page.tsx": "app/pages/shop/index.tsx",
+    "src/app/shop/[id]/page.tsx": "app/pages/shop/[id].tsx",
+    "src/app/about/page.tsx": "app/pages/about.tsx",
+    "src/app/(home)/team/page.tsx": "app/pages/(home)/team.tsx",
+    "src/app/(home)/start/(now)/page.tsx": "app/pages/(home)/start/(now)/index.tsx",
+    "src/app/docs/[[...slug]]/page.tsx": "app/pages/docs/[[...slug]]/index.tsx",
+    "src/app/docs/[[...slug]]/not-found.tsx": "app/pages/docs/[[...slug]]/_not-found.tsx",
+    "src/app/index/page.tsx": "app/pages/index/index.tsx",
+  })
+})
+
+test("a slot, a private folder, a param Hamur cannot name and a file of app/pages/ stay", async () => {
+  expect(
+    await moves(
+      "app/photos/@modal/(.)photo/page.tsx",
+      "app/_parts/page.tsx",
+      "app/posts/[post-id]/page.tsx",
+      "app/blog/page.test.tsx",
+      "app/pages/index.tsx",
+      "app/pages/auth/error.tsx",
+      "app/error.tsx",
+    ),
+  ).toEqual({})
+})
+
+const rewritten = async (text: string) => (await plan({ "lib/a.tsx": text })).changes[0]?.after ?? text
+
+test("redirect is thrown where it was called, and stays Next's where throw cannot stand", async () => {
+  const from = 'import { redirect } from "next/navigation";\n\n'
+  const to = 'import { redirect } from "hamur/app";\n\n'
+  const cases: Array<[string, string]> = [
+    ['if (!user) redirect("/login");', 'if (!user) throw redirect("/login");'],
+    ['if (a) b();\n  else redirect("/b")', 'if (a) b();\n  else throw redirect("/b")'],
+    ['const a = b\n  redirect("/c")', 'const a = b\n  throw redirect("/c")'],
+    ['return redirect("/d");', 'throw redirect("/d");'],
+  ]
+  for (const [before, after] of cases)
+    expect(await rewritten(`${from}export function go() {\n  ${before}\n}\n`)).toBe(
+      `${to}export function go() {\n  ${after}\n}\n`,
+    )
+  for (const kept of [
+    'export const go = () => redirect("/a");\n',
+    'export const go = () => user ?? redirect("/a");\n',
+    'export const Go = () => <p>{redirect("/a")}</p>;\n',
+    'export function go() {\n  redirect("/a", "push");\n}\n',
+    "export const go = { redirect };\n",
+  ])
+    expect(await rewritten(from + kept)).toBe(from + kept)
+})
+
+test("only the default import of next/link is Link", async () => {
+  expect(await rewritten('import Link, { useLinkStatus, type LinkProps } from "next/link";\n')).toBe(
+    'import { type LinkProps } from "next/link";\nimport { Link, useLinkStatus } from "@hamur/adapter-react";\n',
+  )
+})
+
+test("relative imports of a moved file, and of the files that import it, name the same files", async () => {
+  const { changes } = await plan({
+    "app/shop/page.tsx":
+      'import styles from "./page.module.css";\nexport { list } from "../../lib/list";\nconst lazy = () => import("./lazy");\nconst text = \'from "./lazy"\';\nexport default function Shop() {\n  return null;\n}\n',
+    "app/shop/lazy.ts": 'import type Shop from "./page";\n',
+  })
+  expect(Object.fromEntries(changes.map(({ to, after }) => [to, after]))).toEqual({
+    "app/pages/shop.tsx":
+      'import styles from "../shop/page.module.css";\nexport { list } from "../../lib/list";\nconst lazy = () => import("../shop/lazy");\nconst text = \'from "./lazy"\';\nexport default function Shop() {\n  return null;\n}\n',
+    "app/shop/lazy.ts": 'import type Shop from "../pages/shop";\n',
+  })
+})
+
+test("the written report names the new place of what is left in a moved file", async () => {
+  const { migration } = await plan({
+    "app/shop/page.tsx":
+      'import Link from "next/link";\nimport { useRouter } from "next/navigation";\nimport { a } from "a";\n\nexport const metadata = { title: "Shop" };\n',
+  })
+  const row = (written: boolean) =>
+    reportText(next, migration, written)
+      .split("\n")
+      .find((line) => line.startsWith("| `metadata`"))
+  expect(row(false)).toContain("`app/shop/page.tsx:5`")
+  expect(row(true)).toContain("`app/pages/shop.tsx:4`")
 })
