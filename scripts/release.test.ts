@@ -167,6 +167,7 @@ test("the published hamur has no runtime export but still ships the runtime file
     [
       "asset-base",
       "build-id",
+      "client-bundle",
       "client",
       "config",
       "cookie",
