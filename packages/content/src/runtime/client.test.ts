@@ -29,6 +29,16 @@ test("an unexposed collection throws at queryCollection, in both modes", () => {
   }
 })
 
+test("a collection under basicAuth throws at queryCollection in the browser, in both modes", () => {
+  for (const mode of ["api", "local"] as const) {
+    const guarded = config(mode)
+    guarded.collections.blog!.basicAuth = true
+    expect(() => createClientQuery(guarded)("blog")).toThrow(
+      'queryCollection("blog"): pages of the collection are under basicAuth, whose credentials a browser does not send to /_hamur/content/query; query it in a load, which runs on the server for the page\'s own request',
+    )
+  }
+})
+
 test("an unknown collection throws", () => {
   expect(() => createClientQuery(config("api"))("nope")).toThrow('queryCollection: unknown collection "nope"')
 })

@@ -2,6 +2,7 @@ import { $fetch, FetchError } from "hamur/app"
 import type { ContentEntry } from "../types.ts"
 import {
   createQuery,
+  QUERY_PATH,
   QueryError,
   runQuery,
   type CollectionQuery,
@@ -9,11 +10,11 @@ import {
   type QueriedCollection,
 } from "./query.ts"
 
-export const QUERY_PATH = "/_hamur/content/query"
-
 /** One collection as `#hamur/content/client` lists it; `load` only for an exposed collection under `"local"`. */
 export interface ClientCollection extends QueriedCollection {
   expose: boolean
+  /** A page of the collection is under a `basicAuth` rule that the query endpoint does not share. */
+  basicAuth?: true
   load?: () => Promise<{ default: ContentEntry[] }>
 }
 
@@ -66,6 +67,10 @@ export function createClientQuery(
     if (!collection.expose)
       throw new QueryError(
         `queryCollection(${JSON.stringify(name)}): the collection is not exposed to the client (expose: false)`,
+      )
+    if (collection.basicAuth)
+      throw new QueryError(
+        `queryCollection(${JSON.stringify(name)}): pages of the collection are under basicAuth, whose credentials a browser does not send to ${QUERY_PATH}; query it in a load, which runs on the server for the page's own request`,
       )
     const { load } = collection
     if (config.mode === "local" && load)

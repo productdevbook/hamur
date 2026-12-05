@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { signedIn } from "./access.ts"
 import { clientModule, doorOf, resolveClientQuery } from "./query.ts"
 
 test("the dev door adds the refresh route; no production door has it", () => {
@@ -50,4 +51,20 @@ test('under "api" no collection imports a chunk', () => {
 test("with content.raw on the client module carries app.baseURL", () => {
   expect(clientModule(CONFIG, "api", undefined, "/docs/")).toContain('  raw: "/docs/",\n')
   expect(clientModule(CONFIG, "api")).not.toContain("raw:")
+})
+
+test("a collection a browser cannot query is marked basicAuth", () => {
+  expect(clientModule(CONFIG, "api", undefined, undefined, undefined, new Set(["blog"]))).toContain(
+    '    "blog": {"type":"page","expose":true,"order":["date","DESC"],"basicAuth":true},',
+  )
+})
+
+test("a page under a basicAuth rule that the query endpoint does not share keeps its collection out of the browser", () => {
+  const basicAuth = { username: "admin", password: "x" }
+  const page = (path: string) => ({ collection: "blog", id: path, stem: path, extension: "md", path }) as never
+  const signed = (routeRules: Record<string, unknown>) => signedIn({ routeRules: routeRules as never })
+  expect(signed({ "/blog/**": { basicAuth } })(page("/blog/a"))).toBe(true)
+  expect(signed({ "/blog/**": { basicAuth } })(page("/docs/a"))).toBe(false)
+  expect(signed({ "/**": { basicAuth } })(page("/blog/a"))).toBe(false)
+  expect(signed({ "/blog/**": { ipRestriction: { deny: ["192.0.2.0/24"] } } })(page("/blog/a"))).toBe(false)
 })

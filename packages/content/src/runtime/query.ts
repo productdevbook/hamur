@@ -82,6 +82,9 @@ const PAGE_FIELDS = [
   "readingTime",
 ]
 
+/** The endpoint a browser query posts to, below `app.baseURL`. */
+export const QUERY_PATH = "/_hamur/content/query"
+
 export const QUERY_LIMITS = {
   conditions: 100,
   depth: 8,

@@ -1,6 +1,6 @@
 import { DiagnosticError, addAppPlugin, addServer, addTemplate, createResolver, type HamurContext } from "hamur/kit"
 import type { ContentConfig, ContentEntry, ContentOptions } from "../types.ts"
-import { chunkFile, publicIn } from "./access.ts"
+import { chunkFile, publicIn, signedIn } from "./access.ts"
 import { resolveApi, setupRest } from "./api.ts"
 import { DEV_ROUTE } from "./dev-route.ts"
 import { setupGraphQL } from "./graphql.ts"
@@ -21,16 +21,26 @@ export function resolveClientQuery(value: unknown, preset: string): "api" | "loc
   return value
 }
 
-/** `#hamur/content/client`: every collection's name, type, exposure and order; under `"local"` an exposed one imports its chunk, or in `hamur dev` fetches it from `devLoad`'s module. A collection of `asked` has no chunk: the browser asks the endpoint. */
+/**
+ * `#hamur/content/client`: every collection's name, type, exposure and order; under `"local"` an exposed one imports its chunk, or in
+ * `hamur dev` fetches it from `devLoad`'s module. A collection of `asked` has no chunk: the browser asks the endpoint. One of `signed`
+ * is marked `basicAuth`: the browser does not query it.
+ */
 export function clientModule(
   config: ContentConfig,
   mode: "api" | "local",
   devLoad?: string,
   raw?: string,
   asked?: ReadonlySet<string>,
+  signed?: ReadonlySet<string>,
 ): string {
   const collections = Object.entries(config.collections).map(([name, { type, expose = true, order }]) => {
-    const meta = JSON.stringify({ type, expose, ...(order ? { order } : {}) })
+    const meta = JSON.stringify({
+      type,
+      expose,
+      ...(order ? { order } : {}),
+      ...(signed?.has(name) ? { basicAuth: true } : {}),
+    })
     const loader = devLoad
       ? `devLoad(${JSON.stringify(`${DEV_ROUTE}/chunks/${name}.json`)})`
       : `() => import(${JSON.stringify(`#hamur/content/chunks/${name}.json`)})`
@@ -78,11 +88,22 @@ export function setupQuery(
     filename: "content/client",
     getContents: async () => {
       const raw = resolveRaw(options.raw) ? hamur.options.app.baseURL : undefined
-      if (mode === "api" || preset === "static") return clientModule(config, mode, devLoad, raw)
+      if (preset === "static") return clientModule(config, mode, devLoad, raw)
+      const all = Object.entries(await entries())
+      const names = (test: (entry: ContentEntry) => boolean) =>
+        new Set(all.filter(([, list]) => list.some(test)).map(([name]) => name))
+      const signed = names(signedIn(hamur))
+      if (mode === "api") return clientModule(config, mode, devLoad, raw, undefined, signed)
       const isPublic = publicIn(hamur)
       const file = chunkFile(hamur)
-      const guarded = Object.entries(await entries()).filter(([, list]) => list.some((entry) => !isPublic(entry, file)))
-      return clientModule(config, mode, devLoad, raw, new Set(guarded.map(([name]) => name)))
+      return clientModule(
+        config,
+        mode,
+        devLoad,
+        raw,
+        names((entry) => !isPublic(entry, file)),
+        signed,
+      )
     },
   })
 }
