@@ -221,11 +221,12 @@ function cdnPurgeOption(hamur: HamurContext): string {
   return Object.hasOwn(purge, host) && purge[host] ? `, cdnPurge: ${q(purge[host])}` : ""
 }
 
-/** `server.https` and `server.unix`, read by the bun and node entries. */
+/** `server.https` and `server.unix`, read by the bun and node entries, and `server.http2` and `server.http3`, read by the bun entries. */
 function listenOption(hamur: HamurContext): string {
   const { preset, server } = hamur.options
   if (preset !== "bun" && preset !== "bun-compile" && runtimeName(preset) !== "node") return ""
-  return `${server.https ? `, https: ${q(server.https)}` : ""}${server.unix ? `, unix: ${q(server.unix)}` : ""}`
+  const protocols = preset === "bun" || preset === "bun-compile"
+  return `${server.https ? `, https: ${q(server.https)}` : ""}${server.unix ? `, unix: ${q(server.unix)}` : ""}${protocols && server.http2 ? ", http2: true" : ""}${protocols && server.http3 ? ", http3: true" : ""}`
 }
 
 /** The bun entry registers the hashed assets as `routes`, which Bun answers before the handler runs; a build whose answers carry per-request layers (a policy, the request log, tracing, metrics, `Server-Timing`) keeps the handler's. */

@@ -19,9 +19,11 @@ import {
   claimUnixSocket,
   listenUrl,
   resolveHttps,
+  resolveProtocols,
   unixSocketPath,
   type EntryExports,
   type ListenConfig,
+  type Protocols,
 } from "./listen.ts"
 import { staticRoutes, type StaticRoutesOption } from "./static-routes.ts"
 
@@ -66,6 +68,10 @@ export interface EntryOptions extends ListenConfig {
   sockets?: readonly WebSocketOptions[]
   /** The hashed build assets the entry registers as `Bun.serve` `routes`; set on `bun`, which `bun-compile` leaves to the handler. */
   staticRoutes?: StaticRoutesOption
+  /** `server.http2`: also serve HTTP/2 on the port; `HAMUR_HTTP2` wins. Experimental in Bun. */
+  http2?: boolean
+  /** `server.http3`: also listen for HTTP/3 on the same port number over UDP, which needs TLS; `HAMUR_HTTP3` wins. Experimental in Bun. */
+  http3?: boolean
 }
 
 /** Bun's per-server socket settings. */
@@ -110,8 +116,16 @@ export function serveBun(handler: AppHandler, options: EntryOptions, main: boole
     ...served,
   }
   if (!main) return config
-  const tls = resolveHttps(env, options.https)
-  const unix = unixSocketPath(env, options.unix)
+  let tls: ReturnType<typeof resolveHttps>
+  let unix: string | undefined
+  let protocols: Protocols
+  try {
+    tls = resolveHttps(env, options.https)
+    unix = unixSocketPath(env, options.unix)
+    protocols = resolveProtocols(env, options, { tls, unix })
+  } catch (error) {
+    failStart(error)
+  }
   const pubsub =
     options.pubsub &&
     startPubsub({ url: pubsubUrl(options.pubsub, env), channelPrefix: options.pubsub.channelPrefix, connect: bunRedis })
@@ -124,6 +138,7 @@ export function serveBun(handler: AppHandler, options: EntryOptions, main: boole
         ...(unix ? { ...rest, unix } : config),
         ...(Object.keys(routes).length ? { routes } : {}),
         ...(tls ? { tls } : {}),
+        ...protocolOptions(protocols),
         development: false,
       } as Bun.Serve.Options<SocketBinding>)
     } catch (error) {
@@ -171,6 +186,7 @@ export function entryExports(
     fetch: (request, server) => served.fetch(request, server),
     async listen({ port, host } = {}) {
       const tls = resolveHttps(env, options.https)
+      const protocols = resolveProtocols(env, options, { tls, unix: undefined })
       const hostname = host ?? (env.HOST || undefined)
       const routes = options.staticRoutes ? staticRoutes(options.staticRoutes, served.fetch) : {}
       const server = bind({
@@ -180,6 +196,7 @@ export function entryExports(
         ...served,
         ...(Object.keys(routes).length ? { routes } : {}),
         ...(tls ? { tls } : {}),
+        ...protocolOptions(protocols),
         development: false,
       } as Bun.Serve.Options<SocketBinding>)
       return {
@@ -198,6 +215,19 @@ export function entryExports(
 }
 
 class PortInUseError extends Error {}
+
+/** A start failure the user can fix is one logged line, no stack, and exit code 1. */
+function failStart(error: unknown): never {
+  useLogger()
+    .child({ name: "hamur" })
+    .error(error instanceof Error ? error.message : String(error))
+  process.exit(1)
+}
+
+/** `Bun.serve` gets `http2` and `http3` only when on, so Bun's own defaults apply otherwise; `http1` is never passed. */
+function protocolOptions({ http2, http3 }: Protocols): { http2?: true; http3?: true } {
+  return { ...(http2 ? { http2: true } : {}), ...(http3 ? { http3: true } : {}) }
+}
 
 /** `Bun.serve` on a port of its own: Bun sets `SO_REUSEPORT` in production, which lets a second server take a port that is in use. */
 function bind(options: Bun.Serve.Options<SocketBinding>): Bun.Server<SocketBinding> {

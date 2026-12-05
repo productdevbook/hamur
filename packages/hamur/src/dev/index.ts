@@ -33,6 +33,9 @@ const RUNNER = join(import.meta.dir, "runner.ts")
 /** How long a stopped runner has to close before it is killed, so a stop always ends. */
 const STOP_GRACE_MS = 5_000
 
+const PROTOCOLS_NOTICE =
+  "server.http2 and server.http3 apply to the built server; hamur dev serves HTTP/1.1 (try them with hamur preview and devServer.https)"
+
 /** One dev session: `ready` is the `Local:` URL of the first runner that serves, `exited` the session's exit code once it ends. */
 export interface DevSession {
   ready: Promise<string>
@@ -86,6 +89,7 @@ export function devSession(options: RunnerOptions): DevSession {
   let mcp = true
   let lock: { dir: string; held: DevLock } | undefined
   let httpsNotice: string | undefined
+  let protocolsNotice: string | undefined
   let brkSpawned = false
   const onReport = (report: RunnerReport) => {
     if ("brkSpawned" in report) brkSpawned = true
@@ -96,6 +100,7 @@ export function devSession(options: RunnerOptions): DevSession {
       served((url = report.ready))
       if (lock) void completeLock(lock, report.ready)
       if (httpsNotice !== undefined) buildLogger("hamur").info(httpsNotice)
+      if (protocolsNotice !== undefined) buildLogger("hamur").info(protocolsNotice)
       if (opens !== false) openUrl(openTarget(report.ready, base, opens))
     }
   }
@@ -221,6 +226,8 @@ export function devSession(options: RunnerOptions): DevSession {
           opens = options.open ?? config.devServer.open
           base = config.app.baseURL
           mcp = config.devServer.mcp
+          if (config.server.http2 === true || config.server.http3 === true) protocolsNotice = PROTOCOLS_NOTICE
+          else protocolsNotice = undefined
           if (usesDevCertificate(config.devServer.https, options.https)) {
             const certDir = devCertDir(config.buildDir)
             await ensureDevCertificate({

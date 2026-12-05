@@ -1,4 +1,7 @@
 import { afterAll, describe, expect, spyOn, test } from "bun:test"
+import { join } from "node:path"
+import { build } from "../build/build.ts"
+import { createContext } from "../build/context.ts"
 import type { AdapterServerEntry } from "../adapter/types.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import type { ErrorContext } from "../server/error-context.ts"
@@ -15,6 +18,7 @@ import {
   type WebSocketPeer,
 } from "../server/websocket.ts"
 import { bunServe, startCron, unpublishServer, type CronRuntime } from "./bun.ts"
+import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
 
 const closed: { code: number; reason: string; id: string }[] = []
@@ -619,4 +623,48 @@ describe("early hints on the bun preset", () => {
       server.stop(true)
     }
   })
+})
+
+/** The `__hamurServeOptions` line of the server entry, which a debug build writes under `.hamur/virtual`. */
+async function serveOptions(root: string): Promise<string> {
+  const dir = join(root, ".hamur/virtual")
+  for await (const name of new Bun.Glob("**/*").scan({ cwd: dir })) {
+    const text = await Bun.file(join(dir, name)).text()
+    const line = text.split("\n").find((candidate) => candidate.includes("const __hamurServeOptions"))
+    if (line) return line
+  }
+  throw new Error("no server entry under .hamur/virtual")
+}
+
+describe("the entry options of server.http2 and server.http3", () => {
+  const made: FakeApp[] = []
+  afterAll(async () => void (await Promise.all(made.map((app) => app.cleanup()))))
+
+  async function options(preset: string, server: string): Promise<string> {
+    const app = await createApp(
+      { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
+      `export default { framework: "fake", preset: "${preset}", server: ${server} };`,
+    )
+    made.push(app)
+    await build(await createContext({ rootDir: app.root, debug: true }))
+    return serveOptions(app.root)
+  }
+
+  test("the bun entry carries each flag that is true and nothing that is false or unset", async () => {
+    const both = await options("bun", "{ http2: true, http3: true, https: { key: 'k', cert: 'c' } }")
+    expect(both).toContain("http2: true")
+    expect(both).toContain("http3: true")
+    const one = await options("bun", "{ http2: true }")
+    expect(one).toContain("http2: true")
+    expect(one).not.toContain("http3")
+    const off = await options("bun", "{ http2: false, http3: false }")
+    expect(off).not.toContain("http2")
+    expect(off).not.toContain("http3")
+  }, 60_000)
+
+  test("the node entry never carries them", async () => {
+    const line = await options("node", "{ http2: true, http3: true }")
+    expect(line).not.toContain("http2")
+    expect(line).not.toContain("http3")
+  }, 60_000)
 })

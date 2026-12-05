@@ -1248,6 +1248,24 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
     )
       buildLogger("hamur").warn(diagnostic("HAMUR_W2080", `server.${key} is read by the bun and node presets only`))
   }
+  const server = hamur.options.server
+  const readsProtocols = preset.name === "bun" || preset.name === "bun-compile"
+  for (const key of ["http2", "http3"] as const) {
+    if (server?.[key] !== undefined && !readsProtocols)
+      buildLogger("hamur").warn(diagnostic("HAMUR_W2080", `server.${key} is read by the bun preset only`))
+  }
+  if (
+    readsProtocols &&
+    server?.http3 === true &&
+    server.https === undefined &&
+    !(process.env.HAMUR_SSL_KEY && process.env.HAMUR_SSL_CERT)
+  )
+    buildLogger("hamur").warn(
+      diagnostic(
+        "HAMUR_W2083",
+        "server.http3 needs TLS and server.https is not set; the server starts only with HAMUR_SSL_KEY and HAMUR_SSL_CERT set",
+      ),
+    )
   if (hamur.options.node?.cluster !== undefined) {
     if (preset.name === "node")
       buildLogger("hamur").info("node.cluster: memory storage and in-process caches are per worker")

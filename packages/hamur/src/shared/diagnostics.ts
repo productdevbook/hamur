@@ -3921,9 +3921,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2080: {
     title: "A server or node option is set on a preset that does not read it",
-    messages: ["server.<key> is read by the bun and node presets only", "node.cluster is read by the node preset only"],
+    messages: [
+      "server.<key> is read by the bun and node presets only",
+      "server.http2 is read by the bun preset only",
+      "node.cluster is read by the node preset only",
+    ],
     cause:
-      "Options such as `server.port` and `node.cluster` configure the server that the `bun` and `node` presets start; other presets run on a platform that starts its own.",
+      "Options such as `server.port`, `server.http3` and `node.cluster` configure the server that the `bun` and `node` presets start; other presets run on a platform that starts its own.",
     fix: "Use the preset that reads it (`bun` or `node`), or remove the option.",
   },
   HAMUR_W2081: {
@@ -3936,6 +3940,30 @@ export const DIAGNOSTICS = {
     title: "A Trusted Types violation in dev",
     cause: "A Trusted Types violation occurred in dev.",
     fix: "Use a policy for the code the message names.",
+  },
+  HAMUR_W2083: {
+    title: "server.http3 is on and the build finds no TLS",
+    messages: [
+      "server.http3 needs TLS and server.https is not set; the server starts only with HAMUR_SSL_KEY and HAMUR_SSL_CERT set",
+    ],
+    cause:
+      "`server.http3` is `true`, `server.https` is not set, and the build's environment does not hold both `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT`. The host of the server may still supply them.",
+    fix: "Set `server.https`, or set `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` where the server runs.",
+  },
+  HAMUR_E2084: {
+    title: "HTTP/3 is on and the server has no TLS",
+    messages: ["HTTP/3 needs TLS; set server.https, or HAMUR_SSL_KEY and HAMUR_SSL_CERT"],
+    cause:
+      "`server.http3` or `HAMUR_HTTP3` turns HTTP/3 on for the `bun` or `bun-compile` server, which serves QUIC only over TLS, and neither `server.https` nor the `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` pair is set.",
+    fix: "Set `server.https`, or `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT`, or turn HTTP/3 off.",
+  },
+  HAMUR_E2085: {
+    title: "HTTP/3 is on and the server listens on a Unix socket",
+    messages: [
+      "HTTP/3 listens on UDP and cannot serve a Unix socket; remove HAMUR_UNIX_SOCKET and server.unix, or turn HTTP/3 off",
+    ],
+    cause: "`server.http3` or `HAMUR_HTTP3` turns HTTP/3 on and `HAMUR_UNIX_SOCKET` is set; HTTP/3 needs a UDP port.",
+    fix: "Remove `HAMUR_UNIX_SOCKET`, or turn HTTP/3 off.",
   },
   HAMUR_W3001: {
     title: "A page's transition meta is not a value Hamur reads",

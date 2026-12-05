@@ -26,13 +26,15 @@ The default. `bun .output/server/index.mjs` starts the server itself and listens
 
 ### Config keys
 
-| Key                         | Default               | What it does                                                                                               |
-| --------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `server.https`              | unset                 | `{ key, cert, ca?, passphrase? }` makes the server serve TLS; env `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` win |
-| `server.unix`               | unset                 | listen on this Unix socket instead of `PORT` and `HOST`; env `HAMUR_UNIX_SOCKET` wins                      |
-| `server.maxRequestBodySize` | `134217728` (128 MiB) | the largest request body the server accepts                                                                |
-| `server.staticRoutesMax`    | 50 MiB                | bytes of hashed `/_hamur/` files registered as `Bun.serve` `routes` (`bun` only)                           |
-| `build.compressPublic`      | `false`               | write `.br`, `.zst` and `.gz` copies of text, JSON, SVG, font and WASM files of 1 KiB or more              |
+| Key                         | Default               | What it does                                                                                                    |
+| --------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `server.https`              | unset                 | `{ key, cert, ca?, passphrase? }` makes the server serve TLS; env `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` win      |
+| `server.unix`               | unset                 | listen on this Unix socket instead of `PORT` and `HOST`; env `HAMUR_UNIX_SOCKET` wins                           |
+| `server.http2`              | `false`               | also serve HTTP/2 on the same port; env `HAMUR_HTTP2` wins; experimental in Bun                                 |
+| `server.http3`              | `false`               | also listen for HTTP/3 over UDP on the same port number; needs TLS; env `HAMUR_HTTP3` wins; experimental in Bun |
+| `server.maxRequestBodySize` | `134217728` (128 MiB) | the largest request body the server accepts                                                                     |
+| `server.staticRoutesMax`    | 50 MiB                | bytes of hashed `/_hamur/` files registered as `Bun.serve` `routes` (`bun` only)                                |
+| `build.compressPublic`      | `false`               | write `.br`, `.zst` and `.gz` copies of text, JSON, SVG, font and WASM files of 1 KiB or more                   |
 
 ### Detection
 
@@ -59,6 +61,16 @@ The levels are the `features` of the preset: `hamur build` warns or fails when t
 The `bun` and `node` servers can terminate TLS themselves. Set `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` at start, or `server.https: { key, cert, ca?, passphrase? }` in the config; the variables win. Each value is PEM text, or a file path when it does not start with `-----BEGIN`. A key without a cert fails the start (`server.https needs both a key and a cert (cert is missing; set HAMUR_SSL_CERT or server.https.cert)`), and a path that cannot be read fails it too: `server.https.cert: cannot read /etc/x.pem: <message>`. `bun` passes the pair to `Bun.serve` as `tls` and `node` uses `node:https`; WebSocket routes work over `wss://` on both.
 
 `HAMUR_UNIX_SOCKET=/run/app.sock`, or `server.unix`, listens on that Unix socket instead of `PORT` and `HOST`. A socket file left by a process that died is removed at start, but only after a connection to it is refused; a file that is not a socket is never touched. A socket another server is listening on is kept, and the new server stops with `unix socket /run/app.sock is in use`. With `node.cluster`, the primary checks the file once and the workers share the socket.
+
+## HTTP/2 and HTTP/3
+
+Bun marks `http2` and `http3` of `Bun.serve` experimental, so both are off until you turn them on: `server.http2: true` and `server.http3: true` in the config, or `HAMUR_HTTP2=1` and `HAMUR_HTTP3=1` at start (the variables win; `1` and `true` are on, `0` and `false` are off, an empty variable is unset, and any other value stops the start with `HAMUR_HTTP3 must be 1, true, 0 or false (got "yes")`). A Bun bug in either is Bun's to fix; Hamur carries no workaround.
+
+- **HTTP/2** is served on the same port. Over TLS a client that offers `h2` gets HTTP/2 and every other client gets HTTP/1.1. Without TLS a connection that opens with the HTTP/2 preface gets HTTP/2 (h2c, for `curl --http2-prior-knowledge` or a proxy's h2c upstream); a browser never does. WebSocket routes keep working: browsers open `wss://` over HTTP/1.1.
+- **HTTP/3** listens for QUIC on the same port number over UDP, so open that UDP port in the firewall and map the same number on TCP and UDP (`-p 443:443 -p 443:443/udp`). It needs TLS: without it the start stops with `HAMUR_E2084`, and with a Unix socket (`HAMUR_UNIX_SOCKET`, `server.unix`) it stops with `HAMUR_E2085`; the build warns (`HAMUR_W2083`) when it finds no TLS, since the server's environment can supply the pair.
+- **`Alt-Svc`.** Browsers reach HTTP/3 by loading a page over HTTP/1.1 or HTTP/2 first and reading `Alt-Svc`. Bun sends `Alt-Svc: h3=":<port>"; ma=86400` itself when `http3` is on; Hamur adds no header. A route rule or `server.securityHeaders` entry that sets `alt-svc` is yours and is not touched. Turn both on for browsers.
+
+Try it with `curl --http3 -k -I https://localhost:3000/` (a curl built with HTTP/3). Behind a proxy that terminates TLS, leave both off: the proxy speaks HTTP/2 and HTTP/3 to the browser. `hamur dev` serves HTTP/1.1; try the options with `hamur preview` and `devServer.https`, and `hamur preview` with `server.http3` and no `devServer.https` stops with `HAMUR_E2084`.
 
 ## Hashed assets as routes
 

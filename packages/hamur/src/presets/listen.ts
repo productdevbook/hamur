@@ -1,5 +1,6 @@
 import { lstatSync, readFileSync, unlinkSync } from "node:fs"
 import { connect } from "node:net"
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import type { RenderedPage, RenderPageOptions } from "../runtime/handler.ts"
 
 /** `server.https`: each of `key`, `cert` and `ca` is PEM text, or a path when it does not start with `-----BEGIN`. */
@@ -80,6 +81,38 @@ export function resolveHttps(env: Record<string, string | undefined>, config?: H
     ...(config?.ca ? { ca: pem("ca", config.ca) } : {}),
     ...(config?.passphrase !== undefined ? { passphrase: config.passphrase } : {}),
   }
+}
+
+/** The protocols the bun server answers besides HTTP/1.1. */
+export interface Protocols {
+  http2: boolean
+  http3: boolean
+}
+
+function flag(env: Record<string, string | undefined>, name: string, config: boolean | undefined): boolean {
+  const value = env[name]
+  if (value === undefined || value === "") return config === true
+  if (value === "1" || value === "true") return true
+  if (value === "0" || value === "false") return false
+  throw new Error(`${name} must be 1, true, 0 or false (got ${JSON.stringify(value)})`)
+}
+
+/** `HAMUR_HTTP2` and `HAMUR_HTTP3` win over `server.http2` and `server.http3`; HTTP/3 needs TLS and no Unix socket. */
+export function resolveProtocols(
+  env: Record<string, string | undefined>,
+  config: Partial<Protocols> | undefined,
+  listening: { tls: TlsMaterial | undefined; unix: string | undefined },
+): Protocols {
+  const http2 = flag(env, "HAMUR_HTTP2", config?.http2)
+  const http3 = flag(env, "HAMUR_HTTP3", config?.http3)
+  if (http3 && listening.unix)
+    throw new DiagnosticError(
+      "HAMUR_E2085",
+      "HTTP/3 listens on UDP and cannot serve a Unix socket; remove HAMUR_UNIX_SOCKET and server.unix, or turn HTTP/3 off",
+    )
+  if (http3 && !listening.tls)
+    throw new DiagnosticError("HAMUR_E2084", "HTTP/3 needs TLS; set server.https, or HAMUR_SSL_KEY and HAMUR_SSL_CERT")
+  return { http2, http3 }
 }
 
 /** `HAMUR_UNIX_SOCKET` wins over `server.unix`. */

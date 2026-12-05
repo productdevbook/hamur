@@ -594,6 +594,9 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W2080](/errors/HAMUR_W2080) | A server or node option is set on a preset that does not read it |  |
 | [HAMUR_W2081](/errors/HAMUR_W2081) | A route rule cannot be written to staticwebapp.config.json |  |
 | [HAMUR_W2082](/errors/HAMUR_W2082) | A Trusted Types violation in dev |  |
+| [HAMUR_W2083](/errors/HAMUR_W2083) | server.http3 is on and the build finds no TLS |  |
+| [HAMUR_E2084](/errors/HAMUR_E2084) | HTTP/3 is on and the server has no TLS |  |
+| [HAMUR_E2085](/errors/HAMUR_E2085) | HTTP/3 is on and the server listens on a Unix socket |  |
 
 ## Client and shared app code (3001 – 3999)
 
