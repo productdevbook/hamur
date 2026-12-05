@@ -884,8 +884,8 @@ describe("the repaint before a click navigation", () => {
     test("a click on a page whose data a prefetch holds starts inside the click and sends no request", async () => {
       const requests: string[] = []
       const app = testApp()
-      const started: string[] = []
-      app.hooks!.hook("page:beforeNavigate", ({ to }) => void started.push(to!.path))
+      const started: Array<{ path: string; frames: number }> = []
+      app.hooks!.hook("page:beforeNavigate", ({ to }) => void started.push({ path: to!.path, frames: frames.length }))
       navigator = makeNavigator({
         app,
         root,
@@ -899,10 +899,12 @@ describe("the repaint before a click navigation", () => {
       expect(result).toEqual({ type: "loaded", data: { docs: { title: "Docs" } } })
       expect(requests).toEqual(["/docs"])
       const frameCount = frames.length
+      let task = false
+      setTimeout(() => (task = true), 0)
       click("/docs")
       await microtasks()
-      expect(started).toEqual(["/docs"])
-      expect(frames.length).toBe(frameCount)
+      expect(task).toBe(false)
+      expect(started).toEqual([{ path: "/docs", frames: frameCount }])
       await settle()
       await until(() => navigator!.get().state === "idle" && location.href === "http://localhost/docs")
       expect(requests).toEqual(["/docs"])
