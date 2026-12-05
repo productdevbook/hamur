@@ -1,6 +1,7 @@
 import { parse } from "../shared/serialize.ts"
 import type { RedirectFlags } from "./redirect.ts"
 import type { LazyRoute } from "./routes.ts"
+import { urlReadsOf, type UrlReads } from "./url-reads.ts"
 
 export type AsyncEntries = Record<string, { data?: unknown; error?: unknown }>
 
@@ -9,6 +10,8 @@ export type DataResult =
       type: "data"
       data: Record<string, unknown>
       deps?: Record<string, string[]>
+      /** What each route's `load` run read from the URL. */
+      urlReads?: Record<string, UrlReads>
       async?: AsyncEntries
       state?: Record<string, unknown>
       status?: number
@@ -195,6 +198,11 @@ export function depsOf(value: unknown): { deps?: Record<string, string[]> } {
   return { deps }
 }
 
+function urlReadsField(value: unknown): { urlReads?: Record<string, UrlReads> } {
+  const urlReads = urlReadsOf(value)
+  return Object.keys(urlReads).length ? { urlReads } : {}
+}
+
 /** The error result a routes body stands for when one of its entries is a route error. */
 function routesError(routes: Record<string, unknown>): DataResult | undefined {
   const data: Record<string, unknown> = {}
@@ -228,6 +236,7 @@ export async function fetchData(
   const text = await response.text()
   let body: {
     deps?: unknown
+    urlReads?: unknown
     status?: unknown
     data?: Record<string, unknown>
     state?: Record<string, unknown>
@@ -251,6 +260,7 @@ export async function fetchData(
       type: "data",
       data: routes,
       ...depsOf(body.deps),
+      ...urlReadsField(body.urlReads),
       async: isRecord($async) ? ($async as AsyncEntries) : {},
       state: isRecord(body.state) ? body.state : {},
       ...(typeof body.status === "number" ? { status: body.status } : {}),

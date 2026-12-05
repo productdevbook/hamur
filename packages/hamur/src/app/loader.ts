@@ -10,6 +10,7 @@ import type { RouteContext } from "./route-context.ts"
 import { isHandlerReference } from "./server-function.ts"
 import { watchSlow } from "./dev-warn.ts"
 import { timedLoader } from "./timing.ts"
+import { trackUrlReads, type UrlReads } from "./url-reads.ts"
 
 export interface LoaderContext {
   params: Record<string, string | string[]>
@@ -100,6 +101,8 @@ export type LoaderOutcome = (
       serialization?: Serialization
       primed?: Map<string, unknown>
       head?: HeadInput
+      /** What the run read from its URL parts, once its promise settled; absent for a `blocking = false` load. */
+      urlReads?: UrlReads
     }
   | { name: string; type: "error"; error: unknown }
   | { name: string; type: "redirect"; redirect: HamurRedirect }
@@ -230,6 +233,7 @@ export async function runLoaders(
   const modes: Array<Serialization | undefined> = []
   const primed: Array<Map<string, unknown>> = []
   const heads: Array<HeadInput | undefined> = []
+  const reads: Array<UrlReads | undefined> = []
   const started = (index: number) => (runs[index] ??= starts[index]!())
   const above = (index: number): Promise<unknown> => {
     for (let i = index - 1; i >= 0; i--)
@@ -248,8 +252,10 @@ export async function runLoaders(
     const note = (key: string) => void (untracked === 0 && recorded.add(key))
     const tracked = (fetch: $Fetch) =>
       fetchDependency ? trackedFetch(fetch, (input, init) => note(fetchDependency(input, init))) : fetch
+    const base = route.searchKeys ? narrowedContext(ctx, route.searchKeys) : ctx
+    const urlReads = trackUrlReads(() => untracked > 0)
     const routeContext: LoaderContext = {
-      ...(route.searchKeys ? narrowedContext(ctx, route.searchKeys) : ctx),
+      ...urlReads.view(base),
       ...(route.sharedLoader && shared ? shared : {}),
       draft: ctx.draft === true,
       fetch: tracked(ctx.fetch),
@@ -278,14 +284,19 @@ export async function runLoaders(
         )
       modes[index] = mode
       if (mod.blocking === false && typeof mod.load === "function") return new Detached(detachedRun(mod.load))
-      const value =
-        typeof mod.load === "function"
-          ? await watchSlow("loader", route.name, routeContext.url?.pathname, () =>
-              timedLoader(route.name, routeContext.fetch, (fetch) =>
-                noting(note, () => mod.load!(fetch === routeContext.fetch ? routeContext : { ...routeContext, fetch })),
-              ),
-            )
-          : undefined
+      let value: unknown
+      if (typeof mod.load === "function") {
+        try {
+          value = await watchSlow("loader", route.name, base.url?.pathname, () =>
+            timedLoader(route.name, routeContext.fetch, (fetch) =>
+              noting(note, () => mod.load!(fetch === routeContext.fetch ? routeContext : { ...routeContext, fetch })),
+            ),
+          )
+        } finally {
+          urlReads.stop()
+        }
+        reads[index] = urlReads.reads()
+      }
       if (hasHead && !isRedirect(value) && !isRewrite(value))
         heads[index] = loadHeadInput(await mod.head!({ ...routeContext, data: value }))
       return value
@@ -301,7 +312,7 @@ export async function runLoaders(
         : routeContext
       const start = () =>
         new Promise<unknown>((resolve) =>
-          resolve(watchSlow("loader", route.name, own.url?.pathname, () => noting(note, () => load(own)))),
+          resolve(watchSlow("loader", route.name, base.url?.pathname, () => noting(note, () => load(own)))),
         )
       const dropped = (outcome: unknown) => {
         const redirected = isRedirect(outcome) || isRewrite(outcome)
@@ -369,6 +380,7 @@ export async function runLoaders(
       ...(serialization ? { serialization } : {}),
       ...(primed[index]!.size ? { primed: primed[index]! } : {}),
       ...(heads[index] ? { head: heads[index]! } : {}),
+      ...(reads[index] ? { urlReads: reads[index]! } : {}),
     }
     return [withDeps({ name, type: "data", data: value, ...mode })]
   })

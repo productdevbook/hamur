@@ -393,7 +393,15 @@ export function embeddedPayload<P extends Record<string, unknown>>(
     delete data[name]
     omitted.push(name)
   }
-  return omitted.length ? { ...payload, data, omitted } : payload
+  if (!omitted.length) return payload
+  const embedded: Record<string, unknown> = { ...payload, data, omitted }
+  const reads = payload.urlReads as Record<string, unknown> | undefined
+  if (reads) {
+    const urlReads = Object.fromEntries(Object.entries(reads).filter(([name]) => !omitted.includes(name)))
+    if (Object.keys(urlReads).length) embedded.urlReads = urlReads
+    else delete embedded.urlReads
+  }
+  return embedded as P
 }
 
 export function entryScript(entry: string, nonce?: string, subresources: Subresources = {}): string {

@@ -14,6 +14,7 @@ import {
 } from "./loader.ts"
 import { assertSameOrigin, redirectFlags, resolveRedirect, rewriteAppPath } from "./redirect.ts"
 import type { LazyRoute } from "./routes.ts"
+import type { UrlReads } from "./url-reads.ts"
 
 /** A shared `load`'s context; `event` is `undefined` in the browser. */
 export interface SharedLoaderContext extends Omit<LoaderContext, "event"> {
@@ -179,16 +180,19 @@ export async function chainData(options: ChainDataOptions): Promise<DataResult> 
   }
   const data: Record<string, unknown> = {}
   const deps: Record<string, string[]> = {}
+  const urlReads: Record<string, UrlReads> = {}
   for (const outcome of mine) {
     if (outcome.type !== "data") continue
     data[outcome.name] = outcome.data
     if (outcome.deps) deps[outcome.name] = outcome.deps
+    if (outcome.urlReads) urlReads[outcome.name] = outcome.urlReads
   }
   const async = primedEntries(mine)
   return {
     type: "data",
     data,
     ...(Object.keys(deps).length ? { deps } : {}),
+    ...(Object.keys(urlReads).length ? { urlReads } : {}),
     ...(Object.keys(async).length ? { async } : {}),
     ...(run.status !== undefined ? { status: run.status } : {}),
   }

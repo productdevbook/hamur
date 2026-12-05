@@ -4491,6 +4491,45 @@ test("the payload of a page with loader data carries the server time its loaders
   expect(payloadOf(await (await document("/plain")).text())).not.toHaveProperty("loadedAt")
 })
 
+test("the payload carries what the layout's and the page's load read from the URL; a load left out of the payload has none", async () => {
+  const docs = (extra: Record<string, unknown> = {}): LazyRoute => ({
+    name: "doc",
+    path: "/docs/:lang/:slug",
+    children: [],
+    component: async () => ({ default: "doc", meta: { layout: "docs" } }),
+    loader: async () => ({
+      load: typedLoad(({ params, query }) => ({ slug: params.slug, page: query.page })),
+      ...extra,
+    }),
+  })
+  const app = (route: LazyRoute) =>
+    createAppHandler({
+      routes: [route],
+      layouts: { docs: async () => ({ default: "docs" }) },
+      layoutLoaders: { docs: async () => ({ load: typedLoad(({ params }) => ({ tree: params.lang })) }) },
+      adapter: stringAdapter,
+      rootId: "r",
+      server: { logLevel: "silent" },
+    })
+  const page = async (route: LazyRoute) =>
+    payloadOf(
+      await (
+        await app(route).fetch(
+          new Request("http://localhost/docs/en/a?page=2&tab=x", { headers: { accept: "text/html" } }),
+        )
+      ).text(),
+    ) as { data: Record<string, unknown>; urlReads?: unknown; omitted?: string[] }
+  const payload = await page(docs())
+  expect(payload.data).toEqual({ "layout:docs": { tree: "en" }, doc: { slug: "a", page: "2" } })
+  expect(payload.urlReads).toEqual({
+    "layout:docs": { params: ["lang"], search: [] },
+    doc: { params: ["slug"], search: ["page"] },
+  })
+  const omitted = await page(docs({ serialization: "never" }))
+  expect(omitted.omitted).toEqual(["doc"])
+  expect(omitted.urlReads).toEqual({ "layout:docs": { params: ["lang"], search: [] } })
+})
+
 test("a page loader with no loader above it gets the layout's data from parent(), in the document", async () => {
   const { document } = layoutApp()
   const payload = payloadOf(await (await document("/c")).text())

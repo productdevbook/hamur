@@ -1030,6 +1030,8 @@ async function startApp(
       for (const name of omitted) if (name in result.data) data[name] = result.data[name]
       payload.data = data
       if (result.deps) payload.deps = { ...(payload.deps as Record<string, string[]> | undefined), ...result.deps }
+      if (result.urlReads)
+        payload.urlReads = { ...(payload.urlReads as Record<string, unknown> | undefined), ...result.urlReads }
       if (!(await slotData(slotsOmitted))) return
     }
     if (hydrating && isPrerenderedData() && pending.size) {
@@ -1104,6 +1106,7 @@ async function startApp(
         }
         payload.data = result.data
         if (result.deps) payload.deps = result.deps
+        if (result.urlReads) payload.urlReads = result.urlReads
         if (result.status !== undefined) payload.status = result.status
       }
       if (!(await slotData(slotsLoading))) return

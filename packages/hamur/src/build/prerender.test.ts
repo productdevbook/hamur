@@ -881,7 +881,13 @@ test("generate runs each page's loaders once and writes <path>/_payload.json fro
   ]) {
     const page = inlinePayload(await outFile(root, `public/${dir}index.html`).text())
     const file = parse(await outFile(root, `public/${dir}_payload.json`).text()) as Record<string, any>
-    expect(file).toEqual({ route: page.route, data: page.data, state: page.state, buildId: page.buildId })
+    expect(file).toEqual({
+      route: page.route,
+      data: page.data,
+      state: page.state,
+      buildId: page.buildId,
+      urlReads: page.urlReads,
+    })
     expect(file.route).toBe(route)
     expect(file.data.$async).toEqual({ k: { data: { n: 42 } } })
     expect(file.state).toEqual({ s: "from-build" })
@@ -889,6 +895,7 @@ test("generate runs each page's loaders once and writes <path>/_payload.json fro
   }
   expect(parse(await outFile(root, "public/blog/a/_payload.json").text())).toMatchObject({
     data: { "blog-slug": { slug: "a" } },
+    urlReads: { "blog-slug": { params: ["slug"], search: [] } },
   })
   expect(await outFile(root, "public/200.html/_payload.json").exists()).toBe(false)
   expect(await outFile(root, "public/404.html/_payload.json").exists()).toBe(false)

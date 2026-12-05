@@ -83,6 +83,7 @@ import {
   type RunLoadersOptions,
 } from "../app/loader.ts"
 import { fetchDependency } from "../app/fetch-dependency.ts"
+import type { UrlReads } from "../app/url-reads.ts"
 export { fetchDependency }
 import {
   assertNotSelf,
@@ -1942,6 +1943,7 @@ export function createAppHandler({
     if (hints.length) sendEarlyHints(event, hints)
     const data: Record<string, unknown> = {}
     const deps: Record<string, string[]> = {}
+    const urlReads: Record<string, UrlReads> = {}
     const modes = new Map<string, "never" | "auto">()
     at(event, "loader")
     const loadedAt = Date.now()
@@ -1991,6 +1993,7 @@ export function createAppHandler({
         throw outcome.error
       }
       keep(outcome)
+      if (outcome.type === "data" && outcome.urlReads) urlReads[outcome.name] = outcome.urlReads
     }
     for (const run of await slotRuns) {
       if (caught?.failure && run.owner >= caught.failure.index) continue
@@ -2081,6 +2084,7 @@ export function createAppHandler({
         serverRendered,
         ...(Object.keys(data).length ? { loadedAt } : {}),
         ...(Object.keys(deps).length ? { deps } : {}),
+        ...(Object.keys(urlReads).length ? { urlReads } : {}),
         ...(isPrerender(event.request) ? { prerendered: true } : {}),
         ...(isDraftRequest(event) ? { draft: true } : {}),
         ...(await buildIdField()),

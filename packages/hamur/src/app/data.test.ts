@@ -121,6 +121,13 @@ test("a payload file is read as route data, $async and state; $deferred is not r
     expect(await fetchData("/about/_payload.json", undefined, answer({ route: "about", data: {}, state: {} }))).toEqual(
       { type: "data", data: {}, async: {}, state: {} },
     )
+    const reads = { list: { params: ["id"], search: true }, bad: { params: "id" } }
+    const read = await fetchData(
+      "/list/_payload.json",
+      undefined,
+      answer({ route: "list", data: { list: 1 }, urlReads: reads }),
+    )
+    expect(read.type === "data" && read.urlReads).toEqual({ list: { params: ["id"], search: true } })
     const html = async () =>
       new Response("<!DOCTYPE html><h1>Not found</h1>", {
         status: 404,

@@ -3,6 +3,7 @@ import { join } from "node:path"
 import {
   browserDescribe,
   browserTest,
+  doorId,
   eachPreview,
   preview,
   previewChanged,
@@ -830,4 +831,92 @@ browserDescribe("K66 · loading indicator, pending state and the pending link", 
       },
     )
   })
+})
+
+const urlReadsFiles: Record<string, string> = {
+  "server/pages/url-reads.ts": `import { defineHandler } from "hamur/server"
+
+export const urlReadsTree = defineHandler({
+  method: "GET",
+  handler: (input: { lang: string }) => ({ tree: input.lang }),
+})
+
+export const urlReadsPage = defineHandler({
+  method: "GET",
+  handler: (input: { slug: string }) => ({ slug: input.slug }),
+})
+`,
+  "app/layouts/url-reads.load.ts": `import type { Load } from "hamur/app"
+import { urlReadsTree } from "#server"
+
+export const load = (({ params }) => urlReadsTree({ lang: String(params.lang) })) satisfies Load
+`,
+  "app/layouts/url-reads.tsx": `import { useData } from "@hamur/adapter-react"
+import type { ReactNode } from "react"
+
+export default function UrlReadsLayout({ children }: { children?: ReactNode }) {
+  const layout = useData<{ tree: string }>()
+  return (
+    <div>
+      <p>{\`Tree: \${layout?.tree ?? "none"}\`}</p>
+      {children}
+    </div>
+  )
+}
+`,
+  "app/pages/url-reads/[lang]/[slug].load.ts": `import type { Load } from "hamur/app"
+import { urlReadsPage } from "#server"
+
+export const load = (({ params }) => urlReadsPage({ slug: String(params.slug) })) satisfies Load
+`,
+  "app/pages/url-reads/[lang]/[slug].tsx": `import { Link, useData } from "@hamur/adapter-react"
+
+export const meta = { layout: "url-reads" }
+
+export default function UrlReadsPage() {
+  const page = useData<{ slug: string }>()
+  return (
+    <main>
+      <h1>{\`Doc \${page?.slug ?? "none"}\`}</h1>
+      <Link to="/url-reads/en/a">Doc a</Link> <Link to="/url-reads/en/b">Doc b</Link>
+    </main>
+  )
+}
+`,
+}
+
+browserDescribe("a layout load runs again only when the URL parts it read change", () => {
+  let server: Awaited<ReturnType<typeof previewChanged>>
+  beforeAll(async () => {
+    server = await previewChanged("react", "url-reads", async (root) => {
+      for (const [path, text] of Object.entries(urlReadsFiles)) await Bun.write(join(root, path), text)
+      const door = join(root, "server/index.ts")
+      await Bun.write(
+        door,
+        `export { urlReadsPage, urlReadsTree } from "./pages/url-reads.ts"\n${await Bun.file(door).text()}`,
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "url-reads-react", origin: () => server.origin, output: () => server?.output() ?? "" }
+  const calls = (page: Page, name: string) =>
+    page.requests.filter((url) => new URL(url).pathname === `/_hamur/fn/${doorId(name)}`).length
+
+  browserTest(
+    "a click between two pages under a layout that reads lang calls only the page's handler",
+    target,
+    async (page) => {
+      await page.goto("/url-reads/en/a")
+      await page.waitForText("Tree: en")
+      await page.click("Doc b")
+      await page.waitForPage("Doc b", "/url-reads/en/b")
+      await page.click("Doc a")
+      await page.waitForPage("Doc a", "/url-reads/en/a")
+      await page.waitForText("Tree: en")
+      expect(calls(page, "urlReadsTree")).toBe(0)
+      expect(calls(page, "urlReadsPage")).toBeGreaterThanOrEqual(2)
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
 })

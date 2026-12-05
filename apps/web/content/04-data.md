@@ -106,6 +106,8 @@ By default every click on a link loads the page's data again. `staleTime` keeps 
 
 Set it in a page's `meta`, or for every page with `app.data.staleTime`. See [the cache settings](/api-reference/data-details#the-client-data-cache).
 
+A `load` runs again only when a param or query key it read has changed: a layout that reads `params.lang` keeps its data while the visitor moves between pages of one language. Anything that lists `params` or the query, or reads the whole URL, counts as reading all of it.
+
 ## What goes into the payload
 
 The payload is the data the server sends along with the page. It can hold plain values, and also `Date`, `Map`, `Set`, `URL` and `BigInt`. It cannot hold functions or instances of your own classes, unless you [teach it your class](/api-reference/data-details#your-own-types).
