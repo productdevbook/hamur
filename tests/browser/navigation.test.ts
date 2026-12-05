@@ -33,7 +33,7 @@ browserDescribe("navigation", () => {
     )
 
     browserTest(
-      "a click on a link to a page shown before starts inside the click and fetches nothing for it",
+      "a click on a link to a page shown before starts after the click's task and fetches nothing for it",
       target,
       async (page) => {
         await page.goto("/")
@@ -44,12 +44,14 @@ browserDescribe("navigation", () => {
         await page.settle()
         const before = page.requests.length
         const started = await page.evaluate<string>(`new Promise((resolve) => {
-          let task = false
-          setTimeout(() => (task = true), 0)
-          document.addEventListener("hamur:beforenavigate", () => resolve(task ? "after a task" : "inside the click"), { once: true })
+          let marker = false
+          const channel = new MessageChannel()
+          channel.port1.onmessage = () => (marker = true)
+          channel.port2.postMessage(null)
+          document.addEventListener("hamur:beforenavigate", () => resolve(marker ? "after the click task" : "in the click task"), { once: true })
           ;[...document.querySelectorAll("a")].find((node) => node.textContent.trim() === "About").click()
         })`)
-        expect(started).toBe("inside the click")
+        expect(started).toBe("after the click task")
         await page.waitForPage("About", "/about")
         expect(page.requests.slice(before).filter((url) => /about/i.test(new URL(url).pathname))).toEqual([])
         expect(page.documents).toHaveLength(1)

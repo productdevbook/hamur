@@ -819,19 +819,76 @@ describe("the repaint before a click navigation", () => {
       return { calls, started, navigator }
     }
 
-    test("starts inside the click, before any task and with no frame", async () => {
+    test("starts in the task after the click, with no frame", async () => {
       const { calls, started } = await heldSetup()
       const frameCount = frames.length
-      let task = false
-      setTimeout(() => (task = true), 0)
       click("/fast")
       await microtasks()
-      expect(task).toBe(false)
+      expect(started).toEqual([])
+      await until(() => started.length > 0)
       expect(started).toEqual([{ path: "/fast", frames: frameCount }])
       await until(() => calls.length > 0)
       expect(calls).toEqual(["/fast"])
       await settle()
       expect(location.href).toBe("http://localhost/fast")
+    })
+
+    test("two quick clicks start only the second", async () => {
+      const { started } = await heldSetup()
+      click("/fast")
+      click("/fast")
+      await settle()
+      expect(started.map((entry) => entry.path)).toEqual(["/fast"])
+    })
+
+    test("a navigation that starts before the task drops the click", async () => {
+      const { started, navigator } = await heldSetup()
+      click("/fast")
+      const other = navigator.navigate("/plain")
+      await settle()
+      await other
+      expect(started.map((entry) => entry.path)).toEqual(["/plain"])
+      expect(location.href).toBe("http://localhost/plain")
+    })
+
+    test("a refresh before the task does not drop the click", async () => {
+      const { started, navigator } = await heldSetup()
+      click("/fast")
+      void navigator.refresh()
+      await settle()
+      expect(started.map((entry) => entry.path)).toEqual(["/fast"])
+      expect(location.href).toBe("http://localhost/fast")
+    })
+
+    test("a pop back to the page on screen before the task drops the click", async () => {
+      const { started } = await heldSetup()
+      click("/fast")
+      pop("/", entry())
+      await settle()
+      expect(started).toEqual([])
+      expect(location.href).toBe("http://localhost/")
+    })
+
+    test("a popstate that arrives before the task drops the click", async () => {
+      const { started, navigator } = await heldSetup()
+      const away = navigator.navigate("/plain")
+      await settle()
+      await away
+      const back = entry()
+      started.length = 0
+      click("/fast")
+      pop("/", back)
+      await settle()
+      expect(started.map((entry) => entry.path)).toEqual(["/"])
+      expect(location.href).toBe("http://localhost/")
+    })
+
+    test("a navigator destroyed before the task starts nothing", async () => {
+      const { started, navigator } = await heldSetup()
+      click("/fast")
+      navigator.destroy()
+      await settle()
+      expect(started).toEqual([])
     })
 
     test("a click to a page whose chunk is not held still waits for the frame", async () => {
@@ -881,7 +938,7 @@ describe("the repaint before a click navigation", () => {
       expect(location.href).toBe("http://localhost/")
     })
 
-    test("a click on a page whose data a prefetch holds starts inside the click and sends no request", async () => {
+    test("a click on a page whose data a prefetch holds starts in the next task and sends no request", async () => {
       const requests: string[] = []
       const app = testApp()
       const started: Array<{ path: string; frames: number }> = []
@@ -899,16 +956,57 @@ describe("the repaint before a click navigation", () => {
       expect(result).toEqual({ type: "loaded", data: { docs: { title: "Docs" } } })
       expect(requests).toEqual(["/docs"])
       const frameCount = frames.length
-      let task = false
-      setTimeout(() => (task = true), 0)
       click("/docs")
       await microtasks()
-      expect(task).toBe(false)
+      expect(started).toEqual([])
+      await until(() => started.length > 0)
       expect(started).toEqual([{ path: "/docs", frames: frameCount }])
       await settle()
       await until(() => navigator!.get().state === "idle" && location.href === "http://localhost/docs")
       expect(requests).toEqual(["/docs"])
       expect(navigator.get().state).toBe("idle")
+    })
+
+    const prefetchedDocs = async () => {
+      const requests: string[] = []
+      const app = testApp()
+      const started: string[] = []
+      app.hooks!.hook("page:beforeNavigate", ({ to }) => void started.push(to!.path))
+      navigator = makeNavigator({
+        app,
+        root,
+        routes: [page("index", "/"), page("docs", "/docs", true), page("other", "/other")],
+        baseURL: "/",
+        payload: {},
+        adapter: { update() {} },
+        fetch: async (input) => (requests.push(input), routesAnswer({ docs: { title: "Docs" } })),
+      })
+      await navigator.prefetch("/docs")
+      requests.length = 0
+      return { requests, started, navigator }
+    }
+
+    test("two quick clicks on the page a prefetch holds keep it: the loader runs once and the page starts once", async () => {
+      const { requests, started } = await prefetchedDocs()
+      click("/docs")
+      click("/docs")
+      await settle()
+      await until(() => location.href === "http://localhost/docs")
+      expect(started).toEqual(["/docs"])
+      expect(requests).toEqual([])
+    })
+
+    test("a click on another page after a held click drops the held page's prefetch", async () => {
+      const { requests, started, navigator } = await prefetchedDocs()
+      click("/docs")
+      click("/other")
+      await settle()
+      await until(() => location.href === "http://localhost/other")
+      expect(started).toEqual(["/other"])
+      const shown = navigator.navigate("/docs")
+      await settle()
+      await shown
+      expect(requests).toEqual(["/docs"])
     })
   })
 })

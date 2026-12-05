@@ -502,6 +502,17 @@ export function navigatorReady(navigator: Navigator, mounted = true): void {
   readiness.get(navigator)?.(mounted)
 }
 
+/** Runs `fn` in the next task, with no frame wait; a discrete event's priority does not follow it there. */
+function nextTask(fn: () => void): void {
+  if (typeof MessageChannel !== "function") return void setTimeout(fn, 0)
+  const { port1, port2 } = new MessageChannel()
+  port1.onmessage = () => {
+    port1.close()
+    fn()
+  }
+  port2.postMessage(null)
+}
+
 const clickTakers = new WeakMap<Navigator, (held?: MouseEvent) => boolean>()
 
 /** The navigator takes link clicks from now on while the first page hydrates, starting with `held`; false when it did not take `held`. */
@@ -1238,6 +1249,7 @@ export function createNavigator({
   const linkMarks = dom ? createLinkMarks(document, baseURL) : undefined
   let pendingSince: number | undefined
   let counter = 0
+  let navigations = 0
   let committedId = 0
   /** The last tree `update` got is a pending tree. */
   let pendingShown = false
@@ -1450,6 +1462,7 @@ export function createNavigator({
   }
   let destroyed = false
   let clickCounter = 0
+  let clickPage = ""
   /** A click while the first page hydrates stays a document load until `start` hands the clicks over or the page settled. */
   let takingClicks = !hydrated
   let errorValue = initialError
@@ -2189,6 +2202,7 @@ export function createNavigator({
   }
 
   function cancelPending(): void {
+    navigations++
     nextId()
     restoreScreen()
     unpainted = false
@@ -2714,6 +2728,7 @@ export function createNavigator({
     pop?: EntryState,
     steps = new Set<string>(),
   ): Promise<void> {
+    navigations++
     const id = nextId()
     skipView()
     dropPrimedReads()
@@ -5058,16 +5073,26 @@ export function createNavigator({
       return true
     }
     const click = ++clickCounter
+    const page = pageOf(target.href)
+    clickPage = page
+    const abandon = () => {
+      if (destroyed || clickPage !== page) dropSharedPrefetches(page)
+    }
     if (
       options.mask === undefined &&
       !anchor.hasAttribute("data-hamur-trim") &&
       heldNavigation(new URL(decision.to, appLocation()), options.viewTransition)
     ) {
-      begin()
+      const seen = navigations
+      nextTask(() => {
+        if (destroyed || click !== clickCounter) return abandon()
+        if (seen !== navigations) return dropSharedPrefetches(page)
+        begin()
+      })
       return true
     }
     void new Promise<void>((resolve) => requestAnimationFrame(() => void setTimeout(resolve, 0))).then(() => {
-      if (destroyed || click !== clickCounter) return dropSharedPrefetches(pageOf(target.href))
+      if (destroyed || click !== clickCounter) return abandon()
       begin()
     })
     return true
