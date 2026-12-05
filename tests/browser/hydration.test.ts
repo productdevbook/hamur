@@ -259,15 +259,16 @@ browserDescribe("hydration", () => {
       })
     }
 
-    if (library !== "html" && pageFile(library, "ids")) {
+    for (const name of ["ids", "ids-data"]) {
+      if (library === "html" || !pageFile(library, name)) continue
       browserTest(
-        "/ids keeps its ids from the server HTML through hydration, without a mismatch",
+        `/${name} keeps its ids from the server HTML through hydration, without a mismatch`,
         target,
         async (page) => {
-          await page.goto("/ids")
+          await page.goto(`/${name}`)
           await page.waitForLines(["Ids"])
           const served = await page.evaluate(
-            'fetch(\'/ids\').then((response) => response.text()).then((html) => JSON.stringify([...html.matchAll(/<input\\b[^>]*\\bid="([^"]+)"/g)].map((match) => match[1])))',
+            'fetch(location.pathname).then((response) => response.text()).then((html) => JSON.stringify([...html.matchAll(/<input\\b[^>]*\\bid="([^"]+)"/g)].map((match) => match[1])))',
           )
           const hydrated = await page.evaluate(
             "JSON.stringify([...document.querySelectorAll('input')].map((input) => input.id))",

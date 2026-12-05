@@ -1620,7 +1620,7 @@ export interface UseAsyncDataOptions<T = unknown, R = T, K extends keyof T & str
 > {
   /** Accessors whose change re-runs the handler. `false` is accepted and does nothing: nothing watches implicitly. */
   watch?: ReadonlyArray<() => unknown> | false
-  getCachedData?: GetCachedData<T>
+  getCachedData?: GetCachedData<NoInfer<T>>
   /** Top-level keys of an object result to keep. */
   pick?: readonly K[]
 }
@@ -1654,12 +1654,12 @@ export function useAsyncData<I, R, T = R, K extends keyof T & string = never>(
   input?: NoInfer<I> | Accessor<NoInfer<I>>,
   options?: UseAsyncDataOptions<T, R, K, undefined>,
 ): UseAsyncDataResult<PickFrom<T, K>>
-export function useAsyncData<T = unknown, R = T, K extends keyof T & string = never, D = T>(
+export function useAsyncData<R, T = R, K extends keyof T & string = never, D = T>(
   key: string | Accessor<string>,
   handler: AsyncDataHandler<R>,
   options: UseAsyncDataOptions<T, R, K, D> & { default: () => D },
 ): UseAsyncDataResult<PickFrom<T, K>, D>
-export function useAsyncData<T = unknown, R = T, K extends keyof T & string = never>(
+export function useAsyncData<R, T = R, K extends keyof T & string = never>(
   key: string | Accessor<string>,
   handler: AsyncDataHandler<R>,
   options?: UseAsyncDataOptions<T, R, K, undefined>,

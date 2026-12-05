@@ -1443,7 +1443,7 @@ export interface UseAsyncDataOptions<T = unknown, R = T, K extends keyof T & str
 > {
   /** Values that re-run the handler when they change. `false` is accepted and does nothing: nothing watches implicitly. */
   watch?: readonly unknown[] | false
-  getCachedData?: GetCachedData<T>
+  getCachedData?: GetCachedData<NoInfer<T>>
   /** Top-level keys of an object result to keep. */
   pick?: readonly K[]
 }
@@ -1481,12 +1481,12 @@ export function useAsyncData<I, R, T = R, K extends keyof T & string = never>(
   input?: NoInfer<I> | (() => NoInfer<I>),
   options?: UseAsyncDataOptions<T, R, K, undefined>,
 ): UseAsyncDataResult<PickFrom<T, K>>
-export function useAsyncData<T = unknown, R = T, K extends keyof T & string = never, D = T>(
+export function useAsyncData<R, T = R, K extends keyof T & string = never, D = T>(
   keyOrGetter: string | (() => string),
   handler: AsyncDataHandler<R>,
   options: UseAsyncDataOptions<T, R, K, D> & { default: () => D },
 ): UseAsyncDataResult<PickFrom<T, K>, D>
-export function useAsyncData<T = unknown, R = T, K extends keyof T & string = never>(
+export function useAsyncData<R, T = R, K extends keyof T & string = never>(
   keyOrGetter: string | (() => string),
   handler: AsyncDataHandler<R>,
   options?: UseAsyncDataOptions<T, R, K, undefined>,
@@ -1671,7 +1671,7 @@ function fetchWith<T, R, K extends keyof T & string, D>(
   const request = requestOf(rest)
   const app = useApp()
   const fetcher = client ?? app.fetch ?? $fetch
-  return useAsyncData<T, R, K, D>(
+  return useAsyncData<R, T, K, D>(
     key ?? fetchKey(url, request),
     ({ signal }) => fetcher<R>(url, { ...request, signal: signalOf(request.signal, signal) }),
     { server, lazy, default: init as () => D, transform, immediate, dedupe, pick, watch, getCachedData },

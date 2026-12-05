@@ -54,7 +54,7 @@ export interface InjectAsyncDataOptions<T = unknown, R = T, K extends keyof T & 
 > {
   /** Signals (or any getters) whose change runs the handler again. `false` is accepted and does nothing: nothing watches implicitly. */
   watch?: ReadonlyArray<() => unknown> | false
-  getCachedData?: GetCachedData<T>
+  getCachedData?: GetCachedData<NoInfer<T>>
   /** Top-level keys of an object result to keep. */
   pick?: readonly K[]
 }
@@ -215,12 +215,12 @@ export function injectAsyncData<I, R, T = R, K extends keyof T & string = never>
   input?: NoInfer<I> | (() => NoInfer<I>),
   options?: InjectAsyncDataOptions<T, R, K, undefined>,
 ): AsyncDataResource<PickFrom<T, K>>
-export function injectAsyncData<T = unknown, R = T, K extends keyof T & string = never, D = T>(
+export function injectAsyncData<R, T = R, K extends keyof T & string = never, D = T>(
   key: string | (() => string),
   handler: AsyncDataHandler<R>,
   options: InjectAsyncDataOptions<T, R, K, D> & { default: () => D },
 ): AsyncDataResource<PickFrom<T, K>, D>
-export function injectAsyncData<T = unknown, R = T, K extends keyof T & string = never>(
+export function injectAsyncData<R, T = R, K extends keyof T & string = never>(
   key: string | (() => string),
   handler: AsyncDataHandler<R>,
   options?: InjectAsyncDataOptions<T, R, K, undefined>,

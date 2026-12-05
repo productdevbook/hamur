@@ -1159,7 +1159,7 @@ export interface UseAsyncDataOptions<T = unknown, R = T, K extends keyof T & str
 > {
   /** Sources that re-run the handler when they change. In `useFetch`, `false` also stops `url`, `query` and `body` from re-fetching on change. */
   watch?: WatchSource[] | false
-  getCachedData?: GetCachedData<T>
+  getCachedData?: GetCachedData<NoInfer<T>>
   /** Top-level keys of an object result to keep. */
   pick?: readonly K[]
   /** `true` makes `data` deeply reactive; the default `false` keeps it a shallow ref, tracked by replacement only. */
@@ -1197,12 +1197,12 @@ export function useAsyncData<I, R, T = R, K extends keyof T & string = never>(
   input?: MaybeRefOrGetter<NoInfer<I>>,
   options?: UseAsyncDataOptions<T, R, K, undefined>,
 ): UseAsyncDataResult<PickFrom<T, K>>
-export function useAsyncData<T = unknown, R = T, K extends keyof T & string = never, D = T>(
+export function useAsyncData<R, T = R, K extends keyof T & string = never, D = T>(
   key: MaybeRefOrGetter<string>,
   handler: AsyncDataHandler<R>,
   options: UseAsyncDataOptions<T, R, K, D> & { default: () => D },
 ): UseAsyncDataResult<PickFrom<T, K>, D>
-export function useAsyncData<T = unknown, R = T, K extends keyof T & string = never>(
+export function useAsyncData<R, T = R, K extends keyof T & string = never>(
   key: MaybeRefOrGetter<string>,
   handler: AsyncDataHandler<R>,
   options?: UseAsyncDataOptions<T, R, K, undefined>,
@@ -1313,9 +1313,10 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
     void changes.value
     return store.get<T>(active.value) ?? entry
   })
-  if (entry.status === "pending" && entry.promise) {
-    const pending = entry.promise
-    onServerPrefetch(() => pending)
+  // Vue starts a new useId() prefix below a component with this hook, so the browser needs it too, pending or not.
+  if (getCurrentInstance()) {
+    const { promise } = entry
+    onServerPrefetch(() => promise)
   }
   const again = async (cause: GetCachedDataCause) => {
     const name = active.value

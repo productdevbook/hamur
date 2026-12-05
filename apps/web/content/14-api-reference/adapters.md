@@ -1406,7 +1406,7 @@ In a production build the `error` is the `createError` the handler threw, with i
 
 `key`, `url` and `useFetch`'s `query` and `body` may be getters (Vue: a ref or a getter; refs nested at any depth in `query` and `body` are unwrapped). When a getter's value changes, as on `/blog/a` → `/blog/b` with the same page instance, the composable moves to the new key: it fetches the new entry, its values follow it, and `refresh()` acts on it.
 
-`getCachedData(key, app, { cause })` is a `GetCachedData<T>`; `cause` is a `GetCachedDataCause`. A value other than `undefined` becomes the data and the handler does not run. The default returns the server's data while the page hydrates and `undefined` otherwise, so a page visited again after a client navigation fetches again; return `app.asyncData.get(key)?.data` to keep the data fetched earlier.
+`getCachedData(key, app, { cause })` is a `GetCachedData<T>`; `cause` is a `GetCachedDataCause`. A value other than `undefined` becomes the data and the handler does not run. The default returns the server's data while the page hydrates and `undefined` otherwise, so a page visited again after a client navigation fetches again; return `app.asyncData.get<T>(key)?.data` to keep the data fetched earlier. It returns what the handler (or `transform`) does, and never decides the type of `data`.
 
 ```ts
 function useAsyncData<I, R, T = R, K extends keyof T & string = never>(
@@ -1414,12 +1414,12 @@ function useAsyncData<I, R, T = R, K extends keyof T & string = never>(
   input?: I | (() => I),
   options?: UseAsyncDataOptions<T, R, K, undefined>,
 ): UseAsyncDataResult<PickFrom<T, K>> // and the overload with default
-function useAsyncData<T, R = T, K extends keyof T & string = never, D = T>(
+function useAsyncData<R, T = R, K extends keyof T & string = never, D = T>(
   key: string | (() => string),
   handler: (ctx: { signal: AbortSignal }) => R | Promise<R>,
   options: UseAsyncDataOptions<T, R, K, D> & { default: () => D },
 ): UseAsyncDataResult<PickFrom<T, K>, D>
-function useAsyncData<T, R = T, K extends keyof T & string = never>(
+function useAsyncData<R, T = R, K extends keyof T & string = never>(
   key: string | (() => string),
   handler: (ctx: { signal: AbortSignal }) => R | Promise<R>,
   options?: UseAsyncDataOptions<T, R, K, undefined>,
@@ -1459,7 +1459,7 @@ function useFetch<
 ): UseAsyncDataResult<PickFrom<T, K>>
 ```
 
-`UseAsyncDataResult<T, D = undefined>` has `data` of `T | D`, where `D` is the type of `default`'s return: `useFetch<Post[]>(url, { default: () => [] }).data` is `Post[]`, without `default` it is `Post[] | undefined`. With your own `T`, a `default` that returns another type needs `D` named: `useFetch<Post[], Post[], never, null>(url, { default: () => null })` gives `Post[] | null`.
+`UseAsyncDataResult<T, D = undefined>` has `data` of `T | D`, where `T` is what the handler of `useAsyncData` returns, after `transform` and `pick`, and `D` is the type of `default`'s return: `useFetch<Post[]>(url, { default: () => [] }).data` is `Post[]`, without `default` it is `Post[] | undefined`. With your own `T`, a `default` that returns another type needs `D` named: `useFetch<Post[], Post[], never, null>(url, { default: () => null })` gives `Post[] | null`.
 
 The first `useFetch` overload types `data` like `$fetch`: with the types `hamur typegen` wrote, `useFetch("/api/search").data` is what the `/api/search` handler returns (`FetchData` of `hamur/app`), `unknown` for a URL no server route matches. A call with your own type argument, `useFetch<Post>(url)`, or a `transform` that changes the type takes the second. In Vue `url` is a `MaybeRefOrGetter<U>`.
 
