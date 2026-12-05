@@ -49,6 +49,13 @@ beforeAll(async () => {
   )
   await writeFile(join(root, "app/style.css"), `body { background: url(./bg.png); }\n`)
   await writeFile(join(root, "app/logo.png"), PNG)
+  await writeFile(
+    join(root, "app/pages/bare.ts"),
+    `import "../bare.css";\n\nexport default (): string => "<main>bare</main>";\n`,
+  )
+  await writeFile(join(root, "app/bare.css"), `body { background: url(images/bare.png); }\n`)
+  await mkdir(join(root, "app/images"), { recursive: true })
+  await writeFile(join(root, "app/images/bare.png"), new Uint8Array([...PNG, ...new Uint8Array(200_000).fill(0x34)]))
   await writeFile(join(root, "app/bg.png"), new Uint8Array([...PNG, ...new Uint8Array(200_000).fill(0x32)]))
   const port = freePort()
   base = `http://localhost:${port}`
@@ -304,7 +311,7 @@ test("the client bundle's entry module id names a module the bundle defines", as
   expect({ main, defined: body.includes(`\n  ${main}: [`) }).toEqual({ main, defined: true })
 })
 
-test("an imported image has one URL in the SSR HTML and the client bundle, served from disk; a CSS url() keeps Bun's asset URL", async () => {
+test("an imported image has one URL in the SSR HTML and the client bundle, served from disk; a CSS url() over the inline limit is the same URL", async () => {
   const html = await (await fetch(`${base}/img`, { headers: { accept: "text/html" } })).text()
   const src = html.match(/<img src="([^"]+)">/)?.[1] ?? ""
   expect(src).toMatch(/^\/_hamur\/logo-[0-9a-f]{8}\.png$/)
@@ -339,8 +346,20 @@ test("an imported image has one URL in the SSR HTML and the client bundle, serve
     await Promise.all(sheets.map(async (href) => (await fetch(new URL(href, `${base}/_hamur/shell`))).text()))
   ).join("\n")
   const background = css.match(/url\("?([^")]+)"?\)/)?.[1] ?? ""
-  expect(background).toStartWith("/_bun/asset/")
+  expect(background).toMatch(/^\/_hamur\/bg-[0-9a-f]{8}\.png$/)
   expect((await fetch(`${base}${background}`)).status).toBe(200)
+}, 30_000)
+
+test("a CSS url() without ./ over the inline limit is a served file, not a data: URI", async () => {
+  const shell = await (await fetch(`${base}/_hamur/shell`)).text()
+  const sheets = [...shell.matchAll(/<link[^>]+href="([^"]+\.css)"/g)].map((match) => match[1]!)
+  const css = (
+    await Promise.all(sheets.map(async (href) => (await fetch(new URL(href, `${base}/_hamur/shell`))).text()))
+  ).join("\n")
+  expect(css).not.toContain("data:image/png")
+  const urls = [...css.matchAll(/url\("?([^")]+)"?\)/g)].map((match) => match[1]!)
+  expect(urls.length).toBeGreaterThanOrEqual(2)
+  for (const url of urls) expect((await fetch(`${base}${url}`)).status).toBe(200)
 }, 30_000)
 
 const status = (path: string) => fetch(`${base}${path}`).then((response) => response.status)

@@ -1,4 +1,4 @@
-import { assetPlugin, devAssetUrl } from "../build/assets.ts"
+import { assetPlugin, cssAssetUrl, devAssetUrl } from "../build/assets.ts"
 import type { HamurContext } from "../build/context.ts"
 import { queryPlugin } from "../build/query.ts"
 import { wasmPlugin } from "../build/wasm.ts"
@@ -35,7 +35,7 @@ export function createDevAssets(hamur: HamurContext): DevAssets {
     serverQuery: queryPlugin(hamur, url, "server"),
     wasm: wasmPlugin(hamur, url, "client"),
     serverWasm: wasmPlugin(hamur, url, "server"),
-    plugin: assetPlugin(hamur, "hamur-dev-assets", url),
+    plugin: assetPlugin(hamur, "hamur-dev-assets", url, cssAssetUrl(hamur, url)),
     async serve(request) {
       if (request.method !== "GET" && request.method !== "HEAD") return undefined
       let pathname: string
