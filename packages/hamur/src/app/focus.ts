@@ -24,14 +24,6 @@ export function deepActive(): Element | null {
   return active ?? null
 }
 
-/** Each of `within` that matches `selector`, then its matching descendants, in order. */
-function* matching(within: readonly Element[], selector: string): Generator<Element> {
-  for (const element of within) {
-    if (element.matches?.(selector)) yield element
-    if (element.querySelectorAll) yield* element.querySelectorAll(selector)
-  }
-}
-
 /** Focuses `element` without scrolling; one that is not focusable gets `tabindex="-1"` for as long as it holds the focus. True when it took the focus. */
 function focusElement(element: Element, makeFocusable: boolean): boolean {
   const focus = (element as Element & Partial<Pick<HTMLElement, "focus">>).focus
@@ -52,8 +44,17 @@ function focusElement(element: Element, makeFocusable: boolean): boolean {
   return took
 }
 
+/** Each of `within` that matches `selector`, then its matching descendants, in order; the full list is read only when the first match cannot take the focus. */
 function focusFirst(within: readonly Element[], selector: string, makeFocusable: boolean): boolean {
-  for (const element of matching(within, selector)) if (focusElement(element, makeFocusable)) return true
+  for (const element of within) {
+    if (element.matches?.(selector) && focusElement(element, makeFocusable)) return true
+    const first = typeof element.querySelector === "function" ? element.querySelector(selector) : undefined
+    if (first === null) continue
+    if (first && focusElement(first, makeFocusable)) return true
+    if (!element.querySelectorAll) continue
+    for (const next of element.querySelectorAll(selector))
+      if (next !== first && focusElement(next, makeFocusable)) return true
+  }
   return false
 }
 

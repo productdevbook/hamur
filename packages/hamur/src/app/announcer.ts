@@ -36,8 +36,11 @@ export interface RouteAnnouncerStore {
   releaseAll(): void
   /** The navigator: a navigation that will announce begins; returns its token. */
   begin(): number
-  /** The navigator: the navigation `token` announces `message`, or the text a call replaced it with. Ignored when `token` is no longer the current one. */
-  finish(token: number, message: string): void
+  /**
+   * The navigator: the navigation `token` announces `message`, or the text a call replaced it with. Ignored when `token` is no longer the current one.
+   * A function is called when the text is written, 50 ms later.
+   */
+  finish(token: number, message: string | (() => string)): void
   /** The navigator: the navigation `token` ended without an announcement; the text a call set during it is dropped. */
   abort(token: number): void
   /** Stops the timer and removes the navigator's own region; the store makes no element and no timer afterwards. */
@@ -172,12 +175,12 @@ export function createRouteAnnouncer(app: AppContext): RouteAnnouncerStore {
     own = createRegion(ROUTE_ANNOUNCER_ID, state)
   }
 
-  function announce(message: string, politeness: RouteAnnouncerPoliteness): void {
+  function announce(message: string | (() => string), politeness: RouteAnnouncerPoliteness): void {
     if (disposed) return
     ensureOwn()
     clearTimeout(timer)
     change({ message: "", politeness })
-    timer = setTimeout(() => change({ message }), GAP)
+    timer = setTimeout(() => change({ message: typeof message === "function" ? message() : message }), GAP)
   }
 
   const store: RouteAnnouncerStore = {
