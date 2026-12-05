@@ -100,7 +100,7 @@ test("a document whose layout data became a part names it in parts with one prel
       parts: undefined,
       data: { ...payload.data, "layout:default": tree },
     }
-    expect(restored).toEqual(parse(before[page]!.match(/id="__hamur_payload">([^<]*)<\/script>/)![1]!))
+    expect(restored).toEqual(parse(before[page]!.match(/id="__hamur_payload">([^<]*)<\/script>/)![1]!) as Record<string, unknown>)
   }
 })
 
