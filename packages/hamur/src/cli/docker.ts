@@ -21,7 +21,8 @@ const probe = (runtime: DockerRuntime) =>
     "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/').then(r=>process.exit(r.status<400?0:1),()=>process.exit(1))",
   ])
 
-export function dockerfile(runtime: DockerRuntime): string {
+/** `http3` adds the UDP port beside the TCP one; only the bun runtime reads `server.http3`. */
+export function dockerfile(runtime: DockerRuntime, http3 = false): string {
   return `FROM oven/bun:1.4 AS build
 WORKDIR /app
 COPY package.json bun.lock* ./
@@ -36,7 +37,7 @@ ENV PORT=3000
 COPY --from=build --chown=${runtime}:${runtime} /app/.output ./.output
 USER ${runtime}
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ${probe(runtime)}
+${http3 && runtime === "bun" ? "EXPOSE 3000/udp\n" : ""}HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ${probe(runtime)}
 CMD ["${runtime}", ".output/server/index.mjs"]
 `
 }
@@ -55,9 +56,10 @@ export async function writeDockerFiles(
   root: string,
   runtime: DockerRuntime,
   out: (line: string) => void,
+  http3 = false,
 ): Promise<void> {
   for (const [name, content] of [
-    ["Dockerfile", dockerfile(runtime)],
+    ["Dockerfile", dockerfile(runtime, http3)],
     [".dockerignore", DOCKERIGNORE],
   ] as const) {
     const file = Bun.file(join(root, name))

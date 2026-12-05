@@ -34,6 +34,12 @@ describe("dockerfile", () => {
     expect(text).not.toContain("curl")
   })
 
+  test("server.http3 exposes the UDP port too, on bun only", () => {
+    expect(dockerfile("bun", true)).toContain("EXPOSE 3000\nEXPOSE 3000/udp\n")
+    expect(dockerfile("bun")).not.toContain("/udp")
+    expect(dockerfile("node", true)).not.toContain("/udp")
+  })
+
   test("node runs on node:24-slim and copies no node_modules besides .output", () => {
     const text = dockerfile("node")
     expect(text).toContain("RUN bun run hamur build --preset node")

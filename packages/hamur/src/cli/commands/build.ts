@@ -190,7 +190,7 @@ async function buildOnce(
   }
   for (const file of outputs.analyzed ?? []) out(`Wrote ${relative(process.cwd(), file) || file}`)
   if (hamur.prerenderSummary) out(hamur.prerenderSummary)
-  if (docker) await writeDockerFiles(hamur.options.rootDir, docker, out)
+  if (docker) await writeDockerFiles(hamur.options.rootDir, docker, out, hamur.options.server.http3 === true)
   if (values.archive) {
     const { file, size } = await archiveOutput(hamur.options.outputDir)
     const shown = (path: string) => relative(hamur.options.rootDir, path) || path
