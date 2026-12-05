@@ -14,6 +14,7 @@ import {
   replaceDeferred,
   speculationRulesTag,
   speculationRulesText,
+  stylePreloads,
   swapScript,
   withImportMap,
 } from "./document.ts"
@@ -87,6 +88,23 @@ test("integrity and crossorigin go on the entry script, each modulepreload and e
     `<script type="importmap">{"imports":{"#hamur-chunk/entry":"/_hamur/entry-1.js"},"integrity":{"/_hamur/entry-1.js":"sha384-ZW50cnk="}}</script>`,
   )
   expect(importMapTag(imports, undefined, {})).toBe(importMapTag(imports))
+})
+
+test("stylePreloads lists each linked stylesheet once, with what its link carries, and none written in the document", () => {
+  const subresources = {
+    integrity: { "/_hamur/app.css": "sha384-Y3Nz" },
+    crossOrigin: "anonymous" as const,
+    inline: { "/_hamur/route.css": "a{}" },
+  }
+  expect(
+    stylePreloads({ css: assets.css, routeCss: ["/_hamur/app.css", "/_hamur/route.css"] }, N, subresources),
+  ).toEqual([
+    `<link rel="preload" as="style" href="/_hamur/app.css" nonce="${N}" integrity="sha384-Y3Nz" crossorigin="anonymous">`,
+  ])
+  expect(stylePreloads(assets)).toEqual([
+    '<link rel="preload" as="style" href="/_hamur/app.css">',
+    '<link rel="preload" as="style" href="/_hamur/route.css">',
+  ])
 })
 
 test("the csp-nonce meta goes after the charset and viewport metas and before the import map", () => {

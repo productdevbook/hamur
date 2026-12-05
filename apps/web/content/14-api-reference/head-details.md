@@ -104,7 +104,7 @@ useHead({
 
 Hamur orders `<head>` itself:
 
-1. charset, viewport, `base`, the CSP and nonce meta tags and the import map;
+1. charset, viewport, `base`, the CSP and nonce meta tags, a preload of each of the page's stylesheets and the import map;
 2. the other tags and the title by priority: `critical`, `high`, unset, `low`;
 3. within one priority by kind: `http-equiv` meta, title, `preconnect`, async scripts, `@import` styles, classic scripts, stylesheets and styles, `preload` and `modulepreload`, `defer` and module scripts, `prefetch`, the rest;
 4. then in the order written.
