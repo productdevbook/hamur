@@ -148,6 +148,7 @@ async function tellSupervisor(message: RunnerReport): Promise<void> {
 
 export const SHELL_ROUTE = "/_hamur/shell"
 const DEV_ENDPOINTS = new Set([RELOAD_ENDPOINT])
+const CLIENT_SCRIPT = /\/_bun\/client\/[^"]+\.js/
 const CLIENT_TAGS = /<link\b[^>]*>|<script\b[^>]*>[\s\S]*?<\/script>/g
 const RESTART_FILES = new Set([...CONFIG_FILE_NAMES, "bunfig.toml", IGNORE_FILE])
 
@@ -344,6 +345,11 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     (message) => forwardConsole(message),
     (message) => printHydration(message),
     expectLoads,
+    async (script) => {
+      const answer = shellUrl && (await fetch(shellUrl, own))
+      const current = answer?.ok ? CLIENT_SCRIPT.exec(await answer.text())?.[0] : undefined
+      return current === undefined || current === script
+    },
   )
   kitState(hamur).devChannel.broadcast = virtual.broadcast
   const assets = createDevAssets(hamur)

@@ -301,23 +301,15 @@ function compilerHost(ng: Angular, options: AngularCli.CompilerOptions, setup: H
   return host
 }
 
-/** The errors of the three `getNg*Diagnostics` and of `check`; warnings are not printed. */
-function problemsOf(
-  ng: Angular,
-  program: AngularCli.NgtscProgram,
-  rootDir: string,
-  check?: (program: ts.Program) => Problem[],
-): Problem[] {
-  const problems = [
-    ...program.getNgOptionDiagnostics(),
-    ...program.getNgStructuralDiagnostics(),
-    ...program.getNgSemanticDiagnostics(),
-  ]
+/** The errors among `diagnostics`; warnings are not printed. */
+const errorsOf = (ng: Angular, diagnostics: readonly ts.Diagnostic[], rootDir: string): Problem[] =>
+  diagnostics
     .filter((diagnostic) => diagnostic.category === ng.ts.DiagnosticCategory.Error)
     .map((diagnostic) => diagnosticProblem(ng.ts, diagnostic, rootDir))
-  if (check) problems.push(...check(program.getTsProgram()))
-  return problems
-}
+
+/** The errors that belong to no file's own check. */
+const programErrors = (ng: Angular, program: AngularCli.NgtscProgram, rootDir: string): Problem[] =>
+  errorsOf(ng, [...program.getNgOptionDiagnostics(), ...program.getNgStructuralDiagnostics()], rootDir)
 
 /**
  * Emits the source files whose real path `emits` keeps. TypeScript type-checks each file it emits in full, and in the
@@ -344,7 +336,11 @@ interface ParsedFile {
   file: ts.SourceFile
 }
 
-/** Reads a source file from `parsed` while its stamp stays the same; `stamp` is empty for a file that does not change. */
+/**
+ * Reads a source file from `parsed` while its stamp or its text stays the same; `stamp` is empty for a file that does not
+ * change. A declaration file parsed again makes Angular compile and emit the whole program again, and `hamur dev` writes
+ * its types again, often with the same text, whenever a file is added or removed.
+ */
 function reuseSourceFiles(
   host: AngularCli.CompilerHost,
   parsed: Map<string, ParsedFile>,
@@ -356,8 +352,10 @@ function reuseSourceFiles(
     const hit = parsed.get(fileName)
     if (hit && hit.stamp === stamp && !fresh) return hit.file
     const file = read(fileName, language, onError, fresh)
-    if (file) parsed.set(fileName, { stamp, file })
-    return file
+    if (!file) return file
+    const same = hit && !fresh && hit.file.text === file.text
+    parsed.set(fileName, { stamp, file: same ? hit.file : file })
+    return same ? hit.file : file
   }
 }
 
@@ -391,7 +389,11 @@ async function emitProgram(
   if (parsed) reuseSourceFiles(host, parsed, stampOf)
   const program = new ng.cli.NgtscProgram(roots, options, host)
   await program.loadNgStructureAsync()
-  const problems = problemsOf(ng, program, rootDir, check)
+  const problems = [
+    ...programErrors(ng, program, rootDir),
+    ...errorsOf(ng, program.getNgSemanticDiagnostics(), rootDir),
+    ...(check?.(program.getTsProgram()) ?? []),
+  ]
   if (problems.length) throw new Error(problems.map((problem) => problem.line).join("\n"))
   // A load file's `#server` pulls `server/` into the program; its emit must not replace the server files in the client build.
   const server = `${real(join(rootDir, "server"))}${sep}`
@@ -539,7 +541,8 @@ export interface AngularHotUpdate {
 /**
  * Built on the first load, then built again with the last good `NgtscProgram` as `oldProgram` when a load finds a
  * root whose text, or a resource whose stamp, changed. Unchanged source files keep their `ts.SourceFile`, so Angular reuses
- * their analysis and emits only the files the change reaches.
+ * their analysis and emits only the files the change reaches. A file is type-checked when it is loaded: checking the whole
+ * program takes over a second, and an error only shows on the file that has it.
  */
 export class AngularDevProgram {
   /** The real paths the last build emitted. */
@@ -552,6 +555,8 @@ export class AngularDevProgram {
   private readonly files = new Map<string, AngularEmit>()
   /** Real path of each source file of the program to the text it compiled. */
   private readonly texts = new Map<string, string>()
+  /** Real path of each source file of the program to its name there. */
+  private readonly fileNames = new Map<string, string>()
   /** Each resource the program read (templates, style files, a style file's imports) to its stamp when read. */
   private readonly resources = new Map<string, string>()
   /** A style file's import to the style files that import it: Angular tracks the style file, not its imports. */
@@ -559,6 +564,8 @@ export class AngularDevProgram {
   private readonly sourceFiles = new Map<string, ParsedFile>()
   /** Real path of each component file to the real paths of the resources it reads (`getResourceDependencies`). */
   private readonly resourcesOf = new Map<string, Set<string>>()
+  /** Real path of each file checked since the last build to its errors. */
+  private readonly checked = new Map<string, Problem[]>()
   /** Component files a hot update left with errors. */
   private readonly broken = new Set<string>()
   private options: AngularCli.CompilerOptions | undefined
@@ -594,11 +601,21 @@ export class AngularDevProgram {
     await next
     if (this.failure) throw this.failure
     if (!this.texts.has(path)) return undefined
-    const problems = this.problems.filter(
-      (problem) => problem.file === undefined || problem.file === path || this.reads(path, problem.file),
-    )
+    const problems = await this.problemsOf(path)
     if (problems.length) throw new Error(problems.map((problem) => problem.line).join("\n"))
     return this.files.get(path)
+  }
+
+  private async problemsOf(path: string): Promise<Problem[]> {
+    const { program } = this
+    const fileName = this.fileNames.get(path)
+    let own = this.checked.get(path)
+    if (!own && program && fileName !== undefined) {
+      const ng = await loadAngular(this.ctx.rootDir)
+      own = errorsOf(ng, program.getNgSemanticDiagnostics(fileName), this.ctx.rootDir)
+      if (program === this.program) this.checked.set(path, own)
+    }
+    return [...this.problems.filter((problem) => problem.file === undefined || problem.file === path), ...(own ?? [])]
   }
 
   private stale(path: string, text: string | undefined): boolean {
@@ -640,14 +657,9 @@ export class AngularDevProgram {
     await next
     const components = this.dependentsOf(path)
     const program = this.program
-    const failing =
-      this.failure || !program
-        ? components
-        : components.filter((component) =>
-            this.problems.some(
-              (problem) => problem.file === component || (!!problem.file && this.reads(component, problem.file)),
-            ),
-          )
+    const failing: string[] = []
+    for (const component of components)
+      if (this.failure || !program || (await this.problemsOf(component)).length) failing.push(component)
     if (failing.length || !program) {
       for (const component of failing) this.broken.add(component)
       return { updates: [], reload: failing }
@@ -732,9 +744,11 @@ export class AngularDevProgram {
       const resources = program.compiler.getResourceDependencies(source)
       if (resources.length) this.resourcesOf.set(real(source.fileName), new Set(resources.map(real)))
     }
-    this.problems = problemsOf(ng, program, this.ctx.rootDir, (tsProgram) =>
-      defaultExportErrors(ng.ts, tsProgram, this.ctx.rootDir, roots),
-    )
+    this.checked.clear()
+    this.problems = [
+      ...programErrors(ng, program, this.ctx.rootDir),
+      ...defaultExportErrors(ng.ts, program.getTsProgram(), this.ctx.rootDir, roots),
+    ]
     emitOnly(program, (path) => this.emits(path))
     this.program = program
     this.emitted = [...written.keys()].filter((file) => this.texts.has(file))
@@ -744,10 +758,13 @@ export class AngularDevProgram {
   /** The texts the program compiled, so a load of an unchanged file does not build again, even when the build fails. */
   private record(program: AngularCli.NgtscProgram): void {
     this.texts.clear()
+    this.fileNames.clear()
     for (const source of program.getTsProgram().getSourceFiles()) {
       if (source.isDeclarationFile) continue
       const path = real(source.fileName)
-      if (path.startsWith(this.root) || this.own.has(path)) this.texts.set(path, source.text)
+      if (!path.startsWith(this.root) && !this.own.has(path)) continue
+      this.texts.set(path, source.text)
+      this.fileNames.set(path, source.fileName)
     }
   }
 }
