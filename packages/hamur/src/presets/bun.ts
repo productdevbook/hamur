@@ -151,7 +151,7 @@ export function serveBun(handler: AppHandler, options: EntryOptions, main: boole
     drainOnSignal(
       {
         stop: () => (stopCron(), unpublishServer(server), server.stop()),
-        closeAll: () => (unpublishServer(server), pubsub?.close(), void server.stop(true)),
+        closeAll: () => (unpublishServer(server), pubsub?.close(), server.stop(true)),
       },
       handler,
     )
