@@ -35,7 +35,7 @@ A hand-written type that repeats what a handler or `load` takes or returns is de
 
 - **Handlers come from `#server`; everything else of the server only with `import type`.** A value import would send server code and its secrets to the browser. The build refuses it; never get past that by moving the value to `shared/` or `app/`.
 - `load` is written `satisfies Route.Load` (`satisfies Load` if it reads no `params`), never `: Route.Load`, which loses its type.
-- In Angular write `injectData<Awaited<ReturnType<typeof load>>>()`: `hamur build` does not know `Route.Name` there.
+- In Angular the data of a page is `injectData<Route.Name>()`, as in the other libraries.
 - A handler that returns `any` or an unchecked `as Book` has no type to infer. Fix that first.
 
 ### Calls
