@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
+import { createHmac } from "node:crypto"
 import { join } from "node:path"
 import { createApp, linkPackages, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "./build.ts"
@@ -787,7 +788,7 @@ export const any = defineHandler({ method: "*", route: "/any", raw: true, handle
     expect(await hook.json()).toEqual({
       id: "7",
       q: "1",
-      hmac: new Bun.CryptoHasher("sha256", secret).update(bytes).digest("hex"),
+      hmac: createHmac("sha256", secret).update(bytes).digest("hex"),
     })
     expect((await get("/page")).headers.get("content-type")).toBe("text/html; charset=utf-8")
     expect((await get("/feed.xml")).headers.get("content-type")).toBe("application/rss+xml")

@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test"
+import { createHmac } from "node:crypto"
 import { ogSecret, signature, verifySignature } from "./sign.ts"
 
 const SECRET = "a-fixed-test-secret-of-32-chars!"
 const TEXT = "blog/a.0a1b2c3d.png?p=WyJQb3N0Iix7fSwxMjAwLDYzMF0"
 
 test("s is the lower-case hex HMAC-SHA256 of the text keyed by the secret", async () => {
-  const expected = new Bun.CryptoHasher("sha256", SECRET).update(TEXT).digest("hex")
+  const expected = createHmac("sha256", SECRET).update(TEXT).digest("hex")
   expect(await signature(TEXT, SECRET)).toBe(expected)
   expect(await signature(TEXT, `${SECRET}x`)).not.toBe(expected)
 })
