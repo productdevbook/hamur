@@ -137,7 +137,7 @@ Calls in the same tick share one run, and a call during a navigation waits for i
 
 ## The client data cache
 
-The browser keeps the data of the `load` files it ran, by route, params and query (only the `searchKeys` when there are some).
+The browser keeps the data of the `load` files it ran, by route and the values of the params and query keys each run read (only the `searchKeys` when there are some). A run that lists `params` or the query, or reads the whole URL, is kept by all of them.
 
 | Setting                                  | Default      | Meaning                                                                                       |
 | ---------------------------------------- | ------------ | --------------------------------------------------------------------------------------------- |

@@ -386,6 +386,7 @@ interface PagePayload {
   route?: string
   data?: Record<string, unknown>
   deps?: Record<string, string[]>
+  urlReads?: Record<string, unknown>
   state?: Record<string, unknown>
   modules?: Record<string, unknown>
   config?: unknown
@@ -1069,6 +1070,7 @@ async function prerenderRoutes(
       route,
       data = {},
       deps = {},
+      urlReads = {},
       state = {},
       modules,
       buildId,
@@ -1088,7 +1090,11 @@ async function prerenderRoutes(
       if (full === undefined) return
       const answered = parse(full, undefined, KEEP_PAYLOAD_TYPES) as PagePayload
       const routes = answered.data ?? {}
-      for (const name of shell ? Object.keys(routes) : omitted) if (name in routes) data[name] = routes[name]
+      for (const name of shell ? Object.keys(routes) : omitted) {
+        if (!(name in routes)) continue
+        data[name] = routes[name]
+        if (answered.urlReads && name in answered.urlReads) urlReads[name] = answered.urlReads[name]
+      }
       Object.assign(deps, answered.deps)
     }
     const name = payloadFile(path)
@@ -1100,6 +1106,7 @@ async function prerenderRoutes(
             route,
             data,
             ...(Object.keys(deps).length ? { deps } : {}),
+            ...(Object.keys(urlReads).length ? { urlReads } : {}),
             state,
             ...(modules ? { modules } : {}),
             ...(status === undefined ? {} : { status }),

@@ -17,6 +17,7 @@ import {
   type PartReader,
 } from "./data.ts"
 import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
+import { urlReadsOf, type UrlReads } from "./url-reads.ts"
 import { dropPrimedReads, getFunctionPage, setFunctionPage, type FunctionPage } from "./function-page.ts"
 import {
   CHUNK_FAILED_MESSAGE,
@@ -777,12 +778,27 @@ function narrowSearch(search: string, keys: Iterable<string>): string {
   return text ? `?${text}` : ""
 }
 
-/** What a route's data was loaded for, the values of its own params (a layout: all of them) and the query (with `searchKeys`, those keys); equal for a route that may be kept. */
-function loadedFor(record: LazyRoute, params: ResolvedRoute["params"], search: string): string {
-  const names = everyParam.has(record) ? Object.keys(params).sort() : ownParams(record)
+/**
+ * What a route's data was loaded for, the values of the params and query keys its run read (`reads`); without a record,
+ * its own params (a layout: all of them) and the query (with `searchKeys`, those keys). Equal for a route that may be kept.
+ */
+function loadedFor(record: LazyRoute, params: ResolvedRoute["params"], search: string, reads?: UrlReads): string {
+  const names = reads
+    ? reads.params === true
+      ? Object.keys(params).sort()
+      : reads.params
+    : everyParam.has(record)
+      ? Object.keys(params).sort()
+      : ownParams(record)
+  const keys =
+    reads && reads.search !== true
+      ? record.searchKeys
+        ? reads.search.filter((key) => record.searchKeys!.includes(key))
+        : reads.search
+      : record.searchKeys
   return JSON.stringify([
-    names.map((name) => [name, params[name] ?? null]),
-    record.searchKeys ? narrowSearch(search, record.searchKeys) : search,
+    names.map((name) => [name, Object.hasOwn(params, name) ? params[name] : null]),
+    keys ? narrowSearch(search, keys) : search,
   ])
 }
 
@@ -1312,7 +1328,15 @@ export function createNavigator({
     }
   }
 
-  function cacheKey(record: LazyRoute, params: ResolvedRoute["params"], search: string, chain: LazyRoute[]): string {
+  /** A cache entry's key; with the reads of the run that stored it, the values of those reads only. */
+  function cacheKey(
+    record: LazyRoute,
+    params: ResolvedRoute["params"],
+    search: string,
+    chain: LazyRoute[],
+    reads?: UrlReads,
+  ): string {
+    if (reads) return `${record.name}|${JSON.stringify(reads)}|${loadedFor(record, params, search, reads)}`
     const own = (isLayoutRecord(record) ? Object.keys(params) : [...ownParams(record)])
       .sort()
       .map((name) => [name, params[name] ?? null])
@@ -1322,6 +1346,8 @@ export function createNavigator({
   const initialMatch = initialError || initialBoundary ? undefined : matchPath(startURL.pathname)
   let shownChain: LazyRoute[] = initialMatch ? loaderChain(initialMatch.chain, initialRoute?.meta) : []
   let shownLoads: Record<string, string> = {}
+  /** What the run that loaded each route on screen read from the URL, when it was recorded. */
+  let shownReads: Record<string, UrlReads> = {}
   /** The routes on screen whose data is the build's, from a payload file or the prerendered document, so no other page keeps it. */
   let fileRoutes = new Set<string>()
   if (initialMatch && currentRoute) {
@@ -1341,9 +1367,12 @@ export function createNavigator({
     hookChain = initial
     guardChain = initial
   }
+  const payloadReads = urlReadsOf(payload.urlReads)
   for (const record of shownChain) {
-    if (record.hasLoader && Object.hasOwn((payload.data ?? {}) as object, record.name))
-      shownLoads[record.name] = loadedFor(record, initialMatch!.params, startURL.search)
+    if (!record.hasLoader || !Object.hasOwn((payload.data ?? {}) as object, record.name)) continue
+    const reads = Object.hasOwn(payloadReads, record.name) ? payloadReads[record.name] : undefined
+    if (reads) shownReads[record.name] = reads
+    shownLoads[record.name] = loadedFor(record, initialMatch!.params, startURL.search, reads)
   }
   if (hydrated && payload.prerendered === true && !isPrerenderedData()) {
     const loadedHere = Array.isArray(payload.omitted) ? payload.omitted : []
@@ -1359,12 +1388,13 @@ export function createNavigator({
       const entry: LoaderCacheEntry | undefined =
         record.name in shownLoads && !fileRoutes.has(record.name)
           ? loaderCache.set(
-              cacheKey(record, initialMatch.params, startURL.search, shownChain),
+              cacheKey(record, initialMatch.params, startURL.search, shownChain, shownReads[record.name]),
               held[record.name],
               shownDeps[record.name] ?? [],
               loadedAt,
               typeof payload.status === "number" ? payload.status : undefined,
               above,
+              shownReads[record.name],
             )
           : undefined
       if (entry) shownEntries.set(record.name, entry)
@@ -3378,7 +3408,10 @@ export function createNavigator({
         }
         const found = forced.has(record.name)
           ? undefined
-          : loaderCache.get(cacheKey(record, match.params, url.search, loaders), popstate ? pop?.hamurKey : undefined)
+          : loaderCache.get(
+              (reads) => cacheKey(record, match.params, url.search, loaders, reads),
+              popstate ? pop?.hamurKey : undefined,
+            )
         const entry = found && underRuns(found, above) ? found : undefined
         if (entry && now() - entry.loadedAt < times.staleTime) fromCache.set(record.name, entry)
         else if (entry && times.background && !payloadPath)
@@ -3690,6 +3723,7 @@ export function createNavigator({
     currentRoute = route = withEntry(route)
     commitRoutes(loaders, match.params, url.search, (name) => !kept.has(name), data.deps ?? {}, marked, {
       data: merged,
+      ...(data.urlReads ? { urlReads: data.urlReads } : {}),
       cached: fromCache,
       file: file !== undefined,
       ...(sent !== undefined ? { sent, sentMark } : {}),
@@ -4134,6 +4168,8 @@ export function createNavigator({
     cache: {
       data: Record<string, unknown>
       cached?: ReadonlyMap<string, LoaderCacheEntry>
+      /** What the run of each route that ran read from the URL. */
+      urlReads?: Record<string, UrlReads>
       /** The routes that ran took their data from a payload file. */
       file?: boolean
       sent?: number
@@ -4144,6 +4180,7 @@ export function createNavigator({
   ): void {
     const nextDeps: Record<string, string[]> = {}
     const nextLoads: Record<string, string> = {}
+    const nextReads: Record<string, UrlReads> = {}
     const nextFile = new Set<string>()
     const nextEntries = new Map<string, LoaderCacheEntry>()
     const nextData = new Map<string, unknown>()
@@ -4158,7 +4195,15 @@ export function createNavigator({
       const from = fresh ? undefined : cache.cached?.get(name)
       const list = fresh ? deps[name] : from ? [...from.deps] : shownDeps[name]
       if (list?.length) nextDeps[name] = list
-      const loaded = fresh || from ? loadedFor(record, params, search) : shownLoads[name]
+      const reads = fresh
+        ? cache.urlReads && Object.hasOwn(cache.urlReads, name)
+          ? cache.urlReads[name]
+          : undefined
+        : from
+          ? from.reads
+          : shownReads[name]
+      if (reads) nextReads[name] = reads
+      const loaded = fresh || from ? loadedFor(record, params, search, reads) : shownLoads[name]
       if (loaded !== undefined) nextLoads[name] = loaded
       if (fresh ? cache.file : !from && fileRoutes.has(name)) nextFile.add(name)
       if (fresh && (marks.get(name) ?? 0) <= marked) marks.delete(name)
@@ -4166,12 +4211,13 @@ export function createNavigator({
       const entry: LoaderCacheEntry | undefined = fresh
         ? storing && Object.hasOwn(cache.data, name)
           ? loaderCache.set(
-              cacheKey(record, params, search, chain),
+              cacheKey(record, params, search, chain, reads),
               cache.data[name],
               list ?? [],
               cache.sent!,
               cache.status,
               above,
+              reads,
             )
           : undefined
         : (from ?? shownEntries.get(name))
@@ -4193,6 +4239,7 @@ export function createNavigator({
     shownChain = chain
     shownDeps = nextDeps
     shownLoads = nextLoads
+    shownReads = nextReads
     fileRoutes = nextFile
     shownEntries = nextEntries
     shownData = nextData
@@ -4236,7 +4283,7 @@ export function createNavigator({
         aboveRuns = true
         continue
       }
-      const same = !aboveRuns && loaded === loadedFor(record, match.params, url.search)
+      const same = !aboveRuns && loaded === loadedFor(record, match.params, url.search, shownReads[record.name])
       const answer = askPage(modules.get(record), { currentUrl, nextUrl: url, defaultShouldRefresh: !same })
       if (!(typeof answer === "boolean" ? answer : !same)) kept.add(record.name)
       else {
@@ -4529,9 +4576,11 @@ export function createNavigator({
     }
     const { status } = data
     const deps = data.deps ?? {}
+    const { urlReads } = data
     const repainted = await repaint(stale, { ...shownPayload, data: next, status }, () => {
       commitRoutes(chain, match.params, url.search, (name) => !kept.has(name), deps, marked, {
         data: next,
+        ...(urlReads ? { urlReads } : {}),
         sent,
         sentMark,
         gcTime: cacheTimes(route.meta).gcTime,

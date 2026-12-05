@@ -5211,6 +5211,154 @@ describe("layout load files", () => {
   })
 })
 
+describe("URL reads", () => {
+  type Load = (ctx: LoaderContext) => unknown
+  function readsSetup(
+    loads: { layout: Load; page: Load },
+    start: { path?: string; payload?: Record<string, unknown>; data?: NavigatorOptions["data"] } = {},
+  ) {
+    const runs = { layout: 0, page: 0 }
+    const sent: string[] = []
+    const path = start.path ?? "/docs/en/a"
+    const url = new URL(path, "http://localhost")
+    const docs = url.pathname.startsWith("/docs/")
+    const [, , lang = "", slug = ""] = url.pathname.split("/")
+    const routes: LazyRoute[] = [
+      {
+        name: "doc",
+        path: "/docs/:lang/:slug",
+        hasLoader: true,
+        component: async () => ({ default: "doc" }),
+        sharedLoader: async () => ({ load: (ctx: LoaderContext) => (runs.page++, loads.page(ctx)) }),
+        children: [],
+      },
+      {
+        name: "list",
+        path: "/list",
+        hasLoader: true,
+        component: async () => ({ default: "list" }),
+        sharedLoader: async () => ({ load: (ctx: LoaderContext) => (runs.page++, loads.page(ctx)) }),
+        children: [],
+      },
+    ]
+    history.replaceState(null, "", path)
+    const name = docs ? "doc" : "list"
+    const nav = makeNavigator({
+      root,
+      routes,
+      layouts: { default: async () => ({ default: "D" }) },
+      layoutLoaders: ["default"],
+      layoutSharedLoaders: {
+        default: async () => ({ load: (ctx: LoaderContext) => (runs.layout++, loads.layout(ctx)) }),
+      },
+      baseURL: "/",
+      route: {
+        name,
+        path: url.pathname,
+        fullPath: path,
+        params: docs ? { lang, slug } : {},
+        query: Object.fromEntries(url.searchParams),
+        search: Object.fromEntries(url.searchParams),
+        hash: "",
+        meta: {},
+        matched: [],
+      },
+      payload: {
+        route: name,
+        data: { "layout:default": { tree: lang }, [name]: { page: slug } },
+        state: {},
+        config: {},
+        serverRendered: true,
+        ...start.payload,
+      },
+      ...(start.data ? { data: start.data } : {}),
+      adapter: { update: () => {} },
+      fetch: async (input) => {
+        sent.push(input)
+        return jsonResponse({ routes: {} })
+      },
+    })
+    navigator = nav
+    return { nav, runs, sent }
+  }
+  const byLang: Load = ({ params }) => ({ tree: params.lang })
+  const bySlug: Load = ({ params }) => ({ page: params.slug })
+  const documentReads = {
+    urlReads: {
+      "layout:default": { params: ["lang"], search: [] },
+      doc: { params: ["slug"], search: [] },
+    },
+  }
+
+  test("a layout whose load reads params.lang is kept across a slug change and runs on a lang change", async () => {
+    const { nav, runs, sent } = readsSetup({ layout: byLang, page: bySlug }, { payload: documentReads })
+    await nav.navigate("/docs/en/b")
+    expect(runs).toEqual({ layout: 0, page: 1 })
+    await nav.navigate("/docs/de/b")
+    expect(runs).toEqual({ layout: 1, page: 2 })
+    await nav.navigate("/docs/de/c")
+    expect(runs).toEqual({ layout: 1, page: 3 })
+    expect(sent).toEqual([])
+  })
+
+  test("without urlReads in the payload the first navigation runs the layout; the reads of that run keep it after", async () => {
+    const { nav, runs } = readsSetup({ layout: byLang, page: bySlug })
+    await nav.navigate("/docs/en/b")
+    expect(runs).toEqual({ layout: 1, page: 1 })
+    await nav.navigate("/docs/en/c")
+    expect(runs).toEqual({ layout: 1, page: 2 })
+  })
+
+  test("a layout whose load spreads params runs on any param change", async () => {
+    const spread: Load = ({ params }) => ({ ...params })
+    const { nav, runs } = readsSetup({ layout: spread, page: bySlug })
+    await nav.navigate("/docs/en/b")
+    await nav.navigate("/docs/en/c")
+    expect(runs).toEqual({ layout: 2, page: 2 })
+  })
+
+  test("a page whose load reads query.page is kept when another key changes and runs when page changes", async () => {
+    const byPage: Load = ({ query }) => ({ page: query.page })
+    const { nav, runs } = readsSetup(
+      { layout: () => ({ tree: "" }), page: byPage },
+      {
+        path: "/list?page=1&tab=a",
+        payload: {
+          urlReads: { "layout:default": { params: [], search: [] }, list: { params: [], search: ["page"] } },
+        },
+      },
+    )
+    await nav.navigate("/list?page=1&tab=b")
+    expect(runs).toEqual({ layout: 0, page: 0 })
+    await nav.navigate("/list?tab=b&page=2")
+    expect(runs).toEqual({ layout: 0, page: 1 })
+  })
+
+  test("a page below a layout that ran is not kept, though the parts it read are the same", async () => {
+    const { nav, runs } = readsSetup(
+      { layout: byLang, page: () => ({ page: "fixed" }) },
+      {
+        payload: { urlReads: { "layout:default": { params: ["lang"], search: [] }, doc: { params: [], search: [] } } },
+      },
+    )
+    await nav.navigate("/docs/en/b")
+    expect(runs).toEqual({ layout: 0, page: 0 })
+    await nav.navigate("/docs/de/b")
+    expect(runs).toEqual({ layout: 1, page: 1 })
+  })
+
+  test("a cached entry is found by the values of its reads, not by every param of the page", async () => {
+    const { nav, runs } = readsSetup(
+      { layout: byLang, page: bySlug },
+      { payload: { ...documentReads, loadedAt: Date.now() }, data: { staleTime: 60_000 } },
+    )
+    await nav.navigate("/docs/de/a")
+    expect(runs).toEqual({ layout: 1, page: 1 })
+    await nav.navigate("/docs/en/b")
+    expect(runs).toEqual({ layout: 1, page: 2 })
+  })
+})
+
 test("a refresh whose middleware calls setPageLayout runs the new layout's load, not the old one's, and renders the new layout", async () => {
   const runs = { default: 0, guest: 0 }
   const trees: string[][] = []

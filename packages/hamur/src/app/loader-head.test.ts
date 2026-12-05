@@ -134,7 +134,9 @@ test("runLoaders hands each outcome the head its module returned, and an async h
     head: async ({ data }: { data: { n: number } }) => ({ title: `n${data.n}` }),
   } as unknown as LoaderModule
   const outcomes = await runLoaders([{ name: "a", loader: async () => mod }], ctx)
-  expect(outcomes).toEqual([{ name: "a", type: "data", data: { n: 1 }, head: { title: "n1" } }])
+  expect(outcomes).toEqual([
+    { name: "a", type: "data", data: { n: 1 }, head: { title: "n1" }, urlReads: { params: [], search: [] } },
+  ])
 })
 
 test("seo becomes meta in the same entry, below the meta the result lists itself", () => {
