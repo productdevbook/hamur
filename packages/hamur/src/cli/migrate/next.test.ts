@@ -159,6 +159,40 @@ test("a page is its folder's index when the folder holds more, and a .js page be
   })
 })
 
+test("a page of pages/ beside a folder of pages is the folder's index, and a .js page becomes .jsx", async () => {
+  expect(
+    await moves(
+      "pages/index.js",
+      "pages/blog.tsx",
+      "pages/blog/[slug].tsx",
+      "pages/blog/archive/index.tsx",
+      "pages/about.js",
+      "pages/docs/index.tsx",
+      "pages/docs/[...path].tsx",
+      "pages/shop.tsx",
+      "pages/shop/[[...slug]].js",
+      "pages/404.js",
+      "pages/api/hello.js",
+      "src/pages/team.tsx",
+      "src/pages/team/[id].tsx",
+    ),
+  ).toEqual({
+    "pages/index.js": "app/pages/index.jsx",
+    "pages/blog.tsx": "app/pages/blog/index.tsx",
+    "pages/blog/[slug].tsx": "app/pages/blog/[slug].tsx",
+    "pages/blog/archive/index.tsx": "app/pages/blog/archive/index.tsx",
+    "pages/about.js": "app/pages/about.jsx",
+    "pages/docs/index.tsx": "app/pages/docs/index.tsx",
+    "pages/docs/[...path].tsx": "app/pages/docs/[...path].tsx",
+    "pages/shop.tsx": "app/pages/shop/index.tsx",
+    "pages/shop/[[...slug]].js": "app/pages/shop/[[...slug]].jsx",
+    "pages/404.js": "app/pages/_not-found.jsx",
+    "pages/api/hello.js": "server/api/hello.js",
+    "src/pages/team.tsx": "app/pages/team/index.tsx",
+    "src/pages/team/[id].tsx": "app/pages/team/[id].tsx",
+  })
+})
+
 test("a slot, a private folder, a param Hamur cannot name and a file of app/pages/ stay", async () => {
   expect(
     await moves(

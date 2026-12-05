@@ -3,7 +3,8 @@ import type { Edit } from "../../build/source-scan.ts"
 export type Status = "same" | "manual" | "none"
 
 export type Match =
-  | { kind: "import"; from: string; name?: string }
+  /** `below` also matches every specifier under `from`: `$lib` and `$lib/utils`. */
+  | { kind: "import"; from: string; name?: string; below?: true }
   | { kind: "global"; name: string; side?: "app" | "server" }
   | { kind: "call"; name: string }
   | { kind: "element"; name: string }
@@ -18,7 +19,8 @@ export type Match =
 
 export type Rewrite =
   | { kind: "rename"; to: string }
-  | { kind: "import"; from: string; name?: string }
+  /** `below` also matches every specifier under `from`: `$lib` and `$lib/utils`. */
+  | { kind: "import"; from: string; name?: string; below?: true }
   | { kind: "add-import"; from: string }
   | { kind: "key"; to: string }
   | { kind: "move"; to: string }
