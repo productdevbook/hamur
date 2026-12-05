@@ -105,6 +105,54 @@ test("the URL follows app.baseURL and app.buildAssetsDir", async () => {
   expect(css).toMatch(/url\("?\/docs\/static\/big-[a-z0-9]+\.png"?\)/)
 })
 
+test("a CSS url() without ./ names a file next to the stylesheet, also in a package", async () => {
+  const app = await createApp({
+    "app/pages/index.ts": `import "katex-like/dist/style.css";\nimport "../main.css";\nexport default () => "home";`,
+    "app/main.css": `.a{background:url(images/big.png)}\n.b{background:url(images/small.png)}`,
+    "node_modules/katex-like/package.json": JSON.stringify({ name: "katex-like", version: "1.0.0" }),
+    "node_modules/katex-like/dist/style.css": `@font-face{font-family:k;src:url(fonts/K-Regular.woff2) format("woff2"),url(fonts/K-Regular.woff) format("woff")}`,
+  })
+  apps.push(app)
+  await Bun.write(join(app.root, "node_modules/katex-like/dist/fonts/K-Regular.woff2"), bytes(20_000, 1))
+  await Bun.write(join(app.root, "node_modules/katex-like/dist/fonts/K-Regular.woff"), bytes(2_000, 4))
+  await Bun.write(join(app.root, "app/images/big.png"), bytes(5_000, 2))
+  await Bun.write(join(app.root, "app/images/small.png"), bytes(3_172, 3))
+  const hamur = await createContext({ rootDir: app.root })
+  await buildClient(hamur)
+  const dir = join(app.root, ".output/public/_hamur")
+  const files = await readdir(dir)
+  const css = (
+    await Promise.all(files.filter((file) => file.endsWith(".css")).map((file) => Bun.file(join(dir, file)).text()))
+  ).join("\n")
+  for (const name of ["K-Regular", "big"]) {
+    const url = urlOf(css, name)
+    expect(url).toMatch(new RegExp(`^/_hamur/${name}-[a-z0-9]+\\.[a-z0-9]+$`))
+    expect(files).toContain(url!.slice("/_hamur/".length))
+  }
+  expect(files.filter((file) => file.endsWith(".woff"))).toEqual([])
+  expect(inlined(css, "image/png")).toBe(true)
+  expect(files.filter((file) => file.startsWith("small-"))).toEqual([])
+})
+
+test("a CSS url() through package.json imports still resolves and is a hashed file over the limit", async () => {
+  const app = await createApp({
+    "package.json": JSON.stringify({ name: "fixture", type: "module", imports: { "#img/*": "./app/images/*" } }),
+    "app/pages/index.ts": `import "../main.css";\nexport default () => "home";`,
+    "app/main.css": `.a{background:url(#img/big.png)}`,
+  })
+  apps.push(app)
+  await Bun.write(join(app.root, "app/images/big.png"), bytes(5_000, 2))
+  const hamur = await createContext({ rootDir: app.root })
+  await buildClient(hamur)
+  const dir = join(app.root, ".output/public/_hamur")
+  const css = (
+    await Promise.all(
+      (await readdir(dir)).filter((file) => file.endsWith(".css")).map((file) => Bun.file(join(dir, file)).text()),
+    )
+  ).join("\n")
+  expect(urlOf(css, "big")).toMatch(/^\/_hamur\/big-[a-z0-9]+\.png$/)
+})
+
 test("a url() that does not resolve is left to Bun, which fails the build", async () => {
   const app = await createApp({
     "app/pages/index.ts": `import "../main.css";\nexport default () => "home";`,

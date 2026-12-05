@@ -81,6 +81,18 @@ export function resolveAsset(hamur: HamurContext, path: string, resolveDir: stri
   }
 }
 
+const CSS_RELATIVE = /^(?![a-zA-Z][a-zA-Z0-9+.-]*:|[/#]|\.\.?\/)/
+
+/** A CSS `url()` names a file next to the stylesheet unless it has a scheme or starts with `/`, `#`, `./` or `../`; only when no such file exists does it resolve as a package or an `imports` entry. */
+function resolveCssUrl(hamur: HamurContext, path: string, resolveDir: string): { file?: string; bare: boolean } {
+  if (CSS_RELATIVE.test(path)) {
+    try {
+      return { file: Bun.resolveSync(`./${path}`, resolveDir || hamur.options.rootDir), bare: true }
+    } catch {}
+  }
+  return { file: resolveAsset(hamur, path, resolveDir), bare: false }
+}
+
 /** The SVG component modules of `?component`, by file; written under `<buildDir>/svg` so the adapter's compile plugin reads them as files. */
 export function svgModules(hamur: HamurContext) {
   const modules = new Map<string, { mtimeMs: number; path: Promise<string> }>()
@@ -143,23 +155,25 @@ export function assetPlugin(
       build.onResolve(
         { filter: extensionFilter([...ASSET_EXTENSIONS, ...hamur.options.build.assetsInclude]) },
         async ({ path, resolveDir, kind, importer, namespace }) => {
-          const script = SCRIPT_KINDS.has(kind)
-          if (!script && !(kind === "internal" && cssUrl)) return undefined
+          if (kind === "internal") {
+            const { file, bare } = resolveCssUrl(hamur, path, resolveDir)
+            if (!file) return undefined
+            const external = cssUrl && (await cssUrl(file))
+            if (external !== undefined) return { path: external, external: true }
+            return bare ? { path: file } : undefined
+          }
+          if (!SCRIPT_KINDS.has(kind)) return undefined
           const file = resolveAsset(hamur, path, resolveDir)
           if (!file) return undefined
-          if (script) {
-            const types = new Set(typesOf(importer, namespace, path) ?? ["file"])
-            const seen = claimed.get(file)
-            if (seen) for (const type of seen) types.add(type)
-            claimed.set(file, types)
-            if (types.size > 1) {
-              if (seen && seen.size > 1) return undefined
-              throw new Error(clashMessage(shownPath(hamur.options.rootDir, file), types))
-            }
-            return types.has("file") ? { path: file, namespace: NAMESPACE } : undefined
+          const types = new Set(typesOf(importer, namespace, path) ?? ["file"])
+          const seen = claimed.get(file)
+          if (seen) for (const type of seen) types.add(type)
+          claimed.set(file, types)
+          if (types.size > 1) {
+            if (seen && seen.size > 1) return undefined
+            throw new Error(clashMessage(shownPath(hamur.options.rootDir, file), types))
           }
-          const external = await cssUrl!(file)
-          return external === undefined ? undefined : { path: external, external: true }
+          return types.has("file") ? { path: file, namespace: NAMESPACE } : undefined
         },
       )
       const placeholders = new Map<string, { mtimeMs: number; url: Promise<string> }>()
@@ -235,12 +249,18 @@ export function dataURI(file: string, bytes: Uint8Array): string {
   return `data:${Bun.file(file).type};base64,${Buffer.from(bytes).toString("base64")}`
 }
 
+/** The `cssUrl` of `assetPlugin`: a file up to `build.assetsInlineLimit` bytes stays Bun's `data:` URI, a larger one gets `url`. */
+export function cssAssetUrl(
+  hamur: HamurContext,
+  url: (file: string) => Promise<string>,
+): (file: string) => Promise<string | undefined> {
+  const limit = hamur.options.build.assetsInlineLimit
+  return async (file) => (limit > 0 && Bun.file(file).size <= limit ? undefined : url(file))
+}
+
 export function buildAssetPlugin(hamur: HamurContext): Bun.BunPlugin {
   const emit = buildAssetUrl(hamur)
-  const limit = hamur.options.build.assetsInlineLimit
-  return assetPlugin(hamur, "hamur-assets", emit, async (file) =>
-    limit > 0 && Bun.file(file).size <= limit ? undefined : emit(file),
-  )
+  return assetPlugin(hamur, "hamur-assets", emit, cssAssetUrl(hamur, emit))
 }
 
 /** Dev: `<baseURL><buildAssetsDir><name>-<hash of the path below rootDir>.<ext>`, stable across edits of the file. */
