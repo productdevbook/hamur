@@ -1,7 +1,10 @@
-import type { CursorPage, SqlFragment } from "hamur/server"
+import type { CursorPage } from "hamur/server"
 import { createSqlFragment, fromBase64Url } from "hamur/server/internal"
 import type { NotificationName, NotificationRow, Recipient } from "../types.ts"
 import { checkRecipient } from "./recipient.ts"
+
+/** `hamur/server`'s `SqlFragment`, named through the entry that holds its symbol so that it and `@hamur/db`'s resolve to one declaration. */
+type SqlFragment = ReturnType<typeof createSqlFragment>
 
 type Direction = "asc" | "desc"
 
