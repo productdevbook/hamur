@@ -65,7 +65,7 @@ const TRANSPILED = new Set<Loader>(["ts", "tsx", "jsx"])
 const MODULE_TYPES = new Set<Loader>(["js", "jsx", "ts", "tsx", "css", "json", "text"])
 const SCRIPT_IMPORTS = new Set(["import-statement", "dynamic-import", "require-call", "require-resolve"])
 /** Hamur's loader and query guards never refuse these without a query, so no plugin has to claim them. */
-const SCRIPT_OR_DATA = new Set([".js", ".cjs", ".mjs", ".mts", ".cts", ".ts", ".tsx", ".jsx", ".css", ".json"])
+const SCRIPT_OR_DATA = [".js", ".cjs", ".mjs", ".mts", ".cts", ".ts", ".tsx", ".jsx", ".css", ".json"]
 const TRANSFORM_NAME = /[^a-z0-9@/:._-]+/g
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
@@ -278,6 +278,17 @@ function resolveFilter(filter: RegExp): RegExp {
   return filter.source === ".*" ? /^(?!react-refresh\/)/ : filter
 }
 
+const escape = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")
+
+/**
+ * Relative and absolute imports with a query, or with an extension neither Bun nor the adapter (`.vue`) loads.
+ * Bun's dev bundler runs a module again on each hot update of its importer once an `onResolve` matched the import.
+ */
+function claimFilter(adapterExtensions: string[]): RegExp {
+  const loaded = [...SCRIPT_OR_DATA, ...adapterExtensions].map((extension) => escape(extension.slice(1)))
+  return new RegExp(`^(?:\\.{1,2}/|/)(?:.*[?#]|.*\\.(?!(?:${loaded.join("|")})$)[^./]+$)`)
+}
+
 function bunPlugin(name: string, plugins: VitePluginLike[], runtime: Runtime, ids: Ids): BunPlugin | undefined {
   const resolvers = withHook<ResolveIdHook>(plugins, "resolveId")
   const loaders = withHook<LoadHook>(plugins, "load")
@@ -336,12 +347,12 @@ function bunPlugin(name: string, plugins: VitePluginLike[], runtime: Runtime, id
           )
       }
       if (loaders.length || transforms.length) {
-        build.onResolve({ filter: /^(?:\.{1,2}\/|\/)/ }, async (args) => {
+        build.onResolve({ filter: claimFilter(runtime.hamur.adapter?.extensions ?? []) }, async (args) => {
           if (!SCRIPT_IMPORTS.has(args.kind) || !args.resolveDir) return undefined
           const at = args.path.search(/[?#]/)
           const file = resolve(args.resolveDir, at === -1 ? args.path : args.path.slice(0, at))
           const query = at === -1 ? "" : args.path.slice(at)
-          if ((!query && SCRIPT_OR_DATA.has(extname(file).toLowerCase())) || !existsSync(file)) return undefined
+          if (!existsSync(file)) return undefined
           const id = file + query
           const module: ModuleRef = { id, key: id, file }
           for (const { plugin, hook } of loaders) {
@@ -371,7 +382,8 @@ function bunPlugin(name: string, plugins: VitePluginLike[], runtime: Runtime, id
         })
       }
       // Bun 1.4.4 reports a vite-namespace importer as namespace file, and never runs a namespace-scoped onResolve for its imports.
-      if (resolvers.length && loaders.length) {
+      // Bun's dev bundler resolves them itself, and an onResolve for every import would load React a second time on a hot update.
+      if (resolvers.length && loaders.length && (ssr || !runtime.hamur.options.dev)) {
         build.onResolve({ filter: resolveFilter(/.*/) }, (args) => {
           if (!ids.has(args.importer)) return undefined
           const first = [...(ids.importers.get(args.importer) ?? [])][0]
@@ -542,10 +554,11 @@ async function setupPlugins(option: VitePluginOption, hamur: HamurContext, name:
         )
     const resolveId = hookOf(plugin.resolveId)
     if (hamur.options.dev && resolveId && narrowest(resolveId.filter?.id).source === ".*") {
+      hamur.options.devServer.hmr = false
       log.warn(
         diagnostic(
           "HAMUR_W6606",
-          `vite plugin ${JSON.stringify(plugin.name)} resolves every import; Bun's dev bundler then reloads every module on each hot update. A resolveId hook filter avoids it`,
+          `vite plugin ${JSON.stringify(plugin.name)} resolves every import, so each edit reloads the page. A resolveId hook filter avoids it`,
         ),
       )
     }

@@ -261,7 +261,7 @@ export default { framework: "html", modules: [virtual] };\n`,
       "[hamur] " +
         diagnostic(
           "HAMUR_W6606",
-          `vite plugin "x" resolves every import; Bun's dev bundler then reloads every module on each hot update. A resolveId hook filter avoids it`,
+          `vite plugin "x" resolves every import, so each edit reloads the page. A resolveId hook filter avoids it`,
         ),
     ),
   ])

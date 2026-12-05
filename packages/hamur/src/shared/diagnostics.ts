@@ -5511,10 +5511,10 @@ export const DIAGNOSTICS = {
   HAMUR_W6606: {
     title: "A Vite plugin resolves every import",
     messages: [
-      'vite plugin "<plugin>" resolves every import; Bun\'s dev bundler then reloads every module on each hot update. A resolveId hook filter avoids it',
+      'vite plugin "<plugin>" resolves every import, so each edit reloads the page. A resolveId hook filter avoids it',
     ],
     cause:
-      "A Vite plugin's `resolveId` hook resolves every import, which makes Bun's dev bundler reload every module on each hot update.",
+      "A Vite plugin's `resolveId` hook sees every import. On a hot update Bun's dev bundler then runs the imports of an edited module again, a second copy of the UI library among them, so `hamur dev` reloads the page instead.",
     fix: "Add a filter to the `resolveId` hook.",
   },
   HAMUR_E6701: {
