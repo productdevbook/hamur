@@ -113,7 +113,7 @@ jobs:
     needs: gate
     if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'check') }}
     runs-on:
-      - nscloud-ubuntu-24.04-amd64-16x32-with-cache
+      - nscloud-ubuntu-24.04-amd64-8x16-with-cache
       - nscloud-cache-tag-hamur-public
       - nscloud-cache-allow-commit-from-main
       - nscloud-cache-size-20gb
