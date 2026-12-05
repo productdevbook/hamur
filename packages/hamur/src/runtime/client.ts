@@ -963,11 +963,13 @@ async function startApp(
     if (payload.parts !== undefined) {
       const failed = await readLinkedParts(payload.parts, (payload.data ??= {}) as Record<string, unknown>, readPart)
       delete payload.parts
-      for (const { hash, error } of new Map(failed.map((entry) => [entry.hash, entry])).values())
-        logClient(
-          "warn",
-          `[hamur] the payload part ${hash} of this page could not be read (${error instanceof Error ? error.message : String(error)}); its load runs in the browser`,
-        )
+      const unread = [...new Map(failed.map((entry) => [entry.hash, entry])).values()].map(
+        ({ hash, error }) =>
+          `the payload part ${hash} of this page could not be read (${error instanceof Error ? error.message : String(error)})`,
+      )
+      if (unread.length && isPrerenderedData())
+        throw createError({ status: 503, message: `${unread.join("; ")}; a static build has no load to run instead` })
+      for (const line of unread) logClient("warn", `[hamur] ${line}; its load runs in the browser`)
       if (failed.length)
         payload.omitted = [
           ...(Array.isArray(payload.omitted) ? (payload.omitted as string[]) : []),

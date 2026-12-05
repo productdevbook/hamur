@@ -1725,3 +1725,31 @@ test("a linked part that fails twice is read again after 250 ms, then warns, run
   expect(hydrated).toEqual({ "docs-a": { page: "a" }, docs: { from: "load" } })
   expect(reloads).toBe(0)
 })
+
+test("on a static build a linked part that fails twice rejects the start with the part named, without hydrate or a reload", async () => {
+  linkedDocument()
+  const hydrated: string[] = []
+  const calls: string[] = []
+  setPrerenderedData(true)
+  try {
+    await withFetch(
+      async () => new Response("missing", { status: 404 }),
+      async () =>
+        void (await expect(
+          start({
+            routes: docsRoutes(calls),
+            rootId: "__hamur",
+            adapter: { hydrate: () => void hydrated.push("hydrate"), mount() {}, update() {} },
+          }),
+        ).rejects.toThrow(
+          `the payload part ${PART} of this page could not be read (404 /_hamur/payload/${PART}.json); a static build has no load to run instead`,
+        )),
+    )
+  } finally {
+    setPrerenderedData(false)
+    setBuildId(undefined)
+  }
+  expect(hydrated).toEqual([])
+  expect(calls.filter((call) => call === "load docs")).toEqual([])
+  expect(reloads).toBe(0)
+})
