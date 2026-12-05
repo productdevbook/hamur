@@ -225,6 +225,18 @@ const PAGE_DATA = "`data` of `$props()` is read with `useData()`, as `data.value
 const REST = "`[...rest]` matches an empty path in SvelteKit, and `[[...rest]]` does in Hamur"
 const LOAD_CELL = `${code("load")} (${code("x.load.ts")}) calling a ${code("GET")} handler`
 
+const PAGE_SVELTE = /^src\/routes\/(.+)\/\+page\.svelte$/
+const ROUTE_SVELTE = /\/\+(?:page|layout)(?:@[^/]*)?\.svelte$/
+
+/** A page whose folder holds a layout or more pages is the folder's `index`: `item.svelte` beside `item/` is the parent of `item/`, and shows its own page for every path below it. */
+const place: NonNullable<MigrationSource["place"]> = (path, to, paths) => {
+  const folder = PAGE_SVELTE.exec(path)?.[1]
+  if (to === undefined || folder === undefined || to.endsWith("/index.svelte")) return undefined
+  const inside = `src/routes/${folder}/`
+  const shared = [...paths].some((other) => other !== path && other.startsWith(inside) && ROUTE_SVELTE.test(other))
+  return shared ? { to: to.replace(/\.svelte$/, "/index.svelte") } : undefined
+}
+
 /** What a SvelteKit app uses, and its Hamur equivalent. `apps/web/content/15.7-migrating-from-sveltekit.md` agrees row by row (`sveltekit.test.ts`). */
 export const sveltekit: MigrationSource = {
   id: "sveltekit",
@@ -244,6 +256,7 @@ export const sveltekit: MigrationSource = {
   ],
   skip: ["node_modules", ".svelte-kit", "build", "dist"],
   specifiers: SPECIFIERS,
+  place,
   rows: [
     convention(
       "src/routes/+page.svelte",
@@ -403,6 +416,12 @@ export const sveltekit: MigrationSource = {
         note: "it returns the params of each path",
       },
     ]),
+    {
+      match: { kind: "import", from: "$lib", below: true },
+      hamur: code("#app/lib/…"),
+      status: "manual",
+      note: "the files of `src/lib/` move to `app/lib/`; `$lib/server` has no alias, so a handler imports it with a relative path",
+    },
     ...imports("$app/navigation", [
       {
         name: "goto",

@@ -153,13 +153,69 @@ test("a nested +layout.svelte is reported and not moved", async () => {
   const dir = await tree(route("src/routes/blog/+layout.svelte", "src/routes/blog/+page.svelte"))
   const { migration, changes } = await planApp(dir, sveltekit)
   expect(changes.map((change) => `${change.path} -> ${change.to}`)).toEqual([
-    "src/routes/blog/+page.svelte -> app/pages/blog.svelte",
+    "src/routes/blog/+page.svelte -> app/pages/blog/index.svelte",
   ])
   expect(migration.uses.find((use) => use.path === "src/routes/blog/+layout.svelte")).toMatchObject({
     source: "src/routes/**/+layout.svelte",
     status: "manual",
     rewrite: false,
   })
+})
+
+test("a page beside a folder of pages, or of a layout, becomes the folder's index and the others keep their name", async () => {
+  const dir = await tree(
+    route(
+      "src/routes/item/+page.svelte",
+      "src/routes/item/[id]/+page.svelte",
+      "src/routes/deep/+page.svelte",
+      "src/routes/deep/a/b/+page.svelte",
+      "src/routes/shop/+page.svelte",
+      "src/routes/shop/+layout@.svelte",
+      "src/routes/solo/+page.svelte",
+      "src/routes/solo/+server.ts",
+      "src/routes/(app)/team/+page.svelte",
+      "src/routes/(app)/team/[id]/+page.svelte",
+    ),
+  )
+  const { changes, migration } = await planApp(dir, sveltekit)
+  expect(
+    changes.filter((change) => change.path.endsWith("+page.svelte")).map((change) => `${change.path} -> ${change.to}`),
+  ).toEqual([
+    "src/routes/(app)/team/+page.svelte -> app/pages/(app)/team/index.svelte",
+    "src/routes/(app)/team/[id]/+page.svelte -> app/pages/(app)/team/[id].svelte",
+    "src/routes/deep/+page.svelte -> app/pages/deep/index.svelte",
+    "src/routes/deep/a/b/+page.svelte -> app/pages/deep/a/b.svelte",
+    "src/routes/item/+page.svelte -> app/pages/item/index.svelte",
+    "src/routes/item/[id]/+page.svelte -> app/pages/item/[id].svelte",
+    "src/routes/shop/+page.svelte -> app/pages/shop/index.svelte",
+    "src/routes/solo/+page.svelte -> app/pages/solo.svelte",
+  ])
+  expect(
+    migration.uses.find((use) => use.path === "src/routes/item/+page.svelte" && use.source.endsWith("+page.svelte")),
+  ).toMatchObject({ hamur: "`app/pages/item/index.svelte`", rewrite: true })
+})
+
+test("an import of $lib, and of an adapter in svelte.config.js, is a row of the table and not unknown", async () => {
+  const dir = await tree({
+    "svelte.config.js":
+      'import adapter from "@sveltejs/adapter-vercel";\nimport { vitePreprocess } from "@sveltejs/vite-plugin-svelte";\n\nexport default { preprocess: vitePreprocess(), kit: { adapter: adapter() } };\n',
+    "src/routes/+page.svelte":
+      '<script lang="ts">\n  import { page_size } from "$lib/constants";\n  import Card from "$lib/components/Card.svelte";\n  import { base } from "$lib";\n</script>\n\n<Card n={page_size} {base} />\n',
+  })
+  const { migration } = await planApp(dir, sveltekit)
+  const sources = (use: { path: string }) => use.path === "svelte.config.js" || use.path === "src/routes/+page.svelte"
+  expect(migration.uses.filter((use) => sources(use) && use.note === "not in the migration table")).toEqual([])
+  expect(migration.uses.find((use) => use.path === "src/routes/+page.svelte" && use.source === "$lib")).toMatchObject({
+    hamur: "`#app/lib/…`",
+    status: "manual",
+    lines: [2, 3, 4],
+  })
+  expect(
+    migration.uses.find((use) => use.path === "svelte.config.js" && use.source === "@sveltejs/adapter-vercel"),
+  ).toMatchObject({ hamur: "`preset`", status: "manual" })
+  expect(
+    migration.uses.find((use) => use.path === "svelte.config.js" && use.source === "@sveltejs/vite-plugin-svelte"),
+  ).toMatchObject({ status: "none", note: "remove it; the Svelte adapter compiles `.svelte` files" })
 })
 
 test("a load reading only params becomes a GET handler and a load file, and the file stays", async () => {

@@ -407,8 +407,20 @@ function codeUses(file: SourceFile, context: Context): Found[] {
         found.push({ item: item(statement.specifier, `\`#app/${alias[1]}\``, "manual", REMOVED_ALIAS, false), at })
         continue
       }
-      const matching = rows.filter((row) => row.match.kind === "import" && row.match.from === statement.specifier)
-      if (!matching.length && !specifiers.test(statement.specifier)) continue
+      const matching = rows.filter(
+        (row) =>
+          row.match.kind === "import" &&
+          (row.match.from === statement.specifier ||
+            (row.match.below === true && statement.specifier.startsWith(`${row.match.from}/`))),
+      )
+      if (!matching.length) {
+        const installed = rows.find((row) => row.match.kind === "dependency" && row.match.name === statement.specifier)
+        if (installed) {
+          found.push({ item: itemOf(installed, installed.note, false), at })
+          continue
+        }
+        if (!specifiers.test(statement.specifier)) continue
+      }
       const rowOf = (name?: string) => matching.find((row) => row.match.kind === "import" && row.match.name === name)
       if (!statement.bindings.length) {
         const row = rowOf()

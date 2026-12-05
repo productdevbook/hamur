@@ -601,8 +601,22 @@ const APP_FILE = /^(src\/)?app\/(?:(.+)\/)?([^/]+)$/
 const SEGMENT_FILE = /^(?:page|layout|loading|error|not-found|template|default)\.[jt]sx?$/
 const PARAM = /^(?:\[[A-Za-z_]\w*\]|\[\.\.\.[A-Za-z_]\w*\]|\[\[\.\.\.[A-Za-z_]\w*\]\])$/
 
+const PAGES_FILE = /^(src\/)?pages\/(.+)$/
+const NOT_A_PAGE = /^(?:api\/|(?:_app|_document|_error|404|500)\.[^/]+$)/
+
+/** Where a file of `pages/` goes: `blog.tsx` beside `blog/` is the layout of `blog/` in Hamur, so it becomes `blog/index.tsx`, and `.js` becomes `.jsx`, which Hamur scans. */
+function placePage(path: string, paths: ReadonlySet<string>): { to: string } | undefined {
+  const [, src = "", rest = ""] = PAGES_FILE.exec(path) ?? []
+  if (rest === "" || NOT_A_PAGE.test(rest)) return undefined
+  const stem = rest.replace(/\.[^./]+$/, "")
+  const extension = rest.slice(stem.length).replace(/^\.js$/, ".jsx")
+  const holds = [...paths].some((other) => other.startsWith(`${src}pages/${stem}/`))
+  return { to: `app/pages/${stem}${holds && !/(?:^|\/)index$/.test(stem) ? "/index" : ""}${extension}` }
+}
+
 /** Where a file of the App Router goes when its row cannot say it: a page whose folder holds more is the folder's `index`, since `blog.tsx` beside `blog/` is the layout of `blog/`. */
 const place: NonNullable<MigrationSource["place"]> = (path, to, paths) => {
+  if (to !== undefined && PAGES_FILE.test(path)) return placePage(path, paths)
   const found = APP_FILE.exec(path)
   if (!found) return undefined
   const [, src = "", folder = "", name = ""] = found

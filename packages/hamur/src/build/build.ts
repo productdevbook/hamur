@@ -21,6 +21,7 @@ import { appRuleNameProblems, isrCookieProblems, shellRuleProblems } from "../co
 import { isPublicPath } from "../shared/static.ts"
 import { unknownDocuments } from "../scan/documents.ts"
 import { unknownLayouts } from "../scan/layouts.ts"
+import { hiddenChildren } from "../scan/outlets.ts"
 import { ambiguousRoutes, revalidatePathClash } from "../scan/server.ts"
 import { REVALIDATE_PATH } from "../server/revalidate-endpoint.ts"
 import type { RouteRecord } from "../scan/types.ts"
@@ -221,6 +222,7 @@ async function runSteps(
     log.warn(diagnostic("HAMUR_W1190", warning))
   for (const warning of await unknownDocuments(hamur.routes, hamur.documents, options.rootDir))
     log.warn(diagnostic("HAMUR_W1191", warning))
+  for (const warning of hiddenChildren(hamur.routes, options.rootDir)) log.warn(diagnostic("HAMUR_W1238", warning))
   const ruleProblems = [
     ...appRuleNameProblems(
       hamur.routeRules,
