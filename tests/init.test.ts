@@ -145,7 +145,7 @@ describe("hamur init", () => {
       expect(init.code, init.stderr).toBe(0)
       expect(init.stdout).toContain("Wrote AGENTS.md\n")
       const agents = await readFile(join(dir, "AGENTS.md"), "utf8")
-      expect(agents).toStartWith(`# ${library}-agents\n\n<!-- hamur:begin -->\n## Hamur\n`)
+      expect(agents).toStartWith(`# ${library}-agents\n\n<!-- hamur:begin -->\n\n## Hamur\n`)
       expect(agents).toContain(`(\`@hamur/adapter-${library}\`)`)
       expect(agents).toContain("`pnpm run typecheck`")
       expect(agents).toEndWith("<!-- hamur:end -->\n")

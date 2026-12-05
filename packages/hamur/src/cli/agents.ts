@@ -20,6 +20,7 @@ export function agentsBlock(framework: string, manager: string): string {
   const adapter = "@hamur/adapter-" + framework
   return [
     BEGIN,
+    "",
     "## Hamur",
     "",
     `This app runs on Hamur with ${LIBRARY_NAMES[framework] ?? framework} (\`${adapter}\`).`,
@@ -30,6 +31,7 @@ export function agentsBlock(framework: string, manager: string): string {
     "- `.hamur/` and `.output/` are generated: never edit them. Config is `hamur.config.ts`.",
     `- Check a change with \`${manager} run typecheck\`.`,
     "- While `hamur dev` runs, `.hamur/dev.lock` has its `mcp` URL: call `get_errors` after an edit and `get_routes` or `get_page` before guessing a route.",
+    "",
     END,
   ].join("\n")
 }

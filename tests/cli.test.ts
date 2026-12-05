@@ -1575,7 +1575,7 @@ describe("hamur upgrade", () => {
     expect(full.code, full.stderr).toBe(0)
     expect(full.stdout).toContain("Wrote AGENTS.md\n")
     const text = await Bun.file(join(root, "AGENTS.md")).text()
-    expect(text).toStartWith("# app\n\nmine\n\n<!-- hamur:begin -->\n## Hamur\n")
+    expect(text).toStartWith("# app\n\nmine\n\n<!-- hamur:begin -->\n\n## Hamur\n")
     expect(text).toContain("`bun run typecheck`")
     expect(text).toEndWith("<!-- hamur:end -->\n\nmore of mine\n")
   })
