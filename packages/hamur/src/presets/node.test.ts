@@ -132,13 +132,13 @@ test("sendResponse writes a ready body whole with its content-length, and stream
     res.setHeader = ((name: string, value: unknown) => void (headers[name] = value)) as typeof res.setHeader
     res.end = ((chunk?: unknown) => void (res.ended++, chunk !== undefined && ended.push(chunk))) as typeof res.end
     await sendResponse(res as unknown as ServerResponse, response)
-    return { headers, written: res.written.length, ended }
+    return { headers, written: res.written, ended }
   }
   const html = "<p>é</p>"
   const length = new TextEncoder().encode(html).byteLength
   const whole = await sent(markReadyBody(new Response(html, { headers: { "content-type": "text/html" } })))
   expect(whole.headers["content-length"]).toBe(length)
-  expect(whole.written).toBe(0)
+  expect(whole.written).toEqual([])
   expect(new TextDecoder().decode(whole.ended[0] as Uint8Array)).toBe(html)
   for (const response of [
     markBufferedBody(new Response(new Blob([html]), { headers: { "content-type": "text/html" } })),
@@ -146,7 +146,8 @@ test("sendResponse writes a ready body whole with its content-length, and stream
   ]) {
     const streamed = await sent(response)
     expect(streamed.headers["content-length"]).toBeUndefined()
-    expect(streamed.written).toBeGreaterThan(0)
+    expect(streamed.written.length).toBeGreaterThan(0)
+    expect(await new Blob(streamed.written).text()).toBe(html)
   }
 })
 
