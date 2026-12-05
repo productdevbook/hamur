@@ -54,21 +54,39 @@ import.meta.hot.accept((mod) => {
 });`
 }
 
-/** Imports whose namespace says nothing about code: Vue itself, other components (they accept themselves), Hamur's virtual modules, styles, assets and data. */
+/** Imports that update on their own or hold no code: other components, Hamur's virtual modules, styles, assets and data. */
 const NOT_A_MODULE =
-  /^vue$|^#hamur\/|\.(?:vue|css|scss|sass|less|styl|svg|png|jpe?g|gif|webp|avif|ico|json|txt|md|wasm|html)(?:\?.*)?$|\?/i
+  /^#hamur\/|\.(?:vue|css|scss|sass|less|styl|svg|png|jpe?g|gif|webp|avif|ico|json|txt|md|wasm|html)(?:\?.*)?$|\?/i
 
-/** `__dependencies` gives the namespaces of the modules the script imports: a new one means that module ran again. */
-function dependencyLines(script: string, loader: "ts" | "js"): string {
+/**
+ * `__dependencies` gives what changes with the app modules the script imports. A relative import gives its namespace: a new one
+ * means that module ran again. Bun runs an import that a plugin's `onResolve` matched again on every update, as it does each `#`
+ * import, so that one gives the hash of its file, and a package or a plugin's virtual module gives nothing.
+ */
+async function dependencyLines(script: string, loader: "ts" | "js", file: string): Promise<string> {
   const paths = new Bun.Transpiler({ loader })
     .scanImports(script)
-    .filter(({ kind, path }) => kind === "import-statement" && !NOT_A_MODULE.test(path))
+    .filter(({ kind, path }) => kind === "import-statement" && /^[./#]/.test(path) && !NOT_A_MODULE.test(path))
     .map(({ path }) => path)
-  const names = [...new Set(paths)].map((path, index) => ({ path, name: `__hamurDep${index}` }))
-  return [
-    ...names.map(({ path, name }) => `import * as ${name} from ${JSON.stringify(path)};`),
-    `_sfc_main.__dependencies = () => [${names.map(({ name }) => name).join(", ")}];`,
-  ].join("\n")
+  const imports: string[] = []
+  const values: string[] = []
+  for (const path of new Set(paths)) {
+    if (path.startsWith("#")) values.push(JSON.stringify(await fileHash(path, file)))
+    else {
+      const name = `__hamurDep${imports.length}`
+      imports.push(`import * as ${name} from ${JSON.stringify(path)};`)
+      values.push(name)
+    }
+  }
+  return [...imports, `_sfc_main.__dependencies = () => [${values.join(", ")}];`].join("\n")
+}
+
+async function fileHash(specifier: string, importer: string): Promise<string> {
+  try {
+    return Bun.hash(await Bun.file(Bun.resolveSync(specifier, dirname(importer))).text()).toString(16)
+  } catch {
+    return ""
+  }
 }
 
 const PREPROCESSED: Record<string, string> = {
@@ -327,7 +345,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
             template: hash(templateCode),
             cssModules: hash(JSON.stringify(cssModules)),
           }
-          parts.push({ text: dependencyLines(script.content, loader) })
+          parts.push({ text: await dependencyLines(script.content, loader, path) })
           parts.push({ text: hmrFooter(id, hashes, descriptor.styles.length, `${SESSION}.${++compiles}`) })
         }
 

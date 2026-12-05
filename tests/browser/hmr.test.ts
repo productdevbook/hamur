@@ -103,10 +103,31 @@ browserDescribe("dev", () => {
       server = await dev("vue", async (root) => {
         await Bun.write(join(root, "app/utils/format.ts"), util("v1"))
         await Bun.write(join(root, "app/pages/label.vue"), LABEL_PAGE)
+        await Bun.write(join(root, "app/pages/aliased.vue"), LABEL_PAGE.replace("../utils/format", "#format"))
+        await Bun.write(
+          join(root, "package.json"),
+          JSON.stringify({ type: "module", imports: { "#format": "./app/utils/format.ts" } }),
+        )
       })
     }, SERVER_TIMEOUT)
     afterAll(() => server?.stop())
     const target = { label: "vue-dev-util", origin: () => server.origin, output: () => server?.output() ?? "" }
+
+    browserTest("a template edit keeps Count 1 when the page imports the util by its # name", target, async (page) => {
+      await page.goto("/aliased")
+      await page.click("Count 0")
+      await page.waitForText("Count 1")
+      await editFileAtomically(server.root, "app/pages/aliased.vue", (source) =>
+        source.replace("<h1>Label</h1>", "<h1>Label edited</h1>"),
+      )
+      await page.waitFor(
+        () => page.heading(),
+        (heading) => heading === "Label edited",
+        "the edited <h1>",
+      )
+      await page.settle()
+      expect((await page.text()).split("\n")).toContain("Count 1")
+    })
 
     browserTest(
       "a template edit keeps Count 3; every util edit shows, also after a page edit, with one document request",

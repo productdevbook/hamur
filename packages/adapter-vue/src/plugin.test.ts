@@ -133,6 +133,22 @@ describe("vuePlugin dev client HMR footer", () => {
     await Bun.sleep(1)
     expect(same.calls).toEqual(["rerender"])
   })
+
+  test("a package and a virtual module are no dependency, and a # import is its file's hash", async () => {
+    await writeFile(join(dir, "package.json"), `{ "imports": { "#format": "./format.ts" } }`)
+    const source = page("one").replace(
+      `from "./format";`,
+      `from "#format";\nimport made from "virtual:made";\nimport { ref } from "vue";`,
+    )
+    const dependencies = async (text: string) => {
+      await writeFile(join(dir, "format.ts"), text)
+      return /__dependencies = \(\) => \[("[0-9a-f]+")\];/.exec(await devClient(source))?.[1]
+    }
+    const one = await dependencies("export const a = 1")
+    expect(one).toBeString()
+    expect(await dependencies("export const a = 1")).toBe(one!)
+    expect(await dependencies("export const a = 2")).not.toBe(one!)
+  })
 })
 
 describe("the HMR footer and a .vue's own style blocks", () => {

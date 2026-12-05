@@ -7,6 +7,8 @@ const FILTERED = `{
   resolveId: { filter: { id: /^virtual:/ }, handler: (id) => "\\0" + id },
   load: (id) => (id === "\\0virtual:made" ? 'import * as library from "LIBRARY"; export default typeof library;' : null),
 }`
+/** Without hot updates a reload takes seconds. */
+const SHOWN_MS = 20_000
 /** `keeps`: an edit of the page leaves the modules it imports alone. */
 const PLUGINS = [
   { name: "a transform", plugin: `{ name: "x", transform: () => null }`, keeps: true },
@@ -72,6 +74,7 @@ browserDescribe("dev with a Vite plugin", () => {
             () => page.heading(),
             (heading) => heading === "Edited",
             "the edited heading",
+            SHOWN_MS,
           )
           await page.settle()
           if (keeps) {
@@ -81,7 +84,7 @@ browserDescribe("dev with a Vite plugin", () => {
           await click()
 
           await editFileAtomically(server.root, "app/utils/label.ts", (text) => text.replace("one", "two"))
-          await page.waitForText(`Label: two, ${suffix}`)
+          await page.waitForText(`Label: two, ${suffix}`, SHOWN_MS)
           await page.settle()
           await click()
           expect(page.problems()).toEqual([])
