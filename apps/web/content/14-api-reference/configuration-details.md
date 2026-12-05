@@ -869,7 +869,7 @@ Default: `"entry"`.
 Default: `true`.
 
 - Whether a click on a link whose page, data or chunks are not all held waits one animation frame and the task after it before the navigation starts (before `page:beforeNavigate` and the middleware), so the click's own styles, such as `:active` and the pending class, paint before the fetch starts.
-- A click on a link whose page chunks, loader modules and data are all held (loaded or prefetched in this document) starts inside the click, since it has nothing to fetch.
+- A click on a link whose page chunks, loader modules and data are all held (loaded or prefetched in this document) starts in the next task, with no frame wait, since it has nothing to fetch; it does not start inside the click event, so the render does not run in the click's own task.
 - `false` starts every navigation at once.
 - A hash-only click on the page on screen, `navigate()` and `useRouter()` calls from code never wait.
 - A value that is not a boolean fails at load with `app.navigation.repaint must be a boolean (got "yes")`.

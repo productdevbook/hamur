@@ -502,6 +502,17 @@ export function navigatorReady(navigator: Navigator, mounted = true): void {
   readiness.get(navigator)?.(mounted)
 }
 
+/** Runs `fn` in the next task, with no frame wait; a discrete event's priority does not follow it there. */
+function nextTask(fn: () => void): void {
+  if (typeof MessageChannel !== "function") return void setTimeout(fn, 0)
+  const { port1, port2 } = new MessageChannel()
+  port1.onmessage = () => {
+    port1.close()
+    fn()
+  }
+  port2.postMessage(null)
+}
+
 const clickTakers = new WeakMap<Navigator, (held?: MouseEvent) => boolean>()
 
 /** The navigator takes link clicks from now on while the first page hydrates, starting with `held`; false when it did not take `held`. */
@@ -5063,7 +5074,10 @@ export function createNavigator({
       !anchor.hasAttribute("data-hamur-trim") &&
       heldNavigation(new URL(decision.to, appLocation()), options.viewTransition)
     ) {
-      begin()
+      nextTask(() => {
+        if (destroyed || click !== clickCounter) return dropSharedPrefetches(pageOf(target.href))
+        begin()
+      })
       return true
     }
     void new Promise<void>((resolve) => requestAnimationFrame(() => void setTimeout(resolve, 0))).then(() => {

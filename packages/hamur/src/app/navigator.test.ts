@@ -819,19 +819,34 @@ describe("the repaint before a click navigation", () => {
       return { calls, started, navigator }
     }
 
-    test("starts inside the click, before any task and with no frame", async () => {
+    test("starts in the task after the click, with no frame", async () => {
       const { calls, started } = await heldSetup()
       const frameCount = frames.length
-      let task = false
-      setTimeout(() => (task = true), 0)
       click("/fast")
       await microtasks()
-      expect(task).toBe(false)
+      expect(started).toEqual([])
+      await until(() => started.length > 0)
       expect(started).toEqual([{ path: "/fast", frames: frameCount }])
       await until(() => calls.length > 0)
       expect(calls).toEqual(["/fast"])
       await settle()
       expect(location.href).toBe("http://localhost/fast")
+    })
+
+    test("two quick clicks start only the second", async () => {
+      const { started } = await heldSetup()
+      click("/fast")
+      click("/fast")
+      await settle()
+      expect(started.map((entry) => entry.path)).toEqual(["/fast"])
+    })
+
+    test("a navigator destroyed before the task starts nothing", async () => {
+      const { started, navigator } = await heldSetup()
+      click("/fast")
+      navigator.destroy()
+      await settle()
+      expect(started).toEqual([])
     })
 
     test("a click to a page whose chunk is not held still waits for the frame", async () => {
@@ -881,7 +896,7 @@ describe("the repaint before a click navigation", () => {
       expect(location.href).toBe("http://localhost/")
     })
 
-    test("a click on a page whose data a prefetch holds starts inside the click and sends no request", async () => {
+    test("a click on a page whose data a prefetch holds starts in the next task and sends no request", async () => {
       const requests: string[] = []
       const app = testApp()
       const started: Array<{ path: string; frames: number }> = []
@@ -899,11 +914,10 @@ describe("the repaint before a click navigation", () => {
       expect(result).toEqual({ type: "loaded", data: { docs: { title: "Docs" } } })
       expect(requests).toEqual(["/docs"])
       const frameCount = frames.length
-      let task = false
-      setTimeout(() => (task = true), 0)
       click("/docs")
       await microtasks()
-      expect(task).toBe(false)
+      expect(started).toEqual([])
+      await until(() => started.length > 0)
       expect(started).toEqual([{ path: "/docs", frames: frameCount }])
       await settle()
       await until(() => navigator!.get().state === "idle" && location.href === "http://localhost/docs")
