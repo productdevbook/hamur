@@ -105,3 +105,44 @@ test("--debug prints the resolved route rules and redirects", () => {
   expect(rule("/old")).toContain('"redirect"')
   expect(after).toContain("Redirects:")
 })
+
+test("--debug prints the Phases block after the route rules, the cache state and the total included", () => {
+  const block = stdout.slice(stdout.indexOf("\nPhases:\n") + 1)
+  expect(stdout.indexOf("Redirects:")).toBeLessThan(stdout.indexOf("Phases:"))
+  const names = ["scan", "checks", "cache", "client", "server", "store", "prerender", "output"] as const
+  const lines = block.split("\n").slice(1, 10)
+  expect(lines.map((line) => line.trim().split(/\s+/)[0])).toEqual([...names, "total"])
+  expect(lines[2]).toMatch(/^ {2}cache +\d+\.\d s {2}off$/)
+  const seconds = lines.map((line) => Number(/(\d+\.\d) s/.exec(line)![1]))
+  const sum = names.reduce((all, name) => all + report.phases[name].ms, 0) / 1000
+  expect(Math.abs(seconds[8]! - sum)).toBeLessThanOrEqual(0.05)
+})
+
+test("--json writes the phases and the cache state to report.json", () => {
+  expect(Object.keys(report.phases)).toEqual([
+    "scan",
+    "checks",
+    "cache",
+    "client",
+    "server",
+    "store",
+    "prerender",
+    "output",
+  ])
+  expect(report.cache).toBe("off")
+})
+
+test("a build without --debug prints no Phases block", async () => {
+  const proc = Bun.spawn([process.execPath, bin, "build", root], {
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, NO_COLOR: "1" },
+  })
+  const [out, , code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+  expect(code).toBe(0)
+  expect(out).not.toContain("Phases:")
+}, 120_000)

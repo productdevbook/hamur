@@ -106,6 +106,40 @@ export function oha(
   }
 }
 
+export interface TimedRun {
+  seconds: number
+  userSeconds: number | null
+  systemSeconds: number | null
+  rssMb: number | null
+  stdout: string
+  stderr: string
+}
+
+/** Runs `cmd` under `/usr/bin/time` where it exists: wall seconds are the harness's own clock, user and system seconds and peak RSS come from `time`. */
+export function timedRun(cmd: string[], cwd: string, env: Record<string, string> = {}): TimedRun {
+  const hasTime = process.platform === "linux" && existsSync("/usr/bin/time")
+  const t0 = performance.now()
+  const r = Bun.spawnSync(hasTime ? ["/usr/bin/time", "-f", "%e %U %S %M", ...cmd] : cmd, {
+    cwd,
+    env: { ...process.env, NODE_ENV: "production", ...env },
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  const seconds = (performance.now() - t0) / 1000
+  if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")} (cwd ${cwd}) exited ${r.exitCode}\n${r.stdout}\n${r.stderr}`)
+  const stderr = r.stderr.toString()
+  const lines = stderr.trimEnd().split("\n")
+  const [, user, system, rss] = hasTime ? (lines.pop()!.match(/^[\d.]+ ([\d.]+) ([\d.]+) (\d+)$/) ?? []) : []
+  return {
+    seconds,
+    userSeconds: user === undefined ? null : Number(user),
+    systemSeconds: system === undefined ? null : Number(system),
+    rssMb: rss === undefined ? null : Number(rss) / 1024,
+    stdout: r.stdout.toString(),
+    stderr: lines.join("\n"),
+  }
+}
+
 export const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!
 
 export function componentSource(i: number, n: number): string {

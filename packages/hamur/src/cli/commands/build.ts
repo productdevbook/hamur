@@ -5,7 +5,7 @@ import { reportVersionWarnings } from "../../build/peers.ts"
 import { assetsPath } from "../../build/shared.ts"
 import { readInsights, type RouteInsight } from "../../build/analyze.ts"
 import { applyRouteFilter, parseRoutePatterns } from "../../build/route-filter.ts"
-import { formatReport, formatRules } from "../../build/route-report.ts"
+import { formatPhases, formatReport, formatRules } from "../../build/route-report.ts"
 import { analyzeChunks, chunkSizeWarning, formatSize, formatTable, listOutput } from "../../build/report.ts"
 import type { HamurConfig } from "../../config/types.ts"
 import { isInside, watchFiles } from "../../dev/watch.ts"
@@ -173,7 +173,7 @@ async function buildOnce(
   }))
     out(line)
   for (const line of formatReport(outputs.report)) out(line)
-  if (debug) for (const line of formatRules(hamur)) out(line)
+  if (debug) for (const line of [...formatRules(hamur), ...formatPhases(outputs.report)]) out(line)
   if (values.json) {
     const file = join(hamur.options.outputDir, "report.json")
     await Bun.write(file, `${JSON.stringify(outputs.report, null, 2)}\n`)

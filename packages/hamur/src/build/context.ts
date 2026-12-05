@@ -59,6 +59,7 @@ import type { FixedParamsTable } from "../shared/fixed-params.ts"
 import type { ShellTable } from "../shared/shells.ts"
 import type { HighlightBlock, HighlightHookResult } from "../markdown/highlight/blocks.ts"
 import type { RouteRuleTable } from "../shared/route-rules.ts"
+import { setPhase, type BuildPhase, type PhaseTime } from "./phases.ts"
 import type { BuildReport } from "./route-report.ts"
 import type { PrerenderPage, PrerenderRun, PrerenderedPage } from "./prerender.ts"
 import type { RouteFilter } from "./route-filter.ts"
@@ -261,6 +262,8 @@ export interface HamurContext {
   env?: EnvState
   /** `--routes`; `routes` holds only the pages it keeps. */
   routeFilter?: RouteFilter
+  /** `createContext` writes `scan`, `build()` the rest. */
+  phases: Partial<Record<BuildPhase, PhaseTime>>
   debug: boolean
 }
 
@@ -486,6 +489,7 @@ async function resolveConfig(options: CreateContextOptions) {
     appEvents: { files: [], listeners: [] },
     templates: [],
     manifest: emptyManifest(),
+    phases: {},
     debug,
   } as unknown as HamurContext
   runHooksInContext(hamur, hooks)
@@ -559,6 +563,7 @@ const platformServesFiles = (preset: Preset | undefined): boolean =>
   (["iis-node", "aws-amplify"].includes(preset.name) || (!preset.serveStatic && preset.runtime !== "cloudflare"))
 
 export async function createContext(options: CreateContextOptions = {}): Promise<HamurContext> {
+  const scanStart = performance.now()
   const { hamur, hooks, debug, resolved, moduleKeys, moduleHooks, userKeys } = await resolveConfig(options)
 
   hamur.routeRules = routeRuleTable(hamur)
@@ -663,5 +668,6 @@ export async function createContext(options: CreateContextOptions = {}): Promise
   await registerVirtualModules(hamur)
   await typegen(hamur)
   await hooks.callHook("ready", hamur)
+  setPhase(hamur.phases, "scan", scanStart, performance.now())
   return hamur
 }

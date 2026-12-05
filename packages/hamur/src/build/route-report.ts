@@ -5,6 +5,7 @@ import { cachesAnswers, createRouteRules, finiteRouteRule, isrSeconds, type Rout
 import { clientOutDir } from "./client.ts"
 import type { HamurContext } from "./context.ts"
 import { isDynamicPage, leaves, pageUrl, probeOf } from "./prerender.ts"
+import { BUILD_PHASES, type BuildPhase, type PhaseTime } from "./phases.ts"
 import { formatSize } from "./report.ts"
 
 /** What `hamur build --json` writes to `.output/report.json`. */
@@ -16,6 +17,10 @@ export interface BuildReport {
     firstLoad: { bytes: number; gzip: number; files: string[] }
   }>
   server: Array<{ path: string; methods: string[] }>
+  /** Where the build's time went; `start` is `performance.now()` at the beginning of the phase, both in milliseconds with one decimal. */
+  phases: Record<BuildPhase, PhaseTime>
+  /** `off` without `build.cache`, `hit` when the client and server build came from the archive. */
+  cache: "off" | "miss" | "hit"
 }
 
 export type RouteMode = BuildReport["routes"][number]["mode"]
@@ -82,7 +87,11 @@ export async function clientSizes(hamur: HamurContext): Promise<ClientSizes> {
   return sizes
 }
 
-export function createReport(hamur: HamurContext, sizes: ClientSizes, prerendered: string[]): BuildReport {
+export function createReport(
+  hamur: HamurContext,
+  sizes: ClientSizes,
+  prerendered: string[],
+): Pick<BuildReport, "routes" | "server"> {
   const { options, manifest } = hamur
   const rules = createRouteRules(hamur.routeRules)
   const routes: BuildReport["routes"] = []
@@ -132,6 +141,16 @@ export function createReport(hamur: HamurContext, sizes: ClientSizes, prerendere
     .map(([path, methods]) => ({ path, methods: [...methods].sort() }))
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   return { routes, server }
+}
+
+/** `--debug`: one line per build phase in seconds, the cache's state beside `cache`, and the sum. */
+export function formatPhases(report: BuildReport): string[] {
+  const seconds = (ms: number) => (ms / 1000).toFixed(1).padStart(6)
+  const lines = ["", "Phases:"]
+  for (const name of BUILD_PHASES)
+    lines.push(`  ${name.padEnd(9)}${seconds(report.phases[name].ms)} s${name === "cache" ? `  ${report.cache}` : ""}`)
+  lines.push(`  ${"total".padEnd(9)}${seconds(BUILD_PHASES.reduce((sum, name) => sum + report.phases[name].ms, 0))} s`)
+  return lines
 }
 
 /** The printed route report: `Routes:`, `Server routes:` and the legend; nothing for an app without either. */

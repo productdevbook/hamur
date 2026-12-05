@@ -33,6 +33,8 @@ const same = <A, B>(_ok: Equal<A, B>) => {};
 same<BuildReport, {
   routes: Array<{ path: string; name?: string; mode: "script-free" | "spa" | "prerendered" | "cached" | "request"; firstLoad: { bytes: number; gzip: number; files: string[] } }>;
   server: Array<{ path: string; methods: string[] }>;
+  phases: Record<"scan" | "checks" | "cache" | "client" | "server" | "store" | "prerender" | "output", { start: number; ms: number }>;
+  cache: "off" | "miss" | "hit";
 }>(true);
 `,
   )

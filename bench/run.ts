@@ -2,8 +2,10 @@ import { appendFile, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs
 import { cpus, loadavg, platform, release } from "node:os"
 import { join } from "node:path"
 import { gzipSync } from "node:zlib"
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { readdirSync, readFileSync, statSync } from "node:fs"
 import { linkPackages } from "../tests/utils/app.ts"
+import { parseLargeAppArgs } from "./large-app/args.ts"
+import { largeAppMarkers, largeAppScenario } from "./large-app/scenario.ts"
 import {
   BUDGET_SECONDS,
   CONNECTIONS,
@@ -18,6 +20,7 @@ import {
   pageSource,
   rowSize,
   startProcess,
+  timedRun,
   verdict,
   type ClientBytes,
   type ClientBytesPart,
@@ -46,11 +49,17 @@ if (
     "asynccontext",
     "build-scale",
     "client-bytes",
+    "large-app",
   ].includes(scenario)
 )
   throw new Error(
-    `unknown scenario "${scenario}"; use all, frameworks, graphql, observability, react-rounds, i18n, asynccontext, build-scale or client-bytes`,
+    `unknown scenario "${scenario}"; use all, frameworks, graphql, observability, react-rounds, i18n, asynccontext, build-scale, client-bytes or large-app`,
   )
+const largeApp = scenario === "large-app" ? parseLargeAppArgs(process.argv.slice(3), process.env) : undefined
+if (largeApp && "error" in largeApp) {
+  console.error(largeApp.error)
+  process.exit(2)
+}
 
 const pkg = JSON.parse(await readFile(join(BENCH, "package.json"), "utf8")) as {
   devDependencies: Record<string, string>
@@ -1429,21 +1438,6 @@ function clientJsStats(dir: string): OutStats {
   return stats
 }
 
-function timedRun(cmd: string[], cwd: string): { seconds: number; rssMb: number | null; stdout: string } {
-  const hasTime = process.platform === "linux" && existsSync("/usr/bin/time")
-  const t0 = performance.now()
-  const r = Bun.spawnSync(hasTime ? ["/usr/bin/time", "-f", "%M", ...cmd] : cmd, {
-    cwd,
-    env: { ...process.env, NODE_ENV: "production" },
-    stdout: "pipe",
-    stderr: "pipe",
-  })
-  const seconds = (performance.now() - t0) / 1000
-  if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")} (cwd ${cwd}) exited ${r.exitCode}\n${r.stdout}\n${r.stderr}`)
-  const rss = hasTime ? Number(r.stderr.toString().trim().split("\n").at(-1)) / 1024 : NaN
-  return { seconds, rssMb: Number.isFinite(rss) ? rss : null, stdout: r.stdout.toString() }
-}
-
 interface ScaleRow {
   n: number
   label: string
@@ -1726,6 +1720,18 @@ const CB_SIZES = (process.env.SIZES ?? "1000").split(",").map(Number)
 const CB_FIXTURES = ["html", "preact", "react", "solid", "svelte", "vue"]
 const CB_RUNTIME_ROW_BYTES = 2048
 
+async function existingLargeAppSections(): Promise<string> {
+  const text = await readFile(DOCS, "utf8").catch(() => "")
+  let kept = ""
+  for (const framework of ["react", "vue"]) {
+    const { start, end } = largeAppMarkers(framework)
+    const from = text.indexOf(start)
+    const to = text.indexOf(end)
+    if (from !== -1 && to !== -1) kept += `\n${text.slice(from, to + end.length)}\n`
+  }
+  return kept
+}
+
 async function existingClientBytesSection(): Promise<string> {
   const text = await readFile(DOCS, "utf8").catch(() => "")
   const start = text.indexOf(CB_START)
@@ -1944,6 +1950,21 @@ async function clientBytesScenario(): Promise<string> {
     "",
   ]
   return out.join("\n")
+}
+
+if (largeApp && !("error" in largeApp)) {
+  const section = await largeAppScenario(largeApp)
+  const { start, end } = largeAppMarkers(largeApp.framework)
+  const text = await readFile(DOCS, "utf8").catch(() => "")
+  const from = text.indexOf(start)
+  const to = text.indexOf(end)
+  const next =
+    from === -1 || to === -1
+      ? `${text.replace(/\n*$/, "\n")}\n${section}`
+      : `${text.slice(0, from)}${section.replace(/\n$/, "")}${text.slice(to + end.length)}`
+  await writeFile(DOCS, next)
+  console.log(section)
+  process.exit(0)
 }
 
 if (scenario === "client-bytes") {
@@ -2252,6 +2273,7 @@ const asyncContextSection = await existingAsyncContextSection()
 const bunCompileSection = await existingBunCompileSection()
 const buildScaleSection = await existingBuildScaleSection()
 const clientBytesSection = await existingClientBytesSection()
+const largeAppSections = await existingLargeAppSections()
 await writeFile(
   DOCS,
   lines.join("\n") +
@@ -2262,6 +2284,7 @@ await writeFile(
     (asyncContextSection ? `\n${asyncContextSection}` : "") +
     (bunCompileSection ? `\n${bunCompileSection}` : "") +
     (buildScaleSection ? `\n${buildScaleSection}` : "") +
-    (clientBytesSection ? `\n${clientBytesSection}` : ""),
+    (clientBytesSection ? `\n${clientBytesSection}` : "") +
+    largeAppSections,
 )
 console.log(lines.join("\n"))
