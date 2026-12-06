@@ -1,0 +1,11 @@
+{
+  "name": "spike-qwik",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun run.ts"
+  },
+  "dependencies": {
+    "@qwik.dev/core": "2.0.0-rc.6"
+  }
+}
