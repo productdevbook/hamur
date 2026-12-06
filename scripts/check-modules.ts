@@ -14,9 +14,9 @@ export const REGISTRY = "apps/web/data/modules.json"
 export const missingRoots = (root: string): string[] => rootProblems("check-modules.ts", root, [REGISTRY])
 
 const LIST = "packages/hamur/src/cli/modules.ts"
-const FRAMEWORKS = ["angular", "html", "preact", "react", "solid", "svelte", "vue"]
-// "all" is the six adapters the modules ship entries for until the `./angular` entries land
-const ALL_FRAMEWORKS = FRAMEWORKS.filter((id) => id !== "angular")
+const FRAMEWORKS = ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"]
+// "all" is the six adapters the modules ship entries for until the `./angular` and `./qwik` entries land
+const ALL_FRAMEWORKS = FRAMEWORKS.filter((id) => id !== "angular" && id !== "qwik")
 
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== ""
 const names = (frameworks: readonly string[]) => [...frameworks].sort().join(", ")

@@ -4,6 +4,7 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import type { AppContext } from "../app/app.ts"
+import { definePayloadReducer } from "../app/payload.ts"
 import { createError, forbidden, notFound, unauthorized } from "../app/error.ts"
 import { clearState } from "../app/state.ts"
 import { setRouteMatching, type PageModule } from "../app/routes.ts"
@@ -52,6 +53,7 @@ import { createAppHandler, fetchDependency, type LazyRoute } from "./handler.ts"
 import type { RequestStore } from "../server/context.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
+import { cspHash } from "../shared/csp.ts"
 
 const typedLoad = <T>(load: Loader<T>) => load
 
@@ -6504,5 +6506,175 @@ describe("kept imports", () => {
     expect((await handler.fetch(new Request("http://localhost/api/text"))).status).toBe(200)
     expect((await handler.fetch(new Request("http://localhost/api/text"))).status).toBe(200)
     expect(calls).toBe(2)
+  })
+})
+
+describe("a resumable adapter's document", () => {
+  const TRIGGER = "function t(n,e,b){}"
+  const resumedManifest = {
+    entry: "/_hamur/e.js",
+    css: ["/_hamur/app.css"],
+    routes: { index: { js: ["/_hamur/index.js"], css: [] } },
+    importMap: { "#hamur-chunk/entry": "/_hamur/e.js", "#hamur-chunk/index": "/_hamur/index.js" },
+  }
+  const resumedHandler = (options: Partial<Parameters<typeof createAppHandler>[0]> = {}) =>
+    createAppHandler({
+      routes: [
+        {
+          ...route("index", "/"),
+          component: async () => ({ default: "index", meta: { title: "Home", track: () => {} } }) as PageModule,
+        },
+      ],
+      adapter: stringAdapter,
+      rootId: "r",
+      manifest: resumedManifest,
+      resumes: true,
+      startTrigger: TRIGGER,
+      ...options,
+    })
+  const html = (path = "/?q=1") => new Request(`http://localhost${path}`, { headers: { accept: "text/html" } })
+  const payloadOf = (text: string) =>
+    parse(text.match(/<script type="application\/json" id="__hamur_payload"[^>]*>(.*?)<\/script>/s)![1]!) as {
+      route: unknown
+    }
+  const call = `(${TRIGGER})("__hamur_start","/_hamur/e.js","/")`
+
+  test("has no entry script and no modulepreload, keeps the import map and the stylesheets, and carries the trigger after the payload; the payload's route is its meta without functions and its search", async () => {
+    const text = await (await resumedHandler().fetch(html())).text()
+    expect(text).not.toContain('<script type="module"')
+    expect(text).not.toContain("modulepreload")
+    expect(text).toContain('<script type="importmap">')
+    expect(text).toContain('<link rel="stylesheet" href="/_hamur/app.css">')
+    expect(text).toContain(`<script>${call}</script>`)
+    expect(text.indexOf(`<script>${call}`)).toBeGreaterThan(text.indexOf('id="__hamur_payload"'))
+    expect(payloadOf(text).route).toEqual({ meta: { title: "Home" }, params: {}, search: { q: "1" } })
+  })
+
+  test("the trigger carries the request's nonce, and a hash document lists its hash", async () => {
+    const nonced = await (await resumedHandler({ server: { csp: resolveCsp({}) } }).fetch(html())).text()
+    expect(nonced).toMatch(new RegExp(`<script nonce="[^"]+">${call.replace(/[()[\]{}.*+?^$|\\]/g, "\\$&")}</script>`))
+    const hashed = await resumedHandler({ server: { csp: resolveCsp({ mode: "hash" }) } }).fetch(html())
+    expect(hashed.headers.get("content-security-policy")).toContain(await cspHash(call))
+    expect(await hashed.text()).toContain(`<script>${call}</script>`)
+  })
+
+  test("with build.sri the import map's integrity covers the entry the trigger imports", async () => {
+    const text = await (
+      await resumedHandler({
+        manifest: { ...resumedManifest, integrity: { "/_hamur/e.js": "sha384-ZW50cnk=" } },
+      }).fetch(html())
+    ).text()
+    expect(text).toContain('"integrity":{"/_hamur/e.js":"sha384-ZW50cnk="}')
+  })
+
+  test("a page the server did not render keeps the entry script and writes the route's name", async () => {
+    const text = await (await resumedHandler({ ssr: false }).fetch(html())).text()
+    expect(text).toContain('<script type="module" src="/_hamur/e.js"></script>')
+    expect(text).not.toContain("__hamur_start")
+    expect(payloadOf(text).route).toBe("index")
+  })
+
+  test("without the trigger the entry script is back and the payload still carries the route; a non-resumable adapter writes the route's name", async () => {
+    const scripted = await (await resumedHandler({ startTrigger: undefined }).fetch(html())).text()
+    expect(scripted).toContain('<script type="module" src="/_hamur/e.js"></script>')
+    expect(scripted).toContain('<link rel="modulepreload" href="/_hamur/e.js">')
+    expect(payloadOf(scripted).route).toEqual({ meta: { title: "Home" }, params: {}, search: { q: "1" } })
+    const plain = await (await resumedHandler({ resumes: false, startTrigger: undefined }).fetch(html())).text()
+    expect(payloadOf(plain).route).toBe("index")
+  })
+
+  test("a meta key holding a function at any depth is left out of the payload's route; the page renders", async () => {
+    const response = await resumedHandler({
+      routes: [
+        {
+          ...route("index", "/"),
+          component: async () =>
+            ({
+              default: "index",
+              meta: { title: "Home", middleware: [() => {}], extra: { hook: () => {} }, tags: ["a"] },
+            }) as unknown as PageModule,
+        },
+      ],
+    }).fetch(html())
+    expect(response.status).toBe(200)
+    expect(payloadOf(await response.text()).route).toEqual({
+      meta: { title: "Home", tags: ["a"] },
+      params: {},
+      search: { q: "1" },
+    })
+  })
+
+  test("the payload's route carries the params the page's schemas validated", async () => {
+    const id = { "~standard": { version: 1, vendor: "test", validate: (value: unknown) => ({ value: Number(value) }) } }
+    const text = await (
+      await resumedHandler({
+        routes: [
+          {
+            ...route("user", "/u/:id"),
+            component: async () => ({ default: "user", meta: { params: { id } } }) as unknown as PageModule,
+          },
+        ],
+      }).fetch(html("/u/12"))
+    ).text()
+    expect(payloadOf(text).route).toEqual({ meta: {}, params: { id: 12 }, search: {} })
+  })
+
+  test("a meta value an app payload reducer writes stays in the payload's route", async () => {
+    class Money {
+      constructor(readonly cents: number) {}
+    }
+    const text = await (
+      await resumedHandler({
+        routes: [
+          {
+            ...route("index", "/"),
+            component: async () => ({ default: "index", meta: { price: new Money(5) } }) as unknown as PageModule,
+          },
+        ],
+        plugins: [
+          {
+            name: "money",
+            load: async () => ({
+              default: (app: AppContext) =>
+                definePayloadReducer(app, "Money", (value) => value instanceof Money && { c: value.cents }),
+            }),
+          },
+        ],
+      }).fetch(html())
+    ).text()
+    expect(text).toContain('"price":["$P","Money",{"c":5}]')
+  })
+
+  test("a streamed page whose async data redirected after the stream began keeps the entry script, so the client follows the redirect on load", async () => {
+    const response = await resumedHandler({
+      adapter: {
+        render: async (ctx: RenderContext) => {
+          ctx.app.asyncData.fetch("k", async () => {
+            await delay(20, undefined)
+            throw redirect("/login")
+          })
+          return { body: streamOf(["<p>x</p>"]) }
+        },
+      },
+    }).fetch(html())
+    const text = await response.text()
+    expect(response.status).toBe(200)
+    expect(text).toContain('<script type="module" src="/_hamur/e.js"></script>')
+    expect(text).not.toContain("__hamur_start")
+  })
+
+  test("a data-only page keeps the entry script, so its page mounts on load", async () => {
+    const text = await (
+      await resumedHandler({
+        routes: [
+          {
+            ...route("index", "/"),
+            component: async () => ({ default: "index", meta: { ssr: "data-only" } }) as PageModule,
+          },
+        ],
+      }).fetch(html())
+    ).text()
+    expect(text).toContain('<script type="module" src="/_hamur/e.js"></script>')
+    expect(text).not.toContain("__hamur_start")
   })
 })

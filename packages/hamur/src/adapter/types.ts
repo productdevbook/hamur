@@ -200,6 +200,8 @@ export interface Adapter {
   keepAliveOutlet?: string
   /** Whether its `Await` writes a held value (`isHeld`) as its fallback and lets the render end without it; without it the build refuses a `prerender: "shell"` route. */
   shells?: boolean
+  /** The server's document resumes with no component code: `hamur build`'s client loads no route module until the first navigation, and its entry may wait for the first link event; `hydrate` gets `{ components: [] }` as `ctx.tree`. */
+  resumes?: true
 }
 
 /** A server-only component `app/components/**\/<Name>.server.<ext>` as the build hands it to `Adapter.serverComponent`. */

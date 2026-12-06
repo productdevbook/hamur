@@ -146,7 +146,7 @@ export interface IslandsConfig {
   libraries?: Array<"react" | "preact" | "vue" | "svelte" | "solid">
 }
 
-export type FrameworkId = "react" | "vue" | "preact" | "svelte" | "solid" | "html" | "angular" | (string & {})
+export type FrameworkId = "react" | "vue" | "preact" | "svelte" | "solid" | "html" | "angular" | "qwik" | (string & {})
 
 /** The presets that ship with Hamur; any other string is a third-party preset. */
 export type PresetId =

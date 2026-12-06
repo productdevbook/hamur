@@ -64,9 +64,19 @@ test("a duplicate name fails", () => {
 
 test("an unknown framework id fails", () => {
   expect(
-    report([entry(), alpine(), entry({ name: "x", npm: "x", firstParty: false, frameworks: ["react", "qwik"] })]),
+    report([entry(), alpine(), entry({ name: "x", npm: "x", firstParty: false, frameworks: ["react", "lit"] })]),
   ).toEqual([
-    'modules.json entry "x" has unknown framework "qwik"; use angular, html, preact, react, solid, svelte, vue',
+    'modules.json entry "x" has unknown framework "lit"; use angular, html, preact, qwik, react, solid, svelte, vue',
+  ])
+})
+
+test("qwik is a framework id and all does not expand to it", () => {
+  expect(
+    report([entry(), alpine(), entry({ name: "x", npm: "x", firstParty: false, frameworks: ["qwik", "react"] })]),
+  ).toEqual([])
+  const withQwik = [{ ...LIST[0]!, libraries: [...ALL, "qwik"] }, LIST[1]!]
+  expect(checkModules(registry([entry(), alpine()]), withQwik).map((v) => v.detail)).toEqual([
+    'modules.json entry "i18n" lists frameworks html, preact, react, solid, svelte, vue; packages/hamur/src/cli/modules.ts lists html, preact, qwik, react, solid, svelte, vue',
   ])
 })
 

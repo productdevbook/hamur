@@ -243,8 +243,10 @@ export interface ClientOptions {
   discoverRoutes?: typeof createRouteDiscovery
   /** The first segments the build wrote a route manifest file for. */
   routeSegments?: string[]
-  /** The clicks the client entry held before `start` (`holdClicks`), when the adapter's `hydrationCanBeAborted` is set. */
+  /** The clicks the client entry held before `start` (`holdClicks`), when the adapter's `hydrationCanBeAborted` is set, or the start trigger held. */
   clicks?: HeldClicks
+  /** `Adapter.resumes` of a `hamur build`: on a document the server rendered, other than a data-only page, no module of the route loads before the first navigation, and `errorPage` is its loader. */
+  resumes?: boolean
 }
 
 /** The listener `holdClicks` installed. */
@@ -575,10 +577,13 @@ async function startApp(
     routeSegments = [],
     clicks,
     serverIslands,
+    resumes = false,
   }: ClientOptions,
   painted: Promise<void>,
 ): Promise<void> {
   const { payload, deferred, pending } = readPayload()
+  const loadErrorPage = resumes ? (errorPage as (() => Promise<{ default?: unknown }>) | undefined) : undefined
+  if (resumes) errorPage = undefined
   if (typeof payload.baseURL === "string") baseURL = payload.baseURL
   setPublicOrigin(typeof payload.origin === "string" ? payload.origin : undefined)
   setRouteBase(baseURL)
@@ -632,6 +637,8 @@ async function startApp(
   const setRootHTML = rootHTMLWriter(root)
   const removeSpaLoader = () => document.getElementById(spaLoaderId())?.remove()
   const hydrating = payload.serverRendered === undefined ? root.hasChildNodes() : payload.serverRendered === true
+  const resumed = resumes && hydrating && typeof payload.dataOnly !== "string"
+  if (loadErrorPage && !resumed) errorPage = (await loadErrorPage()).default
   const buildFile = (url: string) => {
     const integrity = integrityOf(url)
     return integrity ? { integrity, crossOrigin } : undefined
@@ -760,6 +767,7 @@ async function startApp(
     scrollBehavior,
     discovery,
     start: shownURL,
+    ...(resumed ? { resumed, loadErrorPage } : {}),
   }
   /** The kept units, made before the first paint when the config or the first page turns keep-alive on. */
   const keepAliveFor = async (meta: ResolvedRoute["meta"]): Promise<void> => {
@@ -826,7 +834,7 @@ async function startApp(
         () => (hydrating ? adapter.hydrate(context) : adapter.mount(context)),
         { phase: hydrating ? "hydrate" : "mount" },
       )
-      handOverClicks(navigator, clicks, takeover !== undefined || !hydrating)
+      handOverClicks(navigator, clicks, takeover !== undefined || !hydrating || resumed)
       await (takeover ? hydratedOrReplaced(painting, takeover) : painting)
       heldHead?.release()
       if (later && !navigatorPainted) {
@@ -872,11 +880,15 @@ async function startApp(
   }
   const renderError = (props: ErrorPageProps) => {
     payload.error = props
-    return render(errorRoute(url), () => errorTree(errorPage, toHamurError(props), props, app.error!.clear), props)
+    return render(
+      errorRoute(url),
+      () => (resumed ? { components: [] } : errorTree(errorPage, toHamurError(props), props, app.error!.clear)),
+      props,
+    )
   }
 
   if (payload.error) {
-    if (errorPage !== undefined) await renderError(payload.error as ErrorPageProps)
+    if (errorPage !== undefined || (resumed && loadErrorPage)) await renderError(payload.error as ErrorPageProps)
     return
   }
 
@@ -923,10 +935,11 @@ async function startApp(
       : chain.findIndex(
           (entry) => boundaryId(entry, "error") === served.id || boundaryId(entry, "not-found") === served.id,
         )
-  if (served && servedAt === -1) return errorPage === undefined ? undefined : renderError(served.error)
+  if (served && servedAt === -1)
+    return errorPage === undefined && !(resumed && loadErrorPage) ? undefined : renderError(served.error)
   let modules
   try {
-    modules = await loadModules(match.chain)
+    modules = resumed ? [] : await loadModules(match.chain)
   } catch (raw) {
     if (!isChunkError(raw)) throw raw
     const error = await chunkFailed(raw)
@@ -940,7 +953,7 @@ async function startApp(
   const clearError = (options?: ClearErrorOptions) => app.error!.clear(options)
   try {
     if (page && (!hydrating || served)) await refuseUnlisted(page, fixedParams, caught)
-    route = await resolveSearch(route, modules, caught)
+    route = resumed ? resumedRoute(route, payload.route) : await resolveSearch(route, modules, caught)
     if (hydrating && payload.layout !== undefined) route.meta.layout = payload.layout as typeof route.meta.layout
     let shownTo = served ? servedAt : match.chain.length
     const layoutChain = (): LazyRoute[] => {
@@ -1180,53 +1193,56 @@ async function startApp(
       setRouteHeads(app.head, heads)
       if (!hydrating) app.head.apply()
     }
-    const [layout, rootComponent, boundaries, templates, slots] = await Promise.all([
-      loadLayout(route.meta, layouts),
-      loadAppRoot(appRootOf(appRoot, route.meta)),
-      loadBoundaries(match.chain),
-      loadTemplates(match.chain),
-      loadSlots(match),
-      keepAliveFor(route.meta),
-    ])
-    const shown = boundary
-    if (lost && shown && shown.id === outletId)
-      tree = notFoundTree(
-        match,
-        modules,
-        layout,
-        rootComponent,
-        boundaries,
-        await loadNotFound(lost),
-        shown.error,
-        clearError,
-      )
-    else
-      tree = shown
-        ? boundaryTree(match, modules, layout, rootComponent, boundaries, shownTo, shown.error, clearError)
-        : renderTree(match, modules, layout, rootComponent, boundaries, templates, route)
-    tree = withOutlets(tree, match, slots, route)
-    const dataOnlyAt =
-      hydrating && typeof payload.dataOnly === "string"
-        ? chain.findIndex((entry) => entry.name === payload.dataOnly)
-        : -1
-    if (dataOnlyAt !== -1) {
-      later = tree
-      tree = withOutlets(
-        dataOnlyTree(
+    if (resumed) tree = { components: [] }
+    else {
+      const [layout, rootComponent, boundaries, templates, slots] = await Promise.all([
+        loadLayout(route.meta, layouts),
+        loadAppRoot(appRootOf(appRoot, route.meta)),
+        loadBoundaries(match.chain),
+        loadTemplates(match.chain),
+        loadSlots(match),
+        keepAliveFor(route.meta),
+      ])
+      const shown = boundary
+      if (lost && shown && shown.id === outletId)
+        tree = notFoundTree(
           match,
           modules,
           layout,
           rootComponent,
           boundaries,
-          templates,
+          await loadNotFound(lost),
+          shown.error,
+          clearError,
+        )
+      else
+        tree = shown
+          ? boundaryTree(match, modules, layout, rootComponent, boundaries, shownTo, shown.error, clearError)
+          : renderTree(match, modules, layout, rootComponent, boundaries, templates, route)
+      tree = withOutlets(tree, match, slots, route)
+      const dataOnlyAt =
+        hydrating && typeof payload.dataOnly === "string"
+          ? chain.findIndex((entry) => entry.name === payload.dataOnly)
+          : -1
+      if (dataOnlyAt !== -1) {
+        later = tree
+        tree = withOutlets(
+          dataOnlyTree(
+            match,
+            modules,
+            layout,
+            rootComponent,
+            boundaries,
+            templates,
+            route,
+            dataOnlyAt,
+            await loadPending(chain[dataOnlyAt]!),
+          ),
+          match,
+          slots,
           route,
-          dataOnlyAt,
-          await loadPending(chain[dataOnlyAt]!),
-        ),
-        match,
-        slots,
-        route,
-      )
+        )
+      }
     }
   } catch (raw) {
     if (isChunkError(raw)) {
@@ -1261,6 +1277,16 @@ async function readLinkedParts(
     }),
   )
   return failed
+}
+
+/** `route` with the `meta`, `params` and `search` the server wrote into `payload.route` for a resumable adapter. */
+function resumedRoute(route: ResolvedRoute, written: unknown): ResolvedRoute {
+  const { meta, params, search } = (typeof written === "object" && written !== null ? written : {}) as {
+    meta?: ResolvedRoute["meta"]
+    params?: ResolvedRoute["params"]
+    search?: ResolvedRoute["search"]
+  }
+  return { ...route, meta: { ...route.meta, ...meta }, ...(params ? { params } : {}), ...(search ? { search } : {}) }
 }
 
 /** The route boundary the server rendered in the document, from `payload.boundary`. */

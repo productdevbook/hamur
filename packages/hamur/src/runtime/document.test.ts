@@ -14,6 +14,8 @@ import {
   replaceDeferred,
   speculationRulesTag,
   speculationRulesText,
+  startTriggerScript,
+  startTriggerText,
   stylePreloads,
   swapScript,
   withImportMap,
@@ -402,4 +404,24 @@ test("a stylesheet with text in subresources.inline is a <style data-hamur-href>
     `<link rel="stylesheet" href="/_hamur/app.css">`,
     `<style data-hamur-href="/_hamur/route.css" data-hamur-css>p{q:r}</style>`,
   ])
+})
+
+test("startTriggerText calls the build's function with the app's start global, the entry and the base, each escaped for a script; startTriggerScript carries the nonce", () => {
+  expect(startTriggerText("function t(){}", "/_hamur/e.js", "/docs/")).toBe(
+    '(function t(){})("__hamur_start","/_hamur/e.js","/docs/")',
+  )
+  expect(startTriggerText("function t(){}", "/x</script>.js", "/", "shop")).toBe(
+    '(function t(){})("__shop_start","/x\\u003c/script>.js","/")',
+  )
+  expect(startTriggerScript("x()", N)).toBe(`<script nonce="${N}">x()</script>`)
+  expect(startTriggerScript("x()")).toBe("<script>x()</script>")
+})
+
+test("startTriggerText gives an app other than the default one its root's id, so the trigger listens inside that root only", () => {
+  expect(startTriggerText("function t(){}", "/e.js", "/", "shop", "__shop")).toBe(
+    '(function t(){})("__shop_start","/e.js","/","__shop")',
+  )
+  expect(startTriggerText("function t(){}", "/e.js", "/", "hamur", "__hamur")).toBe(
+    '(function t(){})("__hamur_start","/e.js","/")',
+  )
 })

@@ -391,7 +391,7 @@ import {
 } from "../shared/prerender.ts"
 import { payloadTypesOf } from "../app/payload.ts"
 import { dumpHydration } from "../app/hydration.ts"
-import { formatPath, stringify, type DeferredWrite } from "../shared/serialize.ts"
+import { formatPath, stringify, type DeferredWrite, type PayloadTypes } from "../shared/serialize.ts"
 import { deferredEntries, settledOf } from "../shared/deferred.ts"
 import { deferValues, settleWithin, type DeferredValues, type SettlingValues } from "./deferred.ts"
 import { resolveStaticPath, servePublic, staticCandidates, type StaticOptions } from "../shared/static.ts"
@@ -492,6 +492,8 @@ import {
   embeddedPayload,
   entryScript,
   envScript,
+  startTriggerScript,
+  startTriggerText,
   importMapTag,
   importMapText,
   nonceMeta,
@@ -685,6 +687,10 @@ export interface AppHandlerOptions {
   asyncContext?: () => AsyncContext<RequestStore> | undefined
   /** The adapter's library id, the `hamur.adapter` attribute of a render span. */
   adapterName?: string
+  /** `Adapter.resumes` of a `hamur build`: a page's payload carries the route's `meta` (the keys it can serialize), `params` and `search` as `route`. */
+  resumes?: boolean
+  /** The minified `startTrigger` of a resumed build whose client has nothing to run on load: a page the server rendered carries it in place of the entry's script and preloads. */
+  startTrigger?: string
   /** The app's `package.json` name and version and Hamur's version, from the build. */
   resourceInfo?: ResourceInfo
   /** `hamur dev` only: exporters added to the tracer when tracing is on. */
@@ -1025,6 +1031,24 @@ function withoutHopByHop(source: Headers, extra: string[]): Headers {
 }
 
 /** `lost`: the URL matches no page, so the not-found component in the `Outlet` of the chain's last route, or the root one, shows too. `slots`: what the slots render. */
+/** What a resumable adapter's client reads of the route before its modules load: the `meta` keys the payload can carry, and the validated `params` and `search`. */
+function resumedRoute(
+  route: ResolvedRoute,
+  types: PayloadTypes | undefined,
+): Pick<ResolvedRoute, "meta" | "search"> & Partial<Pick<ResolvedRoute, "params">> {
+  const meta = Object.fromEntries(Object.entries(route.meta).filter(([, value]) => carried(value, types)))
+  return { meta, ...(carried(route.params, types) ? { params: route.params } : {}), search: route.search }
+}
+
+function carried(value: unknown, types: PayloadTypes | undefined): boolean {
+  try {
+    stringify(value, "meta", undefined, types)
+    return true
+  } catch {
+    return false
+  }
+}
+
 function routeAssets(manifest: Manifest, chain: LazyRoute[], layout?: string, lost = false, slots: string[] = []) {
   const shown = lost
     ? [chain.length ? manifest.outletNotFound?.[chain.at(-1)!.name] : manifest.notFound?.[ROOT_NOT_FOUND_ID]]
@@ -1161,6 +1185,8 @@ export function createAppHandler({
   logSink,
   asyncContext,
   adapterName,
+  resumes = false,
+  startTrigger,
   resourceInfo = {},
   spanExporters = [],
   createMetrics,
@@ -1426,6 +1452,8 @@ export function createAppHandler({
   const fileAnswers = new WeakSet<HamurEvent>()
   const importMapSource = importMapText(manifest.importMap, manifest.integrity)
   let importMapHash: Promise<string> | undefined
+  const triggerText = startTrigger && startTriggerText(startTrigger, manifest.entry, renderBase, appId, rootId)
+  let triggerHash: Promise<string> | undefined
   const speculation = speculationRules
     ? {
         client: speculationRulesText(speculationRules, true, { baseURL, paths, routeRules }),
@@ -2084,7 +2112,7 @@ export function createAppHandler({
       }
 
       const payload: Payload = {
-        route: route.name,
+        route: resumes && serverRendered ? resumedRoute(route, app && payloadTypesOf(app)) : route.name,
         data,
         state: {},
         config: configsOf(event).config,
@@ -2341,9 +2369,19 @@ export function createAppHandler({
         log.hamur.warn(devIslands)
       }
       const unscripted = bare || (islandPage !== undefined && !shipped)
+      const triggered =
+        triggerText &&
+        serverRendered &&
+        !unscripted &&
+        islandPage === undefined &&
+        payload.dataOnly === undefined &&
+        app?.asyncData.redirected() === undefined
+          ? triggerText
+          : ""
       const kind = bare || islandPage ? "bare" : "client"
       const rulesText = speculation && rule.speculation !== false ? speculation[kind] : ""
       if (rulesText && scriptHashes) scriptHashes.push(await (speculationHashes[kind] ??= cspHash(rulesText)))
+      if (triggered && scriptHashes) scriptHashes.push(await (triggerHash ??= cspHash(triggered)))
       const policy =
         mode &&
         (await documentPolicy(
@@ -2356,7 +2394,14 @@ export function createAppHandler({
           url.pathname,
           islandPage ? (shipped ?? { entry: "", js: [] }) : routeAssets(manifest, chain, layout, outlet, slotAssets),
         ))
-      const routeTags = routeAssetTags(chain, layout, nonce, bare || islandPage !== undefined, outlet, slotAssets)
+      const routeTags = routeAssetTags(
+        chain,
+        layout,
+        nonce,
+        bare || islandPage !== undefined || triggered !== "",
+        outlet,
+        slotAssets,
+      )
       let headTags = withImportMap(
         documentTags(event, documentHead.head, nonce, unscripted, speculationRulesTag(rulesText, nonce)),
         ...(unscripted ? [] : routeTags.styles),
@@ -2414,7 +2459,7 @@ export function createAppHandler({
                   written,
                 ),
                 envScript(env, nonce, taintCheck(event, dev), appId),
-                entryScript(manifest.entry, nonce, subresources),
+                triggered ? startTriggerScript(triggered, nonce) : entryScript(manifest.entry, nonce, subresources),
                 ...documentHead.bodyClose,
               ],
         ...(nonce ? { nonce } : {}),

@@ -444,6 +444,10 @@ export interface NavigatorOptions {
   }
   /** The first page was hydrated from server HTML, so `appear` never runs for it. */
   hydrated?: boolean
+  /** The first page resumed with none of its modules loaded: the first navigation loads them beside the target's and rebuilds the page on screen before its leave step. */
+  resumed?: boolean
+  /** The error page's loader while `errorPage` is not loaded; the first navigation of a resumed page loads it. */
+  loadErrorPage?: () => Promise<unknown>
 }
 
 /** Config `app.data`. */
@@ -934,6 +938,8 @@ export function createNavigator({
   loadKeepAliveOutlet,
   navigation,
   hydrated = false,
+  resumed = false,
+  loadErrorPage,
   history: given,
   scrollBehavior,
   appId = bundleAppId(),
@@ -1408,6 +1414,11 @@ export function createNavigator({
   let shownReads: Record<string, UrlReads> = {}
   /** The routes on screen whose data is the build's, from a payload file or the prerendered document, so no other page keeps it. */
   let fileRoutes = new Set<string>()
+  /** The resumed page's hook chain until its modules loaded. */
+  let resumedChain: HookChain | undefined
+  let resumePending = resumed
+  /** The rebuild of the resumed page's route every caller of `resumeShown` awaits; `undefined` in it when no route was rebuilt. */
+  let resuming: Promise<{ shown: ResolvedRoute; route: ResolvedRoute } | undefined> | undefined
   if (initialMatch && currentRoute) {
     paintedPage = {
       names: initialMatch.chain.map((record) => record.name),
@@ -1420,8 +1431,11 @@ export function createNavigator({
       route: currentRoute,
       search: startURL.search,
     }
-    initial.loading = loadModules(initial.records, false).then((modules) => void (initial.modules = modules), noop)
-    void initial.loading.then(() => (initial.loading = undefined))
+    if (resumed) resumedChain = initial
+    else {
+      initial.loading = loadModules(initial.records, false).then((modules) => void (initial.modules = modules), noop)
+      void initial.loading.then(() => (initial.loading = undefined))
+    }
     hookChain = initial
     guardChain = initial
   }
@@ -2844,6 +2858,45 @@ export function createNavigator({
     chain.forEach((record, at) => shownPages.set(record, modules[at]!))
     return modules
   }
+  /** Loads the resumed page's modules and the error page, then sets the route, hook chain and route heads a hydrating start would have set; `record`'s `from` becomes that route. */
+  async function resumeShown(record?: Attempt): Promise<void> {
+    if (!resumePending) return
+    resuming ??= rebuildShown().catch((error: unknown) => {
+      resuming = undefined
+      throw error
+    })
+    const rebuilt = await resuming
+    if (rebuilt && record && record.from === rebuilt.shown) {
+      record.from = rebuilt.route
+      record.nav.from = rebuilt.route
+    }
+  }
+  async function rebuildShown(): Promise<{ shown: ResolvedRoute; route: ResolvedRoute } | undefined> {
+    const chain = resumedChain
+    const [modules, page] = await Promise.all([chain ? loadModules(chain.records) : [], loadErrorPage?.()])
+    if (loadErrorPage) errorPage ??= (page as { default?: unknown } | undefined)?.default
+    const shown = currentRoute
+    const match = matchPath(startURL.pathname)
+    if (!chain || !shown || !match || errorPageRendered || chain !== hookChain) {
+      resumePending = false
+      return undefined
+    }
+    const built = await resolveSearch(toResolvedRoute(startURL, match, modules), modules)
+    const meta = shown.meta.layout === undefined ? built.meta : { ...built.meta, layout: shown.meta.layout }
+    const route: ResolvedRoute = { ...shown, params: built.params, search: built.search, meta, matched: built.matched }
+    const heads = [
+      ...metaHeads(route),
+      ...(await screenHeads(match, route, startURL, (shownPayload.data ?? {}) as Record<string, unknown>)),
+    ]
+    resumePending = false
+    if (currentRoute !== shown || errorPageRendered) return undefined
+    currentRoute = route
+    chain.modules = modules
+    chain.route = route
+    if (paintedPage) paintedPage = { ...paintedPage, meta: route.meta }
+    setRouteHeads(app.head as Partial<Head> | undefined, heads)
+    return { shown, route }
+  }
   /** A `Link query` whose target is the page on screen: its query without the keys at their default. */
   async function trimmedTarget(to: string): Promise<string> {
     const url = new URL(to, appLocation())
@@ -2892,6 +2945,7 @@ export function createNavigator({
     failed?: (error: unknown) => void,
     done?: () => void,
     direction?: string,
+    record?: Attempt,
   ): Promise<void> {
     const stale = () => id !== counter
     const reload = (error: unknown) => {
@@ -2904,6 +2958,7 @@ export function createNavigator({
     let extras: [ResolvedLayout | undefined, unknown, (Covering | undefined)[], unknown[], LoadedSlot[]]
     let loadHeads: HeadInput[] = []
     try {
+      await resumeShown(record)
       modules = await loadModules(match.chain)
       route = await resolveSearch(toResolvedRoute(url, match, modules), modules)
       const [layout, rootComponent, boundaries, templates, slots] = await Promise.all([
@@ -2988,7 +3043,7 @@ export function createNavigator({
   ): Promise<void> {
     const url = new URL(to, appLocation())
     const record = run.attempt
-    const { from } = record
+    let { from } = record
     let target: ResolvedRoute | undefined
     let undone: Promise<void> | undefined
     const undoPop = () => {
@@ -3089,6 +3144,8 @@ export function createNavigator({
         },
         (error) => void (record.error = toPageError(error)),
         () => settle(record, { commit: true }),
+        undefined,
+        record,
       ).catch((error) => void (record.error = toPageError(error)))
       return
     }
@@ -3364,12 +3421,13 @@ export function createNavigator({
     const chunkStart = now()
     void readPayloadList()
     try {
-      modules = await loadModules(match.chain)
+      ;[modules] = await Promise.all([loadModules(match.chain), resumeShown(record)])
     } catch (error) {
       return isChunkError(error) ? chunkFail(error) : fail(error)
     }
     record.chunkMs += now() - chunkStart
     if (stale()) return
+    from = record.from
     let route: ResolvedRoute
     let redirect: HamurRedirect | HamurRewrite | false | undefined
     const navigationContext = createRouteContextValues()
@@ -5465,7 +5523,18 @@ export function createNavigator({
         throw shownDuringUpdate
       }
       if (!isReporting()) appError(error, "navigation")
-      if (!showErrorPage(error, pageURL())) logClient("error", error)
+      const url = pageURL()
+      if (errorPage === undefined && resumePending && loadErrorPage) {
+        void loadErrorPage().then(
+          (page) => {
+            errorPage ??= (page as { default?: unknown } | undefined)?.default
+            if (!showErrorPage(error, url)) logClient("error", error)
+          },
+          (pageError: unknown) => logClient("error", pageError),
+        )
+        return
+      }
+      if (!showErrorPage(error, url)) logClient("error", error)
     },
     async clear(options = {}) {
       const { redirect } = options

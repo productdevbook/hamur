@@ -4,6 +4,7 @@ import { createError, type HamurError } from "./error.ts"
 import { locationHref, withBase, type CheckedTarget, type RouteLocation } from "./location.ts"
 import type { Navigator } from "./navigator.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { appGlobal } from "../shared/app-id.ts"
 
 const BRAND = Symbol.for("hamur.redirect")
 const APP_PATH = Symbol.for("hamur.redirect.appPath")
@@ -197,6 +198,18 @@ export function setNavigateTarget(target: NavigateTarget | undefined): void {
   navigateTarget = target
 }
 
+/** The start trigger's `__<appId>_start()` of a resumed document while no navigator exists. */
+function triggeredStart(): Promise<void> | undefined {
+  if (navigateTarget || middlewareRuns > 0) return undefined
+  const start = (globalThis as Record<string, unknown>)[appGlobal("_start")]
+  return typeof start === "function" ? (start as () => Promise<void>)() : undefined
+}
+
+/** `next` once the start made a navigator; a start that made none leaves the navigation undone. */
+function afterStart(next: () => Promise<void>): Promise<void> {
+  return navigateTarget ? next() : Promise.resolve()
+}
+
 /** Runs one route middleware step: `navigateTo` called while it runs throws a redirect, which the middleware runner returns. */
 export async function inMiddleware<T>(run: () => Promise<T>): Promise<T> {
   middlewareRuns++
@@ -250,13 +263,13 @@ export function navigateTo<T extends string = string, E extends boolean = false>
   to: CheckedTarget<T, E> | RouteLocation,
   options?: Omit<NavigateToOptions, "external"> & { external?: E },
 ): Promise<void>
-export function navigateTo(
-  to: string | RouteLocation,
-  { replace = false, external = false, document, redirectCode = 302, open }: NavigateToOptions = {},
-): Promise<void> {
+export function navigateTo(to: string | RouteLocation, options: NavigateToOptions = {}): Promise<void> {
+  const { replace = false, external = false, document, redirectCode = 302, open } = options
   if (open && navigateTarget) return openWindow(to, open, external, navigateTarget)
   if (open && (import.meta as { dev?: boolean }).dev)
     logClient("warn", `[hamur] ${diagnostic("HAMUR_W3013", "navigateTo() open is ignored on the server")}`)
+  const starting = triggeredStart()
+  if (starting) return starting.then(() => afterStart(() => navigateTo(to, options)))
   if (middlewareRuns > 0 || !navigateTarget) throw redirect(to, { status: redirectCode, external })
   const { navigator, href, origin } = navigateTarget
   if (typeof to === "string") assertLinkProtocol(to)
@@ -280,8 +293,11 @@ export function refreshData(key?: string | readonly string[]): Promise<void> {
 /** Follows the redirect of a server answer, whose `to` already carries the base: as `navigateTo`, without adding the base again. */
 export function navigateToHref(
   to: string,
-  { replace = false, external = false, document }: { replace?: boolean; external?: boolean; document?: true } = {},
+  options: { replace?: boolean; external?: boolean; document?: true } = {},
 ): Promise<void> {
+  const { replace = false, external = false, document } = options
+  const starting = triggeredStart()
+  if (starting) return starting.then(() => afterStart(() => navigateToHref(to, options)))
   if (middlewareRuns > 0 || !navigateTarget) throw hrefRedirect(to, { document, ...(replace ? { replace: true } : {}) })
   const { navigator, origin } = navigateTarget
   if (!external && isExternal(appTarget(to, false), origin)) throw externalTargetError(to)

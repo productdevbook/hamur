@@ -121,7 +121,7 @@ async function compile(
   const deploymentId = vercelDeploymentId(hamur)
   if (deploymentId) hamur.manifest.deploymentId = deploymentId
   if (client.specifiers) hamur.manifest.routeManifest = routeManifest(hamur, client.specifiers)
-  await hamur.hooks.callHook("build:manifest", hamur.manifest)
+  await hamur.hooks.callHook("build:manifest", hamur.manifest, { metafile: client.output.metafile! })
   emitIcons(hamur)
   emitMetadataImages(hamur)
   await trace.step("close-unreached", () => closeUnreachedHandlers(hamur, clientOutDir(hamur)))

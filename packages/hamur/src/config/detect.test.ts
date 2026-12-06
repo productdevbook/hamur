@@ -83,10 +83,16 @@ test("@hamur/adapter-angular beside @hamur/adapter-react fails with both listed"
   )
 })
 
-test("no adapter fails with HAMUR_E0002 listing the seven first-party packages", async () => {
+test("an app that depends on @hamur/adapter-qwik alone detects qwik", async () => {
+  const root = await app(["@hamur/adapter-qwik"], { "@hamur/adapter-qwik": ADAPTER })
+  expect(await findAdapterDependencies(root)).toEqual(["qwik"])
+  expect(await detectFramework(root)).toBe("qwik")
+})
+
+test("no adapter fails with HAMUR_E0002 listing the eight first-party packages", async () => {
   const root = await app([], {})
   await expect(detectFramework(root)).rejects.toThrow(
-    "No Hamur adapter found (looked for @hamur/adapter-react, @hamur/adapter-vue, @hamur/adapter-preact, @hamur/adapter-svelte, @hamur/adapter-solid, @hamur/adapter-html and @hamur/adapter-angular in dependencies and devDependencies). ",
+    "No Hamur adapter found (looked for @hamur/adapter-react, @hamur/adapter-vue, @hamur/adapter-preact, @hamur/adapter-svelte, @hamur/adapter-solid, @hamur/adapter-html, @hamur/adapter-angular and @hamur/adapter-qwik in dependencies and devDependencies). ",
   )
 })
 

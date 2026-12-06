@@ -14,6 +14,7 @@ import {
   globalAccess,
   modulesId,
   payloadId,
+  scopedApp,
 } from "../shared/app-id.ts"
 import type { ClientPaths } from "../app/client-paths.ts"
 import type { SpeculationRules } from "../config/types.ts"
@@ -408,6 +409,22 @@ export function entryScript(entry: string, nonce?: string, subresources: Subreso
   return entry
     ? `<script type="module" src="${escapeHtml(entry)}"${attributes(undefined, entry, nonce, subresources)}></script>`
     : ""
+}
+
+/** The start trigger's call: `source` is the minified `startTrigger` the build wrote, given its global, the entry's URL, the base and, for an app other than the default one, its root's id. */
+export function startTriggerText(
+  source: string,
+  entry: string,
+  baseURL: string,
+  appId = DEFAULT_APP_ID,
+  rootId?: string,
+): string {
+  const scope = scopedApp(appId) && rootId !== undefined ? `,${jsonForScript(rootId)}` : ""
+  return `(${source})(${jsonForScript(appGlobal("_start", appId))},${jsonForScript(entry)},${jsonForScript(baseURL)}${scope})`
+}
+
+export function startTriggerScript(text: string, nonce?: string): string {
+  return `<script${nonceAttr(nonce)}>${text}</script>`
 }
 
 export interface RootElement {

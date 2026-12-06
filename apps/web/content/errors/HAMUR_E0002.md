@@ -1,7 +1,7 @@
 ## Message
 
 ```text
-HAMUR_E0002 No Hamur adapter found (looked for @hamur/adapter-react, @hamur/adapter-vue, @hamur/adapter-preact, @hamur/adapter-svelte, @hamur/adapter-solid, @hamur/adapter-html and @hamur/adapter-angular in dependencies and devDependencies). <hint>
+HAMUR_E0002 No Hamur adapter found (looked for @hamur/adapter-react, @hamur/adapter-vue, @hamur/adapter-preact, @hamur/adapter-svelte, @hamur/adapter-solid, @hamur/adapter-html, @hamur/adapter-angular and @hamur/adapter-qwik in dependencies and devDependencies). <hint>
 ```
 
 ## Cause

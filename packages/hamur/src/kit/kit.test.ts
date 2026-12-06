@@ -206,6 +206,23 @@ test('framework "lit" loads the adapter a module registered with addAdapter, wit
   expect(hamur.routes.map((route) => route.path)).toContain("/")
 })
 
+test('framework "qwik", first-party but not published yet, loads the adapter a module registered with addAdapter', async () => {
+  const app = await createApp(
+    { "app/pages/index.ts": `export default () => "home";` },
+    `export default { framework: "qwik" };`,
+  )
+  apps.push(app)
+  const from = join(app.root, "qwik/adapter.js")
+  await app.write("qwik/adapter.js", litAdapter("contract: 1, ").replace('name: "lit"', 'name: "qwik"'))
+  const hamur = await createContext({
+    rootDir: app.root,
+    overrides: {
+      modules: [kit.defineModule({ meta: { name: "qwik" }, setup: () => kit.addAdapter({ name: "qwik", from }) })],
+    },
+  })
+  expect(hamur.adapter.name).toBe("qwik")
+})
+
 test("a module in its own directory registers the adapter package installed next to it, and the build keys composables on that package", async () => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },

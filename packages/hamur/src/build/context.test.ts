@@ -271,6 +271,27 @@ test("a change to the manifest in build:manifest reaches the served HTML", async
   expect(await answer.text()).toContain("/injected-by-module.css")
 }, 60_000)
 
+test("build:manifest gets the client metafile under the served chunk names, with each chunk's exports", async () => {
+  const { root } = await app(
+    { "app/pages/about.ts": `export const aboutMarker = 1;\nexport default () => "about";` },
+    `export default { framework: "fake", preset: "bun" };`,
+  )
+  await linkPackages(root)
+  let seen: { manifest: { importMap?: Record<string, string> }; metafile: Bun.BuildMetafile } | undefined
+  const module = defineModule({
+    meta: { name: "metafile" },
+    setup(_options, hamur) {
+      hamur.hooks.hook("build:manifest", (manifest, client) => void (seen = { manifest, metafile: client.metafile }))
+    },
+  })
+  const hamur = await createContext({ rootDir: root, overrides: { modules: [module] } })
+  await build(hamur)
+  const [key, output] = Object.entries(seen!.metafile.outputs).find(([, out]) => out.exports.includes("aboutMarker"))!
+  expect(key).toMatch(/^\.\/[0-9a-f]{16}\.js$/)
+  expect(output.exports).toContain("default")
+  expect(Object.values(seen!.manifest.importMap ?? {})).toContain(`/_hamur/${key.slice(2)}`)
+}, 60_000)
+
 test("a failing page import calls build:error once with the build error", async () => {
   const { root } = await app(
     { "app/pages/bad.ts": `import "./missing-file.ts";\nexport default () => "bad";` },
