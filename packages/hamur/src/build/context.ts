@@ -197,7 +197,7 @@ export interface HamurHooks {
   "prerender:done": (pages: PrerenderedPage[], run: PrerenderRun) => void | Promise<void>
   "dev:ready": (info: { url: string }) => void | Promise<void>
   ready: (hamur: HamurContext) => void | Promise<void>
-  "build:manifest": (manifest: Manifest) => void | Promise<void>
+  "build:manifest": (manifest: Manifest, client: { metafile: Bun.BuildMetafile }) => void | Promise<void>
   "build:error": (error: unknown) => void | Promise<void>
   restart: () => void | Promise<void>
   "dev:change": (change: DevChange) => void | Promise<void>

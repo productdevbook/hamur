@@ -41,7 +41,7 @@ export async function detectFramework(rootDir: string): Promise<string> {
   if (found.length === 0)
     throw new ConfigError(
       "HAMUR_E0002",
-      `No Hamur adapter found (looked for @hamur/adapter-react, @hamur/adapter-vue, @hamur/adapter-preact, @hamur/adapter-svelte, @hamur/adapter-solid, @hamur/adapter-html and @hamur/adapter-angular in dependencies and devDependencies). ${hint}`,
+      `No Hamur adapter found (looked for @hamur/adapter-react, @hamur/adapter-vue, @hamur/adapter-preact, @hamur/adapter-svelte, @hamur/adapter-solid, @hamur/adapter-html, @hamur/adapter-angular and @hamur/adapter-qwik in dependencies and devDependencies). ${hint}`,
     )
   throw new ConfigError(
     "HAMUR_E0001",

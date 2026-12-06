@@ -3,7 +3,7 @@ import { isPlainObject } from "../shared/merge.ts"
 import { ADAPTER_CONTRACT, type Adapter } from "./types.ts"
 
 /** The adapters Hamur publishes as `@hamur/adapter-<name>`; kit `addAdapter` may not take these names. */
-export const FIRST_PARTY_ADAPTERS = ["react", "vue", "preact", "svelte", "solid", "html", "angular"] as const
+export const FIRST_PARTY_ADAPTERS = ["react", "vue", "preact", "svelte", "solid", "html", "angular", "qwik"] as const
 
 function canResolve(specifier: string, rootDir: string): boolean {
   try {

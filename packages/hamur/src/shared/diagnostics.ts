@@ -23,7 +23,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0002: {
     title: "No adapter is installed",
     messages: [
-      "No Hamur adapter found (looked for @hamur/adapter-react, @hamur/adapter-vue, @hamur/adapter-preact, @hamur/adapter-svelte, @hamur/adapter-solid, @hamur/adapter-html and @hamur/adapter-angular in dependencies and devDependencies). <hint>",
+      "No Hamur adapter found (looked for @hamur/adapter-react, @hamur/adapter-vue, @hamur/adapter-preact, @hamur/adapter-svelte, @hamur/adapter-solid, @hamur/adapter-html, @hamur/adapter-angular and @hamur/adapter-qwik in dependencies and devDependencies). <hint>",
     ],
     cause:
       "No `@hamur/adapter-<library>` package is in the app's `dependencies` or `devDependencies`, and `framework` is not set in the config.",
