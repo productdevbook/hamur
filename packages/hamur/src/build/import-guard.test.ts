@@ -59,6 +59,19 @@ const cases: Array<[string, Record<string, string>, string[], string, boolean]> 
     true,
   ],
   [
+    "a server folder through package.json imports, with a shared import from two folders",
+    {
+      "package.json": JSON.stringify({ name: "fixture", type: "module", imports: { "#app/*": "./app/*" } }),
+      [PAGE]: `import { a } from "#app/utils/a.ts";\nimport { b } from "#app/parts/b.ts";\nexport default () => a + b;`,
+      "app/utils/a.ts": `export const a = "a";`,
+      "app/parts/b.ts": `import { a } from "#app/utils/a.ts";\nimport { key } from "#app/utils/server/key.ts";\nexport const b = a + key;`,
+      "app/utils/server/key.ts": `export const key = "k";`,
+    },
+    ["app/utils/a.ts", "app/parts/b.ts"],
+    "",
+    true,
+  ],
+  [
     "an allowed import",
     {
       [PAGE]: `import { ok } from "../utils/ok.ts";\nexport default () => ok;`,

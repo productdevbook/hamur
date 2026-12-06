@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { importsMatch, importsPlugin, mapImport } from "./imports.ts"
+import { importsMatch, importsPlugin, mapImport, type ScopeCache } from "./imports.ts"
 
 type Callback = (args: { path: string; importer: string; kind: string }) => { path: string } | undefined
 
@@ -71,6 +71,27 @@ test("a layer package's own imports win inside it, so one specifier names each p
   const root = project()
   expect(mapImport("#app/util.ts", join(root, "layer/app/page.ts"))).toBe(join(root, "layer/lib/util.ts"))
   expect(mapImport("#app/util.ts", join(root, "app/page.ts"))).toBe(join(root, "app/util.ts"))
+})
+
+test("a build's scope cache maps as a fresh read does and keeps the scope of each folder it walked for the rest of that build", () => {
+  const root = project()
+  const page = join(root, "app/pages/index.tsx")
+  const layerPage = join(root, "layer/app/page.ts")
+  const cache: ScopeCache = new Map()
+  for (const [specifier, from] of [
+    ["#app/components/Button.tsx", page],
+    ["#app/util.ts", layerPage],
+    ["#theme", page],
+    ["#nope/x", page],
+    ["#app/x.ts", join(root, "app/pages")],
+  ])
+    expect(mapImport(specifier!, from!, cache)).toBe(mapImport(specifier!, from!))
+  expect(cache.get(join(root, "app"))?.dir).toBe(root)
+  expect(cache.get(join(root, "layer/app"))?.dir).toBe(join(root, "layer"))
+  writeFileSync(join(root, "app/package.json"), JSON.stringify({ imports: { "#app/*": "./other/*" } }))
+  expect(mapImport("#app/x.ts", page, cache)).toBe(join(root, "app/x.ts"))
+  expect(mapImport("#app/x.ts", page)).toBe(join(root, "app/other/x.ts"))
+  expect(mapImport("#app/x.ts", page, new Map())).toBe(join(root, "app/other/x.ts"))
 })
 
 test("~/ and @/ fail with the file, the line and the import to write, for scripts and CSS alike", () => {

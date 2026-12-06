@@ -1226,14 +1226,19 @@ export function serverNaming(found: ServerFunctionFile, baseURL: string): string
  */
 export async function closeUnreachedHandlers(hamur: HamurContext, clientDir: string): Promise<void> {
   if (!hamur.options.app.scripts) return
-  const texts: string[] = []
-  for await (const file of new Bun.Glob("**/*.js").scan({ cwd: clientDir }))
-    texts.push(await Bun.file(join(clientDir, file)).text())
-  const output = texts.join("\n")
-  const handlers = [...doorTable(hamur).files.values()].flatMap((found) => found.exports)
-  hamur.closedHandlers = new Set(
-    handlers.filter(({ id, route }) => route === undefined && !output.includes(id)).map(({ id }) => id),
+  const closed = new Set(
+    [...doorTable(hamur).files.values()]
+      .flatMap((found) => found.exports)
+      .filter(({ route }) => route === undefined)
+      .map(({ id }) => id),
   )
+  if (closed.size)
+    for await (const file of new Bun.Glob("**/*.js").scan({ cwd: clientDir })) {
+      const text = await Bun.file(join(clientDir, file)).text()
+      for (const id of closed) if (text.includes(id)) closed.delete(id)
+      if (!closed.size) break
+    }
+  hamur.closedHandlers = closed
 }
 
 /** The warning of the app's door; a layer's unused export is normal. */

@@ -11,6 +11,7 @@ import {
   editShifts,
   importEdits,
   MODULE_PRELOAD_ERROR,
+  withoutTrailer,
   type ImportTarget,
 } from "./chunks.ts"
 import { buildClient } from "./client.ts"
@@ -132,6 +133,32 @@ describe("importEdits", () => {
     expect(original).toMatchObject({ line: 3, column: 1 })
     expect(createSourceMapper(shifted)(now.line, now.column)).toEqual(original!)
   }, 60_000)
+})
+
+describe("withoutTrailer", () => {
+  test.each([
+    ["debugId and sourceMappingURL lines", "a();\n//# debugId=AB\n//# sourceMappingURL=/_hamur/a.js.map\n", "a();"],
+    ["the newlines after the trailer", "a();\n//# debugId=AB\n\n\n", "a();"],
+    [
+      "only the block at the end",
+      "a();\n//# sourceMappingURL=old.map\n\n//# debugId=AB\n",
+      "a();\n//# sourceMappingURL=old.map\n",
+    ],
+    ["a file that is only a trailer", "\n//# debugId=AB", ""],
+    ["CRLF lines, whose \\r stays with the line before", "a();\r\n//# debugId=AB\r\n", "a();\r"],
+  ])("removes %s", (_name, code, stripped) => {
+    expect(withoutTrailer(code)).toBe(stripped)
+  })
+
+  test.each([
+    ["no trailer", "a();\n"],
+    ["a marker in a string before the last line", "const s = `\n//# debugId=x`;\nf();\n"],
+    ["a marker with no newline before it", "//# debugId=AB\n"],
+    ["another comment after the trailer", "a();\n//# debugId=AB\n//# other=1\n"],
+    ["a CRLF blank line after the trailer", "a();\n//# sourceMappingURL=a.map\r\n\r\n"],
+  ])("keeps %s", (_name, code) => {
+    expect(withoutTrailer(code)).toBe(code)
+  })
 })
 
 describe("dynamicImports", () => {
