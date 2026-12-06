@@ -5,6 +5,7 @@
 /alpine
 /api-reference
 /api-reference/adapter
+/api-reference/adapter-qwik
 /api-reference/adapters
 /api-reference/alpine
 /api-reference/app
