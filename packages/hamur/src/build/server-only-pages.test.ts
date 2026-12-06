@@ -74,7 +74,7 @@ test("the client module of a server-only page holds its literal meta and its own
   )
   expect(text).not.toContain("terms.tsx")
   expect(await Bun.file(pageComponentFile(hamur, page, "server")).text()).toBe(
-    `import { serverComponent } from "@hamur/adapter-react/runtime/server";\nimport component from ${JSON.stringify(file)};\nexport default serverComponent("page:terms", component);\nexport { meta } from "../../app/pages/terms.tsx";\n`,
+    `import { serverComponent } from "@hamur/adapter-react/runtime/server";\nimport component from "../../app/pages/terms.tsx";\nexport default serverComponent("page:terms", component);\nexport { meta } from "../../app/pages/terms.tsx";\n`,
   )
   expect(pageComponentFile(hamur, about, "client")).toBe(about.file)
   expect(pageComponentFile({ ...hamur, adapter: adapter("html", false) } as HamurContext, page, "client")).toBe(file)

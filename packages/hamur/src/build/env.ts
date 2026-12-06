@@ -12,6 +12,7 @@ import { sourceDirs } from "./layers.ts"
 import { realPath } from "./paths.ts"
 import { closing, findCalls, mask, members } from "./source-scan.ts"
 import { typeImportPath } from "./typegen.ts"
+import { virtualId } from "./vfs.ts"
 
 const RUNTIME_ENV = join(import.meta.dir, "../runtime/env.ts")
 const DEFINE_ENV = join(import.meta.dir, "../config/env.ts")
@@ -460,7 +461,7 @@ export function envImportPlugin(hamur: HamurContext): Bun.BunPlugin {
 /** A build error for a `static` name imported from `#hamur/env/public`, which does not export it. */
 export function staticEnvImport(hamur: HamurContext, message: string): string | undefined {
   const [, path, name] = NO_EXPORT.exec(message) ?? []
-  if (!path?.endsWith(ENV_PUBLIC) || name === undefined) return undefined
+  if (path === undefined || name === undefined || !(virtualId(path) ?? path).endsWith(ENV_PUBLIC)) return undefined
   const declaration = hamur.env?.declarations.find((entry) => entry.name === name && entry.static)
   return (
     declaration &&

@@ -696,7 +696,7 @@ test(
       "app/pages/index.ts": `import { read } from "dep";\nexport default () => String(read);`,
     })
     expect(staticDep).toContain(
-      "node:fs/promises is server-only (node built-in) and cannot be imported from client code: app/pages/index.ts → node_modules/dep/dist/index.js → node:fs/promises",
+      "node:fs/promises is server-only (node built-in) and cannot be imported from client code: app/pages/index.ts → dep/dist/index.js → node:fs/promises",
     )
     const dynamicApp = await refused({
       "app/pages/index.ts": `export const read = async (file: string) => (await import("node:fs/promises")).readFile(file, "utf8");\nexport default () => String(read);`,
@@ -709,7 +709,7 @@ test(
       "app/pages/index.ts": `import { open } from "dep";\nexport default () => String(open);`,
     })
     expect(dynamicBun).toContain(
-      "bun:sqlite is server-only (bun built-in) and cannot be imported from client code: app/pages/index.ts → node_modules/dep/dist/index.js → bun:sqlite",
+      "bun:sqlite is server-only (bun built-in) and cannot be imported from client code: app/pages/index.ts → dep/dist/index.js → bun:sqlite",
     )
   },
   LOAD_TIMEOUT,

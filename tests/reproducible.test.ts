@@ -74,9 +74,13 @@ function differing(a: Map<string, Buffer>, b: Map<string, Buffer>): string[] {
 function differenceLine(preset: string, a: Map<string, Buffer>, b: Map<string, Buffer>): string | undefined {
   const compared = [...a.keys()].filter((path) => !measured(path)).length
   const found = differing(a, b)
-  return found.length
-    ? `reproducible (${preset}): ${found.length} of ${compared} files differ: ${found.join(", ")}`
-    : undefined
+  if (!found.length) return undefined
+  const first = found[0]!
+  const [x, y] = [a.get(first)!, b.get(first)!]
+  let at = 0
+  while (at < x.length && x[at] === y[at]) at++
+  const around = (bytes: Buffer) => JSON.stringify(bytes.subarray(Math.max(0, at - 60), at + 60).toString("utf8"))
+  return `reproducible (${preset}): ${found.length} of ${compared} files differ: ${found.join(", ")}; ${first} first differs at byte ${at}: ${around(x)} against ${around(y)}`
 }
 
 async function holdingLines(preset: string, outputs: Array<Map<string, Buffer>>): Promise<string[]> {

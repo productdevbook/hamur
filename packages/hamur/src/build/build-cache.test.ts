@@ -218,7 +218,7 @@ test("one app in two directories has one key; a config path outside rootDir that
 
 test("an output that holds its build directory restores only there; one that holds no path restores in another directory", async () => {
   const shared = join(tmpdir(), `hamur-shared-cache-${process.pid}-${Date.now()}`)
-  const pages = { "app/pages/index.ts": `export default () => "<h1>home</h1>";` }
+  const pages = { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, ".env": "" }
   const appIn = async (place: string) => {
     const created = await createApp(
       pages,

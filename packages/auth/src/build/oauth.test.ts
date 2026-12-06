@@ -53,7 +53,7 @@ test("#hamur/auth/atproto bundles the DNS check on the node and bun presets and 
     const newline = text.indexOf("\n")
     expect([
       preset,
-      /^export \{ hostFetch \} from "\.\.\/[^"]*\/server\/oauth\/atproto-dns\.ts";$/.test(text.slice(0, newline)),
+      /^export \{ hostFetch \} from ["]\.\.\/[^"]*\/server\/oauth\/atproto-dns\.ts";$/.test(text.slice(0, newline)),
       text.slice(newline + 1),
     ]).toEqual([preset, true, `${listed}\n`])
   }

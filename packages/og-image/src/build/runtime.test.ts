@@ -6,7 +6,7 @@ const AT = { importPath: (file: string) => importPath("/app/.hamur/virtual/serve
 
 test("#hamur/og-image/raster is Bun.WebView in hamur dev and on bun, the named binding on cloudflare, else none", () => {
   expect(rasterModule("webview", false, undefined, AT)).toMatch(
-    /import \{ webViewRaster \} from "\.\.\/.*raster\/bun\.ts";\nexport default webViewRaster\(false\);/,
+    /import \{ webViewRaster \} from ["]\.\.\/.*raster\/bun\.ts";\nexport default webViewRaster\(false\);/,
   )
   expect(rasterModule(undefined, true, undefined, AT)).toContain("export default webViewRaster(true);")
   expect(rasterModule("cloudflare", true, "BROWSER", AT)).toContain("export default webViewRaster(true);")
