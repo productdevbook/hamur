@@ -114,6 +114,11 @@ describe("importEdits", () => {
     }
   })
 
+  test("a URL with a quote in its base is left alone, as a scan of every position leaves it", () => {
+    const quoted = new Map([["https://cdn.example.com/it's/chunk-aaaa1111.js", { specifier: "#hamur-chunk/0000000a" }]])
+    expect(importEdits(`import"https://cdn.example.com/it's/chunk-aaaa1111.js"`, quoted)).toEqual([])
+  })
+
   test("a mapped position after a rewrite on the same line points at the same source line and column", async () => {
     const dir = await mkdtemp(join(tmpdir(), "hamur-chunks-"))
     dirs.push(dir)

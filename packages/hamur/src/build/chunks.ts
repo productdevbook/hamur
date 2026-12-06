@@ -116,7 +116,7 @@ function importLiterals(targets: Map<string, ImportTarget>): (code: string) => I
   const prefix = commonPrefix(targets.keys())
   return (code) => {
     const found: ImportLiteral[] = []
-    if (prefix === "" || targets.size === 0) {
+    if (prefix === "" || targets.size === 0 || /["'`\\\n]/.test(prefix)) {
       for (const match of code.matchAll(IMPORT_LITERAL)) {
         const [whole, keyword, , url, close] = match as unknown as [string, string, string, string, string | undefined]
         if (targets.has(url))
