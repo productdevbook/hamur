@@ -4,7 +4,14 @@ import { build as runBuild, closingAfter } from "../../build/build.ts"
 import { createContext, type HamurContext } from "../../build/context.ts"
 import { reportVersionWarnings } from "../../build/peers.ts"
 import { assetsPath } from "../../build/shared.ts"
-import { createTrace, timePlugins, traceFile, type BuildTrace, type TraceMeta } from "../../build/trace.ts"
+import {
+  createTrace,
+  timePlugins,
+  traceFile,
+  type BuildTrace,
+  type TraceArgs,
+  type TraceMeta,
+} from "../../build/trace.ts"
 import { buildLogger } from "../../log/index.ts"
 import { sourceDateEpoch } from "../../build/source-date.ts"
 import { readInsights, type RouteInsight } from "../../build/analyze.ts"
@@ -196,8 +203,11 @@ async function buildOnce(
       if (traced) await writeTraceTo(toStderr)
       return outputs
     }
-    const table = await trace.step("size-table", async () =>
-      formatTable(await listOutput(hamur.options.outputDir), { assetsPath: assetsPath(hamur), all: debug }),
+    const tableArgs: TraceArgs = {}
+    const table = await trace.step(
+      "size-table",
+      async () => formatTable(await listOutput(hamur, tableArgs), { assetsPath: assetsPath(hamur), all: debug }),
+      tableArgs,
     )
     for (const line of table) out(line)
     for (const line of formatReport(outputs.report)) out(line)

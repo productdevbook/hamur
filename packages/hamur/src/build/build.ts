@@ -124,7 +124,8 @@ async function compile(
   emitIcons(hamur)
   emitMetadataImages(hamur)
   await trace.step("close-unreached", () => closeUnreachedHandlers(hamur, clientOutDir(hamur)))
-  const sizes = await trace.step("client-sizes", () => clientSizes(hamur))
+  const sizesArgs: TraceArgs = {}
+  const sizes = await trace.step("client-sizes", () => clientSizes(hamur, sizesArgs), sizesArgs)
   const unreached = unreachedWarning(hamur)
   if (unreached) log.warn(diagnostic("HAMUR_W1186", unreached))
   const assetsWarning = await trace.step("server-assets-warning", () => serverAssetsWarning(hamur))
@@ -312,7 +313,8 @@ async function runSteps(
   if (cache && lookup?.restored) {
     hamur.manifest = (await Bun.file(join(serverOutDir(hamur), "manifest.json")).json()) as Manifest
     await trace.step("close-unreached", () => closeUnreachedHandlers(hamur, clientOutDir(hamur)))
-    sizes = await trace.step("client-sizes", () => clientSizes(hamur))
+    const sizesArgs: TraceArgs = {}
+    sizes = await trace.step("client-sizes", () => clientSizes(hamur, sizesArgs), sizesArgs)
     const unreached = unreachedWarning(hamur)
     if (unreached) log.warn(diagnostic("HAMUR_W1186", unreached))
     log.info(`Build cache: restored the client and server build (${cache.key.slice(0, 12)})`)

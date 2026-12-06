@@ -1,11 +1,16 @@
 import { afterAll, expect, test } from "bun:test"
-import { join } from "node:path"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
-import { analyzeChunks, chunkSizeWarning, formatSize, formatTable, type OutputFile } from "./report.ts"
+import { analyzeChunks, chunkSizeWarning, formatSize, formatTable, listOutput, type OutputFile } from "./report.ts"
+import type { HamurContext } from "./context.ts"
+import type { TraceArgs } from "./trace.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
 
 const apps: FakeApp[] = []
-afterAll(() => Promise.all(apps.map((app) => app.cleanup())))
+const cleanups: (() => Promise<void>)[] = []
+afterAll(() => Promise.all([...apps.map((app) => app.cleanup()), ...cleanups.map((run) => run())]))
 
 test("formatSize picks B, kB or MB", () => {
   expect(formatSize(12)).toBe("12 B")
@@ -157,4 +162,58 @@ test("chunkSizeWarning counts several large chunks", () => {
   expect(chunkSizeWarning(metafile, 500)).toStartWith(
     "[hamur] HAMUR_W1202 2 client chunks are larger than 500 KiB after minification: 0123456789abcdef.js (600 KiB, react-dom, chart.js), b.js (700 KiB, react-dom, chart.js);",
   )
+})
+
+test("formatTable prints - for a file without a gzip size, and a directory sums only the files that have one", () => {
+  const lines = formatTable(
+    [
+      { file: "public/dir/a.js", size: 1000, gzip: 400 },
+      { file: "public/dir/a.js.map", size: 3000 },
+      { file: "public/dir/a.js.br", size: 300 },
+      { file: "public/maps/b.js.map", size: 2000 },
+      { file: "public/maps/c.js.map", size: 2000 },
+      { file: "server/index.mjs", size: 9000 },
+      ...Array.from({ length: 50 }, (_, i) => ({ file: `public/other/${i}.txt`, size: 1, gzip: 1 })),
+    ],
+    { all: false },
+  )
+  const text = lines.join("\n")
+  expect(text).toMatch(/^public\/dir\/ \(3 files\)\s+4\.30 kB\s+400 B$/m)
+  expect(text).toMatch(/^public\/maps\/ \(2 files\)\s+4\.00 kB\s+-$/m)
+  expect(text).toMatch(/^server\/index\.mjs\s+9\.00 kB\s+-$/m)
+})
+
+test("listOutput measures gzip only for public files that are not maps or precompressed, and takes size from stat", async () => {
+  const root = await mkdtemp(join(tmpdir(), "hamur-list-output-"))
+  cleanups.push(() => rm(root, { recursive: true, force: true }))
+  const out = join(root, ".output")
+  const text = "x".repeat(5000)
+  for (const [name, body] of [
+    ["public/a.js", text],
+    ["public/a.js.map", text],
+    ["public/a.js.br", text],
+    ["public/a.js.gz", text],
+    ["public/a.js.zst", text],
+    ["server/index.mjs", text],
+    ["hamur.json", "{}"],
+  ] as const) {
+    await mkdir(dirname(join(out, name)), { recursive: true })
+    await writeFile(join(out, name), body)
+  }
+  const hamur = { options: { outputDir: out, cacheDir: join(root, "cache"), rootDir: root } } as unknown as HamurContext
+  const args: TraceArgs = {}
+  const files = await listOutput(hamur, args)
+  const byFile = Object.fromEntries(files.map((f) => [f.file, f]))
+  expect(byFile["public/a.js"]!.gzip).toBe(Bun.gzipSync(text).length)
+  for (const name of [
+    "public/a.js.map",
+    "public/a.js.br",
+    "public/a.js.gz",
+    "public/a.js.zst",
+    "server/index.mjs",
+    "hamur.json",
+  ])
+    expect(byFile[name]!.gzip, name).toBeUndefined()
+  expect(byFile["server/index.mjs"]!.size).toBe(5000)
+  expect(args).toEqual({ files: 7, gzipped: 1 })
 })

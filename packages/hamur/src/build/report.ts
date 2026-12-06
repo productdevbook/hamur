@@ -2,23 +2,40 @@ import { readdir } from "node:fs/promises"
 import { isAbsolute, join, relative, resolve } from "node:path"
 import { fromRealPath } from "./paths.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { gzipSizes } from "./gzip-sizes.ts"
+import { sizeMeter, statFiles } from "./gzip-sizes.ts"
+import type { HamurContext } from "./context.ts"
+import type { TraceArgs } from "./trace.ts"
 
 export interface OutputFile {
   file: string
   size: number
-  gzip: number
+  /** Only for the files a browser downloads gzipped; see `isGzipped`. */
+  gzip?: number
 }
 
-export async function listOutput(outputDir: string): Promise<OutputFile[]> {
+const PRECOMPRESSED = /\.(?:map|gz|br|zst)$/
+
+/** A gzip size means something for a file under `public/` that is not a source map or a precompressed variant. */
+export const isGzipped = (file: string): boolean => file.startsWith("public/") && !PRECOMPRESSED.test(file)
+
+export async function listOutput(hamur: HamurContext, args: TraceArgs = {}): Promise<OutputFile[]> {
+  const outputDir = hamur.options.outputDir
   const entries = await readdir(outputDir, { recursive: true, withFileTypes: true })
   const paths = entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name))
-  const sizes = await gzipSizes(paths)
-  const files: OutputFile[] = paths.map((path, i) => ({
-    file: relative(outputDir, path).split("\\").join("/"),
-    size: sizes[i]!.size,
-    gzip: sizes[i]!.gzip,
-  }))
+  const names = paths.map((path) => relative(outputDir, path).split("\\").join("/"))
+  const stats = await statFiles(paths)
+  const chosen = names.flatMap((name, i) => (isGzipped(name) ? i : []))
+  const meter = sizeMeter(hamur)
+  const before = meter.gzipped
+  const gzip = await meter.gzip(
+    chosen.map((i) => paths[i]!),
+    chosen.map((i) => stats[i]!),
+  )
+  args.files = paths.length
+  args.gzipped = meter.gzipped - before
+  await meter.save()
+  const files: OutputFile[] = names.map((file, i) => ({ file, size: stats[i]!.size }))
+  chosen.forEach((i, at) => (files[i]!.gzip = gzip[at]!))
   return files.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
 }
 
@@ -42,7 +59,7 @@ interface Row {
   key: string
   label: string
   size: number
-  gzip: number
+  gzip: number | undefined
 }
 
 /** The directory row a file under `public/` is summed into, or `undefined` when the file keeps its own row. */
@@ -66,9 +83,9 @@ function rowsOf(files: OutputFile[], options: TableOptions): Row[] {
       rows.push({ key: f.file, label: f.file, size: f.size, gzip: f.gzip })
       continue
     }
-    const row = groups.get(group) ?? { key: group, label: group, size: 0, gzip: 0, count: 0 }
+    const row = groups.get(group) ?? { key: group, label: group, size: 0, gzip: undefined, count: 0 }
     row.size += f.size
-    row.gzip += f.gzip
+    if (f.gzip !== undefined) row.gzip = (row.gzip ?? 0) + f.gzip
     row.count++
     groups.set(group, row)
   }
@@ -80,7 +97,11 @@ function rowsOf(files: OutputFile[], options: TableOptions): Row[] {
 export function formatTable(files: OutputFile[], options: TableOptions = {}): string[] {
   const rows = [
     ["File", "Size", "Gzip"],
-    ...rowsOf(files, options).map((r) => [r.label, formatSize(r.size), formatSize(r.gzip)]),
+    ...rowsOf(files, options).map((r) => [
+      r.label,
+      formatSize(r.size),
+      r.gzip === undefined ? "-" : formatSize(r.gzip),
+    ]),
   ]
   const width = [0, 1, 2].map((column) => Math.max(...rows.map((row) => row[column]!.length)))
   return rows.map(
