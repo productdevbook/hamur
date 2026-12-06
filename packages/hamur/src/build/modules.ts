@@ -1344,6 +1344,22 @@ export function storageEntry(
   ]
 }
 
+const HAMUR_DIR = join(import.meta.dir, "../..")
+
+/** `file` of this package from `from`, through the `node_modules/hamur` the app resolves when there is one, so it names no directory of the machine. */
+function installedPath(rootDir: string, from: string, file: string): string {
+  let reached = file
+  for (let dir = rootDir; ; dir = dirname(dir)) {
+    const installed = join(dir, "node_modules", "hamur")
+    if (existsSync(join(installed, "package.json"))) {
+      reached = join(installed, relative(HAMUR_DIR, file))
+      break
+    }
+    if (dirname(dir) === dir) break
+  }
+  return relative(from, reached).split(sep).join("/")
+}
+
 /** How often, at most, the `fs` session store removes expired files. */
 const SESSION_SWEEP_MS = 600_000
 
@@ -1395,7 +1411,7 @@ function sessionStorageDefault(hamur: HamurContext, edge = false): string[] {
     ...served,
     `if (import.meta.prerender) {`,
     `  const loadAtPrerender = (file) => import(file);`,
-    `  const sessionFsDriver = (await loadAtPrerender(${fsFile})).default;`,
+    `  const sessionFsDriver = (await loadAtPrerender(new URL(${q(installedPath(rootDir, join(outputDir, "server"), join(STORAGE, "drivers", "fs.ts")))}, import.meta.url).href)).default;`,
     `  const { fileURLToPath: sessionFileURLToPath } = await loadAtPrerender("node:url");`,
     `  defaultStorage("session", () => sessionFsDriver({ base: sessionFileURLToPath(new URL(${q(fromEntry)}, import.meta.url)) }, "session", { private: true, sweepEveryMs: ${SESSION_SWEEP_MS} }));`,
     `} else sessionStorageDefault();`,

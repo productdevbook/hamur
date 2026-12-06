@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
+import { realpathSync } from "node:fs"
 import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, relative, sep } from "node:path"
@@ -8,6 +9,10 @@ const BIN = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FIXTURE = join(import.meta.dir, "fixtures/reproducible")
 const MEASURED = new Set(["report.json", "trace.json"])
 const EPOCH = "86400"
+// A map, the report and the trace reach the hamur package by a relative path that may pass through its directory.
+const HAMUR_DIRS = [
+  ...new Set([join(import.meta.dir, "../packages/hamur"), realpathSync(join(import.meta.dir, "../packages/hamur"))]),
+]
 
 let base = ""
 let first = ""
@@ -88,12 +93,12 @@ async function holdingLines(preset: string, outputs: Array<Map<string, Buffer>>)
   const lines: string[] = []
   for (const files of outputs)
     for (const [path, bytes] of files)
-      for (const dir of dirs) {
+      for (const dir of path.endsWith(".map") || measured(path) ? dirs : [...dirs, ...HAMUR_DIRS]) {
         const at = bytes.indexOf(dir)
         if (at === -1) continue
         const around = bytes.subarray(Math.max(0, at - 20), at + 20).toString("utf8")
         lines.push(
-          `reproducible (${preset}): ${path} holds the build directory ${dir} at byte ${at}: ${JSON.stringify(around)}`,
+          `reproducible (${preset}): ${path} holds the directory ${dir} at byte ${at}: ${JSON.stringify(around)}`,
         )
       }
   return lines
