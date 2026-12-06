@@ -62,6 +62,7 @@ test("after tasks run after the answer, in order with each awaited, and see the 
   expect(log).toEqual([])
   expect(await response.text()).toBe("ok")
   await until(() => log.length >= 2)
+  await sleep(60)
   expect(log).toEqual(["one /api/a", "two /api/a"])
 })
 
@@ -82,6 +83,7 @@ test("a first after called while a stream body is still sending waits for its la
   expect(log).toEqual([])
   while (!(await reader.read()).done);
   await until(() => log.length >= 1)
+  await sleep(20)
   expect(log).toEqual(["after"])
 })
 

@@ -64,7 +64,7 @@ async function run(command: string[], cwd: string): Promise<{ code: number; outp
 const status = async () =>
   (await run(["git", "status", "--porcelain"], repo)).output
     .split("\n")
-    .filter((line) => !line.endsWith(".bun-build"))
+    .filter((line) => !/^\?\? \.[0-9a-f]+-\d+\.bun-build$/.test(line))
     .join("\n")
 
 test("new-module.ts writes packages that pass the gates with no other edit", async () => {
