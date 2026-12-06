@@ -15,6 +15,7 @@ import {
   homeRoute,
   median,
   pageSource,
+  parseOha,
   sourceKey,
   verdict,
 } from "./lib.ts"
@@ -159,3 +160,16 @@ test("a tree of 7 built with an external source map gives rows that sum to the w
     await rm(root, { recursive: true, force: true })
   }
 }, 60_000)
+
+test("parseOha reads req/s, the p50 and p99 latency in ms and the 200 count", () => {
+  const json = JSON.stringify({
+    summary: { requestsPerSec: 18234.5 },
+    latencyPercentiles: { p50: 0.0026, p99: 0.0191 },
+    statusCodeDistribution: { "200": 900, "500": 3 },
+  })
+  const result = parseOha(json)
+  expect(result.rps).toBe(18234.5)
+  expect(result.p50Ms).toBeCloseTo(2.6, 9)
+  expect(result.p99Ms).toBeCloseTo(19.1, 9)
+  expect([result.ok, result.total]).toEqual([900, 903])
+})

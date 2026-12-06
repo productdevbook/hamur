@@ -9,6 +9,10 @@ import type { LargeAppArgs } from "./args.ts"
 import { phaseMarkdown, splitProfile, type CpuProfile } from "./profile.ts"
 import { planLargeApp, PLAN_VERSION, type LargeAppPlan } from "./plan.ts"
 import { writeLargeApp } from "./write.ts"
+import { devRows } from "./dev.ts"
+import { ssrRows } from "./ssr.ts"
+import { exitCode } from "./measure.ts"
+import { editor, fmt, removeBuilt, row, type Edit } from "./util.ts"
 
 const BENCH = join(import.meta.dir, "..")
 const REPO = join(BENCH, "..")
@@ -39,9 +43,6 @@ interface Row {
   serverKb: number
 }
 
-const fmt = (n: number, digits = 0) =>
-  n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })
-const row = (cells: (string | number)[]) => `| ${cells.join(" | ")} |`
 const load = () =>
   loadavg()
     .map((value) => value.toFixed(2))
@@ -76,11 +77,6 @@ async function measureOutput(dir: string) {
   }
 }
 
-async function removeBuilt(dir: string) {
-  for (const name of [".hamur", ".output", "node_modules/.cache"])
-    await rm(join(dir, name), { recursive: true, force: true })
-}
-
 const buildCommand = (cache: boolean, ...extra: string[]) => [
   "bun",
   HAMUR,
@@ -92,21 +88,11 @@ const buildCommand = (cache: boolean, ...extra: string[]) => [
   ...(cache ? ["--set", "build.cache=true"] : []),
 ]
 
-async function editor(dir: string, file: string) {
-  const path = join(dir, file)
-  const original = await readFile(path, "utf8")
-  if (original.split("LA-EDIT:0").length !== 2) throw new Error(`${file} must hold LA-EDIT:0 once`)
-  return {
-    apply: (run: number) => writeFile(path, original.replace("LA-EDIT:0", `LA-EDIT:${run}`)),
-    restore: () => writeFile(path, original),
-  }
-}
-
 interface RowSpec {
   label: string
   cache: boolean
   clean: boolean
-  edit?: { apply: (run: number) => Promise<void>; restore: () => Promise<void> }
+  edit?: Edit
 }
 
 async function measure(dir: string, spec: RowSpec, runs: number): Promise<Row> {
@@ -213,7 +199,7 @@ async function moduleCounts(dir: string): Promise<{ client: number; server: numb
 async function profiled(
   dir: string,
   id: string,
-  spec: { name: string; cache: boolean; clean: boolean; edit?: RowSpec["edit"] },
+  spec: { name: string; cache: boolean; clean: boolean; edit?: Edit },
 ): Promise<{ written: string[]; coverage: string }> {
   if (spec.clean) await removeBuilt(dir)
   await rm(join(dir, ".hamur/profiles"), { recursive: true, force: true })
@@ -259,11 +245,8 @@ async function packageVersion(name: string): Promise<string> {
   return `${name} ${pkg.version ?? "not installed"}`
 }
 
-/** Writes the app, runs the build rows and, with `--profile`, the three profiled builds; returns the section of `bench/results.md`. */
-export async function largeAppScenario(args: LargeAppArgs): Promise<string | undefined> {
-  const notBuilt = args.rows.filter((r) => r !== "build")
-  if (notBuilt.length) console.log(`large-app: the ${notBuilt.join(" and ")} rows are not run by this version`)
-  if (!args.rows.includes("build")) return undefined
+/** Writes the app, runs the build rows and, with `--profile`, the three profiled builds; returns the section of `bench/results.md` and the exit code the run ends with. */
+export async function largeAppScenario(args: LargeAppArgs): Promise<{ section: string; exitCode: 0 | 1 }> {
   const started = new Date()
   const loadAtStart = load()
   const id = `${args.framework}-${args.size}-${args.seed}`
@@ -273,7 +256,8 @@ export async function largeAppScenario(args: LargeAppArgs): Promise<string | und
   await writeLargeApp(dir, plan)
   await linkPackages(dir)
 
-  const modules = await moduleCounts(dir)
+  const build = args.rows.includes("build")
+  const modules = build ? await moduleCounts(dir) : undefined
   const specs: RowSpec[] = [
     { label: "cold, cache off", cache: false, clean: true },
     { label: "cold, cache on", cache: true, clean: true },
@@ -282,7 +266,7 @@ export async function largeAppScenario(args: LargeAppArgs): Promise<string | und
   for (const kind of ["leaf", "util", "layout"] as const)
     specs.push({ label: `edit ${kind}`, cache: true, clean: false, edit: await editor(dir, plan.edits[kind].file) })
   const rows: Row[] = []
-  for (const spec of specs) rows.push(await measure(dir, spec, args.runs))
+  if (build) for (const spec of specs) rows.push(await measure(dir, spec, args.runs))
 
   const profileLines: string[] = []
   if (args.profile) {
@@ -312,6 +296,24 @@ export async function largeAppScenario(args: LargeAppArgs): Promise<string | und
     console.log(coverage.join("\n"))
   }
 
+  const checks: { failure?: string }[] = []
+  const devLines: string[] = []
+  if (args.rows.includes("dev")) {
+    const dev = await devRows(plan, `${dir}-dev`, args.runs)
+    devLines.push("", "### Dev rows", "", ...dev.lines)
+    for (const failure of dev.failures) {
+      console.log(failure)
+      checks.push({ failure })
+    }
+    if (dev.failures.length) devLines.push("", ...dev.failures.map((failure) => `- ${failure}`))
+  }
+  const ssrLines: string[] = []
+  if (args.rows.includes("ssr")) {
+    const ssr = await ssrRows(plan, dir, args.runs)
+    ssrLines.push("", "### SSR rows", "", ...ssr.lines)
+    checks.push(ssr.check)
+  }
+
   const framework = args.framework === "react" ? "React" : "Vue"
   const counts = Object.entries(plan.stats.counts)
     .map(([kind, count]) => `${fmt(count)} ${kind}`)
@@ -325,16 +327,19 @@ export async function largeAppScenario(args: LargeAppArgs): Promise<string | und
     "",
     `- ${machineLine(started, loadAtStart, Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"], { cwd: REPO }).stdout.toString().trim(), await packageVersion(args.framework === "react" ? "react" : "vue"))}`,
     `- Plan: ${counts}; ${fmt(plan.stats.edges)} import edges, fan-in median ${plan.stats.fanIn.median}, p99 ${plan.stats.fanIn.p99}, maximum ${fmt(plan.stats.fanIn.max)}, fan-out mean ${plan.stats.fanOut.mean.toFixed(1)}, maximum ${fmt(plan.stats.fanOut.max)}; ${fmt(plan.routes.length)} planned routes.`,
-    `- Modules in the build: ${fmt(modules.client)} in the client, ${fmt(modules.server)} in the server (\`hamur build --analyze=json\`, untimed; packages and Hamur's own included).`,
-    `- Build command: \`hamur build --preset bun --json --debug\` under \`NODE_ENV=production\`, ${args.runs} runs per row; the edit rows build with \`--set build.cache=true\` and restore the file after each run. Load average at end: ${load()}.`,
-    "",
-    "### Build rows",
-    "",
-    ...buildTables(rows),
-    ...profileLines,
+    ...(modules
+      ? [
+          `- Modules in the build: ${fmt(modules.client)} in the client, ${fmt(modules.server)} in the server (\`hamur build --analyze=json\`, untimed; packages and Hamur's own included).`,
+          `- Build command: \`hamur build --preset bun --json --debug\` under \`NODE_ENV=production\`, ${args.runs} runs per row; the edit rows build with \`--set build.cache=true\` and restore the file after each run.`,
+        ]
+      : []),
+    `- ${args.runs} runs per row. Load average at end: ${load()}.`,
+    ...(modules ? ["", "### Build rows", "", ...buildTables(rows), ...profileLines] : []),
+    ...devLines,
+    ...ssrLines,
     "",
     end,
     "",
   ]
-  return section.join("\n")
+  return { section: section.join("\n"), exitCode: exitCode(checks) }
 }
