@@ -20,6 +20,7 @@ import {
   pageSource,
   rowSize,
   startProcess,
+  stopAll,
   timedRun,
   verdict,
   type ClientBytes,
@@ -2089,6 +2090,8 @@ const largeAppScenarios = async (): Promise<Section[]> => {
       await finish(await largeAppScenario(args))
     } catch (error) {
       console.error(error)
+      exitCode = Math.max(exitCode, 1)
+      await stopAll()
       await finish(failedSection(`large-app-${args.framework}`, started))
     }
   }
@@ -2125,6 +2128,8 @@ for (const name of scenario === "all" ? SCENARIO_NAMES : [scenario as ScenarioNa
     sections = await SCENARIOS[name]()
   } catch (error) {
     console.error(error)
+    exitCode = Math.max(exitCode, 1)
+    await stopAll()
     sections = name === "large-app" ? [] : [failedSection(SECTION_OF[name], started)]
   }
   for (const section of sections) await finish(section)
