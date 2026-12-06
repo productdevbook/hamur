@@ -9,14 +9,15 @@ import { linkPackages } from "../utils/app.ts"
 import { heading } from "./create-page.ts"
 import { runnerEnabled, TEST_TIMEOUT } from "./runner.ts"
 
+type Framework = "react" | "vue"
+
 const CHECK_SIZE = 150
 const REPO = join(import.meta.dir, "../..")
 const COUNTER = `[...document.querySelectorAll("button")].find((button) => /^Count \\d+$/.test(button.textContent.trim()))`
 
 const enabled = runnerEnabled() && hasBrowser()
-const FRAMEWORKS = ["react", "vue"] as const
 
-async function generate(framework: (typeof FRAMEWORKS)[number]): Promise<string> {
+async function generate(framework: Framework): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), `hamur-large-app-${framework}-`))
   await writeLargeApp(root, planLargeApp(CHECK_SIZE, 1, framework))
   await linkPackages(root)
@@ -24,10 +25,10 @@ async function generate(framework: (typeof FRAMEWORKS)[number]): Promise<string>
   return root
 }
 
-const roots = enabled ? await Promise.all(FRAMEWORKS.map(generate)) : []
-afterAll(() => Promise.all(roots.map((root) => rm(root, { recursive: true, force: true }))))
+export async function largeAppSuite(framework: Framework): Promise<void> {
+  const root = enabled ? await generate(framework) : undefined
+  if (root) afterAll(() => rm(root, { recursive: true, force: true }))
 
-for (const framework of FRAMEWORKS) {
   describe(`the large app, ${framework}, ${CHECK_SIZE} files`, () => {
     const plan = planLargeApp(CHECK_SIZE, 1, framework)
     const pages = plan.routes.filter(
@@ -43,7 +44,7 @@ for (const framework of FRAMEWORKS) {
     ]
     const home = pages.find((route) => route.path === "/")!
 
-    if (enabled) setup({ rootDir: roots[FRAMEWORKS.indexOf(framework)]!, browser: true })
+    if (root) setup({ rootDir: root, browser: true })
 
     for (const route of opened)
       test.skipIf(!enabled)(

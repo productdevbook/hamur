@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { mkdtemp, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { editor } from "../bench/large-app/util.ts"
+import { editor, PAGE } from "../bench/large-app/util.ts"
 import { routeCheck } from "../bench/large-app/measure.ts"
 import { planLargeApp, type LargeAppPlan } from "../bench/large-app/plan.ts"
 import { writeLargeApp } from "../bench/large-app/write.ts"
@@ -38,7 +38,7 @@ async function build(root: string): Promise<Report> {
 async function serve(root: string, plan: LargeAppPlan): Promise<Server> {
   const home = plan.routes.find((route) => route.kind === "page" && route.path === "/")!
   return startProcess(root, [process.execPath, ".output/server/index.mjs"], freePort(), async (origin) => {
-    const response = await fetch(`${origin}/`).catch(() => undefined)
+    const response = await fetch(`${origin}/`, PAGE).catch(() => undefined)
     return response?.status === 200 && (await response.text()).includes(home.marker)
   })
 }
@@ -76,10 +76,10 @@ for (const framework of ["react", "vue"] as const) {
 
         const server = await serve(root, plan)
         try {
-          const check = await routeCheck(plan.routes, (path) => fetch(`${server.origin}${path}`))
+          const check = await routeCheck(plan.routes, (path) => fetch(`${server.origin}${path}`, PAGE))
           expect(check.failure).toBeUndefined()
           expect(check.answered).toBe(plan.routes.length)
-          expect((await fetch(`${server.origin}/not-a-planned-page/x`)).status).toBe(404)
+          expect((await fetch(`${server.origin}/not-a-planned-page/x`, PAGE)).status).toBe(404)
         } finally {
           await server.stop()
         }
@@ -109,7 +109,7 @@ for (const framework of ["react", "vue"] as const) {
             const report = await build(root)
             expect(report.cache).toBe("miss")
             server = await serve(root, plan)
-            const response = await fetch(`${server.origin}${edit.route}`)
+            const response = await fetch(`${server.origin}${edit.route}`, PAGE)
             expect(response.status).toBe(200)
             expect(await response.text()).toContain("LA-EDIT:1")
           } finally {
