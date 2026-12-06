@@ -7,12 +7,13 @@ import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { Adapter } from "../adapter/types.ts"
 import type { HamurContext } from "./context.ts"
-import type { BuildTarget } from "./vfs.ts"
+import { relativeImports, type BuildTarget } from "./vfs.ts"
 import { isIslandPage, islandPageFile } from "./islands.ts"
 import { importPath } from "./paths.ts"
 
 /** Writes `contents` to `path` when the file holds something else, through a renamed temporary file, so a compile plugin reads it whole. */
-export function writeGenerated(path: string, contents: string): string {
+export function writeGenerated(path: string, given: string): string {
+  const contents = relativeImports(given, path)
   let written: string | undefined
   try {
     written = readFileSync(path, "utf8")

@@ -1,4 +1,4 @@
-import { addRouteRules, addTemplate, createResolver, type HamurContext } from "hamur/kit"
+import { addRouteRules, addTemplate, createResolver, type HamurContext, type VirtualModule } from "hamur/kit"
 import { APPLE_ORIGIN, ATPROTO_METADATA_ROUTE } from "../server/oauth/providers/catalog.ts"
 import type { ResolvedAuthOptions } from "../types.ts"
 
@@ -24,14 +24,16 @@ export function keepAtprotoMetadata(routes: ServerRoutes): void {
 }
 
 // Under hamur dev the server runs on Bun whatever the preset.
-export function atprotoModule(hamur: HamurContext): string {
+export function atprotoModule(hamur: HamurContext, module: VirtualModule): string {
   const dns = hamur.options.dev || DNS_PRESETS.includes(hamur.options.preset)
   const routes = atprotoRoutes(hamur.serverRoutes).map(
     ({ path, fn }) =>
-      `  { path: ${JSON.stringify(path)}, load: () => import(${JSON.stringify(fn.file)}).then((module) => module[${JSON.stringify(fn.export)}]) },`,
+      `  { path: ${JSON.stringify(path)}, load: () => import(${JSON.stringify(module.importPath(fn.file))}).then((module) => module[${JSON.stringify(fn.export)}]) },`,
   )
   return [
-    dns ? `export { hostFetch } from ${JSON.stringify(DNS_MODULE)};` : "export const hostFetch = undefined;",
+    dns
+      ? `export { hostFetch } from ${JSON.stringify(module.importPath(DNS_MODULE))};`
+      : "export const hostFetch = undefined;",
     routes.length ? `export const routes = [\n${routes.join("\n")}\n];` : "export const routes = [];",
     "",
   ].join("\n")

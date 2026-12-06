@@ -6,7 +6,7 @@ import type { BunPlugin, OnLoadCallback, OnResolveCallback, PluginBuilder, Plugi
 import type { HamurContext, Template } from "../build/context.ts"
 import { doorTable, serverRootOrder } from "../build/functions.ts"
 import { sessionDefaultDriver } from "../build/modules.ts"
-import { fromRealPath } from "../build/paths.ts"
+import { fromRealPath, importPath } from "../build/paths.ts"
 import type { RouteRecord, ToolEntry } from "../scan/types.ts"
 import { TOOL_NAME, toolFromFile } from "../scan/tools.ts"
 import { isIgnoredPath } from "../scan/ignore.ts"
@@ -748,7 +748,14 @@ async function writeTemplateFiles(
     if (!template.write || !filter(template)) continue
     const file = join(hamur.options.buildDir, template.filename)
     await mkdir(dirname(file), { recursive: true })
-    await Bun.write(file, await template.getContents(hamur))
+    await Bun.write(
+      file,
+      await template.getContents(hamur, {
+        id: `#hamur/${template.filename}`,
+        path: file,
+        importPath: (target) => importPath(file, target),
+      }),
+    )
     if (hamur.options.debug?.templates)
       buildLogger("hamur").info("template " + relative(hamur.options.rootDir, file).split(sep).join("/"))
   }

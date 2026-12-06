@@ -463,10 +463,7 @@ describe("build errors", () => {
 describe("blob.dev", () => {
   const template = async (app: FakeApp, dev: boolean) => {
     const hamur = await createContext({ rootDir: app.root, dev })
-    const templates: { filename: string; getContents: (hamur: unknown) => string | Promise<string> }[] = []
-    await hamur.hooks.callHook("templates:extend", templates as never)
-    const found = templates.find((entry) => entry.filename === "blob/config")!
-    const text = await found.getContents(hamur)
+    const text = await hamur.vfs.source("#hamur/blob/config", "server")
     const json = (name: string) => JSON.parse(new RegExp(`export const ${name} = (.*);`).exec(text)![1]!)
     return {
       config: json("config"),

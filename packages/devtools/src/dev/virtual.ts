@@ -1,4 +1,4 @@
-import type { HamurContext } from "hamur/kit"
+import { importPath, type HamurContext } from "hamur/kit"
 
 /** `api/virtual`: a `#hamur/*` virtual module or a `.hamur/` template with the text a build reads; `file` when the template is also written to `.hamur/`. */
 export interface VirtualRow {
@@ -32,7 +32,11 @@ export async function virtualAnswer(hamur: Pick<HamurContext, "vfs" | "templates
       .toSorted((a, b) => (a.filename < b.filename ? -1 : a.filename > b.filename ? 1 : 0))
       .map(async (template): Promise<VirtualRow> => ({
         id: `.hamur/${template.filename}`,
-        source: await read(() => template.getContents(hamur as HamurContext)),
+        source: await read(() => {
+          const id = `#hamur/${template.filename}`
+          const path = hamur.vfs.path(id, "client")
+          return template.getContents(hamur as HamurContext, { id, path, importPath: (file) => importPath(path, file) })
+        }),
         ...(template.write ? { file: `.hamur/${template.filename}` } : {}),
       })),
   )

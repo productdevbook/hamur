@@ -65,14 +65,12 @@ export function setupEndpoint(options: ImageBuildOptions, hamur: HamurContext): 
     maxBytes: options.maxBytes,
     ...(options.sources.blob === undefined ? {} : { blobPrefix: options.sources.blob.prefix }),
   }
-  // a template has no importer, so the app's @hamur/blob is resolved from its root
   const blob =
-    endpoint.blobPrefix === undefined
-      ? "export const useBlob = undefined;"
-      : `export { useBlob } from ${JSON.stringify(Bun.resolveSync("@hamur/blob/server", hamur.options.rootDir))};`
+    endpoint.blobPrefix === undefined ? undefined : Bun.resolveSync("@hamur/blob/server", hamur.options.rootDir)
   addTemplate({
     filename: "image/endpoint",
-    getContents: () => `export default ${JSON.stringify(endpoint)};\n${blob}\n`,
+    getContents: (_hamur, module) =>
+      `export default ${JSON.stringify(endpoint)};\n${blob === undefined ? "export const useBlob = undefined;" : `export { useBlob } from ${JSON.stringify(module.importPath(blob))};`}\n`,
   })
   addServer(createResolver(import.meta.url).resolve("../server/door.ts"))
 }

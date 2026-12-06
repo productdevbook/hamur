@@ -22,7 +22,7 @@ import { fromRealPath, realPath } from "./paths.ts"
 import { ENV_PRIVATE, ENV_PUBLIC } from "./env.ts"
 import { AUTHZ_POLICIES_MODULE } from "./authz.ts"
 import type { ChainStep } from "./transform-chain.ts"
-import { VIRTUAL_NAMESPACE, type BuildTarget } from "./vfs.ts"
+import { VIRTUAL_NAMESPACE, virtualId, type BuildTarget } from "./vfs.ts"
 import type { ComponentEntry } from "../scan/components.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 import { islandServerDir, islandServerFile } from "./islands.ts"
@@ -781,7 +781,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
 
   function check(path: string, reported: string | undefined, resolveDir: string): Bun.OnResolveResult | undefined {
     if (reported?.startsWith(BUN_POLYFILLS)) return undefined
-    const importer = reported ? appPath(reported) : undefined
+    const importer = reported ? (virtualId(reported) ?? appPath(reported)) : undefined
     const real = importer !== undefined && isAbsolute(importer) ? importer : undefined
 
     if (refusedMarkers.includes(path)) {
@@ -983,7 +983,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     transform(code, { path, namespace, loader }) {
       const file = namespace === "file"
       const importer = file ? appPath(path) : path
-      const resolveDir = file ? dirname(path) : rootDir
+      const resolveDir = dirname(file ? path : hamur.vfs.path(path, target))
       if (file) refuseLoaded(importer)
       if (file && !appModule(importer)) return undefined
       const imports = scanImports(code, loader).filter(({ kind }) => RESOLVED_KINDS.has(kind))
@@ -1021,7 +1021,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       matches(deny, path)
     )
       return undefined
-    if (importer.startsWith(BUN_POLYFILLS) || !isAbsolute(importer)) return undefined
+    if (importer.startsWith(BUN_POLYFILLS) || !isAbsolute(importer) || virtualId(importer)) return undefined
     const file = appPath(importer)
     if (appModule(file)) return undefined
     const owner = packageOf(file)

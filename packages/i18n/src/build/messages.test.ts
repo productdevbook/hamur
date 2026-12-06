@@ -96,7 +96,7 @@ test("the no-file and non-code-file warnings are logged once", async () => {
     await writeFile(join(root, "locales/Readme.json"), "{}")
     await linkPackages(root)
     const hamur = await createContext({ rootDir: root })
-    for (const template of hamur.templates) await template.getContents(hamur)
+    for (const template of hamur.templates) await hamur.vfs.source(`#hamur/${template.filename}`, "server")
     const lines = warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes("i18n:"))
     expect(lines.sort()).toEqual(
       [

@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { join, relative, resolve } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createSourceMapper, shiftMappings, type RawSourceMap } from "../shared/sourcemap.ts"
+import { createVfs, virtualMetafile } from "./vfs.ts"
 import {
   applyEdits,
+  chunkKey,
   dynamicImportURLs,
   dynamicImports,
   editShifts,
@@ -486,4 +488,19 @@ describe("stableChunks", () => {
     })
     expect(buildClient(hamur)).rejects.toThrow(MODULE_PRELOAD_ERROR)
   }, 60_000)
+})
+
+test("a virtual module's chunk key is computed from hamur-virtual:<id>, from any directory it loads at", () => {
+  const keys = ["/a/app", "/b/second/app"].map((root) => {
+    const vfs = createVfs({ buildDir: join(root, ".hamur") })
+    vfs.set("#hamur/routes", "export default [];")
+    const path = vfs.path("#hamur/routes", "client")
+    const metafile = virtualMetafile({
+      inputs: { [relative(process.cwd(), path)]: { bytes: 1, imports: [] } },
+      outputs: {},
+    } as Bun.BuildMetafile)
+    return chunkKey(Object.keys(metafile.inputs), root)
+  })
+  expect(keys[0]).toBe(chunkKey(["hamur-virtual:#hamur/routes"], "/a/app"))
+  expect(keys[1]).toBe(keys[0])
 })

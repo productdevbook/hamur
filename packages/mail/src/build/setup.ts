@@ -10,6 +10,7 @@ import {
   diagnostic,
   useLogger,
   type HamurContext,
+  type VirtualModule,
 } from "hamur/kit"
 import type { ResolvedMailOptions } from "../options.ts"
 import type { MailDkim, MailTransport, ResolvedMailTransport } from "../types.ts"
@@ -136,7 +137,8 @@ function setupTemplates(hamur: HamurContext, srcDirs: string[], scan: () => Mail
   const { rootDir, buildDir } = hamur.options
   addTemplate({
     filename: "mail/templates",
-    getContents: () => templatesModule(scan(), () => Bun.resolveSync(hamur.adapter.serverEntry, rootDir)),
+    getContents: (_hamur, module) =>
+      templatesModule(scan(), () => Bun.resolveSync(hamur.adapter.serverEntry, rootDir), module),
   })
   addTypeTemplate(
     {
@@ -180,15 +182,16 @@ export function setupMail(options: ResolvedMailOptions, hamur: HamurContext): vo
   addTask({ name: "mail:send", file: r.resolve("../server/task.ts") })
   addTemplate({
     filename: "mail/deliver",
-    getContents: () => `export { deliverMail } from ${JSON.stringify(r.resolve("../server/deliver.ts"))};\n`,
+    getContents: (_hamur, module) =>
+      `export { deliverMail } from ${JSON.stringify(module.importPath(r.resolve("../server/deliver.ts")))};\n`,
   })
-  const loaders =
+  const loaders = (module: VirtualModule) =>
     transport && BUILT.has(transport.type)
-      ? `  ${JSON.stringify(transport.type)}: () => import(${JSON.stringify(r.resolve(`../transports/${transport.type}.ts`))}),\n`
+      ? `  ${JSON.stringify(transport.type)}: () => import(${JSON.stringify(module.importPath(r.resolve(`../transports/${transport.type}.ts`)))}),\n`
       : ""
   addTemplate({
     filename: "mail/config",
-    getContents: () =>
+    getContents: (_hamur, module) =>
       [
         `export const from = ${JSON.stringify(options.from)};`,
         `export const replyTo = ${JSON.stringify(options.replyTo ?? null)};`,
@@ -201,7 +204,7 @@ export function setupMail(options: ResolvedMailOptions, hamur: HamurContext): vo
         `export const baseURL = ${JSON.stringify(hamur.options.app.baseURL)};`,
         `export const templates = ${JSON.stringify(scan().map(({ name }) => name))};`,
         `export const lang = ${JSON.stringify(language(hamur))};`,
-        `export const transports = {\n${loaders}};`,
+        `export const transports = {\n${loaders(module)}};`,
         "",
       ].join("\n"),
   })

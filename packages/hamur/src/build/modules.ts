@@ -1857,6 +1857,10 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
     )
 
   for (const template of hamur.templates) {
-    vfs.set(`#hamur/${template.filename}`, () => template.getContents(hamur), templateLoader(template.filename))
+    vfs.setTemplate(
+      `#hamur/${template.filename}`,
+      (_target, module) => template.getContents(hamur, module),
+      templateLoader(template.filename),
+    )
   }
 }

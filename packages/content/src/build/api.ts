@@ -190,7 +190,7 @@ export function setupRest(config: ContentConfig, hamur: HamurContext): void {
   addTemplate({
     filename: `${FOLDER}/rest.ts`,
     write: true,
-    getContents: () => restModule(config, resolver.resolve("../server/rest.ts")),
+    getContents: (_hamur, module) => restModule(config, module.importPath(resolver.resolve("../server/rest.ts"))),
   })
   addTemplate({
     filename: `${FOLDER}/door.ts`,

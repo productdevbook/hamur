@@ -26,11 +26,8 @@ async function endpointOf(
   apps.push(app)
   await linkPackages(app.root)
   const hamur = await createContext({ rootDir: app.root, dev })
-  const templates: { filename: string; getContents: (hamur: unknown) => string | Promise<string> }[] = []
-  await hamur.hooks.callHook("templates:extend", templates as never)
-  const found = templates.find((entry) => entry.filename === "image/endpoint")
-  if (found === undefined) return { app }
-  const text = await found.getContents(hamur)
+  if (!hamur.vfs.has("#hamur/image/endpoint")) return { app }
+  const text = await hamur.vfs.source("#hamur/image/endpoint", "server")
   return { app, endpoint: JSON.parse(/^export default (.*);$/m.exec(text)![1]!) as ImageEndpointOptions, text }
 }
 

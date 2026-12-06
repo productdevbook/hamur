@@ -1,5 +1,5 @@
 import { resolve } from "node:path"
-import { DiagnosticError, addTemplate, hasModule, type HamurContext } from "hamur/kit"
+import { DiagnosticError, addTemplate, hasModule, type HamurContext, type VirtualModule } from "hamur/kit"
 import type { ResolvedAuthOptions } from "../types.ts"
 import { moduleEntry } from "./module-entry.ts"
 
@@ -12,8 +12,8 @@ type TableProblem = (hamur: HamurContext, options: typeof TABLE) => Promise<stri
 
 /** The database and the user file the access tokens read, and the build check of their table. */
 export function setupAccessTokens({ accessTokens }: ResolvedAuthOptions, hamur: HamurContext): void {
-  let contents = "export const accessTokens = undefined;\n"
-  addTemplate({ filename: "auth/access-tokens", getContents: () => contents })
+  let contents: (module: VirtualModule) => string = () => "export const accessTokens = undefined;\n"
+  addTemplate({ filename: "auth/access-tokens", getContents: (_hamur, module) => contents(module) })
   if (!accessTokens) return
   let cli: string
   hamur.hooks.hook("modules:done", () => {
@@ -30,9 +30,10 @@ export function setupAccessTokens({ accessTokens }: ResolvedAuthOptions, hamur: 
         `Cannot find auth.accessTokens.user ${JSON.stringify(accessTokens.user)}`,
       )
     }
-    contents = `export const accessTokens = {
-  loadDb: () => import(${JSON.stringify(moduleEntry(hamur, "db", "@hamur/db/server"))}),
-  loadUser: () => import(${JSON.stringify(user)}),
+    const db = moduleEntry(hamur, "db", "@hamur/db/server")
+    contents = (module) => `export const accessTokens = {
+  loadDb: () => import(${JSON.stringify(module.importPath(db))}),
+  loadUser: () => import(${JSON.stringify(module.importPath(user))}),
 };
 `
   })

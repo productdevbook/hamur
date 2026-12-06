@@ -477,16 +477,42 @@ interface PresetContext extends HamurContext {
 
 @include samples/api/kit-define-preset.ts
 
-### `addTemplate`, `addTypeTemplate`, `TemplateInput`, `TypeContext`
+### `addTemplate`, `addTypeTemplate`, `TemplateInput`, `TypeContext`, `VirtualModule`
 
-`addTemplate` adds a virtual module with a `filename` and `getContents(hamur)`. Its id is exactly `#hamur/<filename>`, extension included, and the contents are loaded by that extension: `.ts`, `.mts` and `.cts` as TypeScript, `.tsx`, `.jsx`, `.json` and `.css` as themselves, anything else as JavaScript. A `.css` template is dropped from the server bundle. `write: true` also writes it to the build directory, and `hamur dev` rewrites it after files are added or removed. `server: true` makes the template importable from server code only: a client file that imports `#hamur/<filename>` fails the build with `#hamur/<filename> is a server template; import it from server code only (<importer>)`. It returns the template. `addTypeTemplate` adds a `.d.ts` file that is written to `types/` in the build directory and referenced from its `hamur.d.ts`. `context` lists the tsconfig contexts that see it (`"app"`, `"server"`, `"shared"`, `"node"`; default all four); a template that leaves out `"app"` is written to `types-templates/` instead, so `app/` files do not see it. Any other name throws `hamur/kit: addTypeTemplate context must list "app", "server", "shared" or "node" (got "client")`.
+`addTemplate` adds a virtual module with a `filename` and `getContents(hamur, module)`. Its id is exactly `#hamur/<filename>`, extension included, and the contents are loaded by that extension: `.ts`, `.mts` and `.cts` as TypeScript, `.tsx`, `.jsx`, `.json` and `.css` as themselves, anything else as JavaScript. A `.css` template is dropped from the server bundle. `write: true` also writes it to the build directory, and `hamur dev` rewrites it after files are added or removed. `server: true` makes the template importable from server code only: a client file that imports `#hamur/<filename>` fails the build with `#hamur/<filename> is a server template; import it from server code only (<importer>)`. It returns the template. `addTypeTemplate` adds a `.d.ts` file that is written to `types/` in the build directory and referenced from its `hamur.d.ts`. `context` lists the tsconfig contexts that see it (`"app"`, `"server"`, `"shared"`, `"node"`; default all four); a template that leaves out `"app"` is written to `types-templates/` instead, so `app/` files do not see it. Any other name throws `hamur/kit: addTypeTemplate context must list "app", "server", "shared" or "node" (got "client")`.
+
+`module` is the `VirtualModule` the text is made for: its `id`, the `path` it loads at (`<buildDir>/virtual/<target>/<filename>` with the loader's extension, or `<buildDir>/<filename>` for the `write: true` copy) and `importPath(file)`, the specifier of `file` from there. Write every import of a file as `module.importPath(file)`: Bun resolves the module's relative and bare specifiers from its path, as for a file of the app, and a path relative to it keeps the output the same in any directory. A production build warns once per template that imports a file by its absolute path: `#hamur/blob/drivers imports "/work/a/node_modules/@hamur/blob/src/drivers/s3.ts" by its absolute path, so the output depends on the build directory: write module.importPath(file) in its getContents`.
 
 ```ts
 function addTemplate(template: TemplateInput): TemplateInput
+interface TemplateInput {
+  filename: string
+  getContents(hamur: HamurContext, module: VirtualModule): string | Promise<string>
+  write?: boolean
+  server?: boolean
+}
+interface VirtualModule {
+  id: string
+  path: string
+  importPath(file: string): string
+}
 function addTypeTemplate(
   template: { filename: string; getContents(hamur: HamurContext): string | Promise<string> },
   options?: { context?: Array<"app" | "server" | "shared" | "node"> },
 ): void
+```
+
+### `importPath`
+
+`importPath(from, file)` is the specifier that imports `file` from the module at `from`: the path from `from`'s directory, with `./` before a path that does not start with `.` and `/` on every platform, both sides read through their real paths. A template's `module.importPath(file)` is `importPath(module.path, file)`.
+
+```ts
+function importPath(from: string, file: string): string
+```
+
+```ts
+importPath("/work/app/.hamur/virtual/server/blob/drivers.ts", "/work/app/node_modules/@hamur/blob/src/drivers/s3.ts")
+// "../../../../node_modules/@hamur/blob/src/drivers/s3.ts"
 ```
 
 ### `setGlobalHead`

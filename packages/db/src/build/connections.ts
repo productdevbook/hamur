@@ -151,14 +151,14 @@ export const setupConnections: DbSetup = (options, hamur) => {
   const used = [...new Set(Object.values(served).map((connection) => connection.connector))]
   addTemplate({
     filename: "db/connections",
-    getContents: () =>
+    getContents: (_hamur, module) =>
       `export const connections = ${JSON.stringify(served)};\nexport const connectors = {\n${used
         .map(
           (connector) =>
-            `  ${JSON.stringify(connector)}: () => import(${JSON.stringify(r.resolve(`../connectors/${connector}.ts`))}),`,
+            `  ${JSON.stringify(connector)}: () => import(${JSON.stringify(module.importPath(r.resolve(`../connectors/${connector}.ts`)))}),`,
         )
         .join("\n")}\n};\nexport const clients = {\n${Object.entries(clients)
-        .map(([name, file]) => `  ${JSON.stringify(name)}: () => import(${JSON.stringify(file)}),`)
+        .map(([name, file]) => `  ${JSON.stringify(name)}: () => import(${JSON.stringify(module.importPath(file))}),`)
         .join("\n")}\n};\n`,
   })
   addServer(r.resolve(dev ? "../server/door-dev.ts" : "../server/door.ts"))

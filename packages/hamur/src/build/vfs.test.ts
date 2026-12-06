@@ -1,9 +1,124 @@
 import { afterEach, expect, test } from "bun:test"
-import { join } from "node:path"
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
-import { createVfs, templateLoader, unlistedGenerator, virtualFileName } from "./vfs.ts"
+import { createVfs, relativeImports, templateLoader, unlistedGenerator, virtualFileName, virtualName } from "./vfs.ts"
+
+const dirs: string[] = []
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true })
+})
+
+async function tree(files: Record<string, string>): Promise<string> {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "hamur-vfs-")))
+  dirs.push(root)
+  for (const [file, text] of Object.entries(files)) {
+    await mkdir(dirname(join(root, file)), { recursive: true })
+    await writeFile(join(root, file), text)
+  }
+  return root
+}
+
+test("a virtual module loads at its path, so an app file and a package resolve from there, from any working directory", async () => {
+  const root = await tree({
+    "package.json": JSON.stringify({ name: "app", type: "module", sideEffects: false }),
+    "app/x.ts": "export const x = 1;",
+    "node_modules/pkg/package.json": JSON.stringify({ name: "pkg", type: "module", exports: "./index.js" }),
+    "node_modules/pkg/index.js": "export const y = 2;",
+    "entry.ts": `import value from "#hamur/entry";\nconsole.log(value);`,
+  })
+  expect(process.cwd().startsWith(root)).toBe(false)
+  const vfs = createVfs({ buildDir: join(root, ".hamur") })
+  vfs.set(
+    "#hamur/entry",
+    (_target, module) =>
+      `import { x } from ${JSON.stringify(module.importPath(join(root, "app/x.ts")))};\nimport { y } from "pkg";\nimport "#hamur/side";\nexport default x + y;\n`,
+  )
+  vfs.set("#hamur/side", `globalThis.__hamurSide = "kept";\n`)
+  const plugin = vfs.plugin("server")
+  const resolved: string[] = []
+  const counted: Bun.BunPlugin = {
+    name: plugin.name,
+    setup(build) {
+      return plugin.setup(
+        new Proxy(build, {
+          get(target, key) {
+            if (key === "onResolve")
+              return (constraints: Bun.PluginConstraints, callback: Bun.OnResolveCallback) =>
+                target.onResolve(constraints, (args) => {
+                  resolved.push(args.path)
+                  return callback(args)
+                })
+            const value = Reflect.get(target, key)
+            return typeof value === "function" ? value.bind(target) : value
+          },
+        }),
+      )
+    },
+  }
+  const result = await Bun.build({
+    entrypoints: [join(root, "entry.ts")],
+    root,
+    outdir: join(root, "out"),
+    target: "bun",
+    sourcemap: "external",
+    plugins: [counted],
+    throw: false,
+  })
+  expect(result.logs.filter((log) => log.level === "error").map(String)).toEqual([])
+  expect(result.success).toBe(true)
+  expect(resolved.toSorted()).toEqual(["#hamur/entry", "#hamur/side"])
+  const code = await result.outputs.find((output) => output.kind === "entry-point")!.text()
+  expect(code).toContain("kept")
+  const map = JSON.parse(await result.outputs.find((output) => output.kind === "sourcemap")!.text()) as {
+    sources: string[]
+  }
+  expect(map.sources).toContain("../.hamur/virtual/server/entry.ts")
+  expect(map.sources.filter((source) => source.startsWith("/") || source.includes("hamur-virtual:"))).toEqual([])
+  expect(virtualName(vfs.path("#hamur/entry", "server"))).toBe("hamur-virtual:#hamur/entry")
+  expect(virtualName(join(root, "app/x.ts"))).toBeUndefined()
+})
+
+test("a production build warns once for a template that imports a file by its absolute path", async () => {
+  const root = await tree({ "app/x.ts": "export const x = 1;" })
+  const vfs = createVfs({ buildDir: join(root, ".hamur"), checkImports: true })
+  const file = join(root, "app/x.ts")
+  vfs.setTemplate("#hamur/blob/drivers", `export { x } from ${JSON.stringify(file)};\n`)
+  await writeFile(join(root, "entry.ts"), `import { x } from "#hamur/blob/drivers";\nconsole.log(x);`)
+  const records: LogRecord[] = []
+  const remove = addBuildLogSink({ write: (record) => void records.push(record) })
+  try {
+    for (let run = 0; run < 2; run++) {
+      const result = await Bun.build({
+        entrypoints: [join(root, "entry.ts")],
+        target: "bun",
+        plugins: [vfs.plugin("server")],
+        throw: false,
+      })
+      expect(result.success).toBe(true)
+    }
+  } finally {
+    remove()
+  }
+  expect(records.filter((record) => record.level === "warn").map((record) => record.msg)).toEqual([
+    `#hamur/blob/drivers imports ${JSON.stringify(file)} by its absolute path, so the output depends on the build directory: write module.importPath(file) in its getContents`,
+  ])
+})
+
+test("a module Hamur writes loads with each import of a file by its path from the module", () => {
+  expect(
+    relativeImports(
+      `import a from "/app/app/pages/a.tsx";\nexport * from '/app/b.ts';\nexport default () => import("/app/app/pages/c.tsx");\nimport d from "react";\nArray.from("/app/x");\n`,
+      "/app/.hamur/virtual/server/routes.ts",
+    ),
+  ).toBe(
+    `import a from "../../../app/pages/a.tsx";\nexport * from "../../../b.ts";\nexport default () => import("../../../app/pages/c.tsx");\nimport d from "react";\nArray.from("/app/x");\n`,
+  )
+})
 
 const apps: FakeApp[] = []
 const procs: Bun.Subprocess[] = []
@@ -19,7 +134,7 @@ test("a template is loaded by the loader of its filename extension", () => {
 })
 
 test("vfs.set takes a loader, js by default, and the dev client writes the file with its extension", () => {
-  const vfs = createVfs()
+  const vfs = createVfs({ buildDir: "/app/.hamur" })
   vfs.set("#hamur/a", "export default 1;")
   vfs.set("#hamur/b.json", "{}", "json")
   expect(vfs.loader("#hamur/a")).toBe("js")

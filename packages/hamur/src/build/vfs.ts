@@ -1,26 +1,43 @@
 import type { BunPlugin } from "bun"
+import { join, resolve } from "node:path"
 import { importName } from "../config/imports.ts"
+import { buildLogger } from "../log/index.ts"
+import { importPath, realPathOf } from "./paths.ts"
 
 export type BuildTarget = "client" | "server"
-export type VirtualSource = string | ((target: BuildTarget) => string | Promise<string>)
+/** What a virtual module's source is written for: its id, the path it loads at, and the specifier of a file from there. */
+export interface VirtualModule {
+  id: string
+  path: string
+  importPath(file: string): string
+}
+export type VirtualSource = string | ((target: BuildTarget, module: VirtualModule) => string | Promise<string>)
 export type VirtualLoader = "js" | "jsx" | "ts" | "tsx" | "json" | "css"
 
 export const VIRTUAL_NAMESPACE = "hamur-virtual"
 const PREFIX = "#hamur/"
 
 export interface Vfs {
+  /** A module Hamur writes: a build loads it with each import of a file by its absolute path written through `importPath` from its path. */
   set(id: string, source: VirtualSource, loader?: VirtualLoader): void
+  /** A module's template: its text is kept as `getContents` wrote it. */
+  setTemplate(id: string, source: VirtualSource, loader?: VirtualLoader): void
   has(id: string): boolean
   loader(id: string): VirtualLoader
   delete(id: string): boolean
   ids(): string[]
-  source(id: string, target: BuildTarget): Promise<string>
+  /** `<buildDir>/virtual/<target>/<file>`: where the module loads, so Bun resolves its imports from there; nothing is written. */
+  path(id: string, target: BuildTarget): string
+  source(id: string, target: BuildTarget, path?: string): Promise<string>
   plugin(target: BuildTarget): BunPlugin
 }
 
 export interface VfsOptions {
-  /** Called with every module's final source each time a build loads it. */
-  onSource?: (id: string, source: string, target: BuildTarget) => void | Promise<void>
+  buildDir: string
+  /** A production build warns once per id for an import of a file by its absolute path. */
+  checkImports?: boolean
+  /** Called with every module's final source and its path each time a build loads it. */
+  onSource?: (id: string, source: string, target: BuildTarget, path: string) => void | Promise<void>
   /** The installed `@hamur/<name>` package that generates an unknown `#hamur/<name>/…` id but is not in `modules`. */
   generator?: (id: string) => string | undefined
 }
@@ -76,9 +93,53 @@ export function templateLoader(filename: string): VirtualLoader {
   return (dot === -1 ? undefined : TEMPLATE_LOADERS[filename.slice(dot).toLowerCase()]) ?? "js"
 }
 
-export function createVfs(options: VfsOptions = {}): Vfs {
+const names = new Map<string, string>()
+
+/** `hamur-virtual:<id>` for a path `vfs.path` gave, as Bun names it (absolute, or from the working directory in a metafile). */
+export function virtualName(path: string): string | undefined {
+  return names.get(path) ?? names.get(resolve(path))
+}
+
+/** The `#hamur/…` id of a path `vfs.path` gave. */
+export function virtualId(path: string): string | undefined {
+  return virtualName(path)?.slice(VIRTUAL_NAMESPACE.length + 1)
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+const SCRIPT_LOADERS = new Set<VirtualLoader>(["js", "jsx", "ts", "tsx"])
+const ABSOLUTE = /^(?:\/|[A-Za-z]:[\\/])/
+const IMPORTED = /(?<![.\w$])(from\s*|import\s*\(?\s*)("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/g
+
+/** `code` with each `from "<absolute path>"` and `import("<absolute path>")` written relative to `path`. */
+export function relativeImports(code: string, path: string): string {
+  return code.replace(IMPORTED, (match, lead: string, quoted: string) => {
+    const file = quoted.startsWith('"') ? (JSON.parse(quoted) as string) : quoted.slice(1, -1)
+    return ABSOLUTE.test(file) ? `${lead}${JSON.stringify(importPath(path, file))}` : match
+  })
+}
+
+export function createVfs(options: VfsOptions): Vfs {
   const sources = new Map<string, VirtualSource>()
   const loaders = new Map<string, VirtualLoader>()
+  const templates = new Set<string>()
+  const dirs = new Map<BuildTarget, string>()
+  const warned = new Set<string>()
+  const dirOf = (target: BuildTarget) => {
+    let dir = dirs.get(target)
+    if (dir === undefined) dirs.set(target, (dir = join(realPathOf(options.buildDir), "virtual", target)))
+    return dir
+  }
+
+  function checkImports(id: string, source: string, loader: VirtualLoader): void {
+    if (!options.checkImports || warned.has(id) || !SCRIPT_LOADERS.has(loader)) return
+    const found = new Bun.Transpiler({ loader }).scanImports(source).find(({ path }) => ABSOLUTE.test(path))
+    if (!found) return
+    warned.add(id)
+    buildLogger("hamur").warn(
+      `${id} imports ${JSON.stringify(found.path)} by its absolute path, so the output depends on the build directory: write module.importPath(file) in its getContents`,
+    )
+  }
 
   function assertId(id: string): void {
     if (!id.startsWith(PREFIX) || id.length === PREFIX.length) {
@@ -91,37 +152,79 @@ export function createVfs(options: VfsOptions = {}): Vfs {
       assertId(id)
       sources.set(id, source)
       loaders.set(id, loader)
+      templates.delete(id)
+    },
+    setTemplate(id, source, loader = "js") {
+      vfs.set(id, source, loader)
+      templates.add(id)
     },
     has: (id) => sources.has(id),
     loader: (id) => loaders.get(id) ?? "js",
     delete(id) {
       loaders.delete(id)
+      templates.delete(id)
       return sources.delete(id)
     },
     ids: () => [...sources.keys()],
-    async source(id, target) {
+    path(id, target) {
+      const path = join(dirOf(target), virtualFileName(id, loaders.get(id)))
+      names.set(path, `${VIRTUAL_NAMESPACE}:${id}`)
+      return path
+    },
+    async source(id, target, path = vfs.path(id, target)) {
       const source = sources.get(id)
       if (source === undefined) throw unknownVirtualModule(id, [...sources.keys()], options.generator?.(id))
-      return typeof source === "function" ? source(target) : source
+      if (typeof source !== "function") return source
+      return source(target, { id, path, importPath: (file) => importPath(path, file) })
     },
     plugin(target) {
       return {
         name: `hamur-virtual-${target}`,
         setup(build) {
-          build.onResolve({ filter: /^#hamur\// }, ({ path }) => {
-            if (!sources.has(path)) throw unknownVirtualModule(path, [...sources.keys()], options.generator?.(path))
-            return { path, namespace: VIRTUAL_NAMESPACE }
+          build.onResolve({ filter: /^#hamur\// }, ({ path: id }) => {
+            if (!sources.has(id)) throw unknownVirtualModule(id, [...sources.keys()], options.generator?.(id))
+            return { path: vfs.path(id, target) }
           })
-          build.onLoad({ filter: /.*/, namespace: VIRTUAL_NAMESPACE }, async ({ path }) => {
-            const contents = await vfs.source(path, target)
-            await options.onSource?.(path, contents, target)
-            const loader = vfs.loader(path)
-            // The server bundle drops CSS (build/server.ts); a CSS chunk would share its entry's output name.
-            return target === "server" && loader === "css" ? { contents: "", loader: "js" } : { contents, loader }
-          })
+          build.onLoad(
+            { filter: new RegExp(`^${escapeRegExp(dirOf(target))}[\\\\/]`), namespace: "file" },
+            async ({ path }) => {
+              const id = virtualId(path)
+              if (id === undefined || !sources.has(id)) return undefined
+              const loader = vfs.loader(id)
+              const text = await vfs.source(id, target, path)
+              const contents = templates.has(id) || !SCRIPT_LOADERS.has(loader) ? text : relativeImports(text, path)
+              checkImports(id, contents, loader)
+              await options.onSource?.(id, contents, target, path)
+              // The server bundle drops CSS (build/server.ts); a CSS chunk would share its entry's output name.
+              return target === "server" && loader === "css" ? { contents: "", loader: "js" } : { contents, loader }
+            },
+          )
         },
       }
     },
   }
   return vfs
+}
+
+/** `metafile` with each virtual module's path named `hamur-virtual:<id>`, so chunk keys, specifiers and labels read as before. */
+export function virtualMetafile(metafile: Bun.BuildMetafile): Bun.BuildMetafile {
+  const name = (path: string) => virtualName(path) ?? path
+  const inputs: Bun.BuildMetafile["inputs"] = {}
+  for (const [path, input] of Object.entries(metafile.inputs))
+    inputs[name(path)] = {
+      ...input,
+      imports: input.imports.map((entry) => ({
+        ...entry,
+        path: name(entry.path),
+        ...(entry.entryPoint === undefined ? {} : { entryPoint: name(entry.entryPoint) }),
+      })),
+    }
+  const outputs: Bun.BuildMetafile["outputs"] = {}
+  for (const [path, output] of Object.entries(metafile.outputs))
+    outputs[path] = {
+      ...output,
+      inputs: Object.fromEntries(Object.entries(output.inputs).map(([input, value]) => [name(input), value])),
+      ...(output.entryPoint === undefined ? {} : { entryPoint: name(output.entryPoint) }),
+    }
+  return { ...metafile, inputs, outputs }
 }

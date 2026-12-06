@@ -353,9 +353,7 @@ test(
   async () => {
     const connectionsOf = async (app: FakeApp, dev: boolean) => {
       const hamur = await createContext({ rootDir: app.root, dev })
-      const templates: { filename: string; getContents: (hamur: unknown) => string | Promise<string> }[] = []
-      await hamur.hooks.callHook("templates:extend", templates as never)
-      const text = await templates.find((entry) => entry.filename === "db/connections")!.getContents(hamur)
+      const text = await hamur.vfs.source("#hamur/db/connections", "server")
       return {
         connections: JSON.parse(/export const connections = (.*);/.exec(text)![1]!),
         connectors: [...text.matchAll(/^ {2}"([a-z0-9-]+)":/gm)].map((match) => match[1]),
@@ -506,9 +504,7 @@ export const stamp = defineHandler({
 
 async function connectionTemplate(app: FakeApp, dev: boolean) {
   const hamur = await createContext({ rootDir: app.root, dev })
-  const templates: { filename: string; getContents: (hamur: unknown) => string | Promise<string> }[] = []
-  await hamur.hooks.callHook("templates:extend", templates as never)
-  const text = await templates.find((entry) => entry.filename === "db/connections")!.getContents(hamur)
+  const text = await hamur.vfs.source("#hamur/db/connections", "server")
   const json = (name: string) => JSON.parse(new RegExp(`export const ${name} = (.*);`).exec(text)![1]!)
   return {
     connections: json("connections"),

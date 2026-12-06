@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { dirname, isAbsolute, join, sep } from "node:path"
+import { dirname, isAbsolute, join, resolve, sep } from "node:path"
 import type {
   BunPlugin,
   ImportKind,
@@ -24,7 +24,7 @@ import { queryGuard } from "../build/query.ts"
 import { dropCss } from "../build/server.ts"
 import { defines, plugins } from "../build/shared.ts"
 import { matches, scriptLoader } from "../build/transform-chain.ts"
-import { VIRTUAL_NAMESPACE, virtualFileName } from "../build/vfs.ts"
+import { virtualId } from "../build/vfs.ts"
 import { createDevAssets } from "../dev/assets.ts"
 import { ssrBuildConfig } from "../dev/ssr.ts"
 import { TEST_BUILD_ENV } from "./build-env.ts"
@@ -261,8 +261,6 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
   await wrapAppModules(hamur, target)
   const config = buildConfig(hamur, target)
   const scope = createScope(hamur)
-  const virtualDir = join(options.buildDir, "test", "virtual")
-  const fileOf = (id: string) => join(virtualDir, virtualFileName(id, vfs.loader(id)))
   const starts: OnStartCallback[] = []
   const resolvers: Hook<OnResolveCallback>[] = []
   const loads: Hook<OnLoadCallback>[] = []
@@ -280,6 +278,7 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
     namespace: string,
     kind: ImportKind,
   ): Promise<OnResolveResult | undefined> => {
+    const virtual = virtualId(importer) !== undefined
     const resolveDir = namespace === "file" ? dirname(importer) : options.rootDir
     for (const { constraints, callback } of resolvers) {
       if (
@@ -290,9 +289,10 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
       const result = await callback({ path: specifier, importer, namespace, resolveDir, kind })
       if (result) return result
     }
-    if (namespace === "file" || SCHEME.test(specifier)) return undefined
+    if ((namespace === "file" && !virtual) || SCHEME.test(specifier)) return undefined
+    if (virtual && /^\.\.?\//.test(specifier)) return { path: resolve(resolveDir, specifier) }
     try {
-      return { path: Bun.resolveSync(specifier, resolveDir) }
+      return { path: Bun.resolveSync(specifier, virtual ? options.rootDir : resolveDir) }
     } catch {
       return undefined
     }
@@ -310,7 +310,7 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
     if (result.external) return undefined
     const namespace = result.namespace ?? "file"
     if (namespace === "file" && (!isAbsolute(result.path) || existsSync(result.path))) return result.path
-    const key = namespace === VIRTUAL_NAMESPACE ? fileOf(result.path) : `${MODULE_PREFIX}${namespace}/${result.path}`
+    const key = virtualId(result.path) ? result.path : `${MODULE_PREFIX}${namespace}/${result.path}`
     serve(key, namespace, result.path)
     return key
   }
@@ -358,11 +358,10 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
   }
 
   const loadModule = async (namespace: string, path: string): Promise<OnLoadResult> => {
-    const file = namespace === VIRTUAL_NAMESPACE ? fileOf(path) : path
     for (const { constraints, callback } of loads) {
       if (!inNamespace(constraints, namespace) || !matches(constraints.filter, path)) continue
-      const result = await callback({ path, namespace, loader: scriptLoader(file) ?? "js", defer: async () => {} })
-      if (result) return finish(result, file, path, namespace)
+      const result = await callback({ path, namespace, loader: scriptLoader(path) ?? "js", defer: async () => {} })
+      if (result) return finish(result, path, path, namespace)
     }
     throw new Error(`hamur/test: no plugin of the build loads ${path} (namespace ${namespace})`)
   }
@@ -459,8 +458,8 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
     hamur,
     async load(specifier) {
       if (!specifier.startsWith("#hamur/")) return import(specifier)
-      const file = fileOf(specifier)
-      serve(file, VIRTUAL_NAMESPACE, specifier)
+      const file = vfs.path(specifier, target)
+      serve(file, "file", file)
       return import(file)
     },
     async serveFile(file) {

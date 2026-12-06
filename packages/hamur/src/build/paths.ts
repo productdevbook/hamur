@@ -38,6 +38,11 @@ function realAncestor(path: string, at: typeof posix): string {
   }
 }
 
+/** The real path of `path`, through its nearest existing ancestor when it does not exist yet. */
+export function realPathOf(path: string): string {
+  return realAncestor(path, WINDOWS.test(path) ? win32 : posix)
+}
+
 /** The specifier that imports `file` from the module at `from`: relative to `from`'s directory, both read through their real paths, `/`-separated. */
 export function importPath(from: string, file: string): string {
   const at = WINDOWS.test(from) ? win32 : posix

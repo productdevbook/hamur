@@ -22,7 +22,8 @@ export function liveModule(configFile: string, config: LoadedContentConfig): str
 export function setupLive(config: LoadedContentConfig, hamur: HamurContext): void {
   addTemplate({
     filename: "content/live",
-    getContents: () => liveModule(join(hamur.options.rootDir, "content.config.ts"), config),
+    getContents: (_hamur, module) =>
+      liveModule(module.importPath(join(hamur.options.rootDir, "content.config.ts")), config),
   })
   if (!Object.keys(config.live).length) return
   const definers = createResolver(import.meta.url).resolve("../server-config.ts")

@@ -1,4 +1,5 @@
 import { join } from "node:path"
+import type { VirtualModule } from "hamur/kit"
 
 const RASTER = join(import.meta.dir, "../raster")
 
@@ -10,11 +11,12 @@ export function rasterModule(
   rasteriser: "webview" | "cloudflare" | undefined,
   dev: boolean,
   binding: string | undefined,
+  module: Pick<VirtualModule, "importPath">,
 ): string {
   if (dev || rasteriser === "webview")
-    return `import { webViewRaster } from ${JSON.stringify(join(RASTER, "bun.ts"))};\nexport default webViewRaster(${dev});\n`
+    return `import { webViewRaster } from ${JSON.stringify(module.importPath(join(RASTER, "bun.ts")))};\nexport default webViewRaster(${dev});\n`
   if (rasteriser === "cloudflare")
-    return `import { cloudflareRaster } from ${JSON.stringify(join(RASTER, "cloudflare.ts"))};\nexport default cloudflareRaster(${JSON.stringify(binding)});\n`
+    return `import { cloudflareRaster } from ${JSON.stringify(module.importPath(join(RASTER, "cloudflare.ts")))};\nexport default cloudflareRaster(${JSON.stringify(binding)});\n`
   return "export default undefined;\n"
 }
 
