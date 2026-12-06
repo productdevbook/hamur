@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { existsSync, realpathSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import type { Adapter } from "../adapter/types.ts"
 import type { ResolvedConfig } from "../config/types.ts"
 import type { RouteRecord } from "../scan/types.ts"
@@ -200,11 +200,9 @@ test("a second library's island server module imports that library's server entr
   await Bun.write(serverEntry, "export {};\n")
   const withLibrary = { ...hamur, islandLibraries: [{ ...adapter("svelte"), serverEntry }] } as unknown as HamurContext
   const file = join(rootDir, "app/islands/Like.svelte")
-  const text = await readFile(
-    islandServerFile(withLibrary, { name: "Like", key: "islands/Like", file, library: "svelte" }),
-    "utf8",
-  )
-  const imported = /^import \* as library from ("[^"]+");$/m.exec(text)?.[1]
-  expect(imported && realpathSync(JSON.parse(imported))).toBe(realpathSync(serverEntry))
+  const module = islandServerFile(withLibrary, { name: "Like", key: "islands/Like", file, library: "svelte" })
+  const text = await readFile(module, "utf8")
+  const imported = /^import \* as library from ("\.[^"]+");$/m.exec(text)?.[1]
+  expect(imported && realpathSync(resolve(dirname(module), JSON.parse(imported)))).toBe(realpathSync(serverEntry))
   expect(text).toContain(`export default markIsland(component, "islands/Like", "svelte", library);`)
 })

@@ -22,7 +22,7 @@ import { createImportReader } from "./import-attributes.ts"
 import { QUERY_NAMESPACE } from "./query.ts"
 import { matches } from "./transform-chain.ts"
 import { writeGenerated } from "./server-only-pages.ts"
-import { importPath, realPath } from "./paths.ts"
+import { importPath, namespacePath, realPath } from "./paths.ts"
 import { scanLayeredMarkdownComponents } from "./layers.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -71,7 +71,7 @@ export function markdownPagePlugin(hamur: HamurContext): Bun.BunPlugin {
         if (!read(importer, namespace, path)?.some((use) => use.type === "text")) return undefined
         const file = resolveAsset(hamur, path, resolveDir)
         if (!file || pages().has(file)) return undefined
-        return { path: `${file}?raw`, namespace: QUERY_NAMESPACE }
+        return { path: namespacePath(hamur.options.rootDir, `${file}?raw`), namespace: QUERY_NAMESPACE }
       })
       build.onLoad({ filter: /\.md$/, namespace: "file" }, async ({ path }) => {
         const page = pages().get(path)

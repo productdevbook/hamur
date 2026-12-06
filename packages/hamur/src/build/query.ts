@@ -5,7 +5,7 @@ import { contentType } from "../shared/static.ts"
 import { META_EXTENSIONS, PLACEHOLDER_EXTENSIONS, SCRIPT_KINDS, resolveAsset, sha256Hex, svgModules } from "./assets.ts"
 import type { HamurContext } from "./context.ts"
 import { createImportReader } from "./import-attributes.ts"
-import { fromRealPath, realPath } from "./paths.ts"
+import { fromRealPath, namespaceFile, namespacePath, realPath } from "./paths.ts"
 import type { BuildTarget } from "./vfs.ts"
 import { WASM_NAMESPACE } from "./wasm.ts"
 import { workerUrl } from "./workers.ts"
@@ -191,7 +191,8 @@ export function queryPlugin(
           throw new Error(
             `${shownPath(rootDir, importer)}:${typed.line}:${typed.column}: use either ?${name} or with { type }, not both`,
           )
-        if (name === "meta" || name === "placeholder") return { path: `${file}?${name}`, namespace: IMAGE_NAMESPACE }
+        if (name === "meta" || name === "placeholder")
+          return { path: namespacePath(rootDir, `${file}?${name}`), namespace: IMAGE_NAMESPACE }
         if (name === "component") {
           if (!hamur.adapter.svgComponent) {
             throw new Error(
@@ -202,8 +203,8 @@ export function queryPlugin(
         }
         if (importer && (!namespace || namespace === "file") && !WORKERS.has(name))
           queried(file).importers.add(importer)
-        if (WASM_FORMS.has(name)) return { path: `${file}?${name}`, namespace: WASM_NAMESPACE }
-        return { path: `${file}?${query}`, namespace: NAMESPACE }
+        if (WASM_FORMS.has(name)) return { path: namespacePath(rootDir, `${file}?${name}`), namespace: WASM_NAMESPACE }
+        return { path: namespacePath(rootDir, `${file}?${query}`), namespace: NAMESPACE }
       })
 
       const bundled = async (file: string): Promise<string> => {
@@ -225,7 +226,8 @@ export function queryPlugin(
         }
         return target
       }
-      build.onLoad({ filter: /.*/, namespace: NAMESPACE }, async ({ path }) => {
+      build.onLoad({ filter: /.*/, namespace: NAMESPACE }, async (args) => {
+        const path = namespaceFile(rootDir, args.path)
         const at = path.lastIndexOf("?")
         const file = path.slice(0, at)
         const query = path.slice(at + 1)

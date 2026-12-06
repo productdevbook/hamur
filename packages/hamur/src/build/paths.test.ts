@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { importPath, shownPath } from "./paths.ts"
+import { importPath, namespaceFile, namespacePath, shownPath } from "./paths.ts"
 
 let base = ""
 let app = ""
@@ -75,4 +75,10 @@ test("shownPath names a workspace package linked into node_modules by its name, 
 
 test("shownPath names any other file from rootDir", () => {
   expect(shownPath(app, join(base, "shared/db.ts"))).toBe("../shared/db.ts")
+})
+
+test("namespacePath names a file and its query from rootDir, the same in every checkout, and namespaceFile reads it back", () => {
+  expect(namespacePath(app, join(app, "app/logo.svg?url"))).toBe("app/logo.svg?url")
+  expect(namespacePath(app, join(app, "node_modules/@acme/ui/src/x.ts"))).toBe("../packages/ui/src/x.ts")
+  expect(namespaceFile(app, "app/logo.svg?url")).toBe(join(app, "app/logo.svg?url"))
 })

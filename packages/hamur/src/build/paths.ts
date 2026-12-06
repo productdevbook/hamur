@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs"
-import { dirname, isAbsolute, join, posix, relative, sep, win32 } from "node:path"
+import { dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from "node:path"
 
 /** Where a server build puts each `.wasm` file, below its output directory. */
 export const WASM_DIR = "wasm"
@@ -41,6 +41,22 @@ function realAncestor(path: string, at: typeof posix): string {
 /** The real path of `path`, through its nearest existing ancestor when it does not exist yet. */
 export function realPathOf(path: string): string {
   return realAncestor(path, WINDOWS.test(path) ? win32 : posix)
+}
+
+/**
+ * The path of a module in one of Hamur's namespaces: `file` (and its `?query`) from the real `rootDir` with `/`. Bun names such
+ * a module `<namespace>:<path>` in metafiles and maps and hashes chunks over it, so it holds no directory.
+ */
+export function namespacePath(rootDir: string, file: string): string {
+  const at = file.indexOf("?")
+  const path = at === -1 ? file : file.slice(0, at)
+  const rest = relative(realPathOf(rootDir), realPathOf(path)).split(sep).join("/")
+  return at === -1 ? rest : rest + file.slice(at)
+}
+
+/** The absolute file (and its `?query`) of a `namespacePath`. */
+export function namespaceFile(rootDir: string, path: string): string {
+  return resolve(realPathOf(rootDir), path)
 }
 
 /** The specifier that imports `file` from the module at `from`: relative to `from`'s directory, both read through their real paths, `/`-separated. */

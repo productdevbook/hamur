@@ -113,6 +113,7 @@ export function virtualId(path: string): string | undefined {
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 const SCRIPT_LOADERS = new Set<VirtualLoader>(["js", "jsx", "ts", "tsx"])
+const isScript = (loader: VirtualLoader): loader is Bun.JavaScriptLoader => SCRIPT_LOADERS.has(loader)
 const ABSOLUTE = /^(?:\/|[A-Za-z]:[\\/])/
 const IMPORTED = /(?<![\w$.])(?:from|import)\s*\(?\s*(["'])/g
 
@@ -157,7 +158,7 @@ export function createVfs(options: VfsOptions): Vfs {
   }
 
   function checkImports(id: string, source: string, loader: VirtualLoader): void {
-    if (!options.checkImports || warned.has(id) || !SCRIPT_LOADERS.has(loader)) return
+    if (!options.checkImports || warned.has(id) || !isScript(loader)) return
     const found = new Bun.Transpiler({ loader }).scanImports(source).find(({ path }) => ABSOLUTE.test(path))
     if (!found) return
     warned.add(id)
@@ -217,7 +218,7 @@ export function createVfs(options: VfsOptions): Vfs {
               if (id === undefined || !sources.has(id)) return undefined
               const loader = vfs.loader(id)
               const text = await vfs.source(id, target, path)
-              const contents = templates.has(id) || !SCRIPT_LOADERS.has(loader) ? text : relativeImports(text, path)
+              const contents = templates.has(id) || !isScript(loader) ? text : relativeImports(text, path)
               checkImports(id, contents, loader)
               await options.onSource?.(id, contents, target, path)
               // The server bundle drops CSS (build/server.ts); a CSS chunk would share its entry's output name.

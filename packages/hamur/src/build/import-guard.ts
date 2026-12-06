@@ -18,7 +18,7 @@ import {
   serverRootOrder,
   type DoorTable,
 } from "./functions.ts"
-import { fromRealPath, realPath } from "./paths.ts"
+import { fromRealPath, namespaceFile, namespacePath, realPath } from "./paths.ts"
 import { ENV_PRIVATE, ENV_PUBLIC } from "./env.ts"
 import { AUTHZ_POLICIES_MODULE } from "./authz.ts"
 import type { ChainStep } from "./transform-chain.ts"
@@ -885,7 +885,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     } else {
       if (SERVER_ONLY.test(file ?? path) && !(file && packageFile(file)) && serverFileRefused(importer))
         refusal({ reason: ".server file", label, importer: real, specifier: path, only: "server" })
-      if (file && clientFile.test(file)) return { path: file, namespace: CLIENT_NAMESPACE }
+      if (file && clientFile.test(file)) return { path: namespacePath(rootDir, file), namespace: CLIENT_NAMESPACE }
     }
     return undefined
   }
@@ -1049,7 +1049,8 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
           build.onResolve({ filter: new RegExp(entry.source, entry.flags.replace(/[gy]/g, "")) }, resolved)
 
       if (target === "server") {
-        build.onLoad({ filter: /.*/, namespace: CLIENT_NAMESPACE }, async ({ path }) => {
+        build.onLoad({ filter: /.*/, namespace: CLIENT_NAMESPACE }, async (args) => {
+          const path = namespaceFile(rootDir, args.path)
           const script = SCANNABLE.test(path)
           return {
             contents: clientOnlyStub(script ? await Bun.file(path).text() : "", script),
