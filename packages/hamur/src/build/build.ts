@@ -486,6 +486,7 @@ export async function build(hamur: HamurContext, options: BuildOptions = {}): Pr
         )
       }
     }
+    await contentMemo(hamur).finish()
     throw error
   }
 }

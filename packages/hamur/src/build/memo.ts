@@ -167,7 +167,7 @@ export function createContentMemo(options: ContentMemoOptions): ContentMemo {
     warn(`Memo: not stored (${error instanceof Error ? error.message : String(error)})`)
   }
   const store = async (file: string, data: Uint8Array): Promise<boolean> => {
-    const temporary = `${file}.${process.pid}.${++counter}.tmp`
+    const temporary = `${file}.${process.pid}.${++counter}.${crypto.randomUUID()}.tmp`
     try {
       await mkdir(dirname(file), { recursive: true })
       await writeFile(temporary, data)
@@ -254,10 +254,11 @@ export function createContentMemo(options: ContentMemoOptions): ContentMemo {
       return { ...countOf(step) }
     },
     async finish(trace) {
-      const stored = await readUsage()
-      const bytes = stored + written
+      const added = written
+      written = 0
+      const bytes = (await readUsage()) + added
       if (bytes <= limit) {
-        if (written) await store(usage, encoder.encode(JSON.stringify({ bytes })))
+        if (added) await store(usage, encoder.encode(JSON.stringify({ bytes })))
         return
       }
       const args: TraceArgs = {}
