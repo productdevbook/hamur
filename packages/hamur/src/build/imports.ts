@@ -71,30 +71,48 @@ export interface ImportMatch {
   base: string
 }
 
-/** `specifier` through the `imports` of the nearest `package.json` above `from`, exact key first, then the `*` key with the longest prefix. */
-export function importsMatch(specifier: string, from: string, cache?: ScopeCache): ImportMatch | undefined {
-  if (!specifier.startsWith("#") || !from) return undefined
-  const scope = scopeOf(from, cache)
-  if (!scope) return undefined
+interface StarKey {
+  key: string
+  prefix: string
+  suffix: string
+}
+
+const starKeys = new WeakMap<Scope, StarKey[]>()
+
+/** The keys of `scope` with one `*`, in the order the file lists them. */
+function starsOf(scope: Scope): StarKey[] {
+  let stars = starKeys.get(scope)
+  if (!stars) {
+    stars = []
+    for (const key of Object.keys(scope.imports)) {
+      const star = key.indexOf("*")
+      if (star === -1 || key.indexOf("*", star + 1) !== -1) continue
+      stars.push({ key, prefix: key.slice(0, star), suffix: key.slice(star + 1) })
+    }
+    starKeys.set(scope, stars)
+  }
+  return stars
+}
+
+const matchesOfBuild = new WeakMap<ScopeCache, WeakMap<Scope, Map<string, ImportMatch | undefined>>>()
+
+function matchOf(specifier: string, scope: Scope): ImportMatch | undefined {
   const place = (target: string) => (target.startsWith("./") ? resolve(scope.dir, target) : target)
   const exact = scope.imports[specifier]
   if (exact !== undefined && !specifier.includes("*")) {
     const target = targetOf(exact)
     return target === undefined ? undefined : { path: place(target), prefix: specifier, base: place(target) }
   }
-  let best: { key: string; prefix: string; suffix: string } | undefined
-  for (const key of Object.keys(scope.imports)) {
-    const star = key.indexOf("*")
-    if (star === -1 || key.indexOf("*", star + 1) !== -1) continue
-    const prefix = key.slice(0, star)
-    const suffix = key.slice(star + 1)
+  let best: StarKey | undefined
+  for (const star of starsOf(scope)) {
+    const { key, prefix, suffix } = star
     if (!specifier.startsWith(prefix) || specifier.length < key.length || !specifier.endsWith(suffix)) continue
     if (
       !best ||
       prefix.length > best.prefix.length ||
       (prefix.length === best.prefix.length && key.length > best.key.length)
     )
-      best = { key, prefix, suffix }
+      best = star
   }
   if (!best) return undefined
   const target = targetOf(scope.imports[best.key])
@@ -106,6 +124,22 @@ export function importsMatch(specifier: string, from: string, cache?: ScopeCache
     prefix: best.prefix,
     base: head.startsWith("./") ? `${resolve(scope.dir, head)}${head.endsWith("/") ? "/" : ""}` : head,
   }
+}
+
+/** `specifier` through the `imports` of the nearest `package.json` above `from`, exact key first, then the `*` key with the longest prefix; a build's `cache` also keeps each answer. */
+export function importsMatch(specifier: string, from: string, cache?: ScopeCache): ImportMatch | undefined {
+  if (!specifier.startsWith("#") || !from) return undefined
+  const scope = scopeOf(from, cache)
+  if (!scope) return undefined
+  if (!cache) return matchOf(specifier, scope)
+  let byScope = matchesOfBuild.get(cache)
+  if (!byScope) matchesOfBuild.set(cache, (byScope = new WeakMap()))
+  let answers = byScope.get(scope)
+  if (!answers) byScope.set(scope, (answers = new Map()))
+  if (answers.has(specifier)) return answers.get(specifier)
+  const found = matchOf(specifier, scope)
+  answers.set(specifier, found)
+  return found
 }
 
 /** The file or package `specifier` names through `package.json` `imports`, or `specifier` itself when no entry names it. */

@@ -94,6 +94,24 @@ test("a build's scope cache maps as a fresh read does and keeps the scope of eac
   expect(mapImport("#app/x.ts", page, new Map())).toBe(join(root, "app/other/x.ts"))
 })
 
+test("a build's scope cache answers one specifier once per package scope, so folders with their own imports keep their own answer", () => {
+  const root = project()
+  const page = join(root, "app/pages/index.tsx")
+  const layerPage = join(root, "layer/app/page.ts")
+  const cache: ScopeCache = new Map()
+  for (let round = 0; round < 2; round++) {
+    expect(importsMatch("#app/util.ts", page, cache)).toEqual(importsMatch("#app/util.ts", page))
+    expect(importsMatch("#app/util.ts", layerPage, cache)).toEqual(importsMatch("#app/util.ts", layerPage))
+    expect(mapImport("#app/util.ts", page, cache)).toBe(join(root, "app/util.ts"))
+    expect(mapImport("#app/util.ts", layerPage, cache)).toBe(join(root, "layer/lib/util.ts"))
+    expect(importsMatch("#nope/x", page, cache)).toBeUndefined()
+    expect(importsMatch("#app/styles/base.css", page, cache)?.prefix).toBe("#app/styles/")
+  }
+  writeFileSync(join(root, "app/package.json"), JSON.stringify({ imports: { "#app/*": "./other/*" } }))
+  expect(mapImport("#app/util.ts", page, cache)).toBe(join(root, "app/util.ts"))
+  expect(mapImport("#app/util.ts", page, new Map())).toBe(join(root, "app/other/util.ts"))
+})
+
 test("~/ and @/ fail with the file, the line and the import to write, for scripts and CSS alike", () => {
   const root = project()
   const { resolve } = rules(root)

@@ -37,29 +37,147 @@ const sha = (text: string) => createHash("sha256").update(text).digest("hex").sl
 
 const IMPORT_LITERAL = /(\bfrom\s*|\bimport\s*|\bimport\s*\(\s*)(["'`])([^"'`\\\n]*)\2(\s*\))?/g
 
-/** The edits that turn each import of another client JS file's URL into its chunk specifier; a dynamic one goes through the app's `__<appId>_import`. */
-export function importEdits(code: string, targets: Map<string, ImportTarget>, appId = DEFAULT_APP_ID): Edit[] {
-  const importer = globalReference(appGlobal("_import", appId))
-  const edits: Edit[] = []
-  for (const found of code.matchAll(IMPORT_LITERAL)) {
-    const [whole, keyword, quote, url, close] = found as unknown as [string, string, string, string, string | undefined]
-    const target = targets.get(url)
-    if (!target) continue
-    const literal = JSON.stringify(target.specifier)
-    const dynamic = keyword.includes("(")
-    if (dynamic && close !== undefined) {
-      edits.push({
-        start: found.index,
-        end: found.index + whole.length,
-        text: `${importer}(import(${literal}),${literal})`,
-      })
-    } else {
-      const start = found.index + keyword.length
-      edits.push({ start, end: start + quote.length * 2 + url.length, text: literal })
-    }
-  }
-  return edits
+const SPACE = /\s/
+
+const isBreak = (char: number) => char === 34 || char === 39 || char === 96 || char === 92 || char === 10
+const isWord = (char: number) =>
+  (char >= 48 && char <= 57) || (char >= 65 && char <= 90) || (char >= 97 && char <= 122) || char === 95
+
+function endsWith(code: string, word: string, end: number): boolean {
+  return end >= word.length && code.startsWith(word, end - word.length)
 }
+
+/** Where the `from`, `import` or `import(` that `IMPORT_LITERAL` puts before the quote at `quote` starts, and whether it is the call. */
+function keywordBefore(code: string, quote: number): { start: number; dynamic: boolean } | undefined {
+  let end = quote
+  while (end > 0 && SPACE.test(code[end - 1]!)) end--
+  const dynamic = end > 0 && code.charCodeAt(end - 1) === 40
+  if (dynamic) {
+    end--
+    while (end > 0 && SPACE.test(code[end - 1]!)) end--
+  }
+  const word = endsWith(code, "import", end) ? "import" : !dynamic && endsWith(code, "from", end) ? "from" : undefined
+  if (!word) return undefined
+  const start = end - word.length
+  return start === 0 || !isWord(code.charCodeAt(start - 1)) ? { start, dynamic } : undefined
+}
+
+/** Whether a literal opens at the quote `quote`: a keyword before it, and the quote is not the closing quote of an earlier literal. */
+function opensLiteral(code: string, quote: number): boolean {
+  let taken = 0
+  let opens: boolean
+  for (let at = quote; ;) {
+    if (!keywordBefore(code, at)) {
+      opens = false
+      break
+    }
+    let before = at - 1
+    while (before >= 0 && !isBreak(code.charCodeAt(before))) before--
+    if (before < 0 || code.charCodeAt(before) !== code.charCodeAt(at)) {
+      opens = true
+      break
+    }
+    taken++
+    at = before
+  }
+  return taken % 2 === 0 ? opens : !opens
+}
+
+interface ImportLiteral {
+  /** Where the keyword starts, and where the literal and its optional closing parenthesis end. */
+  start: number
+  end: number
+  /** Where the opening quote is. */
+  quote: number
+  url: string
+  dynamic: boolean
+  closed: boolean
+}
+
+const commonPrefix = (keys: Iterable<string>): string => {
+  let prefix: string | undefined
+  for (const key of keys) {
+    if (prefix === undefined) prefix = key
+    else {
+      let at = 0
+      while (at < prefix.length && at < key.length && prefix.charCodeAt(at) === key.charCodeAt(at)) at++
+      prefix = prefix.slice(0, at)
+    }
+    if (prefix === "") break
+  }
+  return prefix ?? ""
+}
+
+/**
+ * The imports of `targets`' URLs that `IMPORT_LITERAL` finds in a chunk, in source order. Every URL starts with their common
+ * prefix, so a chunk is searched for that text with `indexOf` and only the quotes before it are read, not every position of the text.
+ */
+function importLiterals(targets: Map<string, ImportTarget>): (code: string) => ImportLiteral[] {
+  const prefix = commonPrefix(targets.keys())
+  return (code) => {
+    const found: ImportLiteral[] = []
+    if (prefix === "" || targets.size === 0) {
+      for (const match of code.matchAll(IMPORT_LITERAL)) {
+        const [whole, keyword, , url, close] = match as unknown as [string, string, string, string, string | undefined]
+        if (targets.has(url))
+          found.push({
+            start: match.index,
+            end: match.index + whole.length,
+            quote: match.index + keyword.length,
+            url,
+            dynamic: keyword.includes("("),
+            closed: close !== undefined,
+          })
+      }
+      return found
+    }
+    for (let at = code.indexOf(prefix); at !== -1; at = code.indexOf(prefix, at + 1)) {
+      const quote = at - 1
+      const char = quote >= 0 ? code.charCodeAt(quote) : -1
+      if (char !== 34 && char !== 39 && char !== 96) continue
+      let close = at + prefix.length
+      while (close < code.length && !isBreak(code.charCodeAt(close))) close++
+      if (code.charCodeAt(close) !== char) continue
+      const url = code.slice(at, close)
+      if (!targets.has(url)) continue
+      const keyword = keywordBefore(code, quote)
+      if (!keyword || !opensLiteral(code, quote)) continue
+      let end = close + 1
+      let after = end
+      while (after < code.length && SPACE.test(code[after]!)) after++
+      const closed = code.charCodeAt(after) === 41
+      if (closed) end = after + 1
+      found.push({ start: keyword.start, end, quote, url, dynamic: keyword.dynamic, closed })
+    }
+    return found
+  }
+}
+
+/** `importEdits` for one set of targets, read once for many chunks. */
+export function importEditor(
+  targets: Map<string, ImportTarget>,
+  appId = DEFAULT_APP_ID,
+): { edits: (code: string) => Edit[]; dynamic: (code: string) => string[] } {
+  const importer = globalReference(appGlobal("_import", appId))
+  const scan = importLiterals(targets)
+  return {
+    edits(code) {
+      const edits: Edit[] = []
+      for (const literal of scan(code)) {
+        const specifier = JSON.stringify(targets.get(literal.url)!.specifier)
+        if (literal.dynamic && literal.closed)
+          edits.push({ start: literal.start, end: literal.end, text: `${importer}(import(${specifier}),${specifier})` })
+        else edits.push({ start: literal.quote, end: literal.quote + literal.url.length + 2, text: specifier })
+      }
+      return edits
+    },
+    dynamic: (code) => scan(code).flatMap((literal) => (literal.dynamic && literal.closed ? literal.url : [])),
+  }
+}
+
+/** The edits that turn each import of another client JS file's URL into its chunk specifier; a dynamic one goes through the app's `__<appId>_import`. */
+export const importEdits = (code: string, targets: Map<string, ImportTarget>, appId = DEFAULT_APP_ID): Edit[] =>
+  importEditor(targets, appId).edits(code)
 
 export function applyEdits(code: string, edits: Edit[]): string {
   let out = ""
@@ -337,10 +455,14 @@ export async function stableChunks(
   const handler = (path: string) =>
     outputs[path]?.entryPoint !== undefined &&
     realPath(resolve(process.cwd(), outputs[path]!.entryPoint!)).startsWith(handlers)
+  const targets = new Map<string, ImportTarget>()
+  for (const [path, specifier] of specifiers) targets.set(`${base}${name(path)}`, { specifier })
+  const editor = importEditor(targets, hamur.options.appId)
   const written = new Map(
     js.map((path) => [
       path,
-      dynamicImportURLs(codes.get(path)!)
+      editor
+        .dynamic(codes.get(path)!)
         .flatMap((url) => byURL.get(url) ?? [])
         .filter((target) => !handler(target)),
     ]),
@@ -353,8 +475,6 @@ export async function stableChunks(
     entry,
     hamur.appRoot ? realPath(resolve(process.cwd(), hamur.appRoot)) : undefined,
   )
-  const targets = new Map<string, ImportTarget>()
-  for (const [path, specifier] of specifiers) targets.set(`${base}${name(path)}`, { specifier })
 
   const graphLiteral = new RegExp(`(["'\`])${CHUNK_GRAPH_PLACEHOLDER}\\1`, "g")
   const dynamicLiteral = new RegExp(`(["'\`])${DYNAMIC_IMPORTS_PLACEHOLDER}\\1`, "g")
@@ -367,7 +487,7 @@ export async function stableChunks(
   for (const path of js) {
     const file = join(outdir, name(path))
     const code = codes.get(path)!
-    const edits = importEdits(code, targets, hamur.options.appId)
+    const edits = editor.edits(code)
     for (const found of code.matchAll(graphLiteral)) {
       placeholders++
       edits.push({ start: found.index, end: found.index + found[0].length, text: JSON.stringify(graph) })
