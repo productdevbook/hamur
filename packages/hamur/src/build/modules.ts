@@ -1365,8 +1365,8 @@ function sessionStorageDefault(hamur: HamurContext, edge = false): string[] {
       `import sessionStorageDriver from ${fsFile};`,
       `defaultStorage("session", () => sessionStorageDriver({ base: ${q(base)} }, "session", { private: true, sweepEveryMs: ${SESSION_SWEEP_MS} }));`,
     ]
+  const fromEntry = relative(join(outputDir, "server"), base).split(sep).join("/")
   if (driver === "fs") {
-    const fromEntry = relative(join(outputDir, "server"), base).split(sep).join("/")
     return [
       `import sessionStorageDriver from ${fsFile};`,
       `import { fileURLToPath as sessionFileURLToPath } from "node:url";`,
@@ -1394,9 +1394,10 @@ function sessionStorageDefault(hamur: HamurContext, edge = false): string[] {
   return [
     ...served,
     `if (import.meta.prerender) {`,
-    `  const loadSessionDriver = (file) => import(file);`,
-    `  const sessionFsDriver = (await loadSessionDriver(${fsFile})).default;`,
-    `  defaultStorage("session", () => sessionFsDriver({ base: ${q(base)} }, "session", { private: true, sweepEveryMs: ${SESSION_SWEEP_MS} }));`,
+    `  const loadAtPrerender = (file) => import(file);`,
+    `  const sessionFsDriver = (await loadAtPrerender(${fsFile})).default;`,
+    `  const { fileURLToPath: sessionFileURLToPath } = await loadAtPrerender("node:url");`,
+    `  defaultStorage("session", () => sessionFsDriver({ base: sessionFileURLToPath(new URL(${q(fromEntry)}, import.meta.url)) }, "session", { private: true, sweepEveryMs: ${SESSION_SWEEP_MS} }));`,
     `} else sessionStorageDefault();`,
   ]
 }
