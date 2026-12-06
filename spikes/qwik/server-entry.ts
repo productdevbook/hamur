@@ -1,5 +1,5 @@
 import { jsx } from "@qwik.dev/core"
-import { renderToStream, versions } from "@qwik.dev/core/server"
+import { renderToStream, type RenderToStreamOptions, versions } from "@qwik.dev/core/server"
 import { manifest } from "@hamur/adapter-qwik/manifest"
 import Page from "./app/pages/index.tsx"
 
@@ -7,13 +7,17 @@ import Page from "./app/pages/index.tsx"
 
 export { versions }
 
-export async function render(base: string): Promise<{ html: string; flushes: number }> {
+export async function render(
+  base: string,
+  options: Partial<RenderToStreamOptions> = {},
+): Promise<{ html: string; flushes: number }> {
   let html = ""
   const result = await renderToStream(jsx(Page, {}), {
     containerTagName: "hamur-app",
     base,
     qwikLoader: "inline",
     preloader: false,
+    ...options,
     stream: {
       write(chunk) {
         html += chunk
