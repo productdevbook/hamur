@@ -20,13 +20,22 @@ import {
   pageSource,
   rowSize,
   startProcess,
+  stopAll,
   timedRun,
   verdict,
   type ClientBytes,
   type ClientBytesPart,
   type Server,
 } from "./lib.ts"
-import { machine, machineLine, READ_AS_RELATIVE, writeSection, type Section } from "./readme.ts"
+import {
+  failedSection,
+  machine,
+  machineLine,
+  READ_AS_RELATIVE,
+  writeSection,
+  type Section,
+  type SectionName,
+} from "./readme.ts"
 
 const BENCH = import.meta.dir
 const REPO = join(BENCH, "..")
@@ -264,7 +273,7 @@ async function prepare(app: App) {
     JSON.stringify({ name: `bench-${app}-app`, private: true, type: "module", dependencies }, null, 2),
   )
   const t0 = performance.now()
-  run(["bun", "install"], dir)
+  run(["bun", "install", "--frozen-lockfile"], dir)
   const installSeconds = (performance.now() - t0) / 1000
   const installKb = duKb(join(dir, "node_modules"))
   if (app === "hamur-react")
@@ -429,7 +438,7 @@ async function graphqlScenario(): Promise<Section[]> {
       2,
     ),
   )
-  if (!latencyOnly) run(["bun", "install"], yogaDir)
+  if (!latencyOnly) run(["bun", "install", "--frozen-lockfile"], yogaDir)
 
   const post = async (origin: string) => {
     const response = await fetch(`${origin}${GQL_PATH}`, {
@@ -2076,11 +2085,14 @@ const largeAppScenarios = async (): Promise<Section[]> => {
       console.error(args.error)
       process.exit(2)
     }
+    const started = new Date()
     try {
       await finish(await largeAppScenario(args))
     } catch (error) {
       console.error(error)
       exitCode = Math.max(exitCode, 1)
+      await stopAll()
+      await finish(failedSection(`large-app-${args.framework}`, started))
     }
   }
   return []
@@ -2098,6 +2110,28 @@ const SCENARIOS: Record<ScenarioName, () => Promise<Section[]>> = {
   "large-app": largeAppScenarios,
 }
 
-for (const name of scenario === "all" ? SCENARIO_NAMES : [scenario as ScenarioName])
-  for (const section of await SCENARIOS[name]()) await finish(section)
+const SECTION_OF: Record<Exclude<ScenarioName, "large-app">, SectionName> = {
+  frameworks: "frameworks",
+  graphql: "graphql",
+  observability: "observability",
+  "react-rounds": "react-rounds",
+  i18n: "i18n",
+  asynccontext: "asynccontext",
+  "build-scale": "build-scale",
+  "client-bytes": "client-bytes",
+}
+
+for (const name of scenario === "all" ? SCENARIO_NAMES : [scenario as ScenarioName]) {
+  const started = new Date()
+  let sections: Section[]
+  try {
+    sections = await SCENARIOS[name]()
+  } catch (error) {
+    console.error(error)
+    exitCode = Math.max(exitCode, 1)
+    await stopAll()
+    sections = name === "large-app" ? [] : [failedSection(SECTION_OF[name], started)]
+  }
+  for (const section of sections) await finish(section)
+}
 process.exit(exitCode)

@@ -16,6 +16,12 @@ export interface Server {
   stop(): Promise<void>
 }
 
+const running = new Set<() => Promise<void>>()
+
+export async function stopAll(): Promise<void> {
+  await Promise.all([...running].map((stop) => stop()))
+}
+
 export async function startProcess(
   dir: string,
   command: string[],
@@ -41,9 +47,11 @@ export async function startProcess(
   })
   const origin = `http://127.0.0.1:${port}`
   const stop = async () => {
+    running.delete(stop)
     child.kill()
     await child.exited
   }
+  running.add(stop)
   for (;;) {
     if (child.exitCode !== null) throw new Error(`${command.join(" ")} exited with ${child.exitCode}`)
     if (performance.now() - t0 > 30_000) {
