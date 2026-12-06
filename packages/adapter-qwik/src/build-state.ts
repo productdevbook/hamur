@@ -1,0 +1,49 @@
+import { join } from "node:path"
+import type { AdapterBuildContext } from "hamur/adapter"
+import type { QwikSymbolManifest } from "./manifest.ts"
+
+/** A segment module the optimizer step emitted for the client build, kept in memory under its absolute path. */
+export interface Segment {
+  code: string
+  /** `s_<hash>`, the name the segment's chunk exports. */
+  symbol: string
+  /** The file it came from, relative to the root, for errors. */
+  origin: string
+}
+
+export interface BuildState {
+  segments: Map<string, Segment>
+}
+
+type Side = Pick<AdapterBuildContext, "buildDir" | "target" | "dev">
+
+const states = new Map<string, BuildState>()
+const mappings = new Map<string, QwikSymbolManifest>()
+const sourceDirs = new Map<string, string[]>()
+
+const keyOf = ({ buildDir, target, dev }: Side): string => `${buildDir}\0${target}\0${dev}`
+
+/** A new table for one build side; `plugins(ctx)` starts each build with it. */
+export function freshState(ctx: Side): BuildState {
+  const state: BuildState = { segments: new Map() }
+  states.set(keyOf(ctx), state)
+  return state
+}
+
+export function stateOf(ctx: Side): BuildState {
+  return states.get(keyOf(ctx)) ?? freshState(ctx)
+}
+
+export const builtClient = (buildDir: string): BuildState | undefined =>
+  states.get(keyOf({ buildDir, target: "client", dev: false }))
+
+export const setMapping = (buildDir: string, manifest: QwikSymbolManifest): void =>
+  void mappings.set(buildDir, manifest)
+
+export const mappingOf = (buildDir: string): QwikSymbolManifest | undefined => mappings.get(buildDir)
+
+/** The app's and every layer's `srcDir`, recorded by `modules:done`. */
+export const setSourceDirs = (buildDir: string, dirs: string[]): void => void sourceDirs.set(buildDir, dirs)
+
+export const sourceDirsOf = (ctx: Pick<AdapterBuildContext, "buildDir" | "rootDir">): string[] =>
+  sourceDirs.get(ctx.buildDir) ?? [join(ctx.rootDir, "app")]

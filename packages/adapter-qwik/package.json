@@ -1,0 +1,18 @@
+{
+  "name": "@hamur/adapter-qwik",
+  "version": "0.0.4",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./adapter": "./src/adapter.ts",
+    "./client": "./src/client.ts",
+    "./server": "./src/server.ts",
+    "./dev": "./src/dev.ts",
+    "./manifest": "./src/manifest.ts"
+  },
+  "peerDependencies": {
+    "@qwik.dev/core": "2.0.0-rc.6",
+    "hamur": "workspace:*"
+  }
+}

@@ -1,0 +1,185 @@
+import { basename, dirname, join, relative, sep } from "node:path"
+import type * as QwikOptimizer from "@qwik.dev/core/optimizer"
+import type { Diagnostic, Optimizer, TransformModulesOptions } from "@qwik.dev/core/optimizer"
+import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
+import { useLogger } from "hamur/kit"
+import { sourceDirsOf, stateOf } from "./build-state.ts"
+
+/** The experiments the adapter renders with; every other `__EXPERIMENTAL__.<name>` reads `false`. */
+const ENABLED_EXPERIMENTS = new Set(["catchBoundary", "pendingBoundary"])
+const EXPERIMENTAL = /__EXPERIMENTAL__\.(\w+)/g
+
+export const SEGMENT = /\.(?:tsx|jsx|ts|mts|js|mjs|mdx)_\w+\.js$/
+const CORE_DIST = /[\\/]node_modules[\\/]@qwik\.dev[\\/]core[\\/]dist[\\/][^\\/]+\.mjs$/
+const QWIK_LIBRARY = /[\\/]node_modules[\\/].+\.qwik\.mjs$/
+const JSX_FILE = /\.[jt]sx$/
+const QWIK_CALL = /\$[(<]/
+const SERVER_QRL = /\bserverQrl\(/
+
+const OWN_SOURCES = /[\\/]node_modules[\\/]/.test(import.meta.dir) ? undefined : import.meta.dir
+
+const SERVER_OPTIONS: Partial<TransformModulesOptions> = {
+  entryStrategy: { type: "hoist" },
+  stripCtxName: ["useClient", "useBrowser", "useVisibleTask", "client", "browser", "event$"],
+  stripEventHandlers: true,
+  regCtxName: ["server"],
+}
+
+const clientOptions = (dev: boolean): Partial<TransformModulesOptions> => ({
+  entryStrategy: { type: dev ? "hoist" : "segment" },
+  stripCtxName: ["useServer", "server"],
+})
+
+const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+const dirPattern = (dir: string): string => escape(dir.replaceAll("\\", "/")).replaceAll("/", "[\\\\/]")
+
+/** App files under each `srcDir` and `<buildDir>/markdown/`, the adapter's own components in the workspace, every `.qwik.mjs` under `node_modules`, and Qwik's own `dist/*.mjs`; never a loader, a declaration or a segment module. */
+export function optimizeFilter(ctx: Pick<AdapterBuildContext, "rootDir" | "buildDir">): RegExp {
+  const dirs = [...sourceDirsOf(ctx), join(ctx.buildDir, "markdown")].map(dirPattern).join("|")
+  const own = OWN_SOURCES ? `|${dirPattern(OWN_SOURCES)}[\\\\/].+\\.[jt]sx` : ""
+  const skipped = `(?!.*(?:\\.load\\.[cm]?ts|\\.d\\.[cm]?ts|${SEGMENT.source.slice(0, -1)})$)`
+  return new RegExp(
+    `^${skipped}(?:(?:${dirs})[\\\\/].+\\.(?:tsx|jsx|ts|mts|js|mjs)${own}|.*${QWIK_LIBRARY.source.slice(0, -1)}|.*${CORE_DIST.source.slice(0, -1)})$`,
+  )
+}
+
+/** Each `__EXPERIMENTAL__.<name>` read becomes a literal, as Qwik's own plugin does before anything else. */
+export const withExperiments = (code: string): string =>
+  code.replace(EXPERIMENTAL, (_, name: string) => String(ENABLED_EXPERIMENTS.has(name)))
+
+/** One line per diagnostic: `<file>(<line>,<col>): error <code>: <message>`. */
+export function diagnosticLine(diagnostic: Diagnostic): string {
+  const at = diagnostic.highlights?.[0]
+  const where = at ? `${diagnostic.file}(${at.startLine},${at.startCol})` : diagnostic.file
+  const kind = diagnostic.category === "warning" ? "warning" : "error"
+  return `${where}: ${kind}${diagnostic.code ? ` ${diagnostic.code}` : ""}: ${diagnostic.message}`
+}
+
+const optimizers = new Map<string, Promise<Optimizer>>()
+
+/** The app's own `@qwik.dev/core/optimizer`, loaded once per install. */
+export function optimizerOf(rootDir: string): Promise<Optimizer> {
+  const file = Bun.resolveSync("@qwik.dev/core/optimizer", rootDir)
+  let optimizer = optimizers.get(file)
+  if (!optimizer) {
+    optimizer = (import(file) as Promise<typeof QwikOptimizer>).then((module) => module.createOptimizer())
+    optimizers.set(file, optimizer)
+  }
+  return optimizer
+}
+
+const ENTRY_KINDS: Array<[RegExp, string]> = [
+  [/^pages[\\/].+\.[jt]sx$/, "page"],
+  [/^layouts[\\/].+\.[jt]sx$/, "layout"],
+  [/^app\.[jt]sx$/, "app root"],
+  [/^error\.[jt]sx$/, "error page"],
+]
+
+function entryKind(dirs: string[], id: string): string | undefined {
+  for (const dir of dirs) {
+    if (!id.startsWith(dir + sep)) continue
+    const rel = relative(dir, id)
+    return ENTRY_KINDS.find(([pattern]) => pattern.test(rel))?.[1]
+  }
+  return undefined
+}
+
+const PURE = /^\/\*#__PURE__\*\/\s*/
+
+/** What a value written at the start of `text` is, or `undefined` when it is a `component$` or cannot be known here (an import). */
+function valueKind(text: string, code: string, follow: boolean): string | undefined {
+  const value = text.replace(PURE, "")
+  if (value.startsWith("componentQrl(")) return undefined
+  if (/^(?:async\s+)?function\b|^class\b/.test(value)) return "function"
+  if (/^(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>/.test(value)) return "function"
+  if (value.startsWith("{")) return "object"
+  if (value.startsWith("[")) return "array"
+  if (/^["'`]/.test(value)) return "string"
+  if (/^-?\.?\d/.test(value)) return "number"
+  if (/^(?:undefined\b|void 0\b)/.test(value)) return "undefined"
+  if (/^(?:null|true|false)\b/.test(value)) return "other value"
+  const name = /^([\w$]+)\s*(?:;|$)/m.exec(value)?.[1]
+  if (name && follow) return bindingKind(name, code)
+  return "other value"
+}
+
+function bindingKind(name: string, code: string): string | undefined {
+  const id = escape(name)
+  const declared = new RegExp(`^(?:export\\s+)?(?:const|let|var)\\s+${id}\\s*=\\s*`, "m").exec(code)
+  if (declared) return valueKind(code.slice(declared.index + declared[0].length), code, false)
+  if (new RegExp(`^(?:export\\s+)?(?:async\\s+)?(?:function\\s*\\*?|class)\\s+${id}\\b`, "m").test(code))
+    return "function"
+  if (new RegExp(`^\\s*import\\b[^;]*\\b${id}\\b`, "m").test(code)) return undefined
+  return "undefined"
+}
+
+/** `undefined` when the default export of the emitted module is a `component$`, else what it is. */
+export function defaultExportFound(code: string): string | undefined {
+  const direct = /^export\s+default\s+/m.exec(code)
+  if (direct) return valueKind(code.slice(direct.index + direct[0].length), code, true)
+  for (const [, names, from] of code.matchAll(/^export\s*\{([^}]*)\}\s*(from\b)?/gm)) {
+    for (const part of names!.split(",")) {
+      const [local, exported = local] = part.trim().split(/\s+as\s+/)
+      if (exported?.trim() !== "default") continue
+      return from ? undefined : bindingKind(local!.trim(), code)
+    }
+  }
+  return "undefined"
+}
+
+/** The optimizer step: one `transformModules` per file, its segment modules kept for the segments plugin. */
+export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
+  const state = stateOf(ctx)
+  const client = ctx.target === "client"
+  const segments = client && !ctx.dev
+  const options = client ? clientOptions(ctx.dev) : SERVER_OPTIONS
+  return {
+    name: "hamur-qwik-optimize",
+    filter: { id: optimizeFilter(ctx) },
+    async transform(code, { id }) {
+      const library = QWIK_LIBRARY.test(id)
+      const replaced = withExperiments(code)
+      if (!library && (CORE_DIST.test(id) || (!JSX_FILE.test(id) && !QWIK_CALL.test(replaced))))
+        return replaced === code ? null : replaced
+      const path = relative(ctx.rootDir, id).split(sep).join("/")
+      const optimizer = await optimizerOf(ctx.rootDir)
+      const output = await optimizer.transformModules({
+        input: [{ path, code: replaced }],
+        srcDir: ctx.rootDir,
+        rootDir: ctx.rootDir,
+        transpileTs: true,
+        transpileJsx: true,
+        explicitExtensions: true,
+        preserveFilenames: true,
+        minify: "simplify",
+        sourceMaps: ctx.dev,
+        mode: ctx.dev ? "dev" : "prod",
+        isServer: !client,
+        ...options,
+      })
+      const errors = output.diagnostics.filter((diagnostic) => diagnostic.category !== "warning")
+      if (errors.length) throw new Error(errors.map(diagnosticLine).join("\n"))
+      for (const warning of output.diagnostics.filter((diagnostic) => diagnostic.category === "warning"))
+        useLogger("qwik").warn(diagnosticLine(warning))
+      const parent = output.modules.find((module) => module.segment === null)
+      if (!parent) throw new Error(`@hamur/adapter-qwik: the optimizer emitted no module for ${path}`)
+      if (!library) {
+        if (client && output.modules.some((module) => SERVER_QRL.test(module.code)))
+          throw new Error(`${path}: server$ is Qwik Router's; call a handler through #server instead`)
+        const kind = entryKind(sourceDirsOf(ctx), id)
+        const found = kind && defaultExportFound(parent.code)
+        if (kind && found)
+          throw new Error(`${path}: the default export of a Qwik ${kind} must be a component$ (found: ${found})`)
+      }
+      if (segments)
+        for (const module of output.modules)
+          if (module.segment)
+            state.segments.set(join(dirname(id), basename(module.path)), {
+              code: module.code,
+              symbol: module.segment.name,
+              origin: path,
+            })
+      return { code: parent.code, loader: "js", ...(ctx.dev && parent.map ? { map: parent.map } : {}) }
+    },
+  }
+}

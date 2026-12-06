@@ -1,0 +1,126 @@
+import { afterAll, beforeAll, expect, test } from "bun:test"
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
+import { basename, join, resolve } from "node:path"
+import { defineModule } from "hamur/kit"
+import { buildFixture, type Fixture } from "../../../tests/utils/app.ts"
+import { builtClient, mappingOf, type Segment } from "./build-state.ts"
+import { compileLibrary } from "./library.ts"
+
+const ADAPTER = join(import.meta.dir, "..")
+const CORE_FILE = /@qwik\.dev[\\/]core[\\/]dist[\\/](core[^\\/]*\.mjs)$/
+
+let fixture: Fixture
+let buildDir = ""
+let clientMeta: Bun.BuildMetafile
+let serverMeta: Bun.BuildMetafile | undefined
+let html = ""
+
+const probe = defineModule({
+  meta: { name: "qwik-build-probe" },
+  setup(_options, hamur) {
+    hamur.hooks.hook("build:manifest", (_manifest, client) => {
+      buildDir = hamur.options.buildDir
+      clientMeta = client.metafile
+    })
+    hamur.hooks.hook("build:server:config", (config) => {
+      config.metafile = true
+    })
+    hamur.hooks.hook("build:done", (outputs) => {
+      serverMeta = outputs.server.metafile
+    })
+  },
+})
+
+beforeAll(async () => {
+  fixture = await buildFixture("qwik-build", {
+    config: { modules: [probe] },
+    async prepare(root) {
+      const compiled = await compileLibrary(join(root, "qwik-badge"), ADAPTER)
+      const dist = join(root, "node_modules/qwik-badge/dist")
+      await mkdir(dist, { recursive: true })
+      await writeFile(
+        join(root, "node_modules/qwik-badge/package.json"),
+        await readFile(join(root, "qwik-badge/package.json")),
+      )
+      await writeFile(join(dist, "badge.qwik.mjs"), compiled.get(join(root, "qwik-badge/src/badge.tsx"))!)
+    },
+  })
+  html = await fixture.html("/")
+}, 180_000)
+
+afterAll(async () => {
+  await fixture?.close()
+})
+
+const segments = (): Segment[] => [...(builtClient(buildDir)?.segments.values() ?? [])]
+
+async function filesBelow(dir: string, pattern: RegExp): Promise<string[]> {
+  const names = (await readdir(dir, { recursive: true })) as string[]
+  return names.filter((name) => pattern.test(name)).map((name) => join(dir, name))
+}
+
+test("the fixture builds with a root other than the working directory", () => {
+  expect(resolve(fixture.root)).not.toBe(process.cwd())
+  expect(buildDir).toStartWith(fixture.root)
+})
+
+test("both builds take the core's production file and no other core file", () => {
+  const coreInputs = (meta: Bun.BuildMetafile) =>
+    [...new Set(Object.keys(meta.inputs).flatMap((key) => CORE_FILE.exec(key)?.[1] ?? []))].sort()
+  expect(coreInputs(clientMeta)).toEqual(["core.prod.qwik.mjs"])
+  expect(serverMeta).toBeDefined()
+  expect(coreInputs(serverMeta!)).toEqual(["core.prod.qwik.mjs"])
+  expect(Object.keys(serverMeta!.inputs).some((key) => key.endsWith("server.prod.mjs"))).toBe(true)
+})
+
+test("the mapping names a client chunk for every segment of the client graph, the app's and the library's", () => {
+  const manifest = mappingOf(buildDir)!
+  const chunks = new Set(Object.keys(clientMeta.outputs).map((key) => key.replace(/^\.\//, "")))
+  const inGraph = new Set(Object.keys(clientMeta.inputs).map((key) => resolve(process.cwd(), key)))
+  const graphSegments = [...(builtClient(buildDir)?.segments ?? [])].filter(([path]) => inGraph.has(path))
+  expect(graphSegments.length).toBeGreaterThan(0)
+  for (const [, segment] of graphSegments) {
+    expect(chunks.has(manifest.mapping[segment.symbol]!), segment.symbol).toBe(true)
+    const output = clientMeta.outputs[`./${manifest.mapping[segment.symbol]}`]!
+    expect(output.exports, segment.symbol).toContain(segment.symbol)
+  }
+  const origins = new Set(graphSegments.map(([, segment]) => segment.origin))
+  expect(origins).toContain("app/pages/index.tsx")
+  expect(origins).toContain("node_modules/qwik-badge/dist/badge.qwik.mjs")
+  expect(manifest.manifestHash).toMatch(/^[0-9a-f]{8}$/)
+})
+
+test("a default-exported component$ gets the segment <file>_<folder>_component_<hash>.js", () => {
+  const names = [...(builtClient(buildDir)?.segments ?? [])]
+    .filter(([, segment]) => segment.origin === "app/pages/index.tsx")
+    .map(([file]) => basename(file))
+  expect(
+    names.some((name) => /^index\.tsx_pages_component_\w+\.js$/.test(name)),
+    names.join(", "),
+  ).toBe(true)
+})
+
+test("the library's .qwik.mjs is split again into segments of its own", () => {
+  const library = segments().filter((segment) => segment.origin.endsWith("qwik-badge/dist/badge.qwik.mjs"))
+  expect(library.length).toBeGreaterThan(1)
+})
+
+test("the server renders with the manifest set, and every chunk#symbol it wrote is in the mapping", () => {
+  const manifest = mappingOf(buildDir)!
+  expect(html).toContain("<hamur-app")
+  expect(html).toContain(`q:manifest-hash="${manifest.manifestHash}"`)
+  const written = [...html.matchAll(/q-[ewd]:[\w-]+="([^"]+)"/g)].flatMap(([, value]) =>
+    [...value!.matchAll(/([\w.-]+\.js)#(s_\w+)/g)].map(([, chunk, symbol]) => ({ chunk: chunk!, symbol: symbol! })),
+  )
+  expect(written.length).toBeGreaterThan(0)
+  for (const { chunk, symbol } of written) expect(manifest.mapping[symbol], symbol).toBe(chunk)
+})
+
+test("no __EXPERIMENTAL__.<name> read is left in either output", async () => {
+  const files = [
+    ...(await filesBelow(join(fixture.root, ".output/public"), /\.js$/)),
+    ...(await filesBelow(join(fixture.root, ".output/server"), /\.mjs$/)),
+  ]
+  expect(files.length).toBeGreaterThan(1)
+  for (const file of files) expect(await readFile(file, "utf8"), file).not.toMatch(/__EXPERIMENTAL__\.\w/)
+})

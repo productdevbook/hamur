@@ -38,6 +38,9 @@
       "path": "./tsconfig/angular.json"
     },
     {
+      "path": "./tsconfig/qwik.json"
+    },
+    {
       "path": "./tsconfig/sw.json"
     },
     {
