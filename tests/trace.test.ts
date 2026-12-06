@@ -98,6 +98,17 @@ afterAll(() => rm(base, { recursive: true, force: true }))
 
 test("hamur build --trace --json writes every step in Chrome's trace event format, its phases those of report.json", async () => {
   const root = await copy("traced")
+  // hamur-imports answers `#…` subpath imports; the fixture's only one, `#server`, is resolved by a plugin before it.
+  await writeFile(
+    join(root, "package.json"),
+    `${JSON.stringify({ name: "trace-fixture", private: true, type: "module", imports: { "#lib/*": "./app/lib/*" } })}\n`,
+  )
+  await mkdir(join(root, "app/lib"), { recursive: true })
+  await writeFile(join(root, "app/lib/label.ts"), `export const label = "About"\n`)
+  await writeFile(
+    join(root, "app/pages/about.tsx"),
+    `import { label } from "#lib/label.ts"\nexport default function About() {\n  return <p>{label}</p>\n}\n`,
+  )
   const run = await hamurBuild(root, "--trace", "--json")
   expect(run.code, run.stdout + run.stderr).toBe(0)
   const lines = run.stdout.split("\n")
