@@ -25,3 +25,6 @@ export async function removeBuilt(dir: string) {
   for (const name of [".hamur", ".output", "node_modules/.cache"])
     await rm(join(dir, name), { recursive: true, force: true })
 }
+
+/** A catch-all page answers only a request that prefers HTML. */
+export const PAGE = { headers: { accept: "text/html" } }

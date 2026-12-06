@@ -67,6 +67,13 @@ test("a script of a job runs that job", () => {
   )
 })
 
+test("a change to the large app's generator runs its tests in check and browser", () => {
+  const { skip, tests } = selectChecks(["bench/large-app/emit.ts"])
+  expect(skip).toEqual(LIGHT.filter((job) => job !== "browser"))
+  expect(tests).toContain("bench/large-app")
+  expect(tests).toContain("tests/large-app.test.ts")
+})
+
 test("a change to the tests runs every test and publishes no preview", () => {
   expect(selectChecks(["tests/browser/hmr.test.ts"])).toEqual({ skip: ["preview"], tests: [] })
   expect(selectChecks(["tests/cli.test.ts", "README.md"])).toEqual({ skip: ["preview"], tests: [] })
