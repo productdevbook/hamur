@@ -1,0 +1,113 @@
+name: bench-readme
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Scenario to run and write into bench/README.md
+        type: choice
+        options:
+          - all
+          - frameworks
+          - graphql
+          - observability
+          - react-rounds
+          - i18n
+          - asynccontext
+          - build-scale
+          - client-bytes
+          - large-app
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-readme
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-16x32
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    env:
+      BENCH_MACHINE: Namespace 16 vCPU / 32 GB, Linux x64
+      SCENARIO: ${{ inputs.scenario }}
+      BUN_CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun install
+        working-directory: bench
+      - name: Run the scenarios and write the tables
+        run: bun bench/run.ts "$SCENARIO" --readme
+      - name: Format the README
+        run: bun fmt bench/README.md
+      - name: Add the tables to the job summary
+        if: always()
+        run: |
+          if [ -f bench/README.md ]; then cat bench/README.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Keep the README
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-readme-${{ github.run_id }}
+          path: bench/README.md
+          if-no-files-found: warn
+          retention-days: 30
+
+  pr:
+    needs: run
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-2x4
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.run_id }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      MEASURED_SHA: ${{ github.sha }}
+      SCENARIO: ${{ inputs.scenario }}
+      BENCH_MACHINE: Namespace 16 vCPU / 32 GB, Linux x64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bench-readme-${{ github.run_id }}
+          path: generated
+      - name: Open the pull request
+        run: |
+          if cmp -s generated/README.md bench/README.md; then
+            echo "The tables did not change; no pull request." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="bench/readme-$RUN_ID"
+          cp generated/README.md bench/README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add bench/README.md
+          git commit -m "docs: refresh the benchmark tables"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push origin "$branch"
+          cat > body.md <<BODY
+          \`bench/README.md\` regenerated from scenario \`$SCENARIO\` with \`--readme\` in [run $RUN_ID]($RUN_URL), on $BENCH_MACHINE, at commit $MEASURED_SHA.
+
+          The file is generated: do not edit the tables by hand. The numbers are information, not targets.
+
+          Close and reopen to run \`check\`.
+          BODY
+          gh pr create --base "$GITHUB_REF_NAME" --head "$branch" --title "docs: refresh the benchmark tables" --body-file body.md

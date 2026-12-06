@@ -293,12 +293,88 @@ describe("the large app", () => {
     expect(runs.slice(0, 2)).toEqual(["bun install --frozen-lockfile", "bun install"])
     expect(job.steps[3]!["working-directory" as keyof Step]).toBe("bench")
     expect(runs.join("\n")).toContain('bun bench/run.ts large-app "${args[@]}"')
+    expect(runs.join("\n")).toContain("args=(--readme")
+    expect(job.env!.BENCH_MACHINE).toBe("Namespace 8 vCPU / 16 GB, Linux x64")
     expect(runs.join("\n")).toContain("$GITHUB_STEP_SUMMARY")
     const upload = job.steps.find(({ uses }) => uses?.startsWith("actions/upload-artifact@"))!
     expect(upload.if).toBe("always()")
     expect(upload.with).toMatchObject({ name: "large-app-${{ github.run_id }}", "retention-days": 90 })
-    expect(String(upload.with!.path)).toContain("bench/results.md")
+    expect(String(upload.with!.path)).toContain("bench/README.md")
     expect(String(upload.with!.path)).toContain("bench/.work/large-app/*/kept/")
+  })
+})
+
+describe("the benchmark README", () => {
+  const { workflow } = workflows.find(({ file }) => file === "bench-readme.yml")!
+  const check = workflows.find(({ file }) => file === "check.yml")!.workflow
+  const run = workflow.jobs.run! as Job & { "timeout-minutes": number }
+  const pr = workflow.jobs.pr!
+
+  test("runs by hand only, one at a time, with the scenarios of the bench as its choice", () => {
+    const on = workflow.on as Record<string, { inputs: Record<string, { options: string[]; default: string }> }>
+    expect(Object.keys(on)).toEqual(["workflow_dispatch"])
+    expect(Object.keys(on.workflow_dispatch!.inputs)).toEqual(["scenario"])
+    expect(on.workflow_dispatch!.inputs.scenario!.options).toEqual([
+      "all",
+      "frameworks",
+      "graphql",
+      "observability",
+      "react-rounds",
+      "i18n",
+      "asynccontext",
+      "build-scale",
+      "client-bytes",
+      "large-app",
+    ])
+    expect(on.workflow_dispatch!.inputs.scenario!.default).toBe("all")
+    expect(workflow.concurrency).toEqual({ group: "bench-readme", "cancel-in-progress": false })
+  })
+
+  test("measures with read access on a 16-core runner, and says so in the machine line", () => {
+    expect(Object.keys(workflow.jobs)).toEqual(["run", "pr"])
+    expect(workflow.permissions).toEqual({ contents: "read" })
+    expect(run.permissions).toEqual({ contents: "read" })
+    expect(labels(run)).toEqual(["nscloud-ubuntu-24.04-amd64-16x32"])
+    expect(run["timeout-minutes"]).toBe(360)
+    expect(run.env!.BENCH_MACHINE).toBe("Namespace 16 vCPU / 32 GB, Linux x64")
+    expect(pr.env!.BENCH_MACHINE).toBe(run.env!.BENCH_MACHINE)
+    expect(readsSecret(workflow)).toBe(false)
+  })
+
+  test("opens the pull request from the measured commit, in a job that waits for a green run and runs no repository code", () => {
+    expect(pr.needs).toBe("run")
+    expect(pr.permissions).toEqual({ contents: "write", "pull-requests": "write" })
+    expect(labels(pr)).toEqual(["nscloud-ubuntu-24.04-amd64-2x4"])
+    expect(pr.steps.flatMap(({ uses }) => uses?.split("@")[0] ?? [])).toEqual([
+      "actions/checkout",
+      "actions/download-artifact",
+    ])
+    expect(pr.steps[0]!.with).toMatchObject({ ref: "${{ github.sha }}", "persist-credentials": false })
+    expect(pr.steps.flatMap(({ run }) => run ?? []).join("\n")).not.toMatch(/\bbun\b|\bnpm\b/)
+    expect(run.steps.flatMap(({ run }) => run ?? [])).toContain('bun bench/run.ts "$SCENARIO" --readme')
+  })
+
+  test("uploads the file the job writes and the pull request job downloads that artifact", () => {
+    const upload = run.steps.find(({ uses }) => uses?.startsWith("actions/upload-artifact@"))!
+    const download = pr.steps.find(({ uses }) => uses?.startsWith("actions/download-artifact@"))!
+    expect(upload.with).toMatchObject({ name: "bench-readme-${{ github.run_id }}", path: "bench/README.md" })
+    expect(download.with!.name).toBe(upload.with!.name)
+    const formatted = run.steps.findIndex(({ run }) => run === "bun fmt bench/README.md")
+    expect(formatted).toBeGreaterThan(run.steps.findIndex(({ run }) => run?.startsWith("bun bench/run.ts")))
+    expect(formatted).toBeLessThan(run.steps.indexOf(upload))
+  })
+
+  test("uses the actions that check.yml pins, and the runner label names the machine line", () => {
+    const pinned = (name: string) =>
+      check.jobs.browser!.steps.flatMap(({ uses }) => (uses?.startsWith(`${name}@`) ? uses : []))[0]
+    for (const name of ["actions/checkout", "oven-sh/setup-bun", "actions/upload-artifact"])
+      expect(
+        run.steps
+          .flatMap(({ uses }) => (uses?.startsWith(`${name}@`) ? uses : []))
+          .every((uses) => uses === pinned(name)),
+      ).toBe(true)
+    const [, cores, memory] = /(\d+)x(\d+)$/.exec(labels(run)[0]!)!
+    expect(run.env!.BENCH_MACHINE).toBe(`Namespace ${cores} vCPU / ${memory} GB, Linux x64`)
   })
 })
 

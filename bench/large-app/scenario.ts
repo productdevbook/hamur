@@ -1,10 +1,11 @@
-import { cpus, loadavg, platform, release } from "node:os"
+import { loadavg } from "node:os"
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
 import { gzipSync } from "node:zlib"
 import { linkPackages } from "../../tests/utils/app.ts"
 import type { BuildPhase } from "../../packages/hamur/src/build/phases.ts"
 import { median, timedRun, type TimedRun } from "../lib.ts"
+import { machineLine, type Section } from "../readme.ts"
 import type { LargeAppArgs } from "./args.ts"
 import { phaseMarkdown, splitProfile, type CpuProfile } from "./profile.ts"
 import { planLargeApp, PLAN_VERSION, type LargeAppPlan } from "./plan.ts"
@@ -19,11 +20,6 @@ const BENCH = join(import.meta.dir, "..")
 const REPO = join(BENCH, "..")
 const HAMUR = join(REPO, "packages/hamur/bin/hamur.ts")
 const PHASES: readonly BuildPhase[] = ["scan", "checks", "cache", "client", "server", "store", "prerender", "output"]
-
-export const largeAppMarkers = (framework: string) => ({
-  start: `<!-- large-app-${framework}:start -->`,
-  end: `<!-- large-app-${framework}:end -->`,
-})
 
 interface Report {
   phases: Record<BuildPhase, { start: number; ms: number }>
@@ -284,10 +280,6 @@ async function profiled(
   }
 }
 
-function machineLine(started: Date, loadAtStart: string, commit: string, version: string): string {
-  return `Machine: ${cpus().length} logical CPUs (${cpus()[0]!.model}), ${platform()} ${release()}. Load average (1, 5, 15 min) at start: ${loadAtStart}. Run on ${started.toISOString().slice(0, 10)}. Bun ${Bun.version}, ${version}, Hamur at commit ${commit} (workspace, not published).`
-}
-
 async function packageVersion(name: string): Promise<string> {
   const pkg = JSON.parse(
     await readFile(join(BENCH, "node_modules", name, "package.json"), "utf8").catch(() => "{}"),
@@ -297,8 +289,8 @@ async function packageVersion(name: string): Promise<string> {
   return `${name} ${pkg.version ?? "not installed"}`
 }
 
-/** Writes the app, runs the build rows and, with `--profile`, the three profiled builds; returns the section of `bench/results.md` and the exit code the run ends with. */
-export async function largeAppScenario(args: LargeAppArgs): Promise<{ section: string; exitCode: 0 | 1 }> {
+/** Writes the app, runs the build rows and, with `--profile`, the three profiled builds; returns its section and the exit code the run ends with. */
+export async function largeAppScenario(args: LargeAppArgs): Promise<Section> {
   const started = new Date()
   const loadAtStart = load()
   const id = `${args.framework}-${args.size}-${args.seed}`
@@ -391,18 +383,17 @@ export async function largeAppScenario(args: LargeAppArgs): Promise<{ section: s
     checks.push(ssr.check)
   }
 
+  const loadAtEnd = load()
   const framework = args.framework === "react" ? "React" : "Vue"
   const counts = Object.entries(plan.stats.counts)
     .map(([kind, count]) => `${fmt(count)} ${kind}`)
     .join(", ")
-  const { start, end } = largeAppMarkers(args.framework)
   const section = [
-    start,
     `## Large app, ${framework}: ${fmt(args.size)} files`,
     "",
-    `Size ${fmt(args.size)}, seed ${args.seed}, ${framework}, plan version ${PLAN_VERSION}${args.label ? `, ${args.label}` : ""}. Information only: no row is a target. Regenerate this section alone with \`bun bench/run.ts large-app --framework ${args.framework}\`.`,
+    `Size ${fmt(args.size)}, seed ${args.seed}, ${framework}, plan version ${PLAN_VERSION}${args.label ? `, ${args.label}` : ""}. Information only: no row is a target. Regenerate this section alone with \`bun bench/run.ts large-app --framework ${args.framework} --readme\`.`,
     "",
-    `- ${machineLine(started, loadAtStart, Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"], { cwd: REPO }).stdout.toString().trim(), await packageVersion(args.framework === "react" ? "react" : "vue"))}`,
+    `- ${machineLine({ startedAt: started, loadAtStart, loadAtEnd }, [await packageVersion(args.framework === "react" ? "react" : "vue")])}`,
     `- Plan: ${counts}; ${fmt(plan.stats.edges)} import edges, fan-in median ${plan.stats.fanIn.median}, p99 ${plan.stats.fanIn.p99}, maximum ${fmt(plan.stats.fanIn.max)}, fan-out mean ${plan.stats.fanOut.mean.toFixed(1)}, maximum ${fmt(plan.stats.fanOut.max)}; ${fmt(plan.routes.length)} planned routes.`,
     ...(modules
       ? [
@@ -410,13 +401,14 @@ export async function largeAppScenario(args: LargeAppArgs): Promise<{ section: s
           `- Build command: \`hamur build --preset bun --json --trace --debug\` under \`NODE_ENV=production\` and \`SOURCE_DATE_EPOCH=${BUILD_ENV.SOURCE_DATE_EPOCH}\`, ${args.runs} runs per row; the edit rows build with \`--set build.cache=true\` and restore the file after each run; \`cold, other directory\` builds the same plan written to \`${relative(REPO, elsewhere)}\`.`,
         ]
       : []),
-    `- ${args.runs} runs per row. Load average at end: ${load()}.`,
+    `- ${args.runs} runs per row.`,
     ...(modules ? ["", "### Build rows", "", ...buildTables(rows), ...sameOutput, ...profileLines] : []),
     ...devLines,
     ...ssrLines,
-    "",
-    end,
-    "",
   ]
-  return { section: section.join("\n"), exitCode: exitCode(checks) }
+  return {
+    name: args.framework === "react" ? "large-app-react" : "large-app-vue",
+    body: section.join("\n"),
+    exitCode: exitCode(checks),
+  }
 }
