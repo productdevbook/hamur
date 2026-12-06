@@ -1420,8 +1420,9 @@ function sessionStorageDefault(hamur: HamurContext, edge = false): string[] {
     `if (import.meta.prerender) {`,
     `  const loadAtPrerender = (file) => import(file);`,
     `  const sessionFsDriver = (await loadAtPrerender(new URL(${q(installedPath(rootDir, join(outputDir, "server"), join(STORAGE, "drivers", "fs.ts")))}, import.meta.url).href)).default;`,
-    `  const { fileURLToPath: sessionFileURLToPath } = await loadAtPrerender("node:url");`,
-    `  defaultStorage("session", () => sessionFsDriver({ base: sessionFileURLToPath(new URL(${q(fromEntry)}, import.meta.url)) }, "session", { private: true, sweepEveryMs: ${SESSION_SWEEP_MS} }));`,
+    // A worker bundle carries this branch too, so it names no node: module; the prerender reads it on the build machine.
+    `  const sessionBase = decodeURIComponent(new URL(${q(fromEntry)}, import.meta.url).pathname).replace(/^\\/(?=[A-Za-z]:)/, "");`,
+    `  defaultStorage("session", () => sessionFsDriver({ base: sessionBase }, "session", { private: true, sweepEveryMs: ${SESSION_SWEEP_MS} }));`,
     `} else sessionStorageDefault();`,
   ]
 }
