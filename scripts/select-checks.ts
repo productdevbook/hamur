@@ -67,6 +67,11 @@ const RULES: Rule[] = [
   },
   { paths: ["examples/**"], skip: OPTIONAL, tests: ["tests/examples.test.ts", "tests/examples-types.test.ts"] },
   {
+    paths: ["bench/large-app/**"],
+    skip: allBut("browser"),
+    tests: ["bench/lib.test.ts", "bench/large-app", "tests/large-app.test.ts"],
+  },
+  {
     paths: ["bench/**"],
     skip: OPTIONAL,
     tests: ["bench/lib.test.ts", "bench/large-app", "packages/hamur/src/build/one-resolve.test.ts"],

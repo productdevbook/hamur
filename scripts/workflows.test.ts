@@ -251,6 +251,56 @@ describe("the release", () => {
   })
 })
 
+describe("the large app", () => {
+  const { workflow } = workflows.find(({ file }) => file === "large-app.yml")!
+  const check = workflows.find(({ file }) => file === "check.yml")!.workflow
+  const job = workflow.jobs["large-app"]! as Job & { "timeout-minutes": number }
+
+  test("runs by hand and on Sundays, never for a pull request or a push", () => {
+    const on = workflow.on as Record<string, unknown>
+    expect(Object.keys(on).sort()).toEqual(["schedule", "workflow_dispatch"])
+    expect(on.schedule).toEqual([{ cron: "0 4 * * 0" }])
+    expect(Object.keys((on.workflow_dispatch as { inputs: object }).inputs)).toEqual([
+      "size",
+      "framework",
+      "rows",
+      "profile",
+      "runs",
+    ])
+  })
+
+  test("reads the repository and nothing else, in one job on one runner that waits for the last run", () => {
+    expect(workflow.permissions).toEqual({ contents: "read" })
+    expect(Object.keys(workflow.jobs)).toEqual(["large-app"])
+    expect(job.permissions).toBeUndefined()
+    expect(labels(job)).toEqual(["nscloud-ubuntu-24.04-amd64-8x16"])
+    expect(job["timeout-minutes"]).toBe(150)
+    expect(workflow.concurrency).toEqual({ group: "large-app", "cancel-in-progress": false })
+    expect(readsSecret(workflow)).toBe(false)
+  })
+
+  test("uses the actions that check.yml pins", () => {
+    const pinned = (steps: Step[], name: string) =>
+      steps.flatMap(({ uses }) => (uses?.startsWith(`${name}@`) ? uses : []))
+    const own = job.steps.flatMap(({ uses }) => uses ?? [])
+    expect(own.length).toBe(3)
+    for (const name of ["actions/checkout", "oven-sh/setup-bun", "actions/upload-artifact"])
+      expect(pinned(job.steps, name), name).toEqual([pinned(check.jobs.browser!.steps, name)[0]!])
+  })
+
+  test("installs, runs the scenario for each library asked for, and keeps the numbers whatever the result", () => {
+    const runs = job.steps.flatMap(({ run }) => run ?? [])
+    expect(runs.slice(0, 2)).toEqual(["bun install --frozen-lockfile", "bun install"])
+    expect(job.steps[3]!["working-directory" as keyof Step]).toBe("bench")
+    expect(runs.join("\n")).toContain('bun bench/run.ts large-app "${args[@]}"')
+    expect(runs.join("\n")).toContain("$GITHUB_STEP_SUMMARY")
+    const upload = job.steps.find(({ uses }) => uses?.startsWith("actions/upload-artifact@"))!
+    expect(upload.if).toBe("always()")
+    expect(upload.with).toMatchObject({ name: "large-app-${{ github.run_id }}", "retention-days": 90 })
+    expect(String(upload.with!.path)).toContain("bench/results.md")
+  })
+})
+
 describe("what a step can reach", () => {
   test("every action is pinned to a commit", () => {
     for (const { at, step } of steps) if (step.uses) expect(step.uses, at).toMatch(/^[\w-]+\/[\w./-]+@[0-9a-f]{40}$/)

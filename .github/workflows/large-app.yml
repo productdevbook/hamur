@@ -1,0 +1,81 @@
+name: large-app
+
+on:
+  workflow_dispatch:
+    inputs:
+      size:
+        description: Files in the generated app (100 to 200000)
+        default: "45000"
+      framework:
+        description: Library of the generated app
+        type: choice
+        options: [react, vue, both]
+        default: react
+      rows:
+        description: Rows to run, comma separated
+        default: build,dev,ssr
+      profile:
+        description: Profile three builds by phase (needs the build rows)
+        type: boolean
+        default: false
+      runs:
+        description: Runs per row
+        default: "3"
+  schedule:
+    - cron: "0 4 * * 0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: large-app
+  cancel-in-progress: false
+
+jobs:
+  large-app:
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-8x16
+    timeout-minutes: 150
+    env:
+      SIZE: ${{ inputs.size || '45000' }}
+      RUNS: ${{ inputs.runs || '3' }}
+      FRAMEWORK: ${{ inputs.framework || 'react' }}
+      ROWS: ${{ inputs.rows || 'build,dev,ssr' }}
+      PROFILE: ${{ github.event_name == 'schedule' && 'true' || inputs.profile }}
+      BUN_CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun install
+        working-directory: bench
+      - name: Run the scenario
+        run: |
+          frameworks="$FRAMEWORK"
+          if [ "$frameworks" = both ]; then frameworks="react vue"; fi
+          status=0
+          for framework in $frameworks; do
+            args=(--framework "$framework" --rows "$ROWS")
+            if [ "$PROFILE" = true ]; then args+=(--profile); fi
+            bun bench/run.ts large-app "${args[@]}" || status=$?
+          done
+          exit "$status"
+      - name: Add the sections to the job summary
+        if: always()
+        run: |
+          if [ -f bench/results.md ]; then cat bench/results.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Keep the numbers
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: large-app-${{ github.run_id }}
+          path: |
+            bench/results.md
+            bench/.work/large-app/*/.output/report.json
+            bench/.work/large-app/*/profiles/
+          if-no-files-found: warn
+          retention-days: 90
