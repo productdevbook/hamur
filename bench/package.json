@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bench": "bun run.ts"
+    "bench": "bun run.ts all"
   },
   "devDependencies": {
     "@astrojs/node": "11.1.7",

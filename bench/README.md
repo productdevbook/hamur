@@ -9,7 +9,7 @@ The tables below are generated: each one is the text between its two markers, wr
 - **The apps.** The apps are the folders `bench/*-app/`: one small app per framework, each with an index page with a counter, a `/posts` page that renders 20 posts from a server route, and a default layout with navigation. Nothing is copied from another project's announcements; every figure comes from `bench/run.ts`.
 - **Versions.** Every framework and library is pinned to an exact version in `bench/package.json`, and each table prints the version that was installed. Hamur itself is the workspace of the commit named in the table, not a published package.
 - **Load.** Load comes from `oha` (the image digest `OHA_IMAGE` of `bench/lib.ts`, or the binary named by `BENCH_OHA`) with 50 connections, a 3 second warm-up and 10 second runs, against `127.0.0.1` on the same machine as the server. `oha` and the server share the machine's CPUs.
-- **Runs and medians.** Every figure is the median of its runs, and each section lists the runs: 3 per row, except `react-rounds`, which runs 5 rounds. The load average is recorded before every run.
+- **Runs and medians.** Every figure is the median of its runs, and each section lists the runs: 3 per row by default; `react-rounds`, `observability` and `i18n` run 5 rounds, `asynccontext` 7, and `graphql` takes its own cold-start and cache-miss samples, as its section lists. The load average is recorded before every run.
 - **Builds.** Builds are cold, and timed as `timedRun` in `bench/lib.ts` times them.
 - **Reading a table.** Read the figures as relative: a figure moves with the machine's load, and a difference inside a row's own range is noise.
 
@@ -37,7 +37,7 @@ BENCH_MACHINE="Namespace 16 vCPU / 32 GB, Linux x64" bun bench/run.ts all --read
 
 **`graphql`** compares Hamur's GraphQL with graphql-yoga on one schema and one data set. It measures the size and speed budgets, a cached query, a cache miss, and server size and start. Command: `bun bench/run.ts graphql`.
 
-**`observability`** compares Hamur React with observability off and on, per preset. It measures requests per second and p99 latency on `/posts`. Command: `bun bench/run.ts observability`.
+**`observability`** compares Hamur React with observability off and on, per preset. It measures requests per second and p99 latency on `/`. Command: `bun bench/run.ts observability`.
 
 **`react-rounds`** compares Hamur React (bun and node presets) and Astro, all running at once. It measures requests per second of `/posts` over five rounds and the ratio between them. Command: `bun bench/run.ts react-rounds`.
 

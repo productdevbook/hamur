@@ -2076,7 +2076,12 @@ const largeAppScenarios = async (): Promise<Section[]> => {
       console.error(args.error)
       process.exit(2)
     }
-    await finish(await largeAppScenario(args))
+    try {
+      await finish(await largeAppScenario(args))
+    } catch (error) {
+      console.error(error)
+      exitCode = Math.max(exitCode, 1)
+    }
   }
   return []
 }
