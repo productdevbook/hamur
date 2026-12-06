@@ -1034,6 +1034,7 @@
 /recipes/pinia
 /recipes/swr
 /recipes/tanstack-query
+/recipes/valibot
 /recipes/zustand
 /releases
 /rendering-modes
