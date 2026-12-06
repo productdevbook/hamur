@@ -29,7 +29,8 @@ test("hamur build prints a table of file, size and gzip size", async () => {
   expect(code).toBe(0)
   const lines = stdout.split("\n")
   expect(lines[0]).toMatch(/^File\s+Size\s+Gzip$/)
-  expect(stdout).toMatch(/^server\/index\.mjs\s+[\d.]+ (B|kB|MB)\s+[\d.]+ (B|kB|MB)$/m)
+  expect(stdout).toMatch(/^server\/index\.mjs\s+[\d.]+ (B|kB|MB)\s+-$/m)
+  expect(stdout).toMatch(/^public\/_hamur\/\S+\.js\s+[\d.]+ (B|kB|MB)\s+[\d.]+ (B|kB|MB)$/m)
   const manifest = JSON.parse(await Bun.file(join(fixture.root, ".output/server/manifest.json")).text()) as {
     entry: string
   }
