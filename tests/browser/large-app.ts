@@ -34,14 +34,16 @@ export async function largeAppSuite(framework: Framework): Promise<void> {
     const pages = plan.routes.filter(
       (route) => route.kind === "page" && route.path !== "/fr" && !route.path.startsWith("/fr/"),
     )
-    const first = (match: (route: PlannedRoute) => boolean) => pages.find(match)!
-    const opened = [
-      first((route) => route.mode === "static" && route.path !== "/"),
-      first((route) => route.mode === "param"),
-      first((route) => route.mode === "catch-all"),
-      first((route) => route.role === "data"),
-      first((route) => route.role === "deep"),
+    const wanted: Array<(route: PlannedRoute) => boolean> = [
+      (route) => route.mode === "static" && route.path !== "/",
+      (route) => route.mode === "param",
+      (route) => route.mode === "catch-all",
+      (route) => route.mode === "params",
+      (route) => route.mode === "data",
+      (route) => route.role === "deep",
+      (route) => route.path === "/",
     ]
+    const opened = [...new Set([...wanted.flatMap((match) => pages.find(match) ?? []), ...pages])].slice(0, 5)
     const home = pages.find((route) => route.path === "/")!
 
     if (root) setup({ rootDir: root, browser: true })
