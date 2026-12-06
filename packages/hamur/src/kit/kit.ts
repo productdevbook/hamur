@@ -26,7 +26,7 @@ import { RESERVED_DIRECTIVES } from "../app/island.ts"
 import { mapImport } from "../build/imports.ts"
 import { pagesDirs } from "../build/layers.ts"
 import { layerName } from "../config/layers.ts"
-import { FIRST_PARTY_ADAPTERS } from "../adapter/load.ts"
+import { FIRST_PARTY_ADAPTERS, UNPUBLISHED_ADAPTERS } from "../adapter/load.ts"
 import { activeHamur, assertNotAfterRead, extending, kitState, useHamur, type TypeContext } from "./context.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -346,7 +346,7 @@ export function addAdapter(options: { name: string; from: string }): void {
     throw new Error(`hamur/kit: addAdapter name ${show(name)} must be a non-empty string`)
   if (typeof from !== "string" || from === "" || from.startsWith("."))
     throw new Error(`hamur/kit: addAdapter from ${show(from)} must be an absolute path or a package specifier`)
-  if ((FIRST_PARTY_ADAPTERS as readonly string[]).includes(name))
+  if ((FIRST_PARTY_ADAPTERS as readonly string[]).includes(name) && !UNPUBLISHED_ADAPTERS.includes(name))
     throw new Error(
       `hamur/kit: addAdapter name ${JSON.stringify(name)} is a first-party adapter; install @hamur/adapter-${name}`,
     )

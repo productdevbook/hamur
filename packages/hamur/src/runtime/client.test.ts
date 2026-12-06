@@ -1776,30 +1776,36 @@ const resumable = (loaded: string[]) => ({
   rootId: "__hamur",
 })
 
-test("with resumes a document the server rendered starts with no route, layout, app-root or error-page module; hydrate gets an empty tree and the payload's meta and search", async () => {
+test("with resumes a document the server rendered starts with no route, layout, app-root or error-page module; hydrate gets an empty tree and the payload's meta, params and search", async () => {
   install({
-    route: { meta: { title: "Home" }, search: { q: "x" } },
+    route: { meta: { title: "Home" }, params: { id: 12 }, search: { q: "x" } },
     data: {},
     state: {},
     config: { public: {} },
     serverRendered: true,
   })
   const loaded: string[] = []
-  let shown: { tree: unknown; meta: unknown; search: unknown } | undefined
+  let shown: { tree: unknown; meta: unknown; params: unknown; search: unknown } | undefined
   let navigator: Navigator | undefined
   try {
     await start({
       ...resumable(loaded),
       onNavigator: (made) => void (navigator = made),
       adapter: {
-        hydrate: (ctx) => void (shown = { tree: ctx.tree, meta: ctx.route.meta, search: ctx.route.search }),
+        hydrate: (ctx) =>
+          void (shown = { tree: ctx.tree, meta: ctx.route.meta, params: ctx.route.params, search: ctx.route.search }),
         mount() {},
         update() {},
       },
     })
     await Bun.sleep(5)
     expect(loaded).toEqual([])
-    expect(shown).toEqual({ tree: { components: [] }, meta: { title: "Home" }, search: { q: "x" } })
+    expect(shown).toEqual({
+      tree: { components: [] },
+      meta: { title: "Home" },
+      params: { id: 12 },
+      search: { q: "x" },
+    })
   } finally {
     navigator?.destroy()
   }

@@ -7,6 +7,7 @@ import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { startTrigger, type StartFunction } from "./start-trigger.ts"
 
 interface Listener {
+  on: "document" | "window"
   type: string
   fn: (event: Event) => void
   capture: boolean
@@ -21,6 +22,18 @@ let assigned: string[] = []
 let dir = ""
 let entries = 0
 
+function eventTarget(on: Listener["on"]) {
+  return {
+    addEventListener: (type: string, fn: (event: Event) => void, capture?: boolean) =>
+      void listeners.push({ on, type, fn, capture: capture === true }),
+    removeEventListener: (type: string, fn: (event: Event) => void, capture?: boolean) => {
+      listeners = listeners.filter(
+        (entry) => !(entry.on === on && entry.type === type && entry.fn === fn && entry.capture === (capture === true)),
+      )
+    },
+  }
+}
+
 beforeEach(() => {
   listeners = []
   roots = {}
@@ -32,16 +45,8 @@ beforeEach(() => {
       origin: "http://localhost",
       assign: (href: string) => assigned.push(href),
     },
-    document: {
-      getElementById: (id: string) => roots[id] ?? null,
-      addEventListener: (type: string, fn: (event: Event) => void, capture?: boolean) =>
-        void listeners.push({ type, fn, capture: capture === true }),
-      removeEventListener: (type: string, fn: (event: Event) => void, capture?: boolean) => {
-        listeners = listeners.filter(
-          (entry) => !(entry.type === type && entry.fn === fn && entry.capture === (capture === true)),
-        )
-      },
-    },
+    document: { getElementById: (id: string) => roots[id] ?? null, ...eventTarget("document") },
+    window: eventTarget("window"),
   }
   for (const [key, value] of Object.entries(fakes)) {
     saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key))
@@ -93,6 +98,7 @@ function fire(
   link: ReturnType<typeof anchor>,
   extra: Partial<MouseEvent> = {},
   app?: (event: { preventDefault(): void }) => void,
+  onWindow?: (event: { preventDefault(): void }) => void,
 ): { prevented: boolean } {
   const state = { prevented: false }
   const event = {
@@ -110,14 +116,26 @@ function fire(
     },
     ...extra,
   }
-  const run = (capture: boolean) => {
-    for (const listener of listeners.filter((entry) => entry.type === type && entry.capture === capture))
+  const run = (on: Listener["on"], capture: boolean) => {
+    for (const listener of listeners.filter(
+      (entry) => entry.on === on && entry.type === type && entry.capture === capture,
+    ))
       listener.fn(event as unknown as Event)
   }
-  run(true)
+  run("window", true)
+  run("document", true)
   app?.(event)
-  run(false)
+  run("document", false)
+  onWindow?.(event)
+  run("window", false)
   return state
+}
+
+/** Waits for the entry the trigger imported to evaluate, settles it and awaits each start, so no import outlives the test. */
+async function finish(settle: () => void, ...starts: StartFunction[]): Promise<void> {
+  while (loads() === 0) await Bun.sleep(1)
+  settle()
+  await Promise.all(starts.map((start) => start()))
 }
 
 const loads = () => (holder.__startTriggerLoads as number | undefined) ?? 0
@@ -181,8 +199,9 @@ test("the listeners are gone once the start settled", async () => {
   expect(listeners).toEqual([])
 })
 
-test("a click is held exactly when decideIntercept without the page probe takes it", () => {
-  const { url } = entry()
+test("a click is held exactly when decideIntercept without the page probe takes it", async () => {
+  const { url, settle } = entry()
+  const starts: StartFunction[] = []
   const cases: Array<[string, Record<string, string>?]> = [
     ["/docs/guide"],
     ["/docs"],
@@ -207,6 +226,7 @@ test("a click is held exactly when decideIntercept without the page probe takes 
     listeners = []
     startTrigger(NAME, url, "/docs/")
     fire("click", anchor(href, attrs))
+    starts.push(startOf())
     return startOf().clicks.stop() !== undefined
   })
   const decided = cases.map(
@@ -219,16 +239,19 @@ test("a click is held exactly when decideIntercept without the page probe takes 
   )
   expect(held).toEqual(decided)
   expect(held.filter(Boolean)).toHaveLength(6)
+  await finish(settle, ...starts.filter((_, at) => held[at]))
 })
 
-test("a click an app handler prevented is left alone; the held copy keeps the real defaultPrevented", async () => {
-  const { url } = entry()
+test("a click an app handler prevented, on the link or delegated on window, is left alone; the held copy keeps the real defaultPrevented", async () => {
+  const { url, settle } = entry()
   startTrigger(NAME, url, "/docs/")
   fire("click", anchor("/docs/guide"), {}, (event) => event.preventDefault())
+  fire("click", anchor("/docs/guide"), {}, undefined, (event) => event.preventDefault())
   expect(startOf().clicks.stop()).toBeUndefined()
   startTrigger(NAME, url, "/docs/")
   fire("click", anchor("/docs/guide"))
   expect(startOf().clicks.stop()?.click.defaultPrevented).toBe(false)
+  await finish(settle, startOf())
 })
 
 test("handing the clicks over removes the listeners, so a later click is the navigator's alone", async () => {

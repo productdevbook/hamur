@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
-import { FIRST_PARTY_ADAPTERS } from "../packages/hamur/src/adapter/load.ts"
+import { FIRST_PARTY_ADAPTERS, UNPUBLISHED_ADAPTERS } from "../packages/hamur/src/adapter/load.ts"
 import { exitOnRootProblems, rootProblems } from "./lib/roots.ts"
 import { mask } from "./lib/source.ts"
 
@@ -20,8 +20,7 @@ const API_DIR = "apps/web/content/14-api-reference"
 
 export const adapterDir = (name: string): string => `adapter-${name}`
 
-// qwik is a framework id before packages/adapter-qwik exists; the filter goes when that package lands
-const ADAPTERS = FIRST_PARTY_ADAPTERS.filter((name) => name !== "qwik")
+const ADAPTERS = FIRST_PARTY_ADAPTERS.filter((name) => !UNPUBLISHED_ADAPTERS.includes(name))
 
 const ADAPTER_DIRS: ReadonlySet<string> = new Set(ADAPTERS.map(adapterDir))
 

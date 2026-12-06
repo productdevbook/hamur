@@ -2,8 +2,11 @@ import { isAbsolute } from "node:path"
 import { isPlainObject } from "../shared/merge.ts"
 import { ADAPTER_CONTRACT, type Adapter } from "./types.ts"
 
-/** The adapters Hamur publishes as `@hamur/adapter-<name>`; kit `addAdapter` may not take these names. */
+/** The adapters Hamur publishes as `@hamur/adapter-<name>`; kit `addAdapter` may not take these names, except an unpublished one. */
 export const FIRST_PARTY_ADAPTERS = ["react", "vue", "preact", "svelte", "solid", "html", "angular", "qwik"] as const
+
+/** The first-party adapters whose package is not published yet; until it is, a module may register the name with `addAdapter`. */
+export const UNPUBLISHED_ADAPTERS: readonly string[] = ["qwik"]
 
 function canResolve(specifier: string, rootDir: string): boolean {
   try {

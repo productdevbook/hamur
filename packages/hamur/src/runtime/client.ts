@@ -1279,13 +1279,14 @@ async function readLinkedParts(
   return failed
 }
 
-/** `route` with the `meta` and `search` the server wrote into `payload.route` for a resumable adapter. */
+/** `route` with the `meta`, `params` and `search` the server wrote into `payload.route` for a resumable adapter. */
 function resumedRoute(route: ResolvedRoute, written: unknown): ResolvedRoute {
-  const { meta, search } = (typeof written === "object" && written !== null ? written : {}) as {
+  const { meta, params, search } = (typeof written === "object" && written !== null ? written : {}) as {
     meta?: ResolvedRoute["meta"]
+    params?: ResolvedRoute["params"]
     search?: ResolvedRoute["search"]
   }
-  return { ...route, meta: { ...route.meta, ...meta }, ...(search ? { search } : {}) }
+  return { ...route, meta: { ...route.meta, ...meta }, ...(params ? { params } : {}), ...(search ? { search } : {}) }
 }
 
 /** The route boundary the server rendered in the document, from `payload.boundary`. */

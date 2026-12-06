@@ -419,6 +419,96 @@ test("a resumed first page loads none of its modules or the error page until the
   expect(loaded.filter((name) => name === "error")).toEqual(["error"])
 })
 
+/** A navigator on a resumed `/` whose module exports `meta` and `exports`, and whose shown route carries `shownMeta`. */
+function resumedIndex(shownMeta: Record<string, unknown>, exports: Record<string, unknown> = {}) {
+  const loaded: string[] = []
+  const track = () => {}
+  const index: LazyRoute = {
+    ...page("index", "/"),
+    component: async () => (loaded.push("index"), { default: "index", meta: { title: "Home", track }, ...exports }),
+  }
+  const about: LazyRoute = {
+    ...page("about", "/about"),
+    component: async () => (loaded.push("about"), { default: "about" }),
+  }
+  const app = testApp()
+  const before: unknown[] = []
+  app.hooks!.hook("page:beforeNavigate", ({ from }) => void before.push(from?.meta))
+  const updates: Array<{ route: string; error?: unknown }> = []
+  navigator = makeNavigator({
+    root,
+    routes: [index, about],
+    baseURL: "/",
+    app,
+    route: {
+      name: "index",
+      path: "/",
+      fullPath: "/",
+      params: {},
+      query: {},
+      search: {},
+      hash: "",
+      meta: shownMeta,
+      matched: [],
+    },
+    payload: { route: { meta: shownMeta, search: {} }, data: {}, state: {}, config: {}, serverRendered: true },
+    hydrated: true,
+    resumed: true,
+    loadErrorPage: async () => (loaded.push("error"), { default: "E" }),
+    adapter: { update: (ctx) => void updates.push({ route: ctx.route.name, error: ctx.payload.error }) },
+  })
+  navigatorReady(navigator)
+  return { app, loaded, before, updates, track, navigator }
+}
+
+test("the route rebuilt for a resumed page keeps the layout the page on screen was given", async () => {
+  const { before, track, navigator } = resumedIndex({ title: "Home", layout: "side" })
+  await navigator.navigate("/about")
+  expect(before).toEqual([{ title: "Home", track, layout: "side" }])
+})
+
+test("the first shallow navigation of a resumed page sees the rebuilt route as from", async () => {
+  const { before, track, navigator } = resumedIndex({ title: "Home" })
+  await navigator.navigate("/?x=1", { shallow: true })
+  expect(before).toEqual([{ title: "Home", track }])
+})
+
+test("a navigation that starts while a resumed page rebuilds its route waits for it, so the rebuilt route never replaces the newer page", async () => {
+  const gate = Promise.withResolvers<void>()
+  const search = {
+    "~standard": {
+      version: 1,
+      vendor: "test",
+      validate: async (value: unknown) => (await gate.promise, { value }),
+    },
+  }
+  const { app, navigator, updates } = resumedIndex({ title: "Home" }, { search })
+  const from: unknown[] = []
+  app.hooks!.hook("page:beforeNavigate", ({ from: left }) => void from.push(left?.name))
+  const older = navigator.navigate("/about")
+  await Bun.sleep(5)
+  const newer = navigator.navigate("/about?x=1")
+  await Bun.sleep(5)
+  gate.resolve()
+  await Promise.all([older, newer])
+  expect(updates.at(-1)?.route).toBe("about")
+  await navigator.navigate("/about?y=2")
+  expect(from.at(-1)).toBe("about")
+})
+
+test("showError on a resumed page loads the error page and paints it", async () => {
+  const { app, loaded, updates } = resumedIndex({ title: "Home" })
+  setErrorStore(app.error)
+  try {
+    showError(createError({ status: 409, message: "conflict" }))
+    await until(() => updates.length === 1)
+    expect(loaded).toEqual(["error"])
+    expect(updates).toEqual([{ route: "error", error: { url: "/", route: "index", status: 409, message: "conflict" } }])
+  } finally {
+    setErrorStore(undefined)
+  }
+})
+
 describe("reloadOnNavigate", () => {
   const knownUpdate = async (reloadOnNavigate: boolean) => {
     const app = testApp()

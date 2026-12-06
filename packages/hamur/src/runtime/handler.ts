@@ -391,7 +391,7 @@ import {
 } from "../shared/prerender.ts"
 import { payloadTypesOf } from "../app/payload.ts"
 import { dumpHydration } from "../app/hydration.ts"
-import { formatPath, stringify, type DeferredWrite } from "../shared/serialize.ts"
+import { formatPath, stringify, type DeferredWrite, type PayloadTypes } from "../shared/serialize.ts"
 import { deferredEntries, settledOf } from "../shared/deferred.ts"
 import { deferValues, settleWithin, type DeferredValues, type SettlingValues } from "./deferred.ts"
 import { resolveStaticPath, servePublic, staticCandidates, type StaticOptions } from "../shared/static.ts"
@@ -687,7 +687,7 @@ export interface AppHandlerOptions {
   asyncContext?: () => AsyncContext<RequestStore> | undefined
   /** The adapter's library id, the `hamur.adapter` attribute of a render span. */
   adapterName?: string
-  /** `Adapter.resumes` of a `hamur build`: a page's payload carries the route's `meta` (the keys it can serialize) and `search` as `route`. */
+  /** `Adapter.resumes` of a `hamur build`: a page's payload carries the route's `meta` (the keys it can serialize), `params` and `search` as `route`. */
   resumes?: boolean
   /** The minified `startTrigger` of a resumed build whose client has nothing to run on load: a page the server rendered carries it in place of the entry's script and preloads. */
   startTrigger?: string
@@ -1031,15 +1031,18 @@ function withoutHopByHop(source: Headers, extra: string[]): Headers {
 }
 
 /** `lost`: the URL matches no page, so the not-found component in the `Outlet` of the chain's last route, or the root one, shows too. `slots`: what the slots render. */
-/** What a resumable adapter's client reads of the route before its modules load: the `meta` keys the payload can carry, and the validated `search`. */
-function resumedRoute(route: ResolvedRoute): { meta: ResolvedRoute["meta"]; search: ResolvedRoute["search"] } {
-  const meta = Object.fromEntries(Object.entries(route.meta).filter(([, value]) => carried(value)))
-  return { meta, search: route.search }
+/** What a resumable adapter's client reads of the route before its modules load: the `meta` keys the payload can carry, and the validated `params` and `search`. */
+function resumedRoute(
+  route: ResolvedRoute,
+  types: PayloadTypes | undefined,
+): Pick<ResolvedRoute, "meta" | "search"> & Partial<Pick<ResolvedRoute, "params">> {
+  const meta = Object.fromEntries(Object.entries(route.meta).filter(([, value]) => carried(value, types)))
+  return { meta, ...(carried(route.params, types) ? { params: route.params } : {}), search: route.search }
 }
 
-function carried(value: unknown): boolean {
+function carried(value: unknown, types: PayloadTypes | undefined): boolean {
   try {
-    stringify(value, "meta")
+    stringify(value, "meta", undefined, types)
     return true
   } catch {
     return false
@@ -2109,7 +2112,7 @@ export function createAppHandler({
       }
 
       const payload: Payload = {
-        route: resumes && serverRendered ? resumedRoute(route) : route.name,
+        route: resumes && serverRendered ? resumedRoute(route, app && payloadTypesOf(app)) : route.name,
         data,
         state: {},
         config: configsOf(event).config,
@@ -2367,7 +2370,12 @@ export function createAppHandler({
       }
       const unscripted = bare || (islandPage !== undefined && !shipped)
       const triggered =
-        triggerText && serverRendered && !unscripted && islandPage === undefined && payload.dataOnly === undefined
+        triggerText &&
+        serverRendered &&
+        !unscripted &&
+        islandPage === undefined &&
+        payload.dataOnly === undefined &&
+        app?.asyncData.redirected() === undefined
           ? triggerText
           : ""
       const kind = bare || islandPage ? "bare" : "client"

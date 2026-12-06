@@ -1742,7 +1742,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
               `routeSegments: ${q([...partitionRoutes(hamur.routes, options.app.caseSensitive).segments.keys()])}`,
             ]
           : []),
-      ])}).catch((error) => console.error(error));`,
+      ])}).catch((error) => ${onEvent ? "(console.error(error), Promise.reject(error))" : "console.error(error)"});`,
       "",
     ].join("\n")
   })

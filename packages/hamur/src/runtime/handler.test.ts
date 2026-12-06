@@ -4,6 +4,7 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import type { AppContext } from "../app/app.ts"
+import { definePayloadReducer } from "../app/payload.ts"
 import { createError, forbidden, notFound, unauthorized } from "../app/error.ts"
 import { clearState } from "../app/state.ts"
 import { setRouteMatching, type PageModule } from "../app/routes.ts"
@@ -6597,6 +6598,65 @@ describe("a resumable adapter's document", () => {
     }).fetch(html())
     expect(response.status).toBe(200)
     expect(payloadOf(await response.text()).route).toEqual({ meta: { title: "Home", tags: ["a"] }, search: { q: "1" } })
+  })
+
+  test("the payload's route carries the params the page's schemas validated", async () => {
+    const id = { "~standard": { version: 1, vendor: "test", validate: (value: unknown) => ({ value: Number(value) }) } }
+    const text = await (
+      await resumedHandler({
+        routes: [
+          {
+            ...route("user", "/u/:id"),
+            component: async () => ({ default: "user", meta: { params: { id } } }) as unknown as PageModule,
+          },
+        ],
+      }).fetch(html("/u/12"))
+    ).text()
+    expect(payloadOf(text).route).toEqual({ meta: {}, params: { id: 12 }, search: {} })
+  })
+
+  test("a meta value an app payload reducer writes stays in the payload's route", async () => {
+    class Money {
+      constructor(readonly cents: number) {}
+    }
+    const text = await (
+      await resumedHandler({
+        routes: [
+          {
+            ...route("index", "/"),
+            component: async () => ({ default: "index", meta: { price: new Money(5) } }) as unknown as PageModule,
+          },
+        ],
+        plugins: [
+          {
+            name: "money",
+            load: async () => ({
+              default: (app: AppContext) =>
+                definePayloadReducer(app, "Money", (value) => value instanceof Money && { c: value.cents }),
+            }),
+          },
+        ],
+      }).fetch(html())
+    ).text()
+    expect(text).toContain('"price":["$P","Money",{"c":5}]')
+  })
+
+  test("a streamed page whose async data redirected after the stream began keeps the entry script, so the client follows the redirect on load", async () => {
+    const response = await resumedHandler({
+      adapter: {
+        render: async (ctx: RenderContext) => {
+          ctx.app.asyncData.fetch("k", async () => {
+            await delay(20, undefined)
+            throw redirect("/login")
+          })
+          return { body: streamOf(["<p>x</p>"]) }
+        },
+      },
+    }).fetch(html())
+    const text = await response.text()
+    expect(response.status).toBe(200)
+    expect(text).toContain('<script type="module" src="/_hamur/e.js"></script>')
+    expect(text).not.toContain("__hamur_start")
   })
 
   test("a data-only page keeps the entry script, so its page mounts on load", async () => {

@@ -13,8 +13,8 @@ export interface StartFunction {
 /**
  * The inline script of a resumed document with no client entry on load: defines `globalThis[name]()`, which imports `entry` once
  * and settles with its `started`, and calls it on the first hover, focus or plain click of a link the navigator would take
- * (`decideIntercept` without the page probe), with `rootId` only inside that root. A click is decided once the app's own
- * handlers ran. The build writes this function's text, minified, into the document; it reads nothing outside itself.
+ * (`decideIntercept` without the page probe), with `rootId` only inside that root. A click is decided at `window` in the
+ * bubble phase, after the app's handlers on the document and on `window` ran. The build writes this function's text, minified, into the document; it reads nothing outside itself.
  */
 export function startTrigger(name: string, entry: string, baseURL: string, rootId?: string): void {
   const types = ["pointerover", "focusin", "click"]
@@ -45,7 +45,7 @@ export function startTrigger(name: string, entry: string, baseURL: string, rootI
     return url.href
   }
   const stop = () => {
-    for (const type of types) document.removeEventListener(type, listen)
+    for (const type of types) window.removeEventListener(type, listen)
   }
   const start = (() =>
     (started ??= import(entry)
@@ -96,5 +96,5 @@ export function startTrigger(name: string, entry: string, baseURL: string, rootI
     void start().catch(() => {})
   }
   ;(globalThis as unknown as Record<string, StartFunction>)[name] = start
-  for (const type of types) document.addEventListener(type, listen)
+  for (const type of types) window.addEventListener(type, listen)
 }
