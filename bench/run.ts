@@ -1,11 +1,11 @@
 import { appendFile, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
-import { cpus, loadavg, platform, release } from "node:os"
+import { loadavg } from "node:os"
 import { join } from "node:path"
 import { gzipSync } from "node:zlib"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { linkPackages } from "../tests/utils/app.ts"
 import { parseLargeAppArgs } from "./large-app/args.ts"
-import { largeAppMarkers, largeAppScenario } from "./large-app/scenario.ts"
+import { largeAppScenario } from "./large-app/scenario.ts"
 import {
   BUDGET_SECONDS,
   CONNECTIONS,
@@ -26,6 +26,7 @@ import {
   type ClientBytesPart,
   type Server,
 } from "./lib.ts"
+import { machine, machineLine, READ_AS_RELATIVE, writeSection, type Section } from "./readme.ts"
 
 const BENCH = import.meta.dir
 const REPO = join(BENCH, "..")
@@ -35,31 +36,52 @@ const WARMUP = 3
 const RUNS = 3
 const ROUTES = ["/", "/posts"]
 
-const scenario = process.argv[2] ?? "all"
-const latencyOnly = process.argv.includes("--latency")
-if (latencyOnly && scenario !== "graphql") throw new Error("--latency only applies to the graphql scenario")
-if (
-  ![
-    "all",
-    "frameworks",
-    "graphql",
-    "observability",
-    "react-rounds",
-    "i18n",
-    "asynccontext",
-    "build-scale",
-    "client-bytes",
-    "large-app",
-  ].includes(scenario)
-)
-  throw new Error(
-    `unknown scenario "${scenario}"; use all, frameworks, graphql, observability, react-rounds, i18n, asynccontext, build-scale, client-bytes or large-app`,
-  )
-const largeApp = scenario === "large-app" ? parseLargeAppArgs(process.argv.slice(3), process.env) : undefined
-if (largeApp && "error" in largeApp) {
-  console.error(largeApp.error)
+const SCENARIO_NAMES = [
+  "frameworks",
+  "graphql",
+  "observability",
+  "react-rounds",
+  "i18n",
+  "asynccontext",
+  "build-scale",
+  "client-bytes",
+  "large-app",
+] as const
+type ScenarioName = (typeof SCENARIO_NAMES)[number]
+const NAME_LIST = `all, ${SCENARIO_NAMES.slice(0, -1).join(", ")} or ${SCENARIO_NAMES.at(-1)}`
+
+function refuse(message: string): never {
+  console.error(`bench: ${message}`)
   process.exit(2)
 }
+
+const scenario = process.argv[2]
+if (scenario === undefined || scenario.startsWith("--")) refuse(`name a scenario: ${NAME_LIST}`)
+if (scenario !== "all" && !(SCENARIO_NAMES as readonly string[]).includes(scenario))
+  refuse(`unknown scenario "${scenario}"; use ${NAME_LIST}`)
+const options = process.argv.slice(3)
+const writeReadme = options.includes("--readme")
+const latencyOnly = scenario === "graphql" && options.includes("--latency")
+for (const option of options) {
+  if (option === "--readme" || (scenario === "graphql" && option === "--latency")) continue
+  if (scenario === "large-app") continue
+  refuse(`unknown option "${option}"; the only option every scenario takes is --readme`)
+}
+if (writeReadme) {
+  if (latencyOnly) refuse("--latency does not write the README")
+  const given = process.env.BENCH_MACHINE
+  if (!given)
+    refuse(
+      '--readme needs BENCH_MACHINE, the public description of the machine, for example BENCH_MACHINE="Namespace 16 vCPU / 32 GB, Linux x64"',
+    )
+  if (given.length > 80 || /[\r\n]/.test(given))
+    refuse(`BENCH_MACHINE must be one line of at most 80 characters (got "${given}")`)
+  const changed = Bun.spawnSync(["git", "status", "--porcelain", "--untracked-files=no"], { cwd: REPO })
+    .stdout.toString()
+    .trim()
+  if (changed) refuse("--readme needs a clean working tree: git status shows changes to tracked files")
+}
+const largeAppOptions = options.filter((option) => option !== "--readme")
 
 const pkg = JSON.parse(await readFile(join(BENCH, "package.json"), "utf8")) as {
   devDependencies: Record<string, string>
@@ -190,6 +212,10 @@ const run = (cmd: string[], cwd: string, env: Record<string, string> = {}) => {
   if (r.exitCode !== 0) throw new Error(`${cmd.join(" ")} (cwd ${cwd}) exited ${r.exitCode}\n${r.stdout}\n${r.stderr}`)
   return r.stdout.toString()
 }
+const ohaDescription = () =>
+  process.env.BENCH_OHA
+    ? `native \`oha\` binary (\`${run([process.env.BENCH_OHA, "--version"], REPO).trim()}\`)`
+    : `oha image \`${OHA_IMAGE}\``
 const duKb = (path: string, ...args: string[]) => Number(run(["du", "-sk", ...args, path], BENCH).split("\t")[0])
 const mb = (kb: number) => (kb / 1024).toFixed(1)
 const loadNow = () =>
@@ -305,9 +331,6 @@ interface OhaResult {
   load: string
 }
 
-const DOCS = join(REPO, "bench/results.md")
-const GQL_START = "<!-- graphql:start -->"
-const GQL_END = "<!-- graphql:end -->"
 const GQL_PATH = "/api/graphql"
 const GQL_ROUNDS = 3
 const GQL_COLD_RUNS = 7
@@ -342,7 +365,7 @@ async function serverBytes(dir: string) {
   return { raw, gzip, files: count, maps }
 }
 
-async function graphqlScenario(): Promise<string> {
+async function graphqlScenario(): Promise<Section[]> {
   const log = latencyOnly ? console.error : console.log
   const loadAtStart = loadNow()
   const startedAt = new Date()
@@ -527,9 +550,9 @@ async function graphqlScenario(): Promise<string> {
   const sortedMiss = [...missMs].sort((a, b) => a - b)
 
   if (latencyOnly) {
-    return JSON.stringify(
+    const body = JSON.stringify(
       {
-        machine: `${cpus().length} logical CPUs (${cpus()[0]!.model}), load at start ${loadAtStart}`,
+        machine: `${machine()}, load at start ${loadAtStart}`,
         bun: Bun.version,
         cacheMissMedianMs: median(missMs),
         cacheMissP95Ms: sortedMiss[Math.floor(GQL_MISS_RUNS * 0.95)],
@@ -544,6 +567,7 @@ async function graphqlScenario(): Promise<string> {
       null,
       2,
     )
+    return [{ name: "graphql", body, exitCode: 0 }]
   }
 
   const of = (route: string) => rows.filter((r) => r.route === route)
@@ -562,7 +586,6 @@ async function graphqlScenario(): Promise<string> {
     .version as string
   const graphqlVersion = JSON.parse(await readFile(join(yogaDir, "node_modules/graphql/package.json"), "utf8"))
     .version as string
-  const commit = run(["git", "rev-parse", "--short", "HEAD"], REPO).trim()
   const loadAtEnd = loadNow()
   const ok = (value: number, budget: number, atLeast = false) =>
     (atLeast ? value >= budget : value <= budget) ? "within" : "**missed**"
@@ -572,10 +595,9 @@ async function graphqlScenario(): Promise<string> {
   const introAny = delta("any-introspection", bytes.any!.gzip)
   const introTrusted = delta("trusted-introspection", bytes.trusted!.gzip)
   const out: string[] = []
-  out.push(GQL_START, "")
   out.push("## GraphQL", "")
   out.push(
-    `Hamur's built-in GraphQL against its size and speed budget, and against graphql-yoga ${yogaVersion} on \`graphql\` ${graphqlVersion}. \`bench/hamur-graphql-app\` and \`bench/graphql-yoga-app\` hold the same schema (\`User\`, \`Post\`, \`Query.posts\`, \`Query.post\`), the same in-memory resolvers (20 posts, 5 authors) and the same query, \`${query.replace(/\s+/g, " ")}\`. \`/api/posts\` in the Hamur app is a server route that returns the exact JSON of that query's response; the harness checks that all three bodies are byte-for-byte equal before it measures. Regenerate this section alone with \`bun bench/run.ts graphql\`.`,
+    `Hamur's built-in GraphQL against its size and speed budget, and against graphql-yoga ${yogaVersion} on \`graphql\` ${graphqlVersion}. \`bench/hamur-graphql-app\` and \`bench/graphql-yoga-app\` hold the same schema (\`User\`, \`Post\`, \`Query.posts\`, \`Query.post\`), the same in-memory resolvers (20 posts, 5 authors) and the same query, \`${query.replace(/\s+/g, " ")}\`. \`/api/posts\` in the Hamur app is a server route that returns the exact JSON of that query's response; the harness checks that all three bodies are byte-for-byte equal before it measures. Regenerate this section alone with \`bun bench/run.ts graphql --readme\`.`,
     "",
   )
   out.push("### Against the budget", "")
@@ -706,7 +728,7 @@ async function graphqlScenario(): Promise<string> {
   out.push("")
   out.push("### How the GraphQL numbers were taken", "")
   out.push(
-    `- Machine: ${cpus().length} logical CPUs (${cpus()[0]!.model}), Linux. Load average (1, 5, 15 min) at start of this scenario: ${loadAtStart}; at end: ${loadAtEnd}. Run on ${startedAt.toISOString().slice(0, 10)}. Bun ${Bun.version}, graphql-yoga ${yogaVersion}, graphql ${graphqlVersion}, Hamur at commit ${commit} (workspace, not published), oha image \`${OHA_IMAGE}\`.`,
+    `- ${machineLine({ startedAt, loadAtStart, loadAtEnd }, [`graphql-yoga ${yogaVersion}`, `graphql ${graphqlVersion}`])} Load generator: oha image \`${OHA_IMAGE}\`.`,
     "- Size: each variant is a copy of `bench/hamur-graphql-app` built with `bun packages/hamur/bin/hamur.ts build . --preset bun`; the number is the sum of every file under `.output/server` except the `.map` source maps (they are not code that runs), each gzipped alone at level 6 (the rule the client JS numbers use), minus the same sum for the app built with `server.graphql: false` and `server/graphql/` and `app/graphql/` removed. The last column of the size table counts the source maps as well, for the reading of the rule that includes them. A KB is 1024 bytes. `server/api/posts.get.ts` and `server/utils/data.ts` stay in all builds.",
     `- Throughput: the Hamur app (bun preset, \`documents: "any"\`, introspection off) and graphql-yoga (\`bun server.ts\`, \`createYoga\` with \`graphiql: false\` and \`logging: false\`, endpoint \`${GQL_PATH}\`) run on Bun at the same time; both are warmed for ${WARMUP} s. Then, ${GQL_ROUNDS} rounds, each round runs \`/api/posts\`, the Hamur GraphQL POST and the yoga GraphQL POST one after another with the settings of the tables above (\`-z ${DURATION}s -c ${CONNECTIONS}\`; the POST adds \`-m POST -T application/json -d '${requestBody.replace(/'/g, "'\\''")}'\`), so the three members of a round share one load window. The ratio is taken inside each round and the table shows the median of the ${GQL_ROUNDS} ratios. The query is sent as a \`query\` string, so after the first request it is served from the document cache.`,
     `- Cache miss: in one Bun process, \`parse\` (with \`limits.tokens\`), \`validate\` (suggestions off, introspection off), \`checkStaticLimits\` (depth, aliases) and \`checkCost\` of the default limits, on the schema loaded with \`loadSchema\` from the compact schema \`buildSchema\` returns, for \`bench/graphql-miss.graphql\` (${fmtN(Buffer.byteLength(missDocument))} bytes, 29 aliases, 2 fragments). ${GQL_MISS_WARMUP} runs warm up, then ${GQL_MISS_RUNS} are timed one by one with \`performance.now()\`; the median is shown, the 95th percentile was ${fmtN(sortedMiss[Math.floor(GQL_MISS_RUNS * 0.95)]!, 3)} ms and the slowest ${fmtN(sortedMiss.at(-1)!, 3)} ms.`,
@@ -720,19 +742,9 @@ async function graphqlScenario(): Promise<string> {
   out.push(tr(["---", "---:", "---", "---:", "---:", "---:"]))
   for (const r of rows)
     out.push(tr([r.route, r.round, r.load, fmtN(r.rps), fmtN(r.p99Ms, 1), `${fmtN(r.ok)} / ${fmtN(r.total)}`]))
-  out.push("", GQL_END, "")
-  return out.join("\n")
+  return [{ name: "graphql", body: out.join("\n"), exitCode: 0 }]
 }
 
-async function existingGraphQLSection(): Promise<string> {
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(GQL_START)
-  const end = text.indexOf(GQL_END)
-  return start === -1 || end === -1 ? "" : `${text.slice(start, end + GQL_END.length)}\n`
-}
-
-const OBS_START = "<!-- observability:start -->"
-const OBS_END = "<!-- observability:end -->"
 const OBS_ROUNDS = 5
 
 const OBS_PLUGIN = `import { definePlugin } from "hamur/server";
@@ -754,7 +766,7 @@ const OBS_VARIANTS: { id: string; label: string; server?: string; plugin?: boole
   },
 ]
 
-async function observabilityScenario(): Promise<string> {
+async function observabilityScenario(): Promise<Section[]> {
   const loadAtStart = loadNow()
   const startedAt = new Date()
   console.log(`observability scenario, load at start: ${loadAtStart}`)
@@ -813,12 +825,11 @@ async function observabilityScenario(): Promise<string> {
   }
 
   const loadAtEnd = loadNow()
-  const commit = run(["git", "rev-parse", "--short", "HEAD"], REPO).trim()
   const nodeVersion = run(["node", "--version"], REPO).trim()
   const pct = (value: number, base: number) => `${value >= base ? "+" : ""}${fmtN(((value - base) / base) * 100, 1)} %`
-  const out: string[] = [OBS_START, "", "## Observability overhead", ""]
+  const out: string[] = ["## Observability overhead", ""]
   out.push(
-    "What the observability features cost on the React app of the tables above (`bench/hamur-react-app`), `GET /` rendered on the server. The defaults row is the build with no `server` key: the logger is on and the rest is off. It is a second build of the same app next to the reference row, which is the same app again, so the gap between those two rows is the run-to-run noise of this run. Regenerate this section alone with `bun bench/run.ts observability`.",
+    "What the observability features cost on the React app of the tables above (`bench/hamur-react-app`), `GET /` rendered on the server. The defaults row is the build with no `server` key: the logger is on and the rest is off. It is a second build of the same app next to the reference row, which is the same app again, so the gap between those two rows is the run-to-run noise of this run. Regenerate this section alone with `bun bench/run.ts observability --readme`.",
     "",
   )
   const verdicts: string[] = []
@@ -862,10 +873,10 @@ async function observabilityScenario(): Promise<string> {
   }
   out.push(
     `- Acceptance: the median of the defaults row sits inside the lowest to highest range of the reference row of the same run. ${verdicts.join("; ")}.`,
-    `- Machine: ${cpus().length} logical CPUs (${cpus()[0]!.model}), Linux. Load average (1, 5, 15 min) at start of this scenario: ${loadAtStart}; at end: ${loadAtEnd}. Run on ${startedAt.toISOString().slice(0, 10)}. Bun ${Bun.version}, Node ${nodeVersion}, Hamur at commit ${commit} (workspace, not published), oha image \`${OHA_IMAGE}\`.`,
+    `- ${machineLine({ startedAt, loadAtStart, loadAtEnd }, [`Node ${nodeVersion}`])} Load generator: oha image \`${OHA_IMAGE}\`.`,
     `- Variants: four builds of \`bench/hamur-react-app\` per preset (\`bun packages/hamur/bin/hamur.ts build . --preset bun\` and \`--preset node\`), each with its own \`hamur.config.ts\`: \`export default { framework: "react" }\` for the reference and the defaults, with \`server: { requestLog: true }\` for the request log, and with \`server: { tracing: { sample: 1, otlp: false } }\` plus a server plugin that calls \`server.addSpanExporter({ export: async () => {} })\` for tracing. With \`sample: 1\` every request makes a request span and its child spans, and each ended span goes to the exporter's queue. The request log writes one line per request to the server's standard output, which the harness sends to \`/dev/null\`.`,
     `- Throughput: all ${servers.length} servers run at the same time. Each is warmed for ${WARMUP} s on \`/\`, then ${OBS_ROUNDS} rounds run one after another (every server once per round, in a fixed order), \`-z ${DURATION}s -c ${CONNECTIONS}\` with the oha image above. Every round visits every variant, so a load spike of the host lands on all of them; the table shows the median of the ${OBS_ROUNDS} rounds and the lowest and highest values.`,
-    "- Read it as relative: this is a shared machine and a figure moves with its load. A difference inside the reference row's range is noise.",
+    `- ${READ_AS_RELATIVE}`,
     "",
     "### Every observability run",
     "",
@@ -887,25 +898,13 @@ async function observabilityScenario(): Promise<string> {
       )
     }
   }
-  out.push("", OBS_END, "")
-  return out.join("\n")
+  return [{ name: "observability", body: out.join("\n"), exitCode: 0 }]
 }
 
-async function existingObservabilitySection(): Promise<string> {
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(OBS_START)
-  const end = text.indexOf(OBS_END)
-  return start === -1 || end === -1 ? "" : `${text.slice(start, end + OBS_END.length)}\n`
-}
-
-const RR_START = "<!-- react-rounds:start -->"
-const RR_END = "<!-- react-rounds:end -->"
-const RR_RECORD_START = "<!-- react-rounds-record:start -->"
-const RR_RECORD_END = "<!-- react-rounds-record:end -->"
 const RR_ROUNDS = 5
 const RR_ROUTE = "/posts"
 
-async function reactRoundsScenario(): Promise<string> {
+async function reactRoundsScenario(): Promise<Section[]> {
   const loadAtStart = loadNow()
   const startedAt = new Date()
   console.log(`react-rounds scenario, load at start: ${loadAtStart}`)
@@ -953,19 +952,12 @@ async function reactRoundsScenario(): Promise<string> {
   }
 
   const loadAtEnd = loadNow()
-  const rev = run(["git", "rev-parse", "--short", "HEAD"], REPO).trim()
-  const dirty = run(["git", "status", "--porcelain", "--untracked-files=no"], REPO).trim() !== ""
-  const commit = dirty ? `${rev}-dirty` : rev
   const nodeVersion = run(["node", "--version"], REPO).trim()
   const astroVersion = pkg.devDependencies.astro
-  const ohaText = process.env.BENCH_OHA
-    ? `native oha binary \`${process.env.BENCH_OHA}\` (\`${run([process.env.BENCH_OHA, "--version"], REPO).trim()}\`)`
-    : `oha image \`${OHA_IMAGE}\``
+  const ohaText = ohaDescription()
   const ratios = Array.from({ length: RR_ROUNDS }, (_, i) => hamurBun.runs[i]!.rps / astro.runs[i]!.rps)
-  const out: string[] = [RR_START, "", "### After: the last react-rounds run", ""]
+  const out: string[] = ["## React rounds", ""]
   out.push(
-    "Written by `bun bench/run.ts react-rounds`; a rerun replaces this part only, and the Before record, the changes and the profile around it stay.",
-    "",
     tr([
       "Server",
       `SSR \`${RR_ROUTE}\`, req/s, median of ${RR_ROUNDS}`,
@@ -996,12 +988,12 @@ async function reactRoundsScenario(): Promise<string> {
     out.push(tr([i + 1, ...entries.map((e) => fmtN(e.runs[i]!.rps)), fmtN(ratios[i]!, 3)]))
   out.push(tr(["Median", "", "", "", fmtN(median(ratios), 3)]), "")
   out.push(
-    `- Machine: ${cpus().length} logical CPUs (${cpus()[0]!.model}), ${platform()} ${release()}. Load average (1, 5, 15 min) at start of this scenario: ${loadAtStart}; at end: ${loadAtEnd}. Run on ${startedAt.toISOString().slice(0, 10)}. Bun ${Bun.version}, Node ${nodeVersion}, Astro ${astroVersion}, Hamur at commit ${commit} (workspace, not published), oha: ${ohaText}.`,
+    `- ${machineLine({ startedAt, loadAtStart, loadAtEnd }, [`Node ${nodeVersion}`, `Astro ${astroVersion}`])} Load generator: ${ohaText}.`,
     `- Servers: the Astro app (\`bench/astro-app\`, \`@astrojs/node\` standalone on Node) and the Hamur React app (\`bench/hamur-react-app\`) built with \`--preset bun\` and \`--preset node\`, started the way the React table starts them. All ${entries.length} run at the same time.`,
     `- Throughput: each server is warmed for ${WARMUP} s on \`${RR_ROUTE}\`, then ${RR_ROUNDS} rounds run one after another (every server once per round, in the order of the table), \`-z ${DURATION}s -c ${CONNECTIONS}\` with the oha above. The ratio is Hamur bun preset over Astro inside one round; the table shows the median of the ${RR_ROUNDS} rounds and the lowest and highest values.`,
-    "- Read it as relative: this is a shared machine and a figure moves with its load. oha runs on the same host as the servers.",
+    `- ${READ_AS_RELATIVE}`,
     "",
-    "#### Every react-rounds run (After)",
+    "### Every react-rounds run",
     "",
     tr(["Server", "Round", "Load before (1/5/15 min)", "req/s", "p99 (ms)", "200 / total"]),
     tr(["---", "---:", "---", "---:", "---:", "---:"]),
@@ -1014,23 +1006,9 @@ async function reactRoundsScenario(): Promise<string> {
       )
     }
   }
-  out.push("", RR_END, "")
-  return out.join("\n")
+  return [{ name: "react-rounds", body: out.join("\n"), exitCode: 0 }]
 }
 
-async function existingReactRoundsSection(): Promise<string> {
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const recordStart = text.indexOf(RR_RECORD_START)
-  const recordEnd = text.indexOf(RR_RECORD_END)
-  if (recordStart !== -1 && recordEnd !== -1) return `${text.slice(recordStart, recordEnd + RR_RECORD_END.length)}\n`
-  const start = text.indexOf(RR_START)
-  const end = text.indexOf(RR_END)
-  return start === -1 || end === -1 ? "" : `${text.slice(start, end + RR_END.length)}\n`
-}
-
-const I18N_START = "<!-- i18n:start -->"
-const I18N_END = "<!-- i18n:end -->"
-const I18N_STAGES_END = "<!-- i18n-stages:end -->"
 const I18N_ROUNDS = 5
 const I18N_CODES = ["en", "fr", "de", "es", "ar", "ja"]
 
@@ -1088,7 +1066,7 @@ async function buildFor(dir: string, preset: string) {
   await cp(join(dir, ".output"), join(dir, `.output-${preset}`), { recursive: true })
 }
 
-async function i18nScenario(): Promise<string> {
+async function i18nScenario(): Promise<Section[]> {
   const loadAtStart = loadNow()
   const startedAt = new Date()
   console.log(`i18n scenario, load at start: ${loadAtStart}`)
@@ -1179,18 +1157,13 @@ async function i18nScenario(): Promise<string> {
   }
 
   const loadAtEnd = loadNow()
-  const rev = run(["git", "rev-parse", "--short", "HEAD"], REPO).trim()
-  const dirty = run(["git", "status", "--porcelain", "--untracked-files=no"], REPO).trim() !== ""
-  const commit = dirty ? `${rev}-dirty` : rev
   const nodeVersion = run(["node", "--version"], REPO).trim()
-  const ohaText = process.env.BENCH_OHA
-    ? `native oha binary \`${process.env.BENCH_OHA}\` (\`${run([process.env.BENCH_OHA, "--version"], REPO).trim()}\`)`
-    : `oha image \`${OHA_IMAGE}\``
+  const ohaText = ohaDescription()
   const pct = (value: number, reference: number) =>
     `${value >= reference ? "+" : ""}${fmtN(((value - reference) / reference) * 100, 1)} %`
-  const out: string[] = [I18N_START, "", "## i18n overhead", ""]
+  const out: string[] = ["## i18n overhead", ""]
   out.push(
-    'What `@hamur/i18n` costs on the React app of the tables above (`bench/hamur-react-app`): `/posts` without the module against `/fr/posts` with it, both rendered on the server, and the client bytes of the localized page with 2 and with 6 locales. The numbers are information only; no target is set and nothing in the code was changed for them. A difference beyond the lowest to highest range is explained under "Where the difference comes from" after this section. Regenerate this section alone with `bun bench/run.ts i18n`.',
+    'What `@hamur/i18n` costs on the React app of the tables above (`bench/hamur-react-app`): `/posts` without the module against `/fr/posts` with it, both rendered on the server, and the client bytes of the localized page with 2 and with 6 locales. The numbers are information only; no target is set and nothing in the code was changed for them. A difference beyond the lowest to highest range is explained under "Where the difference comes from" after this section. Regenerate this section alone with `bun bench/run.ts i18n --readme`.',
     "",
   )
   for (const preset of presets) {
@@ -1233,7 +1206,7 @@ async function i18nScenario(): Promise<string> {
     out.push(tr([entry.label, fmtN(entry.client.gzip / 1024, 2), fmtN(entry.client.raw / 1024, 2), entry.client.files]))
   out.push(
     "",
-    `- Machine: ${cpus().length} logical CPUs (${cpus()[0]!.model}), ${platform()} ${release()}. Load average (1, 5, 15 min) at start of this scenario: ${loadAtStart}; at end: ${loadAtEnd}. Run on ${startedAt.toISOString().slice(0, 10)}. Bun ${Bun.version}, Node ${nodeVersion}, Hamur at commit ${commit} (workspace, not published), oha: ${ohaText}.`,
+    `- ${machineLine({ startedAt, loadAtStart, loadAtEnd }, [`Node ${nodeVersion}`])} Load generator: ${ohaText}.`,
     `- Apps: \`bench/hamur-react-app\` three times. The plain copy is untouched. The i18n copies add \`modules: [i18n]\` (imported from \`@hamur/i18n\`), \`i18n: { locales: [...], defaultLocale: "en", baseUrl: "https://bench.example" }\` (the first 2 of \`${I18N_CODES.join(", ")}\`, or all 6), a \`locales/<code>.json\` of 26 messages per locale (a plural, a date argument and 20 plain sentences) and a \`posts.tsx\` that renders its heading with \`useI18n().t("posts.title")\`. Built with \`bun packages/hamur/bin/hamur.ts build . --preset bun\` and \`--preset node\`; the 6-locale build is for the byte count only.`,
     `- Throughput: the ${rows.length} servers of the table run at the same time; each is warmed for ${WARMUP} s, then ${I18N_ROUNDS} rounds run one after another (every row once per round), \`-z ${DURATION}s -c ${CONNECTIONS}\` with the oha above. Every response was checked to contain \`<h2>Post 20</h2>\` before the runs. A difference between rows that lies inside the reference row's lowest to highest range is noise.`,
     "- Client bytes: the `src` of every `<script>` and the `href` of every `modulepreload` link in the HTML of the page, each fetched once and gzipped at level 6, as in the tables above. The server writes a `modulepreload` for the page's locale chunk, so that chunk is counted; the chunks of the other locales are not fetched.",
@@ -1258,22 +1231,9 @@ async function i18nScenario(): Promise<string> {
       )
     }
   }
-  out.push("", I18N_END, "")
-  return out.join("\n")
+  return [{ name: "i18n", body: out.join("\n"), exitCode: 0 }]
 }
 
-async function existingI18nSection(): Promise<string> {
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(I18N_START)
-  const end = text.indexOf(I18N_END)
-  if (start === -1 || end === -1) return ""
-  const stages = text.indexOf(I18N_STAGES_END)
-  const last = stages > end ? stages + I18N_STAGES_END.length : end + I18N_END.length
-  return `${text.slice(start, last)}\n`
-}
-
-const AC_START = "<!-- asynccontext:start -->"
-const AC_END = "<!-- asynccontext:end -->"
 const AC_ROUNDS = 7
 const AC_ROUTE = "/api/hello"
 const AC_HELLO = `import { defineHandler } from "hamur/server";
@@ -1290,7 +1250,7 @@ const AC_VARIANTS = [
 ]
 
 /** The bun preset `/api/hello` with the request context on and off, in alternating runs. */
-async function asyncContextScenario(): Promise<string> {
+async function asyncContextScenario(): Promise<Section[]> {
   const loadAtStart = loadNow()
   const startedAt = new Date()
   console.log(`asynccontext scenario, load at start: ${loadAtStart}`)
@@ -1334,7 +1294,6 @@ async function asyncContextScenario(): Promise<string> {
   }
 
   const loadAtEnd = loadNow()
-  const commit = run(["git", "rev-parse", "--short", "HEAD"], REPO).trim()
   const [on, off] = entries as [(typeof entries)[number], (typeof entries)[number]]
   const rpsOf = (entry: (typeof entries)[number]) => entry.runs.map((r) => r.rps)
   const onMedian = median(rpsOf(on))
@@ -1343,9 +1302,9 @@ async function asyncContextScenario(): Promise<string> {
   const loss = offMedian - onMedian
   const flip = loss > spread
   const noisy = spread / offMedian > 0.1
-  const out: string[] = [AC_START, "", "## Request context overhead", ""]
+  const out: string[] = ["## Request context overhead", ""]
   out.push(
-    `What the request context costs: the bun preset \`GET ${AC_ROUTE}\` of \`bench/hamur-app\` (a server route that returns \`{ hello: "world" }\`), built once with \`server.asyncContext: true\` and once with \`false\`. Regenerate this section alone with \`bun bench/run.ts asynccontext\`.`,
+    `What the request context costs: the bun preset \`GET ${AC_ROUTE}\` of \`bench/hamur-app\` (a server route that returns \`{ hello: "world" }\`), built once with \`server.asyncContext: true\` and once with \`false\`. Regenerate this section alone with \`bun bench/run.ts asynccontext --readme\`.`,
     "",
     tr([
       "",
@@ -1372,7 +1331,7 @@ async function asyncContextScenario(): Promise<string> {
   out.push(
     "",
     `- Verdict: the run-to-run spread is the off build's highest minus lowest run, ${fmtN(spread)} req/s; the on median is ${fmtN(Math.abs(loss))} req/s ${loss > 0 ? "below" : "above"} the off median. ${flip ? "**The loss is beyond the spread: the default becomes `false`.**" : noisy ? `The spread is ${fmtN((spread / offMedian) * 100, 0)} % of the off median, so this run is too noisy to call: the result is inconclusive under load and the default stays \`true\`; repeat it on a quiet machine.` : "The loss is inside the spread: the default stays `true`."}`,
-    `- Machine: ${cpus().length} logical CPUs (${cpus()[0]!.model}), ${platform()} ${release()}. Load average (1, 5, 15 min) at start of this scenario: ${loadAtStart}; at end: ${loadAtEnd}. Run on ${startedAt.toISOString().slice(0, 10)}. Bun ${Bun.version}, Hamur at commit ${commit} (workspace, not published), oha image \`${OHA_IMAGE}\`.`,
+    `- ${machineLine({ startedAt, loadAtStart, loadAtEnd }, [])} Load generator: oha image \`${OHA_IMAGE}\`.`,
     `- Method: both servers run at the same time (\`bun .output/server/index.mjs\`, \`bun packages/hamur/bin/hamur.ts build . --preset bun\`). Each is warmed for ${WARMUP} s, then ${AC_ROUNDS} rounds run one after another, each round running both builds once, \`-z ${DURATION}s -c ${CONNECTIONS}\`; odd rounds start with the on build and even rounds with the off build, so the two alternate and a load spike lands on both.`,
     "",
     "### Every request context run",
@@ -1388,29 +1347,9 @@ async function asyncContextScenario(): Promise<string> {
       )
     }
   }
-  out.push("", AC_END, "")
-  return out.join("\n")
+  return [{ name: "asynccontext", body: out.join("\n"), exitCode: 0 }]
 }
 
-const BC_START = "<!-- bun-compile:start -->"
-const BC_END = "<!-- bun-compile:end -->"
-
-async function existingBunCompileSection(): Promise<string> {
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(BC_START)
-  const end = text.indexOf(BC_END)
-  return start === -1 || end === -1 ? "" : `${text.slice(start, end + BC_END.length)}\n`
-}
-
-async function existingAsyncContextSection(): Promise<string> {
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(AC_START)
-  const end = text.indexOf(AC_END)
-  return start === -1 || end === -1 ? "" : `${text.slice(start, end + AC_END.length)}\n`
-}
-
-const BS_START = "<!-- build-scale:start -->"
-const BS_END = "<!-- build-scale:end -->"
 const BS_SIZES = (process.env.SIZES ?? "1000,5000,10000").split(",").map(Number)
 const BS_RUNS = Number(process.env.RUNS ?? 3)
 
@@ -1476,14 +1415,7 @@ async function measureRow(
   return row
 }
 
-async function existingBuildScaleSection(): Promise<string> {
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(BS_START)
-  const end = text.indexOf(BS_END)
-  return start === -1 || end === -1 ? "" : `${text.slice(start, end + BS_END.length)}\n`
-}
-
-async function buildScaleScenario(): Promise<string> {
+async function buildScaleScenario(): Promise<Section[]> {
   const loadAtStart = loadNow()
   const startedAt = new Date()
   console.log(`build-scale scenario, load at start: ${loadAtStart}`)
@@ -1656,10 +1588,9 @@ async function buildScaleScenario(): Promise<string> {
 
   const loadAtEnd = loadNow()
   const nodeVersion = Bun.spawnSync(["node", "--version"], { stdout: "pipe" }).stdout.toString().trim()
-  const commit = run(["git", "rev-parse", "--short", "HEAD"], REPO).trim()
-  const out: string[] = [BS_START, "", "## Build scale", ""]
+  const out: string[] = ["## Build scale", ""]
   out.push(
-    `What a Hamur build costs over the build floor: the same generated tree of N React components (a binary tree, every tenth with \`useState\` and a button) built by plain \`Bun.build\` and by Hamur. Regenerate this section alone with \`bun bench/run.ts build-scale\`; \`SIZES\` and \`RUNS\` override the sizes and the number of cold runs.`,
+    `What a Hamur build costs over the build floor: the same generated tree of N React components (a binary tree, every tenth with \`useState\` and a button) built by plain \`Bun.build\` and by Hamur. Regenerate this section alone with \`bun bench/run.ts build-scale --readme\`; \`SIZES\` and \`RUNS\` override the sizes and the number of cold runs.`,
     "",
     tr([
       "Components",
@@ -1701,43 +1632,19 @@ async function buildScaleScenario(): Promise<string> {
   const line = verdict(biggest, over, BUDGET_SECONDS)
   out.push(
     "",
-    `- Machine: ${cpus().length} logical CPUs (${cpus()[0]!.model}), ${platform()} ${release()}. Load average (1, 5, 15 min) at start of this scenario: ${loadAtStart}; at end: ${loadAtEnd}. Run on ${startedAt.toISOString().slice(0, 10)}. Bun ${Bun.version}, Node ${nodeVersion}, React ${pkg.devDependencies.react}, Vite ${pkg.devDependencies.vite ?? "n/a"}, Hamur at commit ${commit} (workspace, not published).`,
+    `- ${machineLine({ startedAt, loadAtStart, loadAtEnd }, [`Node ${nodeVersion}`, `React ${pkg.devDependencies.react}`, `Vite ${pkg.devDependencies.vite ?? "n/a"}`])}`,
     `- Method: every cold run removes the output and cache directories first; "second run" is one more run with them left. The floor with 1 no-op \`onLoad\` is the reference: one plugin callback per \`.tsx\` file that reads the file and returns \`undefined\`. Peak RSS is \`/usr/bin/time -f %M\` where it exists (the largest of the build's processes). Client JS gzip sums each file gzipped alone. The Vite rows are information only.`,
     "",
     line,
-    "",
-    BS_END,
-    "",
   )
   if (viteSkipped) console.log(`Vite 8 rows ${viteSkipped}`)
   console.log(line)
-  return out.join("\n")
+  return [{ name: "build-scale", body: out.join("\n"), exitCode: 0 }]
 }
 
-const CB_START = "<!-- client-bytes:start -->"
-const CB_END = "<!-- client-bytes:end -->"
 const CB_SIZES = (process.env.SIZES ?? "1000").split(",").map(Number)
 const CB_FIXTURES = ["html", "preact", "react", "solid", "svelte", "vue"]
 const CB_RUNTIME_ROW_BYTES = 2048
-
-async function existingLargeAppSections(): Promise<string> {
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  let kept = ""
-  for (const framework of ["react", "vue"]) {
-    const { start, end } = largeAppMarkers(framework)
-    const from = text.indexOf(start)
-    const to = text.indexOf(end)
-    if (from !== -1 && to !== -1) kept += `\n${text.slice(from, to + end.length)}\n`
-  }
-  return kept
-}
-
-async function existingClientBytesSection(): Promise<string> {
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(CB_START)
-  const end = text.indexOf(CB_END)
-  return start === -1 || end === -1 ? "" : `${text.slice(start, end + CB_END.length)}\n`
-}
 
 async function hamurClientBytes(dir: string): Promise<ClientBytes> {
   const clean = async () => {
@@ -1837,7 +1744,7 @@ function scaleTable(hamur: ClientBytes, floor: ClientBytes): string[] {
   return out
 }
 
-async function clientBytesScenario(): Promise<string> {
+async function clientBytesScenario(): Promise<Section[]> {
   const loadAtStart = loadNow()
   const startedAt = new Date()
   console.log(`client-bytes scenario, load at start: ${loadAtStart}`)
@@ -1927,13 +1834,10 @@ async function clientBytesScenario(): Promise<string> {
   }
 
   const nodeVersion = Bun.spawnSync(["node", "--version"], { stdout: "pipe" }).stdout.toString().trim()
-  const commit = run(["git", "rev-parse", "--short", "HEAD"], REPO).trim()
   const out = [
-    CB_START,
-    "",
     "## Client bytes",
     "",
-    `Where the written client JS of a Hamur build comes from, by input. Information only: no row is a target. The floor is the same generated tree of React components built by plain \`Bun.build\` without Hamur. Each client is built twice, as \`hamur build --preset bun\` writes it and with \`build.sourcemap: "external"\`; each byte of a written file goes to the input whose source map segment covers it (a segment covers the bytes up to the next segment of its line), through the maps \`stableChunks\` composes after \`minifyFile\`. Glue is every byte no segment claims: the newlines, and what Bun writes between inputs (imports, exports, helpers). A row's gzip compresses that row's bytes concatenated, so the gzip rows do not add up to the gzip of the files. Each build is split in two: the entry closure, the files reached from the client entry and from the route chunk of \`/\` through \`import-statement\` edges of the client metafile (what a first load of \`/\` imports), and on demand, every other file (lazy route chunks, and the feature chunks a page asks for at run time). The written columns hold both; the Δ columns compare the entry closure with the floor. Regenerate this section alone with \`bun bench/run.ts client-bytes\`; \`SIZES\` overrides the size of the scale app (default 1,000).`,
+    `Where the written client JS of a Hamur build comes from, by input. Information only: no row is a target. The floor is the same generated tree of React components built by plain \`Bun.build\` without Hamur. Each client is built twice, as \`hamur build --preset bun\` writes it and with \`build.sourcemap: "external"\`; each byte of a written file goes to the input whose source map segment covers it (a segment covers the bytes up to the next segment of its line), through the maps \`stableChunks\` composes after \`minifyFile\`. Glue is every byte no segment claims: the newlines, and what Bun writes between inputs (imports, exports, helpers). A row's gzip compresses that row's bytes concatenated, so the gzip rows do not add up to the gzip of the files. Each build is split in two: the entry closure, the files reached from the client entry and from the route chunk of \`/\` through \`import-statement\` edges of the client metafile (what a first load of \`/\` imports), and on demand, every other file (lazy route chunks, and the feature chunks a page asks for at run time). The written columns hold both; the Δ columns compare the entry closure with the floor. Regenerate this section alone with \`bun bench/run.ts client-bytes --readme\`; \`SIZES\` overrides the size of the scale app (default 1,000).`,
     "",
     ...sections,
     "### The conformance fixtures",
@@ -1944,347 +1848,251 @@ async function clientBytesScenario(): Promise<string> {
     tr(["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:"]),
     ...fixtureRows,
     "",
-    `- Machine: ${cpus().length} logical CPUs (${cpus()[0]!.model}), ${platform()} ${release()}. Load average (1, 5, 15 min) at start of this scenario: ${loadAtStart}; at end: ${loadNow()}. Run on ${startedAt.toISOString().slice(0, 10)}. Bun ${Bun.version}, Node ${nodeVersion}, React ${pkg.devDependencies.react}, Hamur at commit ${commit} (workspace, not published).`,
-    "",
-    CB_END,
-    "",
+    `- ${machineLine({ startedAt, loadAtStart, loadAtEnd: loadNow() }, [`Node ${nodeVersion}`, `React ${pkg.devDependencies.react}`])}`,
   ]
-  return out.join("\n")
+  return [{ name: "client-bytes", body: out.join("\n"), exitCode: 0 }]
 }
 
-if (largeApp && !("error" in largeApp)) {
-  const { section, exitCode } = await largeAppScenario(largeApp)
-  const { start, end } = largeAppMarkers(largeApp.framework)
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const from = text.indexOf(start)
-  const to = text.indexOf(end)
-  const next =
-    from === -1 || to === -1
-      ? `${text.replace(/\n*$/, "\n")}\n${section}`
-      : `${text.slice(0, from)}${section.replace(/\n$/, "")}${text.slice(to + end.length)}`
-  await writeFile(DOCS, next)
-  console.log(section)
-  process.exit(exitCode)
-}
+async function frameworksScenario(): Promise<Section[]> {
+  const results: Record<string, any> = {}
+  const startedAt = new Date()
+  const loadAtStart = loadNow()
+  console.log(`load at start: ${loadAtStart}`)
 
-if (scenario === "client-bytes") {
-  const section = await clientBytesScenario()
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(CB_START)
-  const end = text.indexOf(CB_END)
-  const next =
-    start === -1 || end === -1
-      ? `${text.replace(/\n*$/, "\n")}\n${section}`
-      : `${text.slice(0, start)}${section.replace(/\n$/, "")}${text.slice(end + CB_END.length)}`
-  await writeFile(DOCS, next)
-  console.log(section)
-  process.exit(0)
-}
+  const prepared = {} as Record<App, Awaited<ReturnType<typeof prepare>>>
+  for (const app of APPS) prepared[app] = await prepare(app)
+  const sourceKb = (adapter: string) =>
+    duKb(join(REPO, "packages/hamur"), "--exclude=node_modules") +
+    duKb(join(REPO, `packages/${adapter}`), "--exclude=node_modules")
+  const linkedSourceKb = { hamur: sourceKb("adapter-vue"), "hamur-react": sourceKb("adapter-react") }
 
-if (scenario === "build-scale") {
-  const section = await buildScaleScenario()
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(BS_START)
-  const end = text.indexOf(BS_END)
-  const next =
-    start === -1 || end === -1
-      ? `${text.replace(/\n*$/, "\n")}\n${section}`
-      : `${text.slice(0, start)}${section.replace(/\n$/, "")}${text.slice(end + BS_END.length)}`
-  await writeFile(DOCS, next)
-  process.exit(0)
-}
-
-if (scenario === "asynccontext") {
-  const section = await asyncContextScenario()
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(AC_START)
-  const end = text.indexOf(AC_END)
-  const next =
-    start === -1 || end === -1
-      ? `${text.replace(/\n*$/, "\n")}\n${section}`
-      : `${text.slice(0, start)}${section.replace(/\n$/, "")}${text.slice(end + AC_END.length)}`
-  await writeFile(DOCS, next)
-  console.log(section)
-  process.exit(0)
-}
-
-if (scenario === "i18n") {
-  const section = await i18nScenario()
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(I18N_START)
-  const end = text.indexOf(I18N_END)
-  const next =
-    start === -1 || end === -1
-      ? `${text.replace(/\n*$/, "\n")}\n${section}`
-      : `${text.slice(0, start)}${section.replace(/\n$/, "")}${text.slice(end + I18N_END.length)}`
-  await writeFile(DOCS, next)
-  console.log(section)
-  process.exit(0)
-}
-
-if (scenario === "react-rounds") {
-  const section = await reactRoundsScenario()
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(RR_START)
-  const end = text.indexOf(RR_END)
-  const next =
-    start === -1 || end === -1
-      ? `${text.replace(/\n*$/, "\n")}\n${section}`
-      : `${text.slice(0, start)}${section.replace(/\n$/, "")}${text.slice(end + RR_END.length)}`
-  await writeFile(DOCS, next)
-  console.log(section)
-  process.exit(0)
-}
-
-if (scenario === "observability") {
-  const section = await observabilityScenario()
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(OBS_START)
-  const end = text.indexOf(OBS_END)
-  const next =
-    start === -1 || end === -1
-      ? `${text.replace(/\n*$/, "\n")}\n${section}`
-      : `${text.slice(0, start)}${section.replace(/\n$/, "")}${text.slice(end + OBS_END.length)}`
-  await writeFile(DOCS, next)
-  console.log(section)
-  process.exit(0)
-}
-
-if (scenario === "graphql") {
-  const section = await graphqlScenario()
-  if (latencyOnly) {
-    console.log(section)
-    process.exit(0)
-  }
-  const text = await readFile(DOCS, "utf8").catch(() => "")
-  const start = text.indexOf(GQL_START)
-  const end = text.indexOf(GQL_END)
-  const next =
-    start === -1 || end === -1
-      ? `${text.replace(/\n*$/, "\n")}\n${section}`
-      : `${text.slice(0, start)}${section.replace(/\n$/, "")}${text.slice(end + GQL_END.length)}`
-  await writeFile(DOCS, next)
-  console.log(section)
-  process.exit(0)
-}
-
-const results: Record<string, any> = {}
-const startedAt = new Date()
-const loadAtStart = loadNow()
-console.log(`load at start: ${loadAtStart}`)
-
-const prepared = {} as Record<App, Awaited<ReturnType<typeof prepare>>>
-for (const app of APPS) prepared[app] = await prepare(app)
-const sourceKb = (adapter: string) =>
-  duKb(join(REPO, "packages/hamur"), "--exclude=node_modules") +
-  duKb(join(REPO, `packages/${adapter}`), "--exclude=node_modules")
-const linkedSourceKb = { hamur: sourceKb("adapter-vue"), "hamur-react": sourceKb("adapter-react") }
-
-const buildTimes: Record<string, number[]> = {}
-for (const app of APPS) {
-  const { dir } = prepared[app]
-  if (isHamur(app)) {
-    for (const preset of ["bun", "node"]) {
-      buildTimes[`${app}-${preset}`] = await timeBuild(app, dir, preset)
-      await rm(join(dir, `.output-${preset}`), { recursive: true, force: true })
-      await cp(join(dir, ".output"), join(dir, `.output-${preset}`), { recursive: true })
-    }
-  } else {
-    buildTimes[app] = await timeBuild(app, dir)
-  }
-}
-
-for (const config of CONFIGS) {
-  const { dir } = prepared[config.app]
-  const entry: Record<string, any> = { config }
-  const cold: number[] = []
-  for (let i = 0; i < RUNS; i++) {
-    const server = await startServer(dir, config)
-    cold.push(server.startMs)
-    if (i === 0) entry.client = await measureClient(server.origin)
-    await server.stop()
-    await sleep(300)
-  }
-  entry.coldStartMs = cold
-  entry.throughput = {} as Record<string, OhaResult[]>
-  const server = await startServer(dir, config)
-  try {
-    if (config.app === "tanstack-start") {
-      const html = await (await fetch(`${server.origin}/posts`)).text()
-      if (!html.includes("<h2>Post 20</h2>")) throw new Error("TanStack Start /posts did not server-render the posts")
-    }
-    if (config.app === "astro") {
-      const html = await (await fetch(`${server.origin}/posts`)).text()
-      if (!html.includes("<h2>Post 20</h2>")) throw new Error("Astro /posts did not server-render the posts")
-    }
-    for (const route of ROUTES) {
-      oha(`${server.origin}${route}`, WARMUP)
-      const runs: OhaResult[] = []
-      for (let i = 0; i < RUNS; i++) {
-        const load = loadNow()
-        const r = oha(`${server.origin}${route}`, DURATION)
-        runs.push({ ...r, load })
-        console.log(
-          `${config.id} ${route} run ${i + 1}: ${r.rps.toFixed(0)} req/s, p99 ${r.p99Ms.toFixed(1)} ms, ${r.ok}/${r.total} ok, load before ${load}`,
-        )
+  const buildTimes: Record<string, number[]> = {}
+  for (const app of APPS) {
+    const { dir } = prepared[app]
+    if (isHamur(app)) {
+      for (const preset of ["bun", "node"]) {
+        buildTimes[`${app}-${preset}`] = await timeBuild(app, dir, preset)
+        await rm(join(dir, `.output-${preset}`), { recursive: true, force: true })
+        await cp(join(dir, ".output"), join(dir, `.output-${preset}`), { recursive: true })
       }
-      entry.throughput[route] = runs
+    } else {
+      buildTimes[app] = await timeBuild(app, dir)
     }
-  } finally {
-    await server.stop()
   }
-  results[config.id] = entry
-}
 
-const loadAtEnd = loadNow()
-await writeFile(join(WORK, "results.json"), JSON.stringify({ results, buildTimes, prepared, linkedSourceKb }, null, 2))
-
-const med = (xs: number[]) => median(xs)
-const fmt = (n: number, d = 0) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })
-const row = (cells: (string | number)[]) => `| ${cells.join(" | ")} |`
-
-const installed = async (app: App, name: string) =>
-  JSON.parse(await readFile(join(prepared[app].dir, "node_modules", name, "package.json"), "utf8")).version as string
-const versions = {
-  bun: Bun.version,
-  node: run(["node", "--version"], REPO).trim(),
-  nuxt: await installed("nuxt", "nuxt"),
-  vue: await installed("nuxt", "vue"),
-  next: await installed("next", "next"),
-  vinext: await installed("vinext", "vinext"),
-  vite: await installed("vinext", "vite"),
-  tanstack: await installed("tanstack-start", "@tanstack/react-start"),
-  tanstackRouter: await installed("tanstack-start", "@tanstack/react-router"),
-  nitro: await installed("tanstack-start", "nitro"),
-  tanstackVite: await installed("tanstack-start", "vite"),
-  astro: await installed("astro", "astro"),
-  astroNode: await installed("astro", "@astrojs/node"),
-  astroReact: await installed("astro", "@astrojs/react"),
-  react: await installed("next", "react"),
-  commit: run(["git", "rev-parse", "--short", "HEAD"], REPO).trim(),
-}
-
-const lines: string[] = []
-lines.push("# Benchmarks against Nuxt, Next.js, vinext, TanStack Start, Astro and graphql-yoga", "")
-lines.push(
-  "Hamur is measured against Nuxt with a small Vue app and against Next.js, vinext, TanStack Start and Astro with the same small app in React. Each app has an index page with a counter, a `/posts` page that renders 20 posts from a server route, and a default layout with navigation. Its built-in GraphQL is measured against its size and speed budget and against graphql-yoga, in the last section. Regenerate with `bun bench/run.ts` (`bun bench/run.ts frameworks` or `bun bench/run.ts graphql` runs one part and keeps the others). The observability section is written only by `bun bench/run.ts observability`; the other runs keep it.",
-  "",
-  "**These numbers come from a shared machine** (other builds may run on it). The load average is recorded before every run; read the figures as relative, not absolute, and repeat them on a quiet machine before quoting them. Nothing here is copied from another project's announcements; every figure comes from `bench/run.ts`.",
-  "",
-)
-
-const groups = [
-  { group: "vue" as const, title: "Vue: Hamur and Nuxt" },
-  { group: "react" as const, title: "React: Hamur, Next.js, vinext, TanStack Start and Astro" },
-]
-lines.push("## Results", "")
-for (const { group, title } of groups) {
-  const configs = CONFIGS.filter((c) => c.group === group)
-  const colsOf = (f: (config: Config) => string) => configs.map(f)
-  const head = (c: Config) =>
-    c.column
-      .replace("{nuxt}", versions.nuxt)
-      .replace("{next}", versions.next)
-      .replace("{vinext}", versions.vinext)
-      .replace("{tanstack}", versions.tanstack)
-      .replace("{astro}", versions.astro)
-  const installCell = (c: Config) => {
-    const { installKb } = prepared[c.app]
-    return isHamur(c.app)
-      ? `${mb(installKb)} (+ ${mb(linkedSourceKb[c.app as "hamur" | "hamur-react"])} linked source)`
-      : mb(installKb)
+  for (const config of CONFIGS) {
+    const { dir } = prepared[config.app]
+    const entry: Record<string, any> = { config }
+    const cold: number[] = []
+    for (let i = 0; i < RUNS; i++) {
+      const server = await startServer(dir, config)
+      cold.push(server.startMs)
+      if (i === 0) entry.client = await measureClient(server.origin)
+      await server.stop()
+      await sleep(300)
+    }
+    entry.coldStartMs = cold
+    entry.throughput = {} as Record<string, OhaResult[]>
+    const server = await startServer(dir, config)
+    try {
+      if (config.app === "tanstack-start") {
+        const html = await (await fetch(`${server.origin}/posts`)).text()
+        if (!html.includes("<h2>Post 20</h2>")) throw new Error("TanStack Start /posts did not server-render the posts")
+      }
+      if (config.app === "astro") {
+        const html = await (await fetch(`${server.origin}/posts`)).text()
+        if (!html.includes("<h2>Post 20</h2>")) throw new Error("Astro /posts did not server-render the posts")
+      }
+      for (const route of ROUTES) {
+        oha(`${server.origin}${route}`, WARMUP)
+        const runs: OhaResult[] = []
+        for (let i = 0; i < RUNS; i++) {
+          const load = loadNow()
+          const r = oha(`${server.origin}${route}`, DURATION)
+          runs.push({ ...r, load })
+          console.log(
+            `${config.id} ${route} run ${i + 1}: ${r.rps.toFixed(0)} req/s, p99 ${r.p99Ms.toFixed(1)} ms, ${r.ok}/${r.total} ok, load before ${load}`,
+          )
+        }
+        entry.throughput[route] = runs
+      }
+    } finally {
+      await server.stop()
+    }
+    results[config.id] = entry
   }
-  const buildKey = (c: Config) => (isHamur(c.app) ? c.id : c.app)
-  lines.push(`### ${title}`, "")
-  lines.push(row(["", ...configs.map(head)]))
-  lines.push(row(["---", ...configs.map(() => "---:")]))
-  lines.push(row(["Install size, `node_modules` (MB)", ...colsOf(installCell)]))
-  lines.push(row(["Production build, median of 3 (s)", ...colsOf((c) => fmt(med(buildTimes[buildKey(c)]!), 2))]))
-  lines.push(
-    row(["Cold start to first 200 on `/`, median of 3 (ms)", ...colsOf((c) => fmt(med(results[c.id].coldStartMs)))]),
+
+  const loadAtEnd = loadNow()
+  await writeFile(
+    join(WORK, "results.json"),
+    JSON.stringify({ results, buildTimes, prepared, linkedSourceKb }, null, 2),
   )
-  for (const route of ROUTES) {
-    lines.push(
-      row([
-        `SSR \`${route}\`, req/s, median of 3`,
-        ...colsOf((c) => fmt(med(results[c.id].throughput[route].map((r: OhaResult) => r.rps)))),
-      ]),
-    )
-    lines.push(
-      row([
-        `SSR \`${route}\`, p99 latency (ms), median of 3`,
-        ...colsOf((c) => fmt(med(results[c.id].throughput[route].map((r: OhaResult) => r.p99Ms)), 1)),
-      ]),
-    )
+
+  const med = (xs: number[]) => median(xs)
+  const fmt = (n: number, d = 0) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })
+  const row = (cells: (string | number)[]) => `| ${cells.join(" | ")} |`
+
+  const installed = async (app: App, name: string) =>
+    JSON.parse(await readFile(join(prepared[app].dir, "node_modules", name, "package.json"), "utf8")).version as string
+  const versions = {
+    node: run(["node", "--version"], REPO).trim(),
+    nuxt: await installed("nuxt", "nuxt"),
+    vue: await installed("nuxt", "vue"),
+    next: await installed("next", "next"),
+    vinext: await installed("vinext", "vinext"),
+    vite: await installed("vinext", "vite"),
+    tanstack: await installed("tanstack-start", "@tanstack/react-start"),
+    tanstackRouter: await installed("tanstack-start", "@tanstack/react-router"),
+    nitro: await installed("tanstack-start", "nitro"),
+    tanstackVite: await installed("tanstack-start", "vite"),
+    astro: await installed("astro", "astro"),
+    astroNode: await installed("astro", "@astrojs/node"),
+    astroReact: await installed("astro", "@astrojs/react"),
+    react: await installed("next", "react"),
   }
+
+  const lines: string[] = []
+  lines.push("## Frameworks", "")
   lines.push(
-    row([
-      "Client JS for `/`, gzip (KB)",
-      ...colsOf((c) => `${fmt(results[c.id].client.gzip / 1024, 1)} (${results[c.id].client.files} files)`),
-    ]),
+    "Hamur is measured against Nuxt with a small Vue app and against Next.js, vinext, TanStack Start and Astro with the same small app in React. Each app has an index page with a counter, a `/posts` page that renders 20 posts from a server route, and a default layout with navigation. Regenerate this section alone with `bun bench/run.ts frameworks --readme`.",
+    "",
+    `${READ_AS_RELATIVE} Nothing here is copied from another project's announcements; every figure comes from \`bench/run.ts\`.`,
+    "",
   )
-  lines.push(row(["Client JS for `/`, raw (KB)", ...colsOf((c) => fmt(results[c.id].client.raw / 1024, 1))]))
-  lines.push("")
-}
 
-lines.push("## What ran", "")
-lines.push(
-  `- Machine: ${cpus().length} logical CPUs (${cpus()[0]!.model}), Linux. Load average (1, 5, 15 min) at start of the run: ${loadAtStart}; at end: ${loadAtEnd}. Run on ${startedAt.toISOString().slice(0, 10)}.`,
-  `- Versions: Nuxt ${versions.nuxt}, Vue ${versions.vue}, Next.js ${versions.next}, vinext ${versions.vinext}, TanStack Start ${versions.tanstack} (with @tanstack/react-router ${versions.tanstackRouter}, Nitro ${versions.nitro} and Vite ${versions.tanstackVite}), Astro ${versions.astro} (with @astrojs/node ${versions.astroNode} and @astrojs/react ${versions.astroReact}), Vite ${versions.vite} (vinext), React ${versions.react}, Bun ${versions.bun}, Node ${versions.node}, Hamur at commit ${versions.commit} (workspace, not published), oha image \`${OHA_IMAGE}\`. Exact versions of every opponent package are pinned in \`bench/package.json\`.`,
-  "- Every app is installed with `bun install` into a fresh copy under `bench/.work/` (the copy gets a `package.json` built from `bench/package.json`). Nuxt depends on `nuxt` and `vue`; Next.js on `next`, `react` and `react-dom`; vinext on `vinext`, `vite`, `@vitejs/plugin-react`, `@vitejs/plugin-rsc`, `react-server-dom-webpack`, `react` and `react-dom` (the packages vinext's README lists for the App Router; `next` is not installed); TanStack Start on `@tanstack/react-start`, `@tanstack/react-router`, `nitro`, `vite`, `@vitejs/plugin-react`, `react` and `react-dom` (the packages its Vite setup and its deployment guide list for a Node server); Astro on `astro`, `@astrojs/node`, `@astrojs/react`, `react` and `react-dom`. The Hamur Vue app depends on `vue`, the Hamur React app on `react` and `react-dom`; both get `hamur` and the adapters symlinked from the workspace with `linkPackages` (`tests/utils/app.ts`), so their source size is listed next to the install size instead of inside it.",
-  "- The Hamur React copy is installed with `react` and `react-dom` so the install size counts them, and then those two folders are replaced by the workspace's copies, so the adapter and the app share one React instance at run time.",
-  "- Install size is `du -sk node_modules` straight after the install (symlinks not followed).",
-  "- Build: Nuxt `node node_modules/nuxt/bin/nuxt.mjs build` (node preset, telemetry off); Next.js `node node_modules/next/dist/bin/next build` (Turbopack, the default of this version; telemetry off); vinext `node node_modules/vite/bin/vite.js build` (what `vinext build` aliases); TanStack Start the same `vite build` with `tanstackStart()`, `nitro()` and `viteReact()` in `vite.config.mjs`, which writes `.output/`; Astro `node node_modules/astro/bin/astro.mjs build` (telemetry off through `ASTRO_TELEMETRY_DISABLED`), which writes `dist/`; Hamur `bun packages/hamur/bin/hamur.ts build . --preset bun` and `--preset node`. Each build starts from a clean tree (no `.nuxt`, `.next`, `dist`, `.hamur`, `.output`). Median of 3.",
-  "- Cold start: wall time from spawning the production server until the first `GET /` returns 200 (polled every 2 ms, full body read). Median of 3 fresh processes. Nuxt runs `node .output/server/index.mjs`, Hamur's bun preset `bun .output-bun/server/index.mjs` and its node preset `node .output-node/server/index.mjs`, Next.js `node node_modules/next/dist/bin/next start -p <port> -H 127.0.0.1`, vinext `node node_modules/vinext/dist/cli.js start --port <port> --hostname 127.0.0.1`, TanStack Start `node .output/server/index.mjs` (the Nitro server its deployment guide gives for Node), Astro `node dist/server/entry.mjs` (the standalone server of `@astrojs/node`, host and port from `HOST` and `PORT`).",
-  '- Next.js and vinext pages carry `export const dynamic = "force-dynamic"`: without it Next.js prerenders both pages at build time and the benchmark would measure static files, not SSR. `/posts` calls the `GET` handler of the app\'s own `app/api/posts/route.js` in process, the way `useFetch` in Nuxt and `fetch` in a Hamur loader reach their server route without leaving the process. Next.js and vinext are server components; only the counter and the layout header are client components.',
-  "- TanStack Start renders every request on the server (its default `ssr: true`; nothing is prerendered and no route sets `ssr: false`); the harness checks that `/posts` answers with `Post 20` in the HTML. `/posts` has a route loader that calls a `createServerFn` whose handler calls the `GET` handler in `src/posts.js`; the same handler also backs the server route `/api/posts` (`createFileRoute` with `server.handlers`). TanStack Start's own build has no production server: its deployment guide uses Nitro for Node, so the app runs on the Nitro node server (`nitro` with the `nitro/vite` plugin), the server Nuxt also builds on. All components are client-hydrated React (no server components), so its client JS includes React, TanStack Router and the Start client; the `/posts` data is also serialised into the HTML for hydration. `nitro` is pinned to its newest `latest` release, a beta older than two weeks; the guide names a nightly build.",
-  "- Astro runs with `output: \"server\"` and `@astrojs/node` in `standalone` mode, so every request is rendered on the server (nothing is prerendered); the harness checks that `/posts` answers with `<h2>Post 20</h2>` in the HTML. `src/pages/posts.astro` calls the `GET` handler of the app's own endpoint `src/pages/api/posts.js` in process. The layout and the navigation are plain `.astro` markup and send no JavaScript. Client JS counts the island's `component-url` and `renderer-url` from the `<astro-island>` tag and the modules they import statically; Astro's own island bootstrap is an inline `<script>`, which the rule leaves out (about 2 KB gzipped). **Astro hydrates islands only**: the counter on `/` is the one React island (`client:load`), so its client JS is React plus that counter and is not comparable one to one with the full-hydration frameworks above, which also ship their router and hydrate the layout header; the other React apps additionally hydrate a layout counter that the Astro app does not have.",
-  `- Throughput: \`docker run --rm --network host ${OHA_IMAGE} -z ${DURATION}s -c ${CONNECTIONS} --no-tui\` against \`127.0.0.1\`, after a ${WARMUP} s warm-up on the same route and the same process. Three runs per route and server; the table shows the median req/s and the median p99. The last table lists how many responses were 200. oha sends no \`Accept-Encoding\`, so no server compresses. oha runs on the same host as the server, so both compete for CPU.`,
-  '- Client JS: the `src` of every `<script>` (except `nomodule` ones, which modern browsers skip) and the `href` of every `<link rel="modulepreload">` and `<link rel="preload" as="script">` in the HTML served for `/`, each fetched once and gzipped at level 6. Inline scripts, JSON and flight payload scripts and `prefetch` links are not counted.',
-  "",
-)
-
-lines.push("## Every throughput run", "")
-lines.push(row(["Server", "Route", "Run", "Load before (1/5/15 min)", "req/s", "p99 (ms)", "200 / total"]))
-lines.push(row(["---", "---", "---:", "---", "---:", "---:", "---:"]))
-for (const config of CONFIGS) {
-  for (const route of ROUTES) {
-    ;(results[config.id].throughput[route] as OhaResult[]).forEach((r, i) => {
+  const groups = [
+    { group: "vue" as const, title: "Vue: Hamur and Nuxt" },
+    { group: "react" as const, title: "React: Hamur, Next.js, vinext, TanStack Start and Astro" },
+  ]
+  lines.push("### Results", "")
+  for (const { group, title } of groups) {
+    const configs = CONFIGS.filter((c) => c.group === group)
+    const colsOf = (f: (config: Config) => string) => configs.map(f)
+    const head = (c: Config) =>
+      c.column
+        .replace("{nuxt}", versions.nuxt)
+        .replace("{next}", versions.next)
+        .replace("{vinext}", versions.vinext)
+        .replace("{tanstack}", versions.tanstack)
+        .replace("{astro}", versions.astro)
+    const installCell = (c: Config) => {
+      const { installKb } = prepared[c.app]
+      return isHamur(c.app)
+        ? `${mb(installKb)} (+ ${mb(linkedSourceKb[c.app as "hamur" | "hamur-react"])} linked source)`
+        : mb(installKb)
+    }
+    const buildKey = (c: Config) => (isHamur(c.app) ? c.id : c.app)
+    lines.push(`#### ${title}`, "")
+    lines.push(row(["", ...configs.map(head)]))
+    lines.push(row(["---", ...configs.map(() => "---:")]))
+    lines.push(row(["Install size, `node_modules` (MB)", ...colsOf(installCell)]))
+    lines.push(row(["Production build, median of 3 (s)", ...colsOf((c) => fmt(med(buildTimes[buildKey(c)]!), 2))]))
+    lines.push(
+      row(["Cold start to first 200 on `/`, median of 3 (ms)", ...colsOf((c) => fmt(med(results[c.id].coldStartMs)))]),
+    )
+    for (const route of ROUTES) {
       lines.push(
         row([
-          config.label,
-          `\`${route}\``,
-          i + 1,
-          r.load,
-          fmt(r.rps),
-          fmt(r.p99Ms, 1),
-          `${fmt(r.ok)} / ${fmt(r.total)}`,
+          `SSR \`${route}\`, req/s, median of 3`,
+          ...colsOf((c) => fmt(med(results[c.id].throughput[route].map((r: OhaResult) => r.rps)))),
         ]),
       )
-    })
+      lines.push(
+        row([
+          `SSR \`${route}\`, p99 latency (ms), median of 3`,
+          ...colsOf((c) => fmt(med(results[c.id].throughput[route].map((r: OhaResult) => r.p99Ms)), 1)),
+        ]),
+      )
+    }
+    lines.push(
+      row([
+        "Client JS for `/`, gzip (KB)",
+        ...colsOf((c) => `${fmt(results[c.id].client.gzip / 1024, 1)} (${results[c.id].client.files} files)`),
+      ]),
+    )
+    lines.push(row(["Client JS for `/`, raw (KB)", ...colsOf((c) => fmt(results[c.id].client.raw / 1024, 1))]))
+    lines.push("")
   }
+
+  lines.push("### What ran", "")
+  lines.push(
+    `- ${machineLine({ startedAt, loadAtStart, loadAtEnd }, [`Node ${versions.node}`])}`,
+    `- Versions: Nuxt ${versions.nuxt}, Vue ${versions.vue}, Next.js ${versions.next}, vinext ${versions.vinext}, TanStack Start ${versions.tanstack} (with @tanstack/react-router ${versions.tanstackRouter}, Nitro ${versions.nitro} and Vite ${versions.tanstackVite}), Astro ${versions.astro} (with @astrojs/node ${versions.astroNode} and @astrojs/react ${versions.astroReact}), Vite ${versions.vite} (vinext), React ${versions.react}. Load generator: oha image \`${OHA_IMAGE}\`. Exact versions of every opponent package are pinned in \`bench/package.json\`.`,
+    "- Every app is installed with `bun install` into a fresh copy under `bench/.work/` (the copy gets a `package.json` built from `bench/package.json`). Nuxt depends on `nuxt` and `vue`; Next.js on `next`, `react` and `react-dom`; vinext on `vinext`, `vite`, `@vitejs/plugin-react`, `@vitejs/plugin-rsc`, `react-server-dom-webpack`, `react` and `react-dom` (the packages vinext's README lists for the App Router; `next` is not installed); TanStack Start on `@tanstack/react-start`, `@tanstack/react-router`, `nitro`, `vite`, `@vitejs/plugin-react`, `react` and `react-dom` (the packages its Vite setup and its deployment guide list for a Node server); Astro on `astro`, `@astrojs/node`, `@astrojs/react`, `react` and `react-dom`. The Hamur Vue app depends on `vue`, the Hamur React app on `react` and `react-dom`; both get `hamur` and the adapters symlinked from the workspace with `linkPackages` (`tests/utils/app.ts`), so their source size is listed next to the install size instead of inside it.",
+    "- The Hamur React copy is installed with `react` and `react-dom` so the install size counts them, and then those two folders are replaced by the workspace's copies, so the adapter and the app share one React instance at run time.",
+    "- Install size is `du -sk node_modules` straight after the install (symlinks not followed).",
+    "- Build: Nuxt `node node_modules/nuxt/bin/nuxt.mjs build` (node preset, telemetry off); Next.js `node node_modules/next/dist/bin/next build` (Turbopack, the default of this version; telemetry off); vinext `node node_modules/vite/bin/vite.js build` (what `vinext build` aliases); TanStack Start the same `vite build` with `tanstackStart()`, `nitro()` and `viteReact()` in `vite.config.mjs`, which writes `.output/`; Astro `node node_modules/astro/bin/astro.mjs build` (telemetry off through `ASTRO_TELEMETRY_DISABLED`), which writes `dist/`; Hamur `bun packages/hamur/bin/hamur.ts build . --preset bun` and `--preset node`. Each build starts from a clean tree (no `.nuxt`, `.next`, `dist`, `.hamur`, `.output`). Median of 3.",
+    "- Cold start: wall time from spawning the production server until the first `GET /` returns 200 (polled every 2 ms, full body read). Median of 3 fresh processes. Nuxt runs `node .output/server/index.mjs`, Hamur's bun preset `bun .output-bun/server/index.mjs` and its node preset `node .output-node/server/index.mjs`, Next.js `node node_modules/next/dist/bin/next start -p <port> -H 127.0.0.1`, vinext `node node_modules/vinext/dist/cli.js start --port <port> --hostname 127.0.0.1`, TanStack Start `node .output/server/index.mjs` (the Nitro server its deployment guide gives for Node), Astro `node dist/server/entry.mjs` (the standalone server of `@astrojs/node`, host and port from `HOST` and `PORT`).",
+    '- Next.js and vinext pages carry `export const dynamic = "force-dynamic"`: without it Next.js prerenders both pages at build time and the benchmark would measure static files, not SSR. `/posts` calls the `GET` handler of the app\'s own `app/api/posts/route.js` in process, the way `useFetch` in Nuxt and `fetch` in a Hamur loader reach their server route without leaving the process. Next.js and vinext are server components; only the counter and the layout header are client components.',
+    "- TanStack Start renders every request on the server (its default `ssr: true`; nothing is prerendered and no route sets `ssr: false`); the harness checks that `/posts` answers with `Post 20` in the HTML. `/posts` has a route loader that calls a `createServerFn` whose handler calls the `GET` handler in `src/posts.js`; the same handler also backs the server route `/api/posts` (`createFileRoute` with `server.handlers`). TanStack Start's own build has no production server: its deployment guide uses Nitro for Node, so the app runs on the Nitro node server (`nitro` with the `nitro/vite` plugin), the server Nuxt also builds on. All components are client-hydrated React (no server components), so its client JS includes React, TanStack Router and the Start client; the `/posts` data is also serialised into the HTML for hydration. `nitro` is pinned to its newest `latest` release, a beta older than two weeks; the guide names a nightly build.",
+    "- Astro runs with `output: \"server\"` and `@astrojs/node` in `standalone` mode, so every request is rendered on the server (nothing is prerendered); the harness checks that `/posts` answers with `<h2>Post 20</h2>` in the HTML. `src/pages/posts.astro` calls the `GET` handler of the app's own endpoint `src/pages/api/posts.js` in process. The layout and the navigation are plain `.astro` markup and send no JavaScript. Client JS counts the island's `component-url` and `renderer-url` from the `<astro-island>` tag and the modules they import statically; Astro's own island bootstrap is an inline `<script>`, which the rule leaves out (about 2 KB gzipped). **Astro hydrates islands only**: the counter on `/` is the one React island (`client:load`), so its client JS is React plus that counter and is not comparable one to one with the full-hydration frameworks above, which also ship their router and hydrate the layout header; the other React apps additionally hydrate a layout counter that the Astro app does not have.",
+    `- Throughput: \`docker run --rm --network host ${OHA_IMAGE} -z ${DURATION}s -c ${CONNECTIONS} --no-tui\` against \`127.0.0.1\`, after a ${WARMUP} s warm-up on the same route and the same process. Three runs per route and server; the table shows the median req/s and the median p99. The last table lists how many responses were 200. oha sends no \`Accept-Encoding\`, so no server compresses. oha runs on the same host as the server, so both compete for CPU.`,
+    '- Client JS: the `src` of every `<script>` (except `nomodule` ones, which modern browsers skip) and the `href` of every `<link rel="modulepreload">` and `<link rel="preload" as="script">` in the HTML served for `/`, each fetched once and gzipped at level 6. Inline scripts, JSON and flight payload scripts and `prefetch` links are not counted.',
+    "",
+  )
+
+  lines.push("### Every throughput run", "")
+  lines.push(row(["Server", "Route", "Run", "Load before (1/5/15 min)", "req/s", "p99 (ms)", "200 / total"]))
+  lines.push(row(["---", "---", "---:", "---", "---:", "---:", "---:"]))
+  for (const config of CONFIGS) {
+    for (const route of ROUTES) {
+      ;(results[config.id].throughput[route] as OhaResult[]).forEach((r, i) => {
+        lines.push(
+          row([
+            config.label,
+            `\`${route}\``,
+            i + 1,
+            r.load,
+            fmt(r.rps),
+            fmt(r.p99Ms, 1),
+            `${fmt(r.ok)} / ${fmt(r.total)}`,
+          ]),
+        )
+      })
+    }
+  }
+  lines.push("")
+  return [{ name: "frameworks", body: lines.join("\n"), exitCode: 0 }]
 }
-lines.push("")
-const graphqlSection = scenario === "all" ? await graphqlScenario() : await existingGraphQLSection()
-const observabilitySection = await existingObservabilitySection()
-const reactRoundsSection = await existingReactRoundsSection()
-const i18nSection = await existingI18nSection()
-const asyncContextSection = await existingAsyncContextSection()
-const bunCompileSection = await existingBunCompileSection()
-const buildScaleSection = await existingBuildScaleSection()
-const clientBytesSection = await existingClientBytesSection()
-const largeAppSections = await existingLargeAppSections()
-await writeFile(
-  DOCS,
-  lines.join("\n") +
-    (graphqlSection ? `\n${graphqlSection}` : "") +
-    (observabilitySection ? `\n${observabilitySection}` : "") +
-    (reactRoundsSection ? `\n${reactRoundsSection}` : "") +
-    (i18nSection ? `\n${i18nSection}` : "") +
-    (asyncContextSection ? `\n${asyncContextSection}` : "") +
-    (bunCompileSection ? `\n${bunCompileSection}` : "") +
-    (buildScaleSection ? `\n${buildScaleSection}` : "") +
-    (clientBytesSection ? `\n${clientBytesSection}` : "") +
-    largeAppSections,
-)
-console.log(lines.join("\n"))
+
+let exitCode = 0
+const finish = async (section: Section) => {
+  if (writeReadme) await writeSection(section)
+  else console.log(section.body)
+  exitCode = Math.max(exitCode, section.exitCode)
+}
+
+const largeAppScenarios = async (): Promise<Section[]> => {
+  const framework = largeAppOptions.some((option) => option === "--framework" || option.startsWith("--framework="))
+  const extras: string[][] = framework
+    ? [[]]
+    : [
+        ["--framework", "react"],
+        ["--framework", "vue"],
+      ]
+  for (const extra of extras) {
+    const args = parseLargeAppArgs([...largeAppOptions, ...extra], process.env)
+    if ("error" in args) {
+      console.error(args.error)
+      process.exit(2)
+    }
+    await finish(await largeAppScenario(args))
+  }
+  return []
+}
+
+const SCENARIOS: Record<ScenarioName, () => Promise<Section[]>> = {
+  frameworks: frameworksScenario,
+  graphql: graphqlScenario,
+  observability: observabilityScenario,
+  "react-rounds": reactRoundsScenario,
+  i18n: i18nScenario,
+  asynccontext: asyncContextScenario,
+  "build-scale": buildScaleScenario,
+  "client-bytes": clientBytesScenario,
+  "large-app": largeAppScenarios,
+}
+
+for (const name of scenario === "all" ? SCENARIO_NAMES : [scenario as ScenarioName])
+  for (const section of await SCENARIOS[name]()) await finish(section)
+process.exit(exitCode)
