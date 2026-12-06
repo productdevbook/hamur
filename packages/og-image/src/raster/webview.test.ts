@@ -54,6 +54,9 @@ class FakeView implements View {
 
 const noServe: Serve = async () => undefined
 
+/** Far above the few milliseconds the fake view needs to reach the step a test hangs it on, so a stalled runner still names that step. */
+const HANG_TIMEOUT = 500
+
 test("an image opens a tab of a fresh headless Chrome at its size, writes the wrapper document with network interception on, waits for fonts and images, and closes the tab", async () => {
   const views: FakeView[] = []
   const pool = createWebViewPool({ create: (options) => (views.push(new FakeView(options)), views.at(-1)!) })
@@ -215,7 +218,7 @@ test("an image that does not settle in time names the step it waited on and the 
   const never = () => new Promise<never>(() => {})
   const hanging = (on: string, onDocument?: (view: FakeView) => void) =>
     createWebViewPool({
-      timeout: 50,
+      timeout: HANG_TIMEOUT,
       create: (options) => new FakeView(options, async (script) => (script.includes(on) ? never() : true), onDocument),
     })
   const pause = (view: FakeView) =>
@@ -230,14 +233,14 @@ test("an image that does not settle in time names the step it waited on and the 
     )
   const message = (pool: ReturnType<typeof createWebViewPool>, serve: Serve = noServe) =>
     pool.render(JOB, serve).catch((error: Error) => error.message)
-  const base = 'og-image: /blog/a: template "Post" did not finish loading in 0.05 s'
+  const base = `og-image: /blog/a: template "Post" did not finish loading in ${HANG_TIMEOUT / 1000} s`
   expect(await message(hanging("addEventListener('load'", pause), never)).toBe(
     `${base} (waiting for the load event; unanswered requests: https://og.hamur.invalid/logo.svg)`,
   )
   expect(await message(hanging("document.fonts.ready"))).toBe(`${base} (waiting for the fonts)`)
   expect(await message(hanging("image.decode()"))).toBe(`${base} (waiting for the images)`)
   const refused = createWebViewPool({
-    timeout: 50,
+    timeout: HANG_TIMEOUT,
     create: (options) => {
       const view = new FakeView(
         options,

@@ -12,6 +12,10 @@ import type { HamurServer } from "./plugin.ts"
 import { createStream } from "./stream.ts"
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+const until = async (done: () => boolean, ms = 10_000) => {
+  const end = Date.now() + ms
+  while (!done() && Date.now() < end) await sleep(5)
+}
 const route = (name: string, path: string, run: (event: HamurEvent) => unknown) => ({
   name,
   path,
@@ -57,7 +61,7 @@ test("after tasks run after the answer, in order with each awaited, and see the 
   const response = await get("/api/a")
   expect(log).toEqual([])
   expect(await response.text()).toBe("ok")
-  await sleep(60)
+  await until(() => log.length >= 2)
   expect(log).toEqual(["one /api/a", "two /api/a"])
 })
 
@@ -77,7 +81,7 @@ test("a first after called while a stream body is still sending waits for its la
   await sleep(20)
   expect(log).toEqual([])
   while (!(await reader.read()).done);
-  await sleep(5)
+  await until(() => log.length >= 1)
   expect(log).toEqual(["after"])
 })
 

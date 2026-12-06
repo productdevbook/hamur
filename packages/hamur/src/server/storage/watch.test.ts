@@ -30,6 +30,14 @@ afterEach(async () => {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+const until = async (done: () => boolean, what: string, ms = 10_000) => {
+  const end = Date.now() + ms
+  while (!done()) {
+    if (Date.now() > end) throw new Error(`Timed out waiting for ${what}`)
+    await sleep(10)
+  }
+}
+
 const recorder = (storage: Storage) => {
   const events: Array<[StorageEvent, string]> = []
   const unwatch = storage.watch((event, key) => void events.push([event, key]))
@@ -126,27 +134,37 @@ for (const [name, make] of stores) {
 }
 
 test("fs: a file written by another process fires update, and its removal fires remove", async () => {
-  const base = join(await tempDir(), "base")
+  const dir = await tempDir()
+  const base = join(dir, "base")
+  const go = join(dir, "go")
   const driver = fsDriver({ base })
   const storage = createStorage(driver)
   const { events, unwatch } = recorder(storage)
   const script = `
-    import { mkdirSync, writeFileSync, rmSync } from "node:fs";
+    import { existsSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
     mkdirSync(${JSON.stringify(join(base, "a"))}, { recursive: true });
     const file = ${JSON.stringify(join(base, "a", "b.data"))};
     writeFileSync(file, "0\\n42");
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    while (!existsSync(${JSON.stringify(go)})) await new Promise((resolve) => setTimeout(resolve, 10));
     rmSync(file);
   `
   const child = Bun.spawn([process.execPath, "-e", script], { stdout: "ignore", stderr: "inherit" })
-  expect(await child.exited).toBe(0)
-  await sleep(150)
-  expect(events).toEqual([
-    ["update", "a:b"],
-    ["remove", "a:b"],
-  ])
-  unwatch()
-  await driver.dispose?.()
+  try {
+    await until(() => events.length >= 1, "the update of the written file")
+    expect(events).toEqual([["update", "a:b"]])
+    writeFileSync(go, "")
+    expect(await child.exited).toBe(0)
+    await until(() => events.length >= 2, "the removal of the file")
+    await sleep(100)
+    expect(events).toEqual([
+      ["update", "a:b"],
+      ["remove", "a:b"],
+    ])
+  } finally {
+    child.kill()
+    unwatch()
+    await driver.dispose?.()
+  }
 })
 
 test("fs: a write from this process does not fire twice", async () => {
