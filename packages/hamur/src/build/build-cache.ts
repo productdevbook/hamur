@@ -49,11 +49,14 @@ export interface BuildCache {
 }
 
 /**
- * A stable text of a config value: object keys sorted, a function by its source, a value with `toJSON` by what it returns. A function's
- * closure is not seen, which is why the config files and the files they import are inputs too.
+ * A stable text of a config value: object keys sorted, a function by its source, a value with `toJSON` by what it returns, a path
+ * under `rootDir` from `<rootDir>`. A function's closure is not seen, which is why the config files and the files they import are
+ * inputs too.
  */
-export function canonical(value: unknown, stack: object[] = []): string {
+export function canonical(value: unknown, rootDir?: string, stack: object[] = []): string {
   if (value === undefined) return "undefined"
+  if (typeof value === "string" && rootDir !== undefined && (value === rootDir || value.startsWith(rootDir + sep)))
+    return JSON.stringify(`<rootDir>${value.slice(rootDir.length).split(sep).join("/")}`)
   if (value === null || typeof value === "boolean" || typeof value === "string") return JSON.stringify(value)
   if (typeof value === "number") return Number.isFinite(value) ? JSON.stringify(value) : String(value)
   if (typeof value === "bigint") return `${value}n`
@@ -64,11 +67,11 @@ export function canonical(value: unknown, stack: object[] = []): string {
   stack.push(value)
   try {
     const toJSON = (value as { toJSON?: unknown }).toJSON
-    if (typeof toJSON === "function") return `json:${canonical(toJSON.call(value), stack)}`
-    if (Array.isArray(value)) return `[${value.map((item) => canonical(item, stack)).join(",")}]`
+    if (typeof toJSON === "function") return `json:${canonical(toJSON.call(value), rootDir, stack)}`
+    if (Array.isArray(value)) return `[${value.map((item) => canonical(item, rootDir, stack)).join(",")}]`
     if (value instanceof Map)
-      return `map[${[...value].map(([key, item]) => `${canonical(key, stack)}:${canonical(item, stack)}`).join(",")}]`
-    if (value instanceof Set) return `set[${[...value].map((item) => canonical(item, stack)).join(",")}]`
+      return `map[${[...value].map(([key, item]) => `${canonical(key, rootDir, stack)}:${canonical(item, rootDir, stack)}`).join(",")}]`
+    if (value instanceof Set) return `set[${[...value].map((item) => canonical(item, rootDir, stack)).join(",")}]`
     if (ArrayBuffer.isView(value))
       return `bytes:${new Bun.CryptoHasher("sha256").update(new Uint8Array(value.buffer, value.byteOffset, value.byteLength)).digest("hex")}`
     if (value instanceof ArrayBuffer) return `bytes:${new Bun.CryptoHasher("sha256").update(value).digest("hex")}`
@@ -79,7 +82,7 @@ export function canonical(value: unknown, stack: object[] = []): string {
       prototype === Object.prototype || prototype === null
         ? ""
         : ((value as { constructor?: { name?: string } }).constructor?.name ?? "?")
-    const own = keys.map((key) => `${JSON.stringify(key)}:${canonical(record[key], stack)}`).join(",")
+    const own = keys.map((key) => `${JSON.stringify(key)}:${canonical(record[key], rootDir, stack)}`).join(",")
     return `${name}{${own}}${name && !keys.length ? String(value) : ""}`
   } finally {
     stack.pop()
@@ -121,11 +124,11 @@ export async function buildCacheKeyParts(hamur: HamurContext): Promise<Record<st
   const { options } = hamur
   const parts: Record<string, string> = {}
   for (const name of Object.keys(options).toSorted())
-    parts[`config.${name}`] = sha256(canonical((options as unknown as Record<string, unknown>)[name]))
+    parts[`config.${name}`] = sha256(canonical((options as unknown as Record<string, unknown>)[name], options.rootDir))
   Object.assign(parts, {
-    preset: sha256(canonical(getPreset(options.preset))),
+    preset: sha256(canonical(getPreset(options.preset), options.rootDir)),
     mode: sha256(canonical(options.mode)),
-    env: sha256(canonical(hamur.env)),
+    env: sha256(canonical(hamur.env, options.rootDir)),
     routes: sha256(canonical(hamur.routeFilter?.patterns ?? null)),
     bun: sha256(`${Bun.version}+${Bun.revision}`),
     hamur: sha256(pkg.version),

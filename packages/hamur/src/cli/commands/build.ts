@@ -3,6 +3,7 @@ import { build as runBuild, closingAfter } from "../../build/build.ts"
 import { createContext, type HamurContext } from "../../build/context.ts"
 import { reportVersionWarnings } from "../../build/peers.ts"
 import { assetsPath } from "../../build/shared.ts"
+import { sourceDateEpoch } from "../../build/source-date.ts"
 import { readInsights, type RouteInsight } from "../../build/analyze.ts"
 import { applyRouteFilter, parseRoutePatterns } from "../../build/route-filter.ts"
 import { formatPhases, formatReport, formatRules } from "../../build/route-report.ts"
@@ -24,6 +25,7 @@ export async function buildWith(
 ): Promise<number | void> {
   if (ctx.values.archive && ctx.values.watch)
     throw new CliError("HAMUR_E0075", "--archive cannot be combined with --watch")
+  sourceDateEpoch(process.env)
   return ctx.values.watch ? watchBuild(ctx, overrides, generate) : buildOnce(ctx, overrides, generate)
 }
 

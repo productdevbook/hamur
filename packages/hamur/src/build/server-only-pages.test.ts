@@ -67,14 +67,14 @@ test("the client module of a server-only page holds its literal meta and its own
   const hamur = { adapter: adapter("react", true), options: { buildDir, rootDir } } as unknown as HamurContext
   const page: RouteRecord = { ...terms, file }
   const client = pageComponentFile(hamur, page, "client")
-  expect(client).toBe(join(buildDir, "server-pages", `terms-${Bun.hash(file).toString(36)}-client.js`))
+  expect(client).toBe(join(buildDir, "server-pages", `terms-${Bun.hash("app/pages/terms.tsx").toString(36)}-client.js`))
   const text = await Bun.file(client).text()
   expect(text).toBe(
-    `import { serverComponent } from "@hamur/adapter-react/runtime/client";\nexport default serverComponent("page:terms");\nimport ${JSON.stringify(join(rootDir, "app/pages/terms.css"))};\nexport const meta = {"serverOnly":true,"layout":"wide"};\n`,
+    `import { serverComponent } from "@hamur/adapter-react/runtime/client";\nexport default serverComponent("page:terms");\nimport "../../app/pages/terms.css";\nexport const meta = {"serverOnly":true,"layout":"wide"};\n`,
   )
   expect(text).not.toContain("terms.tsx")
   expect(await Bun.file(pageComponentFile(hamur, page, "server")).text()).toBe(
-    `import { serverComponent } from "@hamur/adapter-react/runtime/server";\nimport component from ${JSON.stringify(file)};\nexport default serverComponent("page:terms", component);\nexport { meta } from ${JSON.stringify(file)};\n`,
+    `import { serverComponent } from "@hamur/adapter-react/runtime/server";\nimport component from ${JSON.stringify(file)};\nexport default serverComponent("page:terms", component);\nexport { meta } from "../../app/pages/terms.tsx";\n`,
   )
   expect(pageComponentFile(hamur, about, "client")).toBe(about.file)
   expect(pageComponentFile({ ...hamur, adapter: adapter("html", false) } as HamurContext, page, "client")).toBe(file)

@@ -2,6 +2,7 @@ import { dirname, join, resolve, sep } from "node:path"
 import { shownPath } from "../config/errors.ts"
 import { buildLogger } from "../log/index.ts"
 import { parseFirst } from "./asset-url.ts"
+import { importPath } from "./paths.ts"
 import type { HamurContext } from "./context.ts"
 import { adapterPackageOf } from "../kit/context.ts"
 import {
@@ -691,16 +692,22 @@ function bindingsOf(statement: ImportStatement, code: string): ImportBinding[] {
   }))
 }
 
-function specifierFor(specifier: string, file: string): string {
+function specifierFor(specifier: string, file: string, chunk: string): string {
   if (!specifier.startsWith("./") && !specifier.startsWith("../")) return specifier
   const query = specifier.indexOf("?")
   return query === -1
-    ? resolve(dirname(file), specifier)
-    : `${resolve(dirname(file), specifier.slice(0, query))}${specifier.slice(query)}`
+    ? importPath(chunk, resolve(dirname(file), specifier))
+    : `${importPath(chunk, resolve(dirname(file), specifier.slice(0, query)))}${specifier.slice(query)}`
 }
 
-/** The import statements of `names`, in the file's order, relative specifiers made absolute and attributes kept. */
-function importsOf(names: ReadonlySet<string>, statements: ImportStatement[], code: string, file: string): string[] {
+/** The import statements of `names`, in the file's order, relative specifiers rewritten from `chunk` and attributes kept. */
+function importsOf(
+  names: ReadonlySet<string>,
+  statements: ImportStatement[],
+  code: string,
+  file: string,
+  chunk: string,
+): string[] {
   const lines: string[] = []
   for (const statement of statements) {
     const used = bindingsOf(statement, code).filter((binding) => names.has(binding.local))
@@ -708,7 +715,7 @@ function importsOf(names: ReadonlySet<string>, statements: ImportStatement[], co
     const text = code.slice(statement.start, statement.end)
     const tail = text.slice(text.lastIndexOf(statement.specifier) + statement.specifier.length + 1)
     const attributes = /^\s*((?:with|assert)\s*\{[^}]*\})/.exec(tail)?.[1]
-    const from = ` from ${JSON.stringify(specifierFor(statement.specifier, file))}${attributes ? ` ${attributes}` : ""};`
+    const from = ` from ${JSON.stringify(specifierFor(statement.specifier, file, chunk))}${attributes ? ` ${attributes}` : ""};`
     const type = statement.typeOnly ? "type " : ""
     const namespace = used.find((binding) => binding.kind === "namespace")
     const head = used.find((binding) => binding.kind === "default")
@@ -797,7 +804,7 @@ export function extractAsyncDataHandlers(code: string, options: ExtractOptions):
       continue
     }
     const source = [
-      ...importsOf(new Set(verdict.free), statements, code, options.file),
+      ...importsOf(new Set(verdict.free), statements, code, options.file, options.chunkFile("_")),
       `export default ${text};`,
       "",
     ].join("\n")
@@ -808,7 +815,7 @@ export function extractAsyncDataHandlers(code: string, options: ExtractOptions):
     edits.push({
       start: range.start,
       end: range.end,
-      text: `(...args) => import(${JSON.stringify(file)}).then((m) => m.default(...args))`,
+      text: `(...args) => import(${JSON.stringify(importPath(options.file, file))}).then((m) => m.default(...args))`,
     })
   }
   return { code: edits.length ? applyEdits(code, edits) : code, chunks, refused }

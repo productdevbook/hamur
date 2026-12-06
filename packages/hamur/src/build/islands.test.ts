@@ -91,13 +91,13 @@ async function appWith(page: string) {
 }
 
 test("an island page's client module holds its own stylesheets and meta.hydrate, never the page file", async () => {
-  const { hamur, file, rootDir } = await appWith(
+  const { hamur, file } = await appWith(
     `import "./post.css";\nimport { Island } from "@hamur/adapter-react";\nimport Counter from "../islands/Counter.tsx";\nimport { SECRET } from "../secret.ts";\nexport const meta = { hydrate: "islands" };\nexport default function Post() { return <Island component={Counter} />; }\n`,
   )
   const client = pageComponentFile(hamur, { ...post, file }, "client")
   expect(client).toBe(islandPageFile(hamur, { ...post, file }))
   const text = await readFile(client, "utf8")
-  expect(text).toContain(JSON.stringify(join(rootDir, "app/pages/post.css")))
+  expect(text).toContain(`import "../../app/pages/post.css";`)
   expect(text).toContain(`export const meta = { hydrate: "islands" };`)
   for (const absent of ["post.tsx", "Counter", "secret", "@hamur/adapter-react"]) expect(text).not.toContain(absent)
   expect(pageComponentFile(hamur, { ...post, file }, "server")).toBe(file)
@@ -114,7 +114,7 @@ test("an island's server module marks the real component with its chunk key", as
   const { hamur, rootDir } = await appWith("")
   const file = join(rootDir, "app/islands/blog/Like.tsx")
   const text = await readFile(islandServerFile(hamur, { name: "blog/Like", key: "islands/blog/Like", file }), "utf8")
-  expect(text).toContain(`import component from ${JSON.stringify(file)};`)
+  expect(text).toContain(`import component from "../../app/islands/blog/Like.tsx";`)
   expect(text).toContain(`export default markIsland(component, "islands/blog/Like");`)
 })
 

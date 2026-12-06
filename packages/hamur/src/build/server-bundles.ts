@@ -5,6 +5,7 @@ import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
+import { importPath } from "./paths.ts"
 
 /** A key of `build.serverBundles`. */
 export const SERVER_BUNDLE_ID = /^[a-z][a-z0-9-]*$/
@@ -103,7 +104,9 @@ export async function writeServerBundleEntries(bundles: ServerBundles): Promise<
   for (const branch of bundles.branches.values()) {
     await Bun.write(
       branch.entry,
-      [...branch.exports].map(([file, name]) => `export * as ${name} from ${JSON.stringify(file)};\n`).join(""),
+      [...branch.exports]
+        .map(([file, name]) => `export * as ${name} from ${JSON.stringify(importPath(branch.entry, file))};\n`)
+        .join(""),
     )
   }
 }

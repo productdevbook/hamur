@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { buildIdOf } from "../runtime/build-id.ts"
 import type { HamurContext } from "./context.ts"
 import { findPublicFile } from "./layers.ts"
+import { sourceDateEpoch } from "./source-date.ts"
 
 /** The version file in the public directory and at `<baseURL>`, outside `buildAssetsDir` whose files are all `immutable`. */
 export const VERSION_FILE = "_version.json"
@@ -38,10 +39,8 @@ export async function writeVersionFile(hamur: HamurContext, time: number): Promi
   const dir = join(hamur.options.outputDir, "public")
   await mkdir(dir, { recursive: true })
   const buildId = await buildIdOf(hamur.manifest)
-  const epoch = Number(process.env.SOURCE_DATE_EPOCH)
-  const fixed =
-    process.env.SOURCE_DATE_EPOCH !== undefined && process.env.SOURCE_DATE_EPOCH !== "" && Number.isFinite(epoch)
-  const written = fixed ? epoch * 1000 : await firstTime(hamur.options.cacheDir, buildId, time)
+  const epoch = sourceDateEpoch(process.env)
+  const written = epoch !== undefined ? epoch * 1000 : await firstTime(hamur.options.cacheDir, buildId, time)
   await writeFile(join(dir, VERSION_FILE), `${JSON.stringify({ buildId, time: written })}\n`)
   return written
 }

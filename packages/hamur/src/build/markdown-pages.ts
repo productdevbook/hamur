@@ -22,7 +22,7 @@ import { createImportReader } from "./import-attributes.ts"
 import { QUERY_NAMESPACE } from "./query.ts"
 import { matches } from "./transform-chain.ts"
 import { writeGenerated } from "./server-only-pages.ts"
-import { realPath } from "./paths.ts"
+import { importPath, realPath } from "./paths.ts"
 import { scanLayeredMarkdownComponents } from "./layers.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -98,7 +98,7 @@ export async function markdownImportModule(hamur: HamurContext, file: string): P
   const raw = markdown.html === true || hookHtml
   const html = fill ? `renderMarkdownAst(ast, { html: ${raw} })` : json(renderMarkdownAst(ast, { html: raw }))
   return [
-    ...(fill ? [fill.imports, `import { renderMarkdownAst } from ${json(RENDER)};`] : []),
+    ...(fill ? [fill.imports, `import { renderMarkdownAst } from ${json(importPath(file, RENDER))};`] : []),
     `export const ast = ${fill ? fill.fill(json(ast)) : json(ast)};`,
     `export const frontmatter = ${json(frontmatter)};`,
     `export const headings = ${json(headings)};`,

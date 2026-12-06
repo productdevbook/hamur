@@ -9,6 +9,7 @@ import type { Adapter } from "../adapter/types.ts"
 import type { HamurContext } from "./context.ts"
 import type { BuildTarget } from "./vfs.ts"
 import { isIslandPage, islandPageFile } from "./islands.ts"
+import { importPath } from "./paths.ts"
 
 /** Writes `contents` to `path` when the file holds something else, through a renamed temporary file, so a compile plugin reads it whole. */
 export function writeGenerated(path: string, contents: string): string {
@@ -66,22 +67,22 @@ export function pageComponentFile(hamur: HamurContext, route: RouteRecord, targe
     target,
     ...(target === "server" ? { file: route.file } : {}),
   })
+  const path = join(
+    hamur.options.buildDir,
+    "server-pages",
+    `${route.name.replace(/[^\w-]/g, "_")}-${Bun.hash(relative(hamur.options.rootDir, route.file)).toString(36)}-${target}${extension}`,
+  )
   const q = JSON.stringify
   let own: string
-  if (target === "server") own = `export { meta } from ${q(route.file)};\n`
+  if (target === "server") own = `export { meta } from ${q(importPath(path, route.file))};\n`
   else {
     const { meta, css } = serverPageOf(
       route.file,
       readFileSync(route.file, "utf8"),
       relative(hamur.options.rootDir, route.file),
     )
-    own = `${css.map((path) => `import ${q(path.startsWith(".") ? join(dirname(route.file), path) : path)};\n`).join("")}export const meta = ${q(meta)};\n`
+    own = `${css.map((spec) => `import ${q(spec.startsWith(".") ? importPath(path, join(dirname(route.file), spec)) : spec)};\n`).join("")}export const meta = ${q(meta)};\n`
   }
-  const path = join(
-    hamur.options.buildDir,
-    "server-pages",
-    `${route.name.replace(/[^\w-]/g, "_")}-${Bun.hash(route.file).toString(36)}-${target}${extension}`,
-  )
   return writeGenerated(path, `${contents}${own}`)
 }
 

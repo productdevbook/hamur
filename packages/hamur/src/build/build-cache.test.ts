@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "bun:test"
 import { mkdir, readdir, rm, symlink, utimes, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addBuildLogSink, setBuildLogLevel } from "../log/index.ts"
 import { build } from "./build.ts"
-import { buildCacheDir, canonical, pruneBuildCache } from "./build-cache.ts"
+import { buildCacheDir, buildCacheKeyParts, canonical, pruneBuildCache } from "./build-cache.ts"
 import { createContext } from "./context.ts"
 
 const apps: FakeApp[] = []
@@ -66,6 +67,9 @@ async function publicFiles(root: string): Promise<Record<string, string>> {
     ),
   )
 }
+
+const sha256Of = (parts: Record<string, string>) =>
+  new Bun.CryptoHasher("sha256").update(canonical(parts)).digest("hex")
 
 const expectHit = (result: { restored: boolean; miss?: string }) =>
   expect(result.restored, `missed: ${result.miss}`).toBe(true)
@@ -190,4 +194,24 @@ test("canonical sorts keys and reads functions, RegExps and toJSON values", () =
   const cyclic: Record<string, unknown> = {}
   cyclic.self = cyclic
   expect(canonical(cyclic)).toBe(`{"self":cycle}`)
+})
+
+test("canonical writes a path under rootDir from <rootDir> and keeps one outside it", () => {
+  expect(canonical({ dir: "/work/a/app/.output", root: "/work/a/app" }, "/work/a/app")).toBe(
+    `{"dir":"<rootDir>/.output","root":"<rootDir>"}`,
+  )
+  expect(canonical("/work/a/app-other/x", "/work/a/app")).toBe(`"/work/a/app-other/x"`)
+})
+
+test("one app in two directories has one key; a config path outside rootDir that differs gives another", async () => {
+  const keyOf = async (config: string) => {
+    const created = await createApp(files, config)
+    apps.push(created)
+    return sha256Of(await buildCacheKeyParts(await createContext({ rootDir: created.root, dotenv: ".env" })))
+  }
+  const config = `export default { framework: "fake", preset: "static", build: { cache: true } };`
+  expect(await keyOf(config)).toBe(await keyOf(config))
+  const outside = (dir: string) =>
+    `export default { framework: "fake", preset: "static", build: { cache: true }, cacheDir: ${JSON.stringify(join(tmpdir(), dir))} };`
+  expect(await keyOf(outside("hamur-cache-a"))).not.toBe(await keyOf(outside("hamur-cache-b")))
 })

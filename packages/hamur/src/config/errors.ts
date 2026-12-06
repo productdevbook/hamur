@@ -1,4 +1,4 @@
-import { isAbsolute, relative } from "node:path"
+import { shownPath } from "../build/paths.ts"
 import { DiagnosticError } from "../shared/diagnostics.ts"
 
 /** A problem in the user's config or root directory; the CLI prints its message without a stack. */
@@ -13,10 +13,7 @@ export interface LogPosition {
   lineText?: string
 }
 
-export function shownPath(rootDir: string, file: string): string {
-  const path = relative(rootDir, file)
-  return path === "" || path.startsWith("..") || isAbsolute(path) ? file : path.split("\\").join("/")
-}
+export { shownPath }
 
 /** `file:line:column: message`, then the source line and a caret under the column. */
 export function formatPosition(rootDir: string, message: string, position: LogPosition): string {

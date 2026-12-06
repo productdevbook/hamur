@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { cpuMicros, exitCode, processGroup, rotated, routeCheck, rssKb } from "./measure.ts"
+import { cpuMicros, exitCode, outputComparison, processGroup, rotated, routeCheck, rssKb } from "./measure.ts"
 
 const STAT =
   "48213 (bun (dev) x) S 48200 48213 48100 0 -1 4194560 120345 0 12 0 1523 477 0 0 20 0 14 0 8192031 4531150848 98765 18446744073709551615 4194304 4195000 140737488 0 0 0 0 16781312 0 0 0 0 17 3 0 0 0 0 0"
@@ -86,4 +86,25 @@ test("routeCheck asks for at most 32 routes at a time", async () => {
   })
   expect(check.answered).toBe(100)
   expect(peak).toBe(32)
+})
+
+test("outputComparison ignores report.json and trace.json, counts every file and names the first two that differ", () => {
+  const first = new Map([
+    ["report.json", "1"],
+    ["trace.json", "1"],
+    ["server/index.mjs", "a"],
+    ["server/chunks/x.mjs.map", "a"],
+    ["public/a.js", "a"],
+    ["public/b.js", "a"],
+  ])
+  expect(outputComparison(first, new Map([...first, ["report.json", "2"], ["trace.json", "2"]]))).toEqual({
+    line: "same output in another directory: 6 files, identical except report.json and trace.json",
+  })
+  const line = "same output in another directory: 3 of 7 files differ (public/c.js, server/chunks/x.mjs.map, … 1 more)"
+  expect(
+    outputComparison(
+      first,
+      new Map([...first, ["server/index.mjs", "b"], ["server/chunks/x.mjs.map", "b"], ["public/c.js", "a"]]),
+    ),
+  ).toEqual({ line, failure: line })
 })

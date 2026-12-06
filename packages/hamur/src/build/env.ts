@@ -11,7 +11,7 @@ import type { HamurContext } from "./context.ts"
 import { sourceDirs } from "./layers.ts"
 import { realPath } from "./paths.ts"
 import { closing, findCalls, mask, members } from "./source-scan.ts"
-import { importPath } from "./typegen.ts"
+import { typeImportPath } from "./typegen.ts"
 
 const RUNTIME_ENV = join(import.meta.dir, "../runtime/env.ts")
 const DEFINE_ENV = join(import.meta.dir, "../config/env.ts")
@@ -495,7 +495,7 @@ export function envVarsDts(hamur: HamurContext): string {
   const dir = join(hamur.options.buildDir, "types")
   const declarations = hamur.env?.declarations ?? []
   const type = ({ name, file }: EnvDeclaration) =>
-    `import("hamur").EnvOutput<typeof import(${q(importPath(dir, file))})["default"][${q(name)}]>`
+    `import("hamur").EnvOutput<typeof import(${q(typeImportPath(dir, file))})["default"][${q(name)}]>`
   const module = (specifier: string, list: EnvDeclaration[]) => [
     `declare module ${q(specifier)} {`,
     ...list.flatMap((declaration) => [
@@ -532,7 +532,7 @@ export function envNamesDts(hamur: HamurContext): string {
     "  interface HamurEnv {",
     ...(hamur.env?.declarations ?? []).flatMap((declaration) => [
       ...jsdoc(declaration.description, "    "),
-      `    ${q(declaration.name)}: import("hamur").EnvOutput<typeof import(${q(importPath(dir, declaration.file))})["default"][${q(declaration.name)}]>;`,
+      `    ${q(declaration.name)}: import("hamur").EnvOutput<typeof import(${q(typeImportPath(dir, declaration.file))})["default"][${q(declaration.name)}]>;`,
     ]),
     "  }",
     "}",

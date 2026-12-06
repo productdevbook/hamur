@@ -52,7 +52,7 @@ interface TypeFile {
 }
 
 /** A path relative to `from`, with `./` and without a script extension, for `import("...")` in a type file. */
-export function importPath(from: string, file: string): string {
+export function typeImportPath(from: string, file: string): string {
   const path = relative(from, file)
     .replace(/\\/g, "/")
     .replace(/\.[cm]?[jt]sx?$/, "")
@@ -202,7 +202,7 @@ function searchDts(hamur: HamurContext): string {
   const lines = withSlots(hamur.routes).map((route) => {
     if (!included(route.file) || isMarkdownPage(route.file))
       return `    ${q(route.name)}: Record<string, string | string[]>;`
-    const mod = `typeof import(${q(importPath(dir, route.file))})`
+    const mod = `typeof import(${q(typeImportPath(dir, route.file))})`
     return `    ${q(route.name)}: ${mod} extends { search: infer S extends StandardSchemaV1 } ? StandardSchemaV1.InferOutput<S> : Record<string, string | string[]>;`
   })
   return [
@@ -221,7 +221,7 @@ function loadersDts(hamur: HamurContext): string {
   const included = inAppProgram(hamur)
   const dataOf = (loader: string, blocking?: false) => {
     if (!included(loader)) return "unknown"
-    const data = `Awaited<ReturnType<typeof import(${q(importPath(dir, loader))})["load"]>>`
+    const data = `Awaited<ReturnType<typeof import(${q(typeImportPath(dir, loader))})["load"]>>`
     return blocking === false ? `Promise<${data}>` : data
   }
   const lines = withSlots(hamur.routes)
@@ -250,7 +250,7 @@ function entriesTs(hamur: HamurContext): string {
   const lines = [...parents]
     .filter(([route]) => !route.pathless && included(route.loader!))
     .flatMap(([route, above], index) => [
-      `import { entries as entries${index} } from ${q(importPath(dir, route.loader!))};`,
+      `import { entries as entries${index} } from ${q(typeImportPath(dir, route.loader!))};`,
       `entries${index} satisfies Entries<${q(route.name)}${above ? `, ${q(above.name)}` : ""}>;`,
     ])
   return [`import type { Entries } from "hamur/app";`, ...lines, "export {};", ""].join("\n")
@@ -368,7 +368,7 @@ function routeTable(
   const exact = new Map<string, { leaf: number; path: string; methods: Map<string, string> }>()
   const dynamicPaths = new Map<string, { segments: string; rank: number[][]; methods: Map<string, string> }>()
   for (const route of hamur.serverRoutes) {
-    const handler = `typeof import(${q(importPath(dir, route.file))})[${q(route.fn.export)}]`
+    const handler = `typeof import(${q(typeImportPath(dir, route.file))})[${q(route.fn.export)}]`
     const key =
       route.fn.raw || !route.method || ["GET", "HEAD", "OPTIONS", "CONNECT", "TRACE"].includes(route.method)
         ? "query"
@@ -461,7 +461,7 @@ function websocketDts(hamur: HamurContext): string {
     const entry =
       socketFraming(readSocketKeys(route.fn.file, route.fn.export)) === undefined
         ? RAW_SOCKET
-        : `SocketEntry<typeof import(${q(importPath(dir, route.file))})[${q(route.fn.export)}]>`
+        : `SocketEntry<typeof import(${q(typeImportPath(dir, route.file))})[${q(route.fn.export)}]>`
     for (const pattern of urlPatterns(route.path, false)) {
       if (pattern.dynamic) {
         const key = `${pattern.segments} ${JSON.stringify(pattern.rank)}`
@@ -503,7 +503,7 @@ function functionsDts(hamur: HamurContext): string {
   const dir = join(hamur.options.buildDir, "types")
   const table: string[] = []
   for (const found of doorFiles(hamur)) {
-    const source = q(importPath(dir, found.file))
+    const source = q(typeImportPath(dir, found.file))
     for (const { export: name, id, label } of found.exports) {
       const type = `typeof import(${source})[${q(name)}]`
       table.push(
@@ -525,7 +525,7 @@ async function writeDoorTypes(hamur: HamurContext): Promise<void> {
   await rm(dir, { recursive: true, force: true })
   for (const root of roots.filter(({ door }) => isFile(door))) {
     const lines = (doors.get(root.door) ?? []).flatMap(({ name, file, exported }, index) => [
-      `declare const handler${index}: typeof import(${q(importPath(dir, file))})[${q(exported)}];`,
+      `declare const handler${index}: typeof import(${q(typeImportPath(dir, file))})[${q(exported)}];`,
       `export { handler${index} as ${name} };`,
     ])
     await Bun.write(join(dir, `${doorTypeName(root)}.d.ts`), [...lines, "export {};", ""].join("\n"))
@@ -907,14 +907,14 @@ async function graphqlDts(hamur: HamurContext): Promise<string | undefined> {
   const state = hamur.graphql
   if (!state?.compact && (await Bun.file(join(dir, "graphql.d.ts")).exists())) return undefined
   const compact = state?.compact ?? { v: 1, roots: { query: "Query" }, types: [], directives: [] }
-  return graphqlTypes(compact, state?.files.contextFile ? importPath(dir, state.files.contextFile) : undefined)
+  return graphqlTypes(compact, state?.files.contextFile ? typeImportPath(dir, state.files.contextFile) : undefined)
 }
 
 async function configDts(hamur: HamurContext): Promise<string> {
   const { runtimeConfig, buildDir } = hamur.options
   const { public: publicConfig, ...server } = runtimeConfig
   const transported = (await readTransportFiles(hamur)).map(
-    ({ file }) => `TransportedOf<typeof import(${q(importPath(join(buildDir, "types"), file))})["transport"]>`,
+    ({ file }) => `TransportedOf<typeof import(${q(typeImportPath(join(buildDir, "types"), file))})["transport"]>`,
   )
   return [
     // The server context reaches hamur/app's registry only by a relative path, and then the augmentation alone does not merge (typescript 7.0.2).
@@ -1023,7 +1023,7 @@ async function pluginsDts(hamur: HamurContext): Promise<string> {
       if (APP_CONTEXT_KEYS.has(key))
         throw new Error(`App plugin "${pluginName(src)}" provides "${key}", which the app context already has`)
     }
-    imports.push(`import type plugin_${provides.length} from ${q(importPath(dir, src))};`)
+    imports.push(`import type plugin_${provides.length} from ${q(typeImportPath(dir, src))};`)
     provides.push(`ProvidesOf<typeof plugin_${provides.length}>`)
   }
   if (!names.size) return "export {};\n"
@@ -1051,7 +1051,7 @@ function tasksDts(hamur: HamurContext): string {
       core !== undefined
         ? `    ${q(name)}: { payload: unknown; result: unknown };`
         : listener === undefined
-          ? `    ${q(name)}: TaskTypes<typeof import(${q(importPath(dir, file))}).default>;`
+          ? `    ${q(name)}: TaskTypes<typeof import(${q(typeImportPath(dir, file))}).default>;`
           : `    ${q(name)}: { payload: AppEventPayload<${q(listener)}>; result: unknown };`,
     ),
     "  }",
@@ -1064,7 +1064,7 @@ function tasksDts(hamur: HamurContext): string {
 function appEventsDts(hamur: HamurContext): string {
   const dir = join(hamur.options.buildDir, "types")
   const imports = hamur.appEvents.files.map(
-    ({ file }) => `AppEventPayloads<typeof import(${q(importPath(dir, file))}).default>`,
+    ({ file }) => `AppEventPayloads<typeof import(${q(typeImportPath(dir, file))}).default>`,
   )
   return [
     `import type { AppEventPayloads } from "hamur/server";`,
@@ -1083,7 +1083,7 @@ function islandsDts(hamur: HamurContext): string {
     `declare module "hamur/adapter" {`,
     "  interface HamurIslandDirectives {",
     ...kitState(hamur).islandDirectives.map(
-      ({ name, entry }) => `    ${q(name)}: Parameters<typeof import(${q(importPath(dir, entry))}).default>[1];`,
+      ({ name, entry }) => `    ${q(name)}: Parameters<typeof import(${q(typeImportPath(dir, entry))}).default>[1];`,
     ),
     "  }",
     "}",

@@ -895,7 +895,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     // A `.client.` file a specifier did not name (a package's export, tsconfig `paths`) reaches the server as itself.
     if (target === "server" && clientFile.test(file)) return clientOnlyStub(code, SCANNABLE.test(file))
     if (doorDirs.some(({ door }) => door === file))
-      return doorModule(doors().doors.get(file) ?? [], target, baseURL, hamur.closedHandlers)
+      return doorModule(file, doors().doors.get(file) ?? [], target, baseURL, hamur.closedHandlers)
     const found = code.includes(DEFINE) ? doors().files.get(file) : undefined
     if (!found) return undefined
     return target === "client" ? clientStubModule(found, baseURL) : `${code}${serverNaming(found, baseURL)}`

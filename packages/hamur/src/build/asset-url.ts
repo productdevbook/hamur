@@ -4,7 +4,7 @@ import { formatPosition, shownPath } from "../config/errors.ts"
 import { mapImport } from "./imports.ts"
 import type { HamurContext } from "./context.ts"
 import { serverOnlyFile } from "./import-guard.ts"
-import { fromRealPath } from "./paths.ts"
+import { fromRealPath, importPath } from "./paths.ts"
 import { SCRIPT_EXTENSIONS } from "./query.ts"
 import { applyEdits, closing, findCalls, mask, members, type Edit } from "./source-scan.ts"
 import type { ChainStep } from "./transform-chain.ts"
@@ -162,7 +162,7 @@ export async function rewriteAssetUrls(code: string, file: string, scope: AssetU
     names.add("__hamurAssetBase").add("__hamurAssetPick")
   }
   if (!edits.length) return undefined
-  const statement = `import { ${[...names].sort().join(", ")} } from ${JSON.stringify(RUNTIME)};`
+  const statement = `import { ${[...names].sort().join(", ")} } from ${JSON.stringify(importPath(file, RUNTIME))};`
   const body = applyEdits(code, edits)
   if (body.startsWith("#!")) {
     const line = body.indexOf("\n")

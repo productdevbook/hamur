@@ -8,8 +8,10 @@ import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import type { HamurContext } from "./context.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
+import { importPath } from "./paths.ts"
 
 const RUNTIME = join(import.meta.dir, "../runtime/asset-base.ts")
+const runtimeFrom = (file: string) => JSON.stringify(importPath(join(root, file), RUNTIME))
 let root = ""
 const messages: string[] = []
 const url = async (file: string) => `/_hamur/${file.slice(root.length + 1).replace(/[/.]/g, "-")}`
@@ -38,7 +40,7 @@ afterEach(() => void (messages.length = 0))
 test("a relative literal becomes the asset URL over __hamurAssetBase(), with the import on the first line", async () => {
   const out = await rewrite(`export const a = 1;\nexport const u = new URL('./a.svg', import.meta.url);\n`)
   expect(out).toBe(
-    `import { __hamurAssetBase } from ${JSON.stringify(RUNTIME)}; export const a = 1;\nexport const u = new URL("/_hamur/app-pages-a-svg", __hamurAssetBase());\n`,
+    `import { __hamurAssetBase } from ${runtimeFrom("app/pages/x.ts")}; export const a = 1;\nexport const u = new URL("/_hamur/app-pages-a-svg", __hamurAssetBase());\n`,
   )
   expect(messages).toEqual([])
 })

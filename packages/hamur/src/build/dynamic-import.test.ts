@@ -9,23 +9,25 @@ import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { rewriteDynamicImports } from "./dynamic-import.ts"
 
-const RUNTIME = join(import.meta.dir, "../runtime/dynamic.ts")
+const FILE = join(import.meta.dir, "app/pages/x.ts")
 const WARNING = "import() with a computed specifier is not bundled; it loads at run time from the page's URL"
 
 test("a template with a static directory and an extension becomes a lookup over its glob, with the import on the first line", () => {
-  const out = rewriteDynamicImports("export const load = (lang) => import(`./loc/${lang}.json`);\n")
+  const out = rewriteDynamicImports("export const load = (lang) => import(`./loc/${lang}.json`);\n", FILE)
   expect(out.code).toBe(
-    `import { __hamurDynamicImport } from ${JSON.stringify(RUNTIME)}; export const load = (lang) => __hamurDynamicImport(import.meta.glob("./loc/*.json"), \`./loc/\${lang}.json\`);\n`,
+    `import { __hamurDynamicImport } from "../../../runtime/dynamic.ts"; export const load = (lang) => __hamurDynamicImport(import.meta.glob("./loc/*.json"), \`./loc/\${lang}.json\`);\n`,
   )
   expect(out.computed).toEqual([])
 })
 
 test("each variable part is one segment, and ../ and a static prefix are kept", () => {
-  expect(rewriteDynamicImports("import(`../a/${x}/b-${y}.ts`)").code).toContain(`import.meta.glob("../a/*/b-*.ts")`)
+  expect(rewriteDynamicImports("import(`../a/${x}/b-${y}.ts`)", FILE).code).toContain(
+    `import.meta.glob("../a/*/b-*.ts")`,
+  )
 })
 
 test("a shebang stays on the first line", () => {
-  expect(rewriteDynamicImports("#!/usr/bin/env bun\nimport(`./a/${x}.ts`)").code).toStartWith(
+  expect(rewriteDynamicImports("#!/usr/bin/env bun\nimport(`./a/${x}.ts`)", FILE).code).toStartWith(
     "#!/usr/bin/env bun\nimport { __hamurDynamicImport } from ",
   )
 })
@@ -33,7 +35,7 @@ test("a shebang stays on the first line", () => {
 test("forms the rewrite does not take are reported as computed, with line and column", () => {
   const code =
     "import(`${pkg}`);\nimport(`./${x}.json`);\nimport(`./a/${x}`);\nimport(`./a/${x}.${ext}`);\n  import('./a/' + x + '.json');\nimport(name);\nimport(`pkg/${x}.js`);"
-  const out = rewriteDynamicImports(code)
+  const out = rewriteDynamicImports(code, FILE)
   expect(out.code).toBeUndefined()
   expect(out.computed).toEqual([1, 2, 3, 4, 5, 6, 7].map((line) => ({ line, column: line === 5 ? 3 : 1 })))
 })
@@ -41,15 +43,18 @@ test("forms the rewrite does not take are reported as computed, with line and co
 test("a literal specifier, a plain template, a property call, a string and a comment are not computed", () => {
   const out = rewriteDynamicImports(
     "import('./a.ts'); import(`./a.ts`); x.import(y); const s = 'import(z)'; // import(w)\n/* import(v) */",
+    FILE,
   )
   expect(out).toEqual({ computed: [] })
 })
 
 test("either ignore comment silences the warning, and an ignored template that would be rewritten still is", () => {
   expect(
-    rewriteDynamicImports("import(/* @hamur-ignore */ pkg); import(/* @vite-ignore */ `${pkg}`);").computed,
+    rewriteDynamicImports("import(/* @hamur-ignore */ pkg); import(/* @vite-ignore */ `${pkg}`);", FILE).computed,
   ).toEqual([])
-  expect(rewriteDynamicImports("import(/* @vite-ignore */ `./a/${x}.ts`)").code).toContain("__hamurDynamicImport(")
+  expect(rewriteDynamicImports("import(/* @vite-ignore */ `./a/${x}.ts`)", FILE).code).toContain(
+    "__hamurDynamicImport(",
+  )
 })
 
 test("the helper returns the entry's promise and rejects an unknown key", async () => {

@@ -41,6 +41,7 @@ import { checkRedirectFiles } from "./redirects.ts"
 import { writeRouteManifest } from "./route-manifest.ts"
 import { buildServiceWorker, checkServiceWorkerConflict } from "./service-worker.ts"
 import { checkVersionFile, writeVersionFile } from "./version-file.ts"
+import { sourceDateEpoch } from "./source-date.ts"
 import { writePayloadList } from "./payload-files.ts"
 import { keepBuilds } from "./skew.ts"
 import { routeManifest } from "./modules.ts"
@@ -301,6 +302,7 @@ async function runSteps(
   }
   await mkdir(options.outputDir, { recursive: true })
   const source = presetSource(preset.name)
+  const epoch = sourceDateEpoch(process.env)
   const info: {
     preset: string
     mode: string
@@ -319,7 +321,7 @@ async function runSteps(
     ...(source ? { presetSource: source } : {}),
     mode: options.mode,
     version: pkg.version,
-    buildTime: new Date().toISOString(),
+    buildTime: new Date(epoch === undefined ? Date.now() : epoch * 1000).toISOString(),
     routes: routePaths(hamur.routes),
     prerendered: [],
     ...(hamur.routeFilter ? { routeFilter: hamur.routeFilter.patterns } : {}),
