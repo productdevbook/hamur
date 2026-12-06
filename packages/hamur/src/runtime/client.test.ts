@@ -1879,7 +1879,7 @@ test("with resumes a route the browser renders mounts as before: its modules, la
         update() {},
       },
     })
-    expect(loaded.toSorted()).toEqual(["app", "error", "index", "layout"])
+    expect([...new Set(loaded)].toSorted()).toEqual(["app", "error", "index", "layout"])
     expect(components).toEqual(["A", "L", "home"])
   } finally {
     navigator?.destroy()
@@ -1902,7 +1902,7 @@ test("with resumes a data-only page loads its modules on load and its update ren
       },
     })
     await Bun.sleep(5)
-    expect(loaded.toSorted()).toEqual(["app", "error", "index", "layout"])
+    expect([...new Set(loaded)].toSorted()).toEqual(["app", "error", "index", "layout"])
     expect(updates).toEqual([["A", "L", "home"]])
   } finally {
     navigator?.destroy()

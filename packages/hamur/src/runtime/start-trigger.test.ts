@@ -37,7 +37,9 @@ beforeEach(() => {
       addEventListener: (type: string, fn: (event: Event) => void, capture?: boolean) =>
         void listeners.push({ type, fn, capture: capture === true }),
       removeEventListener: (type: string, fn: (event: Event) => void, capture?: boolean) => {
-        listeners = listeners.filter((entry) => !(entry.type === type && entry.fn === fn && entry.capture === capture))
+        listeners = listeners.filter(
+          (entry) => !(entry.type === type && entry.fn === fn && entry.capture === (capture === true)),
+        )
       },
     },
   }

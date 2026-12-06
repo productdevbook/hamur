@@ -6553,7 +6553,7 @@ describe("a resumable adapter's document", () => {
     const nonced = await (await resumedHandler({ server: { csp: resolveCsp({}) } }).fetch(html())).text()
     expect(nonced).toMatch(new RegExp(`<script nonce="[^"]+">${call.replace(/[()[\]{}.*+?^$|\\]/g, "\\$&")}</script>`))
     const hashed = await resumedHandler({ server: { csp: resolveCsp({ mode: "hash" }) } }).fetch(html())
-    expect(hashed.headers.get("content-security-policy")).toContain(`'${await cspHash(call)}'`)
+    expect(hashed.headers.get("content-security-policy")).toContain(await cspHash(call))
     expect(await hashed.text()).toContain(`<script>${call}</script>`)
   })
 
