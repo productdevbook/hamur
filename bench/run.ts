@@ -272,7 +272,7 @@ async function prepare(app: App) {
     JSON.stringify({ name: `bench-${app}-app`, private: true, type: "module", dependencies }, null, 2),
   )
   const t0 = performance.now()
-  run(["bun", "install"], dir)
+  run(["bun", "install", "--frozen-lockfile"], dir)
   const installSeconds = (performance.now() - t0) / 1000
   const installKb = duKb(join(dir, "node_modules"))
   if (app === "hamur-react")
@@ -437,7 +437,7 @@ async function graphqlScenario(): Promise<Section[]> {
       2,
     ),
   )
-  if (!latencyOnly) run(["bun", "install"], yogaDir)
+  if (!latencyOnly) run(["bun", "install", "--frozen-lockfile"], yogaDir)
 
   const post = async (origin: string) => {
     const response = await fetch(`${origin}${GQL_PATH}`, {
