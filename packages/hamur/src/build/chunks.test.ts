@@ -77,6 +77,48 @@ describe("importEdits", () => {
     expect(rewrite(`import{x}from"/_hamur/chunk-bbbb2222.js"`)).toBe(`import{x}from"#hamur-chunk/0000000b"`)
   })
 
+  test("reads the imports the way a scan of every position does, a quote a literal closes included", () => {
+    const literal = /(\bfrom\s*|\bimport\s*|\bimport\s*\(\s*)(["'`])([^"'`\\\n]*)\2(\s*\))?/g
+    const expected = (code: string) => {
+      const edits: Array<{ start: number; end: number }> = []
+      for (const found of code.matchAll(literal)) {
+        if (!targets.has(found[3]!)) continue
+        const start = found[1]!.includes("(") && found[4] !== undefined ? found.index : found.index + found[1]!.length
+        edits.push({
+          start,
+          end:
+            found[1]!.includes("(") && found[4] !== undefined
+              ? found.index + found[0].length
+              : start + found[3]!.length + 2,
+        })
+      }
+      return edits
+    }
+    const a = `"/_hamur/chunk-aaaa1111.js"`
+    for (const code of [
+      `from"x from "/_hamur/chunk-aaaa1111.js"`,
+      `from "/_hamur/chunk-aaaa1111.js" from "/_hamur/chunk-bbbb2222.js"`,
+      `from"from"from"from"${a}`,
+      `import"x"import${a}`,
+      `xfrom${a};yimport${a};_import(${a})`,
+      `import\u00a0(\n${a}\u2028)`,
+      `import(${a} + 1)`,
+      `import (${a}`,
+      `from\n${a}\n)`,
+      `'import "' + ${a}`,
+      `import \`/_hamur/chunk-aaaa1111.js\` from '/_hamur/chunk-aaaa1111.js"`,
+      `(import "/_hamur/chunk-aaaa1111.js"), x = from"/_hamur/client-entry-cccc3333.js"`,
+    ]) {
+      const edits = importEdits(code, targets)
+      expect(edits.map(({ start, end }) => ({ start, end }))).toEqual(expected(code))
+    }
+  })
+
+  test("a URL with a quote in its base is left alone, as a scan of every position leaves it", () => {
+    const quoted = new Map([["https://cdn.example.com/it's/chunk-aaaa1111.js", { specifier: "#hamur-chunk/0000000a" }]])
+    expect(importEdits(`import"https://cdn.example.com/it's/chunk-aaaa1111.js"`, quoted)).toEqual([])
+  })
+
   test("a mapped position after a rewrite on the same line points at the same source line and column", async () => {
     const dir = await mkdtemp(join(tmpdir(), "hamur-chunks-"))
     dirs.push(dir)

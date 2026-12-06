@@ -72,6 +72,21 @@ const cases: Array<[string, Record<string, string>, string[], string, boolean]> 
     true,
   ],
   [
+    "one #… specifier that two folders' package.json map to different files",
+    {
+      "package.json": JSON.stringify({ name: "fixture", type: "module", imports: { "#app/*": "./app/*" } }),
+      [PAGE]: `import { a } from "../a/part.ts";\nimport { b } from "../b/part.ts";\nexport default () => a + b;`,
+      "app/a/part.ts": `import { u } from "#app/util.ts";\nexport const a = u;`,
+      "app/b/package.json": JSON.stringify({ imports: { "#app/*": "./server/*" } }),
+      "app/b/part.ts": `import { u } from "#app/util.ts";\nexport const b = u;`,
+      "app/util.ts": `export const u = "u";`,
+      "app/b/server/util.ts": `export const u = "s";`,
+    },
+    ["app/a/part.ts", "app/b/part.ts"],
+    "",
+    true,
+  ],
+  [
     "an allowed import",
     {
       [PAGE]: `import { ok } from "../utils/ok.ts";\nexport default () => ok;`,

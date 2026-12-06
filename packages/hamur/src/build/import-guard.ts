@@ -380,6 +380,9 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   /** The `#hamur/<filename>` of each `addTemplate({ server: true })`. */
   const serverTemplates = () =>
     hamur.templates.filter((template) => template.server).map((template) => `#hamur/${template.filename}`)
+  let builtTemplates: Set<string> | undefined
+  const isServerTemplate = (path: string) =>
+    dev ? serverTemplates().includes(path) : (builtTemplates ??= new Set(serverTemplates())).has(path)
 
   const packageFile = packageFiles(roots, appDirs)
 
@@ -450,6 +453,33 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     } catch {}
     if (!dev) resolutions.set(key, file)
     return file
+  }
+
+  /** What a specifier alone decides, whoever imports it: its file, the name a message gives it and the rules it breaks. */
+  interface Verdict {
+    file: string | undefined
+    label: string
+    specifierReason: string | undefined
+    denied: string | undefined
+  }
+  const verdicts = new Map<string, Verdict>()
+
+  function verdictOf(path: string, resolveDir: string): Verdict {
+    const key = `${resolveDir}\0${path}`
+    const known = dev ? undefined : verdicts.get(key)
+    if (known) return known
+    const file = resolveFile(path, resolveDir)
+    const verdict: Verdict = {
+      file,
+      label:
+        file && (path.startsWith(".") || isAbsolute(path) || mapped(path, resolveDir) !== path)
+          ? shownPath(rootDir, file)
+          : path,
+      specifierReason: target === "client" ? clientSpecifierReason(path, true) : undefined,
+      denied: matches(deny, path) ? `importProtection.${target}.deny` : undefined,
+    }
+    if (!dev) verdicts.set(key, verdict)
+    return verdict
   }
 
   function reaches(from: string | undefined, file: string): boolean {
@@ -751,7 +781,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
         `${SERVICE_WORKER_MODULE} can be imported only by the service worker (app/sw.ts and app/sw/); ${shownPath(rootDir, real)} imports it`,
       )
     }
-    if (target === "client" && serverTemplates().includes(path)) {
+    if (target === "client" && isServerTemplate(path)) {
       throw new Error(
         `${path} is a server template; import it from server code only (${real ? shownPath(rootDir, real) : (importer ?? "the build entry")})`,
       )
@@ -780,14 +810,8 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       )
     }
 
-    const specifierReason = target === "client" ? clientSpecifierReason(path, true) : undefined
-    const denied = matches(deny, path) ? `importProtection.${target}.deny` : undefined
-    const file = resolveFile(path, resolveDir)
+    const { file, label, specifierReason, denied } = verdictOf(path, resolveDir)
     if (file) link(importer, { file })
-    const label =
-      file && (path.startsWith(".") || isAbsolute(path) || mapped(path, resolveDir) !== path)
-        ? shownPath(rootDir, file)
-        : path
     if (target === "server") internalCheck(path, file, importer, real)
     if (specifierReason) refusal({ reason: specifierReason, label, importer: real, specifier: path })
     if (denied) refusal({ reason: denied, label, importer: real, specifier: path, rule: denied })
