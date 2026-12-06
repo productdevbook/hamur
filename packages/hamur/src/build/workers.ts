@@ -5,7 +5,7 @@ import { formatPosition, shownPath } from "../config/errors.ts"
 import { mapImport } from "./imports.ts"
 import { fileHash, sha256Hex } from "./assets.ts"
 import { parseFirst, position } from "./asset-url.ts"
-import { TRAILER, WORKER_PLACEHOLDER } from "./chunks.ts"
+import { WORKER_PLACEHOLDER, withoutTrailer } from "./chunks.ts"
 import type { HamurContext } from "./context.ts"
 import { importScanOf } from "./import-guard.ts"
 import { fromRealPath, realPath } from "./paths.ts"
@@ -270,7 +270,7 @@ export async function runWorkerBuild(
       .map(async (artifact) => ({ path: artifact.path.replace(/^\.\//, ""), bytes: await artifact.bytes() })),
   )
   return {
-    code: (await entry.text()).replace(TRAILER, ""),
+    code: withoutTrailer(await entry.text()),
     ...(map
       ? {
           map:

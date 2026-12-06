@@ -4,7 +4,7 @@ import { shownPath } from "../config/errors.ts"
 import { escapeHtml } from "../shared/escape.ts"
 import { shiftMappings } from "../shared/sourcemap.ts"
 import { fileHash } from "./assets.ts"
-import { applyEdits, editShifts, TRAILER, WORKER_PLACEHOLDER, type Edit } from "./chunks.ts"
+import { applyEdits, editShifts, WORKER_PLACEHOLDER, withoutTrailer, type Edit } from "./chunks.ts"
 import type { HamurContext, Manifest } from "./context.ts"
 import { CLIENT_ENTRY_INPUT } from "./manifest.ts"
 import { fromRealPath } from "./paths.ts"
@@ -71,7 +71,7 @@ export async function hashSingleBundle(
     return { start: found.index, end: found.index + found[0].length, text: JSON.stringify(url) }
   })
   const maps = sourcemap === "linked" || sourcemap === "external"
-  const body = maps ? applyEdits(code, edits).replace(TRAILER, "") : applyEdits(code, edits)
+  const body = maps ? withoutTrailer(applyEdits(code, edits)) : applyEdits(code, edits)
   const renamed = `${fileHash(body, hamur.options.build.hashSalt)}.js`
   let map = maps
     ? await readFile(`${file}.map`, "utf8").then(

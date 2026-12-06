@@ -5,16 +5,26 @@ import { isPlainObject } from "../shared/merge.ts"
 /** The conditions a target object is read with: Bun runs the build, and every Hamur bundle is ESM. */
 const CONDITIONS = new Set(["bun", "node", "import", "default"])
 
-interface Scope {
+export interface Scope {
   dir: string
   imports: Record<string, unknown>
 }
 
+/** The scope of each folder read so far, which one build keeps: it stats each folder's `package.json` once, not once per import. */
+export type ScopeCache = Map<string, Scope | undefined>
+
 const scopes = new Map<string, { mtime: number; scope: Scope | undefined }>()
 
 /** The nearest `package.json` above `from` (a file or a folder) and its `imports`, as Node reads a package scope. */
-function scopeOf(from: string): Scope | undefined {
+function scopeOf(from: string, cache?: ScopeCache): Scope | undefined {
+  const walked: string[] = []
+  const found = (scope: Scope | undefined) => {
+    if (cache) for (const dir of walked) cache.set(dir, scope)
+    return scope
+  }
   for (let dir = from; ; dir = dirname(dir)) {
+    if (cache?.has(dir)) return found(cache.get(dir))
+    walked.push(dir)
     const file = join(dir, "package.json")
     let mtime: number | undefined
     try {
@@ -22,16 +32,16 @@ function scopeOf(from: string): Scope | undefined {
     } catch {}
     if (mtime !== undefined) {
       const kept = scopes.get(file)
-      if (kept?.mtime === mtime) return kept.scope
+      if (kept?.mtime === mtime) return found(kept.scope)
       let imports: unknown
       try {
         imports = (JSON.parse(readFileSync(file, "utf8")) as { imports?: unknown }).imports
       } catch {}
       const scope = isPlainObject(imports) ? { dir, imports } : undefined
       scopes.set(file, { mtime, scope })
-      return scope
+      return found(scope)
     }
-    if (dirname(dir) === dir) return undefined
+    if (dirname(dir) === dir) return found(undefined)
   }
 }
 
@@ -62,9 +72,9 @@ export interface ImportMatch {
 }
 
 /** `specifier` through the `imports` of the nearest `package.json` above `from`, exact key first, then the `*` key with the longest prefix. */
-export function importsMatch(specifier: string, from: string): ImportMatch | undefined {
+export function importsMatch(specifier: string, from: string, cache?: ScopeCache): ImportMatch | undefined {
   if (!specifier.startsWith("#") || !from) return undefined
-  const scope = scopeOf(from)
+  const scope = scopeOf(from, cache)
   if (!scope) return undefined
   const place = (target: string) => (target.startsWith("./") ? resolve(scope.dir, target) : target)
   const exact = scope.imports[specifier]
@@ -99,7 +109,8 @@ export function importsMatch(specifier: string, from: string): ImportMatch | und
 }
 
 /** The file or package `specifier` names through `package.json` `imports`, or `specifier` itself when no entry names it. */
-export const mapImport = (specifier: string, from: string): string => importsMatch(specifier, from)?.path ?? specifier
+export const mapImport = (specifier: string, from: string, cache?: ScopeCache): string =>
+  importsMatch(specifier, from, cache)?.path ?? specifier
 
 const REMOVED_ALIAS = /^([~@])\/(.*)$/
 

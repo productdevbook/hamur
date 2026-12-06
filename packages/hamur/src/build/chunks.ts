@@ -173,7 +173,23 @@ export function dynamicImports(
   return imports
 }
 
-export const TRAILER = /(?:\n\/\/# (?:debugId|sourceMappingURL)=[^\n]*)+\n*$/
+const TRAILER_LINES = ["//# debugId=", "//# sourceMappingURL="]
+
+/**
+ * `code` without its trailing `//# debugId=` and `//# sourceMappingURL=` lines and the newlines after them, read from the end:
+ * a regular expression for it tries every newline of the file.
+ */
+export function withoutTrailer(code: string): string {
+  let end = code.length
+  while (end > 0 && code.charCodeAt(end - 1) === 10) end--
+  let cut = -1
+  for (let start = code.lastIndexOf("\n", end - 1); start !== -1; start = code.lastIndexOf("\n", end - 1)) {
+    if (!TRAILER_LINES.some((line) => code.startsWith(line, start + 1))) break
+    cut = end = start
+    if (end === 0) break
+  }
+  return cut === -1 ? code : code.slice(0, cut)
+}
 
 type Minify = Bun.BuildConfig["minify"]
 
@@ -368,7 +384,7 @@ export async function stableChunks(
         )
       edits.push({ start: found.index, end: found.index + found[0].length, text: JSON.stringify(url) })
     }
-    let body = applyEdits(code, edits).replace(TRAILER, "")
+    let body = withoutTrailer(applyEdits(code, edits))
     let map = await readFile(`${file}.map`, "utf8").then(
       (text) => JSON.parse(text) as SourceMapFile,
       () => undefined,
@@ -376,7 +392,7 @@ export async function stableChunks(
     if (map) map.mappings = shiftMappings(map.mappings, editShifts(code, edits))
     if (perFile) {
       const minified = await minifyFile(file, body, minify, map !== undefined)
-      body = minified.code.replace(TRAILER, "")
+      body = withoutTrailer(minified.code)
       if (map && minified.map)
         map = {
           ...map,

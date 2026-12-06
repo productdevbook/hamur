@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import type { HamurContext } from "./context.ts"
 import { formatPosition, shownPath } from "../config/errors.ts"
-import { mapImport } from "./imports.ts"
+import { mapImport, type ScopeCache } from "./imports.ts"
 import { packageNames } from "./call-sites.ts"
 import { sourceDirs } from "./layers.ts"
 import { DEFINE } from "./door.ts"
@@ -192,6 +192,11 @@ function serverOnlyReason(
   baseDirs: readonly string[],
 ): string | undefined {
   if (SERVER_ONLY.test(file) || SERVER_ONLY.test(path)) return ".server file"
+  return folderReason(file, serverDirs, baseDirs)
+}
+
+/** The part of `serverOnlyReason` that the folders holding `file` decide. */
+function folderReason(file: string, serverDirs: readonly string[], baseDirs: readonly string[]): string | undefined {
   for (const serverDir of serverDirs) if (insideFolded(file, serverDir) !== undefined) return "server/"
   for (const base of baseDirs) {
     const rel = insideFolded(file, base)
@@ -327,6 +332,8 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   const scanned = new Set<string>()
   const packageOf = packageNames()
   const resolutions = new Map<string, string | undefined>()
+  const scopes: ScopeCache | undefined = dev ? undefined : new Map()
+  const mapped = (specifier: string, from: string) => mapImport(specifier, from, scopes)
   const handlerDirs = doorDirs.flatMap(({ root, base }) => [root, base])
   const doorBases = doorDirs.map(({ base }) => base)
   const appDirs = [...srcDirs, ...sharedDirs, ...serverDirs, ...doorBases]
@@ -413,7 +420,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (!facts || matches(deny, specifier)) return true
     const query = specifier.indexOf("?")
     const bare = query === -1 ? specifier : specifier.slice(0, query)
-    const path = mapImport(bare, resolveDir)
+    const path = mapped(bare, resolveDir)
     if (!bare.startsWith(".") && !isAbsolute(bare) && path === bare)
       return facts.packages.some((name) => bare === name || bare.startsWith(`${name}/`))
     const file = appPath(resolve(resolveDir, path))
@@ -433,11 +440,13 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       /^https?:/.test(path)
     )
       return undefined
-    const key = `${resolveDir}\0${path}`
+    const target = mapped(path, resolveDir)
+    // An absolute target resolves the same from every importer's folder.
+    const key = isAbsolute(target) ? target : `${resolveDir}\0${path}`
     if (!dev && resolutions.has(key)) return resolutions.get(key)
     let file: string | undefined
     try {
-      file = appPath(Bun.resolveSync(mapImport(path, resolveDir), resolveDir))
+      file = appPath(Bun.resolveSync(target, resolveDir))
     } catch {}
     if (!dev) resolutions.set(key, file)
     return file
@@ -590,8 +599,27 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     throw new Error(importer ? `${shownPath(rootDir, importer)}: ${message}` : message)
   }
 
+  const baseDirs = [...srcDirs, ...sharedDirs]
+  const places = new Map<string, { packaged: boolean; folder: string | undefined }>()
   function fileReason(file: string, path: string): string | undefined {
-    return packageFile(file) ? undefined : serverOnlyReason(file, path, serverDirs, [...srcDirs, ...sharedDirs])
+    let place = places.get(file)
+    if (!place) {
+      const packaged = packageFile(file)
+      place = { packaged, folder: packaged ? undefined : folderReason(file, serverDirs, baseDirs) }
+      if (!dev) places.set(file, place)
+    }
+    if (place.packaged) return undefined
+    return SERVER_ONLY.test(file) || SERVER_ONLY.test(path) ? ".server file" : place.folder
+  }
+
+  const reals = new Map<string, string>()
+  function realOf(file: string): string {
+    let real = reals.get(file)
+    if (real === undefined) {
+      real = realPath(file)
+      if (!dev) reals.set(file, real)
+    }
+    return real
   }
 
   const componentDir = join(buildDir, "server-components")
@@ -691,7 +719,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     real: string | undefined,
   ): void {
     const named = path === INTERNAL_ENTRY || path.startsWith(`${INTERNAL_ENTRY}/`)
-    if (!named && !(file && internalFiles().has(realPath(file)))) return
+    if (!named && !(file && internalFiles().has(realOf(file)))) return
     const door = importer === undefined ? undefined : rootDoor(importer)
     const owner = door ?? real
     if (HAMUR_PACKAGE.test((owner && packageOf(owner)) ?? "")) return
@@ -744,7 +772,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (
       target === "server" &&
       path.startsWith("#server/") &&
-      mapImport(path, resolveDir || rootDir) === path &&
+      mapped(path, resolveDir || rootDir) === path &&
       !doorDirs.some(({ specifier }) => specifier === path)
     ) {
       throw new Error(
@@ -757,7 +785,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     const file = resolveFile(path, resolveDir)
     if (file) link(importer, { file })
     const label =
-      file && (path.startsWith(".") || isAbsolute(path) || mapImport(path, resolveDir) !== path)
+      file && (path.startsWith(".") || isAbsolute(path) || mapped(path, resolveDir) !== path)
         ? shownPath(rootDir, file)
         : path
     if (target === "server") internalCheck(path, file, importer, real)
@@ -867,7 +895,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (replaced(file)) return true
     if (target === "client") return fileReason(file, file) !== undefined
     if (SERVER_ONLY.test(file) && !packageFile(file)) return true
-    if (stem(file) === "internal" && internalFiles().has(realPath(file))) return true
+    if (stem(file) === "internal" && internalFiles().has(realOf(file))) return true
     return componentFiles().size > 0 && fileReason(file, file) !== undefined
   }
 
