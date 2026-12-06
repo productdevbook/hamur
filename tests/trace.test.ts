@@ -203,3 +203,17 @@ test("a page that does not compile, built with --trace, fails and still writes t
   expect(bun?.args.failed).toBe(true)
   expect(trace.traceEvents.find((event) => event.name === "client")?.args.failed).toBe(true)
 }, 240_000)
+
+test("a context that fails to build, built with --trace, still writes the file with its open steps failed", async () => {
+  const root = await copy("routes-throw")
+  await writeFile(join(root, "app/routes.ts"), `export default () => {\n  throw new Error("no route table")\n}\n`)
+  const run = await hamurBuild(root, "--trace")
+  expect(run.code).not.toBe(0)
+  expect(run.stderr).toContain("Wrote .output/trace.json")
+  const trace = (await Bun.file(join(root, ".output/trace.json")).json()) as TraceJson
+  const named = (name: string) => trace.traceEvents.find((event) => event.name === name)
+  expect(named("startup")).toBeDefined()
+  expect(named("scan")?.args.failed).toBe(true)
+  expect(named("scan/pages")?.args.failed).toBe(true)
+  expect(named("scan/config")?.args.failed).toBeUndefined()
+}, 240_000)

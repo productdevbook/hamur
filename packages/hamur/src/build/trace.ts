@@ -189,6 +189,7 @@ function timed<A, R>(
 export function timedPlugins(trace: BuildTrace, build: TracedBuild, plugins: BunPlugin[]): BunPlugin[] {
   return plugins.map((plugin): BunPlugin => ({
     ...plugin,
+    name: plugin.name,
     setup(builder) {
       const proxy: PluginBuilder = new Proxy(builder, {
         get(target, key) {

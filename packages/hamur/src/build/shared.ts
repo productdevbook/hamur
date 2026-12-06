@@ -119,22 +119,32 @@ export async function runBuild(
   step?: string,
 ): Promise<Bun.BuildOutput> {
   if (!hamur || !step) return bundle(config, label, hamur)
-  const traced = (label === "client" || label === "server") && timesPlugins(hamur.trace)
-  const timed = traced ? { ...config, plugins: timedPlugins(hamur.trace, label, config.plugins ?? []) } : config
+  const { trace } = hamur
+  const traced = (label === "client" || label === "server") && timesPlugins(trace)
+  const timed = traced ? { ...config, plugins: timedPlugins(trace, label, config.plugins ?? []) } : config
   const args: TraceArgs = {}
-  return hamur.trace.step(
-    step,
-    async () => {
-      const result = await bundle(timed, label, hamur)
-      if (result.metafile) args.inputs = Object.keys(result.metafile.inputs).length
-      args.outputs = result.outputs.length
-      return result
-    },
-    args,
+  const name = step
+  return bundle(timed, label, hamur, (build) =>
+    trace.step(
+      name,
+      async () => {
+        const result = await build()
+        if (result.metafile) args.inputs = Object.keys(result.metafile.inputs).length
+        args.outputs = result.outputs.length
+        if (!result.success) args.failed = true
+        return result
+      },
+      args,
+    ),
   )
 }
 
-async function bundle(config: Bun.BuildConfig, label: string, hamur?: HamurContext): Promise<Bun.BuildOutput> {
+async function bundle(
+  config: Bun.BuildConfig,
+  label: string,
+  hamur?: HamurContext,
+  around: (build: () => Promise<Bun.BuildOutput>) => Promise<Bun.BuildOutput> = (build) => build(),
+): Promise<Bun.BuildOutput> {
   const flags = hamur?.options.build.features ?? []
   const drop = dropList(hamur, label)
   const optimize = [
@@ -144,13 +154,15 @@ async function bundle(config: Bun.BuildConfig, label: string, hamur?: HamurConte
       ...(config.optimizeImports ?? []),
     ]),
   ]
-  const result = await Bun.build({
-    ...config,
-    ...(flags.length ? { features: [...new Set([...(config.features ?? []), ...flags])] } : {}),
-    ...(drop.length ? { drop: [...new Set([...(config.drop ?? []), ...drop])] } : {}),
-    ...(optimize.length ? { optimizeImports: optimize } : {}),
-    throw: false,
-  })
+  const result = await around(() =>
+    Bun.build({
+      ...config,
+      ...(flags.length ? { features: [...new Set([...(config.features ?? []), ...flags])] } : {}),
+      ...(drop.length ? { drop: [...new Set([...(config.drop ?? []), ...drop])] } : {}),
+      ...(optimize.length ? { optimizeImports: optimize } : {}),
+      throw: false,
+    }),
+  )
   if (result.metafile) result.metafile = virtualMetafile(result.metafile)
   if (!result.success) {
     const errors = result.logs.filter((log) => log.level === "error")

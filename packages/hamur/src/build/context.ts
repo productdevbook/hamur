@@ -276,6 +276,8 @@ export interface CreateContextOptions extends ConfigFlags {
   overrides?: HamurConfig
   generate?: boolean
   debug?: boolean
+  /** `hamur build --trace` passes its own, so a context that fails to build still leaves its steps to write. */
+  trace?: BuildTrace
 }
 
 export function emptyManifest(): Manifest {
@@ -326,20 +328,26 @@ function registerAdapterHooks(
   }
 }
 
+/** Called once per page by prerender workers that run side by side, so a step of its own would overlap its siblings. */
+const UNTRACED_HOOKS = new Set<string>(["prerender:page"])
+
 /** Runs the build hooks inside the kit context and waits for the work kit calls started for them. */
 function runHooksInContext(hamur: HamurContext, hooks: Hooks<HamurHooks>): void {
   for (const method of ["callHook", "callHookParallel"] as const) {
     const original = hooks[method] as (name: keyof HamurHooks, ...args: unknown[]) => Promise<void>
     ;(hooks as unknown as Record<string, unknown>)[method] = async (name: keyof HamurHooks, ...args: unknown[]) => {
       const running: RunningHook = { name, args, pending: [] }
-      await withHamur(
-        hamur,
-        async () => {
-          await original(name, ...args)
-          await Promise.all(running.pending)
-        },
-        running,
-      )
+      const run = () =>
+        withHamur(
+          hamur,
+          async () => {
+            await original(name, ...args)
+            await Promise.all(running.pending)
+          },
+          running,
+        )
+      const handlers = hookCount(hooks, name)
+      await (handlers && !UNTRACED_HOOKS.has(name) ? hamur.trace.step(`hook:${name}`, run, { handlers }) : run())
     }
   }
 }
@@ -454,18 +462,9 @@ export async function rescanSources(hamur: HamurContext): Promise<void> {
   await refreshGraphQL(hamur)
 }
 
-/** Called once per page or code block, from work that runs side by side, so a step of their own would overlap its siblings. */
-const UNTRACED_HOOKS = new Set(["prerender:page", "markdown:highlight"])
-
 async function resolveConfig(options: CreateContextOptions, trace = createTrace()) {
   const hookStats = options.dev ? createHookStats() : undefined
-  const counted: HookWrap = (name, run) => (hookStats ? hookStats.wrap(name, run) : run())
-  const call: HookWrap = (name, run) => {
-    const handlers = hookCount(hooks, name as keyof HamurHooks)
-    return handlers && !UNTRACED_HOOKS.has(name)
-      ? trace.step(`hook:${name}`, () => counted(name, run), { handlers })
-      : counted(name, run)
-  }
+  const call: HookWrap = (name, run) => (hookStats ? hookStats.wrap(name, run) : run())
   // `debug.hooks`: read at each call, since the hooks exist before the config that turns it on.
   const wrap: HookWrap = async (name, run) => {
     if (!(hamur.options as ResolvedConfig | undefined)?.debug.hooks) return call(name, run)
@@ -577,7 +576,7 @@ function routeCount(routes: RouteRecord[]): number {
 }
 
 export async function createContext(options: CreateContextOptions = {}): Promise<HamurContext> {
-  const trace = createTrace()
+  const trace = options.trace ?? createTrace()
   return trace.step("scan", async () => {
     const config: TraceArgs = {}
     const { hamur, hooks, debug, resolved, moduleKeys, moduleHooks, userKeys } = await trace.step(

@@ -1,9 +1,10 @@
-import { join, relative, resolve } from "node:path"
+import { mkdir } from "node:fs/promises"
+import { dirname, join, relative, resolve } from "node:path"
 import { build as runBuild, closingAfter } from "../../build/build.ts"
 import { createContext, type HamurContext } from "../../build/context.ts"
 import { reportVersionWarnings } from "../../build/peers.ts"
 import { assetsPath } from "../../build/shared.ts"
-import { timePlugins, traceFile } from "../../build/trace.ts"
+import { createTrace, timePlugins, traceFile, type BuildTrace, type TraceMeta } from "../../build/trace.ts"
 import { buildLogger } from "../../log/index.ts"
 import { sourceDateEpoch } from "../../build/source-date.ts"
 import { readInsights, type RouteInsight } from "../../build/analyze.ts"
@@ -129,31 +130,45 @@ async function buildOnce(
       "--check-links is a hamur build flag; hamur generate checks links while it prerenders",
     )
   const insights = analyze.insights === undefined ? undefined : await readInsightsFile(analyze.insights)
-  const hamur = await createContext({
-    rootDir: root,
-    dev: false,
-    dotenv: values.dotenv as string | undefined,
-    mode: values.mode as string | undefined,
-    overrides: {
-      ...overrides,
-      ...(values.preset ? { preset: values.preset as string } : {}),
-      ...(debugPrerender
-        ? {
-            build: { minify: false, sourcemap: "linked" as const },
-            prerender: { concurrency: 1, workers: 1, failOnError: true },
-          }
-        : {}),
-    },
-    generate,
-    debug,
-    ...config,
-  })
-  const { trace } = hamur
+  const trace = createTrace()
   trace.add("startup", 0, started)
   const traced = values.trace === true
   if (traced) timePlugins(trace)
+  let context: HamurContext | undefined
   let wrote = false
+  const writeTraceTo = async (write: (line: string) => void, cache?: TraceMeta["cache"]) => {
+    wrote = true
+    // Before the config resolves, the output directory is the default one under the root.
+    const file = join(context?.options.outputDir ?? resolve(root, ".output"), "trace.json")
+    await writeTrace(trace, file, write, {
+      command: generate ? "generate" : "build",
+      preset: context?.options.preset ?? (typeof values.preset === "string" ? values.preset : ""),
+      cache: cache ?? (context?.options.build.cache && !analyze.mode ? "miss" : "off"),
+    })
+  }
+  const toStderr = (line: string) => process.stderr.write(`${line}\n`)
   try {
+    const hamur = await createContext({
+      rootDir: root,
+      dev: false,
+      dotenv: values.dotenv as string | undefined,
+      mode: values.mode as string | undefined,
+      overrides: {
+        ...overrides,
+        ...(values.preset ? { preset: values.preset as string } : {}),
+        ...(debugPrerender
+          ? {
+              build: { minify: false, sourcemap: "linked" as const },
+              prerender: { concurrency: 1, workers: 1, failOnError: true },
+            }
+          : {}),
+      },
+      generate,
+      debug,
+      trace,
+      ...config,
+    })
+    context = hamur
     reportVersionWarnings(hamur.options.rootDir)
     onContext?.(hamur)
     let docker = undefined as DockerRuntime | undefined
@@ -177,7 +192,10 @@ async function buildOnce(
         ...(analyze.mode ? { analyze: { mode: analyze.mode, insights } } : {}),
       })
     })
-    if (typeof outputs === "number") return outputs
+    if (typeof outputs === "number") {
+      if (traced) await writeTraceTo(toStderr)
+      return outputs
+    }
     const table = await trace.step("size-table", async () =>
       formatTable(await listOutput(hamur.options.outputDir), { assetsPath: assetsPath(hamur), all: debug }),
     )
@@ -189,10 +207,7 @@ async function buildOnce(
       await trace.step("report-json", () => Bun.write(file, `${JSON.stringify(outputs.report, null, 2)}\n`))
       out(`Wrote ${relative(process.cwd(), file) || file}`)
     }
-    if (traced) {
-      wrote = true
-      await writeTrace(hamur, generate, analyze.mode, out, outputs.report.cache)
-    }
+    if (traced) await writeTraceTo(out, outputs.report.cache)
     const warning =
       outputs.client.metafile && chunkSizeWarning(outputs.client.metafile, hamur.options.build.chunkSizeWarningLimit)
     if (warning) out(warning)
@@ -212,27 +227,21 @@ async function buildOnce(
     }
     out(`Built ${hamur.options.outputDir}`)
   } catch (error) {
-    if (traced && !wrote) await writeTrace(hamur, generate, analyze.mode, (line) => process.stderr.write(`${line}\n`))
+    if (traced && !wrote) await writeTraceTo(toStderr)
     throw error
   }
 }
 
 async function writeTrace(
-  hamur: HamurContext,
-  generate: boolean,
-  analyze: AnalyzeMode | undefined,
+  trace: BuildTrace,
+  file: string,
   out: (line: string) => void,
-  cache?: "off" | "miss" | "hit",
+  meta: TraceMeta,
 ): Promise<void> {
-  const file = join(hamur.options.outputDir, "trace.json")
   const shown = relative(process.cwd(), file) || file
   try {
-    const text = traceFile(hamur.trace, {
-      command: generate ? "generate" : "build",
-      preset: hamur.options.preset,
-      cache: cache ?? (hamur.options.build.cache && !analyze ? "miss" : "off"),
-    })
-    await Bun.write(file, text)
+    await mkdir(dirname(file), { recursive: true })
+    await Bun.write(file, traceFile(trace, meta))
     out(`Wrote ${shown}`)
   } catch (error) {
     buildLogger("hamur").warn(

@@ -801,6 +801,15 @@ describe("hamur typecheck and build.typecheck", () => {
     expect(flagged.stdout.trimEnd().split("\n").pop()).toBe("Type errors: 1")
     expect(await exists(join(dir, ".output"))).toBe(false)
 
+    const traced = await hamur(["build", dir, "--typecheck", "--trace"], { cwd: dir })
+    expect(traced.code).toBe(1)
+    expect(traced.stderr).toContain("Wrote .output/trace.json")
+    const { traceEvents } = (await Bun.file(join(dir, ".output/trace.json")).json()) as {
+      traceEvents: Array<{ name: string }>
+    }
+    expect(traceEvents.map((event) => event.name)).toContain("scan")
+    await rm(join(dir, ".output"), { recursive: true, force: true })
+
     const config = await Bun.file(join(dir, "hamur.config.ts")).text()
     await Bun.write(
       join(dir, "hamur.config.ts"),

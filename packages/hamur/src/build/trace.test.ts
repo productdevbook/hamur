@@ -164,3 +164,20 @@ test("timedPlugins times a sync onResolve without making it async, and an async 
   expect(plugins.probe!.onResolve![0]).toBe(1)
   expect(plugins.probe!.onLoad![0]).toBe(1)
 })
+
+test("timedPlugins keeps the name a plugin class gives through a getter", () => {
+  class Named {
+    get name() {
+      return "classy"
+    }
+    setup() {}
+  }
+  const plugin: Bun.BunPlugin = new Named()
+  expect(
+    timedPlugins(
+      createTrace(() => 0),
+      "server",
+      [plugin],
+    )[0]!.name,
+  ).toBe("classy")
+})
