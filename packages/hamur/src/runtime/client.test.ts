@@ -1885,3 +1885,26 @@ test("with resumes a route the browser renders mounts as before: its modules, la
     navigator?.destroy()
   }
 })
+
+test("with resumes a data-only page loads its modules on load and its update renders the page", async () => {
+  install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: true, dataOnly: "index" })
+  const loaded: string[] = []
+  const updates: unknown[][] = []
+  let navigator: Navigator | undefined
+  try {
+    await start({
+      ...resumable(loaded),
+      onNavigator: (made) => void (navigator = made),
+      adapter: {
+        hydrate() {},
+        mount() {},
+        update: (ctx) => void updates.push(ctx.tree.components.map((entry) => entry.component)),
+      },
+    })
+    await Bun.sleep(5)
+    expect(loaded.toSorted()).toEqual(["app", "error", "index", "layout"])
+    expect(updates).toEqual([["A", "L", "home"]])
+  } finally {
+    navigator?.destroy()
+  }
+})

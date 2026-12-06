@@ -687,7 +687,7 @@ export interface AppHandlerOptions {
   asyncContext?: () => AsyncContext<RequestStore> | undefined
   /** The adapter's library id, the `hamur.adapter` attribute of a render span. */
   adapterName?: string
-  /** `Adapter.resumes` of a `hamur build`: a page's payload carries the route's `meta` (no function-valued key) and `search` as `route`. */
+  /** `Adapter.resumes` of a `hamur build`: a page's payload carries the route's `meta` (the keys it can serialize) and `search` as `route`. */
   resumes?: boolean
   /** The minified `startTrigger` of a resumed build whose client has nothing to run on load: a page the server rendered carries it in place of the entry's script and preloads. */
   startTrigger?: string
@@ -1031,10 +1031,19 @@ function withoutHopByHop(source: Headers, extra: string[]): Headers {
 }
 
 /** `lost`: the URL matches no page, so the not-found component in the `Outlet` of the chain's last route, or the root one, shows too. `slots`: what the slots render. */
-/** What a resumable adapter's client reads of the route before its modules load: `meta` without its function-valued keys, and the validated `search`. */
+/** What a resumable adapter's client reads of the route before its modules load: the `meta` keys the payload can carry, and the validated `search`. */
 function resumedRoute(route: ResolvedRoute): { meta: ResolvedRoute["meta"]; search: ResolvedRoute["search"] } {
-  const meta = Object.fromEntries(Object.entries(route.meta).filter(([, value]) => typeof value !== "function"))
+  const meta = Object.fromEntries(Object.entries(route.meta).filter(([, value]) => carried(value)))
   return { meta, search: route.search }
+}
+
+function carried(value: unknown): boolean {
+  try {
+    stringify(value, "meta")
+    return true
+  } catch {
+    return false
+  }
 }
 
 function routeAssets(manifest: Manifest, chain: LazyRoute[], layout?: string, lost = false, slots: string[] = []) {
@@ -1440,7 +1449,7 @@ export function createAppHandler({
   const fileAnswers = new WeakSet<HamurEvent>()
   const importMapSource = importMapText(manifest.importMap, manifest.integrity)
   let importMapHash: Promise<string> | undefined
-  const triggerText = startTrigger && startTriggerText(startTrigger, manifest.entry, renderBase, appId)
+  const triggerText = startTrigger && startTriggerText(startTrigger, manifest.entry, renderBase, appId, rootId)
   let triggerHash: Promise<string> | undefined
   const speculation = speculationRules
     ? {
@@ -2357,7 +2366,10 @@ export function createAppHandler({
         log.hamur.warn(devIslands)
       }
       const unscripted = bare || (islandPage !== undefined && !shipped)
-      const triggered = triggerText && serverRendered && !unscripted && islandPage === undefined ? triggerText : ""
+      const triggered =
+        triggerText && serverRendered && !unscripted && islandPage === undefined && payload.dataOnly === undefined
+          ? triggerText
+          : ""
       const kind = bare || islandPage ? "bare" : "client"
       const rulesText = speculation && rule.speculation !== false ? speculation[kind] : ""
       if (rulesText && scriptHashes) scriptHashes.push(await (speculationHashes[kind] ??= cspHash(rulesText)))

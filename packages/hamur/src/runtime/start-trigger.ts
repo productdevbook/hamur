@@ -12,31 +12,47 @@ export interface StartFunction {
 
 /**
  * The inline script of a resumed document with no client entry on load: defines `globalThis[name]()`, which imports `entry` once
- * and settles with its `started`, and calls it on the first hover, focus or plain click of an app link under `baseURL`.
- * The build writes this function's text, minified, into the document; it reads nothing outside itself.
+ * and settles with its `started`, and calls it on the first hover, focus or plain click of a link the navigator would take
+ * (`decideIntercept` without the page probe), with `rootId` only inside that root. A click is decided once the app's own
+ * handlers ran. The build writes this function's text, minified, into the document; it reads nothing outside itself.
  */
-export function startTrigger(name: string, entry: string, baseURL: string): void {
+export function startTrigger(name: string, entry: string, baseURL: string, rootId?: string): void {
   const types = ["pointerover", "focusin", "click"]
-  const base = new URL(baseURL, location.href)
-  const prefix = base.pathname.replace(/\/?$/, "/")
+  const base = baseURL.replace(/\/+$/, "")
   let held: Held | undefined
   let started: Promise<void> | undefined
-  const linkOf = (event: Event): HTMLAnchorElement | undefined => {
-    const anchor = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null | undefined
+  const hrefOf = (event: Event): string | undefined => {
+    const anchor = (event.target as Element | null)?.closest?.("a[href]")
     if (!anchor) return undefined
+    if (rootId !== undefined && !document.getElementById(rootId)?.contains(anchor)) return undefined
     const target = anchor.getAttribute("target")
     if ((target && target !== "_self") || anchor.hasAttribute("download")) return undefined
     const reload = anchor.closest("[data-hamur-reload]")?.getAttribute("data-hamur-reload")
     if (reload != null && reload !== "false") return undefined
-    const url = new URL(anchor.getAttribute("href")!, location.href)
-    return url.origin === base.origin && `${url.pathname}/`.startsWith(prefix) ? anchor : undefined
+    const href = anchor.getAttribute("href")
+    if (!href) return undefined
+    const from = new URL(location.href)
+    let url: URL
+    try {
+      url = new URL(href, from)
+    } catch {
+      return undefined
+    }
+    if ((url.protocol !== "http:" && url.protocol !== "https:") || url.origin !== from.origin) return undefined
+    if (base !== "" && url.pathname !== base && !url.pathname.startsWith(`${base}/`)) return undefined
+    if (url.pathname === from.pathname && url.search === from.search && url.hash !== "") return undefined
+    if (anchor.getAttribute("rel")?.toLowerCase().split(/\s+/).includes("external")) return undefined
+    return url.href
   }
   const stop = () => {
-    for (const type of types) document.removeEventListener(type, listen, true)
+    for (const type of types) document.removeEventListener(type, listen)
   }
   const start = (() =>
     (started ??= import(entry)
-      .then((module: { started?: Promise<void> }) => module.started)
+      .then(
+        (module: { started?: Promise<void> }) =>
+          module.started ?? Promise.reject(new Error("[hamur] the app did not start")),
+      )
       .then(stop, (error: unknown) => {
         stop()
         const last = held
@@ -46,42 +62,39 @@ export function startTrigger(name: string, entry: string, baseURL: string): void
       }))) as StartFunction
   start.clicks = {
     stop() {
+      stop()
       const last = held
       held = undefined
       return last
     },
   }
   function listen(event: Event): void {
-    const anchor = linkOf(event)
-    if (!anchor) return
-    if (event.type === "click") {
-      const click = event as MouseEvent
-      if (
-        click.defaultPrevented ||
-        click.button !== 0 ||
-        click.metaKey ||
-        click.ctrlKey ||
-        click.shiftKey ||
-        click.altKey
-      )
-        return
-      click.preventDefault()
+    const click = event.type === "click" ? (event as MouseEvent) : undefined
+    if (
+      click &&
+      (click.defaultPrevented || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey)
+    )
+      return
+    const href = hrefOf(event)
+    if (href === undefined) return
+    if (click) {
       held = {
         click: {
           target: click.target,
-          button: 0,
-          metaKey: false,
-          ctrlKey: false,
-          shiftKey: false,
-          altKey: false,
-          defaultPrevented: false,
+          button: click.button,
+          metaKey: click.metaKey,
+          ctrlKey: click.ctrlKey,
+          shiftKey: click.shiftKey,
+          altKey: click.altKey,
+          defaultPrevented: click.defaultPrevented,
           preventDefault() {},
         } as unknown as MouseEvent,
-        href: new URL(anchor.getAttribute("href")!, location.href).href,
+        href,
       }
+      click.preventDefault()
     }
     void start().catch(() => {})
   }
   ;(globalThis as unknown as Record<string, StartFunction>)[name] = start
-  for (const type of types) document.addEventListener(type, listen, true)
+  for (const type of types) document.addEventListener(type, listen)
 }

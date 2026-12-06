@@ -60,7 +60,9 @@ test("a resumable adapter's build entry passes resumes, exports started and take
   const hamur = await createContext({ rootDir: app.root })
   const entry = await hamur.vfs.source("#hamur/client-entry", "client")
   expect(entry).toContain("\nexport const started = modules && start({\n")
-  expect(entry).toContain("  clicks: self.__hamur_start?.clicks,\n  resumes: true,\n")
+  expect(entry).toContain("\nconst clicks = self.__hamur_start?.clicks;\n")
+  expect(entry).toContain(`const modules = await loadAppModules(() => import("#hamur/app-modules"), clicks);`)
+  expect(entry).toContain("  clicks,\n  resumes: true,\n")
   expect(entry).not.toContain("holdClicks")
   expect(await hamur.vfs.source("#hamur/app-modules", "client")).toContain(
     `export const errorPage = () => import("#hamur/error-page");`,

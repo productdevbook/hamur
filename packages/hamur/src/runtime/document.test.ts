@@ -416,3 +416,12 @@ test("startTriggerText calls the build's function with the app's start global, t
   expect(startTriggerScript("x()", N)).toBe(`<script nonce="${N}">x()</script>`)
   expect(startTriggerScript("x()")).toBe("<script>x()</script>")
 })
+
+test("startTriggerText gives an app other than the default one its root's id, so the trigger listens inside that root only", () => {
+  expect(startTriggerText("function t(){}", "/e.js", "/", "shop", "__shop")).toBe(
+    '(function t(){})("__shop_start","/e.js","/","__shop")',
+  )
+  expect(startTriggerText("function t(){}", "/e.js", "/", "hamur", "__hamur")).toBe(
+    '(function t(){})("__hamur_start","/e.js","/")',
+  )
+})

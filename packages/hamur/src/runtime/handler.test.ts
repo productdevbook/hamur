@@ -6581,4 +6581,36 @@ describe("a resumable adapter's document", () => {
     const plain = await (await resumedHandler({ resumes: false, startTrigger: undefined }).fetch(html())).text()
     expect(payloadOf(plain).route).toBe("index")
   })
+
+  test("a meta key holding a function at any depth is left out of the payload's route; the page renders", async () => {
+    const response = await resumedHandler({
+      routes: [
+        {
+          ...route("index", "/"),
+          component: async () =>
+            ({
+              default: "index",
+              meta: { title: "Home", middleware: [() => {}], extra: { hook: () => {} }, tags: ["a"] },
+            }) as unknown as PageModule,
+        },
+      ],
+    }).fetch(html())
+    expect(response.status).toBe(200)
+    expect(payloadOf(await response.text()).route).toEqual({ meta: { title: "Home", tags: ["a"] }, search: { q: "1" } })
+  })
+
+  test("a data-only page keeps the entry script, so its page mounts on load", async () => {
+    const text = await (
+      await resumedHandler({
+        routes: [
+          {
+            ...route("index", "/"),
+            component: async () => ({ default: "index", meta: { ssr: "data-only" } }) as PageModule,
+          },
+        ],
+      }).fetch(html())
+    ).text()
+    expect(text).toContain('<script type="module" src="/_hamur/e.js"></script>')
+    expect(text).not.toContain("__hamur_start")
+  })
 })

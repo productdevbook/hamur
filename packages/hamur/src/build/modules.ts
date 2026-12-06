@@ -1684,11 +1684,14 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
             `const clicks = holdClicks(app.baseURL, ${q(options.app.history === "hash")}${scopedApp(options.appId) ? ", app.rootId" : ""});`,
           ]
         : []),
+      ...(onEvent ? [`const clicks = ${globalAccess(appGlobal("_start", options.appId))}?.clicks;`] : []),
       ...(prerenderedData ? [`setPrerenderedData(true);`] : []),
       `setChunkErrors(app.chunkErrors);`,
       ...(options.dev
         ? []
-        : [`const modules = await loadAppModules(() => import("#hamur/app-modules")${holds ? ", clicks" : ""});`]),
+        : [
+            `const modules = await loadAppModules(() => import("#hamur/app-modules")${holds || onEvent ? ", clicks" : ""});`,
+          ]),
       `${options.dev ? "" : onEvent ? "export const started = modules && " : "if (modules) "}start(${objectLines([
         "routes",
         "layouts",
@@ -1724,8 +1727,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
         "update: app.update",
         "restoreState: app.restoreState",
         "paths",
-        ...(holds ? ["clicks"] : []),
-        ...(onEvent ? [`clicks: ${globalAccess(appGlobal("_start", options.appId))}?.clicks`] : []),
+        ...(holds || onEvent ? ["clicks"] : []),
         ...(resumes(hamur) ? ["resumes: true"] : []),
         ...reportsOption(hamur),
         ...webmcpOption(hamur),

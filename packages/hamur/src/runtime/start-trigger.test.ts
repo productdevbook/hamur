@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
+import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { startTrigger, type StartFunction } from "./start-trigger.ts"
 
 interface Listener {
@@ -15,15 +16,24 @@ const NAME = "__hamur_start"
 const holder = globalThis as unknown as Record<string, unknown>
 const saved = new Map<string, PropertyDescriptor | undefined>()
 let listeners: Listener[] = []
+let roots: Record<string, { contains(node: unknown): boolean }> = {}
+let assigned: string[] = []
 let dir = ""
 let entries = 0
 
 beforeEach(() => {
   listeners = []
+  roots = {}
+  assigned = []
   dir = mkdtempSync(join(tmpdir(), "hamur-start-trigger-"))
   const fakes: Record<string, unknown> = {
-    location: { href: "http://localhost/docs/", origin: "http://localhost", assign() {} },
+    location: {
+      href: "http://localhost/docs/",
+      origin: "http://localhost",
+      assign: (href: string) => assigned.push(href),
+    },
     document: {
+      getElementById: (id: string) => roots[id] ?? null,
       addEventListener: (type: string, fn: (event: Event) => void, capture?: boolean) =>
         void listeners.push({ type, fn, capture: capture === true }),
       removeEventListener: (type: string, fn: (event: Event) => void, capture?: boolean) => {
@@ -49,14 +59,14 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-/** A client entry that counts its loads and exports `started`, settled by the returned function. */
-function entry(): { url: string; settle: () => void } {
+/** A client entry that counts its loads and exports `started`, settled by the returned function; `failed` exports none, as an entry whose app modules did not load. */
+function entry(failed = false): { url: string; settle: () => void } {
   let settle: () => void = () => {}
   holder.__startTriggerSettle = (done: () => void) => void (settle = done)
   const file = join(dir, `entry-${++entries}.mjs`)
   writeFileSync(
     file,
-    "globalThis.__startTriggerLoads = (globalThis.__startTriggerLoads ?? 0) + 1;\nexport const started = new Promise((resolve) => globalThis.__startTriggerSettle(resolve));\n",
+    `globalThis.__startTriggerLoads = (globalThis.__startTriggerLoads ?? 0) + 1;\nexport const started = ${failed ? "undefined" : "new Promise((resolve) => globalThis.__startTriggerSettle(resolve))"};\n`,
   )
   return { url: pathToFileURL(file).href, settle: () => settle() }
 }
@@ -76,7 +86,12 @@ function anchor(href: string, attrs: Record<string, string> = {}) {
   return element
 }
 
-function fire(type: string, link: ReturnType<typeof anchor>, extra: Partial<MouseEvent> = {}): { prevented: boolean } {
+function fire(
+  type: string,
+  link: ReturnType<typeof anchor>,
+  extra: Partial<MouseEvent> = {},
+  app?: (event: { preventDefault(): void }) => void,
+): { prevented: boolean } {
   const state = { prevented: false }
   const event = {
     type,
@@ -87,11 +102,19 @@ function fire(type: string, link: ReturnType<typeof anchor>, extra: Partial<Mous
     shiftKey: false,
     altKey: false,
     defaultPrevented: false,
-    preventDefault: () => void (state.prevented = true),
+    preventDefault() {
+      state.prevented = true
+      event.defaultPrevented = true
+    },
     ...extra,
   }
-  for (const listener of listeners.filter((entry) => entry.type === type && entry.capture))
-    listener.fn(event as unknown as Event)
+  const run = (capture: boolean) => {
+    for (const listener of listeners.filter((entry) => entry.type === type && entry.capture === capture))
+      listener.fn(event as unknown as Event)
+  }
+  run(true)
+  app?.(event)
+  run(false)
   return state
 }
 
@@ -134,9 +157,11 @@ test("a modified or target=_blank click, a download, a data-hamur-reload link an
     fire("click", anchor("/docs/guide", { "data-hamur-reload": "" })),
     fire("click", anchor("/blog/post")),
     fire("click", anchor("https://example.com/docs/guide")),
+    fire("click", anchor("#section")),
+    fire("click", anchor("/docs/?q=1#top", { rel: "nofollow External" })),
   ]
   fire("pointerover", anchor("/blog/post"))
-  expect(left.map((state) => state.prevented)).toEqual([false, false, false, false, false, false, false])
+  expect(left.map((state) => state.prevented)).toEqual([false, false, false, false, false, false, false, false, false])
   await Bun.sleep(20)
   expect(loads()).toBe(0)
   expect(startOf().clicks.stop()).toBeUndefined()
@@ -151,5 +176,91 @@ test("the listeners are gone once the start settled", async () => {
   expect(listeners).toHaveLength(3)
   settle()
   await started
+  expect(listeners).toEqual([])
+})
+
+test("a click is held exactly when decideIntercept without the page probe takes it", () => {
+  const { url } = entry()
+  const cases: Array<[string, Record<string, string>?]> = [
+    ["/docs/guide"],
+    ["/docs"],
+    ["/docs/?q=1#top"],
+    ["/docs/guide", { target: "_self" }],
+    ["/docs/guide", { "data-hamur-reload": "false" }],
+    ["guide"],
+    ["#section"],
+    ["/docs/#top"],
+    ["/docs/guide", { rel: "nofollow External" }],
+    ["/docsx"],
+    ["/blog"],
+    ["mailto:a@example.com"],
+    ["https://example.com/docs/guide"],
+    ["http://[bad"],
+    [""],
+    ["/docs/guide", { target: "_blank" }],
+    ["/docs/guide", { download: "" }],
+    ["/docs/guide", { "data-hamur-reload": "" }],
+  ]
+  const held = cases.map(([href, attrs]) => {
+    listeners = []
+    startTrigger(NAME, url, "/docs/")
+    fire("click", anchor(href, attrs))
+    return startOf().clicks.stop() !== undefined
+  })
+  const decided = cases.map(
+    ([href, attrs]) =>
+      decideIntercept(
+        { defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false },
+        anchorLike(anchor(href, attrs)),
+        { current: "http://localhost/docs/", baseURL: "/docs/" },
+      ).intercept,
+  )
+  expect(held).toEqual(decided)
+  expect(held.filter(Boolean)).toHaveLength(6)
+})
+
+test("a click an app handler prevented is left alone; the held copy keeps the real defaultPrevented", async () => {
+  const { url } = entry()
+  startTrigger(NAME, url, "/docs/")
+  fire("click", anchor("/docs/guide"), {}, (event) => event.preventDefault())
+  expect(startOf().clicks.stop()).toBeUndefined()
+  startTrigger(NAME, url, "/docs/")
+  fire("click", anchor("/docs/guide"))
+  expect(startOf().clicks.stop()?.click.defaultPrevented).toBe(false)
+})
+
+test("handing the clicks over removes the listeners, so a later click is the navigator's alone", async () => {
+  const { url, settle } = entry()
+  startTrigger(NAME, url, "/docs/")
+  fire("pointerover", anchor("/docs/guide"))
+  startOf().clicks.stop()
+  expect(listeners).toEqual([])
+  expect(fire("click", anchor("/docs/guide")).prevented).toBe(false)
+  settle()
+  await startOf()()
+})
+
+test("with a root id only a link inside that root starts the app", async () => {
+  const { url, settle } = entry()
+  const inside = anchor("/docs/guide")
+  roots.shop = { contains: (node) => node === inside }
+  startTrigger(NAME, url, "/docs/", "shop")
+  expect(fire("click", anchor("/docs/guide")).prevented).toBe(false)
+  await Bun.sleep(20)
+  expect(loads()).toBe(0)
+  expect(fire("click", inside).prevented).toBe(true)
+  await Bun.sleep(20)
+  expect(loads()).toBe(1)
+  settle()
+  await startOf()()
+})
+
+test("an entry that did not start rejects the start, and a click still held loads its document", async () => {
+  const { url } = entry(true)
+  startTrigger(NAME, url, "/docs/")
+  fire("click", anchor("/docs/guide"))
+  await expect(startOf()()).rejects.toThrow("[hamur] the app did not start")
+  await Bun.sleep(20)
+  expect(assigned).toEqual(["http://localhost/docs/guide"])
   expect(listeners).toEqual([])
 })

@@ -245,7 +245,7 @@ export interface ClientOptions {
   routeSegments?: string[]
   /** The clicks the client entry held before `start` (`holdClicks`), when the adapter's `hydrationCanBeAborted` is set, or the start trigger held. */
   clicks?: HeldClicks
-  /** `Adapter.resumes` of a `hamur build`: on a document the server rendered no module of the route loads before the first navigation, and `errorPage` is its loader. */
+  /** `Adapter.resumes` of a `hamur build`: on a document the server rendered, other than a data-only page, no module of the route loads before the first navigation, and `errorPage` is its loader. */
   resumes?: boolean
 }
 
@@ -637,7 +637,7 @@ async function startApp(
   const setRootHTML = rootHTMLWriter(root)
   const removeSpaLoader = () => document.getElementById(spaLoaderId())?.remove()
   const hydrating = payload.serverRendered === undefined ? root.hasChildNodes() : payload.serverRendered === true
-  const resumed = resumes && hydrating
+  const resumed = resumes && hydrating && typeof payload.dataOnly !== "string"
   if (loadErrorPage && !resumed) errorPage = (await loadErrorPage()).default
   const buildFile = (url: string) => {
     const integrity = integrityOf(url)
