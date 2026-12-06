@@ -5,7 +5,7 @@ import { median, oha, startProcess, timedRun, type Server } from "../lib.ts"
 import { routeCheck, rotated, type RouteCheck } from "./measure.ts"
 import type { LargeAppPlan, PlannedRoute } from "./plan.ts"
 import { cpuOf, resetPeak, rssOf } from "./proc.ts"
-import { BUILD_ENV, fmt, removeBuilt, row } from "./util.ts"
+import { BUILD_ENV, fmt, PAGE, removeBuilt, row } from "./util.ts"
 
 const DURATION = 10
 const WARMUP = 3
@@ -30,7 +30,7 @@ async function serverBytes(dir: string): Promise<number> {
 }
 
 async function inMarker(origin: string, route: PlannedRoute) {
-  const response = await fetch(`${origin}${route.path}`).catch(() => undefined)
+  const response = await fetch(`${origin}${route.path}`, PAGE).catch(() => undefined)
   return response?.status === 200 && (await response.text()).includes(route.marker)
 }
 
@@ -62,7 +62,7 @@ export async function ssrRows(
       idle.push(rssOf(server.pid, "VmRSS") / 1024)
       if (i === 0) {
         const origin = server.origin
-        check = await routeCheck(plan.routes, (path) => fetch(`${origin}${path}`))
+        check = await routeCheck(plan.routes, (path) => fetch(`${origin}${path}`, PAGE))
         console.log(check.line)
       }
       if (i === runs - 1) break

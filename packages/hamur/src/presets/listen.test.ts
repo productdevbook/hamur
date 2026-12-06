@@ -275,14 +275,12 @@ function start(runtime: "bun" | "node", root: string, env: Record<string, string
   )
   let text = ""
   const decoder = new TextDecoder()
-  for (const stream of [child.stdout, child.stderr]) {
-    void (async () => {
-      for await (const chunk of stream) text += decoder.decode(chunk)
-    })()
-  }
+  const drained = [child.stdout, child.stderr].map(async (stream) => {
+    for await (const chunk of stream) text += decoder.decode(chunk)
+  })
   return {
     output: () => text,
-    exited: child.exited,
+    exited: Promise.all([child.exited, ...drained]).then(([code]) => code),
     stop: async () => {
       child.kill()
       await child.exited

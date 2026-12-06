@@ -1,5 +1,5 @@
-import { readFile, rm, writeFile } from "node:fs/promises"
-import { join } from "node:path"
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { basename, join } from "node:path"
 
 /** Every build of the scenario, so two outputs of one tree are equal byte for byte but for `report.json` and `trace.json`. */
 export const BUILD_ENV = { SOURCE_DATE_EPOCH: "1767225600" }
@@ -27,4 +27,20 @@ export async function editor(dir: string, file: string): Promise<Edit> {
 export async function removeBuilt(dir: string) {
   for (const name of [".hamur", ".output", "node_modules/.cache"])
     await rm(join(dir, name), { recursive: true, force: true })
+}
+
+/** A catch-all page answers only a request that prefers HTML. */
+export const PAGE = { headers: { accept: "text/html" } }
+
+export const slug = (label: string) =>
+  label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+
+/** Copies files into `<dir>/kept/<name>/`, the folder the workflow uploads, because a row's own output is cleaned away. */
+export async function keep(dir: string, name: string, files: Record<string, string>): Promise<void> {
+  const out = join(dir, "kept", slug(name))
+  await mkdir(out, { recursive: true })
+  for (const [from, as] of Object.entries(files)) await copyFile(from, join(out, basename(as)))
 }

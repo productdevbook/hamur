@@ -6,7 +6,7 @@ import { linkPackages } from "../../tests/utils/app.ts"
 import { median } from "../lib.ts"
 import type { LargeAppPlan, PlannedRoute } from "./plan.ts"
 import { groupPeakKb } from "./proc.ts"
-import { editor, fmt, row } from "./util.ts"
+import { editor, fmt, PAGE, row } from "./util.ts"
 import { writeLargeApp } from "./write.ts"
 
 const START_TIMEOUT_MS = 300_000
@@ -29,7 +29,7 @@ interface Dev {
 }
 
 const answered = async (origin: string, route: Pick<PlannedRoute, "path" | "marker">) => {
-  const response = await fetch(`${origin}${route.path}`).catch(() => undefined)
+  const response = await fetch(`${origin}${route.path}`, PAGE).catch(() => undefined)
   if (response?.status === 200 && (await response.text()).includes(route.marker)) return undefined
   return `GET ${route.path} answered ${response?.status ?? "no answer"}, not 200 with "${route.marker}"`
 }

@@ -60,7 +60,12 @@ async function run(command: string[], cwd: string): Promise<{ code: number; outp
   return { code, output: stdout + stderr }
 }
 
-const status = async () => (await run(["git", "status", "--porcelain"], repo)).output
+// A compile build running in another test worker keeps a `.bun-build` file in this working directory until Bun renames it into place.
+const status = async () =>
+  (await run(["git", "status", "--porcelain"], repo)).output
+    .split("\n")
+    .filter((line) => !/^\?\? \.[0-9a-f]+-\d+\.bun-build$/.test(line))
+    .join("\n")
 
 test("new-module.ts writes packages that pass the gates with no other edit", async () => {
   const before = await status()
