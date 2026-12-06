@@ -149,6 +149,7 @@ export const SECTIONS: Section[] = [
           "/recipes/swr": "SWR",
           "/recipes/pinia": "Pinia",
           "/recipes/zustand": "Zustand",
+          "/recipes/valibot": "Valibot",
           "/recipes/docs-with-fumadocs": "Docs with Fumadocs",
         },
       },

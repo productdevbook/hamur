@@ -24,4 +24,5 @@ A recipe is one job from start to finish: the goal, the steps, one working sampl
 | [SWR](/recipes/swr)                                         | `useSWR` seeded from a `load`, with a cache for each request                                         |
 | [pinia](/recipes/pinia)                                     | a Vue store whose server-set state is there after hydration                                          |
 | [zustand](/recipes/zustand)                                 | a store made for each request and carried to the browser                                             |
+| [Valibot with Hamur](/recipes/valibot)                      | every place Hamur takes a schema, written with Valibot                                               |
 | [Docs with Fumadocs](/recipes/docs-with-fumadocs)           | a docs site with `fumadocs-ui`, MDX, search and dark mode on React                                   |

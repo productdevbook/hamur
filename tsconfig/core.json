@@ -84,6 +84,7 @@
     "../apps/web/samples/recipes/*.ts",
     "../apps/web/samples/notifications",
     "../apps/web/samples/platform",
+    "../apps/web/samples/valibot",
     "../packages/auth/src",
     "../packages/blob/src",
     "../packages/db/src",

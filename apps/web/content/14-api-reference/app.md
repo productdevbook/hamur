@@ -655,7 +655,7 @@ function defineTool<I extends Record<string, unknown> = Record<string, unknown>,
 ): ToolDefinition<I, R>
 ```
 
-A page declares tools of its own with a named `tools` export, and `inputSchema` may be a Standard JSON Schema such as a valibot or zod schema, typed as above (vue: the non-setup `<script>`; svelte: `<script module>`). They are registered when that page finishes loading and unregistered when a navigation leaves it; a layout or component cannot declare them.
+A page declares tools of its own with a named `tools` export, and `inputSchema` may be a Standard JSON Schema, a schema with `~standard.jsonSchema` such as a zod schema, typed as above; without it `defineTool` throws, and a Valibot schema is wrapped with `toStandardJsonSchema` ([Valibot with Hamur](/recipes/valibot#when-hamur-needs-a-json-schema)) (vue: the non-setup `<script>`; svelte: `<script module>`). They are registered when that page finishes loading and unregistered when a navigation leaves it; a layout or component cannot declare them.
 
 @include samples/api/app-page-tools.ts
 

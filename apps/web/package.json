@@ -18,5 +18,9 @@
     "@hamur/content": "workspace:*",
     "@hamur/seo": "workspace:*",
     "hamur": "workspace:*"
+  },
+  "devDependencies": {
+    "@valibot/to-json-schema": "1.8.1",
+    "valibot": "1.6.0"
   }
 }
