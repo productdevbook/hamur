@@ -88,13 +88,19 @@ function differenceLine(preset: string, a: Map<string, Buffer>, b: Map<string, B
   return `reproducible (${preset}): ${found.length} of ${compared} files differ: ${found.join(", ")}; ${first} first differs at byte ${at}: ${around(x)} against ${around(y)}`
 }
 
+// An unminified bundle's module comments are relative to the working directory, so `../../<dir>` names no directory.
+function absoluteAt(bytes: Buffer, dir: string): number {
+  for (let at = bytes.indexOf(dir); at !== -1; at = bytes.indexOf(dir, at + 1)) if (bytes[at - 1] !== 0x2e) return at
+  return -1
+}
+
 async function holdingLines(preset: string, outputs: Array<Map<string, Buffer>>): Promise<string[]> {
   const dirs = [...new Set([first, second, await realpath(first), await realpath(second)])]
   const lines: string[] = []
   for (const files of outputs)
     for (const [path, bytes] of files)
       for (const dir of path.endsWith(".map") || measured(path) ? dirs : [...dirs, ...HAMUR_DIRS]) {
-        const at = bytes.indexOf(dir)
+        const at = absoluteAt(bytes, dir)
         if (at === -1) continue
         const around = bytes.subarray(Math.max(0, at - 20), at + 20).toString("utf8")
         lines.push(
