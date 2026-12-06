@@ -1,3 +1,4 @@
+import { gzipSizes } from "./gzip-sizes.ts"
 import { join, relative } from "node:path"
 import { redirectEntries } from "../config/redirects.ts"
 import { createRouter } from "../router/router.ts"
@@ -71,19 +72,21 @@ function manifestUrls(hamur: HamurContext): string[] {
 /** Read straight after the client build, before a later step such as the inline bundle removes the files. */
 export async function clientSizes(hamur: HamurContext): Promise<ClientSizes> {
   const publicPath = hamur.manifest.publicPath ?? ""
-  const sizes: ClientSizes = new Map()
+  const found: { url: string; path: string }[] = []
   for (const url of manifestUrls(hamur)) {
     const name = url.startsWith(publicPath) ? url.slice(publicPath.length) : url
     const path = join(clientOutDir(hamur), name)
-    const file = Bun.file(path)
-    if (!(await file.exists())) continue
-    const bytes = await file.bytes()
+    if (await Bun.file(path).exists()) found.push({ url, path })
+  }
+  const measured = await gzipSizes(found.map((f) => f.path))
+  const sizes: ClientSizes = new Map()
+  found.forEach(({ url, path }, i) =>
     sizes.set(url, {
       file: relative(hamur.options.outputDir, path).split("\\").join("/"),
-      bytes: bytes.length,
-      gzip: Bun.gzipSync(bytes).length,
-    })
-  }
+      bytes: measured[i]!.size,
+      gzip: measured[i]!.gzip,
+    }),
+  )
   return sizes
 }
 

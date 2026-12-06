@@ -2,6 +2,7 @@ import { readdir } from "node:fs/promises"
 import { isAbsolute, join, relative, resolve } from "node:path"
 import { fromRealPath } from "./paths.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { gzipSizes } from "./gzip-sizes.ts"
 
 export interface OutputFile {
   file: string
@@ -11,17 +12,13 @@ export interface OutputFile {
 
 export async function listOutput(outputDir: string): Promise<OutputFile[]> {
   const entries = await readdir(outputDir, { recursive: true, withFileTypes: true })
-  const files: OutputFile[] = []
-  for (const entry of entries) {
-    if (!entry.isFile()) continue
-    const path = join(entry.parentPath, entry.name)
-    const bytes = await Bun.file(path).bytes()
-    files.push({
-      file: relative(outputDir, path).split("\\").join("/"),
-      size: bytes.length,
-      gzip: Bun.gzipSync(bytes).length,
-    })
-  }
+  const paths = entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name))
+  const sizes = await gzipSizes(paths)
+  const files: OutputFile[] = paths.map((path, i) => ({
+    file: relative(outputDir, path).split("\\").join("/"),
+    size: sizes[i]!.size,
+    gzip: sizes[i]!.gzip,
+  }))
   return files.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0))
 }
 
