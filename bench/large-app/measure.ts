@@ -86,18 +86,37 @@ export const exitCode = (checks: readonly { failure?: string }[]): 0 | 1 =>
 /** `.output`'s files that describe a build and so differ between two builds of one tree. */
 const MEASUREMENTS = new Set(["report.json", "trace.json"])
 
+function differences(first: ReadonlyMap<string, string>, second: ReadonlyMap<string, string>) {
+  const paths = [...new Set([...first.keys(), ...second.keys()])].sort()
+  const differ = paths.filter((path) => !MEASUREMENTS.has(path) && first.get(path) !== second.get(path))
+  const named = differ.slice(0, 2)
+  const more = differ.length - named.length
+  return {
+    total: paths.length.toLocaleString("en-US"),
+    count: differ.length.toLocaleString("en-US"),
+    named: [...named, ...(more ? [`… ${more.toLocaleString("en-US")} more`] : [])].join(", "),
+  }
+}
+
 /** Compares the SHA-256 of each `.output` file of two builds of one plan in two directories; any other difference is a correctness failure. */
 export function outputComparison(
   first: ReadonlyMap<string, string>,
   second: ReadonlyMap<string, string>,
 ): { line: string; failure?: string } {
-  const paths = [...new Set([...first.keys(), ...second.keys()])].sort()
-  const differ = paths.filter((path) => !MEASUREMENTS.has(path) && first.get(path) !== second.get(path))
-  const total = paths.length.toLocaleString("en-US")
-  if (!differ.length)
+  const { total, count, named } = differences(first, second)
+  if (count === "0")
     return { line: `same output in another directory: ${total} files, identical except report.json and trace.json` }
-  const named = differ.slice(0, 2)
-  const more = differ.length - named.length
-  const line = `same output in another directory: ${differ.length.toLocaleString("en-US")} of ${total} files differ (${[...named, ...(more ? [`… ${more.toLocaleString("en-US")} more`] : [])].join(", ")})`
+  const line = `same output in another directory: ${count} of ${total} files differ (${named})`
+  return { line, failure: line }
+}
+
+/** Compares an edit build's `.output`, built with the content memo, with a `--force` build of the same edited tree. */
+export function memoComparison(
+  withMemo: ReadonlyMap<string, string>,
+  forced: ReadonlyMap<string, string>,
+): { line: string; failure?: string } {
+  const { total, count, named } = differences(withMemo, forced)
+  if (count === "0") return { line: `memo output: identical to a --force build (${total} files)` }
+  const line = `memo output: ${count} of ${total} files differ from a --force build (${named})`
   return { line, failure: line }
 }

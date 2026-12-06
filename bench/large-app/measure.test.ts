@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test"
-import { cpuMicros, exitCode, outputComparison, processGroup, rotated, routeCheck, rssKb } from "./measure.ts"
+import {
+  cpuMicros,
+  exitCode,
+  memoComparison,
+  outputComparison,
+  processGroup,
+  rotated,
+  routeCheck,
+  rssKb,
+} from "./measure.ts"
 
 const STAT =
   "48213 (bun (dev) x) S 48200 48213 48100 0 -1 4194560 120345 0 12 0 1523 477 0 0 20 0 14 0 8192031 4531150848 98765 18446744073709551615 4194304 4195000 140737488 0 0 0 0 16781312 0 0 0 0 17 3 0 0 0 0 0"
@@ -107,4 +116,18 @@ test("outputComparison ignores report.json and trace.json, counts every file and
       new Map([...first, ["server/index.mjs", "b"], ["server/chunks/x.mjs.map", "b"], ["public/c.js", "a"]]),
     ),
   ).toEqual({ line, failure: line })
+})
+
+test("memoComparison says an edit build with the memo matches a --force build, or names what differs", () => {
+  const forced = new Map([
+    ["report.json", "1"],
+    ["trace.json", "1"],
+    ["public/_hamur/a.js", "a"],
+    ["public/_hamur/a.js.br", "a"],
+  ])
+  expect(memoComparison(new Map([...forced, ["report.json", "2"]]), forced)).toEqual({
+    line: "memo output: identical to a --force build (4 files)",
+  })
+  const line = "memo output: 1 of 4 files differ from a --force build (public/_hamur/a.js.br)"
+  expect(memoComparison(new Map([...forced, ["public/_hamur/a.js.br", "b"]]), forced)).toEqual({ line, failure: line })
 })

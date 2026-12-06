@@ -12,12 +12,16 @@ import {
   dynamicImports,
   editShifts,
   importEdits,
+  minifyFile,
   MODULE_PRELOAD_ERROR,
+  stableChunks,
   withoutTrailer,
   type ImportTarget,
 } from "./chunks.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
+import { CLIENT_ENTRY_INPUT } from "./manifest.ts"
+import { createContentMemo } from "./memo.ts"
 
 const apps: FakeApp[] = []
 const dirs: string[] = []
@@ -503,4 +507,117 @@ test("a virtual module's chunk key is computed from hamur-virtual:<id>, from any
   })
   expect(keys[0]).toBe(chunkKey(["hamur-virtual:#hamur/routes"], "/a/app"))
   expect(keys[1]).toBe(keys[0])
+})
+
+describe("stableChunks with a content memo", () => {
+  const CHUNKS: Record<string, string> = {
+    "entry.js": `import{s as shout}from"/_hamur/chunk-a.js";const graph="__HAMUR_CHUNK_GRAPH__",lazy="__HAMUR_DYNAMIC_IMPORTS__";export const open=()=>import("/_hamur/chunk-b.js");console.log(shout("entry"),graph,lazy);\n`,
+    "chunk-a.js": `function shout(text){const loud=text.toUpperCase();return loud+"!"}export{shout as s};\n`,
+    "chunk-b.js": `import{s as shout}from"/_hamur/chunk-a.js";function about(){const said=shout("about");return said}export{about as default};\n`,
+  }
+
+  const output = () =>
+    ({
+      outputs: [],
+      success: true,
+      logs: [],
+      metafile: {
+        inputs: {},
+        outputs: {
+          "./entry.js": {
+            bytes: 0,
+            inputs: { [CLIENT_ENTRY_INPUT]: { bytesInOutput: 1 } },
+            imports: [
+              { path: "./chunk-a.js", kind: "import-statement" },
+              { path: "./chunk-b.js", kind: "dynamic-import" },
+            ],
+            exports: ["open"],
+            entryPoint: CLIENT_ENTRY_INPUT,
+          },
+          "./chunk-a.js": {
+            bytes: 0,
+            inputs: { "app/utils/shared.ts": { bytesInOutput: 1 } },
+            imports: [],
+            exports: ["s"],
+          },
+          "./chunk-b.js": {
+            bytes: 0,
+            inputs: { "app/pages/about.ts": { bytesInOutput: 1 } },
+            imports: [{ path: "./chunk-a.js", kind: "import-statement" }],
+            exports: ["default"],
+            entryPoint: "app/pages/about.ts",
+          },
+        },
+      },
+    }) as unknown as Bun.BuildOutput
+
+  async function scratch(): Promise<string> {
+    const dir = await mkdtemp(join(tmpdir(), "hamur-chunks-memo-"))
+    dirs.push(dir)
+    return dir
+  }
+
+  async function run(root: string, memoRoot: string, maps: boolean, chunks = CHUNKS) {
+    const outdir = await scratch()
+    for (const [name, code] of Object.entries(chunks)) {
+      await writeFile(join(outdir, name), code)
+      if (maps)
+        await writeFile(
+          join(outdir, `${name}.map`),
+          JSON.stringify({ version: 3, sources: [`app/${name}`], sourcesContent: [code], names: [], mappings: "AAAA" }),
+        )
+    }
+    const hamur = await createContext({ rootDir: root })
+    const memo = createContentMemo({ dir: join(memoRoot, "build/memo"), from: memoRoot })
+    let calls = 0
+    const result = await stableChunks(hamur, output(), {
+      outdir,
+      sourcemap: maps ? "external" : "none",
+      minify: true,
+      memo,
+      minifyFile: (...args) => {
+        calls++
+        return minifyFile(...args)
+      },
+    })
+    const files: Record<string, string> = {}
+    for (const name of (await readdir(outdir)).toSorted()) files[name] = await readFile(join(outdir, name), "utf8")
+    const step = hamur.trace.events().find((event) => event.name === "client/stable-chunks/minify")!.args
+    return { result, files, calls, step }
+  }
+
+  for (const maps of [false, true])
+    test(`a warm memo gives the files, names, metafile and import map of an empty one${maps ? ", with maps" : ""}, and minifies only the misses`, async () => {
+      const app = await createApp(PAGES)
+      apps.push(app)
+      const memoRoot = await scratch()
+      const empty = await run(app.root, memoRoot, maps)
+      expect(empty.calls).toBe(3)
+      expect(empty.step).toMatchObject({ files: 3, hits: 0, misses: 3 })
+      expect(Object.keys(empty.files).some((name) => name.endsWith(".js.map"))).toBe(maps)
+
+      const warm = await run(app.root, memoRoot, maps)
+      expect(warm.calls).toBe(0)
+      expect(warm.step).toMatchObject({ files: 3, hits: 3, misses: 0 })
+      expect(warm.files).toEqual(empty.files)
+      expect(warm.result).toEqual(empty.result)
+
+      const edited = { ...CHUNKS, "chunk-b.js": CHUNKS["chunk-b.js"]!.replace(`"about"`, `"about us"`) }
+      const fresh = await run(app.root, await scratch(), maps, edited)
+      const partly = await run(app.root, memoRoot, maps, edited)
+      expect(partly.calls).toBe(1)
+      expect(partly.step).toMatchObject({ files: 3, hits: 2, misses: 1 })
+      expect(partly.files).toEqual(fresh.files)
+      expect(partly.result).toEqual(fresh.result)
+    }, 60_000)
+
+  test("one body minified at two paths gives one result", async () => {
+    const body = CHUNKS["chunk-b.js"]!.replace(`"/_hamur/chunk-a.js"`, `"#hamur-chunk/0000000a"`)
+    const [a, b] = [await scratch(), await scratch()]
+    const first = await minifyFile(join(a, "one.js"), body, true, true)
+    const second = await minifyFile(join(b, "nested-two.js"), body, true, true)
+    expect(withoutTrailer(second.code)).toBe(withoutTrailer(first.code))
+    expect(second.map!.mappings).toBe(first.map!.mappings)
+    expect(second.map!.names).toEqual(first.map!.names!)
+  }, 30_000)
 })

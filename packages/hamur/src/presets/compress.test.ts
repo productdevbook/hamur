@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { brotliDecompressSync } from "node:zlib"
 import { servePublic, type StaticFile } from "../shared/static.ts"
+import { createContentMemo } from "../build/memo.ts"
 import { compressCodings, compressPublic } from "./compress.ts"
 
 const dirs: string[] = []
@@ -107,4 +108,37 @@ test("gzip, br, zstd is answered with br from the written files, and br;q=0 refu
   expect(new TextDecoder().decode(brotliDecompressSync(new Uint8Array(await br.arrayBuffer())))).toBe(text)
   expect((await get("gzip, br;q=0, zstd"))!.headers.get("content-encoding")).toBe("zstd")
   expect((await get("br;q=0, zstd;q=0, gzip"))!.headers.get("content-encoding")).toBe("gzip")
+})
+
+const memoOf = (root: string) => createContentMemo({ dir: join(root, "build/memo"), from: root })
+
+const variantBytes = async (dir: string) =>
+  Promise.all((await variants(dir)).map(async (name) => [name, await Bun.file(join(dir, name)).bytes()] as const))
+
+test("a warm memo writes the same variants without compressing again", async () => {
+  const root = await mkdtemp(join(tmpdir(), "hamur-compress-memo-"))
+  dirs.push(root)
+  const [cold, warm] = [await tree(), await tree()]
+  const first = memoOf(root)
+  await compressPublic(cold, true, first)
+  expect(first.counts("compress")).toEqual({ hits: 0, misses: 9 })
+  const second = memoOf(root)
+  await compressPublic(warm, true, second)
+  expect(second.counts("compress")).toEqual({ hits: 9, misses: 0 })
+  expect(await variantBytes(warm)).toEqual(await variantBytes(cold))
+})
+
+test("a variant that is not smaller is kept as such and writes no file", async () => {
+  const root = await mkdtemp(join(tmpdir(), "hamur-compress-memo-"))
+  dirs.push(root)
+  const noise = crypto.getRandomValues(new Uint8Array(4000))
+  const dir = await mkdtemp(join(tmpdir(), "hamur-compress-"))
+  dirs.push(dir)
+  await writeFile(join(dir, "noise.ttf"), noise)
+  for (const run of [0, 1]) {
+    const memo = memoOf(root)
+    expect(await compressPublic(dir, true, memo)).toEqual([])
+    expect(memo.counts("compress")).toEqual(run ? { hits: 3, misses: 0 } : { hits: 0, misses: 3 })
+    expect(await variants(dir)).toEqual([])
+  }
 })

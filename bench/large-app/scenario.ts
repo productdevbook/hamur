@@ -11,7 +11,7 @@ import { planLargeApp, PLAN_VERSION, type LargeAppPlan } from "./plan.ts"
 import { writeLargeApp } from "./write.ts"
 import { devRows } from "./dev.ts"
 import { ssrRows } from "./ssr.ts"
-import { exitCode, outputComparison } from "./measure.ts"
+import { exitCode, memoComparison, outputComparison } from "./measure.ts"
 import { stepsTable, type StepEvent } from "./steps.ts"
 import { BUILD_ENV, editor, fmt, keep, removeBuilt, row, type Edit } from "./util.ts"
 
@@ -136,6 +136,18 @@ async function measure(appDir: string, spec: RowSpec, runs: number): Promise<Row
     console.log(`${spec.label}, run ${i + 1}: ${fmt(run.seconds, 2)} s, cache ${report.cache}`)
   }
   return { label: spec.label, samples, ...(await measureOutput(dir)) }
+}
+
+/** The last run of an edit row against a `--force` build of the same edited tree, which empties the content memo. */
+async function forcedComparison(dir: string, spec: RowSpec, runs: number) {
+  const withMemo = await outputHashes(dir)
+  await spec.edit!.apply(runs)
+  try {
+    timedRun(buildCommand(spec.cache, "--force"), dir, BUILD_ENV)
+  } finally {
+    await spec.edit!.restore()
+  }
+  return memoComparison(withMemo, await outputHashes(dir))
 }
 
 const cacheCell = (samples: Sample[]) => {
@@ -321,6 +333,12 @@ export async function largeAppScenario(args: LargeAppArgs): Promise<{ section: s
       if (spec.label === "cold, cache off") kept = await outputHashes(dir)
       if (spec.dir === elsewhere) {
         const compared = outputComparison(kept!, await outputHashes(elsewhere))
+        console.log(compared.line)
+        sameOutput.push("", compared.line)
+        checks.push(compared)
+      }
+      if (spec.edit) {
+        const compared = await forcedComparison(dir, spec, args.runs)
         console.log(compared.line)
         sameOutput.push("", compared.line)
         checks.push(compared)

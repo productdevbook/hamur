@@ -36,6 +36,7 @@ import {
 } from "./client-bundle.ts"
 import { chainPlugin } from "./transform-chain.ts"
 import { importScanOf } from "./import-guard.ts"
+import { contentMemo } from "./memo.ts"
 
 export interface ClientBuild {
   output: Bun.BuildOutput
@@ -245,6 +246,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       minify: config.minify,
       workers,
       ...(options.build.compileHints ? { compileHintFiles: compileHintFiles(hamur) } : {}),
+      ...(options.dev ? {} : { memo: contentMemo(hamur) }),
     }),
   )
   output.metafile = metafile
