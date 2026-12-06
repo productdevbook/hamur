@@ -23,6 +23,28 @@ export interface Section {
   exitCode: 0 | 1 | 2
 }
 
+const TITLES: Record<SectionName, string> = {
+  frameworks: "Frameworks",
+  graphql: "GraphQL",
+  observability: "Observability overhead",
+  "react-rounds": "React rounds",
+  i18n: "i18n overhead",
+  asynccontext: "Request context overhead",
+  "build-scale": "Build scale",
+  "client-bytes": "Client bytes",
+  "large-app-react": "Large app, React",
+  "large-app-vue": "Large app, Vue",
+}
+
+export function failedSection(name: SectionName, startedAt: Date): Section {
+  const date = startedAt.toISOString().slice(0, 10)
+  return {
+    name,
+    body: `## ${TITLES[name]}\n\n_Failed in the run of ${date}: the scenario threw before it had a table, so there are no figures. The error is in that run's log._`,
+    exitCode: 1,
+  }
+}
+
 export const README = join(import.meta.dir, "README.md")
 const REPO = join(import.meta.dir, "..")
 

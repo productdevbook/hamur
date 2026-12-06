@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { readFile } from "node:fs/promises"
-import { machine, README, replaceSection, SECTIONS } from "./readme.ts"
+import { failedSection, machine, README, replaceSection, SECTIONS } from "./readme.ts"
 
 const marked = (name: string, inside: string) => `<!-- ${name}:start -->\n${inside}\n<!-- ${name}:end -->`
 const document = [
@@ -37,6 +37,28 @@ describe("replaceSection", () => {
     expect(() => replaceSection("<!-- i18n:end -->\n<!-- i18n:start -->", "i18n", "x")).toThrow(message("i18n"))
     expect(() => replaceSection(`${document}\n${marked("i18n", "again")}`, "i18n", "x")).toThrow(message("i18n"))
     expect(() => replaceSection(document, "asynccontext", "x")).toThrow(message("asynccontext"))
+  })
+})
+
+describe("failedSection", () => {
+  const section = failedSection("frameworks", new Date("2026-12-06T22:04:17Z"))
+
+  test("says it failed in that run, carries no figures and exits 1", () => {
+    expect(section.exitCode).toBe(1)
+    expect(section.body).toBe(
+      "## Frameworks\n\n_Failed in the run of 2026-12-06: the scenario threw before it had a table, so there are no figures. The error is in that run's log._",
+    )
+  })
+
+  test("replaces the numbers of an earlier run", () => {
+    const earlier = marked("frameworks", "## Frameworks\n\n| a |\n| 1,234 |")
+    const next = replaceSection(earlier, section.name, section.body)
+    expect(next).not.toContain("1,234")
+    expect(next).toContain("Failed in the run of 2026-12-06")
+  })
+
+  test("has a title for every section", () => {
+    for (const name of SECTIONS) expect(failedSection(name, new Date()).body).toMatch(/^## \S/)
   })
 })
 
