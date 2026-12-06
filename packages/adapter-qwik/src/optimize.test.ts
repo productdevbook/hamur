@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import type { AdapterBuildContext, TransformContext } from "hamur/adapter"
+import { setSourceDirs } from "./build-state.ts"
 import { defaultExportFound, optimizeFilter, optimizeStep, withExperiments } from "./optimize.ts"
 
 const CORE = join(import.meta.dir, "../node_modules/@qwik.dev/core")
@@ -73,6 +74,27 @@ test("the step sees app files, generated Markdown modules, Qwik libraries and Qw
     "/srv/app/server/routes/api.ts",
     "/srv/app/node_modules/some-lib/dist/index.mjs",
     "/srv/app/node_modules/@qwik.dev/router/lib/index.qwik.cjs",
+  ])
+    expect(filter.test(id), id).toBe(false)
+})
+
+test("with srcDir at the root the step still skips dependencies' app-shaped files and the build directory, but not Markdown modules or .qwik.mjs", () => {
+  const root = "/srv/flat"
+  setSourceDirs(join(root, ".hamur"), [root])
+  const filter = optimizeFilter(context(root))
+  for (const id of [
+    "/srv/flat/pages/index.tsx",
+    "/srv/flat/src/util.ts",
+    "/srv/flat/.hamur/markdown/post-1x2y.tsx",
+    "/srv/flat/node_modules/qwik-badge/dist/badge.qwik.mjs",
+  ])
+    expect(filter.test(id), id).toBe(true)
+  for (const id of [
+    "/srv/flat/node_modules/some-lib/dist/index.mjs",
+    "/srv/flat/node_modules/some-lib/src/button.tsx",
+    "/srv/flat/packages/x/node_modules/some-lib/index.js",
+    "/srv/flat/.hamur/entry.ts",
+    "/srv/flat/.hamur/nested/generated.tsx",
   ])
     expect(filter.test(id), id).toBe(false)
 })

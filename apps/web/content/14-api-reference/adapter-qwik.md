@@ -28,18 +28,19 @@ Before anything compiles, each build checks the installed Qwik and fails with on
 
 The build runs the optimizer once per file, as the step `hamur-qwik-optimize`, on the files under `app/` (and each layer's), the Markdown page modules, every `.qwik.mjs` file under `node_modules` (the form a Qwik library publishes) and Qwik's own `dist` files. An app module with no `$(` and no `$<` is left as it is. In a production client build each `$` function becomes a segment module of its own, served from memory and given a chunk of its own; the server build keeps them in their file. It fails with:
 
-| When                                                                          | Message                                                                                                                       |
-| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| the optimizer reports an error                                                | `app/pages/bad.tsx: error C02: Reference to identifier 'local' can not be used inside a Qrl($) scope because it's a function` |
-| a page, layout, app root or error page does not default-export a `component$` | `app/pages/about.tsx: the default export of a Qwik page must be a component$ (found: function)`                               |
-| a client file calls `server$`                                                 | `app/components/x.tsx: server$ is Qwik Router's; call a handler through #server instead`                                      |
-| a segment of the client graph is in no chunk                                  | `@hamur/adapter-qwik: segment s_cZx5H06Te28 of app/pages/index.tsx is in no client chunk`                                     |
+| When                                                                          | Message                                                                                                                                                                      |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the optimizer reports an error                                                | `app/pages/bad.tsx: error C02: Reference to identifier 'local' can not be used inside a Qrl($) scope because it's a function`                                                |
+| a page, layout, app root or error page does not default-export a `component$` | `app/pages/about.tsx: the default export of a Qwik page must be a component$ (found: function)`                                                                              |
+| a client file calls `server$`                                                 | `app/components/x.tsx: server$ is Qwik Router's; call a handler through #server instead`                                                                                     |
+| a segment of the client graph is in no chunk                                  | `@hamur/adapter-qwik: segment s_cZx5H06Te28 of app/pages/index.tsx is in no client chunk`                                                                                    |
+| `build.clientBundle` is `"single"` or `"inline"` in a production build        | `@hamur/adapter-qwik: build.clientBundle "single" cannot build a Qwik app: each segment is a chunk of its own, loaded on its first event. Set build.clientBundle to "split"` |
 
 An optimizer warning is logged in the same form with `warning`.
 
 ### `@hamur/adapter-qwik/server`
 
-The server entry. It sets `globalThis.__QWIK_MANIFEST__` to the client build's symbol mapping before the first render, and renders the page level with `renderToStream` into a `hamur-app` container that loads Qwik's loader inline.
+The server entry. It sets `globalThis.__QWIK_MANIFEST__` to the client build's symbol mapping before the first render, and renders the page level with `renderToStream` into a `hamur-app` container that loads Qwik's loader inline. The container's base is the prefix of the client build's files: `app.cdnURL` or `HAMUR_APP_CDN_URL` when there is one, else `app.baseURL`, then `app.buildAssetsDir`.
 
 ### `@hamur/adapter-qwik/client`
 
@@ -51,7 +52,7 @@ The browser entry. The document resumes on its first event, so nothing runs on l
 
 ### `@hamur/adapter-qwik/manifest`
 
-`manifest: { manifestHash: string; mapping: Record<string, string> }`, the `symbol → chunk` mapping of the client build, which the build writes; `manifestHash` is the first 8 hex characters of the SHA-256 of the sorted mapping. Imported outside a Hamur build it throws.
+`manifest: { manifestHash: string; mapping: Record<string, string> }`, the `symbol → chunk` mapping of the client build, which the build writes; `manifestHash` is the first 8 hex characters of the SHA-256 of the sorted mapping. `publicPath: string`, the prefix of the client build's files as the build wrote it (empty under `hamur dev`). Imported outside a Hamur build it throws.
 
 ### `@hamur/adapter-qwik`
 

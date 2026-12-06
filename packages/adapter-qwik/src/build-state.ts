@@ -18,7 +18,7 @@ export interface BuildState {
 type Side = Pick<AdapterBuildContext, "buildDir" | "target" | "dev">
 
 const states = new Map<string, BuildState>()
-const mappings = new Map<string, QwikSymbolManifest>()
+const mappings = new Map<string, { manifest: QwikSymbolManifest; publicPath: string }>()
 const sourceDirs = new Map<string, string[]>()
 
 const keyOf = ({ buildDir, target, dev }: Side): string => `${buildDir}\0${target}\0${dev}`
@@ -37,10 +37,12 @@ export function stateOf(ctx: Side): BuildState {
 export const builtClient = (buildDir: string): BuildState | undefined =>
   states.get(keyOf({ buildDir, target: "client", dev: false }))
 
-export const setMapping = (buildDir: string, manifest: QwikSymbolManifest): void =>
-  void mappings.set(buildDir, manifest)
+export const setMapping = (buildDir: string, manifest: QwikSymbolManifest, publicPath: string): void =>
+  void mappings.set(buildDir, { manifest, publicPath })
 
-export const mappingOf = (buildDir: string): QwikSymbolManifest | undefined => mappings.get(buildDir)
+export const mappingOf = (buildDir: string): QwikSymbolManifest | undefined => mappings.get(buildDir)?.manifest
+
+export const builtPublicPath = (buildDir: string): string | undefined => mappings.get(buildDir)?.publicPath
 
 /** The app's and every layer's `srcDir`, recorded by `modules:done`. */
 export const setSourceDirs = (buildDir: string, dirs: string[]): void => void sourceDirs.set(buildDir, dirs)

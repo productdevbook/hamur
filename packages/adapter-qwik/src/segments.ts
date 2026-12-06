@@ -3,7 +3,15 @@ import { dirname, resolve } from "node:path"
 import type { BunPlugin } from "bun"
 import type { Adapter, AdapterBuildContext } from "hamur/adapter"
 import { useHamur } from "hamur/kit"
-import { builtClient, freshState, mappingOf, setMapping, setSourceDirs, type Segment } from "./build-state.ts"
+import {
+  builtClient,
+  builtPublicPath,
+  freshState,
+  mappingOf,
+  setMapping,
+  setSourceDirs,
+  type Segment,
+} from "./build-state.ts"
 import type { QwikSymbolManifest } from "./manifest.ts"
 import { SEGMENT } from "./optimize.ts"
 
@@ -43,13 +51,14 @@ export function symbolMapping(
 }
 
 function manifestModule(ctx: AdapterBuildContext): string {
-  if (ctx.dev) return `export const manifest = ${JSON.stringify({ manifestHash: "dev", mapping: {} })};\n`
+  if (ctx.dev)
+    return `export const manifest = ${JSON.stringify({ manifestHash: "dev", mapping: {} })};\nexport const publicPath = "";\n`
   const manifest = mappingOf(ctx.buildDir)
   if (!manifest && ctx.target === "server")
     throw new Error(
       "@hamur/adapter-qwik: the server build needs the symbol mapping of the client build, which has not run",
     )
-  return `export const manifest = ${JSON.stringify(manifest ?? { manifestHash: "", mapping: {} })};\n`
+  return `export const manifest = ${JSON.stringify(manifest ?? { manifestHash: "", mapping: {} })};\nexport const publicPath = ${JSON.stringify(builtPublicPath(ctx.buildDir) ?? "")};\n`
 }
 
 /** Answers `@qwik.dev/core/build` and `@hamur/adapter-qwik/manifest` in every build, and the segment modules from memory in a client build. */
@@ -90,8 +99,19 @@ export const qwikHooks: NonNullable<Adapter["hooks"]> = {
     const { buildDir, srcDir, layers } = useHamur().options
     setSourceDirs(buildDir, [srcDir, ...layers.map((layer) => layer.srcDir)])
   },
-  "build:manifest": (_manifest, client) => {
+  "build:before": () => {
+    const { build, dev } = useHamur().options
+    if (!dev && (build.clientBundle === "single" || build.clientBundle === "inline"))
+      throw new Error(
+        `@hamur/adapter-qwik: build.clientBundle ${JSON.stringify(build.clientBundle)} cannot build a Qwik app: each segment is a chunk of its own, loaded on its first event. Set build.clientBundle to "split"`,
+      )
+  },
+  "build:manifest": (manifest, client) => {
     const { buildDir } = useHamur().options
-    setMapping(buildDir, symbolMapping(builtClient(buildDir)?.segments ?? new Map(), client.metafile, process.cwd()))
+    setMapping(
+      buildDir,
+      symbolMapping(builtClient(buildDir)?.segments ?? new Map(), client.metafile, process.cwd()),
+      manifest.publicPath ?? "",
+    )
   },
 }

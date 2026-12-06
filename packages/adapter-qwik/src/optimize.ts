@@ -37,9 +37,11 @@ const dirPattern = (dir: string): string => escape(dir.replaceAll("\\", "/")).re
 export function optimizeFilter(ctx: Pick<AdapterBuildContext, "rootDir" | "buildDir">): RegExp {
   const dirs = [...sourceDirsOf(ctx), join(ctx.buildDir, "markdown")].map(dirPattern).join("|")
   const own = OWN_SOURCES ? `|${dirPattern(OWN_SOURCES)}[\\\\/].+\\.[jt]sx` : ""
+  const generated = `(?!${dirPattern(ctx.buildDir)}[\\\\/](?!markdown[\\\\/]))`
+  const inApp = "(?!(?:.*[\\\\/])?node_modules[\\\\/])"
   const skipped = `(?!.*(?:\\.load\\.[cm]?ts|\\.d\\.[cm]?ts|${SEGMENT.source.slice(0, -1)})$)`
   return new RegExp(
-    `^${skipped}(?:(?:${dirs})[\\\\/].+\\.(?:tsx|jsx|ts|mts|js|mjs)${own}|.*${QWIK_LIBRARY.source.slice(0, -1)}|.*${CORE_DIST.source.slice(0, -1)})$`,
+    `^${generated}${skipped}(?:(?:${dirs})[\\\\/]${inApp}.+\\.(?:tsx|jsx|ts|mts|js|mjs)${own}|.*${QWIK_LIBRARY.source.slice(0, -1)}|.*${CORE_DIST.source.slice(0, -1)})$`,
   )
 }
 

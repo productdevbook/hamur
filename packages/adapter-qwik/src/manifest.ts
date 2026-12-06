@@ -11,3 +11,6 @@ function unbuilt(): never {
 }
 
 export const manifest: QwikSymbolManifest = unbuilt()
+
+/** The prefix of the client build's files as the build wrote it (`<cdnURL or baseURL><buildAssetsDir>`); empty under `hamur dev`. */
+export const publicPath: string = unbuilt()
