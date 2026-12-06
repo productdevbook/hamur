@@ -22,7 +22,7 @@ async function tree(): Promise<string> {
     "small.txt": "tiny",
     "app.js.map": text,
     "nested/page.html": `<p>${text}</p>`,
-    "font.ttf": text,
+    "font.ttf": `${text} font`,
     "random.png": crypto.getRandomValues(new Uint8Array(4000)),
   }
   for (const [name, content] of Object.entries(files)) {
