@@ -55,6 +55,23 @@ test(
 )
 
 test(
+  "a virtual module that hamur build --debug left on disk is never loaded from there",
+  async () => {
+    const stale = `throw new Error("stale file");\n`
+    const result = await probe({
+      "app/pages/index.ts": `export default () => "<h1>fresh</h1>";`,
+      ".hamur/virtual/server/server-entry.ts": stale,
+      ".hamur/virtual/server/routes.ts": stale,
+    })
+    expect(result).toMatchObject({ code: 0 })
+    const shown = JSON.parse(result.stdout.trim().split("\n").at(-1) ?? "") as { status: number; html: string }
+    expect(shown.status).toBe(200)
+    expect(shown.html).toContain("<h1>fresh</h1>")
+  },
+  TIMEOUT,
+)
+
+test(
   "bun test resolves a #app/ import through package.json imports with no Hamur plugin loaded",
   async () => {
     const app = await createApp({

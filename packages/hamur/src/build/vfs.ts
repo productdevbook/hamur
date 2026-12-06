@@ -1,8 +1,9 @@
 import type { BunPlugin } from "bun"
-import { join, resolve } from "node:path"
+import { join, resolve, sep } from "node:path"
 import { importName } from "../config/imports.ts"
 import { buildLogger } from "../log/index.ts"
 import { importPath, realPathOf } from "./paths.ts"
+import { mask } from "./source-scan.ts"
 
 export type BuildTarget = "client" | "server"
 /** What a virtual module's source is written for: its id, the path it loads at, and the specifier of a file from there. */
@@ -26,7 +27,10 @@ export interface Vfs {
   loader(id: string): VirtualLoader
   delete(id: string): boolean
   ids(): string[]
-  /** `<buildDir>/virtual/<target>/<file>`: where the module loads, so Bun resolves its imports from there; nothing is written. */
+  /**
+   * `<buildDir>/virtual/<target>/<file>`, or `<rootDir>/node_modules/.hamur/virtual/<target>/<file>` for a `buildDir` outside
+   * `rootDir`: where the module loads, so Bun resolves its imports from there, a package as from the app; nothing is written.
+   */
   path(id: string, target: BuildTarget): string
   source(id: string, target: BuildTarget, path?: string): Promise<string>
   plugin(target: BuildTarget): BunPlugin
@@ -34,6 +38,7 @@ export interface Vfs {
 
 export interface VfsOptions {
   buildDir: string
+  rootDir: string
   /** A production build warns once per id for an import of a file by its absolute path. */
   checkImports?: boolean
   /** Called with every module's final source and its path each time a build loads it. */
@@ -109,14 +114,29 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&
 
 const SCRIPT_LOADERS = new Set<VirtualLoader>(["js", "jsx", "ts", "tsx"])
 const ABSOLUTE = /^(?:\/|[A-Za-z]:[\\/])/
-const IMPORTED = /(?<![.\w$])(from\s*|import\s*\(?\s*)("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/g
+const IMPORTED = /(?<![\w$.])(?:from|import)\s*\(?\s*(["'])/g
 
-/** `code` with each `from "<absolute path>"` and `import("<absolute path>")` written relative to `path`. */
+/** `code` with the specifier of each `from "<absolute path>"` and `import("<absolute path>")` written relative to `path`; strings, comments and templates are left alone. */
 export function relativeImports(code: string, path: string): string {
-  return code.replace(IMPORTED, (match, lead: string, quoted: string) => {
-    const file = quoted.startsWith('"') ? (JSON.parse(quoted) as string) : quoted.slice(1, -1)
-    return ABSOLUTE.test(file) ? `${lead}${JSON.stringify(importPath(path, file))}` : match
-  })
+  const masked = mask(code)
+  let out = ""
+  let last = 0
+  for (const match of masked.matchAll(IMPORTED)) {
+    const open = match.index + match[0].length - 1
+    const close = masked.indexOf(match[1]!, open + 1)
+    if (close === -1) continue
+    const quoted = code.slice(open, close + 1)
+    let file: string
+    try {
+      file = quoted.startsWith('"') ? (JSON.parse(quoted) as string) : quoted.slice(1, -1)
+    } catch {
+      continue
+    }
+    if (!ABSOLUTE.test(file)) continue
+    out += code.slice(last, open) + JSON.stringify(importPath(path, file))
+    last = close + 1
+  }
+  return out + code.slice(last)
 }
 
 export function createVfs(options: VfsOptions): Vfs {
@@ -127,7 +147,12 @@ export function createVfs(options: VfsOptions): Vfs {
   const warned = new Set<string>()
   const dirOf = (target: BuildTarget) => {
     let dir = dirs.get(target)
-    if (dir === undefined) dirs.set(target, (dir = join(realPathOf(options.buildDir), "virtual", target)))
+    if (dir === undefined) {
+      const root = realPathOf(options.rootDir)
+      const build = realPathOf(options.buildDir)
+      const base = build === root || build.startsWith(root + sep) ? build : join(root, "node_modules", ".hamur")
+      dirs.set(target, (dir = join(base, "virtual", target)))
+    }
     return dir
   }
 

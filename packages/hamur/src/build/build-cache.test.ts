@@ -215,3 +215,30 @@ test("one app in two directories has one key; a config path outside rootDir that
     `export default { framework: "fake", preset: "static", build: { cache: true }, cacheDir: ${JSON.stringify(join(tmpdir(), dir))} };`
   expect(await keyOf(outside("hamur-cache-a"))).not.toBe(await keyOf(outside("hamur-cache-b")))
 })
+
+test("an output that holds its build directory restores only there; one that holds no path restores in another directory", async () => {
+  const shared = join(tmpdir(), `hamur-shared-cache-${process.pid}-${Date.now()}`)
+  const pages = { "app/pages/index.ts": `export default () => "<h1>home</h1>";` }
+  const appIn = async (place: string) => {
+    const created = await createApp(
+      pages,
+      `export default { framework: "fake", preset: "static", cacheDir: ${JSON.stringify(shared)}, build: { cache: true }, runtimeConfig: { public: { place: ${place} } } };`,
+    )
+    apps.push(created)
+    return created.root
+  }
+  try {
+    const plain = [await appIn(`"here"`), await appIn(`"here"`)]
+    expect((await run(plain[0]!)).restored).toBe(false)
+    expectHit(await run(plain[1]!))
+
+    const held = [await appIn(`import.meta.dir + "/data"`), await appIn(`import.meta.dir + "/data"`)]
+    expect((await run(held[0]!)).restored).toBe(false)
+    const other = await run(held[1]!)
+    expect(other.restored).toBe(false)
+    expect(other.miss).toStartWith("the stored output holds its build directory ")
+    expectHit(await run(held[1]!))
+  } finally {
+    await rm(shared, { recursive: true, force: true })
+  }
+}, 240_000)

@@ -24,7 +24,7 @@ import { queryGuard } from "../build/query.ts"
 import { dropCss } from "../build/server.ts"
 import { defines, plugins } from "../build/shared.ts"
 import { matches, scriptLoader } from "../build/transform-chain.ts"
-import { virtualId } from "../build/vfs.ts"
+import { virtualFileName, virtualId } from "../build/vfs.ts"
 import { createDevAssets } from "../dev/assets.ts"
 import { ssrBuildConfig } from "../dev/ssr.ts"
 import { TEST_BUILD_ENV } from "./build-env.ts"
@@ -261,6 +261,11 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
   await wrapAppModules(hamur, target)
   const config = buildConfig(hamur, target)
   const scope = createScope(hamur)
+  // `hamur build --debug` writes the virtual modules to their paths; a test never loads one of those files
+  const testKey = (path: string) => {
+    const id = virtualId(path)!
+    return join(options.buildDir, "test", "virtual", target, virtualFileName(id, vfs.loader(id)))
+  }
   const starts: OnStartCallback[] = []
   const resolvers: Hook<OnResolveCallback>[] = []
   const loads: Hook<OnLoadCallback>[] = []
@@ -309,8 +314,13 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
   const specifierOf = (result: OnResolveResult): string | undefined => {
     if (result.external) return undefined
     const namespace = result.namespace ?? "file"
+    if (virtualId(result.path)) {
+      const key = testKey(result.path)
+      serve(key, "file", result.path)
+      return key
+    }
     if (namespace === "file" && (!isAbsolute(result.path) || existsSync(result.path))) return result.path
-    const key = virtualId(result.path) ? result.path : `${MODULE_PREFIX}${namespace}/${result.path}`
+    const key = `${MODULE_PREFIX}${namespace}/${result.path}`
     serve(key, namespace, result.path)
     return key
   }
@@ -458,9 +468,10 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
     hamur,
     async load(specifier) {
       if (!specifier.startsWith("#hamur/")) return import(specifier)
-      const file = vfs.path(specifier, target)
-      serve(file, "file", file)
-      return import(file)
+      const path = vfs.path(specifier, target)
+      const key = testKey(path)
+      serve(key, "file", path)
+      return import(key)
     },
     async serveFile(file) {
       if (served.has(file) || scope.dirs.some((dir) => file.startsWith(dir))) return

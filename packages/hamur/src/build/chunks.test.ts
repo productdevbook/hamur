@@ -492,7 +492,7 @@ describe("stableChunks", () => {
 
 test("a virtual module's chunk key is computed from hamur-virtual:<id>, from any directory it loads at", () => {
   const keys = ["/a/app", "/b/second/app"].map((root) => {
-    const vfs = createVfs({ buildDir: join(root, ".hamur") })
+    const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root })
     vfs.set("#hamur/routes", "export default [];")
     const path = vfs.path("#hamur/routes", "client")
     const metafile = virtualMetafile({

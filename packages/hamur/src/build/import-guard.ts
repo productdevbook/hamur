@@ -359,7 +359,8 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   let builtTable: DoorTable | undefined
   // hamur dev reads the doors on each load: they change while it runs, and a build's plugin lives for one build.
   const doors = () => (dev ? doorTable(hamur) : (builtTable ??= doorTable(hamur)))
-  const virtual = (name: string) => name.startsWith("#hamur/") || inside(name, buildDir) !== undefined
+  const virtual = (name: string) =>
+    name.startsWith("#hamur/") || inside(name, buildDir) !== undefined || virtualId(name) !== undefined
 
   // Bun 1.4.4's dev bundler loads a module again on each hot update once an onResolve matched its specifier, and keeps an HTML <script src> it matched unresolved.
   const scanLoads = dev && target === "client"

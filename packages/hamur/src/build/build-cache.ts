@@ -39,6 +39,8 @@ interface StoredInputs {
   parts: Record<string, string>
   files: string[]
   inputs: Record<string, string>
+  /** The real `rootDir` of a build whose output holds it, which restores only there. */
+  root?: string
 }
 
 export interface BuildCache {
@@ -272,8 +274,14 @@ const isHashes = (value: unknown): value is Record<string, string> =>
 
 function isStored(value: unknown): value is StoredInputs {
   if (typeof value !== "object" || value === null) return false
-  const { parts, files, inputs } = value as Record<string, unknown>
-  return isHashes(parts) && Array.isArray(files) && files.every((file) => typeof file === "string") && isHashes(inputs)
+  const { parts, files, inputs, root } = value as Record<string, unknown>
+  return (
+    isHashes(parts) &&
+    Array.isArray(files) &&
+    files.every((file) => typeof file === "string") &&
+    isHashes(inputs) &&
+    (root === undefined || typeof root === "string")
+  )
 }
 
 async function readStored(file: string): Promise<StoredInputs | undefined> {
@@ -302,6 +310,16 @@ async function keyMiss(dir: string, parts: Record<string, string>): Promise<stri
     return changed ? `the key part ${changed} differs from the newest archive's` : "no archive has this key"
   }
   return "no archive has this key"
+}
+
+/** Whether a file of the output holds `rootDir`, as written or as a JSON string: a config or env value under it, kept as it is. */
+export async function holdsRoot(entries: Record<string, Blob>, rootDir: string): Promise<boolean> {
+  const needles = [...new Set([rootDir, realPath(rootDir)].flatMap((dir) => [dir, JSON.stringify(dir).slice(1, -1)]))]
+  for (const blob of Object.values(entries)) {
+    const bytes = Buffer.from(await blob.arrayBuffer())
+    if (needles.some((needle) => bytes.includes(needle))) return true
+  }
+  return false
 }
 
 async function outputFiles(outputDir: string): Promise<Record<string, Blob>> {
@@ -364,6 +382,8 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
     async restore() {
       const stored = await readStored(index)
       if (!stored || !(await Bun.file(archive).exists())) return miss(await keyMiss(dir, parts))
+      if (stored.root !== undefined && stored.root !== realPath(options.rootDir))
+        return miss(`the stored output holds its build directory ${stored.root}`)
       const files = new Set(listed.map(shown))
       const added = [...files].find((file) => !stored.files.includes(file))
       if (added) return miss(`${added} was added`)
@@ -404,11 +424,13 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
         await mkdir(dir, { recursive: true })
         // the old index goes first: a new archive beside it would pass the old index's checks
         await rm(index, { force: true })
-        await Bun.Archive.write(`${archive}.tmp-${suffix}`, await outputFiles(options.outputDir))
+        const entries = await outputFiles(options.outputDir)
+        const root = (await holdsRoot(entries, options.rootDir)) ? realPath(options.rootDir) : undefined
+        await Bun.Archive.write(`${archive}.tmp-${suffix}`, entries)
         await rename(`${archive}.tmp-${suffix}`, archive)
         await Bun.write(
           `${index}.tmp-${suffix}`,
-          `${JSON.stringify({ parts, files: listed.map(shown), inputs } satisfies StoredInputs)}\n`,
+          `${JSON.stringify({ parts, files: listed.map(shown), inputs, ...(root ? { root } : {}) } satisfies StoredInputs)}\n`,
         )
         await rename(`${index}.tmp-${suffix}`, index)
       } catch (error) {

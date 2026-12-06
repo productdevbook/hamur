@@ -589,6 +589,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
 
   const vfs = createVfs({
     buildDir: resolved.buildDir,
+    rootDir: resolved.rootDir,
     checkImports: !resolved.dev,
     async onSource(_id, source, _target, path) {
       if (debug) await Bun.write(path, source)

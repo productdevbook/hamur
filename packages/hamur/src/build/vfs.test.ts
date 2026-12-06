@@ -32,7 +32,7 @@ test("a virtual module loads at its path, so an app file and a package resolve f
     "entry.ts": `import value from "#hamur/entry";\nconsole.log(value);`,
   })
   expect(process.cwd().startsWith(root)).toBe(false)
-  const vfs = createVfs({ buildDir: join(root, ".hamur") })
+  const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root })
   vfs.set(
     "#hamur/entry",
     (_target, module) =>
@@ -85,7 +85,7 @@ test("a virtual module loads at its path, so an app file and a package resolve f
 
 test("a production build warns once for a template that imports a file by its absolute path", async () => {
   const root = await tree({ "app/x.ts": "export const x = 1;" })
-  const vfs = createVfs({ buildDir: join(root, ".hamur"), checkImports: true })
+  const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root, checkImports: true })
   const file = join(root, "app/x.ts")
   vfs.setTemplate("#hamur/blob/drivers", `export { x } from ${JSON.stringify(file)};\n`)
   await writeFile(join(root, "entry.ts"), `import { x } from "#hamur/blob/drivers";\nconsole.log(x);`)
@@ -109,14 +109,56 @@ test("a production build warns once for a template that imports a file by its ab
   ])
 })
 
-test("a module Hamur writes loads with each import of a file by its path from the module", () => {
+test("a module Hamur writes loads with each import of a file by its path from the module, and its strings as written", () => {
+  const kept = [
+    `Array.from("/app/x");`,
+    `export const site = { description: "Moved from '/old-site'" };`,
+    `export const head = "<script>import('/sw.js')</script>";`,
+    'export const t = `from "/app/t.ts"`;',
+    `// import "/app/comment.ts"`,
+    `import d from "react";`,
+  ]
   expect(
     relativeImports(
-      `import a from "/app/app/pages/a.tsx";\nexport * from '/app/b.ts';\nexport default () => import("/app/app/pages/c.tsx");\nimport d from "react";\nArray.from("/app/x");\n`,
+      [
+        `import a from "/app/app/pages/a.tsx";`,
+        `export * from '/app/b.ts';`,
+        `export default () => import("/app/app/pages/c.tsx");`,
+        ...kept,
+      ].join("\n"),
       "/app/.hamur/virtual/server/routes.ts",
     ),
   ).toBe(
-    `import a from "../../../app/pages/a.tsx";\nexport * from "../../../b.ts";\nexport default () => import("../../../app/pages/c.tsx");\nimport d from "react";\nArray.from("/app/x");\n`,
+    [
+      `import a from "../../../app/pages/a.tsx";`,
+      `export * from "../../../b.ts";`,
+      `export default () => import("../../../app/pages/c.tsx");`,
+      ...kept,
+    ].join("\n"),
+  )
+})
+
+test("with buildDir outside rootDir a virtual module loads under rootDir, so a template's bare import resolves as from the app", async () => {
+  const root = await tree({
+    "package.json": JSON.stringify({ name: "app", type: "module" }),
+    "node_modules/some-pkg/package.json": JSON.stringify({ name: "some-pkg", type: "module", exports: "./index.js" }),
+    "node_modules/some-pkg/index.js": `export const x = "from-pkg";`,
+    "entry.ts": `import { x } from "#hamur/t";\nconsole.log(x);`,
+  })
+  const buildDir = await tree({})
+  const vfs = createVfs({ buildDir, rootDir: root })
+  vfs.setTemplate("#hamur/t", `export { x } from "some-pkg";\n`)
+  expect(vfs.path("#hamur/t", "server")).toBe(join(root, "node_modules/.hamur/virtual/server/t.ts"))
+  const result = await Bun.build({
+    entrypoints: [join(root, "entry.ts")],
+    target: "bun",
+    plugins: [vfs.plugin("server")],
+    throw: false,
+  })
+  expect(result.logs.filter((log) => log.level === "error").map(String)).toEqual([])
+  expect(await result.outputs[0]!.text()).toContain("from-pkg")
+  expect(createVfs({ buildDir: join(root, ".hamur"), rootDir: root }).path("#hamur/t", "client")).toBe(
+    join(root, ".hamur/virtual/client/t.ts"),
   )
 })
 
@@ -134,7 +176,7 @@ test("a template is loaded by the loader of its filename extension", () => {
 })
 
 test("vfs.set takes a loader, js by default, and the dev client writes the file with its extension", () => {
-  const vfs = createVfs({ buildDir: "/app/.hamur" })
+  const vfs = createVfs({ buildDir: "/app/.hamur", rootDir: "/app" })
   vfs.set("#hamur/a", "export default 1;")
   vfs.set("#hamur/b.json", "{}", "json")
   expect(vfs.loader("#hamur/a")).toBe("js")
