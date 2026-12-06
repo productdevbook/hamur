@@ -238,6 +238,8 @@ test("handing the clicks over removes the listeners, so a later click is the nav
   startOf().clicks.stop()
   expect(listeners).toEqual([])
   expect(fire("click", anchor("/docs/guide")).prevented).toBe(false)
+  await Bun.sleep(20)
+  expect(loads()).toBe(1)
   settle()
   await startOf()()
 })
