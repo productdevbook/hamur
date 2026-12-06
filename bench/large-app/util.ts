@@ -1,5 +1,5 @@
-import { readFile, rm, writeFile } from "node:fs/promises"
-import { join } from "node:path"
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { basename, join } from "node:path"
 
 export const fmt = (n: number, digits = 0) =>
   n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })
@@ -28,3 +28,16 @@ export async function removeBuilt(dir: string) {
 
 /** A catch-all page answers only a request that prefers HTML. */
 export const PAGE = { headers: { accept: "text/html" } }
+
+export const slug = (label: string) =>
+  label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+
+/** Copies files into `<dir>/kept/<name>/`, the folder the workflow uploads, because a row's own output is cleaned away. */
+export async function keep(dir: string, name: string, files: Record<string, string>): Promise<void> {
+  const out = join(dir, "kept", slug(name))
+  await mkdir(out, { recursive: true })
+  for (const [from, as] of Object.entries(files)) await copyFile(from, join(out, basename(as)))
+}
