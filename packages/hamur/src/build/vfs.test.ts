@@ -112,6 +112,7 @@ test("a production build warns once for a template that imports a file by its ab
 test("a module Hamur writes loads with each import of a file by its path from the module, and its strings as written", () => {
   const kept = [
     `Array.from("/app/x");`,
+    `const api = from("/api");`,
     `export const site = { description: "Moved from '/old-site'" };`,
     `export const head = "<script>import('/sw.js')</script>";`,
     'export const t = `from "/app/t.ts"`;',
@@ -124,6 +125,8 @@ test("a module Hamur writes loads with each import of a file by its path from th
         `import a from "/app/app/pages/a.tsx";`,
         `export * from '/app/b.ts';`,
         `export default () => import("/app/app/pages/c.tsx");`,
+        `import("/app/O\\'Brien/'d'.ts");`,
+        `export { e } from '/app/O\\'Brien/"e".ts';`,
         ...kept,
       ].join("\n"),
       "/app/.hamur/virtual/server/routes.ts",
@@ -133,6 +136,8 @@ test("a module Hamur writes loads with each import of a file by its path from th
       `import a from "../../../app/pages/a.tsx";`,
       `export * from "../../../b.ts";`,
       `export default () => import("../../../app/pages/c.tsx");`,
+      `import("../../../O'Brien/'d'.ts");`,
+      `export { e } from "../../../O'Brien/\\"e\\".ts";`,
       ...kept,
     ].join("\n"),
   )
@@ -167,6 +172,14 @@ const procs: Bun.Subprocess[] = []
 afterEach(async () => {
   for (const proc of procs.splice(0)) proc.kill()
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
+})
+
+test("an id with an empty, . or .. segment is refused, so no two ids load at one path", () => {
+  const vfs = createVfs({ buildDir: "/app/.hamur", rootDir: "/app" })
+  for (const id of ["#hamur/a/../b", "#hamur/./b", "#hamur/a//b", "#hamur/../../etc/x"])
+    expect(() => vfs.set(id, "")).toThrow(`A virtual module id has no empty, "." or ".." segment: got "${id}"`)
+  vfs.set("#hamur/a/b", "")
+  expect(vfs.has("#hamur/a/b")).toBe(true)
 })
 
 test("a template is loaded by the loader of its filename extension", () => {

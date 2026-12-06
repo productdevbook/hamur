@@ -196,10 +196,12 @@ test("canonical sorts keys and reads functions, RegExps and toJSON values", () =
   expect(canonical(cyclic)).toBe(`{"self":cycle}`)
 })
 
-test("canonical writes a path under rootDir from <rootDir> and keeps one outside it", () => {
+test("canonical writes a path under rootDir apart from any string and keeps one outside it", () => {
   expect(canonical({ dir: "/work/a/app/.output", root: "/work/a/app" }, "/work/a/app")).toBe(
-    `{"dir":"<rootDir>/.output","root":"<rootDir>"}`,
+    `{"dir":root:"/.output","root":root:""}`,
   )
+  expect(canonical("<rootDir>/data", "/work/a/app")).not.toBe(canonical("/work/a/app/data", "/work/a/app"))
+  expect(canonical('root:"/data"', "/work/a/app")).not.toBe(canonical("/work/a/app/data", "/work/a/app"))
   expect(canonical("/work/a/app-other/x", "/work/a/app")).toBe(`"/work/a/app-other/x"`)
 })
 

@@ -1,12 +1,12 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { serverComponentModule } from "../adapter/server-component.ts"
 import type { Adapter } from "../adapter/types.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
-import { checkServerOnlyPages, checkServerOnlyRules, pageComponentFile } from "./server-only-pages.ts"
+import { checkServerOnlyPages, checkServerOnlyRules, pageComponentFile, writeGenerated } from "./server-only-pages.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -110,4 +110,19 @@ test("ssr turned off for a server-only page, by the config or a route rule, fail
   expect(() => checkServerOnlyRules(hamur(true, { "/**": { ssr: false } }))).toThrow(
     "a route rule sets ssr: false on /terms",
   )
+})
+
+test("a written component file has its script imports made relative and its markup and styles as given", async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), "hamur-server-pages-"))
+  dirs.push(rootDir)
+  const markup = `<p>from "/guide"</p>\n<style>a::after { content: "import('/x')"; }</style>\n`
+  const path = writeGenerated(
+    join(rootDir, ".hamur/server-components/Notice-client.svelte"),
+    `<script lang="ts">\nimport Notice from "${rootDir}/app/components/Notice.svelte";\n</script>\n${markup}`,
+  )
+  expect(await readFile(path, "utf8")).toBe(
+    `<script lang="ts">\nimport Notice from "../../app/components/Notice.svelte";\n</script>\n${markup}`,
+  )
+  const css = writeGenerated(join(rootDir, ".hamur/x.css"), `a::after { content: 'from "/guide"'; }\n`)
+  expect(await readFile(css, "utf8")).toBe(`a::after { content: 'from "/guide"'; }\n`)
 })

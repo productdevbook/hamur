@@ -1321,7 +1321,7 @@ export function storageEntry(
     return `import * as storageDriverModule${index} from ${file};\nconst storageDriver${index} = storageDriverModule${index}.default;`
   })
   const base = join(rootDir, ".data", "kv")
-  const fromEntry = relative(join(outputDir, "server"), base).split(sep).join("/")
+  const fromEntry = urlFrom(join(outputDir, "server"), base)
   const dataBase = dev ? q(base) : `dataFileURLToPath(new URL(${q(fromEntry)}, import.meta.url))`
   const data = Object.hasOwn(configured, "data")
     ? []
@@ -1346,7 +1346,7 @@ export function storageEntry(
 
 const HAMUR_DIR = join(import.meta.dir, "../..")
 
-/** `file` of this package from `from`, through the `node_modules/hamur` the app resolves when there is one, so it names no directory of the machine. */
+/** `file` of this package from `from` as a relative URL reference, through the `node_modules/hamur` the app resolves when there is one, so it names no directory of the machine. */
 function installedPath(rootDir: string, from: string, file: string): string {
   let reached = file
   for (let dir = rootDir; ; dir = dirname(dir)) {
@@ -1357,7 +1357,15 @@ function installedPath(rootDir: string, from: string, file: string): string {
     }
     if (dirname(dir) === dir) break
   }
-  return relative(from, reached).split(sep).join("/")
+  return urlFrom(from, reached)
+}
+
+/** `file` from the directory `from` as a relative URL reference, each name percent-encoded so `#`, `?` and `%` stay in the path. */
+function urlFrom(from: string, file: string): string {
+  return relative(from, file)
+    .split(sep)
+    .map((segment) => (segment === ".." ? segment : encodeURIComponent(segment)))
+    .join("/")
 }
 
 /** How often, at most, the `fs` session store removes expired files. */
@@ -1381,7 +1389,7 @@ function sessionStorageDefault(hamur: HamurContext, edge = false): string[] {
       `import sessionStorageDriver from ${fsFile};`,
       `defaultStorage("session", () => sessionStorageDriver({ base: ${q(base)} }, "session", { private: true, sweepEveryMs: ${SESSION_SWEEP_MS} }));`,
     ]
-  const fromEntry = relative(join(outputDir, "server"), base).split(sep).join("/")
+  const fromEntry = urlFrom(join(outputDir, "server"), base)
   if (driver === "fs") {
     return [
       `import sessionStorageDriver from ${fsFile};`,

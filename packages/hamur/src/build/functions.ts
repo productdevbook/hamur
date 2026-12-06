@@ -1166,6 +1166,9 @@ export function handlerRouteRecords(hamur: HamurContext): ServerRouteRecord[] {
 }
 
 /** The client stub module of a server function file; it holds the ids and none of the file's code. */
+/** A resolved file relative to `from`; a bare specifier no file answered stays as written, for a plugin to resolve. */
+const specifierFrom = (from: string, file: string) => (isAbsolute(file) ? importPath(from, file) : file)
+
 export function clientStubModule(found: ServerFunctionFile, baseURL: string): string {
   const refs = [
     ...new Map(
@@ -1180,7 +1183,9 @@ export function clientStubModule(found: ServerFunctionFile, baseURL: string): st
       : middleware
   return [
     `import { serverFunctionStub as __hamurFunction } from ${q(importPath(found.file, STUB))};`,
-    ...refs.map((ref) => `import { ${ref.exported} as ${refName(ref)} } from ${q(importPath(found.file, ref.file))};`),
+    ...refs.map(
+      (ref) => `import { ${ref.exported} as ${refName(ref)} } from ${q(specifierFrom(found.file, ref.file))};`,
+    ),
     ...found.imports,
     ...found.exports
       .filter(({ raw }) => !raw)
@@ -1205,7 +1210,7 @@ export function clientStubModule(found: ServerFunctionFile, baseURL: string): st
 export function serverNaming(found: ServerFunctionFile, baseURL: string): string {
   const loader = (chain: MiddlewareRef[] = []) =>
     chain.length
-      ? `() => Promise.all([${chain.map(({ file, exported }) => `import(${q(importPath(found.file, file))}).then((module) => [module[${q(exported)}]])`).join(", ")}]).then((lists) => lists.flat())`
+      ? `() => Promise.all([${chain.map(({ file, exported }) => `import(${q(specifierFrom(found.file, file))}).then((module) => [module[${q(exported)}]])`).join(", ")}]).then((lists) => lists.flat())`
       : undefined
   return [
     "",

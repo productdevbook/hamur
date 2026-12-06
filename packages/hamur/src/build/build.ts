@@ -405,6 +405,7 @@ async function runSteps(
 
 /** `build:error` runs once, before the error leaves `hamur build`; a hook of its own that throws is logged and the first error stands. */
 export async function build(hamur: HamurContext, options: BuildOptions = {}): Promise<BuildOutputs> {
+  sourceDateEpoch(process.env)
   const covered = { open: false }
   try {
     return await runSteps(hamur, options, covered)

@@ -295,7 +295,13 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
       if (result) return result
     }
     if ((namespace === "file" && !virtual) || SCHEME.test(specifier)) return undefined
-    if (virtual && /^\.\.?\//.test(specifier)) return { path: resolve(resolveDir, specifier) }
+    if (virtual && /^\.\.?\//.test(specifier)) {
+      try {
+        return { path: Bun.resolveSync(specifier, resolveDir) }
+      } catch {
+        return { path: resolve(resolveDir, specifier) }
+      }
+    }
     try {
       return { path: Bun.resolveSync(specifier, virtual ? options.rootDir : resolveDir) }
     } catch {

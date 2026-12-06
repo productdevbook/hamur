@@ -52,13 +52,13 @@ export interface BuildCache {
 
 /**
  * A stable text of a config value: object keys sorted, a function by its source, a value with `toJSON` by what it returns, a path
- * under `rootDir` from `<rootDir>`. A function's closure is not seen, which is why the config files and the files they import are
+ * under `rootDir` as `root:` and its rest, apart from any string. A function's closure is not seen, which is why the config files and the files they import are
  * inputs too.
  */
 export function canonical(value: unknown, rootDir?: string, stack: object[] = []): string {
   if (value === undefined) return "undefined"
   if (typeof value === "string" && rootDir !== undefined && (value === rootDir || value.startsWith(rootDir + sep)))
-    return JSON.stringify(`<rootDir>${value.slice(rootDir.length).split(sep).join("/")}`)
+    return `root:${JSON.stringify(value.slice(rootDir.length).split(sep).join("/"))}`
   if (value === null || typeof value === "boolean" || typeof value === "string") return JSON.stringify(value)
   if (typeof value === "number") return Number.isFinite(value) ? JSON.stringify(value) : String(value)
   if (typeof value === "bigint") return `${value}n`

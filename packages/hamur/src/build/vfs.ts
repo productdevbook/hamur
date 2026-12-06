@@ -115,7 +115,11 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&
 const SCRIPT_LOADERS = new Set<VirtualLoader>(["js", "jsx", "ts", "tsx"])
 const isScript = (loader: VirtualLoader): loader is Bun.JavaScriptLoader => SCRIPT_LOADERS.has(loader)
 const ABSOLUTE = /^(?:\/|[A-Za-z]:[\\/])/
-const IMPORTED = /(?<![\w$.])(?:from|import)\s*\(?\s*(["'])/g
+const IMPORTED = /(?<![\w$.])(?:from\s*|import\s*\(?\s*)(["'])/g
+
+/** A string literal in either quote as JSON's double-quoted form, so `JSON.parse` decodes its escapes. */
+const doubleQuoted = (quoted: string) =>
+  `"${quoted.slice(1, -1).replace(/\\(.)|"/gs, (whole, escaped?: string) => (escaped === undefined ? '\\"' : escaped === "'" ? "'" : whole))}"`
 
 /** `code` with the specifier of each `from "<absolute path>"` and `import("<absolute path>")` written relative to `path`; strings, comments and templates are left alone. */
 export function relativeImports(code: string, path: string): string {
@@ -129,7 +133,7 @@ export function relativeImports(code: string, path: string): string {
     const quoted = code.slice(open, close + 1)
     let file: string
     try {
-      file = quoted.startsWith('"') ? (JSON.parse(quoted) as string) : quoted.slice(1, -1)
+      file = JSON.parse(doubleQuoted(quoted)) as string
     } catch {
       continue
     }
@@ -171,6 +175,13 @@ export function createVfs(options: VfsOptions): Vfs {
     if (!id.startsWith(PREFIX) || id.length === PREFIX.length) {
       throw new Error(`Virtual module ids start with "${PREFIX}": got "${id}"`)
     }
+    if (
+      id
+        .slice(PREFIX.length)
+        .split("/")
+        .some((segment) => segment === "" || segment === "." || segment === "..")
+    )
+      throw new Error(`A virtual module id has no empty, "." or ".." segment: got "${id}"`)
   }
 
   const vfs: Vfs = {
