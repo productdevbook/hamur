@@ -31,7 +31,7 @@ const WORKER_URL = new URL("./gzip-worker.ts", import.meta.url).href
 export const contentKey = (bytes: Uint8Array): string =>
   new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 32)
 
-const gzipLength = (bytes: Uint8Array): number => Bun.gzipSync(bytes).length
+const gzipLength = (bytes: Uint8Array): number => Bun.gzipSync(bytes as Uint8Array<ArrayBuffer>).length
 
 /** Reads a file, hashes it and gzips it only when `known` lacks its key; a gzipped size is added to `known`. */
 export async function keyAndGzip(
