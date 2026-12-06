@@ -498,38 +498,36 @@ export async function stableChunks(
   const prepared: Prepared[] = []
   for (const path of js) {
     const file = join(outdir, name(path))
-    const code = codes.get(path)!
-    const edits = editor.edits(code)
-    for (const found of code.matchAll(graphLiteral)) {
-      placeholders++
-      edits.push({ start: found.index, end: found.index + found[0].length, text: JSON.stringify(graph) })
-    }
-    for (const found of code.matchAll(dynamicLiteral)) {
-      dynamicPlaceholders++
-      edits.push({ start: found.index, end: found.index + found[0].length, text: JSON.stringify(dynamic) })
-    }
-    let failure: Error | undefined
-    for (const found of code.matchAll(WORKER_PLACEHOLDER)) {
-      const url = workers.get(found[2]!)
-      if (url === undefined) {
-        failure = new Error(
-          `The client chunk ${name(path)} holds the placeholder of a worker that was not built (${found[2]}).`,
-        )
-        break
+    try {
+      const code = codes.get(path)!
+      const edits = editor.edits(code)
+      for (const found of code.matchAll(graphLiteral)) {
+        placeholders++
+        edits.push({ start: found.index, end: found.index + found[0].length, text: JSON.stringify(graph) })
       }
-      edits.push({ start: found.index, end: found.index + found[0].length, text: JSON.stringify(url) })
+      for (const found of code.matchAll(dynamicLiteral)) {
+        dynamicPlaceholders++
+        edits.push({ start: found.index, end: found.index + found[0].length, text: JSON.stringify(dynamic) })
+      }
+      for (const found of code.matchAll(WORKER_PLACEHOLDER)) {
+        const url = workers.get(found[2]!)
+        if (url === undefined)
+          throw new Error(
+            `The client chunk ${name(path)} holds the placeholder of a worker that was not built (${found[2]}).`,
+          )
+        edits.push({ start: found.index, end: found.index + found[0].length, text: JSON.stringify(url) })
+      }
+      const body = withoutTrailer(applyEdits(code, edits))
+      const map = await readFile(`${file}.map`, "utf8").then(
+        (text) => JSON.parse(text) as SourceMapFile,
+        () => undefined,
+      )
+      if (map) map.mappings = shiftMappings(map.mappings, editShifts(code, edits))
+      prepared.push({ path, file, body, ...(map ? { map } : {}) })
+    } catch (error) {
+      prepared.push({ path, file, body: "", failure: error as Error })
+      break
     }
-    if (failure) {
-      prepared.push({ path, file, body: "", failure })
-      continue
-    }
-    const body = withoutTrailer(applyEdits(code, edits))
-    const map = await readFile(`${file}.map`, "utf8").then(
-      (text) => JSON.parse(text) as SourceMapFile,
-      () => undefined,
-    )
-    if (map) map.mappings = shiftMappings(map.mappings, editShifts(code, edits))
-    prepared.push({ path, file, body, ...(map ? { map } : {}) })
   }
   if (perFile) {
     let next = 0
