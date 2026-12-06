@@ -19,6 +19,7 @@ Every public export of Hamur has a section in this reference, with its signature
 | [`@hamur/fumadocs`](/api-reference/fumadocs)          | `@hamur/fumadocs`                                                                                                                             | Fumadocs on Hamur React: `HamurProvider`                                                                     |
 | [`@hamur/vite-compat`](/api-reference/vite-compat)    | `@hamur/vite-compat`                                                                                                                          | `fromVite`, which runs the Rollup-hook part of Vite plugins                                                  |
 | [`@hamur/test-utils`](/api-reference/test-utils)      | `@hamur/test-utils/<library>`                                                                                                                 | component tests for one UI library                                                                           |
+| [`@hamur/adapter-qwik`](/api-reference/adapter-qwik)  | `@hamur/adapter-qwik`                                                                                                                         | the Qwik 2 adapter while it is built: its build, server entry and symbol mapping                             |
 
 A name that two entry points export, such as `$fetch` and `createError`, is documented on both pages and is the same function.
 

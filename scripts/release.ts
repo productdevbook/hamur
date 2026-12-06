@@ -423,6 +423,50 @@ function angularPlugin(compiled: AngularFiles): Bun.BunPlugin {
   }
 }
 
+type QwikFiles = Map<string, string>
+
+/**
+ * A package that peers on `@qwik.dev/core` publishes its `component$` files in the form Qwik libraries publish, compiled by the
+ * Qwik adapter in `lib` mode to `dist/<name>.qwik.mjs`, which an app's optimizer step splits again.
+ */
+async function qwikLibrary(pkgDir: string, pkg: Json): Promise<QwikFiles | undefined> {
+  if (!pkg.peerDependencies?.["@qwik.dev/core"]) return undefined
+  const adapter = pkg.name === "@hamur/adapter-qwik" ? pkgDir : join(dirname(pkgDir), "adapter-qwik")
+  const { compileLibrary } = (await import(join(adapter, "src/library.ts"))) as {
+    compileLibrary(packageDir: string, from?: string): Promise<QwikFiles>
+  }
+  return within(compileLibrary(pkgDir, adapter), `the Qwik library compile of ${pkg.name}`)
+}
+
+const RELATIVE_SPECIFIER = /(\bfrom\s*|\bimport\s*\(?\s*)(["'])(\.{1,2}\/[^"']+)\2/g
+
+const relativeSpecifier = (from: string, to: string): string => {
+  const path = relative(from, to).split("\\").join("/")
+  return path.startsWith(".") ? path : `./${path}`
+}
+
+/** Each compiled file goes to `dist/`, its relative imports pointed back at `src/`; the published source re-exports it. */
+function writeQwikFiles(compiled: QwikFiles, pkgDir: string, publishDir: string): void {
+  const src = realpathSync(join(pkgDir, "src"))
+  for (const [file, code] of compiled) {
+    const rel = relative(src, realpathSync(file))
+    const out = join(publishDir, "dist", rel.replace(/\.[jt]sx$/, ".qwik.mjs"))
+    const source = join(publishDir, "src", rel)
+    mkdirSync(dirname(out), { recursive: true })
+    writeFileSync(
+      out,
+      code.replace(
+        RELATIVE_SPECIFIER,
+        (_, lead: string, quote: string, specifier: string) =>
+          `${lead}${quote}${relativeSpecifier(dirname(out), join(dirname(source), specifier))}${quote}`,
+      ),
+    )
+    const target = JSON.stringify(relativeSpecifier(dirname(source), out))
+    const hasDefault = /^export\s+default\b|\bas\s+default\b/m.test(code)
+    writeFileSync(source, `export * from ${target};\n${hasDefault ? `export { default } from ${target};\n` : ""}`)
+  }
+}
+
 async function bundle(
   pkgDir: string,
   entries: Entry[],
@@ -743,12 +787,14 @@ async function buildCopy(options: ReleaseOptions, dir: string): Promise<Built> {
   rmSync(outdir, { recursive: true, force: true })
   const entries = exportEntries(dir, pkg)
   const angular = await angularPartial(dir, pkg)
+  const qwik = await qwikLibrary(dir, pkg)
   const names = await bundle(dir, entries, pkg, outdir, angular)
   await declarations(root, dir, outdir, isCore)
 
   cpSync(outdir, join(publishDir, "dist"), { recursive: true })
   copySources(dir, publishDir, isCore)
   if (angular) writeAngularFiles(angular, dir, publishDir)
+  if (qwik) writeQwikFiles(qwik, dir, publishDir)
   if (pkg.bin) cpSync(join(dir, "bin"), join(publishDir, "bin"), { recursive: true })
   if (isCore) {
     await copyDocs(options, publishDir)

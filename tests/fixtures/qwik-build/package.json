@@ -1,0 +1,5 @@
+{
+  "name": "qwik-build",
+  "private": true,
+  "type": "module"
+}

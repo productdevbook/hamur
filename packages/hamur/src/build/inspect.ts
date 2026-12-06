@@ -25,7 +25,10 @@ export async function inspectModule(
     await hamur.hooks.callHook("build:before")
     const client = await buildClient(hamur)
     hamur.manifest = client.manifest
-    if (target === "server") await buildServer(hamur)
+    if (target === "server") {
+      await hamur.hooks.callHook("build:manifest", hamur.manifest, { metafile: client.output.metafile! })
+      await buildServer(hamur)
+    }
     const entry = store.get(inspectKey(target, realPath(resolve(hamur.options.rootDir, file))))
     return entry && inspectFinal(entry)
   } finally {

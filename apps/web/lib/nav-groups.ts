@@ -431,6 +431,7 @@ export const SECTIONS: Section[] = [
           "/api-reference/app": "hamur/app",
           "/api-reference/server": "hamur/server",
           "/api-reference/adapters": "@hamur/adapter-*",
+          "/api-reference/adapter-qwik": "@hamur/adapter-qwik",
           "/api-reference/markdown": "hamur/markdown",
           "/api-reference/test": "hamur/test",
           "/api-reference/kit": "hamur/kit",

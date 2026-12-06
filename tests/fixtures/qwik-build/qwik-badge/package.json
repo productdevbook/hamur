@@ -1,0 +1,8 @@
+{
+  "name": "qwik-badge",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./dist/badge.qwik.mjs"
+  }
+}
