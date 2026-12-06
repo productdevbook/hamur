@@ -298,6 +298,7 @@ describe("the large app", () => {
     expect(upload.if).toBe("always()")
     expect(upload.with).toMatchObject({ name: "large-app-${{ github.run_id }}", "retention-days": 90 })
     expect(String(upload.with!.path)).toContain("bench/results.md")
+    expect(String(upload.with!.path)).toContain("bench/.work/large-app/*/kept/")
   })
 })
 

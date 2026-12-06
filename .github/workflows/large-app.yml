@@ -75,8 +75,7 @@ jobs:
           name: large-app-${{ github.run_id }}
           path: |
             bench/results.md
-            bench/.work/large-app/*/.output/report.json
-            bench/.work/large-app/*/profiles/
+            bench/.work/large-app/*/kept/
           if-no-files-found: warn
           include-hidden-files: true
           retention-days: 90

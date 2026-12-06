@@ -12,7 +12,7 @@ import { writeLargeApp } from "./write.ts"
 import { devRows } from "./dev.ts"
 import { ssrRows } from "./ssr.ts"
 import { exitCode } from "./measure.ts"
-import { editor, fmt, removeBuilt, row, type Edit } from "./util.ts"
+import { editor, fmt, keep, removeBuilt, row, type Edit } from "./util.ts"
 
 const BENCH = join(import.meta.dir, "..")
 const REPO = join(BENCH, "..")
@@ -108,6 +108,7 @@ async function measure(dir: string, spec: RowSpec, runs: number): Promise<Row> {
       await spec.edit?.restore()
     }
     const report = (await Bun.file(join(dir, ".output/report.json")).json()) as Report
+    await keep(dir, spec.label, { [join(dir, ".output/report.json")]: `report-run-${i + 1}.json` })
     const reason = /Build cache: miss, (.+)/.exec(`${run.stdout}\n${run.stderr}`)?.[1]?.trim()
     samples.push({ run, report, ...(reason ? { reason } : {}) })
     console.log(`${spec.label}, run ${i + 1}: ${fmt(run.seconds, 2)} s, cache ${report.cache}`)
@@ -210,6 +211,7 @@ async function profiled(
     await spec.edit?.restore()
   }
   const report = (await Bun.file(join(dir, ".output/report.json")).json()) as Report
+  await keep(dir, `profile ${id}`, { [join(dir, ".output/report.json")]: "report.json" })
   const found = (await readdir(join(dir, ".hamur/profiles"))).filter((name) => name.endsWith(".cpuprofile"))
   if (found.length !== 1)
     throw new Error(`${spec.name}: expected one .cpuprofile in .hamur/profiles, found ${found.length}`)
@@ -224,6 +226,10 @@ async function profiled(
     await writeFile(`${base}.cpuprofile`, JSON.stringify(cut.profile))
     await writeFile(`${base}.md`, phaseMarkdown(spec.name, cut))
     written.push(`${base}.cpuprofile`, `${base}.md`)
+    await keep(dir, `profile ${id}`, {
+      [`${base}.cpuprofile`]: `${cut.name}.cpuprofile`,
+      [`${base}.md`]: `${cut.name}.md`,
+    })
   }
   const share = split.total ? (split.inside / split.total) * 100 : 0
   return {
