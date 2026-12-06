@@ -1,7 +1,7 @@
 import { readdir, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { freePort } from "../../tests/utils/ports.ts"
-import { median, oha, startProcess, timedRun } from "../lib.ts"
+import { median, oha, startProcess, timedRun, type Server } from "../lib.ts"
 import { routeCheck, rotated, type RouteCheck } from "./measure.ts"
 import type { LargeAppPlan, PlannedRoute } from "./plan.ts"
 import { cpuOf, resetPeak, rssOf } from "./proc.ts"
@@ -52,35 +52,40 @@ export async function ssrRows(
   let check: RouteCheck | undefined
   const cold: number[] = []
   const idle: number[] = []
-  let server = await start()
-  for (let i = 0; i < runs; i++) {
-    cold.push(server.startMs)
-    await Bun.sleep(1000)
-    idle.push(rssOf(server.pid, "VmRSS") / 1024)
-    if (i === 0) {
-      check = await routeCheck(plan.routes, (path) => fetch(`${server.origin}${path}`))
-      console.log(check.line)
-    }
-    if (i === runs - 1) break
-    await server.stop()
-    server = await start()
-  }
-
   const samples = new Map(pages.map((page) => [page.role, [] as Sample[]]))
+  let server: Server | undefined
   try {
-    for (const { route } of pages) oha(`${server.origin}${route.path}`, WARMUP)
+    server = await start()
+    for (let i = 0; i < runs; i++) {
+      cold.push(server.startMs)
+      await Bun.sleep(1000)
+      idle.push(rssOf(server.pid, "VmRSS") / 1024)
+      if (i === 0) {
+        const origin = server.origin
+        check = await routeCheck(plan.routes, (path) => fetch(`${origin}${path}`))
+        console.log(check.line)
+      }
+      if (i === runs - 1) break
+      const old = server
+      server = undefined
+      await old.stop()
+      server = await start()
+    }
+
+    const live = server
+    for (const { route } of pages) oha(`${live.origin}${route.path}`, WARMUP)
     for (let round = 0; round < runs; round++)
       for (const { role, route } of rotated(pages, round)) {
-        resetPeak(server.pid)
-        const before = cpuOf(server.pid)
-        const r = oha(`${server.origin}${route.path}`, DURATION)
-        const used = cpuOf(server.pid) - before
+        const reset = resetPeak(live.pid)
+        const before = cpuOf(live.pid)
+        const r = oha(`${live.origin}${route.path}`, DURATION)
+        const used = cpuOf(live.pid) - before
         const sample = {
           rps: r.rps,
           p50Ms: r.p50Ms,
           p99Ms: r.p99Ms,
           cpuMicros: r.total ? used / r.total : Number.NaN,
-          peakMb: rssOf(server.pid, "VmHWM") / 1024,
+          peakMb: reset ? rssOf(live.pid, "VmHWM") / 1024 : Number.NaN,
           ok: r.ok,
           total: r.total,
         }
@@ -90,7 +95,7 @@ export async function ssrRows(
         )
       }
   } finally {
-    await server.stop()
+    await server?.stop()
   }
 
   const of = (role: (typeof ROLES)[number], pick: (sample: Sample) => number) => median(samples.get(role)!.map(pick))
@@ -123,7 +128,7 @@ export async function ssrRows(
           2,
         ),
         Number.isNaN(cpu) ? "n/a" : fmt(cpu),
-        fmt(of(role, (sample) => sample.peakMb)),
+        Number.isNaN(of(role, (sample) => sample.peakMb)) ? "n/a" : fmt(of(role, (sample) => sample.peakMb)),
         `${fmt(list.reduce((sum, sample) => sum + sample.ok, 0))} of ${fmt(list.reduce((sum, sample) => sum + sample.total, 0))}`,
       ]),
     )

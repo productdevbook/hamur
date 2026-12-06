@@ -1,5 +1,6 @@
 import { join } from "node:path"
-import { closeBrowsers, createPage, hasBrowser, type TestPage } from "../../packages/hamur/src/test/index.ts"
+import { closeBrowsers } from "../../packages/hamur/src/test/browser/page.ts"
+import { createPage, hasBrowser, type TestPage } from "../../packages/hamur/src/test/index.ts"
 import { freePort } from "../../tests/utils/ports.ts"
 import { linkPackages } from "../../tests/utils/app.ts"
 import { median } from "../lib.ts"
@@ -80,13 +81,13 @@ async function startDev(dir: string, home: PlannedRoute): Promise<{ dev: Dev; co
   }
 }
 
-async function waitText(page: TestPage, includes: string): Promise<number | undefined> {
+async function waitHtml(page: TestPage, includes: string): Promise<boolean> {
   const t0 = performance.now()
   while (performance.now() - t0 < HMR_TIMEOUT_MS) {
-    if ((await page.text().catch(() => "")).includes(includes)) return performance.now() - t0
+    if ((await page.html().catch(() => "")).includes(includes)) return true
     await Bun.sleep(POLL_MS)
   }
-  return undefined
+  return false
 }
 
 /** `RUNS` fresh `hamur dev` children on a fresh copy of the app; a wrong answer is a failure line, not a row. */
@@ -131,14 +132,15 @@ export async function devRows(
               const token = `LA-EDIT:${i}`
               const start = performance.now()
               await edit.apply(i)
-              const ms = await waitText(page, token)
+              const shown = await waitHtml(page, token)
+              const ms = performance.now() - start
               await edit.restore()
-              if (ms === undefined)
+              if (!shown)
                 failures.push(
                   `HMR ${kind}: ${plan.edits[kind].route} did not show "${token}" within ${HMR_TIMEOUT_MS / 1000} s`,
                 )
-              else run.hmr[kind] = performance.now() - start
-              await waitText(page, "LA-EDIT:0")
+              else run.hmr[kind] = ms
+              await waitHtml(page, "LA-EDIT:0")
             }
           } finally {
             await page.close()

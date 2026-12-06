@@ -1,11 +1,11 @@
 import type { PlannedRoute } from "./plan.ts"
 
 const CLOCK_TICKS = 100
-const AFTER_NAME = /\) (.*)$/s
 
 /** Fields of `/proc/<pid>/stat` after the process name, which may hold spaces and parentheses: `[0]` is the state (field 3). */
 function afterName(statText: string): string[] {
-  const rest = AFTER_NAME.exec(statText)?.[1]
+  const close = statText.lastIndexOf(") ")
+  const rest = close === -1 ? undefined : statText.slice(close + 2)
   if (rest === undefined) throw new Error(`not a /proc/<pid>/stat line: ${JSON.stringify(statText.slice(0, 80))}`)
   return rest.trim().split(" ")
 }
