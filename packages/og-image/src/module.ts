@@ -43,13 +43,17 @@ export default defineModule<OgImageOptions>({
         hamur.adapter.extensions.filter((ext) => ext !== ".ts" && ext !== ".js"),
       )
 
-    addTemplate({ filename: "og-image/templates", getContents: () => templatesModule(scan()) })
+    addTemplate({
+      filename: "og-image/templates",
+      getContents: (_hamur, module) =>
+        templatesModule(scan().map((template) => ({ ...template, file: module.importPath(template.file) }))),
+    })
     addTemplate({
       filename: "og-image/adapter",
-      getContents: () =>
+      getContents: (_hamur, module) =>
         adapterModule(
           scan().some((template) => template.kind === "component")
-            ? Bun.resolveSync(hamur.adapter.serverEntry, rootDir)
+            ? module.importPath(Bun.resolveSync(hamur.adapter.serverEntry, rootDir))
             : undefined,
         ),
     })
@@ -107,8 +111,8 @@ export default defineModule<OgImageOptions>({
     })
     addTemplate({
       filename: "og-image/raster",
-      getContents: () =>
-        rasterModule(rasteriser, dev, options.runtime === false ? undefined : options.runtime.cloudflare),
+      getContents: (_hamur, module) =>
+        rasterModule(rasteriser, dev, options.runtime === false ? undefined : options.runtime.cloudflare, module),
     })
     addTypeTemplate({ filename: "og-image.d.ts", getContents: () => templateTypes(scan(), join(buildDir, "types")) })
     const resolver = createResolver(import.meta.url)

@@ -1,6 +1,6 @@
 import { cpus, loadavg, platform, release } from "node:os"
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
-import { join, relative } from "node:path"
+import { join, relative, sep } from "node:path"
 import { gzipSync } from "node:zlib"
 import { linkPackages } from "../../tests/utils/app.ts"
 import type { BuildPhase } from "../../packages/hamur/src/build/phases.ts"
@@ -11,8 +11,8 @@ import { planLargeApp, PLAN_VERSION, type LargeAppPlan } from "./plan.ts"
 import { writeLargeApp } from "./write.ts"
 import { devRows } from "./dev.ts"
 import { ssrRows } from "./ssr.ts"
-import { exitCode } from "./measure.ts"
-import { editor, fmt, keep, removeBuilt, row, type Edit } from "./util.ts"
+import { exitCode, outputComparison } from "./measure.ts"
+import { BUILD_ENV, editor, fmt, keep, removeBuilt, row, type Edit } from "./util.ts"
 
 const BENCH = join(import.meta.dir, "..")
 const REPO = join(BENCH, "..")
@@ -51,6 +51,18 @@ const load = () =>
 async function files(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])
   return entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name))
+}
+
+/** The SHA-256 of every file of `.output`, by its path from there. */
+async function outputHashes(dir: string): Promise<Map<string, string>> {
+  const root = join(dir, ".output")
+  const hashes = new Map<string, string>()
+  for (const file of await files(root))
+    hashes.set(
+      relative(root, file).split(sep).join("/"),
+      new Bun.CryptoHasher("sha256").update(await readFile(file)).digest("hex"),
+    )
+  return hashes
 }
 
 async function measureOutput(dir: string) {
@@ -93,17 +105,20 @@ interface RowSpec {
   cache: boolean
   clean: boolean
   edit?: Edit
+  /** The app's directory when it is not the scenario's. */
+  dir?: string
 }
 
-async function measure(dir: string, spec: RowSpec, runs: number): Promise<Row> {
+async function measure(appDir: string, spec: RowSpec, runs: number): Promise<Row> {
+  const dir = spec.dir ?? appDir
   const samples: Sample[] = []
-  if (spec.edit) timedRun(buildCommand(spec.cache), dir)
+  if (spec.edit) timedRun(buildCommand(spec.cache), dir, BUILD_ENV)
   for (let i = 0; i < runs; i++) {
     if (spec.clean) await removeBuilt(dir)
     await spec.edit?.apply(i + 1)
     let run: TimedRun
     try {
-      run = timedRun(buildCommand(spec.cache, "--json", "--debug"), dir)
+      run = timedRun(buildCommand(spec.cache, "--json", "--debug"), dir, BUILD_ENV)
     } finally {
       await spec.edit?.restore()
     }
@@ -185,7 +200,7 @@ function buildTables(rows: Row[]): string[] {
 
 async function moduleCounts(dir: string): Promise<{ client: number; server: number }> {
   await removeBuilt(dir)
-  timedRun(buildCommand(false, "--analyze=json"), dir)
+  timedRun(buildCommand(false, "--analyze=json"), dir, BUILD_ENV)
   const stats = (await Bun.file(join(dir, ".hamur/analyze/stats.json")).json()) as Record<
     "client" | "server",
     { chunks: Array<{ packages: Array<{ modules: Array<{ path: string }> }> }> } | undefined
@@ -206,7 +221,7 @@ async function profiled(
   await rm(join(dir, ".hamur/profiles"), { recursive: true, force: true })
   await spec.edit?.apply(1)
   try {
-    timedRun(buildCommand(spec.cache, "--cpu-prof", "--cpu-prof-md", "--json"), dir)
+    timedRun(buildCommand(spec.cache, "--cpu-prof", "--cpu-prof-md", "--json"), dir, BUILD_ENV)
   } finally {
     await spec.edit?.restore()
   }
@@ -263,23 +278,43 @@ export async function largeAppScenario(args: LargeAppArgs): Promise<{ section: s
   await linkPackages(dir)
 
   const build = args.rows.includes("build")
+  const elsewhere = join(BENCH, ".work/large-app-elsewhere", id)
+  if (build) {
+    await writeLargeApp(elsewhere, plan)
+    await linkPackages(elsewhere)
+  }
   const modules = build ? await moduleCounts(dir) : undefined
   const specs: RowSpec[] = [
     { label: "cold, cache off", cache: false, clean: true },
+    { label: "cold, other directory", cache: false, clean: true, dir: elsewhere },
     { label: "cold, cache on", cache: true, clean: true },
     { label: "warm", cache: true, clean: false },
   ]
   for (const kind of ["leaf", "util", "layout"] as const)
     specs.push({ label: `edit ${kind}`, cache: true, clean: false, edit: await editor(dir, plan.edits[kind].file) })
   const rows: Row[] = []
-  if (build) for (const spec of specs) rows.push(await measure(dir, spec, args.runs))
+  const checks: { failure?: string }[] = []
+  const sameOutput: string[] = []
+  if (build) {
+    let kept: Map<string, string> | undefined
+    for (const spec of specs) {
+      rows.push(await measure(dir, spec, args.runs))
+      if (spec.label === "cold, cache off") kept = await outputHashes(dir)
+      if (spec.dir === elsewhere) {
+        const compared = outputComparison(kept!, await outputHashes(elsewhere))
+        console.log(compared.line)
+        sameOutput.push("", compared.line)
+        checks.push(compared)
+      }
+    }
+  }
 
   const profileLines: string[] = []
   if (args.profile) {
     const jobs = [
       { name: "cold, cache on", id: "cold-cache-on", cache: true, clean: true },
       { name: "warm", id: "warm", cache: true, clean: false },
-      { name: "edit leaf", id: "edit-leaf", cache: true, clean: false, edit: specs[3]!.edit },
+      { name: "edit leaf", id: "edit-leaf", cache: true, clean: false, edit: specs[4]!.edit },
     ]
     const coverage: string[] = []
     const written: string[] = []
@@ -302,7 +337,6 @@ export async function largeAppScenario(args: LargeAppArgs): Promise<{ section: s
     console.log(coverage.join("\n"))
   }
 
-  const checks: { failure?: string }[] = []
   const devLines: string[] = []
   if (args.rows.includes("dev")) {
     const dev = await devRows(plan, `${dir}-dev`, args.runs)
@@ -336,11 +370,11 @@ export async function largeAppScenario(args: LargeAppArgs): Promise<{ section: s
     ...(modules
       ? [
           `- Modules in the build: ${fmt(modules.client)} in the client, ${fmt(modules.server)} in the server (\`hamur build --analyze=json\`, untimed; packages and Hamur's own included).`,
-          `- Build command: \`hamur build --preset bun --json --debug\` under \`NODE_ENV=production\`, ${args.runs} runs per row; the edit rows build with \`--set build.cache=true\` and restore the file after each run.`,
+          `- Build command: \`hamur build --preset bun --json --debug\` under \`NODE_ENV=production\` and \`SOURCE_DATE_EPOCH=${BUILD_ENV.SOURCE_DATE_EPOCH}\`, ${args.runs} runs per row; the edit rows build with \`--set build.cache=true\` and restore the file after each run; \`cold, other directory\` builds the same plan written to \`${relative(REPO, elsewhere)}\`.`,
         ]
       : []),
     `- ${args.runs} runs per row. Load average at end: ${load()}.`,
-    ...(modules ? ["", "### Build rows", "", ...buildTables(rows), ...profileLines] : []),
+    ...(modules ? ["", "### Build rows", "", ...buildTables(rows), ...sameOutput, ...profileLines] : []),
     ...devLines,
     ...ssrLines,
     "",

@@ -80,20 +80,20 @@ export function setupNotifications(options: ResolvedNotificationsOptions, hamur:
   })
   addTemplate({
     filename: "notifications/database",
-    getContents: () =>
+    getContents: (_hamur, module) =>
       support.db
-        ? `import { cursorQuery, useDatabase } from ${JSON.stringify(Bun.resolveSync("@hamur/db/server", dbDir))};
-import { createInbox } from ${JSON.stringify(r.resolve("../server/inbox.ts"))};
+        ? `import { cursorQuery, useDatabase } from ${JSON.stringify(module.importPath(Bun.resolveSync("@hamur/db/server", dbDir)))};
+import { createInbox } from ${JSON.stringify(module.importPath(r.resolve("../server/inbox.ts")))};
 export const inbox = createInbox(() => useDatabase(${JSON.stringify(connection)}), cursorQuery, ${JSON.stringify(table)});
 `
         : "export {};\n",
   })
   addTemplate({
     filename: "notifications/config",
-    getContents: () => {
+    getContents: (_hamur, module) => {
       const notifications = read()
       const entries = notifications.map(
-        ({ name, file }) => `  ${JSON.stringify(name)}: () => import(${JSON.stringify(file)}),\n`,
+        ({ name, file }) => `  ${JSON.stringify(name)}: () => import(${JSON.stringify(module.importPath(file))}),\n`,
       )
       return [
         `export const queue = ${options.queue};`,
@@ -101,8 +101,8 @@ export const inbox = createInbox(() => useDatabase(${JSON.stringify(connection)}
         `export const notifications = {\n${entries.join("")}};`,
         `export const loadMail = ${uses(notifications, "mail") ? `() => import("#hamur/mail/deliver")` : "undefined"};`,
         `export const loadDatabase = ${uses(notifications, "database") ? `() => import("#hamur/notifications/database")` : "undefined"};`,
-        `export const loadBroadcast = ${uses(notifications, "broadcast") ? `() => import(${JSON.stringify(r.resolve("../server/broadcast.ts"))})` : "undefined"};`,
-        `export const loadRecord = ${testBuild ? `() => import(${JSON.stringify(r.resolve("../server/record.ts"))})` : "undefined"};`,
+        `export const loadBroadcast = ${uses(notifications, "broadcast") ? `() => import(${JSON.stringify(module.importPath(r.resolve("../server/broadcast.ts")))})` : "undefined"};`,
+        `export const loadRecord = ${testBuild ? `() => import(${JSON.stringify(module.importPath(r.resolve("../server/record.ts")))})` : "undefined"};`,
         `export const recordFile = ${JSON.stringify(testBuild ? recordFile : "")};`,
         "",
       ].join("\n")

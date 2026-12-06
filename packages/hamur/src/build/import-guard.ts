@@ -18,11 +18,11 @@ import {
   serverRootOrder,
   type DoorTable,
 } from "./functions.ts"
-import { fromRealPath, realPath } from "./paths.ts"
+import { fromRealPath, namespaceFile, namespacePath, realPath } from "./paths.ts"
 import { ENV_PRIVATE, ENV_PUBLIC } from "./env.ts"
 import { AUTHZ_POLICIES_MODULE } from "./authz.ts"
 import type { ChainStep } from "./transform-chain.ts"
-import { VIRTUAL_NAMESPACE, type BuildTarget } from "./vfs.ts"
+import { VIRTUAL_NAMESPACE, virtualId, type BuildTarget } from "./vfs.ts"
 import type { ComponentEntry } from "../scan/components.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 import { islandServerDir, islandServerFile } from "./islands.ts"
@@ -359,7 +359,8 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   let builtTable: DoorTable | undefined
   // hamur dev reads the doors on each load: they change while it runs, and a build's plugin lives for one build.
   const doors = () => (dev ? doorTable(hamur) : (builtTable ??= doorTable(hamur)))
-  const virtual = (name: string) => name.startsWith("#hamur/") || inside(name, buildDir) !== undefined
+  const virtual = (name: string) =>
+    name.startsWith("#hamur/") || inside(name, buildDir) !== undefined || virtualId(name) !== undefined
 
   // Bun 1.4.4's dev bundler loads a module again on each hot update once an onResolve matched its specifier, and keeps an HTML <script src> it matched unresolved.
   const scanLoads = dev && target === "client"
@@ -781,7 +782,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
 
   function check(path: string, reported: string | undefined, resolveDir: string): Bun.OnResolveResult | undefined {
     if (reported?.startsWith(BUN_POLYFILLS)) return undefined
-    const importer = reported ? appPath(reported) : undefined
+    const importer = reported ? (virtualId(reported) ?? appPath(reported)) : undefined
     const real = importer !== undefined && isAbsolute(importer) ? importer : undefined
 
     if (refusedMarkers.includes(path)) {
@@ -884,7 +885,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     } else {
       if (SERVER_ONLY.test(file ?? path) && !(file && packageFile(file)) && serverFileRefused(importer))
         refusal({ reason: ".server file", label, importer: real, specifier: path, only: "server" })
-      if (file && clientFile.test(file)) return { path: file, namespace: CLIENT_NAMESPACE }
+      if (file && clientFile.test(file)) return { path: namespacePath(rootDir, file), namespace: CLIENT_NAMESPACE }
     }
     return undefined
   }
@@ -895,7 +896,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     // A `.client.` file a specifier did not name (a package's export, tsconfig `paths`) reaches the server as itself.
     if (target === "server" && clientFile.test(file)) return clientOnlyStub(code, SCANNABLE.test(file))
     if (doorDirs.some(({ door }) => door === file))
-      return doorModule(doors().doors.get(file) ?? [], target, baseURL, hamur.closedHandlers)
+      return doorModule(file, doors().doors.get(file) ?? [], target, baseURL, hamur.closedHandlers)
     const found = code.includes(DEFINE) ? doors().files.get(file) : undefined
     if (!found) return undefined
     return target === "client" ? clientStubModule(found, baseURL) : `${code}${serverNaming(found, baseURL)}`
@@ -983,7 +984,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     transform(code, { path, namespace, loader }) {
       const file = namespace === "file"
       const importer = file ? appPath(path) : path
-      const resolveDir = file ? dirname(path) : rootDir
+      const resolveDir = dirname(file ? path : hamur.vfs.path(path, target))
       if (file) refuseLoaded(importer)
       if (file && !appModule(importer)) return undefined
       const imports = scanImports(code, loader).filter(({ kind }) => RESOLVED_KINDS.has(kind))
@@ -1021,7 +1022,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       matches(deny, path)
     )
       return undefined
-    if (importer.startsWith(BUN_POLYFILLS) || !isAbsolute(importer)) return undefined
+    if (importer.startsWith(BUN_POLYFILLS) || !isAbsolute(importer) || virtualId(importer)) return undefined
     const file = appPath(importer)
     if (appModule(file)) return undefined
     const owner = packageOf(file)
@@ -1048,7 +1049,8 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
           build.onResolve({ filter: new RegExp(entry.source, entry.flags.replace(/[gy]/g, "")) }, resolved)
 
       if (target === "server") {
-        build.onLoad({ filter: /.*/, namespace: CLIENT_NAMESPACE }, async ({ path }) => {
+        build.onLoad({ filter: /.*/, namespace: CLIENT_NAMESPACE }, async (args) => {
+          const path = namespaceFile(rootDir, args.path)
           const script = SCANNABLE.test(path)
           return {
             contents: clientOnlyStub(script ? await Bun.file(path).text() : "", script),

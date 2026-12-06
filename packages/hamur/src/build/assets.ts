@@ -7,10 +7,12 @@ import { mapImport } from "./imports.ts"
 import { clientOutDir } from "./client.ts"
 import type { HamurContext } from "./context.ts"
 import { readImageMeta } from "./image-size.ts"
+import { namespaceFile, namespacePath } from "./paths.ts"
 import { createImportReader, importUses } from "./import-attributes.ts"
 import { publicPath } from "./shared.ts"
 import { parseSvg } from "./svg.ts"
 import type { ChainStep } from "./transform-chain.ts"
+import { relativeImports } from "./vfs.ts"
 
 export const ASSET_EXTENSIONS = [
   "png",
@@ -97,14 +99,15 @@ function resolveCssUrl(hamur: HamurContext, path: string, resolveDir: string): {
 export function svgModules(hamur: HamurContext) {
   const modules = new Map<string, { mtimeMs: number; path: Promise<string> }>()
   const write = async (file: string): Promise<string> => {
-    const { contents, extension } = hamur.adapter.svgComponent!.module(
+    const made = hamur.adapter.svgComponent!.module(
       parseSvg(await readFile(file, "utf8"), file, shownPath(hamur.options.rootDir, file)),
     )
     const dir = join(hamur.options.buildDir, "svg")
     const path = join(
       dir,
-      `${basename(file, extname(file))}-${sha256Hex(relative(hamur.options.rootDir, file))}${extension}`,
+      `${basename(file, extname(file))}-${sha256Hex(relative(hamur.options.rootDir, file))}${made.extension}`,
     )
+    const contents = relativeImports(made.contents, path)
     const written = await readFile(path, "utf8").catch(() => undefined)
     if (written !== contents) {
       await mkdir(dir, { recursive: true })
@@ -173,7 +176,9 @@ export function assetPlugin(
             if (seen && seen.size > 1) return undefined
             throw new Error(clashMessage(shownPath(hamur.options.rootDir, file), types))
           }
-          return types.has("file") ? { path: file, namespace: NAMESPACE } : undefined
+          return types.has("file")
+            ? { path: namespacePath(hamur.options.rootDir, file), namespace: NAMESPACE }
+            : undefined
         },
       )
       const placeholders = new Map<string, { mtimeMs: number; url: Promise<string> }>()
@@ -201,7 +206,8 @@ export function assetPlugin(
         })
         return entry.url
       }
-      build.onLoad({ filter: /.*/, namespace: NAMESPACE }, async ({ path }) => {
+      build.onLoad({ filter: /.*/, namespace: NAMESPACE }, async (args) => {
+        const path = namespaceFile(hamur.options.rootDir, args.path)
         if (path.endsWith("?placeholder"))
           return {
             contents: `export default ${JSON.stringify(await placeholder(path.slice(0, -"?placeholder".length)))};`,

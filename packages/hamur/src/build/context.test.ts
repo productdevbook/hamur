@@ -128,7 +128,7 @@ test("an unknown #hamur id fails the build with its name", async () => {
   expect(result.logs.map(String).join("\n")).toContain("#hamur/nothing")
 })
 
-test("debug writes every loaded virtual module under .hamur/virtual", async () => {
+test("debug writes every loaded virtual module to its path under .hamur/virtual/<target>", async () => {
   const { root } = await app()
   const hamur = await createContext({ rootDir: root, debug: true })
   await bundle(
@@ -136,15 +136,15 @@ test("debug writes every loaded virtual module under .hamur/virtual", async () =
     `import routes from "#hamur/routes"; import c from "#hamur/config"; console.log(routes, c);`,
     hamur,
   )
-  expect(await Bun.file(join(root, ".hamur/virtual/routes.ts")).text()).toContain("component: () => import(")
-  expect(await Bun.file(join(root, ".hamur/virtual/config.ts")).exists()).toBe(true)
+  expect(await Bun.file(join(root, ".hamur/virtual/client/routes.ts")).text()).toContain("component: () => import(")
+  expect(await Bun.file(join(root, ".hamur/virtual/client/config.ts")).exists()).toBe(true)
 })
 
 test("without debug nothing is written", async () => {
   const { root } = await app()
   const hamur = await createContext({ rootDir: root })
   await bundle(root, `import routes from "#hamur/routes"; console.log(routes);`, hamur)
-  expect(await Bun.file(join(root, ".hamur/virtual/routes.ts")).exists()).toBe(false)
+  expect(await Bun.file(join(root, ".hamur/virtual/client/routes.ts")).exists()).toBe(false)
 })
 
 const moduleDoor = {

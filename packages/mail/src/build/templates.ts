@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, extname, join, relative, sep } from "node:path"
-import { diagnostic } from "hamur/kit"
+import { diagnostic, type VirtualModule } from "hamur/kit"
 
 export interface MailTemplateFile {
   name: string
@@ -57,11 +57,17 @@ export function styleWarnings(rootDir: string, templates: MailTemplateFile[]): s
 }
 
 /** `#hamur/mail/templates`: per name, a lazy import of the server build, and the adapter's `renderComponent` when there is a template. */
-export function templatesModule(templates: MailTemplateFile[], serverEntry: () => string): string {
-  const entries = templates.map(({ name, file }) => `  ${name}: () => import(${JSON.stringify(file)}),\n`)
+export function templatesModule(
+  templates: MailTemplateFile[],
+  serverEntry: () => string,
+  module: Pick<VirtualModule, "importPath">,
+): string {
+  const entries = templates.map(
+    ({ name, file }) => `  ${name}: () => import(${JSON.stringify(module.importPath(file))}),\n`,
+  )
   return [
     templates.length
-      ? `export { renderComponent } from ${JSON.stringify(serverEntry())};`
+      ? `export { renderComponent } from ${JSON.stringify(module.importPath(serverEntry()))};`
       : "export const renderComponent = undefined;",
     `export const templates = {\n${entries.join("")}};`,
     "",

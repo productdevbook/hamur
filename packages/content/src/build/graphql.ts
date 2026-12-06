@@ -189,10 +189,15 @@ export function contentGraphQL(config: ContentConfig, runtime: string): ContentG
 
 /** With `content.api.graphql`, `.hamur/content/content.graphql` and its resolvers join the app's schema through `addServerGraphQL`. */
 export function setupGraphQL(config: ContentConfig, hamur: HamurContext): void {
-  const generated = contentGraphQL(config, createResolver(import.meta.url).resolve("../server/graphql.ts"))
+  const runtime = createResolver(import.meta.url).resolve("../server/graphql.ts")
+  const generated = contentGraphQL(config, runtime)
   if (!generated) return
   addTemplate({ filename: "content/content.graphql", write: true, getContents: () => generated.schema })
-  addTemplate({ filename: "content/graphql/resolvers.ts", write: true, getContents: () => generated.resolvers })
+  addTemplate({
+    filename: "content/graphql/resolvers.ts",
+    write: true,
+    getContents: (_hamur, module) => contentGraphQL(config, module.importPath(runtime))!.resolvers,
+  })
   addServerGraphQL({
     schema: join(hamur.options.buildDir, "content/content.graphql"),
     resolvers: join(hamur.options.buildDir, "content/graphql/resolvers.ts"),

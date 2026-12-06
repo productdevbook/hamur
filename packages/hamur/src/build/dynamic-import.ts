@@ -5,7 +5,7 @@ import { sourceFile } from "./env-reads.ts"
 import type { HamurContext } from "./context.ts"
 import { GLOB_CHARS } from "./glob.ts"
 import { parseFirst, position } from "./asset-url.ts"
-import { fromRealPath, realPath } from "./paths.ts"
+import { fromRealPath, importPath, realPath } from "./paths.ts"
 import { applyEdits, findCalls, mask, members, type Edit } from "./source-scan.ts"
 import type { ChainStep } from "./transform-chain.ts"
 import type { BuildTarget } from "./vfs.ts"
@@ -38,7 +38,7 @@ function patternOf(quasis: string[]): string | undefined {
  * `` import(`./dir/${x}.ext`) `` becomes a lookup over `import.meta.glob("./dir/*.ext")`, which `hamur:glob` expands next.
  * Every other `import()` whose argument is not a string literal is returned as a position, unless it carries an ignore comment.
  */
-export function rewriteDynamicImports(code: string): { code?: string; computed: ComputedImport[] } {
+export function rewriteDynamicImports(code: string, file: string): { code?: string; computed: ComputedImport[] } {
   const masked = mask(code)
   const edits: Edit[] = []
   const computed: ComputedImport[] = []
@@ -63,7 +63,7 @@ export function rewriteDynamicImports(code: string): { code?: string; computed: 
     if (!IGNORE.test(code.slice(call.open + 1, args[0]!.end))) computed.push(position(code, call.start))
   }
   if (!edits.length) return { computed }
-  const statement = `import { __hamurDynamicImport } from ${JSON.stringify(RUNTIME)};`
+  const statement = `import { __hamurDynamicImport } from ${JSON.stringify(importPath(file, RUNTIME))};`
   const body = applyEdits(code, edits)
   if (body.startsWith("#!")) {
     const line = body.indexOf("\n")
@@ -122,7 +122,7 @@ export function dynamicImportStep(hamur: HamurContext, target: BuildTarget): Cha
     code: CALL,
     sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : SCRIPT).test(path),
     transform(code, { path }) {
-      const out = rewriteDynamicImports(code)
+      const out = rewriteDynamicImports(code, path)
       if (target === "client" && sourceFile(path)) {
         const file = realPath(path)
         if (hamur.options.dev) for (const at of out.computed) warnOnce(hamur, file, at)

@@ -89,11 +89,11 @@ export function setupBlob(options: ResolvedBlobOptions, hamur: HamurContext): vo
   const used = [...new Set([main, prerender].flatMap((driver) => (driver ? [driver.driver] : [])))]
   addTemplate({
     filename: "blob/config",
-    getContents: () =>
+    getContents: (_hamur, module) =>
       `export const config = ${JSON.stringify(main ?? null)};\nexport const prerender = ${JSON.stringify(prerender ?? null)};\nexport const preset = ${JSON.stringify(dev ? null : preset)};\nexport const bodyLimit = ${!dev && preset === "cloudflare" ? CLOUDFLARE_BODY_LIMIT : hamur.options.server.maxRequestBodySize};\nexport const drivers = {\n${used
         .map(
           (driver) =>
-            `  ${JSON.stringify(driver)}: () => import(${JSON.stringify(r.resolve(`../drivers/${driver}.ts`))}),`,
+            `  ${JSON.stringify(driver)}: () => import(${JSON.stringify(module.importPath(r.resolve(`../drivers/${driver}.ts`)))}),`,
         )
         .join("\n")}\n};\n`,
   })

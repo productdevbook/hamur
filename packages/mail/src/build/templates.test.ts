@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, relative, resolve } from "node:path"
-import { diagnostic } from "hamur/kit"
+import { diagnostic, importPath } from "hamur/kit"
 import { createContext } from "../../../hamur/src/build/context.ts"
 import { createApp, linkPackages } from "../../../../tests/utils/app.ts"
 import { scanTemplates, styleWarnings, templatesModule, templateTypes } from "./templates.ts"
@@ -70,12 +70,17 @@ describe("the scan", () => {
   })
 
   test("the adapter is imported only when there is a template", () => {
-    const module = templatesModule([], () => {
-      throw new Error("resolved")
-    })
+    const at = { importPath: (file: string) => importPath("/app/.hamur/virtual/server/mail/templates.ts", file) }
+    const module = templatesModule(
+      [],
+      () => {
+        throw new Error("resolved")
+      },
+      at,
+    )
     expect(module).toContain("export const renderComponent = undefined;")
-    expect(templatesModule([{ name: "A", file: "/a.tsx" }], () => "/server.ts")).toBe(
-      `export { renderComponent } from "/server.ts";\nexport const templates = {\n  A: () => import("/a.tsx"),\n};\n`,
+    expect(templatesModule([{ name: "A", file: "/app/mail/a.tsx" }], () => "/server.ts", at)).toBe(
+      `export { renderComponent } from "../../../../../server.ts";\nexport const templates = {\n  A: () => import("../../../../mail/a.tsx"),\n};\n`,
     )
   })
 })

@@ -548,8 +548,8 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
   const devStore = resolver.resolve("../runtime/dev-store.ts")
   addTemplate({
     filename: "content/store",
-    getContents: async () => {
-      if (!dev) return storeModule(config, store, undefined, ranges)
+    getContents: async (_hamur, module) => {
+      if (!dev) return storeModule(config, module.importPath(store), undefined, ranges)
       await read()
       return storeModule(config, store, { module: devStore, buildDir })
     },

@@ -86,14 +86,14 @@ export function setupRuntime(options: ImageBuildOptions, hamur: HamurContext): v
   addTemplate({ filename: "image/options", getContents: () => `export default ${JSON.stringify(runtime)};\n` })
   addTemplate({
     filename: "image/providers",
-    getContents: () => {
+    getContents: (_hamur, module) => {
       const names = providerNames(options)
       const files = names.map((name) => {
         const entry = options.providers[name]
         if (entry?.file !== undefined) return r.resolve(hamur.options.rootDir, entry.file)
         return r.resolve(`../providers/${entry?.builtIn ?? name}.ts`)
       })
-      const imports = files.map((file, i) => `import p${i} from ${JSON.stringify(file)};`)
+      const imports = files.map((file, i) => `import p${i} from ${JSON.stringify(module.importPath(file))};`)
       return `${imports.join("\n")}\nexport default {\n${names.map((name, i) => `  ${JSON.stringify(name)}: p${i},`).join("\n")}\n};\n`
     },
   })

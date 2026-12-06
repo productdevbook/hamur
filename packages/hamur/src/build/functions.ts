@@ -7,6 +7,7 @@ import { kitState } from "../kit/context.ts"
 import type { HamurContext } from "./context.ts"
 import { layerName } from "../config/layers.ts"
 import { mapImport } from "./imports.ts"
+import { importPath } from "./paths.ts"
 import {
   DEFINE,
   readDoor,
@@ -1165,6 +1166,9 @@ export function handlerRouteRecords(hamur: HamurContext): ServerRouteRecord[] {
 }
 
 /** The client stub module of a server function file; it holds the ids and none of the file's code. */
+/** A resolved file relative to `from`; a bare specifier no file answered stays as written, for a plugin to resolve. */
+const specifierFrom = (from: string, file: string) => (isAbsolute(file) ? importPath(from, file) : file)
+
 export function clientStubModule(found: ServerFunctionFile, baseURL: string): string {
   const refs = [
     ...new Map(
@@ -1178,8 +1182,10 @@ export function clientStubModule(found: ServerFunctionFile, baseURL: string): st
       ? `[${[...chain.map(refName), ...(middleware !== undefined ? [`...(${middleware})`] : [])].join(", ")}]`
       : middleware
   return [
-    `import { serverFunctionStub as __hamurFunction } from ${q(STUB)};`,
-    ...refs.map((ref) => `import { ${ref.exported} as ${refName(ref)} } from ${q(ref.file)};`),
+    `import { serverFunctionStub as __hamurFunction } from ${q(importPath(found.file, STUB))};`,
+    ...refs.map(
+      (ref) => `import { ${ref.exported} as ${refName(ref)} } from ${q(specifierFrom(found.file, ref.file))};`,
+    ),
     ...found.imports,
     ...found.exports
       .filter(({ raw }) => !raw)
@@ -1204,11 +1210,11 @@ export function clientStubModule(found: ServerFunctionFile, baseURL: string): st
 export function serverNaming(found: ServerFunctionFile, baseURL: string): string {
   const loader = (chain: MiddlewareRef[] = []) =>
     chain.length
-      ? `() => Promise.all([${chain.map(({ file, exported }) => `import(${q(file)}).then((module) => [module[${q(exported)}]])`).join(", ")}]).then((lists) => lists.flat())`
+      ? `() => Promise.all([${chain.map(({ file, exported }) => `import(${q(specifierFrom(found.file, file))}).then((module) => [module[${q(exported)}]])`).join(", ")}]).then((lists) => lists.flat())`
       : undefined
   return [
     "",
-    `import { nameServerFunction as __hamurName } from ${q(NAMING)};`,
+    `import { nameServerFunction as __hamurName } from ${q(importPath(found.file, NAMING))};`,
     ...found.exports.map(({ export: exported, local, id, label, source, chain }) => {
       const name = local ?? exported
       const meta = q({ id, label, url: functionURL(baseURL, id), ...(source ? { source } : {}) })
@@ -1256,6 +1262,7 @@ export function unreachedWarning(hamur: HamurContext): string | undefined {
 
 /** What `#server` is on each side: stubs through each definition file on the client, lazy references on the server, so no definition runs before its first call. */
 export function doorModule(
+  door: string,
   exported: DoorExport[],
   target: "client" | "server",
   baseURL: string,
@@ -1267,15 +1274,15 @@ export function doorModule(
         .filter(({ handler }) => !handler.raw)
         .map(
           ({ name, file, exported: bound, handler }) =>
-            `export { ${handler.local ?? bound} as ${name} } from ${q(file)};`,
+            `export { ${handler.local ?? bound} as ${name} } from ${q(importPath(door, file))};`,
         ),
       "export {};",
       "",
     ].join("\n")
   return [
-    `import { lazyFunction as __hamurLazy } from ${q(NAMING)};`,
+    `import { lazyFunction as __hamurLazy } from ${q(importPath(door, NAMING))};`,
     ...exported.flatMap(({ name, file, exported: bound, handler: { id, method, label, live } }, index) => [
-      `const __hamurHandler${index} = __hamurLazy(${q({ id, method, label, url: functionURL(baseURL, id), ...(closed?.has(id) ? { closed: true } : {}), ...(live ? { live } : {}) })}, () => import(${q(file)}).then((module) => module[${q(bound)}]));`,
+      `const __hamurHandler${index} = __hamurLazy(${q({ id, method, label, url: functionURL(baseURL, id), ...(closed?.has(id) ? { closed: true } : {}), ...(live ? { live } : {}) })}, () => import(${q(importPath(door, file))}).then((module) => module[${q(bound)}]));`,
       `export { __hamurHandler${index} as ${name} };`,
     ]),
     "export {};",

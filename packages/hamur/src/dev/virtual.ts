@@ -24,6 +24,7 @@ import {
   webmcpRecords,
 } from "../build/modules.ts"
 import { unknownVirtualModule, unlistedGenerator, virtualFileName } from "../build/vfs.ts"
+import { realPathOf } from "../build/paths.ts"
 import { serverIslandsImport, serverIslandsOption } from "../build/islands.ts"
 import { kitState } from "../kit/context.ts"
 import { modulePackages } from "../kit/module.ts"
@@ -389,9 +390,10 @@ export function createDevVirtual(
   async function source(id: string): Promise<string> {
     if (id === CLIENT_ENTRY) return clientEntry()
     if (id === WEBMCP && webmcpImport(hamur).length) return webmcpModule()
+    const path = realPathOf(join(dir, virtualFileName(id, hamur.vfs.loader(id))))
     return id === CLIENT_PATHS
-      ? clientPathsModule(await hamur.vfs.source(id, "client"))
-      : hamur.vfs.source(id, "client")
+      ? clientPathsModule(await hamur.vfs.source(id, "client", path))
+      : hamur.vfs.source(id, "client", path)
   }
 
   // Bun.write writes, then truncates; Bun's dev watcher may bundle on the first event and hold the rest until another file changes (As built).

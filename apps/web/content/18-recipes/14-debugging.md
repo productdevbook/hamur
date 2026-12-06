@@ -4,7 +4,7 @@ Goal: stop on a line of server code, see why a page differs between server and b
 
 1. Attach a debugger to the server. `hamur dev --inspect` starts each server process of the dev server with Bun's inspector, so a breakpoint in a loader, handler, middleware or plugin stops a request. The address is printed after `Local:` and is always `ws://127.0.0.1:9229/hamur`; VS Code attaches to it.
 2. Read the report of a hydration mismatch. The terminal prints `[hamur] hydration mismatch in <component> at <path>` with the route, and the page shows a panel with the server's and the client's markup. `devServer.hydrationMismatch` is `"overlay"` by default, `"console"` for the lines alone and `false` for none.
-3. Ask the build what it did. `debug` prints a line per build hook, per template written and per module that changed an option; `--debug` on a command also prints stacks and writes the build's virtual modules to `.hamur/virtual/`:
+3. Ask the build what it did. `debug` prints a line per build hook, per template written and per module that changed an option; `--debug` on a command also prints stacks and writes each of the build's virtual modules to the path it loads at, `<buildDir>/virtual/client/` or `<buildDir>/virtual/server/` (`.hamur/virtual/…` by default), or `node_modules/.hamur/virtual/…` when the build directory lies outside the root:
 
 @include samples/recipes/debugging-config.ts
 

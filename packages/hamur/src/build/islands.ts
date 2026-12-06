@@ -11,6 +11,7 @@ import { ScanError } from "../scan/pages.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
+import { importPath } from "./paths.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 
 const q = JSON.stringify
@@ -149,24 +150,23 @@ export function islandChunkEntries(hamur: HamurContext): Array<{ key: string; fi
  * file, so neither the page nor what it imports reaches the client build; a navigation to it loads its document.
  */
 export function islandPageFile(hamur: HamurContext, route: RouteRecord): string {
-  const css = cssImportsOf(route.file, readFileSync(route.file, "utf8"))
-  const contents = `${css.map((path) => `import ${q(path.startsWith(".") ? join(dirname(route.file), path) : path)};\n`).join("")}export const meta = { hydrate: "islands" };\nexport default function IslandPage() {\n  return null;\n}\n`
-  return writeGenerated(
-    join(
-      hamur.options.buildDir,
-      "island-pages",
-      `${route.name.replace(/[^\w-]/g, "_")}-${Bun.hash(relative(hamur.options.rootDir, route.file)).toString(36)}-client.js`,
-    ),
-    contents,
+  const path = join(
+    hamur.options.buildDir,
+    "island-pages",
+    `${route.name.replace(/[^\w-]/g, "_")}-${Bun.hash(relative(hamur.options.rootDir, route.file)).toString(36)}-client.js`,
   )
+  const css = cssImportsOf(route.file, readFileSync(route.file, "utf8"))
+  const contents = `${css.map((spec) => `import ${q(spec.startsWith(".") ? importPath(path, join(dirname(route.file), spec)) : spec)};\n`).join("")}export const meta = { hydrate: "islands" };\nexport default function IslandPage() {\n  return null;\n}\n`
+  return writeGenerated(path, contents)
 }
 
 /** What an import of island `entry` resolves to in the server build: its default export marked with its chunk key, which `Island` reads. */
 export function islandServerFile(hamur: HamurContext, entry: IslandEntry): string {
   const library = islandLibraries(hamur).find(({ name }) => name === entry.library)
   const second = library ? `, ${q(library.name)}, library` : ""
-  const contents = `import component from ${q(entry.file)};\n${library ? `import * as library from ${q(Bun.resolveSync(library.serverEntry, hamur.options.rootDir))};\n` : ""}import { markIsland } from ${q(ISLAND)};\nexport default markIsland(component, ${q(entry.key)}${second});\n`
-  return writeGenerated(join(islandServerDir(hamur), `${entry.name.replace(/\//g, "__")}-server.js`), contents)
+  const path = join(islandServerDir(hamur), `${entry.name.replace(/\//g, "__")}-server.js`)
+  const contents = `import component from ${q(importPath(path, entry.file))};\n${library ? `import * as library from ${q(importPath(path, Bun.resolveSync(library.serverEntry, hamur.options.rootDir)))};\n` : ""}import { markIsland } from ${q(importPath(path, ISLAND))};\nexport default markIsland(component, ${q(entry.key)}${second});\n`
+  return writeGenerated(path, contents)
 }
 
 export function islandServerDir(hamur: HamurContext): string {

@@ -4,7 +4,7 @@ import { shownPath } from "../config/errors.ts"
 import { assetName, resolveAsset, SCRIPT_KINDS, sha256Hex } from "./assets.ts"
 import type { HamurContext } from "./context.ts"
 import { createImportReader } from "./import-attributes.ts"
-import { WASM_DIR } from "./paths.ts"
+import { namespaceFile, namespacePath, WASM_DIR } from "./paths.ts"
 import { addQueryImporter } from "./query.ts"
 import { mask, parseImports } from "./source-scan.ts"
 import type { BuildTarget } from "./vfs.ts"
@@ -316,13 +316,13 @@ export function wasmPlugin(
         if (fromFile && read(importer, namespace, path)?.some((use) => use.type !== "file")) return undefined
         if (fromFile && kind === "import-statement" && (await importsDefault(importer, path))) {
           if (side === "server" && build.config.target === "browser" && importer.split(sep).includes("node_modules"))
-            return { path: `${file}?module`, namespace: WASM_NAMESPACE }
+            return { path: namespacePath(rootDir, `${file}?module`), namespace: WASM_NAMESPACE }
           throw new Error(
             `${shownPath(rootDir, importer)}: ${q(path)} has no default export; import its exports by name, or use ?init or ?module`,
           )
         }
         if (fromFile) addQueryImporter(hamur, file, importer)
-        return { path: file, namespace: WASM_NAMESPACE }
+        return { path: namespacePath(rootDir, file), namespace: WASM_NAMESPACE }
       })
 
       const compiled = async (file: string, bytes: Uint8Array): Promise<Compiled> => {
@@ -357,7 +357,8 @@ export function wasmPlugin(
         }
       }
 
-      build.onLoad({ filter: /.*/, namespace: WASM_NAMESPACE }, async ({ path }) => {
+      build.onLoad({ filter: /.*/, namespace: WASM_NAMESPACE }, async (args) => {
+        const path = namespaceFile(rootDir, args.path)
         const at = path.lastIndexOf("?")
         const file = at === -1 ? path : path.slice(0, at)
         const form = at === -1 ? "esm" : path.slice(at + 1)

@@ -6,7 +6,7 @@ import type { RouteRecord } from "../scan/types.ts"
 import { appRules, matchAppRule, split, type AppRule } from "../shared/route-rules.ts"
 import type { HamurContext } from "./context.ts"
 import { scriptBlocks } from "./source-scan.ts"
-import { importPath, inAppProgram } from "./typegen.ts"
+import { typeImportPath, inAppProgram } from "./typegen.ts"
 import { isMarkdownPage } from "../scan/markdown-pages.ts"
 
 const q = JSON.stringify
@@ -279,7 +279,7 @@ export async function writePageTypes(hamur: HamurContext): Promise<void> {
   for (const route of flatten(hamur.routes)) {
     const code = await codeOf(route.file)
     if (code !== undefined && ERRORS_EXPORT.test(code) && included(route.file))
-      declared.push(`    ${q(route.name)}: import(${q(importPath(dir, route.file))}).Errors;`)
+      declared.push(`    ${q(route.name)}: import(${q(typeImportPath(dir, route.file))}).Errors;`)
   }
   targets.set(
     join(dir, "errors.d.ts"),

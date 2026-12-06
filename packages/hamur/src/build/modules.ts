@@ -1321,7 +1321,7 @@ export function storageEntry(
     return `import * as storageDriverModule${index} from ${file};\nconst storageDriver${index} = storageDriverModule${index}.default;`
   })
   const base = join(rootDir, ".data", "kv")
-  const fromEntry = relative(join(outputDir, "server"), base).split(sep).join("/")
+  const fromEntry = urlFrom(join(outputDir, "server"), base)
   const dataBase = dev ? q(base) : `dataFileURLToPath(new URL(${q(fromEntry)}, import.meta.url))`
   const data = Object.hasOwn(configured, "data")
     ? []
@@ -1342,6 +1342,30 @@ export function storageEntry(
     ...data,
     ...session,
   ]
+}
+
+const HAMUR_DIR = join(import.meta.dir, "../..")
+
+/** `file` of this package from `from` as a relative URL reference, through the `node_modules/hamur` the app resolves when there is one, so it names no directory of the machine. */
+function installedPath(rootDir: string, from: string, file: string): string {
+  let reached = file
+  for (let dir = rootDir; ; dir = dirname(dir)) {
+    const installed = join(dir, "node_modules", "hamur")
+    if (existsSync(join(installed, "package.json"))) {
+      reached = join(installed, relative(HAMUR_DIR, file))
+      break
+    }
+    if (dirname(dir) === dir) break
+  }
+  return urlFrom(from, reached)
+}
+
+/** `file` from the directory `from` as a relative URL reference, each name percent-encoded so `#`, `?` and `%` stay in the path. */
+function urlFrom(from: string, file: string): string {
+  return relative(from, file)
+    .split(sep)
+    .map((segment) => (segment === ".." ? segment : encodeURIComponent(segment)))
+    .join("/")
 }
 
 /** How often, at most, the `fs` session store removes expired files. */
@@ -1365,8 +1389,8 @@ function sessionStorageDefault(hamur: HamurContext, edge = false): string[] {
       `import sessionStorageDriver from ${fsFile};`,
       `defaultStorage("session", () => sessionStorageDriver({ base: ${q(base)} }, "session", { private: true, sweepEveryMs: ${SESSION_SWEEP_MS} }));`,
     ]
+  const fromEntry = urlFrom(join(outputDir, "server"), base)
   if (driver === "fs") {
-    const fromEntry = relative(join(outputDir, "server"), base).split(sep).join("/")
     return [
       `import sessionStorageDriver from ${fsFile};`,
       `import { fileURLToPath as sessionFileURLToPath } from "node:url";`,
@@ -1394,9 +1418,11 @@ function sessionStorageDefault(hamur: HamurContext, edge = false): string[] {
   return [
     ...served,
     `if (import.meta.prerender) {`,
-    `  const loadSessionDriver = (file) => import(file);`,
-    `  const sessionFsDriver = (await loadSessionDriver(${fsFile})).default;`,
-    `  defaultStorage("session", () => sessionFsDriver({ base: ${q(base)} }, "session", { private: true, sweepEveryMs: ${SESSION_SWEEP_MS} }));`,
+    `  const loadAtPrerender = (file) => import(file);`,
+    `  const sessionFsDriver = (await loadAtPrerender(new URL(${q(installedPath(rootDir, join(outputDir, "server"), join(STORAGE, "drivers", "fs.ts")))}, import.meta.url).href)).default;`,
+    // A worker bundle carries this branch too, so it names no node: module; the prerender reads it on the build machine.
+    `  const sessionBase = decodeURIComponent(new URL(${q(fromEntry)}, import.meta.url).pathname).replace(/^\\/(?=[A-Za-z]:)/, "");`,
+    `  defaultStorage("session", () => sessionFsDriver({ base: sessionBase }, "session", { private: true, sweepEveryMs: ${SESSION_SWEEP_MS} }));`,
     `} else sessionStorageDefault();`,
   ]
 }
@@ -1857,6 +1883,10 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
     )
 
   for (const template of hamur.templates) {
-    vfs.set(`#hamur/${template.filename}`, () => template.getContents(hamur), templateLoader(template.filename))
+    vfs.setTemplate(
+      `#hamur/${template.filename}`,
+      (_target, module) => template.getContents(hamur, module),
+      templateLoader(template.filename),
+    )
   }
 }

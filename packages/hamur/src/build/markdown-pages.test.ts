@@ -67,8 +67,8 @@ test("the page module re-exports the adapter's component and exports meta from f
   const from = /^export \{ default \} from ("[^"]+");$/m.exec(module)?.[1]
   expect(from).toBeDefined()
   const generated = JSON.parse(from!) as string
-  expect(generated.startsWith(join(root, ".hamur/markdown/about-"))).toBe(true)
-  expect(await readFile(generated, "utf8")).toBe('export default "About us";\n')
+  expect(generated.startsWith("../../.hamur/markdown/about-")).toBe(true)
+  expect(await readFile(join(root, "app/pages", generated), "utf8")).toBe('export default "About us";\n')
   expect(module).toContain('export const meta = { section: "guide", keepalive: true, layout: "wide" };\n')
   expect(seen).toHaveLength(1)
   expect(seen[0]!.file).toBe(join(root, "app/pages/about.md"))
@@ -365,8 +365,11 @@ test("a Markdown page's component gets the same image props through the generate
   const { hamur, root } = await withImages({ "app/pages/post.md": IMAGE_POST })
   await rename(join(root, "x.png"), join(root, "app/pages/x.png"))
   const module = await markdownPageModule(hamur, join(root, "app/pages/post.md"))
-  await writeFile(join(root, "page.mjs"), module)
-  await writeFile(join(root, "entry.ts"), `import ast from "./page.mjs";\nconsole.log(JSON.stringify(ast));`)
+  await writeFile(join(root, "app/pages/post.page.mjs"), module)
+  await writeFile(
+    join(root, "entry.ts"),
+    `import ast from "./app/pages/post.page.mjs";\nconsole.log(JSON.stringify(ast));`,
+  )
   expect(JSON.stringify(await run(hamur, "entry.ts"))).toContain(
     '["img",{"src":"/assets/x.png","alt":"a","width":30,"height":20,"loading":"lazy","decoding":"async"}]',
   )

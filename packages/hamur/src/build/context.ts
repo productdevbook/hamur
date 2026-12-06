@@ -86,12 +86,13 @@ import { checkMarkdownPages } from "../scan/markdown-pages.ts"
 import { checkIslandPages, checkIslandRules, islandLibraryNames, scanIslandFiles } from "./islands.ts"
 import type { IslandEntry } from "../scan/islands.ts"
 import { typegen } from "./typegen.ts"
-import { createVfs, unlistedGenerator, virtualFileName, type Vfs } from "./vfs.ts"
+import { createVfs, unlistedGenerator, type Vfs, type VirtualModule } from "./vfs.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
 export interface Template {
   filename: string
-  getContents(hamur: HamurContext): string | Promise<string>
+  /** `module` is where the text loads; write a file's specifier as `module.importPath(file)`. */
+  getContents(hamur: HamurContext, module: VirtualModule): string | Promise<string>
   /** `#hamur/<filename>` is for server code only; the client build's import guard refuses it. */
   server?: boolean
 }
@@ -587,11 +588,11 @@ export async function createContext(options: CreateContextOptions = {}): Promise
   )
 
   const vfs = createVfs({
-    async onSource(id, source, target) {
-      if (!debug) return
-      const dir =
-        target === "server" ? join(resolved.buildDir, "virtual", "server") : join(resolved.buildDir, "virtual")
-      await Bun.write(join(dir, virtualFileName(id, vfs.loader(id))), source)
+    buildDir: resolved.buildDir,
+    rootDir: resolved.rootDir,
+    checkImports: !resolved.dev,
+    async onSource(_id, source, _target, path) {
+      if (debug) await Bun.write(path, source)
     },
     generator: (id) => unlistedGenerator(id, hamur.options.rootDir, modulePackages(hamur.options.modules)),
   })

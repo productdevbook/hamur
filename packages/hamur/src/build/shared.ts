@@ -5,7 +5,7 @@ import { serverOnlyGuard } from "./import-guard.ts"
 import type { AdapterBuildContext } from "../adapter/types.ts"
 import { kitState } from "../kit/context.ts"
 import { withTransforms } from "./transforms.ts"
-import type { BuildTarget } from "./vfs.ts"
+import { virtualMetafile, type BuildTarget } from "./vfs.ts"
 import { importMapExternals } from "./import-map.ts"
 import { peerPlugin } from "./peers.ts"
 import { islandLibraryPlugins } from "./island-plugins.ts"
@@ -124,6 +124,7 @@ export async function runBuild(config: Bun.BuildConfig, label: string, hamur?: H
     ...(optimize.length ? { optimizeImports: optimize } : {}),
     throw: false,
   })
+  if (result.metafile) result.metafile = virtualMetafile(result.metafile)
   if (!result.success) {
     const errors = result.logs.filter((log) => log.level === "error")
     const refusals = hamur ? errors.map((log) => missingDoorExport(hamur, log.message, log.position?.file)) : []

@@ -1,6 +1,9 @@
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { basename, join } from "node:path"
 
+/** Every build of the scenario, so two outputs of one tree are equal byte for byte but for `report.json` and `trace.json`. */
+export const BUILD_ENV = { SOURCE_DATE_EPOCH: "1767225600" }
+
 export const fmt = (n: number, digits = 0) =>
   n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })
 

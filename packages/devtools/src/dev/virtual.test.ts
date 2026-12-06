@@ -10,6 +10,7 @@ const sources: Record<string, string> = {
 const hamur = {
   vfs: {
     ids: () => ["#hamur/routes", "#hamur/devtools/config", "#hamur/config", "#hamur/broken"],
+    path: (id: string) => `/app/.hamur/virtual/client/${id.slice("#hamur/".length)}.ts`,
     source: async (id: string) => {
       if (id === "#hamur/broken") throw new Error("boom")
       return sources[id]!

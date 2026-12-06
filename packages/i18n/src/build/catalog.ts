@@ -23,22 +23,29 @@ export const setupCatalog: I18nSetup = async (options, hamur) => {
   const r = createResolver(import.meta.url)
   addTemplate({
     filename: "i18n/catalog",
-    getContents: () =>
+    getContents: (_hamur, module) =>
       path
-        ? "export { loadCatalog as default } from " + JSON.stringify(r.resolve("../runtime/catalog-client.ts")) + ";\n"
+        ? "export { loadCatalog as default } from " +
+          JSON.stringify(module.importPath(r.resolve("../runtime/catalog-client.ts"))) +
+          ";\n"
         : "export default undefined;\n",
   })
   addTemplate({
     filename: "i18n/catalog-server",
     server: true,
-    getContents: () =>
+    getContents: (_hamur, module) =>
       path
-        ? "export { loadCatalog as default } from " + JSON.stringify(r.resolve("../runtime/catalog-server.ts")) + ";\n"
+        ? "export { loadCatalog as default } from " +
+          JSON.stringify(module.importPath(r.resolve("../runtime/catalog-server.ts"))) +
+          ";\n"
         : "export default undefined;\n",
   })
   addTemplate({
     filename: "i18n/catalog-source",
     server: true,
-    getContents: () => "export default " + (path ? "() => import(" + JSON.stringify(path) + ")" : "undefined") + ";\n",
+    getContents: (_hamur, module) =>
+      "export default " +
+      (path ? "() => import(" + JSON.stringify(module.importPath(path)) + ")" : "undefined") +
+      ";\n",
   })
 }

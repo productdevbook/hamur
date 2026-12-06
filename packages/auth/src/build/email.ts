@@ -12,7 +12,7 @@ export function setupEmail(options: ResolvedAuthOptions, hamur: HamurContext): v
   })
   addTemplate({
     filename: "auth/email",
-    getContents: (ctx) =>
+    getContents: (ctx, module) =>
       [
         `export const email = ${JSON.stringify(options.email)};`,
         `export const siteUrl = ${JSON.stringify(ctx.options.site.url ?? null)};`,
@@ -20,7 +20,7 @@ export function setupEmail(options: ResolvedAuthOptions, hamur: HamurContext): v
           ? ["export const templates = [];", "export const loadMail = undefined;"]
           : [
               `export { templates } from "#hamur/mail/config";`,
-              `export const loadMail = () => import(${JSON.stringify(mail)});`,
+              `export const loadMail = () => import(${JSON.stringify(module.importPath(mail))});`,
             ]),
         "",
       ].join("\n"),

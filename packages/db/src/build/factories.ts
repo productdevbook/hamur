@@ -117,13 +117,13 @@ export function setupFactories(
 ): void {
   addTemplate({
     filename: "db/factories",
-    getContents: async () => {
+    getContents: async (_hamur, module) => {
       const found = await scanFactories(hamur, options, dialects)
       const imports: string[] = []
       const tables = Object.entries(found).map(([connection, files]) => {
         const members = Object.entries(files).map(([table, file]) => {
           const name = `factory${imports.length}`
-          imports.push(`import ${name} from ${JSON.stringify(file)};`)
+          imports.push(`import ${name} from ${JSON.stringify(module.importPath(file))};`)
           return `${JSON.stringify(table)}: ${name}`
         })
         return `${JSON.stringify(connection)}: { ${members.join(", ")} }`

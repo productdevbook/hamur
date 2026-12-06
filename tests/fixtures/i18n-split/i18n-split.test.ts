@@ -98,8 +98,8 @@ test("the build logs once per file and locale a dynamic message key", async () =
     })
     await linkPackages(root)
     const hamur = await createContext({ rootDir: root })
-    for (const template of hamur.templates) await template.getContents(hamur)
-    for (const template of hamur.templates) await template.getContents(hamur)
+    for (const template of hamur.templates) await hamur.vfs.source(`#hamur/${template.filename}`, "server")
+    for (const template of hamur.templates) await hamur.vfs.source(`#hamur/${template.filename}`, "server")
     const lines = warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes("dynamic message key"))
     expect(lines.sort()).toEqual([
       "[hamur] " +

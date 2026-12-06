@@ -5,7 +5,7 @@ import { median, oha, startProcess, timedRun, type Server } from "../lib.ts"
 import { routeCheck, rotated, type RouteCheck } from "./measure.ts"
 import type { LargeAppPlan, PlannedRoute } from "./plan.ts"
 import { cpuOf, resetPeak, rssOf } from "./proc.ts"
-import { fmt, PAGE, removeBuilt, row } from "./util.ts"
+import { BUILD_ENV, fmt, PAGE, removeBuilt, row } from "./util.ts"
 
 const DURATION = 10
 const WARMUP = 3
@@ -41,7 +41,7 @@ export async function ssrRows(
   runs: number,
 ): Promise<{ lines: string[]; check: RouteCheck }> {
   await removeBuilt(dir)
-  timedRun(["bun", HAMUR, "build", ".", "--preset", "bun"], dir)
+  timedRun(["bun", HAMUR, "build", ".", "--preset", "bun"], dir, BUILD_ENV)
   const home = plan.routes.find((route) => route.kind === "page" && route.path === "/")!
   const pages = ROLES.map((role) => ({ role, route: plan.routes.find((route) => route.role === role)! }))
   const start = () => {

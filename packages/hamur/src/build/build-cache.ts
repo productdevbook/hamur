@@ -39,6 +39,8 @@ interface StoredInputs {
   parts: Record<string, string>
   files: string[]
   inputs: Record<string, string>
+  /** The real `rootDir` of a build whose output holds it, which restores only there. */
+  root?: string
 }
 
 export interface BuildCache {
@@ -49,11 +51,14 @@ export interface BuildCache {
 }
 
 /**
- * A stable text of a config value: object keys sorted, a function by its source, a value with `toJSON` by what it returns. A function's
- * closure is not seen, which is why the config files and the files they import are inputs too.
+ * A stable text of a config value: object keys sorted, a function by its source, a value with `toJSON` by what it returns, a path
+ * under `rootDir` as `root:` and its rest, apart from any string. A function's closure is not seen, which is why the config files and the files they import are
+ * inputs too.
  */
-export function canonical(value: unknown, stack: object[] = []): string {
+export function canonical(value: unknown, rootDir?: string, stack: object[] = []): string {
   if (value === undefined) return "undefined"
+  if (typeof value === "string" && rootDir !== undefined && (value === rootDir || value.startsWith(rootDir + sep)))
+    return `root:${JSON.stringify(value.slice(rootDir.length).split(sep).join("/"))}`
   if (value === null || typeof value === "boolean" || typeof value === "string") return JSON.stringify(value)
   if (typeof value === "number") return Number.isFinite(value) ? JSON.stringify(value) : String(value)
   if (typeof value === "bigint") return `${value}n`
@@ -64,11 +69,11 @@ export function canonical(value: unknown, stack: object[] = []): string {
   stack.push(value)
   try {
     const toJSON = (value as { toJSON?: unknown }).toJSON
-    if (typeof toJSON === "function") return `json:${canonical(toJSON.call(value), stack)}`
-    if (Array.isArray(value)) return `[${value.map((item) => canonical(item, stack)).join(",")}]`
+    if (typeof toJSON === "function") return `json:${canonical(toJSON.call(value), rootDir, stack)}`
+    if (Array.isArray(value)) return `[${value.map((item) => canonical(item, rootDir, stack)).join(",")}]`
     if (value instanceof Map)
-      return `map[${[...value].map(([key, item]) => `${canonical(key, stack)}:${canonical(item, stack)}`).join(",")}]`
-    if (value instanceof Set) return `set[${[...value].map((item) => canonical(item, stack)).join(",")}]`
+      return `map[${[...value].map(([key, item]) => `${canonical(key, rootDir, stack)}:${canonical(item, rootDir, stack)}`).join(",")}]`
+    if (value instanceof Set) return `set[${[...value].map((item) => canonical(item, rootDir, stack)).join(",")}]`
     if (ArrayBuffer.isView(value))
       return `bytes:${new Bun.CryptoHasher("sha256").update(new Uint8Array(value.buffer, value.byteOffset, value.byteLength)).digest("hex")}`
     if (value instanceof ArrayBuffer) return `bytes:${new Bun.CryptoHasher("sha256").update(value).digest("hex")}`
@@ -79,7 +84,7 @@ export function canonical(value: unknown, stack: object[] = []): string {
       prototype === Object.prototype || prototype === null
         ? ""
         : ((value as { constructor?: { name?: string } }).constructor?.name ?? "?")
-    const own = keys.map((key) => `${JSON.stringify(key)}:${canonical(record[key], stack)}`).join(",")
+    const own = keys.map((key) => `${JSON.stringify(key)}:${canonical(record[key], rootDir, stack)}`).join(",")
     return `${name}{${own}}${name && !keys.length ? String(value) : ""}`
   } finally {
     stack.pop()
@@ -121,11 +126,11 @@ export async function buildCacheKeyParts(hamur: HamurContext): Promise<Record<st
   const { options } = hamur
   const parts: Record<string, string> = {}
   for (const name of Object.keys(options).toSorted())
-    parts[`config.${name}`] = sha256(canonical((options as unknown as Record<string, unknown>)[name]))
+    parts[`config.${name}`] = sha256(canonical((options as unknown as Record<string, unknown>)[name], options.rootDir))
   Object.assign(parts, {
-    preset: sha256(canonical(getPreset(options.preset))),
+    preset: sha256(canonical(getPreset(options.preset), options.rootDir)),
     mode: sha256(canonical(options.mode)),
-    env: sha256(canonical(hamur.env)),
+    env: sha256(canonical(hamur.env, options.rootDir)),
     routes: sha256(canonical(hamur.routeFilter?.patterns ?? null)),
     bun: sha256(`${Bun.version}+${Bun.revision}`),
     hamur: sha256(pkg.version),
@@ -269,8 +274,14 @@ const isHashes = (value: unknown): value is Record<string, string> =>
 
 function isStored(value: unknown): value is StoredInputs {
   if (typeof value !== "object" || value === null) return false
-  const { parts, files, inputs } = value as Record<string, unknown>
-  return isHashes(parts) && Array.isArray(files) && files.every((file) => typeof file === "string") && isHashes(inputs)
+  const { parts, files, inputs, root } = value as Record<string, unknown>
+  return (
+    isHashes(parts) &&
+    Array.isArray(files) &&
+    files.every((file) => typeof file === "string") &&
+    isHashes(inputs) &&
+    (root === undefined || typeof root === "string")
+  )
 }
 
 async function readStored(file: string): Promise<StoredInputs | undefined> {
@@ -299,6 +310,16 @@ async function keyMiss(dir: string, parts: Record<string, string>): Promise<stri
     return changed ? `the key part ${changed} differs from the newest archive's` : "no archive has this key"
   }
   return "no archive has this key"
+}
+
+/** Whether a file of the output holds `rootDir`, as written or as a JSON string: a config or env value under it, kept as it is. */
+export async function holdsRoot(entries: Record<string, Blob>, rootDir: string): Promise<boolean> {
+  const needles = [...new Set([rootDir, realPath(rootDir)].flatMap((dir) => [dir, JSON.stringify(dir).slice(1, -1)]))]
+  for (const blob of Object.values(entries)) {
+    const bytes = Buffer.from(await blob.arrayBuffer())
+    if (needles.some((needle) => bytes.includes(needle))) return true
+  }
+  return false
 }
 
 async function outputFiles(outputDir: string): Promise<Record<string, Blob>> {
@@ -361,6 +382,8 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
     async restore() {
       const stored = await readStored(index)
       if (!stored || !(await Bun.file(archive).exists())) return miss(await keyMiss(dir, parts))
+      if (stored.root !== undefined && stored.root !== realPath(options.rootDir))
+        return miss(`the stored output holds its build directory ${stored.root}`)
       const files = new Set(listed.map(shown))
       const added = [...files].find((file) => !stored.files.includes(file))
       if (added) return miss(`${added} was added`)
@@ -401,11 +424,13 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
         await mkdir(dir, { recursive: true })
         // the old index goes first: a new archive beside it would pass the old index's checks
         await rm(index, { force: true })
-        await Bun.Archive.write(`${archive}.tmp-${suffix}`, await outputFiles(options.outputDir))
+        const entries = await outputFiles(options.outputDir)
+        const root = (await holdsRoot(entries, options.rootDir)) ? realPath(options.rootDir) : undefined
+        await Bun.Archive.write(`${archive}.tmp-${suffix}`, entries)
         await rename(`${archive}.tmp-${suffix}`, archive)
         await Bun.write(
           `${index}.tmp-${suffix}`,
-          `${JSON.stringify({ parts, files: listed.map(shown), inputs } satisfies StoredInputs)}\n`,
+          `${JSON.stringify({ parts, files: listed.map(shown), inputs, ...(root ? { root } : {}) } satisfies StoredInputs)}\n`,
         )
         await rename(`${index}.tmp-${suffix}`, index)
       } catch (error) {

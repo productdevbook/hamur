@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path"
 import {
   DiagnosticError,
   addAppPlugin,
@@ -123,8 +124,11 @@ function setupConfigured(
   if (names.length || globals.length) updateRuntimeConfig({ public: { scripts } })
   addTemplate({
     filename: "scripts/registry",
-    getContents: () => {
-      const fileOf = (name: string) => (entries[name] === builtIn[name] ? entryFile(name) : entries[name]!.from!)
+    getContents: (_hamur, module) => {
+      const fileOf = (name: string) => {
+        const file = entries[name] === builtIn[name] ? entryFile(name) : entries[name]!.from!
+        return isAbsolute(file) ? module.importPath(file) : file
+      }
       const imports = names.map((name, index) => `import entry${index} from ${JSON.stringify(fileOf(name))};`)
       const rows = names.map(
         (name, index) =>

@@ -1063,8 +1063,7 @@ test("two tabs added by two modules are listed in registration order in /_hamur/
     { name: "zeta", title: "App zeta", icon: "z", module: "@acme/b" },
     { name: "alpha", title: "App alpha", icon: "a", module: "@acme/a" },
   ])
-  const template = kitState(hamur).templates.find(({ filename }) => filename === "devtools/apps")!
-  const source = await template.getContents(hamur)
+  const source = await hamur.vfs.source("#hamur/devtools/apps", "client")
   expect(source.indexOf(JSON.stringify(join(app.root, "devtools/zeta.ts")))).toBeLessThan(
     source.indexOf(JSON.stringify(join(app.root, "devtools/alpha.ts"))),
   )

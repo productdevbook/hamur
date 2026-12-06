@@ -1,12 +1,12 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { serverComponentModule } from "../adapter/server-component.ts"
 import type { Adapter } from "../adapter/types.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
-import { checkServerOnlyPages, checkServerOnlyRules, pageComponentFile } from "./server-only-pages.ts"
+import { checkServerOnlyPages, checkServerOnlyRules, pageComponentFile, writeGenerated } from "./server-only-pages.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -67,14 +67,14 @@ test("the client module of a server-only page holds its literal meta and its own
   const hamur = { adapter: adapter("react", true), options: { buildDir, rootDir } } as unknown as HamurContext
   const page: RouteRecord = { ...terms, file }
   const client = pageComponentFile(hamur, page, "client")
-  expect(client).toBe(join(buildDir, "server-pages", `terms-${Bun.hash(file).toString(36)}-client.js`))
+  expect(client).toBe(join(buildDir, "server-pages", `terms-${Bun.hash("app/pages/terms.tsx").toString(36)}-client.js`))
   const text = await Bun.file(client).text()
   expect(text).toBe(
-    `import { serverComponent } from "@hamur/adapter-react/runtime/client";\nexport default serverComponent("page:terms");\nimport ${JSON.stringify(join(rootDir, "app/pages/terms.css"))};\nexport const meta = {"serverOnly":true,"layout":"wide"};\n`,
+    `import { serverComponent } from "@hamur/adapter-react/runtime/client";\nexport default serverComponent("page:terms");\nimport "../../app/pages/terms.css";\nexport const meta = {"serverOnly":true,"layout":"wide"};\n`,
   )
   expect(text).not.toContain("terms.tsx")
   expect(await Bun.file(pageComponentFile(hamur, page, "server")).text()).toBe(
-    `import { serverComponent } from "@hamur/adapter-react/runtime/server";\nimport component from ${JSON.stringify(file)};\nexport default serverComponent("page:terms", component);\nexport { meta } from ${JSON.stringify(file)};\n`,
+    `import { serverComponent } from "@hamur/adapter-react/runtime/server";\nimport component from "../../app/pages/terms.tsx";\nexport default serverComponent("page:terms", component);\nexport { meta } from "../../app/pages/terms.tsx";\n`,
   )
   expect(pageComponentFile(hamur, about, "client")).toBe(about.file)
   expect(pageComponentFile({ ...hamur, adapter: adapter("html", false) } as HamurContext, page, "client")).toBe(file)
@@ -110,4 +110,19 @@ test("ssr turned off for a server-only page, by the config or a route rule, fail
   expect(() => checkServerOnlyRules(hamur(true, { "/**": { ssr: false } }))).toThrow(
     "a route rule sets ssr: false on /terms",
   )
+})
+
+test("a written component file has its script imports made relative and its markup and styles as given", async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), "hamur-server-pages-"))
+  dirs.push(rootDir)
+  const markup = `<p>from "/guide"</p>\n<style>a::after { content: "import('/x')"; }</style>\n`
+  const path = writeGenerated(
+    join(rootDir, ".hamur/server-components/Notice-client.svelte"),
+    `<script lang="ts">\nimport Notice from "${rootDir}/app/components/Notice.svelte";\n</script>\n${markup}`,
+  )
+  expect(await readFile(path, "utf8")).toBe(
+    `<script lang="ts">\nimport Notice from "../../app/components/Notice.svelte";\n</script>\n${markup}`,
+  )
+  const css = writeGenerated(join(rootDir, ".hamur/x.css"), `a::after { content: 'from "/guide"'; }\n`)
+  expect(await readFile(css, "utf8")).toBe(`a::after { content: 'from "/guide"'; }\n`)
 })
