@@ -1,3 +1,5 @@
+import type { BuildTrace } from "./trace.ts"
+
 export type BuildPhase = "scan" | "checks" | "cache" | "client" | "server" | "store" | "prerender" | "output"
 
 export interface PhaseTime {
@@ -18,7 +20,15 @@ export const BUILD_PHASES: readonly BuildPhase[] = [
 
 const tenth = (value: number) => Math.round(value * 10) / 10
 
-/** Writes `name` from two `performance.now()` readings; one reading is a phase that did not run. */
-export function setPhase(phases: Partial<Record<BuildPhase, PhaseTime>>, name: BuildPhase, from: number, to = from) {
-  phases[name] = { start: tenth(from), ms: tenth(to - from) }
+/** The `phase` steps of `trace` as `BuildReport.phases` gives them: milliseconds with one decimal. */
+export function phasesOf(trace: BuildTrace): Record<BuildPhase, PhaseTime> {
+  const recorded = new Map<string, PhaseTime>()
+  for (const event of trace.events())
+    if (event.cat === "phase") recorded.set(event.name, { start: tenth(event.ts / 1000), ms: tenth(event.dur / 1000) })
+  const phases = {} as Record<BuildPhase, PhaseTime>
+  for (const name of BUILD_PHASES) {
+    const time = recorded.get(name)
+    if (time) phases[name] = time
+  }
+  return phases
 }

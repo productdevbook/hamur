@@ -547,7 +547,15 @@ export async function stableChunks(
         }
       }
     }
-    await Promise.all(Array.from({ length: Math.min(MINIFY_CONCURRENCY, prepared.length) }, work))
+    await hamur.trace.step(
+      "client/stable-chunks/minify",
+      async () => {
+        await Promise.all(Array.from({ length: Math.min(MINIFY_CONCURRENCY, prepared.length) }, work))
+        const failed = prepared.find((item) => item.failure)
+        if (failed) throw failed.failure
+      },
+      { files: prepared.length, bytes: prepared.reduce((sum, item) => sum + Buffer.byteLength(item.body), 0) },
+    )
   }
   for (const item of prepared) {
     if (item.failure) throw item.failure

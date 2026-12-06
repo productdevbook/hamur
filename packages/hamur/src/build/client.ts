@@ -7,6 +7,7 @@ import { queryGuard, queryPlugin } from "./query.ts"
 import { wasmPlugin } from "./wasm.ts"
 import { pluginsFor } from "../scan/plugins.ts"
 import type { RouteRecord } from "../scan/types.ts"
+import type { SriAlgorithm } from "../config/types.ts"
 import type { HamurContext, Manifest } from "./context.ts"
 import { warnComputedImports } from "./dynamic-import.ts"
 import { envReadMessage, findEnvReads } from "./env-reads.ts"
@@ -183,9 +184,15 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     once ? config : { ...config, minify: withoutIdentifiers(config.minify) },
     "client",
     hamur,
+    "client/bun-build",
   )
+  const { trace } = hamur
+  const cssNames = (metafile: Bun.BuildMetafile) =>
+    trace.step("client/css-names", () => hashCssFiles(hamur, metafile, config.outdir!))
+  const integrity = (metafile: Bun.BuildMetafile, sri: SriAlgorithm) =>
+    trace.step("client/integrity", () => clientIntegrity(metafile, config.outdir!, publicPath(hamur), sri))
   if (stylesOnly) {
-    await hashCssFiles(hamur, output.metafile!, config.outdir!)
+    await cssNames(output.metafile!)
     const manifest = createManifest({
       metafile: output.metafile!,
       routes: hamur.routes,
@@ -197,13 +204,14 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     })
     await dropScripts(output.metafile!, config.outdir!)
     output.outputs = output.outputs.filter((artifact) => !/\.js(\.map)?$/.test(artifact.path))
-    if (options.build.sri)
-      manifest.integrity = await clientIntegrity(output.metafile!, config.outdir!, publicPath(hamur), options.build.sri)
+    if (options.build.sri) manifest.integrity = await integrity(output.metafile!, options.build.sri)
     if (options.build.inlineStyles)
       manifest.inline = await inlineStyleTexts(manifest, config.outdir!, publicPath(hamur), options.build.inlineStyles)
     return { output, manifest }
   }
-  const envReads = await findEnvReads(output.metafile!, { rootDir: options.rootDir, outdir: config.outdir! })
+  const envReads = await trace.step("client/env-reads", () =>
+    findEnvReads(output.metafile!, { rootDir: options.rootDir, outdir: config.outdir! }),
+  )
   if (envReads.length)
     throw new DiagnosticError(
       "HAMUR_E1179",
@@ -212,13 +220,14 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   warnComputedImports(hamur, output.metafile!)
   if (once) {
     await checkBundleWorkers(hamur, output.metafile!, config.outdir!)
-    const workers = await buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! })
+    const workers = await trace.step("client/workers", () =>
+      buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! }),
+    )
     await hashSingleBundle(hamur, output.metafile!, { outdir: config.outdir!, sourcemap: config.sourcemap, workers })
-    await hashCssFiles(hamur, output.metafile!, config.outdir!)
+    await cssNames(output.metafile!)
     const manifest = singleManifest(hamur, output.metafile!)
     if (Object.keys(options.app.importMap).length) manifest.importMap = { ...options.app.importMap }
-    if (options.build.sri)
-      manifest.integrity = await clientIntegrity(output.metafile!, config.outdir!, publicPath(hamur), options.build.sri)
+    if (options.build.sri) manifest.integrity = await integrity(output.metafile!, options.build.sri)
     const inlined = inline ? Number.MAX_SAFE_INTEGER : options.build.inlineStyles
     if (inlined) manifest.inline = await inlineStyleTexts(manifest, config.outdir!, publicPath(hamur), inlined)
     return { output, manifest }
@@ -226,16 +235,20 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const cssError = entryCssError(output.metafile!, options.rootDir)
   if (cssError) throw new Error(cssError)
   await dropEntryCss(output.metafile!, config.outdir!)
-  const workers = await buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! })
-  const { metafile, importMap } = await stableChunks(hamur, output, {
-    outdir: config.outdir!,
-    sourcemap: config.sourcemap,
-    minify: config.minify,
-    workers,
-    ...(options.build.compileHints ? { compileHintFiles: compileHintFiles(hamur) } : {}),
-  })
+  const workers = await trace.step("client/workers", () =>
+    buildWorkers(hamur, output.metafile!, { ...config, outdir: config.outdir! }),
+  )
+  const { metafile, importMap } = await trace.step("client/stable-chunks", () =>
+    stableChunks(hamur, output, {
+      outdir: config.outdir!,
+      sourcemap: config.sourcemap,
+      minify: config.minify,
+      workers,
+      ...(options.build.compileHints ? { compileHintFiles: compileHintFiles(hamur) } : {}),
+    }),
+  )
   output.metafile = metafile
-  await hashCssFiles(hamur, metafile, config.outdir!)
+  await cssNames(metafile)
   if (lazy) await dropRouteChunks(metafile, importMap, config.outdir!, publicPath(hamur))
   const manifest = createManifest({
     metafile,
@@ -249,8 +262,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
   })
   manifest.importMap = { ...hamur.options.app.importMap, ...importMap, ...cssImportMap(manifest, hamur.options.appId) }
-  if (options.build.sri)
-    manifest.integrity = await clientIntegrity(metafile, config.outdir!, publicPath(hamur), options.build.sri)
+  if (options.build.sri) manifest.integrity = await integrity(metafile, options.build.sri)
   if (options.build.inlineStyles)
     manifest.inline = await inlineStyleTexts(manifest, config.outdir!, publicPath(hamur), options.build.inlineStyles)
   return { output, manifest, ...(lazy ? { specifiers: chunkSpecifiers(metafile, importMap, publicPath(hamur)) } : {}) }

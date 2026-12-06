@@ -15,6 +15,7 @@ import { DiagnosticError } from "../shared/diagnostics.ts"
 import { publicPathOf } from "../shared/public-url.ts"
 import { cssModulesPlugin } from "./css-modules.ts"
 import { markdownPagePlugin } from "./markdown-pages.ts"
+import { timedPlugins, timesPlugins, type TraceArgs } from "./trace.ts"
 
 export function assetsPath(hamur: HamurContext): string {
   const dir = hamur.options.app.buildAssetsDir.replace(/^\/*/, "").replace(/\/*$/, "")
@@ -107,7 +108,43 @@ function dropList(hamur: HamurContext | undefined, label: string): string[] {
 /** Every candidate of the list sets `"sideEffects": false` in its latest release, so Bun's automatic mode already covers it. */
 const BUILTIN_OPTIMIZE_IMPORTS: string[] = []
 
-export async function runBuild(config: Bun.BuildConfig, label: string, hamur?: HamurContext): Promise<Bun.BuildOutput> {
+/**
+ * One `Bun.build`; with `step` it is that step of the build trace, and under `--trace` the plugins of a client or server
+ * build have their callbacks timed.
+ */
+export async function runBuild(
+  config: Bun.BuildConfig,
+  label: string,
+  hamur?: HamurContext,
+  step?: string,
+): Promise<Bun.BuildOutput> {
+  if (!hamur || !step) return bundle(config, label, hamur)
+  const { trace } = hamur
+  const traced = (label === "client" || label === "server") && timesPlugins(trace)
+  const timed = traced ? { ...config, plugins: timedPlugins(trace, label, config.plugins ?? []) } : config
+  const args: TraceArgs = {}
+  const name = step
+  return bundle(timed, label, hamur, (build) =>
+    trace.step(
+      name,
+      async () => {
+        const result = await build()
+        if (result.metafile) args.inputs = Object.keys(result.metafile.inputs).length
+        args.outputs = result.outputs.length
+        if (!result.success) args.failed = true
+        return result
+      },
+      args,
+    ),
+  )
+}
+
+async function bundle(
+  config: Bun.BuildConfig,
+  label: string,
+  hamur?: HamurContext,
+  around: (build: () => Promise<Bun.BuildOutput>) => Promise<Bun.BuildOutput> = (build) => build(),
+): Promise<Bun.BuildOutput> {
   const flags = hamur?.options.build.features ?? []
   const drop = dropList(hamur, label)
   const optimize = [
@@ -117,13 +154,15 @@ export async function runBuild(config: Bun.BuildConfig, label: string, hamur?: H
       ...(config.optimizeImports ?? []),
     ]),
   ]
-  const result = await Bun.build({
-    ...config,
-    ...(flags.length ? { features: [...new Set([...(config.features ?? []), ...flags])] } : {}),
-    ...(drop.length ? { drop: [...new Set([...(config.drop ?? []), ...drop])] } : {}),
-    ...(optimize.length ? { optimizeImports: optimize } : {}),
-    throw: false,
-  })
+  const result = await around(() =>
+    Bun.build({
+      ...config,
+      ...(flags.length ? { features: [...new Set([...(config.features ?? []), ...flags])] } : {}),
+      ...(drop.length ? { drop: [...new Set([...(config.drop ?? []), ...drop])] } : {}),
+      ...(optimize.length ? { optimizeImports: optimize } : {}),
+      throw: false,
+    }),
+  )
   if (result.metafile) result.metafile = virtualMetafile(result.metafile)
   if (!result.success) {
     const errors = result.logs.filter((log) => log.level === "error")
