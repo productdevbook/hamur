@@ -6547,7 +6547,7 @@ describe("a resumable adapter's document", () => {
     expect(text).toContain('<link rel="stylesheet" href="/_hamur/app.css">')
     expect(text).toContain(`<script>${call}</script>`)
     expect(text.indexOf(`<script>${call}`)).toBeGreaterThan(text.indexOf('id="__hamur_payload"'))
-    expect(payloadOf(text).route).toEqual({ meta: { title: "Home" }, search: { q: "1" } })
+    expect(payloadOf(text).route).toEqual({ meta: { title: "Home" }, params: {}, search: { q: "1" } })
   })
 
   test("the trigger carries the request's nonce, and a hash document lists its hash", async () => {
@@ -6578,7 +6578,7 @@ describe("a resumable adapter's document", () => {
     const scripted = await (await resumedHandler({ startTrigger: undefined }).fetch(html())).text()
     expect(scripted).toContain('<script type="module" src="/_hamur/e.js"></script>')
     expect(scripted).toContain('<link rel="modulepreload" href="/_hamur/e.js">')
-    expect(payloadOf(scripted).route).toEqual({ meta: { title: "Home" }, search: { q: "1" } })
+    expect(payloadOf(scripted).route).toEqual({ meta: { title: "Home" }, params: {}, search: { q: "1" } })
     const plain = await (await resumedHandler({ resumes: false, startTrigger: undefined }).fetch(html())).text()
     expect(payloadOf(plain).route).toBe("index")
   })
@@ -6597,7 +6597,7 @@ describe("a resumable adapter's document", () => {
       ],
     }).fetch(html())
     expect(response.status).toBe(200)
-    expect(payloadOf(await response.text()).route).toEqual({ meta: { title: "Home", tags: ["a"] }, search: { q: "1" } })
+    expect(payloadOf(await response.text()).route).toEqual({ meta: { title: "Home", tags: ["a"] }, params: {}, search: { q: "1" } })
   })
 
   test("the payload's route carries the params the page's schemas validated", async () => {
