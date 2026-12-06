@@ -108,6 +108,8 @@ describe("importEdits", () => {
       `'import "' + ${a}`,
       `import \`/_hamur/chunk-aaaa1111.js\` from '/_hamur/chunk-aaaa1111.js"`,
       `(import "/_hamur/chunk-aaaa1111.js"), x = from"/_hamur/client-entry-cccc3333.js"`,
+      Array.from({ length: 3000 }, (_, i) => `import"/_hamur/chunk-${i % 2 ? "aaaa1111" : "bbbb2222"}.js";`).join(""),
+      `import" from" from" from" from${a}import" from"; from${a} import${a}`,
     ]) {
       const edits = importEdits(code, targets)
       expect(edits.map(({ start, end }) => ({ start, end }))).toEqual(expected(code))

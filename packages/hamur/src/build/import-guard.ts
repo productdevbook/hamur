@@ -217,15 +217,31 @@ function folderReason(file: string, serverDirs: readonly string[], baseDirs: rea
  * `node_modules`, or in a package with a `package.json` of its own, whether the install links it or the app's workspace holds it. The app's
  * and the layers' directories are not, a layer shipped as a package included.
  */
-function packageFiles(roots: readonly string[], appDirs: readonly string[]): (file: string) => boolean {
+function packageFiles(
+  roots: readonly string[],
+  appDirs: readonly string[],
+  byDir?: Map<string, boolean>,
+): (file: string) => boolean {
   const nameOf = packageNames([...roots, ...appDirs].map((dir) => `${dir}${sep}`))
-  return (file) => {
+  const decide = (file: string) => {
     if (appDirs.some((dir) => inside(file, dir) !== undefined)) return false
     const own = roots.some((root) => {
       const rel = inside(file, root)
       return rel !== undefined && !rel.split(sep).includes("node_modules")
     })
     return (!own && file.split(sep).includes("node_modules")) || nameOf(file) !== undefined
+  }
+  if (!byDir) return decide
+  return (file) => {
+    const name = basename(file)
+    if (name === "node_modules" || name.startsWith("..")) return decide(file)
+    const dir = dirname(file)
+    let known = byDir.get(dir)
+    if (known === undefined) {
+      known = decide(file)
+      byDir.set(dir, known)
+    }
+    return known
   }
 }
 
@@ -384,7 +400,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   const isServerTemplate = (path: string) =>
     dev ? serverTemplates().includes(path) : (builtTemplates ??= new Set(serverTemplates())).has(path)
 
-  const packageFile = packageFiles(roots, appDirs)
+  const packageFile = packageFiles(roots, appDirs, dev ? undefined : new Map())
 
   /** A file the import scan reads: the app's own, not a package's, wherever the layer or door that holds it lives. */
   function appModule(file: string): boolean {
