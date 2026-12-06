@@ -146,13 +146,14 @@ export interface ContentMemo {
 
 export function createContentMemo(options: ContentMemoOptions): ContentMemo {
   const { dir, from, limit = MEMO_LIMIT, floor = MEMO_FLOOR, now = Date.now } = options
-  const started = options.started ?? now()
+  let started = options.started ?? now()
   const debug = options.debug ?? (() => {})
   const warn = options.warn ?? (() => {})
   const counts = new Map<string, { hits: number; misses: number }>()
   const usage = join(dir, "usage.json")
   let written = 0
   let counter = 0
+  const used = new Set<string>()
   let warned = false
 
   const pathOf = (step: MemoStep["name"], key: string) => join(dir, step, key.slice(0, 2), key)
@@ -209,6 +210,7 @@ export function createContentMemo(options: ContentMemoOptions): ContentMemo {
     const kept = Math.floor(started / 1000) * 1000
     for (const entry of entries.sort((a, b) => a.mtime - b.mtime)) {
       if (bytes <= floor || entry.mtime >= kept) break
+      if (used.has(entry.path)) continue
       try {
         await rm(entry.path)
         bytes -= entry.size
@@ -218,6 +220,24 @@ export function createContentMemo(options: ContentMemoOptions): ContentMemo {
       }
     }
     return { removed, bytes }
+  }
+
+  const settle = async (trace?: BuildTrace) => {
+    const added = written
+    written = 0
+    const bytes = (await readUsage()) + added
+    if (bytes <= limit) {
+      if (added) await store(usage, encoder.encode(JSON.stringify({ bytes })))
+      return
+    }
+    const args: TraceArgs = {}
+    const run = async () => {
+      const result = await evict()
+      args.removed = result.removed
+      args.bytes = result.bytes
+      await store(usage, encoder.encode(JSON.stringify({ bytes: result.bytes })))
+    }
+    await (trace ? trace.step("memo-evict", run, args) : run())
   }
 
   return {
@@ -242,6 +262,7 @@ export function createContentMemo(options: ContentMemoOptions): ContentMemo {
         return undefined
       }
       count.hits++
+      used.add(file)
       const at = now()
       if (at - found.mtimeMs > TOUCH_AGE) await utimes(file, new Date(at), new Date(at)).catch(() => {})
       return entry
@@ -254,28 +275,20 @@ export function createContentMemo(options: ContentMemoOptions): ContentMemo {
       return { ...countOf(step) }
     },
     async finish(trace) {
-      const added = written
-      written = 0
-      const bytes = (await readUsage()) + added
-      if (bytes <= limit) {
-        if (added) await store(usage, encoder.encode(JSON.stringify({ bytes })))
-        return
+      try {
+        await settle(trace)
+      } finally {
+        started = now()
+        used.clear()
+        counts.clear()
       }
-      const args: TraceArgs = {}
-      const run = async () => {
-        const result = await evict()
-        args.removed = result.removed
-        args.bytes = result.bytes
-        await store(usage, encoder.encode(JSON.stringify({ bytes: result.bytes })))
-      }
-      await (trace ? trace.step("memo-evict", run, args) : run())
     },
   }
 }
 
 const memos = new WeakMap<HamurContext, ContentMemo>()
 
-/** The content memo of this build; its start is the first call's time. */
+/** The content memo of this context; each build starts at its first call or at the previous build's `finish`. */
 export function contentMemo(hamur: HamurContext): ContentMemo {
   let memo = memos.get(hamur)
   if (!memo) {

@@ -184,6 +184,26 @@ test("eviction never removes an entry touched since the build started", async ()
   expect(await Bun.file(join(root, "build/memo/usage.json")).json()).toEqual({ bytes: sizes[2] })
 })
 
+test("eviction keeps an entry this build read, though a hit under an hour old leaves its mtime", async () => {
+  const root = await scratch()
+  const started = Date.now()
+  const { files } = await aged(root, [2 * HOUR, HOUR / 2], started)
+  const { memo } = memoIn(root, { started, limit: 1, floor: 0 })
+  expect(await memo.get(COMPRESS_STEP, memoKey(COMPRESS_STEP, {}, ["1"]))).toBeDefined()
+  await memo.finish()
+  expect(await Promise.all(files.map((file) => Bun.file(file).exists()))).toEqual([false, true])
+})
+
+test("a second build of one memo starts its boundary at the first build's finish", async () => {
+  const root = await scratch()
+  const started = Date.now() - 10_000
+  const { memo } = memoIn(root, { started, limit: 1, floor: 0 })
+  await memo.finish()
+  const { files } = await aged(root, [5000], Date.now())
+  await memo.finish()
+  expect(await Bun.file(files[0]!).exists()).toBe(false)
+})
+
 test("a build under the limit adds what it wrote to usage.json and runs no eviction", async () => {
   const root = await scratch()
   const { memo } = memoIn(root)
