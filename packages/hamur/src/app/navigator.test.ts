@@ -368,6 +368,57 @@ test("a navigation to a page whose meta says scripts: false is a full load", asy
   expect(assigned).toEqual(["http://localhost/bare"])
 })
 
+test("a resumed first page loads none of its modules or the error page until the first navigation, which loads them beside the target's; its hooks and guards see the meta its module exports", async () => {
+  const loaded: string[] = []
+  const track = () => {}
+  const index: LazyRoute = {
+    ...page("index", "/"),
+    component: async () => (loaded.push("index"), { default: "index", meta: { title: "Home", track } }),
+  }
+  const about: LazyRoute = {
+    ...page("about", "/about"),
+    component: async () => (loaded.push("about"), { default: "about" }),
+  }
+  const app = testApp()
+  const before: unknown[] = []
+  app.hooks!.hook("page:beforeNavigate", ({ from }) => void before.push(from?.meta))
+  const updates: string[] = []
+  navigator = makeNavigator({
+    root,
+    routes: [index, about],
+    baseURL: "/",
+    app,
+    route: {
+      name: "index",
+      path: "/",
+      fullPath: "/",
+      params: {},
+      query: {},
+      search: {},
+      hash: "",
+      meta: { title: "Home" },
+      matched: [],
+    },
+    payload: { route: { meta: { title: "Home" }, search: {} }, data: {}, state: {}, config: {}, serverRendered: true },
+    hydrated: true,
+    resumed: true,
+    loadErrorPage: async () => (loaded.push("error"), { default: "E" }),
+    adapter: { update: (ctx) => void updates.push(ctx.route.name) },
+  })
+  const after: unknown[] = []
+  navigator.afterEach((_to, from) => void after.push(from?.meta))
+  navigatorReady(navigator)
+  await Bun.sleep(5)
+  expect(loaded).toEqual([])
+  await navigator.navigate("/about")
+  expect(loaded.toSorted()).toEqual(["about", "error", "index"])
+  expect(before).toEqual([{ title: "Home", track }])
+  expect(after).toEqual([{ title: "Home", track }])
+  expect(updates).toEqual(["about"])
+  await navigator.navigate("/")
+  expect(loaded.filter((name) => name === "error")).toEqual(["error"])
+})
+
 describe("reloadOnNavigate", () => {
   const knownUpdate = async (reloadOnNavigate: boolean) => {
     const app = testApp()
@@ -9584,6 +9635,26 @@ describe("page transitions", () => {
     meta: {},
     matched: [],
   } as ResolvedRoute
+
+  test("the first navigation from a resumed page runs the leave transition of the layout its module names", async () => {
+    const side: LazyRoute = {
+      ...page("index", "/"),
+      component: async () => ({ default: "index", meta: { layout: "side" } }),
+    }
+    const { fakeRoot } = transitionSetup({
+      routes: [side, plainRoute()],
+      layouts: { default: async () => ({ default: "D" }), side: async () => ({ default: "S" }) },
+      route: indexRoute,
+      hydrated: true,
+      resumed: true,
+      pageTransition: false,
+      layoutTransition: { name: "layout", mode: "out-in", duration: 40 },
+    })
+    const going = navigator!.navigate("/plain")
+    await until(() => fakeRoot.children.length === 2)
+    expect((fakeRoot.children[0] as FakeEl).classes.has("layout-leave-active")).toBe(true)
+    await going
+  })
 
   test("appear enters the first mount of a client-rendered page, never a hydrated one", async () => {
     const run = async (hydrated: boolean) => {

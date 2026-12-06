@@ -388,7 +388,14 @@ export function loadModules(chain: LazyRoute[], retry = true): Promise<PageModul
 
 const matches = new WeakMap<LazyRoute, WeakMap<PageModule, RouteMatch>>()
 
-function matchOf(route: LazyRoute, module: PageModule): RouteMatch {
+function matchOf(route: LazyRoute, module: PageModule | undefined): RouteMatch {
+  if (!module)
+    return {
+      name: route.name,
+      path: route.path,
+      meta: {},
+      ...(route.groups?.length ? { groups: [...route.groups] } : {}),
+    }
   let byModule = matches.get(route)
   if (!byModule) matches.set(route, (byModule = new WeakMap()))
   let entry = byModule.get(module)
@@ -428,7 +435,7 @@ export function toResolvedRoute(raw: URL, match: TableMatch, modules: PageModule
     search: query,
     hash: url.hash,
     meta,
-    matched: match.chain.map((route, index) => matchOf(route, modules[index]!)),
+    matched: match.chain.map((route, index) => matchOf(route, modules[index])),
     groups: [...(match.chain.at(-1)!.groups ?? [])],
   }
 }

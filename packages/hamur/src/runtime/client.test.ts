@@ -1753,3 +1753,135 @@ test("on a static build a linked part that fails twice rejects the start with th
   expect(calls.filter((call) => call === "load docs")).toEqual([])
   expect(reloads).toBe(0)
 })
+
+const resumable = (loaded: string[]) => ({
+  routes: [
+    {
+      name: "index",
+      path: "/",
+      children: [],
+      component: async () => (loaded.push("index"), { default: "home", meta: { title: "Home", track: loaded } }),
+    },
+    {
+      name: "about",
+      path: "/about",
+      children: [],
+      component: async () => (loaded.push("about"), { default: "about" }),
+    },
+  ] satisfies LazyRoute[],
+  layouts: { default: async () => (loaded.push("layout"), { default: "L" }) },
+  appRoot: async () => (loaded.push("app"), { default: "A" }),
+  errorPage: async () => (loaded.push("error"), { default: "E" }),
+  resumes: true,
+  rootId: "__hamur",
+})
+
+test("with resumes a document the server rendered starts with no route, layout, app-root or error-page module; hydrate gets an empty tree and the payload's meta and search", async () => {
+  install({
+    route: { meta: { title: "Home" }, search: { q: "x" } },
+    data: {},
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+  })
+  const loaded: string[] = []
+  let shown: { tree: unknown; meta: unknown; search: unknown } | undefined
+  let navigator: Navigator | undefined
+  try {
+    await start({
+      ...resumable(loaded),
+      onNavigator: (made) => void (navigator = made),
+      adapter: {
+        hydrate: (ctx) => void (shown = { tree: ctx.tree, meta: ctx.route.meta, search: ctx.route.search }),
+        mount() {},
+        update() {},
+      },
+    })
+    await Bun.sleep(5)
+    expect(loaded).toEqual([])
+    expect(shown).toEqual({ tree: { components: [] }, meta: { title: "Home" }, search: { q: "x" } })
+  } finally {
+    navigator?.destroy()
+  }
+})
+
+test("with resumes the first navigation loads the page on screen beside the target, and page:beforeNavigate sees the meta its module exports", async () => {
+  install({
+    route: { meta: { title: "Home" }, search: {} },
+    data: {},
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+  })
+  const page = clickable()
+  const loaded: string[] = []
+  const before: unknown[] = []
+  const updates: string[] = []
+  let navigator: Navigator | undefined
+  try {
+    await start({
+      ...resumable(loaded),
+      navigation: { focus: "none" as const },
+      plugins: [
+        record("seen", (app) => void app.hooks.hook("page:beforeNavigate", ({ from }) => void before.push(from?.meta))),
+      ],
+      onNavigator: (made) => void (navigator = made),
+      adapter: { hydrate() {}, mount() {}, update: (ctx) => void updates.push(ctx.route.name) },
+    })
+    expect(loaded).toEqual([])
+    await navigator!.navigate("/about")
+    expect(loaded.toSorted()).toEqual(["about", "app", "error", "index", "layout"])
+    expect(before).toEqual([{ title: "Home", track: loaded }])
+    expect(updates).toEqual(["about"])
+  } finally {
+    navigator?.destroy()
+    page.restore()
+  }
+})
+
+test("with resumes a click the start trigger held is handed to the navigator", async () => {
+  install({ route: { meta: {}, search: {} }, data: {}, state: {}, config: { public: {} }, serverRendered: true })
+  const page = clickable()
+  const loaded: string[] = []
+  const updates: string[] = []
+  let navigator: Navigator | undefined
+  try {
+    const clicks = holdClicks()
+    page.click("/about")
+    await start({
+      ...resumable(loaded),
+      clicks,
+      navigation: { focus: "none" as const },
+      onNavigator: (made) => void (navigator = made),
+      adapter: { hydrate() {}, mount() {}, update: (ctx) => void updates.push(ctx.route.name) },
+    })
+    await Bun.sleep(80)
+    expect(updates).toEqual(["about"])
+    expect(page.assigned).toEqual([])
+  } finally {
+    navigator?.destroy()
+    page.restore()
+  }
+})
+
+test("with resumes a route the browser renders mounts as before: its modules, layout, app root and error page load first", async () => {
+  install({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  const loaded: string[] = []
+  let components: unknown[] | undefined
+  let navigator: Navigator | undefined
+  try {
+    await start({
+      ...resumable(loaded),
+      onNavigator: (made) => void (navigator = made),
+      adapter: {
+        hydrate() {},
+        mount: (ctx) => void (components = ctx.tree.components.map((entry) => entry.component)),
+        update() {},
+      },
+    })
+    expect(loaded.toSorted()).toEqual(["app", "error", "index", "layout"])
+    expect(components).toEqual(["A", "L", "home"])
+  } finally {
+    navigator?.destroy()
+  }
+})

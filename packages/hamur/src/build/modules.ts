@@ -23,7 +23,7 @@ import { redirectEntries } from "../config/redirects.ts"
 import { minifyHtml } from "../shared/minify-html.ts"
 import { redirectKey } from "../shared/redirects.ts"
 import { appRules, hasIsrRule, type RouteRuleTable } from "../shared/route-rules.ts"
-import { scopedApp } from "../shared/app-id.ts"
+import { appGlobal, globalAccess, scopedApp } from "../shared/app-id.ts"
 import { asksKeepAlive, asksTransition, asksViewTransition, type ClientFeatures } from "../app/features.ts"
 import type { HamurContext } from "./context.ts"
 import { graphqlErrorReport } from "./graphql.ts"
@@ -1440,6 +1440,27 @@ export async function holdsClicks(file: string): Promise<boolean> {
   }
 }
 
+/** `Adapter.resumes` in `hamur build`; `hamur dev` loads the route's modules on load. */
+export const resumes = (hamur: HamurContext): boolean => hamur.adapter.resumes === true && !hamur.options.dev
+
+/** A resumed build whose client has nothing to run on load: no client plugin and no reports, WebMCP, service worker or server island, outside the hash history. Its entry loads on the first link event. */
+export const startsOnEvent = (hamur: HamurContext): boolean =>
+  resumes(hamur) &&
+  hamur.options.app.history !== "hash" &&
+  pluginsFor(hamur.plugins, "client").length === 0 &&
+  [reportsImport, webmcpImport, serviceWorkerImport, serverIslandsImport].every((lines) => lines(hamur).length === 0)
+
+/** `startTrigger` of `src/runtime/start-trigger.ts` as minified function text. */
+export function startTriggerSource(): string {
+  const code = new Bun.Transpiler({ loader: "ts", minifyWhitespace: true }).transformSync(
+    readFileSync(join(RUNTIME, "start-trigger.ts"), "utf8"),
+  )
+  return code
+    .trim()
+    .replace(/^export\s+/, "")
+    .replace(/;$/, "")
+}
+
 export async function registerVirtualModules(hamur: HamurContext): Promise<void> {
   const { vfs, options, adapter } = hamur
   const resolveFromRoot = (specifier: string) => Bun.resolveSync(specifier, options.rootDir)
@@ -1608,12 +1629,16 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
     ].join("\n"),
   )
 
-  vfs.set("#hamur/app-modules", () =>
+  vfs.set("#hamur/app-modules", async () =>
     [
       ...globalCssImports(hamur),
       `export { default as plugins } from "#hamur/plugins";`,
       `export { default as middleware } from "#hamur/middleware";`,
-      `export { default as errorPage } from "#hamur/error-page";`,
+      !resumes(hamur)
+        ? `export { default as errorPage } from "#hamur/error-page";`
+        : ((await errorPageFile(hamur)) ?? adapter.errorPage)
+          ? `export const errorPage = () => import("#hamur/error-page");`
+          : `export const errorPage = undefined;`,
       "",
     ].join("\n"),
   )
@@ -1623,7 +1648,8 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
 
   vfs.set("#hamur/client-entry", async () => {
     const clientEntry = resolveFromRoot(adapter.clientEntry)
-    const holds = await holdsClicks(clientEntry)
+    const onEvent = startsOnEvent(hamur)
+    const holds = !onEvent && (await holdsClicks(clientEntry))
     const prerenderedData = runtimeName(options.preset) === "static" && !options.dev && options.app.history !== "hash"
     return [
       ...(options.dev || options.build.clientBundle === "single" || options.build.clientBundle === "inline"
@@ -1663,7 +1689,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
       ...(options.dev
         ? []
         : [`const modules = await loadAppModules(() => import("#hamur/app-modules")${holds ? ", clicks" : ""});`]),
-      `${options.dev ? "" : "if (modules) "}start(${objectLines([
+      `${options.dev ? "" : onEvent ? "export const started = modules && " : "if (modules) "}start(${objectLines([
         "routes",
         "layouts",
         "layoutLoaders",
@@ -1699,6 +1725,8 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
         "restoreState: app.restoreState",
         "paths",
         ...(holds ? ["clicks"] : []),
+        ...(onEvent ? [`clicks: ${globalAccess(appGlobal("_start", options.appId))}?.clicks`] : []),
+        ...(resumes(hamur) ? ["resumes: true"] : []),
         ...reportsOption(hamur),
         ...webmcpOption(hamur),
         ...serviceWorkerOption(hamur),
@@ -1854,6 +1882,8 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
         ...(lineSink ? ["writeLine"] : []),
         `asyncContext: ${contextFactory}`,
         `adapterName: ${q(adapter.name)}`,
+        ...(resumes(hamur) ? ["resumes: true"] : []),
+        ...(startsOnEvent(hamur) ? [`startTrigger: ${q(startTriggerSource())}`] : []),
         `resourceInfo: ${q(resourceInfo(options.rootDir))}`,
       ])});`,
       ...(preset.startup === "request" ? [] : ["await handler.ready();"]),

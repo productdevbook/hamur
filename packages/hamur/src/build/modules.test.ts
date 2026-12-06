@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addRouteMiddleware } from "../kit/index.ts"
 import { createContext } from "./context.ts"
-import { routeRulesSource } from "./modules.ts"
+import { routeRulesSource, startTriggerSource } from "./modules.ts"
 
 const KIT = join(import.meta.dir, "../kit/index.ts")
 
@@ -47,6 +47,56 @@ test("the client entry's first statement holds the clicks only when the adapter'
     if (!dev)
       expect(entry).toContain(`const modules = await loadAppModules(() => import("#hamur/app-modules"), clicks);`)
   }
+})
+
+const RESUMING_ADAPTER = `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], resumes: true };`
+
+test("a resumable adapter's build entry passes resumes, exports started and takes the trigger's held clicks; the error page is a loader; the server entry gets resumes and the trigger; hamur dev leaves them out", async () => {
+  app = await createApp({
+    "app/pages/index.ts": "export default () => 'home';\n",
+    "app/error.ts": "export default () => 'oops';\n",
+  })
+  await app.write("node_modules/@hamur/adapter-fake/adapter.js", RESUMING_ADAPTER)
+  const hamur = await createContext({ rootDir: app.root })
+  const entry = await hamur.vfs.source("#hamur/client-entry", "client")
+  expect(entry).toContain("\nexport const started = modules && start({\n")
+  expect(entry).toContain("  clicks: self.__hamur_start?.clicks,\n  resumes: true,\n")
+  expect(entry).not.toContain("holdClicks")
+  expect(await hamur.vfs.source("#hamur/app-modules", "client")).toContain(
+    `export const errorPage = () => import("#hamur/error-page");`,
+  )
+  const server = await hamur.vfs.source("#hamur/server-entry", "server")
+  expect(server).toContain("  resumes: true,\n")
+  expect(server).toContain(`  startTrigger: ${JSON.stringify(startTriggerSource())},\n`)
+  const dev = await createContext({ rootDir: app.root, dev: true })
+  const devEntry = await dev.vfs.source("#hamur/client-entry", "client")
+  expect(devEntry).not.toContain("resumes")
+  expect(devEntry).not.toContain("started")
+  expect(await dev.vfs.source("#hamur/server-entry", "server")).not.toContain("startTrigger")
+})
+
+test("with a client plugin a resumable adapter's entry starts on load, still resumed, and the server writes no trigger", async () => {
+  app = await createApp({
+    "app/pages/index.ts": "export default () => 'home';\n",
+    "app/plugins/track.client.ts": "export default () => {};\n",
+  })
+  await app.write("node_modules/@hamur/adapter-fake/adapter.js", RESUMING_ADAPTER)
+  const hamur = await createContext({ rootDir: app.root })
+  const entry = await hamur.vfs.source("#hamur/client-entry", "client")
+  expect(entry).toContain("\nif (modules) start({\n")
+  expect(entry).toContain("  resumes: true,\n")
+  expect(entry).not.toContain("__hamur_start")
+  expect(await hamur.vfs.source("#hamur/app-modules", "client")).toContain("export const errorPage = undefined;")
+  const server = await hamur.vfs.source("#hamur/server-entry", "server")
+  expect(server).toContain("  resumes: true,\n")
+  expect(server).not.toContain("startTrigger")
+})
+
+test("startTriggerSource is the minified startTrigger, a function expression with no export", () => {
+  const source = startTriggerSource()
+  expect(source).toStartWith("function startTrigger(")
+  expect(source).not.toContain("\n")
+  expect(typeof new Function(`return (${source})`)()).toBe("function")
 })
 
 test("#hamur/webmcp: the client entry imports it only with experimental.webmcp on and a tool scanned; the server module is empty", async () => {

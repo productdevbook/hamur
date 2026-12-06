@@ -140,6 +140,38 @@ describe("navigateTo", () => {
     ])
   })
 
+  test("before a resumed page started, navigateTo and navigateToHref call the start trigger's start and navigate once it made the navigator", async () => {
+    const holder = globalThis as Record<string, unknown>
+    let starts = 0
+    holder.__hamur_start = () => {
+      starts++
+      setNavigateTarget(target as never)
+      return Promise.resolve()
+    }
+    try {
+      await navigateTo("/b", { replace: true })
+      expect(starts).toBe(1)
+      expect(calls).toEqual([["replace", "/base/b", { external: false }]])
+      setNavigateTarget(undefined)
+      await navigateToHref("/base/c")
+      expect(starts).toBe(2)
+      expect(calls.at(-1)).toEqual(["navigate", "/base/c", { external: false }])
+    } finally {
+      delete holder.__hamur_start
+    }
+  })
+
+  test("a start that made no navigator leaves navigateTo resolved without navigating", async () => {
+    const holder = globalThis as Record<string, unknown>
+    holder.__hamur_start = () => Promise.resolve()
+    try {
+      await navigateTo("/b")
+      expect(calls).toEqual([])
+    } finally {
+      delete holder.__hamur_start
+    }
+  })
+
   test("refreshData(key) refreshes that key, refreshData() the whole page, and nothing where nothing navigates", async () => {
     await refreshData()
     const refresh = async (...args: unknown[]) => void calls.push(["refresh", ...args])

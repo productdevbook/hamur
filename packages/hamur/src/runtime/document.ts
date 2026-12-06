@@ -410,6 +410,15 @@ export function entryScript(entry: string, nonce?: string, subresources: Subreso
     : ""
 }
 
+/** The start trigger's call: `source` is the minified `startTrigger` the build wrote, given its global, the entry's URL and the base. */
+export function startTriggerText(source: string, entry: string, baseURL: string, appId = DEFAULT_APP_ID): string {
+  return `(${source})(${jsonForScript(appGlobal("_start", appId))},${jsonForScript(entry)},${jsonForScript(baseURL)})`
+}
+
+export function startTriggerScript(text: string, nonce?: string): string {
+  return `<script${nonceAttr(nonce)}>${text}</script>`
+}
+
 export interface RootElement {
   tag: string
   attrs: Record<string, string>
