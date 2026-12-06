@@ -36,7 +36,7 @@ Give the handler an `input` schema, and it runs only when the request fits. This
 
 @include samples/server/post-rename.ts
 
-A parameter in a URL is always text, so `z.coerce.number()` turns it into a number. Valibot, ArkType and any other [Standard Schema](https://standardschema.dev) library work too.
+A parameter in a URL is always text, so `z.coerce.number()` turns it into a number. Valibot, ArkType and any other [Standard Schema](https://standardschema.dev) library work too; [Valibot with Hamur](/recipes/valibot) lists every place that takes a schema.
 
 ### The 400 answer
 
