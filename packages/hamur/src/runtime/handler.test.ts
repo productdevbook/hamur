@@ -6597,7 +6597,11 @@ describe("a resumable adapter's document", () => {
       ],
     }).fetch(html())
     expect(response.status).toBe(200)
-    expect(payloadOf(await response.text()).route).toEqual({ meta: { title: "Home", tags: ["a"] }, params: {}, search: { q: "1" } })
+    expect(payloadOf(await response.text()).route).toEqual({
+      meta: { title: "Home", tags: ["a"] },
+      params: {},
+      search: { q: "1" },
+    })
   })
 
   test("the payload's route carries the params the page's schemas validated", async () => {
