@@ -12,6 +12,7 @@ import { writeLargeApp } from "./write.ts"
 import { devRows } from "./dev.ts"
 import { ssrRows } from "./ssr.ts"
 import { exitCode, outputComparison } from "./measure.ts"
+import { stepsTable, type StepEvent } from "./steps.ts"
 import { BUILD_ENV, editor, fmt, keep, removeBuilt, row, type Edit } from "./util.ts"
 
 const BENCH = join(import.meta.dir, "..")
@@ -32,6 +33,7 @@ interface Report {
 interface Sample {
   run: TimedRun
   report: Report
+  trace: StepEvent[]
   reason?: string
 }
 
@@ -118,14 +120,19 @@ async function measure(appDir: string, spec: RowSpec, runs: number): Promise<Row
     await spec.edit?.apply(i + 1)
     let run: TimedRun
     try {
-      run = timedRun(buildCommand(spec.cache, "--json", "--debug"), dir, BUILD_ENV)
+      run = timedRun(buildCommand(spec.cache, "--json", "--trace", "--debug"), dir, BUILD_ENV)
     } finally {
       await spec.edit?.restore()
     }
     const report = (await Bun.file(join(dir, ".output/report.json")).json()) as Report
-    await keep(dir, spec.label, { [join(dir, ".output/report.json")]: `report-run-${i + 1}.json` })
+    const { traceEvents } = (await Bun.file(join(dir, ".output/trace.json")).json()) as { traceEvents: StepEvent[] }
+    // The scenario's own directory: the workflow uploads its kept/ folder alone.
+    await keep(appDir, spec.label, {
+      [join(dir, ".output/report.json")]: `report-run-${i + 1}.json`,
+      [join(dir, ".output/trace.json")]: `trace-run-${i + 1}.json`,
+    })
     const reason = /Build cache: miss, (.+)/.exec(`${run.stdout}\n${run.stderr}`)?.[1]?.trim()
-    samples.push({ run, report, ...(reason ? { reason } : {}) })
+    samples.push({ run, report, trace: traceEvents, ...(reason ? { reason } : {}) })
     console.log(`${spec.label}, run ${i + 1}: ${fmt(run.seconds, 2)} s, cache ${report.cache}`)
   }
   return { label: spec.label, samples, ...(await measureOutput(dir)) }
@@ -194,6 +201,18 @@ function buildTables(rows: Row[]): string[] {
         ),
       ),
     ]),
+  )
+  lines.push(
+    "",
+    "Steps of at least 1 % of a row's median wall time, median seconds (`hamur build --trace`, `trace.json`; the plugin lines sum their callbacks):",
+    "",
+    ...stepsTable(
+      rows.map((r) => ({
+        label: r.label,
+        wall: medianOf(r.samples.map((s) => s.run.seconds)),
+        traces: r.samples.map((s) => s.trace),
+      })),
+    ),
   )
   return lines
 }
@@ -370,7 +389,7 @@ export async function largeAppScenario(args: LargeAppArgs): Promise<{ section: s
     ...(modules
       ? [
           `- Modules in the build: ${fmt(modules.client)} in the client, ${fmt(modules.server)} in the server (\`hamur build --analyze=json\`, untimed; packages and Hamur's own included).`,
-          `- Build command: \`hamur build --preset bun --json --debug\` under \`NODE_ENV=production\` and \`SOURCE_DATE_EPOCH=${BUILD_ENV.SOURCE_DATE_EPOCH}\`, ${args.runs} runs per row; the edit rows build with \`--set build.cache=true\` and restore the file after each run; \`cold, other directory\` builds the same plan written to \`${relative(REPO, elsewhere)}\`.`,
+          `- Build command: \`hamur build --preset bun --json --trace --debug\` under \`NODE_ENV=production\` and \`SOURCE_DATE_EPOCH=${BUILD_ENV.SOURCE_DATE_EPOCH}\`, ${args.runs} runs per row; the edit rows build with \`--set build.cache=true\` and restore the file after each run; \`cold, other directory\` builds the same plan written to \`${relative(REPO, elsewhere)}\`.`,
         ]
       : []),
     `- ${args.runs} runs per row. Load average at end: ${load()}.`,
