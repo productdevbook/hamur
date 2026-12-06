@@ -78,4 +78,5 @@ jobs:
             bench/.work/large-app/*/.output/report.json
             bench/.work/large-app/*/profiles/
           if-no-files-found: warn
+          include-hidden-files: true
           retention-days: 90
