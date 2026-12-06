@@ -4,6 +4,7 @@ import { join, resolve } from "node:path"
 import { realPath } from "./paths.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
+import { contentMemo } from "./memo.ts"
 import { buildServer } from "./server.ts"
 import { enableInspect } from "./transforms.ts"
 import { inspectFinal, inspectKey } from "./transform-chain.ts"
@@ -28,6 +29,7 @@ export async function inspectModule(
     const entry = store.get(inspectKey(target, realPath(resolve(hamur.options.rootDir, file))))
     return entry && inspectFinal(entry)
   } finally {
+    await contentMemo(hamur).finish()
     await hamur.hooks.callHook("close")
     await rm(outputDir, { recursive: true, force: true })
   }

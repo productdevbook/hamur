@@ -27,6 +27,7 @@ import { REVALIDATE_PATH } from "../server/revalidate-endpoint.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { hasNoPages, pagesLabel, publicDirs } from "./layers.ts"
 import { buildCacheDir, openBuildCache } from "./build-cache.ts"
+import { contentMemo } from "./memo.ts"
 import { buildClient, clientOutDir } from "./client.ts"
 import { inlineDocuments } from "./client-bundle.ts"
 import { closeUnreachedHandlers, metaWithoutRoute, unexportedRoutes, unreachedWarning } from "./functions.ts"
@@ -228,6 +229,7 @@ async function runSteps(
 ): Promise<BuildOutputs> {
   const { options, trace } = hamur
   const log = buildLogger("hamur")
+  const memo = contentMemo(hamur)
   const preset = await trace.step("checks", async () => {
     const preset = getPreset(options.preset)
     await checkPreset(hamur, preset)
@@ -419,7 +421,20 @@ async function runSteps(
       if (versionTime !== undefined) await keepBuilds(hamur, versionTime)
     })
     const compress = options.build.compressPublic
-    if (compress && preset.serveStatic) await trace.step("output/compress", () => compressPublic(publicDir, compress))
+    if (compress && preset.serveStatic) {
+      const before = memo.counts("compress")
+      const args: TraceArgs = {}
+      await trace.step(
+        "output/compress",
+        async () => {
+          await compressPublic(publicDir, compress, memo)
+          const after = memo.counts("compress")
+          args.hits = after.hits - before.hits
+          args.misses = after.misses - before.misses
+        },
+        args,
+      )
+    }
     if (preset.serveStatic)
       await trace.step("output/public-assets", () =>
         writePublicAssets(publicDir, join(serverOutDir(hamur), "public-assets.json")),
@@ -430,6 +445,7 @@ async function runSteps(
     if (checkPass) await checkLinksPass(hamur, preset, debug)
     if (preset.prerender) await rm(serverOutDir(hamur), { recursive: true, force: true })
   })
+  await memo.finish(trace)
 
   const report = trace.step("report", () => createReport(hamur, sizes, prerendered.routes))
   const outputs = {
@@ -470,6 +486,7 @@ export async function build(hamur: HamurContext, options: BuildOptions = {}): Pr
         )
       }
     }
+    await contentMemo(hamur).finish()
     throw error
   }
 }

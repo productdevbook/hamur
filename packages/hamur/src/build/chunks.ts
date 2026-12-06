@@ -3,12 +3,14 @@ import { readFile, rm, writeFile } from "node:fs/promises"
 import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { composeMappings, shiftMappings, type ColumnShift } from "../shared/sourcemap.ts"
 import type { HamurContext } from "./context.ts"
+import type { TraceArgs } from "./trace.ts"
 import { asyncDataDir } from "./async-data-handlers.ts"
 import { CLIENT_ENTRY_INPUT } from "./manifest.ts"
 import { fileHash } from "./assets.ts"
 import { realPath } from "./paths.ts"
 import { publicPath } from "./shared.ts"
 import { islandChunkEntries } from "./islands.ts"
+import { memoKey, type ContentMemo, type MemoStep } from "./memo.ts"
 import { appGlobal, chunkPrefix, DEFAULT_APP_ID, globalReference } from "../shared/app-id.ts"
 
 export const entrySpecifier = (appId: string): string => `${chunkPrefix(appId)}entry`
@@ -340,6 +342,9 @@ export interface ChunkOptions {
   workers?: ReadonlyMap<string, string>
   /** `build.compileHints`: the real paths of the app root, layouts and pages; the entry, the chunks of these files and their static imports start with `COMPILE_HINT`. */
   compileHintFiles?: readonly string[]
+  /** Where the per-file minify looks up a body before it minifies it, and stores what it minified. */
+  memo?: ContentMemo
+  minifyFile?: typeof minifyFile
 }
 
 export const COMPILE_HINT = "//# allFunctionsCalledOnLoad"
@@ -372,8 +377,10 @@ export function compileHintChunks(
   return hinted
 }
 
+export const MINIFY_STEP: MemoStep = { name: "minify", version: 1 }
+
 // Bun picks minified names from character counts over the whole build, so one page edit renamed exports of unchanged shared chunks.
-async function minifyFile(
+export async function minifyFile(
   file: string,
   code: string,
   minify: Minify,
@@ -399,6 +406,30 @@ async function minifyFile(
 // Bun.build is threaded itself; on 19,574 chunks 16 at a time took 13 s against 85 s one by one.
 const MINIFY_CONCURRENCY = 16
 
+interface Minified {
+  body: string
+  /** With a map: the composed `mappings` and the minified map's `names`. */
+  mappings?: string
+  names?: string[]
+}
+
+const encoder = new TextEncoder()
+const decoder = new TextDecoder()
+
+function minifiedParts({ body, mappings, names }: Minified): Uint8Array[] {
+  return [body, ...(mappings !== undefined ? [mappings, JSON.stringify(names ?? [])] : [])].map((part) =>
+    encoder.encode(part),
+  )
+}
+
+function fromParts(parts: Uint8Array[]): Minified {
+  const [body, mappings, names] = parts.map((part) => decoder.decode(part))
+  return {
+    body: body ?? "",
+    ...(mappings !== undefined ? { mappings, names: JSON.parse(names ?? "[]") as string[] } : {}),
+  }
+}
+
 interface ChunkFile {
   path: string
   renamed: string
@@ -413,7 +444,15 @@ interface ChunkFile {
 export async function stableChunks(
   hamur: HamurContext,
   output: Bun.BuildOutput,
-  { outdir, sourcemap, minify, workers = new Map(), compileHintFiles }: ChunkOptions,
+  {
+    outdir,
+    sourcemap,
+    minify,
+    workers = new Map(),
+    compileHintFiles,
+    memo,
+    minifyFile: minifyOne = minifyFile,
+  }: ChunkOptions,
 ): Promise<StableChunks> {
   const { rootDir } = hamur.options
   const base = publicPath(hamur)
@@ -493,7 +532,7 @@ export async function stableChunks(
     body: string
     map?: SourceMapFile
     failure?: Error
-    minified?: { code: string; map?: SourceMapFile }
+    minified?: Minified
   }
   const prepared: Prepared[] = []
   for (const path of js) {
@@ -532,6 +571,29 @@ export async function stableChunks(
   if (perFile) {
     let next = 0
     let stopped = false
+    let hits = 0
+    let misses = 0
+    const minified = async ({ file, body, map }: Prepared): Promise<Minified> => {
+      const maps = map !== undefined
+      const key =
+        memo &&
+        memoKey(MINIFY_STEP, { minify, maps, target: "browser", format: "esm" }, map ? [body, map.mappings] : [body])
+      const found = key && (await memo!.get(MINIFY_STEP, key))
+      if (found) {
+        hits++
+        return fromParts(found.parts)
+      }
+      misses++
+      const result = await minifyOne(file, body, minify, maps)
+      const done: Minified = {
+        body: withoutTrailer(result.code),
+        ...(map && result.map
+          ? { mappings: composeMappings(result.map.mappings, map.mappings), names: result.map.names ?? [] }
+          : {}),
+      }
+      if (key) await memo!.set(MINIFY_STEP, key, { parts: minifiedParts(done) })
+      return done
+    }
     const work = async () => {
       while (!stopped && next < prepared.length) {
         const item = prepared[next++]!
@@ -540,21 +602,27 @@ export async function stableChunks(
           return
         }
         try {
-          item.minified = await minifyFile(item.file, item.body, minify, item.map !== undefined)
+          item.minified = await minified(item)
         } catch (error) {
           item.failure = error as Error
           stopped = true
         }
       }
     }
+    const args: TraceArgs = {
+      files: prepared.length,
+      bytes: prepared.reduce((sum, item) => sum + Buffer.byteLength(item.body), 0),
+    }
     await hamur.trace.step(
       "client/stable-chunks/minify",
       async () => {
         await Promise.all(Array.from({ length: Math.min(MINIFY_CONCURRENCY, prepared.length) }, work))
+        args.hits = hits
+        args.misses = misses
         const failed = prepared.find((item) => item.failure)
         if (failed) throw failed.failure
       },
-      { files: prepared.length, bytes: prepared.reduce((sum, item) => sum + Buffer.byteLength(item.body), 0) },
+      args,
     )
   }
   for (const item of prepared) {
@@ -562,14 +630,9 @@ export async function stableChunks(
     const { path } = item
     let { body, map } = item
     if (item.minified) {
-      const minified = item.minified
-      body = withoutTrailer(minified.code)
-      if (map && minified.map)
-        map = {
-          ...map,
-          names: minified.map.names ?? [],
-          mappings: composeMappings(minified.map.mappings, map.mappings),
-        }
+      const { mappings, names } = item.minified
+      body = item.minified.body
+      if (map && mappings !== undefined) map = { ...map, names: names ?? [], mappings }
     }
     if (hinted.has(path)) {
       body = `${COMPILE_HINT}\n${body}`
