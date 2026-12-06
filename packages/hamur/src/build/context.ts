@@ -6,7 +6,7 @@ import { loadConfig, type ConfigFlags } from "../config/load.ts"
 import type { HamurConfig, ResolvedConfig } from "../config/types.ts"
 import { mountShapeProblems, unknownHookWarnings, unknownKeyWarnings } from "../config/validate.ts"
 import { ConfigError } from "../config/errors.ts"
-import { createHooks, type HookWrap, type Hooks } from "../hooks/index.ts"
+import { createHooks, hookCount, type HookWrap, type Hooks } from "../hooks/index.ts"
 import { createHookStats } from "../dev/hook-stats.ts"
 import { buildLogger } from "../log/index.ts"
 import { findPreset, type Preset } from "../presets/index.ts"
@@ -59,7 +59,7 @@ import type { FixedParamsTable } from "../shared/fixed-params.ts"
 import type { ShellTable } from "../shared/shells.ts"
 import type { HighlightBlock, HighlightHookResult } from "../markdown/highlight/blocks.ts"
 import type { RouteRuleTable } from "../shared/route-rules.ts"
-import { setPhase, type BuildPhase, type PhaseTime } from "./phases.ts"
+import { createTrace, type BuildTrace, type TraceArgs } from "./trace.ts"
 import type { BuildReport } from "./route-report.ts"
 import type { PrerenderPage, PrerenderRun, PrerenderedPage } from "./prerender.ts"
 import type { RouteFilter } from "./route-filter.ts"
@@ -263,8 +263,8 @@ export interface HamurContext {
   env?: EnvState
   /** `--routes`; `routes` holds only the pages it keeps. */
   routeFilter?: RouteFilter
-  /** `createContext` writes `scan`, `build()` the rest. */
-  phases: Partial<Record<BuildPhase, PhaseTime>>
+  /** Every step of the build on a wall clock; the `phase` steps are `BuildReport.phases`. */
+  trace: BuildTrace
   debug: boolean
 }
 
@@ -454,9 +454,18 @@ export async function rescanSources(hamur: HamurContext): Promise<void> {
   await refreshGraphQL(hamur)
 }
 
-async function resolveConfig(options: CreateContextOptions) {
+/** Called once per page or code block, from work that runs side by side, so a step of their own would overlap its siblings. */
+const UNTRACED_HOOKS = new Set(["prerender:page", "markdown:highlight"])
+
+async function resolveConfig(options: CreateContextOptions, trace = createTrace()) {
   const hookStats = options.dev ? createHookStats() : undefined
-  const call: HookWrap = (name, run) => (hookStats ? hookStats.wrap(name, run) : run())
+  const counted: HookWrap = (name, run) => (hookStats ? hookStats.wrap(name, run) : run())
+  const call: HookWrap = (name, run) => {
+    const handlers = hookCount(hooks, name as keyof HamurHooks)
+    return handlers && !UNTRACED_HOOKS.has(name)
+      ? trace.step(`hook:${name}`, () => counted(name, run), { handlers })
+      : counted(name, run)
+  }
   // `debug.hooks`: read at each call, since the hooks exist before the config that turns it on.
   const wrap: HookWrap = async (name, run) => {
     if (!(hamur.options as ResolvedConfig | undefined)?.debug.hooks) return call(name, run)
@@ -490,7 +499,7 @@ async function resolveConfig(options: CreateContextOptions) {
     appEvents: { files: [], listeners: [] },
     templates: [],
     manifest: emptyManifest(),
-    phases: {},
+    trace,
     debug,
   } as unknown as HamurContext
   runHooksInContext(hamur, hooks)
@@ -563,112 +572,172 @@ const platformServesFiles = (preset: Preset | undefined): boolean =>
   preset !== undefined &&
   (["iis-node", "aws-amplify"].includes(preset.name) || (!preset.serveStatic && preset.runtime !== "cloudflare"))
 
+function routeCount(routes: RouteRecord[]): number {
+  return routes.reduce((sum, route) => sum + 1 + routeCount(route.children), 0)
+}
+
 export async function createContext(options: CreateContextOptions = {}): Promise<HamurContext> {
-  const scanStart = performance.now()
-  const { hamur, hooks, debug, resolved, moduleKeys, moduleHooks, userKeys } = await resolveConfig(options)
+  const trace = createTrace()
+  return trace.step("scan", async () => {
+    const config: TraceArgs = {}
+    const { hamur, hooks, debug, resolved, moduleKeys, moduleHooks, userKeys } = await trace.step(
+      "scan/config",
+      async () => {
+        const result = await resolveConfig(options, trace)
+        config.modules = kitState(result.hamur).modules.length
+        return result
+      },
+      config,
+    )
 
-  hamur.routeRules = routeRuleTable(hamur)
-  if (!resolved.dev && (resolved.app.cdnURL || platformServesFiles(findPreset(resolved.preset))))
-    markPlatformFiles(hamur)
+    hamur.routeRules = routeRuleTable(hamur)
+    if (!resolved.dev && (resolved.app.cdnURL || platformServesFiles(findPreset(resolved.preset))))
+      markPlatformFiles(hamur)
 
-  const added = registeredAdapter(hamur)
-  const adapter = await loadAdapter(resolved.rootDir, resolved.framework, {
-    from: added?.from,
-    base: added?.base,
-    registered: kitState(hamur).adapters.map(({ name }) => name),
+    const { adapter, islandLibraries } = await trace.step("scan/adapter", async () => {
+      const added = registeredAdapter(hamur)
+      const adapter = await loadAdapter(resolved.rootDir, resolved.framework, {
+        from: added?.from,
+        base: added?.base,
+        registered: kitState(hamur).adapters.map(({ name }) => name),
+      })
+      const islandLibraries = await loadIslandLibraries(resolved.rootDir, islandLibraryNames(resolved))
+      registerAdapterHooks(
+        hamur,
+        [
+          [adapter, adapterLabelOf(hamur)],
+          ...islandLibraries.map((library): [Adapter, string] => [library, adapterLabel(library.name)]),
+        ],
+        moduleHooks,
+      )
+      return { adapter, islandLibraries }
+    })
+
+    const vfs = createVfs({
+      buildDir: resolved.buildDir,
+      rootDir: resolved.rootDir,
+      checkImports: !resolved.dev,
+      async onSource(_id, source, _target, path) {
+        if (debug) await Bun.write(path, source)
+      },
+      generator: (id) => unlistedGenerator(id, hamur.options.rootDir, modulePackages(hamur.options.modules)),
+    })
+
+    await hooks.callHook("modules:done")
+    checkHighlightLanguages(hamur)
+    for (const warning of unknownKeyWarnings(userKeys, moduleKeys)) buildLogger("hamur").warn(warning)
+
+    const pageCounts: TraceArgs = {}
+    const { params, routes } = await trace.step(
+      "scan/pages",
+      async () => {
+        const params = await scanLayeredParams(resolved)
+        const scanned = await scanLayeredPages(resolved, adapter.extensions)
+        await hooks.callHook("pages:extend", scanned)
+        const routes = await applyRouteTable(resolved, scanned)
+        checkServerOnlyPages(routes, adapter, resolved.framework, resolved.rootDir)
+        checkMarkdownPages(routes, adapter, adapterLabelOf(hamur))
+        checkIslandPages(routes, adapter, resolved)
+        pageCounts.pages = routeCount(scanned)
+        pageCounts.routes = routeCount(routes)
+        return { params, routes }
+      },
+      pageCounts,
+    )
+    const layoutCounts: TraceArgs = {}
+    const { layouts, documents, appRoot, notFound } = await trace.step(
+      "scan/layouts",
+      async () => {
+        const layouts = await scanLayeredLayouts(resolved, adapter.extensions)
+        const documents = await scanLayeredDocuments(resolved)
+        await checkRemovedAppConfig(resolved)
+        await checkRemovedMiddlewareNames(resolved)
+        const appRoot = await scanLayeredAppRoot(resolved, adapter.extensions)
+        const notFound = await scanLayeredRootNotFound(resolved, adapter.extensions)
+        layoutCounts.layouts = layouts.length
+        return { layouts, documents, appRoot, notFound }
+      },
+      layoutCounts,
+    )
+    const componentCounts: TraceArgs = {}
+    const { serverComponents, clientComponents, serverIslands, islands } = await trace.step(
+      "scan/components",
+      async () => {
+        const serverComponents = await scanServerComponentFiles(resolved, adapter)
+        const clientComponents = await scanClientComponentFiles(resolved, adapter, serverComponents)
+        const serverIslands = await scanServerIslandFiles(resolved, adapter)
+        const islands = await scanIslandFiles(resolved, adapter, islandLibraries)
+        componentCounts.files =
+          serverComponents.length + clientComponents.length + serverIslands.length + islands.length
+        return { serverComponents, clientComponents, serverIslands, islands }
+      },
+      componentCounts,
+    )
+    const serverCounts: TraceArgs = {}
+    const { plugins, tools, pageTools, serverRoutes } = await trace.step(
+      "scan/server",
+      async () => {
+        const plugins = await scanLayeredPlugins(resolved)
+        const tools = resolved.experimental.webmcp
+          ? await mergeModuleTools(hamur, await scanLayeredTools(resolved))
+          : []
+        const pageTools = resolved.experimental.webmcp
+          ? await scanPageTools({ rootDir: resolved.rootDir, routes, tools })
+          : []
+        if (resolved.experimental.webmcp)
+          for (const warning of checkFormTools({ rootDir: resolved.rootDir, routes, layouts, appRoot, tools }))
+            buildLogger("hamur").warn(diagnostic("HAMUR_W1203", warning))
+        await writeDoorTemplates(hamur)
+        hamur.authz = await compileAuthz(resolved)
+        const serverRoutes = handlerRouteRecords(hamur)
+        await hooks.callHook("server:extend", serverRoutes)
+        checkRoutes(hamur, serverRoutes)
+        serverCounts.serverRoutes = serverRoutes.length
+        return { plugins, tools, pageTools, serverRoutes }
+      },
+      serverCounts,
+    )
+
+    const templates: Template[] = []
+    await hooks.callHook("templates:extend", templates)
+
+    const env = await trace.step("scan/env", () => loadEnv(resolved))
+    Object.assign(hamur, {
+      options: resolved,
+      routes,
+      params,
+      serverRoutes,
+      layouts,
+      documents,
+      appRoot,
+      notFound,
+      serverComponents,
+      clientComponents,
+      serverIslands,
+      islands,
+      islandLibraries,
+      plugins,
+      tools,
+      pageTools,
+      templates,
+      adapter,
+      vfs,
+      env,
+    })
+    hamur.routeRules = routeRuleTable(hamur)
+    reportPageRules(hamur)
+    await trace.step("scan/kit", () => applyKit(hamur))
+    checkServerOnlyRules(hamur)
+    checkIslandRules(hamur)
+    await trace.step("scan/tasks", async () => {
+      hamur.appEvents = await scanAppEventsOf(hamur)
+      hamur.tasks = await scanAllTasks(hamur, hamur.appEvents)
+      scheduledTaskTable(hamur)
+    })
+    await trace.step("scan/graphql", () => refreshGraphQL(hamur))
+    await trace.step("scan/virtual-modules", () => registerVirtualModules(hamur))
+    await trace.step("scan/types", () => typegen(hamur))
+    await hooks.callHook("ready", hamur)
+    return hamur
   })
-  const islandLibraries = await loadIslandLibraries(resolved.rootDir, islandLibraryNames(resolved))
-  registerAdapterHooks(
-    hamur,
-    [
-      [adapter, adapterLabelOf(hamur)],
-      ...islandLibraries.map((library): [Adapter, string] => [library, adapterLabel(library.name)]),
-    ],
-    moduleHooks,
-  )
-
-  const vfs = createVfs({
-    buildDir: resolved.buildDir,
-    rootDir: resolved.rootDir,
-    checkImports: !resolved.dev,
-    async onSource(_id, source, _target, path) {
-      if (debug) await Bun.write(path, source)
-    },
-    generator: (id) => unlistedGenerator(id, hamur.options.rootDir, modulePackages(hamur.options.modules)),
-  })
-
-  await hooks.callHook("modules:done")
-  checkHighlightLanguages(hamur)
-  for (const warning of unknownKeyWarnings(userKeys, moduleKeys)) buildLogger("hamur").warn(warning)
-
-  const params = await scanLayeredParams(resolved)
-  const scanned = await scanLayeredPages(resolved, adapter.extensions)
-  await hooks.callHook("pages:extend", scanned)
-  const routes = await applyRouteTable(resolved, scanned)
-  checkServerOnlyPages(routes, adapter, resolved.framework, resolved.rootDir)
-  checkMarkdownPages(routes, adapter, adapterLabelOf(hamur))
-  checkIslandPages(routes, adapter, resolved)
-  const layouts = await scanLayeredLayouts(resolved, adapter.extensions)
-  const documents = await scanLayeredDocuments(resolved)
-  await checkRemovedAppConfig(resolved)
-  await checkRemovedMiddlewareNames(resolved)
-  const appRoot = await scanLayeredAppRoot(resolved, adapter.extensions)
-  const notFound = await scanLayeredRootNotFound(resolved, adapter.extensions)
-  const serverComponents = await scanServerComponentFiles(resolved, adapter)
-  const clientComponents = await scanClientComponentFiles(resolved, adapter, serverComponents)
-  const serverIslands = await scanServerIslandFiles(resolved, adapter)
-  const islands = await scanIslandFiles(resolved, adapter, islandLibraries)
-  const plugins = await scanLayeredPlugins(resolved)
-  const tools = resolved.experimental.webmcp ? await mergeModuleTools(hamur, await scanLayeredTools(resolved)) : []
-  const pageTools = resolved.experimental.webmcp
-    ? await scanPageTools({ rootDir: resolved.rootDir, routes, tools })
-    : []
-  if (resolved.experimental.webmcp)
-    for (const warning of checkFormTools({ rootDir: resolved.rootDir, routes, layouts, appRoot, tools }))
-      buildLogger("hamur").warn(diagnostic("HAMUR_W1203", warning))
-  await writeDoorTemplates(hamur)
-  hamur.authz = await compileAuthz(resolved)
-  const serverRoutes = handlerRouteRecords(hamur)
-  await hooks.callHook("server:extend", serverRoutes)
-  checkRoutes(hamur, serverRoutes)
-
-  const templates: Template[] = []
-  await hooks.callHook("templates:extend", templates)
-
-  Object.assign(hamur, {
-    options: resolved,
-    routes,
-    params,
-    serverRoutes,
-    layouts,
-    documents,
-    appRoot,
-    notFound,
-    serverComponents,
-    clientComponents,
-    serverIslands,
-    islands,
-    islandLibraries,
-    plugins,
-    tools,
-    pageTools,
-    templates,
-    adapter,
-    vfs,
-    env: await loadEnv(resolved),
-  })
-  hamur.routeRules = routeRuleTable(hamur)
-  reportPageRules(hamur)
-  await applyKit(hamur)
-  checkServerOnlyRules(hamur)
-  checkIslandRules(hamur)
-  hamur.appEvents = await scanAppEventsOf(hamur)
-  hamur.tasks = await scanAllTasks(hamur, hamur.appEvents)
-  scheduledTaskTable(hamur)
-  await refreshGraphQL(hamur)
-  await registerVirtualModules(hamur)
-  await typegen(hamur)
-  await hooks.callHook("ready", hamur)
-  setPhase(hamur.phases, "scan", scanStart, performance.now())
-  return hamur
 }

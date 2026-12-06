@@ -15,6 +15,7 @@ import { DiagnosticError } from "../shared/diagnostics.ts"
 import { publicPathOf } from "../shared/public-url.ts"
 import { cssModulesPlugin } from "./css-modules.ts"
 import { markdownPagePlugin } from "./markdown-pages.ts"
+import { timedPlugins, timesPlugins, type TraceArgs } from "./trace.ts"
 
 export function assetsPath(hamur: HamurContext): string {
   const dir = hamur.options.app.buildAssetsDir.replace(/^\/*/, "").replace(/\/*$/, "")
@@ -107,7 +108,33 @@ function dropList(hamur: HamurContext | undefined, label: string): string[] {
 /** Every candidate of the list sets `"sideEffects": false` in its latest release, so Bun's automatic mode already covers it. */
 const BUILTIN_OPTIMIZE_IMPORTS: string[] = []
 
-export async function runBuild(config: Bun.BuildConfig, label: string, hamur?: HamurContext): Promise<Bun.BuildOutput> {
+/**
+ * One `Bun.build`; with `step` it is that step of the build trace, and under `--trace` the plugins of a client or server
+ * build have their callbacks timed.
+ */
+export async function runBuild(
+  config: Bun.BuildConfig,
+  label: string,
+  hamur?: HamurContext,
+  step?: string,
+): Promise<Bun.BuildOutput> {
+  if (!hamur || !step) return bundle(config, label, hamur)
+  const traced = (label === "client" || label === "server") && timesPlugins(hamur.trace)
+  const timed = traced ? { ...config, plugins: timedPlugins(hamur.trace, label, config.plugins ?? []) } : config
+  const args: TraceArgs = {}
+  return hamur.trace.step(
+    step,
+    async () => {
+      const result = await bundle(timed, label, hamur)
+      if (result.metafile) args.inputs = Object.keys(result.metafile.inputs).length
+      args.outputs = result.outputs.length
+      return result
+    },
+    args,
+  )
+}
+
+async function bundle(config: Bun.BuildConfig, label: string, hamur?: HamurContext): Promise<Bun.BuildOutput> {
   const flags = hamur?.options.build.features ?? []
   const drop = dropList(hamur, label)
   const optimize = [

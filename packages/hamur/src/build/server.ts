@@ -111,7 +111,7 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
     options.preset !== "bun-compile"
   const license = options.build.license
   if (trace || metafile || (!edge && license && license !== true && license.includeServer)) config.metafile = true
-  let output = await runBuild(config, "server", hamur)
+  let output = await runBuild(config, "server", hamur, edge ? "server/edge" : "server/bun-build")
   let traced = options.build.external
   if (trace) {
     const native = nativePackages(output.metafile).filter((name) => !externalPackages(traced).includes(name))
@@ -119,11 +119,15 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
       // the first pass only finds which packages hold a `.node` file; it is built again with them left bare
       await rm(serverOutDir(hamur), { recursive: true, force: true })
       traced = [...traced, ...native.flatMap((name) => [name, `${name}/*`])]
-      output = await runBuild({ ...config, external: traced }, "server", hamur)
+      output = await runBuild({ ...config, external: traced }, "server", hamur, "server/bun-build-native")
     }
     const names = externalPackages(traced)
     if (names.length || options.build.traceInclude.length)
-      await traceExternals(options.rootDir, serverOutDir(hamur), names, options.build.traceInclude)
+      await hamur.trace.step(
+        "server/trace-externals",
+        () => traceExternals(options.rootDir, serverOutDir(hamur), names, options.build.traceInclude),
+        { packages: names.length },
+      )
   }
   if (target === "browser") await relinkWasm(config.outdir!)
   if (branched)

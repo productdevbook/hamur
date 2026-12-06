@@ -3,6 +3,8 @@ import { build as runBuild, closingAfter } from "../../build/build.ts"
 import { createContext, type HamurContext } from "../../build/context.ts"
 import { reportVersionWarnings } from "../../build/peers.ts"
 import { assetsPath } from "../../build/shared.ts"
+import { timePlugins, traceFile } from "../../build/trace.ts"
+import { buildLogger } from "../../log/index.ts"
 import { sourceDateEpoch } from "../../build/source-date.ts"
 import { readInsights, type RouteInsight } from "../../build/analyze.ts"
 import { applyRouteFilter, parseRoutePatterns } from "../../build/route-filter.ts"
@@ -51,7 +53,7 @@ async function watchBuild(ctx: CommandContext, overrides: HamurConfig, generate:
     const args = [process.argv[1]!, generate ? "generate" : "build", ctx.root]
     for (const name of ["preset", "dotenv", "mode", "routes"])
       if (typeof ctx.values[name] === "string") args.push(`--${name}`, ctx.values[name] as string)
-    for (const name of ["typecheck", "force", "json", "debug", "debug-prerender", "check-links"])
+    for (const name of ["typecheck", "force", "json", "trace", "debug", "debug-prerender", "check-links"])
       if (ctx.values[name] === true || (name === "debug" && ctx.debug)) args.push(`--${name}`)
     for (const name of ["analyze", "insights"])
       if (typeof ctx.values[name] === "string") args.push(`--${name}=${ctx.values[name] as string}`)
@@ -116,6 +118,7 @@ async function buildOnce(
   generate: boolean,
   onContext?: (hamur: HamurContext) => void,
 ): Promise<number | void> {
+  const started = performance.now()
   process.env.NODE_ENV = "production"
   const analyze = analyzeOf(values)
   const routes = values.routes === undefined ? undefined : routePatterns(values.routes)
@@ -145,67 +148,104 @@ async function buildOnce(
     debug,
     ...config,
   })
-  reportVersionWarnings(hamur.options.rootDir)
-  onContext?.(hamur)
-  let docker = undefined as DockerRuntime | undefined
-  const outputs = await closingAfter(hamur, async () => {
-    docker = values.docker ? dockerRuntime(hamur.options.preset) : undefined
-    if (routes) {
-      const { routes: kept, filter } = applyRouteFilter(hamur.routes, routes)
-      if (filter.served === 0)
-        throw new CliError("HAMUR_E0083", `--routes ${JSON.stringify(values.routes)} matches no page`)
-      hamur.routes = kept
-      hamur.routeFilter = filter
-    }
-    if (values.typecheck || hamur.options.build.typecheck) {
-      const code = report(await typecheck(hamur), out)
-      if (code !== 0) return code
-    }
-    return runBuild(hamur, {
-      force: values.force === true,
-      debug: debugPrerender,
-      checkLinks: values["check-links"] === true,
-      ...(analyze.mode ? { analyze: { mode: analyze.mode, insights } } : {}),
+  const { trace } = hamur
+  trace.add("startup", 0, started)
+  const traced = values.trace === true
+  if (traced) timePlugins(trace)
+  let wrote = false
+  try {
+    reportVersionWarnings(hamur.options.rootDir)
+    onContext?.(hamur)
+    let docker = undefined as DockerRuntime | undefined
+    const outputs = await closingAfter(hamur, async () => {
+      docker = values.docker ? dockerRuntime(hamur.options.preset) : undefined
+      if (routes) {
+        const { routes: kept, filter } = applyRouteFilter(hamur.routes, routes)
+        if (filter.served === 0)
+          throw new CliError("HAMUR_E0083", `--routes ${JSON.stringify(values.routes)} matches no page`)
+        hamur.routes = kept
+        hamur.routeFilter = filter
+      }
+      if (values.typecheck || hamur.options.build.typecheck) {
+        const code = report(await typecheck(hamur), out)
+        if (code !== 0) return code
+      }
+      return runBuild(hamur, {
+        force: values.force === true,
+        debug: debugPrerender,
+        checkLinks: values["check-links"] === true,
+        ...(analyze.mode ? { analyze: { mode: analyze.mode, insights } } : {}),
+      })
     })
-  })
-  if (typeof outputs === "number") return outputs
-  for (const line of formatTable(await listOutput(hamur.options.outputDir), {
-    assetsPath: assetsPath(hamur),
-    all: debug,
-  }))
-    out(line)
-  for (const line of formatReport(outputs.report)) out(line)
-  if (debug) for (const line of [...formatRules(hamur), ...formatPhases(outputs.report)]) out(line)
-  if (values.json) {
-    const file = join(hamur.options.outputDir, "report.json")
-    await Bun.write(file, `${JSON.stringify(outputs.report, null, 2)}\n`)
-    out(`Wrote ${relative(process.cwd(), file) || file}`)
+    if (typeof outputs === "number") return outputs
+    const table = await trace.step("size-table", async () =>
+      formatTable(await listOutput(hamur.options.outputDir), { assetsPath: assetsPath(hamur), all: debug }),
+    )
+    for (const line of table) out(line)
+    for (const line of formatReport(outputs.report)) out(line)
+    if (debug) for (const line of [...formatRules(hamur), ...formatPhases(outputs.report)]) out(line)
+    if (values.json) {
+      const file = join(hamur.options.outputDir, "report.json")
+      await trace.step("report-json", () => Bun.write(file, `${JSON.stringify(outputs.report, null, 2)}\n`))
+      out(`Wrote ${relative(process.cwd(), file) || file}`)
+    }
+    if (traced) {
+      wrote = true
+      await writeTrace(hamur, generate, analyze.mode, out, outputs.report.cache)
+    }
+    const warning =
+      outputs.client.metafile && chunkSizeWarning(outputs.client.metafile, hamur.options.build.chunkSizeWarningLimit)
+    if (warning) out(warning)
+    if (analyze.mode === "text" && outputs.client.metafile) {
+      out("")
+      out("Largest modules per client chunk:")
+      for (const line of analyzeChunks(outputs.client.metafile, hamur.options.rootDir)) out(line)
+      out("")
+    }
+    for (const file of outputs.analyzed ?? []) out(`Wrote ${relative(process.cwd(), file) || file}`)
+    if (hamur.prerenderSummary) out(hamur.prerenderSummary)
+    if (docker) await writeDockerFiles(hamur.options.rootDir, docker, out, hamur.options.server.http3 === true)
+    if (values.archive) {
+      const { file, size } = await archiveOutput(hamur.options.outputDir)
+      const shown = (path: string) => relative(hamur.options.rootDir, path) || path
+      out("Archived " + shown(hamur.options.outputDir) + " → " + shown(file) + " (" + formatSize(size) + ")")
+    }
+    out(`Built ${hamur.options.outputDir}`)
+  } catch (error) {
+    if (traced && !wrote) await writeTrace(hamur, generate, analyze.mode, (line) => process.stderr.write(`${line}\n`))
+    throw error
   }
-  const warning =
-    outputs.client.metafile && chunkSizeWarning(outputs.client.metafile, hamur.options.build.chunkSizeWarningLimit)
-  if (warning) out(warning)
-  if (analyze.mode === "text" && outputs.client.metafile) {
-    out("")
-    out("Largest modules per client chunk:")
-    for (const line of analyzeChunks(outputs.client.metafile, hamur.options.rootDir)) out(line)
-    out("")
+}
+
+async function writeTrace(
+  hamur: HamurContext,
+  generate: boolean,
+  analyze: AnalyzeMode | undefined,
+  out: (line: string) => void,
+  cache?: "off" | "miss" | "hit",
+): Promise<void> {
+  const file = join(hamur.options.outputDir, "trace.json")
+  const shown = relative(process.cwd(), file) || file
+  try {
+    const text = traceFile(hamur.trace, {
+      command: generate ? "generate" : "build",
+      preset: hamur.options.preset,
+      cache: cache ?? (hamur.options.build.cache && !analyze ? "miss" : "off"),
+    })
+    await Bun.write(file, text)
+    out(`Wrote ${shown}`)
+  } catch (error) {
+    buildLogger("hamur").warn(
+      `--trace: ${shown} was not written (${error instanceof Error ? error.message : String(error)})`,
+    )
   }
-  for (const file of outputs.analyzed ?? []) out(`Wrote ${relative(process.cwd(), file) || file}`)
-  if (hamur.prerenderSummary) out(hamur.prerenderSummary)
-  if (docker) await writeDockerFiles(hamur.options.rootDir, docker, out, hamur.options.server.http3 === true)
-  if (values.archive) {
-    const { file, size } = await archiveOutput(hamur.options.outputDir)
-    const shown = (path: string) => relative(hamur.options.rootDir, path) || path
-    out("Archived " + shown(hamur.options.outputDir) + " → " + shown(file) + " (" + formatSize(size) + ")")
-  }
-  out(`Built ${hamur.options.outputDir}`)
 }
 
 export const build: Command = {
   name: "build",
   summary: "Build for production into .output/",
   usage:
-    "hamur build [root] [--preset <id>] [--dotenv <file>] [--mode <name>] [--typecheck] [--analyze[=text|html|json]] [--insights <reports.json>] [--force] [--json] [--docker] [--archive] [--watch] [--routes <patterns>] [--check-links] [--debug]",
+    "hamur build [root] [--preset <id>] [--dotenv <file>] [--mode <name>] [--typecheck] [--analyze[=text|html|json]] [--insights <reports.json>] [--force] [--json] [--trace] [--docker] [--archive] [--watch] [--routes <patterns>] [--check-links] [--debug]",
   positional: "root",
   loadsConfig: true,
   profiles: true,
@@ -218,6 +258,7 @@ export const build: Command = {
     insights: { type: "string" },
     force: { type: "boolean" },
     json: { type: "boolean" },
+    trace: { type: "boolean" },
     watch: { type: "boolean" },
     routes: { type: "string" },
     docker: { type: "boolean" },
@@ -235,7 +276,7 @@ export const generate: Command = {
   name: "generate",
   summary: "Build the static variant of the selected preset and prerender every route",
   usage:
-    "hamur generate [root] [--preset <id>] [--dotenv <file>] [--mode <name>] [--typecheck] [--analyze[=text|html|json]] [--insights <reports.json>] [--force] [--json] [--archive] [--watch] [--routes <patterns>] [--debug-prerender] [--debug]",
+    "hamur generate [root] [--preset <id>] [--dotenv <file>] [--mode <name>] [--typecheck] [--analyze[=text|html|json]] [--insights <reports.json>] [--force] [--json] [--trace] [--archive] [--watch] [--routes <patterns>] [--debug-prerender] [--debug]",
   positional: "root",
   loadsConfig: true,
   profiles: true,

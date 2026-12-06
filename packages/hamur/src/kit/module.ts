@@ -450,7 +450,7 @@ async function run(hamur: HamurContext, loaded: Loaded, extra?: unknown): Promis
   const before = hamur.options.debug?.modules ? copyOptions(hamur.options) : undefined
   try {
     await lifecycle(hamur, loaded, options as Record<string, unknown>)
-    await withHamur(hamur, () => module.setup?.(options, hamur))
+    await hamur.trace.step(`module:${loaded.label}`, () => withHamur(hamur, () => module.setup?.(options, hamur)))
   } finally {
     delete state.currentModule
     delete state.currentEntry

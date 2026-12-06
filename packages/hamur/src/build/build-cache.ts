@@ -6,6 +6,7 @@ import { findConfigFile } from "../config/load.ts"
 import { PROBE_FILE } from "../dev/watch.ts"
 import { publicSources } from "../kit/assets.ts"
 import { kitState } from "../kit/context.ts"
+import type { TraceArgs } from "./trace.ts"
 import { buildLogger } from "../log/index.ts"
 import { moduleFiles } from "../kit/module.ts"
 import { getPreset, presetSource } from "../presets/index.ts"
@@ -372,8 +373,17 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
   const archive = join(dir, `${key}.tar`)
   const index = join(dir, `${key}.inputs.json`)
   const shown = (file: string) => relative(options.rootDir, file).split(sep).join("/")
-  const listed = await listedFiles(hamur)
-  const known = await hashFiles([...listed, ...(await fixedInputs(hamur))])
+  const hashed: TraceArgs = {}
+  const { listed, known } = await hamur.trace.step(
+    "cache/inputs",
+    async () => {
+      const listed = await listedFiles(hamur)
+      const known = await hashFiles([...listed, ...(await fixedInputs(hamur))])
+      hashed.files = known.size
+      return { listed, known }
+    },
+    hashed,
+  )
   const generated = [options.outputDir, options.buildDir, options.cacheDir]
   const isGenerated = (file: string) => generated.some((dir) => file === dir || file.startsWith(`${dir}${sep}`))
   const miss = (reason: string) => ({ restored: false as const, reason })
@@ -397,7 +407,16 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
         if (now !== hash) return miss(now === "" ? `the input ${name} is gone` : `the input ${name} changed`)
       }
       try {
-        await new Bun.Archive(await Bun.file(archive).bytes()).extract(options.outputDir)
+        const extracted: TraceArgs = {}
+        await hamur.trace.step(
+          "cache/extract",
+          async () => {
+            const bytes = await Bun.file(archive).bytes()
+            extracted.bytes = bytes.length
+            await new Bun.Archive(bytes).extract(options.outputDir)
+          },
+          extracted,
+        )
       } catch (error) {
         for (const owned of OUTPUTS) await rm(join(options.outputDir, owned), { recursive: true, force: true })
         return miss(`the archive did not extract (${error instanceof Error ? error.message : String(error)})`)
@@ -408,10 +427,11 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
     },
     async store(metafiles) {
       const hashes = new Map(known)
+      const built = builtInputs(hamur, metafiles).filter((file) => !known.has(file) && !isGenerated(file))
       // a file under the output, build or cache directory is written by a build; what it is made from is in the key or the inputs
-      for (const [file, hash] of await hashFiles(
-        builtInputs(hamur, metafiles).filter((file) => !known.has(file) && !isGenerated(file)),
-      ))
+      for (const [file, hash] of await hamur.trace.step("store/inputs", () => hashFiles(built), {
+        files: built.length,
+      }))
         hashes.set(file, hash)
       const inputs = Object.fromEntries(
         [...hashes]
@@ -424,10 +444,20 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
         await mkdir(dir, { recursive: true })
         // the old index goes first: a new archive beside it would pass the old index's checks
         await rm(index, { force: true })
-        const entries = await outputFiles(options.outputDir)
-        const root = (await holdsRoot(entries, options.rootDir)) ? realPath(options.rootDir) : undefined
-        await Bun.Archive.write(`${archive}.tmp-${suffix}`, entries)
-        await rename(`${archive}.tmp-${suffix}`, archive)
+        const written: TraceArgs = {}
+        const root = await hamur.trace.step(
+          "store/archive",
+          async () => {
+            const entries = await outputFiles(options.outputDir)
+            const root = (await holdsRoot(entries, options.rootDir)) ? realPath(options.rootDir) : undefined
+            await Bun.Archive.write(`${archive}.tmp-${suffix}`, entries)
+            await rename(`${archive}.tmp-${suffix}`, archive)
+            written.files = Object.keys(entries).length
+            written.bytes = Bun.file(archive).size
+            return root
+          },
+          written,
+        )
         await Bun.write(
           `${index}.tmp-${suffix}`,
           `${JSON.stringify({ parts, files: listed.map(shown), inputs, ...(root ? { root } : {}) } satisfies StoredInputs)}\n`,

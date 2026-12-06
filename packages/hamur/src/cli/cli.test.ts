@@ -119,6 +119,14 @@ test("a command that loads the config lists --config, --set and --log-level in i
   expect((await hamur("init", "--help")).stdout).not.toContain("--config")
 }, 60_000)
 
+test("build and generate list --trace in their help", async () => {
+  for (const command of ["build", "generate"]) {
+    const r = await hamur(command, "--help")
+    expect(r.code, command).toBe(0)
+    expect(r.stdout, command).toContain("[--trace]")
+  }
+})
+
 test("dev, build, generate and preview list --cpu-prof and --cpu-prof-md in their help; info does not", async () => {
   for (const command of ["dev", "build", "generate", "preview"]) {
     const r = await hamur(command, "--help")

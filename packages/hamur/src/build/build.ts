@@ -54,7 +54,8 @@ import { buildServer, edgeOutDir, serverOutDir } from "./server.ts"
 import { serverBundles } from "./server-bundles.ts"
 import { modeNoindexWarning } from "./site-env.ts"
 import { transportFiles } from "./transport.ts"
-import { setPhase, type BuildPhase, type PhaseTime } from "./phases.ts"
+import { phasesOf } from "./phases.ts"
+import type { TraceArgs } from "./trace.ts"
 import { createReport, clientSizes, type BuildReport, type ClientSizes } from "./route-report.ts"
 import { vercelDeploymentId } from "./skew-protection.ts"
 import { STATIC_HINT, staticWouldDo } from "./static-hint.ts"
@@ -111,12 +112,10 @@ async function compile(
   metafiles: boolean,
   analyze: BuildOptions["analyze"],
 ): Promise<Compiled> {
-  const { options } = hamur
+  const { options, trace } = hamur
   const log = buildLogger("hamur")
-  await copyPublic(hamur)
-  const clientStart = performance.now()
-  const client = await buildClient(hamur)
-  setPhase(hamur.phases, "client", clientStart, performance.now())
+  await trace.step("copy-public", () => copyPublic(hamur))
+  const client = await trace.step("client", () => buildClient(hamur))
   hamur.manifest = client.manifest
   const deploymentId = vercelDeploymentId(hamur)
   if (deploymentId) hamur.manifest.deploymentId = deploymentId
@@ -124,45 +123,61 @@ async function compile(
   await hamur.hooks.callHook("build:manifest", hamur.manifest)
   emitIcons(hamur)
   emitMetadataImages(hamur)
-  await closeUnreachedHandlers(hamur, clientOutDir(hamur))
-  const sizes = await clientSizes(hamur)
+  await trace.step("close-unreached", () => closeUnreachedHandlers(hamur, clientOutDir(hamur)))
+  const sizes = await trace.step("client-sizes", () => clientSizes(hamur))
   const unreached = unreachedWarning(hamur)
   if (unreached) log.warn(diagnostic("HAMUR_W1186", unreached))
-  const assetsWarning = await serverAssetsWarning(hamur)
+  const assetsWarning = await trace.step("server-assets-warning", () => serverAssetsWarning(hamur))
   if (assetsWarning) log.warn(diagnostic("HAMUR_W1187", assetsWarning))
-  const serverStart = performance.now()
-  const server = await buildServer(hamur, false, metafiles || analyze !== undefined || !hasRewriter(options.preset))
-  setPhase(hamur.phases, "server", serverStart, performance.now())
-  const refused = rewriteHTMLProblems(hamur, server.metafile)
-  if (refused.length) throw new Error(refused.join("\n"))
-  const license = options.build.license
-  await writeLicenses(hamur, [
-    client.output.metafile,
-    ...(license && license !== true && license.includeServer ? [server.metafile] : []),
-  ])
-  const analyzed =
-    analyze && analyze.mode !== "text"
-      ? await writeAnalyze({
-          mode: analyze.mode,
-          dir: join(options.buildDir, "analyze"),
-          client: {
-            metafile: client.output.metafile!,
-            outdir: clientOutDir(hamur),
-            rootDir: options.rootDir,
-            importMap: hamur.manifest.importMap,
-          },
-          ...(server.metafile
-            ? { server: { metafile: server.metafile, outdir: serverOutDir(hamur), rootDir: options.rootDir } }
-            : {}),
-          insights: analyze.insights,
-        })
-      : undefined
-  const edgeBuild = edge ? await buildServer(hamur, true, metafiles) : undefined
-  if (edge) setPhase(hamur.phases, "server", serverStart, performance.now())
-  await writeRouteManifest(hamur)
-  await copyServerAssets(hamur, serverOutDir(hamur))
-
-  await Bun.write(join(serverOutDir(hamur), "manifest.json"), `${JSON.stringify(hamur.manifest, null, 2)}\n`)
+  const afterServer = async (server: Bun.BuildOutput): Promise<string[] | undefined> => {
+    const refused = rewriteHTMLProblems(hamur, server.metafile)
+    if (refused.length) throw new Error(refused.join("\n"))
+    const license = options.build.license
+    await trace.step("licenses", () =>
+      writeLicenses(hamur, [
+        client.output.metafile,
+        ...(license && license !== true && license.includeServer ? [server.metafile] : []),
+      ]),
+    )
+    if (!analyze || analyze.mode === "text") return undefined
+    const { mode, insights } = analyze
+    return trace.step("analyze", () =>
+      writeAnalyze({
+        mode,
+        dir: join(options.buildDir, "analyze"),
+        client: {
+          metafile: client.output.metafile!,
+          outdir: clientOutDir(hamur),
+          rootDir: options.rootDir,
+          importMap: hamur.manifest.importMap,
+        },
+        ...(server.metafile
+          ? { server: { metafile: server.metafile, outdir: serverOutDir(hamur), rootDir: options.rootDir } }
+          : {}),
+        insights,
+      }),
+    )
+  }
+  const serverMetafile = metafiles || analyze !== undefined || !hasRewriter(options.preset)
+  let server!: Bun.BuildOutput
+  let analyzed: string[] | undefined
+  let edgeBuild: Bun.BuildOutput | undefined
+  // The server phase ends after the edge bundle when there is one.
+  if (edge)
+    await trace.step("server", async () => {
+      server = await buildServer(hamur, false, serverMetafile)
+      analyzed = await afterServer(server)
+      edgeBuild = await buildServer(hamur, true, metafiles)
+    })
+  else {
+    server = await trace.step("server", () => buildServer(hamur, false, serverMetafile))
+    analyzed = await afterServer(server)
+  }
+  await trace.step("route-manifest", () => writeRouteManifest(hamur))
+  await trace.step("server-assets", () => copyServerAssets(hamur, serverOutDir(hamur)))
+  await trace.step("manifest-json", () =>
+    Bun.write(join(serverOutDir(hamur), "manifest.json"), `${JSON.stringify(hamur.manifest, null, 2)}\n`),
+  )
   return {
     client: client.output,
     server,
@@ -210,95 +225,110 @@ async function runSteps(
   { force = false, debug = false, analyze, checkLinks = false }: BuildOptions,
   covered: { open: boolean },
 ): Promise<BuildOutputs> {
-  const { options } = hamur
+  const { options, trace } = hamur
   const log = buildLogger("hamur")
-  const checksStart = performance.now()
-  const preset = getPreset(options.preset)
-  await checkPreset(hamur, preset)
-  if (options.build.extractAsyncDataHandlers && runtimeName(options.preset) !== "static")
-    log.warn(diagnostic("HAMUR_W1188", "build.extractAsyncDataHandlers applies to the static preset only"))
-  await checkManifest(hamur)
-  checkServiceWorkerConflict(hamur)
-  checkVersionFile(hamur)
-  scanIcons(hamur)
-  checkMetadataImages(hamur)
-  await transportFiles(hamur)
-  covered.open = true
-  await hamur.hooks.callHook("build:before")
-  if (hasNoPages(hamur))
-    log.warn(diagnostic("HAMUR_W1189", `No pages in ${pagesLabel(options)}; the build serves server routes only`))
-  for (const warning of await unknownLayouts(hamur.routes, hamur.layouts, options.rootDir))
-    log.warn(diagnostic("HAMUR_W1190", warning))
-  for (const warning of await unknownDocuments(hamur.routes, hamur.documents, options.rootDir))
-    log.warn(diagnostic("HAMUR_W1191", warning))
-  for (const warning of hiddenChildren(hamur.routes, options.rootDir)) log.warn(diagnostic("HAMUR_W1238", warning))
-  const ruleProblems = [
-    ...appRuleNameProblems(
-      hamur.routeRules,
-      hamur.layouts.map((layout) => layout.name),
-    ),
-    ...shellRuleProblems(hamur.routeRules, Boolean(options.experimental.islands), hamur.adapter),
-    ...isrCookieProblems(hamur.routeRules, preset.name),
-  ]
-  if (ruleProblems.length) throw new Error(ruleProblems.join("\n"))
-  const graphqlWarning = await graphqlOffWarning(hamur)
-  if (graphqlWarning) log.warn(diagnostic("HAMUR_W1192", graphqlWarning))
-  for (const warning of await scriptsWarnings(hamur)) log.warn(diagnostic("HAMUR_W1193", warning))
-  for (const warning of ambiguousRoutes(hamur.routes, hamur.serverRoutes, options.rootDir))
-    log.warn(diagnostic("HAMUR_W1194", warning))
-  const revalidate = options.server.revalidate
-  const hidden =
-    revalidate &&
-    revalidatePathClash(
-      revalidate.path ?? REVALIDATE_PATH,
-      hamur.routes,
-      hamur.serverRoutes,
-      options.rootDir,
-      options.app.caseSensitive,
-    )
-  if (hidden) throw new Error(hidden)
-  for (const warning of unexportedRoutes(hamur)) log.warn(diagnostic("HAMUR_W1195", warning))
-  for (const warning of metaWithoutRoute(hamur)) log.warn(diagnostic("HAMUR_W1196", warning))
-  for (const warning of serverBundles(hamur)?.warnings ?? []) log.warn(diagnostic("HAMUR_W1198", warning))
-  const noindex = modeNoindexWarning(options, process.env)
-  if (noindex) log.warn(diagnostic("HAMUR_W1243", noindex))
+  const preset = await trace.step("checks", async () => {
+    const preset = getPreset(options.preset)
+    await checkPreset(hamur, preset)
+    if (options.build.extractAsyncDataHandlers && runtimeName(options.preset) !== "static")
+      log.warn(diagnostic("HAMUR_W1188", "build.extractAsyncDataHandlers applies to the static preset only"))
+    await checkManifest(hamur)
+    checkServiceWorkerConflict(hamur)
+    checkVersionFile(hamur)
+    scanIcons(hamur)
+    checkMetadataImages(hamur)
+    await transportFiles(hamur)
+    covered.open = true
+    await hamur.hooks.callHook("build:before")
+    if (hasNoPages(hamur))
+      log.warn(diagnostic("HAMUR_W1189", `No pages in ${pagesLabel(options)}; the build serves server routes only`))
+    for (const warning of await unknownLayouts(hamur.routes, hamur.layouts, options.rootDir))
+      log.warn(diagnostic("HAMUR_W1190", warning))
+    for (const warning of await unknownDocuments(hamur.routes, hamur.documents, options.rootDir))
+      log.warn(diagnostic("HAMUR_W1191", warning))
+    for (const warning of hiddenChildren(hamur.routes, options.rootDir)) log.warn(diagnostic("HAMUR_W1238", warning))
+    const ruleProblems = [
+      ...appRuleNameProblems(
+        hamur.routeRules,
+        hamur.layouts.map((layout) => layout.name),
+      ),
+      ...shellRuleProblems(hamur.routeRules, Boolean(options.experimental.islands), hamur.adapter),
+      ...isrCookieProblems(hamur.routeRules, preset.name),
+    ]
+    if (ruleProblems.length) throw new Error(ruleProblems.join("\n"))
+    const graphqlWarning = await graphqlOffWarning(hamur)
+    if (graphqlWarning) log.warn(diagnostic("HAMUR_W1192", graphqlWarning))
+    for (const warning of await scriptsWarnings(hamur)) log.warn(diagnostic("HAMUR_W1193", warning))
+    for (const warning of ambiguousRoutes(hamur.routes, hamur.serverRoutes, options.rootDir))
+      log.warn(diagnostic("HAMUR_W1194", warning))
+    const revalidate = options.server.revalidate
+    const hidden =
+      revalidate &&
+      revalidatePathClash(
+        revalidate.path ?? REVALIDATE_PATH,
+        hamur.routes,
+        hamur.serverRoutes,
+        options.rootDir,
+        options.app.caseSensitive,
+      )
+    if (hidden) throw new Error(hidden)
+    for (const warning of unexportedRoutes(hamur)) log.warn(diagnostic("HAMUR_W1195", warning))
+    for (const warning of metaWithoutRoute(hamur)) log.warn(diagnostic("HAMUR_W1196", warning))
+    for (const warning of serverBundles(hamur)?.warnings ?? []) log.warn(diagnostic("HAMUR_W1198", warning))
+    const noindex = modeNoindexWarning(options, process.env)
+    if (noindex) log.warn(diagnostic("HAMUR_W1243", noindex))
 
-  for (const owned of [
-    "public",
-    "server",
-    "server-edge",
-    "hamur.json",
-    "report.json",
-    "wrangler.json",
-    ".hamur-license.md",
-  ])
-    await rm(join(options.outputDir, owned), { recursive: true, force: true })
+    for (const owned of [
+      "public",
+      "server",
+      "server-edge",
+      "hamur.json",
+      "report.json",
+      "trace.json",
+      "wrangler.json",
+      ".hamur-license.md",
+    ])
+      await rm(join(options.outputDir, owned), { recursive: true, force: true })
 
-  if (force) await rm(buildCacheDir(options.cacheDir), { recursive: true, force: true })
+    if (force) await rm(buildCacheDir(options.cacheDir), { recursive: true, force: true })
+    return preset
+  })
   const edge = options.preset === "vercel" && options.vercel.runtime !== "edge" && hasEdgeRule(hamur.routeRules)
   const cacheStart = performance.now()
-  setPhase(hamur.phases, "checks", checksStart, cacheStart)
-  const cache = options.build.cache && !analyze ? await openBuildCache(hamur) : undefined
+  const cached = options.build.cache && !analyze
+  const opened = cached
+    ? await trace.step("cache", async () => {
+        const cache = await openBuildCache(hamur)
+        return { cache, lookup: await cache.restore() }
+      })
+    : undefined
+  if (!cached) trace.add("cache", cacheStart, cacheStart)
+  const cache = opened?.cache
+  const lookup = opened?.lookup
+  const cacheEnd = performance.now()
   let built: Compiled | undefined
   let sizes: ClientSizes
-  const lookup = cache ? await cache.restore() : undefined
-  const cacheEnd = performance.now()
-  setPhase(hamur.phases, "cache", cacheStart, cache ? cacheEnd : cacheStart)
   if (lookup && !lookup.restored) log.debug(`Build cache: miss, ${lookup.reason}`)
   if (cache && lookup?.restored) {
     hamur.manifest = (await Bun.file(join(serverOutDir(hamur), "manifest.json")).json()) as Manifest
-    await closeUnreachedHandlers(hamur, clientOutDir(hamur))
-    sizes = await clientSizes(hamur)
+    await trace.step("close-unreached", () => closeUnreachedHandlers(hamur, clientOutDir(hamur)))
+    sizes = await trace.step("client-sizes", () => clientSizes(hamur))
     const unreached = unreachedWarning(hamur)
     if (unreached) log.warn(diagnostic("HAMUR_W1186", unreached))
     log.info(`Build cache: restored the client and server build (${cache.key.slice(0, 12)})`)
-    for (const phase of ["client", "server", "store"] as const) setPhase(hamur.phases, phase, cacheEnd)
+    for (const phase of ["client", "server", "store"] as const) trace.add(phase, cacheEnd, cacheEnd)
   } else {
     built = await compile(hamur, edge, cache !== undefined, analyze)
     sizes = built.sizes
-    const storeStart = performance.now()
-    await cache?.store([built.client.metafile, built.server.metafile, built.edge?.metafile])
-    setPhase(hamur.phases, "store", storeStart, cache ? performance.now() : storeStart)
+    const compiled = built
+    if (cache)
+      await trace.step("store", () =>
+        cache.store([compiled.client.metafile, compiled.server.metafile, compiled.edge?.metafile]),
+      )
+    else {
+      const storeStart = performance.now()
+      trace.add("store", storeStart, storeStart)
+    }
   }
   await mkdir(options.outputDir, { recursive: true })
   const source = presetSource(preset.name)
@@ -327,67 +357,86 @@ async function runSteps(
     ...(hamur.routeFilter ? { routeFilter: hamur.routeFilter.patterns } : {}),
   }
   const writeInfo = () => Bun.write(join(options.outputDir, "hamur.json"), `${JSON.stringify(info, null, 2)}\n`)
-  const prerenderStart = performance.now()
-  await writeInfo()
-
-  const prerendered = await prerender(hamur, preset, { force, debug })
-  await writePayloadList(hamur, prerendered.payloads)
-  await writeFixedParams(hamur, serverOutDir(hamur))
-  await writeShells(hamur, serverOutDir(hamur))
-  if (edge) {
-    await writeFixedParams(hamur, edgeOutDir(hamur))
-    await writeShells(hamur, edgeOutDir(hamur))
-  }
-  await checkRedirectFiles(hamur, prerendered.pages)
-  if (preset.prerender === undefined && staticWouldDo(hamur, prerendered.routes)) log.info(STATIC_HINT)
-  const servedFiles = new Set([...prerendered.routes, ...prerendered.isr]).size
-  if (preset.prerender === undefined && options.site.tenants?.length && servedFiles)
-    log.warn(
-      diagnostic(
-        "HAMUR_W1199",
-        `site.tenants: ${servedFiles} prerendered ${servedFiles === 1 ? "path renders" : "paths render"} on demand for a tenant host; the prerendered files carry the base site`,
-      ),
-    )
-  const cached = cachedPaths(hamur)
-  if (prerendered.routes.length || prerendered.isr.length || cached.length) {
-    info.prerendered = prerendered.routes.toSorted()
-    if (prerendered.isr.length) info.isr = prerendered.isr
-    if (cached.length) info.cached = cached
+  const { prerendered, checkPass } = await trace.step("prerender", async () => {
     await writeInfo()
-  }
-  const checkPass = checkLinks && preset.prerender === undefined
-  if (checkLinks && !checkPass) log.info("--check-links: the static preset checks links while it prerenders")
-  const outputStart = performance.now()
-  setPhase(hamur.phases, "prerender", prerenderStart, outputStart)
-  await hamur.hooks.callHook("prerender:done", prerendered.pages, {
-    checkOnly: false,
-    checkNext: checkPass,
-    failed: prerendered.failed,
-    exists: prerendered.exists,
-    linksReported: false,
-  })
-  covered.open = false
-  await writeEmitted(hamur, join(options.outputDir, "public"))
-  if (options.build.clientBundle === "inline" && options.app.scripts) await inlineDocuments(hamur)
-  await buildServiceWorker(hamur, prerendered.pages)
-  const versionTime = await writeVersionFile(hamur, Date.parse(info.buildTime))
-  if (versionTime !== undefined) await keepBuilds(hamur, versionTime)
-  if (options.build.compressPublic && preset.serveStatic)
-    await compressPublic(join(options.outputDir, "public"), options.build.compressPublic)
-  if (preset.serveStatic)
-    await writePublicAssets(join(options.outputDir, "public"), join(serverOutDir(hamur), "public-assets.json"))
-  if (preset.finalize) await preset.finalize(await presetContext(hamur, prerendered.pages))
-  if (checkPass) await checkLinksPass(hamur, preset, debug)
-  if (preset.prerender) await rm(serverOutDir(hamur), { recursive: true, force: true })
 
-  setPhase(hamur.phases, "output", outputStart, performance.now())
+    const counts: TraceArgs = {}
+    const prerendered = await trace.step(
+      "prerender/pages",
+      async () => {
+        const result = await prerender(hamur, preset, { force, debug })
+        counts.pages = result.pages.length
+        counts.failed = result.failed.length
+        return result
+      },
+      counts,
+    )
+    await writePayloadList(hamur, prerendered.payloads)
+    await writeFixedParams(hamur, serverOutDir(hamur))
+    await writeShells(hamur, serverOutDir(hamur))
+    if (edge) {
+      await writeFixedParams(hamur, edgeOutDir(hamur))
+      await writeShells(hamur, edgeOutDir(hamur))
+    }
+    await checkRedirectFiles(hamur, prerendered.pages)
+    if (preset.prerender === undefined && staticWouldDo(hamur, prerendered.routes)) log.info(STATIC_HINT)
+    const servedFiles = new Set([...prerendered.routes, ...prerendered.isr]).size
+    if (preset.prerender === undefined && options.site.tenants?.length && servedFiles)
+      log.warn(
+        diagnostic(
+          "HAMUR_W1199",
+          `site.tenants: ${servedFiles} prerendered ${servedFiles === 1 ? "path renders" : "paths render"} on demand for a tenant host; the prerendered files carry the base site`,
+        ),
+      )
+    const cachedPathList = cachedPaths(hamur)
+    if (prerendered.routes.length || prerendered.isr.length || cachedPathList.length) {
+      info.prerendered = prerendered.routes.toSorted()
+      if (prerendered.isr.length) info.isr = prerendered.isr
+      if (cachedPathList.length) info.cached = cachedPathList
+      await writeInfo()
+    }
+    const checkPass = checkLinks && preset.prerender === undefined
+    if (checkLinks && !checkPass) log.info("--check-links: the static preset checks links while it prerenders")
+    return { prerendered, checkPass }
+  })
+  await trace.step("output", async () => {
+    await hamur.hooks.callHook("prerender:done", prerendered.pages, {
+      checkOnly: false,
+      checkNext: checkPass,
+      failed: prerendered.failed,
+      exists: prerendered.exists,
+      linksReported: false,
+    })
+    covered.open = false
+    const publicDir = join(options.outputDir, "public")
+    await trace.step("output/emitted", () => writeEmitted(hamur, publicDir))
+    if (options.build.clientBundle === "inline" && options.app.scripts) await inlineDocuments(hamur)
+    await trace.step("output/service-worker", () => buildServiceWorker(hamur, prerendered.pages))
+    await trace.step("output/version-file", async () => {
+      const versionTime = await writeVersionFile(hamur, Date.parse(info.buildTime))
+      if (versionTime !== undefined) await keepBuilds(hamur, versionTime)
+    })
+    const compress = options.build.compressPublic
+    if (compress && preset.serveStatic) await trace.step("output/compress", () => compressPublic(publicDir, compress))
+    if (preset.serveStatic)
+      await trace.step("output/public-assets", () =>
+        writePublicAssets(publicDir, join(serverOutDir(hamur), "public-assets.json")),
+      )
+    const finalize = preset.finalize
+    if (finalize)
+      await trace.step("output/finalize", async () => finalize(await presetContext(hamur, prerendered.pages)))
+    if (checkPass) await checkLinksPass(hamur, preset, debug)
+    if (preset.prerender) await rm(serverOutDir(hamur), { recursive: true, force: true })
+  })
+
+  const report = trace.step("report", () => createReport(hamur, sizes, prerendered.routes))
   const outputs = {
     client: built?.client ?? notBuilt(),
     server: built?.server ?? notBuilt(),
     ...(built?.analyzed ? { analyzed: built.analyzed } : {}),
     report: {
-      ...createReport(hamur, sizes, prerendered.routes),
-      phases: { ...hamur.phases } as Record<BuildPhase, PhaseTime>,
+      ...report,
+      phases: phasesOf(trace),
       cache: !cache ? "off" : lookup?.restored ? "hit" : "miss",
     } satisfies BuildReport,
   }
