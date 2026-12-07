@@ -1,5 +1,6 @@
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { basename, join } from "node:path"
+import { summaryOfTail } from "./measure.ts"
 
 /** Every build of the scenario, so two outputs of one tree are equal byte for byte but for `report.json` and `trace.json`. */
 export const BUILD_ENV = { SOURCE_DATE_EPOCH: "1767225600" }
@@ -43,4 +44,12 @@ export async function keep(dir: string, name: string, files: Record<string, stri
   const out = join(dir, "kept", slug(name))
   await mkdir(out, { recursive: true })
   for (const [from, as] of Object.entries(files)) await copyFile(from, join(out, basename(as)))
+}
+
+const TAIL_BYTES = 64 * 1024
+
+/** `phases` and `cache` of a `report.json`, read from its last bytes: with the routes of 45,000 pages it is over 500 MB, and parsed whole it stays in the heap. */
+export async function readBuildSummary<T>(path: string): Promise<T> {
+  const file = Bun.file(path)
+  return summaryOfTail<T>(await file.slice(Math.max(0, file.size - TAIL_BYTES)).text())
 }

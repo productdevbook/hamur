@@ -9,6 +9,7 @@ import { BUILD_ENV, fmt, PAGE, removeBuilt, row } from "./util.ts"
 
 const DURATION = 10
 const WARMUP = 3
+const START_TIMEOUT_MS = 180_000
 const HAMUR = join(import.meta.dir, "../../packages/hamur/bin/hamur.ts")
 const ROLES = ["deep", "data", "api"] as const
 
@@ -46,7 +47,13 @@ export async function ssrRows(
   const pages = ROLES.map((role) => ({ role, route: plan.routes.find((route) => route.role === role)! }))
   const start = () => {
     const port = freePort()
-    return startProcess(dir, ["bun", ".output/server/index.mjs"], port, (origin) => inMarker(origin, home))
+    return startProcess(
+      dir,
+      ["bun", ".output/server/index.mjs"],
+      port,
+      (origin) => inMarker(origin, home),
+      START_TIMEOUT_MS,
+    )
   }
 
   let check: RouteCheck | undefined

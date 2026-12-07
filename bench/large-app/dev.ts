@@ -128,7 +128,12 @@ export async function devRows(
             for (const kind of KINDS) {
               const edit = await editor(dir, plan.edits[kind].file)
               const url = `${dev.origin}${plan.edits[kind].route}`
-              await page.goto(url)
+              try {
+                await page.goto(url)
+              } catch (error) {
+                failures.push(`HMR ${kind}: ${error instanceof Error ? error.message : String(error)}`)
+                continue
+              }
               const token = `LA-EDIT:${i}`
               const start = performance.now()
               await edit.apply(i)
