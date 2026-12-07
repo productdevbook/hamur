@@ -111,7 +111,9 @@ let root: RootLogger | undefined
 const named = new Map<string, Logger>()
 let defaultBuildSink: LogSink | undefined
 let buildFormat: LogFormat | false = "pretty"
-const buildSwitch = createSinkSwitch(() => defaultBuildSink)
+let cliDefaultSink: LogSink | undefined
+const effectiveDefault = (): LogSink | undefined => cliDefaultSink ?? defaultBuildSink
+const buildSwitch = createSinkSwitch(effectiveDefault)
 
 function createBuildLogger(): RootLogger {
   const proc = runtimeProcess()
@@ -163,5 +165,21 @@ export function setBuildLogLevel(level: LogLevel | "silent"): LogLevel | "silent
  */
 export function setBuildLogSink(factory: LogSinkFactory | undefined): void {
   root ??= createBuildLogger()
-  buildSwitch.set(factory?.({ level: root.level, format: buildFormat, defaultSink: defaultBuildSink }))
+  const defaultSink: LogSink = { write: (record) => effectiveDefault()?.write(record) }
+  buildSwitch.set(
+    factory?.({
+      level: root.level,
+      format: buildFormat,
+      defaultSink: effectiveDefault() === undefined ? undefined : defaultSink,
+    }),
+  )
+}
+
+/**
+ * The CLI's replacement of the default sink, in a slot of its own: `setBuildLogSink`, and so a module's `setLogSink`,
+ * changes where records go in place of the default sink and never removes this one. `undefined` ends it.
+ */
+export function setBuildDefaultSink(factory: LogSinkFactory | undefined): void {
+  root ??= createBuildLogger()
+  cliDefaultSink = factory?.({ level: root.level, format: buildFormat, defaultSink: defaultBuildSink })
 }

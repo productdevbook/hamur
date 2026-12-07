@@ -3,7 +3,9 @@ import pkg from "../../package.json" with { type: "json" }
 import {
   consoleToStderr,
   createConsoleSink,
-  setBuildLogSink,
+  addBuildLogSink,
+  setBuildDefaultSink,
+  type LogSinkFactory,
   toJsonObject,
   useColor,
   type LogRecord,
@@ -242,51 +244,42 @@ export function createOutput(options: {
     collect(diagnostic, diagnostic.code === undefined)
   }
 
-  function logSink():
-    ((defaultSink: LogSink | undefined, logFormat: "json" | "pretty" | false) => LogSink) | undefined {
-    if (format === "github")
-      return (defaultSink) => ({
-        write(entry) {
-          defaultSink?.write(entry)
-          if (isWarnOrUp(entry)) {
+  const quiet: LogSinkFactory = () => ({ write() {} })
+  const takesDefault = format === "agent" || format === "jsonl"
+  const collector: LogSink | undefined =
+    format === "github"
+      ? {
+          write(entry) {
+            if (!isWarnOrUp(entry)) return
             const diagnostic = recordDiagnostic(entry, rootDir)
             if (diagnostic.code !== undefined) collect(diagnostic)
-          }
-        },
-      })
-    if (format === "agent")
-      return () => ({
-        write(entry) {
-          if (isWarnOrUp(entry)) fromRecord(entry)
-        },
-      })
-    if (format === "json")
-      return (_, logFormat) => {
-        const plain = logFormat === false ? undefined : createConsoleSink(logFormat)
-        return {
-          write(entry) {
-            plain?.write(entry)
-            if (isWarnOrUp(entry)) fromRecord(entry)
           },
         }
-      }
-    if (format === "jsonl")
-      return () => ({
-        write(entry) {
-          if (isWarnOrUp(entry)) {
-            const diagnostic = recordDiagnostic(entry, rootDir)
-            if (diagnostic.code !== undefined) return collect(diagnostic)
+      : format === "agent" || format === "json"
+        ? {
+            write(entry) {
+              if (isWarnOrUp(entry)) fromRecord(entry)
+            },
           }
-          const line: Record<string, unknown> = { type: "log", ...toJsonObject(entry) }
-          line.type = "log"
-          record(line)
-        },
-      })
-    return undefined
+        : format === "jsonl"
+          ? {
+              write(entry) {
+                if (isWarnOrUp(entry)) {
+                  const diagnostic = recordDiagnostic(entry, rootDir)
+                  if (diagnostic.code !== undefined) return collect(diagnostic)
+                }
+                const line: Record<string, unknown> = { type: "log", ...toJsonObject(entry) }
+                line.type = "log"
+                record(line)
+              },
+            }
+          : undefined
+  const removeCollector = collector ? addBuildLogSink(collector) : () => {}
+  if (takesDefault) setBuildDefaultSink(quiet)
+  const releaseLogs = () => {
+    removeCollector()
+    if (takesDefault) setBuildDefaultSink(undefined)
   }
-
-  const sink = logSink()
-  if (sink) setBuildLogSink(({ defaultSink, format: logFormat }) => sink(defaultSink, logFormat))
   if (format === "json" || format === "jsonl") consoleToStderr()
 
   const signals = ["SIGINT", "SIGTERM"] as const
@@ -387,7 +380,7 @@ export function createOutput(options: {
   function finish(code: number): void {
     ended = code
     stopListening()
-    if (sink) setBuildLogSink(undefined)
+    releaseLogs()
     if (handedOff) return
     const status = statusOf(code)
     const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length
@@ -463,7 +456,7 @@ export function createOutput(options: {
       streaming = true
       stopListening()
       if (format === "agent")
-        setBuildLogSink(({ format: logFormat }) =>
+        setBuildDefaultSink(({ format: logFormat }) =>
           logFormat === false ? { write() {} } : createConsoleSink(logFormat),
         )
     },
@@ -471,7 +464,7 @@ export function createOutput(options: {
     handOff() {
       handedOff = true
       stopListening()
-      if (sink) setBuildLogSink(undefined)
+      releaseLogs()
       if (format !== "text" && format !== "github") consoleToStderr()
     },
     found(given, root) {

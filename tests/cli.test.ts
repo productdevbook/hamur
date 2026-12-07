@@ -2646,3 +2646,63 @@ describe("commands that run until stopped, and output a child writes", () => {
     expect(result.stderr).toContain("logged by a page")
   }, 90_000)
 })
+
+describe("build diagnostics for every reader", () => {
+  const person = (extra: Record<string, string> = {}) => {
+    const { HAMUR_FORMAT: _format, FORCE_COLOR: _force, ...env } = cleanEnv()
+    return { ...env, AI_AGENT: "0", CI: "false", ...extra }
+  }
+
+  const warning = 'Unknown export "laod" in app/pages/index.load.ts'
+  const loadFile = { "app/pages/index.load.ts": `export const laod = 1;\nexport const load = () => ({});\n` }
+  const moduleSink = {
+    "modules/sink.ts": `import { defineModule, setLogSink } from "hamur/kit";
+export default defineModule({ meta: { name: "sink" }, setup() { setLogSink(new URL("./writer.ts", import.meta.url).pathname); } });`,
+    "modules/writer.ts": `import { defineLogSink } from "hamur/server";
+export default defineLogSink(() => ({ write(record) { console.error("module sink: " + record.msg); } }));`,
+  }
+  const withModule = `import sink from "./modules/sink.ts";\nexport default { framework: "fake", modules: [sink] };`
+
+  for (const [name, files, config] of [
+    ["without a module sink", loadFile, undefined],
+    ["with a module that calls setLogSink", { ...loadFile, ...moduleSink }, withModule],
+  ] as const) {
+    test(`a load-file warning logged after the modules ran is a diagnostic in json and jsonl, ${name}`, async () => {
+      const app = await fakeApp({ ...files }, config)
+      const json = await hamur(["build", app.root, "--format", "json"], { cwd: app.root, env: person() })
+      expect(json.code, json.stderr).toBe(0)
+      const document = JSON.parse(json.stdout) as {
+        counts: { warnings: number }
+        diagnostics: Array<{ code?: string; severity: string; file?: string }>
+      }
+      expect(document.counts.warnings).toBe(1)
+      expect(document.diagnostics).toMatchObject([{ code: "HAMUR_W1242", severity: "warning", file: "app/pages/index.load.ts" }])
+      if (config) expect(json.stderr).toContain("module sink: ")
+
+      const jsonl = await hamur(["build", app.root, "--format", "jsonl"], { cwd: app.root, env: person() })
+      expect(jsonl.code, jsonl.stderr).toBe(0)
+      const records = jsonl.stdout
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as { type: string; code?: string })
+      expect(records.filter((entry) => entry.type === "diagnostic").map((entry) => entry.code)).toEqual(["HAMUR_W1242"])
+    }, 120_000)
+
+    test(`the same warning is a finding in agent and one ::warning in github, ${name}`, async () => {
+      const app = await fakeApp({ ...files }, config)
+      const agent = await hamur(["build", app.root, "--format", "agent"], { cwd: app.root, env: person() })
+      expect(agent.code, agent.stderr).toBe(0)
+      expect(agent.stdout.split("\n")[0]).toContain("1 warning")
+      expect(agent.stdout).toContain(`warning HAMUR_W1242 app/pages/index.load.ts:1:14 ${warning}`)
+
+      const actions = await hamur(["build", app.root], {
+        cwd: app.root,
+        env: person({ CI: "true", GITHUB_ACTIONS: "true", GITHUB_WORKSPACE: app.root }),
+      })
+      expect(actions.code, actions.stderr).toBe(0)
+      const annotations = actions.stderr.split("\n").filter((line) => line.startsWith("::warning"))
+      expect(annotations).toHaveLength(1)
+      expect(annotations[0]).toContain("file=app/pages/index.load.ts")
+    }, 120_000)
+  }
+})

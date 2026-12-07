@@ -12,6 +12,11 @@ test("parseDiagnosticMessage reads the location, the code and the text, and the 
     code: "HAMUR_W1242",
     text,
   })
+  expect(
+    parseDiagnosticMessage(
+      `app/x.load.ts:3:14: ${diagnostic("HAMUR_W1242", text)}\n  3 | export const laod = 1;\n    |              ^`,
+    ),
+  ).toEqual({ at: "app/x.load.ts:3:14", code: "HAMUR_W1242", text })
   expect(parseDiagnosticMessage(`HAMUR_W1242 ${text}; see ${diagnosticURL("HAMUR_W1227")}`)).toBeUndefined()
   expect(parseDiagnosticMessage(`HAMUR_W1242 ${text}; see https://example.com/errors/HAMUR_W1242`)).toBeUndefined()
   expect(parseDiagnosticMessage(`HAMUR_W9999 ${text}; see ${diagnosticURL("HAMUR_W1242")}`)).toBeUndefined()

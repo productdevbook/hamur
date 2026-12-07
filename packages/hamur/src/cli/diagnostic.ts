@@ -31,7 +31,7 @@ export interface Diagnostic {
   stack?: string
 }
 
-const CODED = /^(?:(.+?): )?(HAMUR_[EW]\d{4}) ([\s\S]*); see (\S+)$/
+const CODED = /^(?:(.+?): )?(HAMUR_[EW]\d{4}) ([\s\S]*?); see (\S+)(?:\n[\s\S]*)?$/
 const POSITIONED = /^([^\s:][^\n]*?):(\d+):(\d+): ([\s\S]*)$/
 const LOCATION = /^(.*?)(?::(\d+)(?::(\d+))?)?$/
 
@@ -40,7 +40,7 @@ const isCode = (code: string): code is DiagnosticCode => Object.hasOwn(DIAGNOSTI
 export const rowOf = (code: string): DiagnosticRow | undefined =>
   isCode(code) ? (DIAGNOSTICS[code] as DiagnosticRow) : undefined
 
-/** A message in the form `[<at>: ]<code> <text>; see <url>`, the URL the code's own. */
+/** A message in the form `[<at>: ]<code> <text>; see <url>`, the URL the code's own, with the source lines of a position under it. */
 export function parseDiagnosticMessage(
   message: string,
 ): { at?: string; code: DiagnosticCode; text: string } | undefined {
