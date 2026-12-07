@@ -11,6 +11,8 @@ function createRegistry(): Registry {
   return {
     register(entries) {
       for (const [symbol, value] of Object.entries(entries)) {
+        // A module Bun evaluates again in a live page (a second Qwik core after a failed build) would hand the page's container another copy's segments; the page keeps its own until it reloads.
+        if (symbols.has(symbol)) continue
         symbols.set(symbol, value)
         for (const resolve of waiting.get(symbol) ?? []) resolve(value)
         waiting.delete(symbol)

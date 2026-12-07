@@ -136,14 +136,16 @@ browserDescribe("qwik · dev", () => {
           (status) => status === 500,
           "the failed client build",
         )
+        // The old document shows the overlay too; written before the reloaded one is in, the fix would reach the reload instead of reloading it.
+        await page.evaluate("window.beforeFailedReload = true")
         await page.session.send("Page.reload", {})
         const overlay = await page.waitFor(
           () =>
             page.evaluate<string>(
-              `(() => { const overlay = document.querySelector("bun-hmr"); return overlay && getComputedStyle(overlay).display === "block" ? overlay.shadowRoot?.textContent ?? "" : "" })()`,
+              `(() => { if (window.beforeFailedReload || document.readyState !== "complete") return ""; const overlay = document.querySelector("bun-hmr"); return overlay && getComputedStyle(overlay).display === "block" ? overlay.shadowRoot?.textContent ?? "" : "" })()`,
             ),
           (text) => text.includes("C02"),
-          "Bun's overlay with the optimizer error",
+          "Bun's overlay with the optimizer error in the reloaded page",
         )
         expect(overlay).toMatch(
           /app\/components\/counter\.tsx(?:\(\d+,\d+\))?: error C02: Reference to identifier 'local' can not be used inside a Qrl\(\$\) scope because it's a function/,
@@ -154,6 +156,7 @@ browserDescribe("qwik · dev", () => {
         await reloaded(page, documents, "a reload after the fix")
         await page.waitForLines(["Qwik dev", "Count: 0"])
         await counts(page)
+        expect(page.console.filter((entry) => /TypeError|QWIK ERROR/.test(entry.text))).toEqual([])
       },
     )
   })

@@ -54,7 +54,7 @@ The browser entry. It imports nothing of Qwik: the document resumes through Qwik
 
 ### `@hamur/adapter-qwik/dev`
 
-`registerSymbols(symbols: Record<string, unknown>): void` holds the segments of a module that `hamur dev` compiled, by the symbol name their QRL carries.
+`registerSymbols(symbols: Record<string, unknown>): void` holds the segments of a module that `hamur dev` compiled, by the symbol name their QRL carries; a symbol keeps the first segment registered for it, so a module Bun evaluates again in a live page does not replace the segments the page runs with.
 
 Under `hamur dev` Bun's dev bundler gives a segment no URL of its own, so each `$` function stays in its file, the optimizer step appends a `registerSymbols` call with every segment of the file (Qwik's own core included) under its dev symbol, `<name>_<hash>` such as `pages_component_button_q_e_click_Pb0PikIx7P0`, and the server writes `<app.baseURL>_hamur/qwik/<symbol>.js` for each. The dev server answers that URL with a module that waits for the page's modules to register the symbol; a symbol no module of the page registers fails after 10 seconds with `Qwik symbol run_qrl_run_2xRpqnukrhk is not in a module this page loaded` in the console. A production client has none of this.
 
