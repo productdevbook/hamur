@@ -78,6 +78,8 @@ export interface DevVirtual {
   close(socket: ReloadSocket): void
   /** How many `reload` calls ran; a caller compares it before and after to know whether one happened. */
   reloadCount(): number
+  /** How many open pages run the client bundle, and so take Bun's hot updates. */
+  clientPages(): number
   /** Makes every open script-free page reload. */
   reloadBare(): void
   /** Tells every open page whether the server is rebuilding or failed to, for the badge. */
@@ -469,6 +471,7 @@ export function createDevVirtual(
       for (const socket of sockets) socket.send(reloadMessage(String(reloads)))
     },
     reloadCount: () => reloads,
+    clientPages: () => [...sockets].filter((socket) => !socket.data.bare).length,
     status(state) {
       const message = JSON.stringify({ type: "status", state })
       for (const socket of sockets) socket.send(message)

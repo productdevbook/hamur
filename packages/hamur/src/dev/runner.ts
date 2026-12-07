@@ -163,6 +163,8 @@ const SERVER_ONLY = /\.server\.[cm]?[jt]sx?$/
 const DATA_FILE = /\.(?:json5?|jsonc|toml|ya?ml|xml|txt|text|md|markdown)$/
 
 const WATCH_ARM_MS = 3_000
+/** How long a server rebuild waits for Bun's dev bundler to send an open page the update of the same save. */
+const CLIENT_FIRST_MS = 5_000
 
 const log = (line: string) => buildLogger("hamur").info(line)
 
@@ -346,9 +348,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   const devHandlers = await loadDevHandlers(hamur)
 
   const clientLoads = createClientLoads(() => virtual.tick())
-  const expectLoads = (files: string[]) => {
-    if (hamur.options.devServer.hmr) clientLoads.expect(files).catch(report)
-  }
+  const expectLoads = (files: string[]): Promise<void> =>
+    hamur.options.devServer.hmr ? clientLoads.expect(files).catch(report) : Promise.resolve()
   const virtual = createDevVirtual(
     hamur,
     devDir,
@@ -495,8 +496,12 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
 
   let seen = 0
   let handled = 0
-  const waiting: (() => void)[] = []
-  const settled = () => (handled === seen ? undefined : new Promise<void>((done) => waiting.push(done)))
+  const waiting: { upTo: number; done: () => void }[] = []
+  /** Waits for the saves seen so far, not for the ones after: a file saved again and again would hold the caller forever. */
+  const settled = () => {
+    const upTo = seen
+    return handled >= upTo ? undefined : new Promise<void>((done) => waiting.push({ upTo, done }))
+  }
   const modules = new Set(moduleFiles(hamur.options.modules))
   const watchedFiles = new Set([
     ...devHandlerFiles(hamur),
@@ -751,6 +756,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     })
     if (file) return (await guardPublic(request, peer)) ?? ruleHeaders(request, file)
     // Bun's HMR can reload the page before the server rebuild for the same edit is done; answer from the new worker.
+    // The wait can outlast Bun's idle timeout, which would close the connection instead of answering.
+    server.timeout(incoming, 0)
     await catchUp()
     if (!owned && (doorFailure || ssr.startupError())) return null
     if (doorFailure && request.headers.get("accept")?.includes("text/html"))
@@ -1305,9 +1312,12 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
         .changed(files)
         .then((written) => expectLoads(written))
         .catch(report)
-      if (poll === false) expectLoads(files)
+      const loads = poll === false ? expectLoads(files) : undefined
+      // A server rebuild runs its plugins on this thread, where Bun's dev bundler runs its own: an open page's update goes first, for up to CLIENT_FIRST_MS.
+      const client = loads && virtual.clientPages() > 0 ? Promise.race([loads, Bun.sleep(CLIENT_FIRST_MS)]) : undefined
       const upTo = seen
       queue = queue
+        .then(() => client)
         .then(() => handle(files))
         .catch(report)
         .then(() => passOn(files))
@@ -1316,10 +1326,14 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
         .catch(report)
         .finally(() => {
           handled = upTo
-          if (handled === seen) for (const done of waiting.splice(0)) done()
+          for (const wait of waiting.filter((wait) => wait.upTo <= handled)) {
+            waiting.splice(waiting.indexOf(wait), 1)
+            wait.done()
+          }
         })
     },
     (file) => {
+      guard.changed(file)
       if (feedsServer(file)) seen++
     },
     ignored,

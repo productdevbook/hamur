@@ -287,6 +287,8 @@ export interface ImportGuard {
   /** The client build only. */
   loadHeaders?: ChainStep
   importScan: ChainStep
+  /** The dev client's guard: a file under the watched roots changed, which may be one the door table was read from. */
+  changed(file: string): void
 }
 
 /** One import the guard has seen and not yet resolved: `chain()` resolves it when a refusal names its importers. */
@@ -339,6 +341,8 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     ...doorDirs.flatMap(({ root, base }) => [root, base]),
   ])
   const deny = buildOptions.importProtection?.[target]?.deny ?? []
+  // Only the dev client's plugin outlives a build, and sees files change between loads; every other one, a dev server generation's included, lives for one build.
+  const lasting = dev && target === "client"
   const refusedMarkers = target === "client" ? SERVER_MARKERS : CLIENT_MARKERS
   const allowedMarkers = target === "client" ? CLIENT_MARKERS : SERVER_MARKERS
   const markerFile = target === "client" ? CLIENT_MARKER_FILE : SERVER_MARKER_FILE
@@ -353,7 +357,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   const scanned = new Set<string>()
   const packageOf = packageNames()
   const resolutions = new Map<string, string | undefined>()
-  const scopes: ScopeCache | undefined = dev ? undefined : new Map()
+  const scopes: ScopeCache = new Map()
   const mapped = (specifier: string, from: string) => mapImport(specifier, from, scopes)
   const handlerDirs = doorDirs.flatMap(({ root, base }) => [root, base])
   const doorBases = doorDirs.map(({ base }) => base)
@@ -363,22 +367,38 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   )
   let builtTable: DoorTable | undefined
   let builtStamps: Array<[string, string]> = []
+  let inputChanged = false
   // A file saved while the table is read gets a stamp no file has, so the next check reads the doors again; a file system stamps a write up to a few ms before the clock read ahead of it, so the margin covers those too.
   const stampOf = (file: string, since = Infinity) => {
     const info = statSync(file, { throwIfNoEntry: false })
     return !info ? "" : info.mtimeMs >= since ? "?" : `${info.ino}:${info.mtimeMs}:${info.size}`
   }
-  // A build's plugin lives for one build; hamur dev keeps the table while the files it was read from stay as they were.
+  // A build's plugin lives for one build; the dev client's keeps the table while the files it was read from stay as they were.
   const doors = () => {
-    if (builtTable) return builtTable
+    if (builtTable && !inputChanged) return builtTable
     const started = Date.now() - STAMP_MARGIN_MS
     const table = doorTable(hamur)
-    if (dev) builtStamps = [...table.inputs].map((file) => [file, stampOf(file, started)])
+    if (lasting) builtStamps = [...table.inputs].map((file) => [file, stampOf(file, started)])
+    inputChanged = false
     return (builtTable = table)
   }
-  /** Bun's dev bundler loads a changed door or definition file again, and that load reads the doors again when one changed. */
-  const refreshDoors = () => {
-    if (dev && builtTable && builtStamps.some(([file, stamp]) => stampOf(file) !== stamp)) builtTable = undefined
+  /**
+   * Bun's dev bundler loads a changed door or definition file again, and that load reads the doors again when one changed.
+   * Only the output and the import checks of a door, a definition or another file the table was read from depend on it, so
+   * only their loads stat its inputs; any load reads it again once the runner reported an input (`changed`).
+   */
+  const refreshDoors = (file: string, full: boolean) => {
+    if (!lasting || !builtTable) return
+    if (
+      inputChanged ||
+      ((full || builtTable.inputs.has(file)) && builtStamps.some(([input, stamp]) => stampOf(input) !== stamp))
+    )
+      builtTable = undefined
+  }
+  /** What the caches below hold follows from the files on disk, so the dev client's guard drops them when one changes. */
+  const changed = (file: string) => {
+    if (builtTable?.inputs.has(file)) inputChanged = true
+    for (const cache of [scopes, packageDirs, resolutions, verdicts, places, reals, builtinsScanned]) cache.clear()
   }
   const virtual = (name: string) =>
     name.startsWith("#hamur/") || inside(name, buildDir) !== undefined || virtualId(name) !== undefined
@@ -420,9 +440,10 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     hamur.templates.filter((template) => template.server).map((template) => `#hamur/${template.filename}`)
   let builtTemplates: Set<string> | undefined
   const isServerTemplate = (path: string) =>
-    dev ? serverTemplates().includes(path) : (builtTemplates ??= new Set(serverTemplates())).has(path)
+    lasting ? serverTemplates().includes(path) : (builtTemplates ??= new Set(serverTemplates())).has(path)
 
-  const packageFile = packageFiles(roots, appDirs, dev ? undefined : new Map())
+  const packageDirs = new Map<string, boolean>()
+  const packageFile = packageFiles(roots, appDirs, packageDirs)
 
   /** A file the import scan reads: the app's own, not a package's, wherever the layer or door that holds it lives. */
   function appModule(file: string): boolean {
@@ -452,7 +473,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
         .filter((file) => !roots.some((root) => inside(file, root) !== undefined))
         .flatMap((file) => packageOf(file) ?? []),
     }
-    if (!dev) builtLexical = facts
+    if (!lasting) builtLexical = facts
     return facts
   }
 
@@ -484,12 +505,12 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     const target = mapped(path, resolveDir)
     // An absolute target resolves the same from every importer's folder.
     const key = isAbsolute(target) ? target : `${resolveDir}\0${path}`
-    if (!dev && resolutions.has(key)) return resolutions.get(key)
+    if (resolutions.has(key)) return resolutions.get(key)
     let file: string | undefined
     try {
       file = appPath(Bun.resolveSync(target, resolveDir))
     } catch {}
-    if (!dev) resolutions.set(key, file)
+    resolutions.set(key, file)
     return file
   }
 
@@ -504,7 +525,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
 
   function verdictOf(path: string, resolveDir: string): Verdict {
     const key = `${resolveDir}\0${path}`
-    const known = dev ? undefined : verdicts.get(key)
+    const known = verdicts.get(key)
     if (known) return known
     const file = resolveFile(path, resolveDir)
     const verdict: Verdict = {
@@ -516,7 +537,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       specifierReason: target === "client" ? clientSpecifierReason(path, true) : undefined,
       denied: matches(deny, path) ? `importProtection.${target}.deny` : undefined,
     }
-    if (!dev) verdicts.set(key, verdict)
+    verdicts.set(key, verdict)
     return verdict
   }
 
@@ -532,7 +553,8 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   function record(file: string, importer: string | undefined): void {
     if (importer === undefined || importer === file) return
     const known = importers.get(file)
-    if (known === undefined || (dev && known !== importer && !reaches(importer, file))) importers.set(file, importer)
+    if (known === undefined || (lasting && known !== importer && !reaches(importer, file)))
+      importers.set(file, importer)
   }
 
   /** Queues an import for `settle`, in the order the build met it; seen again (a reload in `hamur dev`), it moves to the end. */
@@ -541,7 +563,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     const key = "file" in to ? `${importer}\0${to.file}` : `${importer}\0${to.resolveDir}\0${to.specifier}`
     pending.delete(key)
     pending.set(key, { importer, ...to })
-    if (dev && !("file" in to)) indexed(pendingOf, importer).add(key)
+    if (lasting && !("file" in to)) indexed(pendingOf, importer).add(key)
   }
 
   const indexed = (index: Map<string, Set<string>>, importer: string) => {
@@ -585,7 +607,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (!known) into.set(file, [edge])
     else if (!known.some((other) => other.importer === edge.importer && other.specifier === edge.specifier))
       known.push(edge)
-    if (dev) indexed(intoOf, edge.importer).add(file)
+    if (lasting) indexed(intoOf, edge.importer).add(file)
   }
 
   /** Finds an importer of `file`, a module the scan does not read (a package's), by reading the packages the known imports reach until one imports it. */
@@ -695,7 +717,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (!place) {
       const packaged = packageFile(file)
       place = { packaged, folder: packaged ? undefined : folderReason(file, serverDirs, baseDirs) }
-      if (!dev) places.set(file, place)
+      places.set(file, place)
     }
     if (place.packaged) return undefined
     return SERVER_ONLY.test(file) || SERVER_ONLY.test(path) ? ".server file" : place.folder
@@ -706,28 +728,28 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     let real = reals.get(file)
     if (real === undefined) {
       real = realPath(file)
-      if (!dev) reals.set(file, real)
+      reals.set(file, real)
     }
     return real
   }
 
   const componentDir = join(buildDir, "server-components")
   let builtComponents: Map<string, ComponentEntry> | undefined
-  // hamur dev rescans app/components while it runs; a build's plugin lives for one build.
+  // hamur dev rescans app/components while the dev client's plugin lives; a build's plugin lives for one build.
   const componentFiles = () =>
-    (dev ? undefined : builtComponents) ??
+    (lasting ? undefined : builtComponents) ??
     (builtComponents = new Map((hamur.serverComponents ?? []).map((entry) => [entry.file, entry])))
 
   const clientComponentDir = join(buildDir, "client-components")
   let builtClientComponents: Map<string, ComponentEntry> | undefined
   const clientComponentFiles = () =>
-    (dev ? undefined : builtClientComponents) ??
+    (lasting ? undefined : builtClientComponents) ??
     (builtClientComponents = new Map((hamur.clientComponents ?? []).map((entry) => [entry.file, entry])))
 
   const islandDir = islandServerDir(hamur)
   let builtIslands: Map<string, IslandEntry> | undefined
   const islandFiles = () =>
-    (dev ? undefined : builtIslands) ??
+    (lasting ? undefined : builtIslands) ??
     (builtIslands = new Map((hamur.islands ?? []).map((entry) => [entry.file, entry])))
 
   /** The adapter's module for a server-only component in this build, written under `<buildDir>/server-components` so its compile plugin reads it as a file. */
@@ -779,7 +801,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   // Bun's server build takes node: and bun: imports as built-ins before any onResolve sees them, so the component graph's own files are read for them.
   function refuseBuiltins(file: string): void {
     const loader = LOADERS[SCANNABLE.exec(file)?.[1] ?? ""]
-    if (!loader || (!dev && builtinsScanned.has(file))) return
+    if (!loader || builtinsScanned.has(file)) return
     builtinsScanned.add(file)
     let imports: Bun.Import[]
     try {
@@ -935,11 +957,11 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   /** A door module, a definition's client stub, or the server naming appended to it; `undefined` for any other file. */
   function functionModule(file: string, code: string): string | undefined {
     const { baseURL } = hamur.options.app
-    refreshDoors()
+    const door = doorDirs.some((root) => root.door === file)
+    refreshDoors(file, door || code.includes(DEFINE))
     // A `.client.` file a specifier did not name (a package's export, tsconfig `paths`) reaches the server as itself.
     if (target === "server" && clientFile.test(file)) return clientOnlyStub(code, SCANNABLE.test(file))
-    if (doorDirs.some(({ door }) => door === file))
-      return doorModule(file, doors().doors.get(file) ?? [], target, baseURL, hamur.closedHandlers)
+    if (door) return doorModule(file, doors().doors.get(file) ?? [], target, baseURL, hamur.closedHandlers)
     const found = code.includes(DEFINE) ? doors().files.get(file) : undefined
     if (!found) return undefined
     return target === "client" ? clientStubModule(found, baseURL) : `${code}${serverNaming(found, baseURL)}`
@@ -1032,7 +1054,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       if (file && !appModule(importer)) return undefined
       const imports = scanImports(code, loader).filter(({ kind }) => RESOLVED_KINDS.has(kind))
       scanned.add(importer)
-      if (dev) forget(importer)
+      if (lasting) forget(importer)
       for (const { path: specifier } of imports) link(importer, { specifier, resolveDir })
       if (scanLoads && file && inside(importer, buildDir) !== undefined) return undefined
       const graph = target === "server" && file && inComponentGraph(importer)
@@ -1100,5 +1122,5 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     },
   }
 
-  return { plugin, functions, importScan, ...(target === "client" ? { loadHeaders } : {}) }
+  return { plugin, functions, importScan, changed, ...(target === "client" ? { loadHeaders } : {}) }
 }

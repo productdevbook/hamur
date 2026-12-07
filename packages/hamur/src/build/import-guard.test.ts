@@ -329,3 +329,79 @@ test(
   },
   LOAD_TIMEOUT,
 )
+
+test(
+  "in dev a definition saved as a plain file is checked as one at its next load, before the runner reports the save",
+  async () => {
+    const definition = `import { defineHandler } from "hamur/server";\nimport { auth } from "./auth.server.ts";\nexport const y = defineHandler({ middleware: [auth], handler: () => 1 });`
+    const plain = `import { auth } from "./auth.server.ts";\nexport const y = () => String(auth);`
+    const app = await createApp({
+      "server/index.ts": `export { y } from "./todo.ts";`,
+      "server/todo.ts": definition,
+      "server/auth.server.ts": `import { defineMiddleware } from "hamur/app";\nexport const auth = defineMiddleware({ client: ({ next }) => next() });`,
+    })
+    apps.push(app)
+    await linkPackages(app.root)
+    const guard = serverOnlyGuard(await createContext({ rootDir: app.root, dev: true }), "client")
+    const file = join(app.root, "server/todo.ts")
+    const load = (source: string) =>
+      runChain([guard.functions, guard.importScan], source, {
+        id: file,
+        path: file,
+        namespace: "file",
+        loader: "ts",
+        target: "client",
+        dev: true,
+        rootDir: app.root,
+        source,
+      })
+    await Bun.sleep(150)
+    expect(JSON.stringify(await load(definition))).toContain("/_hamur/fn/")
+    await app.write("server/index.ts", `export {};`)
+    await app.write("server/todo.ts", plain)
+    await expect(load(plain)).rejects.toThrow("server/auth.server.ts is server-only")
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "in dev a middleware file a saved door now lists may be imported by the next load of any file, once the runner reported the save",
+  async () => {
+    const auth = `import { defineMiddleware } from "hamur/app";\nexport const auth = defineMiddleware({ client: ({ next }) => next() });`
+    const app = await createApp({
+      "server/index.ts": `export { y } from "./todo.ts";`,
+      "server/todo.ts": `import { defineHandler } from "hamur/server";\nexport const y = defineHandler({ handler: () => 1 });`,
+      "server/auth.server.ts": auth,
+    })
+    apps.push(app)
+    await linkPackages(app.root)
+    const guard = serverOnlyGuard(await createContext({ rootDir: app.root, dev: true }), "client")
+    const definition = join(app.root, "server/todo.ts")
+    const door = join(app.root, "server/index.ts")
+    const page = join(app.root, "app/pages/index.tsx")
+    const source = `import { auth } from "../../server/auth.server.ts";\nexport default () => <p>{String(auth)}</p>;`
+    await app.write("app/pages/index.tsx", source)
+    await Bun.sleep(150)
+    expect(
+      JSON.stringify(guard.functions.transform!(await Bun.file(definition).text(), { path: definition } as never)),
+    ).toContain("/_hamur/fn/")
+    await app.write(
+      "server/index.ts",
+      `import { defineServer } from "hamur/server";\nimport { auth } from "./auth.server.ts";\nexport { y } from "./todo.ts";\nexport default defineServer({ handlerMiddleware: [auth] });`,
+    )
+    guard.changed(door)
+    const load = () =>
+      runChain([guard.importScan], source, {
+        id: page,
+        path: page,
+        namespace: "file",
+        loader: "tsx",
+        target: "client",
+        dev: true,
+        rootDir: app.root,
+        source,
+      })
+    expect(await load()).toBeUndefined()
+  },
+  LOAD_TIMEOUT,
+)

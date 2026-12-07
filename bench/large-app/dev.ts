@@ -12,6 +12,8 @@ import { writeLargeApp } from "./write.ts"
 const START_TIMEOUT_MS = 300_000
 const HMR_TIMEOUT_MS = 30_000
 const POLL_MS = 10
+/** A run past its row's limit whose answer was right: the table shows `> <limit> s`, and the run is not a failure. */
+const OVER = Number.POSITIVE_INFINITY
 const KINDS = ["leaf", "util", "layout"] as const
 
 interface DevRun {
@@ -68,27 +70,34 @@ async function startDev(dir: string, home: PlannedRoute): Promise<{ dev: Dev; co
       if (await Promise.race([child.exited.then(() => true), Bun.sleep(10_000).then(() => false)])) return
     }
   }
+  // Past the limit the row is slow, not wrong; the answer gets one more limit's time before the start counts as failed.
   for (;;) {
     if (child.exitCode !== null)
       throw new Error(`hamur dev exited with ${child.exitCode} before answering ${home.path}`)
-    if (performance.now() - t0 > START_TIMEOUT_MS) {
+    if (performance.now() - t0 > 2 * START_TIMEOUT_MS) {
       await stop()
-      throw new Error(`hamur dev gave no 200 for ${home.path} within ${START_TIMEOUT_MS / 1000} s`)
+      throw new Error(`hamur dev gave no 200 for ${home.path} within ${(2 * START_TIMEOUT_MS) / 1000} s`)
     }
-    if ((await answered(origin, home)) === undefined)
-      return { dev: { origin, pid: child.pid, stop }, coldMs: performance.now() - t0 }
+    if ((await answered(origin, home)) === undefined) {
+      const coldMs = performance.now() - t0
+      return { dev: { origin, pid: child.pid, stop }, coldMs: coldMs > START_TIMEOUT_MS ? OVER : coldMs }
+    }
     await Bun.sleep(5)
   }
 }
 
-async function waitHtml(page: TestPage, includes: string): Promise<boolean> {
+async function waitHtml(page: TestPage, shown: (html: string) => boolean, ms: number): Promise<boolean> {
   const t0 = performance.now()
-  while (performance.now() - t0 < HMR_TIMEOUT_MS) {
-    if ((await page.html().catch(() => "")).includes(includes)) return true
+  while (performance.now() - t0 < ms) {
+    const html = await page.html().catch(() => undefined)
+    if (html !== undefined && shown(html)) return true
     await Bun.sleep(POLL_MS)
   }
   return false
 }
+
+/** A run's milliseconds, or `> <limit> s` for one past its row's limit. */
+const cell = (ms: number, limit: number) => (ms === OVER ? `> ${limit / 1000} s` : fmt(ms))
 
 /** `RUNS` fresh `hamur dev` children on a fresh copy of the app; a wrong answer is a failure line, not a row. */
 export async function devRows(
@@ -123,29 +132,45 @@ export async function devRows(
           continue
         }
         if (browser) {
-          const page = await createPage()
+          let page = await createPage()
           try {
             for (const kind of KINDS) {
               const edit = await editor(dir, plan.edits[kind].file)
-              const url = `${dev.origin}${plan.edits[kind].route}`
+              const route = plan.edits[kind].route
+              const url = `${dev.origin}${route}`
+              const planned = plan.routes.find((candidate) => candidate.path === route)
+              const before = planned && (await answered(dev.origin, planned))
+              if (before) {
+                failures.push(`HMR ${kind}: ${before}`)
+                continue
+              }
               try {
                 await page.goto(url)
               } catch (error) {
                 failures.push(`HMR ${kind}: ${error instanceof Error ? error.message : String(error)}`)
+                // A navigation that timed out is still pending, and the page refuses the next one.
+                await page.close()
+                page = await createPage()
                 continue
               }
               const token = `LA-EDIT:${i}`
               const start = performance.now()
               await edit.apply(i)
-              const shown = await waitHtml(page, token)
+              const hasToken = (html: string) => html.includes(token)
+              const shown = await waitHtml(page, hasToken, HMR_TIMEOUT_MS)
               const ms = performance.now() - start
+              const late = !shown && (await waitHtml(page, hasToken, START_TIMEOUT_MS))
               await edit.restore()
-              if (!shown)
+              if (shown) run.hmr[kind] = ms > HMR_TIMEOUT_MS ? OVER : ms
+              else if (late) run.hmr[kind] = OVER
+              else
                 failures.push(
-                  `HMR ${kind}: ${plan.edits[kind].route} did not show "${token}" within ${HMR_TIMEOUT_MS / 1000} s`,
+                  `HMR ${kind}: ${route} did not show "${token}" within ${(HMR_TIMEOUT_MS + START_TIMEOUT_MS) / 1000} s`,
                 )
-              else run.hmr[kind] = ms
-              await waitHtml(page, "LA-EDIT:0")
+              if (!(await waitHtml(page, (html) => !hasToken(html), START_TIMEOUT_MS)))
+                failures.push(
+                  `HMR ${kind}: ${route} still showed "${token}" ${START_TIMEOUT_MS / 1000} s after the file was restored`,
+                )
             }
           } finally {
             await page.close()
@@ -153,7 +178,9 @@ export async function devRows(
         }
         run.rssMb = groupPeakKb(dev.pid) / 1024
         done.push(run)
-        console.log(`dev, run ${i}: cold ${fmt(run.cold)} ms, first ${fmt(run.first)} ms, second ${fmt(run.second)} ms`)
+        console.log(
+          `dev, run ${i}: cold ${cell(run.cold, START_TIMEOUT_MS)}${run.cold === OVER ? "" : " ms"}, first ${fmt(run.first)} ms, second ${fmt(run.second)} ms`,
+        )
       } finally {
         await dev.stop()
       }
@@ -162,8 +189,12 @@ export async function devRows(
     if (browser) await closeBrowsers()
   }
 
-  const line = (label: string, values: number[]) =>
-    row([label, values.length ? fmt(median(values)) : "n/a", values.map((value) => fmt(value)).join(", ") || "n/a"])
+  const line = (label: string, values: number[], limit = HMR_TIMEOUT_MS) =>
+    row([
+      label,
+      values.length ? cell(median(values), limit) : "n/a",
+      values.map((value) => cell(value, limit)).join(", ") || "n/a",
+    ])
   const lines = [
     "A fresh copy of the app and a fresh `hamur dev` per run.",
     "",
@@ -172,6 +203,7 @@ export async function devRows(
     line(
       "dev cold start",
       done.map((run) => run.cold),
+      START_TIMEOUT_MS,
     ),
     line(
       "first request, deep page",
