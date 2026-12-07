@@ -20,9 +20,20 @@ const DEV_MODULE = join(import.meta.dir, "dev.ts")
 const SYMBOL_PATH = /^\/_hamur\/qwik\/(\w+)\.js$/
 const SYMBOL_HEADERS = { "content-type": "text/javascript", "cache-control": "no-store" }
 
-/** The module a dev client's `/_hamur/qwik/<symbol>.js` import gets: the segment once a module of the page registered it. */
+/**
+ * The module a dev client's `/_hamur/qwik/<symbol>.js` import gets: the segment once a module of the page registered it.
+ * Qwik's loader can import it on a click before the page's modules have created the registry, so it waits for that too.
+ */
 export const symbolModule = (symbol: string): string =>
-  `export const ${symbol} = await globalThis.__hamurQwik.get(${JSON.stringify(symbol)});\n`
+  [
+    "const until = Date.now() + 10000;",
+    "while (!globalThis.__hamurQwik) {",
+    `  if (Date.now() > until) throw new Error("Qwik symbol ${symbol}: the page's modules did not load");`,
+    "  await new Promise((resolve) => setTimeout(resolve, 10));",
+    "}",
+    `export const ${symbol} = await globalThis.__hamurQwik.get(${JSON.stringify(symbol)});`,
+    "",
+  ].join("\n")
 
 /** The first 8 hex characters of the SHA-256 of the sorted mapping. */
 export const manifestHashOf = (mapping: Record<string, string>): string =>
