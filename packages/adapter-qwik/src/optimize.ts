@@ -1,4 +1,4 @@
-import { basename, dirname, join, relative, sep } from "node:path"
+import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import type * as QwikOptimizer from "@qwik.dev/core/optimizer"
 import type { Diagnostic, Optimizer, TransformModulesOptions } from "@qwik.dev/core/optimizer"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
@@ -10,6 +10,7 @@ const ENABLED_EXPERIMENTS = new Set(["catchBoundary", "pendingBoundary"])
 const EXPERIMENTAL = /__EXPERIMENTAL__\.(\w+)/g
 
 export const SEGMENT = /\.(?:tsx|jsx|ts|mts|js|mjs|mdx)_\w+\.js$/
+const RELATIVE_IMPORT = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)(["'])(\.\.?\/[^"'\n]*)\2/g
 const CORE_DIST = /[\\/]node_modules[\\/]@qwik\.dev[\\/]core[\\/]dist[\\/][^\\/]+\.mjs$/
 const QWIK_LIBRARY = /[\\/]node_modules[\\/].+\.qwik\.mjs$/
 const JSX_FILE = /\.[jt]sx$/
@@ -37,6 +38,20 @@ const clientOptions = (dev: boolean): Partial<TransformModulesOptions> => ({
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const dirPattern = (dir: string): string => escape(dir.replaceAll("\\", "/")).replaceAll("/", "[\\\\/]")
+
+/** The path a segment of `file` loads at: each `..` written `.%2E`, since Bun refuses a plugin's path holding `..` anywhere (`[...slug]`, `(..)photo`). */
+export const segmentPath = (file: string): string => file.replaceAll("..", ".%2E")
+
+/** `code`, a module written for the directory `from`, with each relative import it makes written from `to`. */
+export function rebaseImports(code: string, from: string, to: string): string {
+  if (from === to) return code
+  const imported = new Set(new Bun.Transpiler({ loader: "js" }).scanImports(code).map((entry) => entry.path))
+  return code.replace(RELATIVE_IMPORT, (whole, keyword: string, _quote: string, specifier: string) => {
+    if (!imported.has(specifier)) return whole
+    const rebased = relative(to, resolve(from, specifier)).split(sep).join("/")
+    return `${keyword}${JSON.stringify(/^\.\.?\//.test(rebased) ? rebased : `./${rebased}`)}`
+  })
+}
 
 /** App files under each `srcDir` and `<buildDir>/markdown/`, the adapter's own components in the workspace, every `.qwik.mjs` under `node_modules`, and Qwik's own `dist/*.mjs`; never a loader, a declaration or a segment module. */
 export function optimizeFilter(ctx: Pick<AdapterBuildContext, "rootDir" | "buildDir">): RegExp {
@@ -233,13 +248,15 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
           throw new Error(`${path}: the default export of a Qwik ${kind} must be a component$ (found: ${found})`)
       }
       if (segments)
-        for (const module of output.modules)
-          if (module.segment)
-            state.segments.set(join(dirname(id), basename(module.path)), {
-              code: module.code,
-              symbol: module.segment.name,
-              origin: path,
-            })
+        for (const module of output.modules) {
+          if (!module.segment) continue
+          const file = segmentPath(join(dirname(id), basename(module.path)))
+          state.segments.set(file, {
+            code: rebaseImports(module.code, dirname(id), dirname(file)),
+            symbol: module.segment.name,
+            origin: path,
+          })
+        }
       const core = CORE_DIST.test(id)
       if (devClient) {
         const app = !library && !(OWN_SOURCES && id.startsWith(OWN_SOURCES + sep))

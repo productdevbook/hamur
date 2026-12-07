@@ -13,7 +13,7 @@ import {
   type Segment,
 } from "./build-state.ts"
 import type { QwikSymbolManifest } from "./manifest.ts"
-import { SEGMENT } from "./optimize.ts"
+import { SEGMENT, segmentPath } from "./optimize.ts"
 
 const NAMESPACE = "hamur-qwik"
 const DEV_MODULE = join(import.meta.dir, "dev.ts")
@@ -103,7 +103,7 @@ export function segmentsPlugin(ctx: AdapterBuildContext): BunPlugin {
       if (server || ctx.dev) return
       build.onResolve({ filter: SEGMENT }, ({ path, importer }) => {
         if (!importer) return undefined
-        const absolute = resolve(dirname(importer), path)
+        const absolute = segmentPath(resolve(dirname(importer), path))
         return state.segments.has(absolute) ? { path: absolute, namespace: "file" } : undefined
       })
       build.onLoad({ filter: SEGMENT, namespace: "file" }, ({ path }) => {
