@@ -384,12 +384,16 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   }
   /**
    * Bun's dev bundler loads a changed door or definition file again, and that load reads the doors again when one changed.
-   * Only a door's or a definition's output depends on the table, so only their loads stat its inputs; any load reads it again
-   * once the runner reported an input (`changed`).
+   * Only the output and the import checks of a door, a definition or another file the table was read from depend on it, so
+   * only their loads stat its inputs; any load reads it again once the runner reported an input (`changed`).
    */
-  const refreshDoors = (full: boolean) => {
+  const refreshDoors = (file: string, full: boolean) => {
     if (!lasting || !builtTable) return
-    if (inputChanged || (full && builtStamps.some(([file, stamp]) => stampOf(file) !== stamp))) builtTable = undefined
+    if (
+      inputChanged ||
+      ((full || builtTable.inputs.has(file)) && builtStamps.some(([input, stamp]) => stampOf(input) !== stamp))
+    )
+      builtTable = undefined
   }
   /** What the caches below hold follows from the files on disk, so the dev client's guard drops them when one changes. */
   const changed = (file: string) => {
@@ -954,7 +958,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   function functionModule(file: string, code: string): string | undefined {
     const { baseURL } = hamur.options.app
     const door = doorDirs.some((root) => root.door === file)
-    refreshDoors(door || code.includes(DEFINE))
+    refreshDoors(file, door || code.includes(DEFINE))
     // A `.client.` file a specifier did not name (a package's export, tsconfig `paths`) reaches the server as itself.
     if (target === "server" && clientFile.test(file)) return clientOnlyStub(code, SCANNABLE.test(file))
     if (door) return doorModule(file, doors().doors.get(file) ?? [], target, baseURL, hamur.closedHandlers)
