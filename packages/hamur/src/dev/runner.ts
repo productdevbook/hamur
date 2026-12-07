@@ -1320,6 +1320,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
         })
     },
     (file) => {
+      guard.changed(file)
       if (feedsServer(file)) seen++
     },
     ignored,
