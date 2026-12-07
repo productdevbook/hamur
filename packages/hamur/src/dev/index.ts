@@ -5,7 +5,7 @@ import { loadedFromDotenv, readModeDotenv } from "../config/dotenv.ts"
 import { sourceDirs } from "../build/layers.ts"
 import { reportVersionWarnings } from "../build/peers.ts"
 import { CONFIG_FILE_NAMES, loadConfig } from "../config/load.ts"
-import { buildLogger } from "../log/index.ts"
+import { buildLogger, fromWire, type WireLogRecord } from "../log/index.ts"
 import { modulesToJson } from "../kit/module.ts"
 import { openUrl } from "../cli/open.ts"
 import { qrMatrix } from "../cli/qr.ts"
@@ -25,6 +25,7 @@ import {
   dotenvFiles,
   RESTART_EXIT_CODE,
   RUNNER_ENV,
+  runnerReader,
   type RunnerOptions,
   type RunnerReport,
 } from "./runner-protocol.ts"
@@ -43,10 +44,23 @@ export interface DevSession {
   stop(): void
 }
 
+/** A runner's record, written as the supervisor's own so the CLI's sinks (the `log` and `diagnostic` records of `jsonl`) see it. */
+function replay(wire: WireLogRecord): void {
+  const { err, bindings, fields } = fromWire(wire)
+  const logger = buildLogger().child(bindings)
+  if (err !== undefined) logger[wire.level](err, wire.msg, fields)
+  else logger[wire.level](wire.msg, fields)
+}
+
 /** `hamur dev`: the session until it ends, stopped by SIGINT or SIGTERM. `stdout` is the runner's (see `devSession`). */
-export async function startDev(options: RunnerOptions, stdout: "inherit" | 2 = "inherit"): Promise<number> {
+export async function startDev(
+  options: RunnerOptions,
+  stdout: "inherit" | 2 = "inherit",
+  onReady?: (url: string) => void,
+): Promise<number> {
   reportVersionWarnings(options.rootDir)
   const session = devSession(options, stdout)
+  if (onReady) void session.ready.then(onReady, () => {})
   const stop = () => session.stop()
   process.on("SIGINT", stop)
   process.on("SIGTERM", stop)
@@ -93,7 +107,8 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
   let protocolsNotice: string | undefined
   let brkSpawned = false
   const onReport = (report: RunnerReport) => {
-    if ("brkSpawned" in report) brkSpawned = true
+    if ("log" in report) replay(report.log)
+    else if ("brkSpawned" in report) brkSpawned = true
     else if ("failed" in report) {
       failure = report.failed
       if (url === undefined) refused(new Error(report.failed))
@@ -215,7 +230,8 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
         try {
           spawnedAt = saves
           failure = undefined
-          if (restarted && options.clearScreen && process.stdout.isTTY) process.stdout.write(CLEAR_TERMINAL)
+          if (restarted && options.clearScreen && runnerReader(options) === "terminal")
+            process.stdout.write(CLEAR_TERMINAL)
           const config = await loadConfig({
             rootDir,
             dev: true,

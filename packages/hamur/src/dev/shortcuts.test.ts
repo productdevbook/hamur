@@ -34,14 +34,12 @@ test("an empty line is ignored, other text is unknown and h lists the keys", () 
   expect(calls[0]).toBe("log:  r  restart the dev server")
 })
 
-test("shortcuts need a TTY and no CI, and HAMUR_DEV_SHORTCUTS decides either way", () => {
-  expect(shortcutsEnabled({}, true)).toBe(true)
-  expect(shortcutsEnabled({}, false)).toBe(false)
-  expect(shortcutsEnabled({}, undefined)).toBe(false)
-  expect(shortcutsEnabled({ CI: "1" }, true)).toBe(false)
-  expect(shortcutsEnabled({ HAMUR_DEV_SHORTCUTS: "1" }, false)).toBe(true)
-  expect(shortcutsEnabled({ HAMUR_DEV_SHORTCUTS: "1", CI: "1" }, false)).toBe(true)
-  expect(shortcutsEnabled({ HAMUR_DEV_SHORTCUTS: "0" }, true)).toBe(false)
+test("only a terminal reads shortcuts, and HAMUR_DEV_SHORTCUTS decides either way", () => {
+  expect(shortcutsEnabled({}, { reader: "terminal" })).toBe(true)
+  for (const reader of ["agent", "ci", "pipe"] as const) expect(shortcutsEnabled({}, { reader })).toBe(false)
+  expect(shortcutsEnabled({ HAMUR_DEV_SHORTCUTS: "1" }, { reader: "agent" })).toBe(true)
+  expect(shortcutsEnabled({ HAMUR_DEV_SHORTCUTS: "1" }, { reader: "ci" })).toBe(true)
+  expect(shortcutsEnabled({ HAMUR_DEV_SHORTCUTS: "0" }, { reader: "terminal" })).toBe(false)
 })
 
 test("openTarget joins the base and the path, and falls back to the Local URL", () => {

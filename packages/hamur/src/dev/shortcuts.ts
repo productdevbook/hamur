@@ -1,5 +1,6 @@
 import { createInterface } from "node:readline"
 import type { Readable } from "node:stream"
+import type { Detection } from "../cli/reader.ts"
 
 const HELP: readonly (readonly [string, string])[] = [
   ["r", "restart the dev server"],
@@ -12,11 +13,14 @@ const HELP: readonly (readonly [string, string])[] = [
 
 export const CLEAR_TERMINAL = "\x1b[2J\x1b[3J\x1b[H"
 
-/** `HAMUR_DEV_SHORTCUTS` wins; otherwise a TTY with `CI` unset. */
-export function shortcutsEnabled(env: Record<string, string | undefined>, isTTY: boolean | undefined): boolean {
+/** `HAMUR_DEV_SHORTCUTS` wins; otherwise only a terminal reads them. */
+export function shortcutsEnabled(
+  env: Record<string, string | undefined>,
+  detection: Pick<Detection, "reader">,
+): boolean {
   if (env.HAMUR_DEV_SHORTCUTS === "1") return true
   if (env.HAMUR_DEV_SHORTCUTS === "0") return false
-  return isTTY === true && !env.CI
+  return detection.reader === "terminal"
 }
 
 /** The `Local:` URL with the app base and the path of `--open` or `devServer.open`; without a path, the `Local:` URL itself. */

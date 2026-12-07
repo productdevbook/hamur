@@ -1153,6 +1153,129 @@ test("app.origin prints Public:, admits its host and counts its origin as same-s
 
 const CLEAR = "\x1b[2J\x1b[3J\x1b[H"
 
+/** The environment of one reader: a person's terminal by default, an agent with `AGENT`. */
+function reader(extra: Record<string, string> = {}): Record<string, string> {
+  const { AI_AGENT: _agent, CLAUDECODE: _claude, HAMUR_FORMAT: _format, ...env } = process.env
+  return { ...env, CI: "false", ...extra } as Record<string, string>
+}
+
+/** Runs `hamur dev` on a pseudo-terminal until `done` matches what it wrote, then stops it. */
+async function onTerminal(root: string, args: string[], env: Record<string, string>, done: (text: string) => boolean) {
+  let text = ""
+  const decoder = new TextDecoder()
+  const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(freePort()), ...args], {
+    cwd: root,
+    env,
+    terminal: { data: (_terminal, data) => void (text += decoder.decode(data)) },
+  })
+  procs.push(proc)
+  try {
+    await until(
+      async () => text,
+      done,
+      "the dev server",
+      () => text,
+      30_000,
+    )
+    await Bun.sleep(500)
+    return text
+  } finally {
+    proc.terminal?.close()
+  }
+}
+
+test("under an agent on a terminal, dev prints the Dev MCP line and the next line, and no shortcut hint", async () => {
+  const root = await app({})
+  const text = await onTerminal(root, [], reader({ CLAUDECODE: "1", NO_COLOR: "1" }), (seen) =>
+    seen.includes("returns once the server serves"),
+  )
+  const local = text.indexOf("[hamur] Local: ")
+  const mcp = text.search(/\[hamur\] Dev MCP: http:\/\/localhost:\d+\/_hamur\/dev\/mcp\r?\n/)
+  const next = text.indexOf(
+    "next: hamur dev --background   (returns once the server serves; hamur dev logs and hamur dev stop follow it)",
+  )
+  expect(local).toBeGreaterThanOrEqual(0)
+  expect(mcp).toBeGreaterThan(local)
+  expect(next).toBeGreaterThan(mcp)
+  expect(text).not.toContain("press h + enter")
+}, 60_000)
+
+test("under an agent, devServer.mcp false leaves out the Dev MCP line", async () => {
+  const root = await app({})
+  const text = await onTerminal(
+    root,
+    ["--set", "devServer.mcp=false"],
+    reader({ CLAUDECODE: "1", NO_COLOR: "1" }),
+    (seen) => seen.includes("returns once the server serves"),
+  )
+  expect(text).toContain("[hamur] Local: ")
+  expect(text).not.toContain("Dev MCP")
+}, 60_000)
+
+test("a person's terminal gets the shortcut hint and no Dev MCP line or next line", async () => {
+  const root = await app({})
+  const text = await onTerminal(root, [], reader({ NO_COLOR: "1" }), (seen) => seen.includes("press h + enter"))
+  expect(text).not.toContain("Dev MCP")
+  expect(text).not.toContain("next:")
+}, 60_000)
+
+test("--clear-screen under an agent writes no escape on a restart", async () => {
+  const root = await app({})
+  let text = ""
+  const decoder = new TextDecoder()
+  const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(freePort()), "--clear-screen"], {
+    cwd: root,
+    env: reader({ CLAUDECODE: "1", NO_COLOR: "1" }),
+    terminal: { data: (_terminal, data) => void (text += decoder.decode(data)) },
+  })
+  procs.push(proc)
+  try {
+    const locals = () => text.split("Local:").length - 1
+    await until(
+      async () => locals(),
+      (count) => count === 1,
+      "the dev server",
+      () => text,
+      30_000,
+    )
+    await writeFile(join(root, "package.json"), JSON.stringify({ name: "app", type: "module" }))
+    await until(
+      async () => locals(),
+      (count) => count === 2,
+      "the restarted runner",
+      () => text,
+      45_000,
+    )
+    expect(text).not.toContain(CLEAR)
+  } finally {
+    proc.terminal?.close()
+  }
+}, 120_000)
+
+test("--format jsonl writes start, log records and end on stdout", async () => {
+  const root = await app({})
+  const dev = spawnDev(root, { args: ["--format", "jsonl"], env: reader() })
+  await until(
+    async () => dev.output(),
+    (text) => text.includes("Local: "),
+    "the Local record",
+    dev.output,
+    30_000,
+  )
+  dev.proc.kill("SIGTERM")
+  await dev.proc.exited
+  await dev.drained
+  const lines = dev
+    .output()
+    .trimEnd()
+    .split("\n")
+    .filter((line) => line.startsWith("{"))
+    .map((line) => JSON.parse(line) as { type: string; msg?: string })
+  expect([lines[0]!.type, lines.at(-1)!.type]).toEqual(["start", "end"])
+  expect(lines.find((line) => line.type === "log" && line.msg?.startsWith("Local: http://"))).toBeDefined()
+  expect(lines.every((line) => ["start", "log", "diagnostic", "next", "end"].includes(line.type))).toBe(true)
+}, 60_000)
+
 test.skipIf(process.platform === "win32")(
   "devServer.open=true in a home rc opens / once, and --config's file restarts hamur dev when it changes (skipped on Windows: the opener is a sh script)",
   async () => {
@@ -1192,7 +1315,7 @@ test("--clear-screen clears a terminal before a restarted runner, not on the fir
   const decoder = new TextDecoder()
   const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(freePort()), "--clear-screen"], {
     cwd: root,
-    env: { ...process.env, NO_COLOR: "1" },
+    env: reader({ NO_COLOR: "1" }),
     terminal: { data: (_terminal, data) => void (text += decoder.decode(data)) },
   })
   procs.push(proc)

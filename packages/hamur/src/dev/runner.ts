@@ -38,6 +38,7 @@ import {
   inspectorUrl,
   RESTART_EXIT_CODE,
   RUNNER_ENV,
+  runnerReader,
   type RunnerOptions,
   type RunnerReport,
 } from "./runner-protocol.ts"
@@ -52,8 +53,10 @@ import {
   buildLogger,
   createConsoleSink,
   readLogEnv,
+  setBuildDefaultSink,
   setBuildLogLevel,
   toWire,
+  type LogSink,
   useColor,
 } from "../log/index.ts"
 import { metaLiteralsChanged } from "../scan/page-meta.ts"
@@ -264,6 +267,13 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     else buildLogger().error(error)
   }
   if (options.debug && !buildLogger().enabled("debug")) setBuildLogLevel("debug")
+  if (options.format === "agent")
+    setBuildDefaultSink(({ format }) => (format === false ? { write() {} } : createConsoleSink(format)))
+  const toSupervisor: LogSink = {
+    write: (record) => void process.send?.({ log: toWire(record) } satisfies RunnerReport),
+  }
+  if (options.format === "jsonl") setBuildDefaultSink(() => toSupervisor)
+  const reader = runnerReader(options)
   const hamur = await createContext({
     rootDir: options.rootDir,
     dev: true,
@@ -401,14 +411,17 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   addBuildLogSink({ write: (record) => logs.add(toWire(record)) })
   const logEnv = readLogEnv(process.env)
   const logFormat = logEnv.format === undefined ? "pretty" : logEnv.format
+  const plain = options.format === "agent"
   const printer =
-    logFormat === false
-      ? undefined
-      : createConsoleSink(logFormat, {
-          out: useColor(process.stdout.isTTY, process.env),
-          err: useColor(process.stderr.isTTY, process.env),
-        })
-  const writeLog = createLogWriter(logs, printer, logFormat === "pretty")
+    options.format === "jsonl"
+      ? toSupervisor
+      : logFormat === false
+        ? undefined
+        : createConsoleSink(logFormat, {
+            out: !plain && useColor(process.stdout.isTTY, process.env),
+            err: !plain && useColor(process.stderr.isTTY, process.env),
+          })
+  const writeLog = createLogWriter(logs, printer, logFormat === "pretty" && options.format !== "jsonl")
   const printHydration = createHydrationPrinter(writeLog)
   const publicPatches = createPublicPatches(
     () => rebuildServer("runtime config edited"),
@@ -1345,12 +1358,14 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   }
   const url = isWildcardHost(hostname) ? `${server.url.protocol}//localhost:${server.port}/` : server.url.href
   const networks = isWildcardHost(hostname) ? networkUrls(server.url.protocol, server.port!) : []
-  const printUrls = () => {
+  const printUrls = (first = false) => {
     log(`Local: ${url}`)
+    if (first && reader === "agent" && devServer.mcp !== false)
+      log(`Dev MCP: ${new URL(app.baseURL.replace(/\/$/, "") + DEV_MCP_PATH, url).href}`)
     for (const network of networks) log(`Network: ${network}`)
     if (publicOrigin !== undefined) log(`Public: ${publicOrigin}`)
   }
-  printUrls()
+  printUrls(true)
   if (options.qr && networks[0] !== undefined) for (const line of qrLines(networks[0])) log(line)
   if (debuggerLine !== undefined && !options.inspect?.brk) log(debuggerLine)
   void warmup({
@@ -1362,7 +1377,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     debug: (line) => buildLogger("hamur").debug(line),
     init: own,
   }).catch(report)
-  const shortcuts = shortcutsEnabled(process.env, process.stdin.isTTY)
+  const shortcuts = shortcutsEnabled(process.env, { reader })
   if (shortcuts) log("press h + enter to show help")
   // Written past the logger: a logged line would sit in the ring that /_hamur/logs replays.
   if (!isLoopbackBind(hostname))
