@@ -386,7 +386,7 @@ async function emitProgram(
 ): Promise<Map<string, AngularEmit>> {
   const files = new Map<string, AngularEmit>()
   const host = compilerHost(ng, options, { rootDir, preprocessStyle, files })
-  if (parsed) reuseSourceFiles(host, parsed, stampOf)
+  if (parsed) reuseSourceFiles(host, parsed, parsedStampOf)
   const program = new ng.cli.NgtscProgram(roots, options, host)
   await program.loadNgStructureAsync()
   const problems = [
@@ -484,6 +484,9 @@ const stampOf = (file: string): string => {
   return stat ? `${stat.mtimeMs}:${stat.size}` : "missing"
 }
 
+/** The stamp a parsed file is reused under: an installed package does not change while the process runs. */
+const parsedStampOf = (file: string): string => (INSTALLED.test(file) ? "" : stampOf(file))
+
 const devPrograms = new Map<string, AngularDevProgram>()
 const devBases = new Map<string, string>()
 
@@ -561,7 +564,8 @@ export class AngularDevProgram {
   private readonly resources = new Map<string, string>()
   /** A style file's import to the style files that import it: Angular tracks the style file, not its imports. */
   private readonly importers = new Map<string, Set<string>>()
-  private readonly sourceFiles = new Map<string, ParsedFile>()
+  /** The files every program of this `hamur dev` parsed, also the ones of the generated modules: each reads the same thousands of declaration files. */
+  readonly sourceFiles = new Map<string, ParsedFile>()
   /** Real path of each component file to the real paths of the resources it reads (`getResourceDependencies`). */
   private readonly resourcesOf = new Map<string, Set<string>>()
   /** Real path of each file checked since the last build to its errors. */
@@ -726,7 +730,7 @@ export class AngularDevProgram {
       },
     })
     host.getModifiedResourceFiles = () => new Set(modified)
-    reuseSourceFiles(host, this.sourceFiles, (file) => (INSTALLED.test(file) ? "" : stampOf(file)))
+    reuseSourceFiles(host, this.sourceFiles, parsedStampOf)
     for (const file of modified) this.resources.set(file, stampOf(file))
     const program = new ng.cli.NgtscProgram(roots, options, host, this.program)
     this.built = true
@@ -797,7 +801,7 @@ function compileGenerated(ctx: AdapterBuildContext, id: string, code: string): P
       { ...compilerOptions(ng.ts, ctx), _enableHmr: false },
       ctx.preprocessStyle,
       (file) => file === path,
-      ctx.dev ? undefined : sourcesOf(ng),
+      ctx.dev ? angularDevProgram(ctx).sourceFiles : sourcesOf(ng),
     )
     const emitted = files.get(path)
     if (!emitted)

@@ -107,15 +107,25 @@ async function copyFixture(
   return root
 }
 
+const drains = new WeakMap<() => string, Promise<unknown>>()
+
 function collect(child: Bun.Subprocess<"ignore", "pipe", "pipe">): () => string {
   let text = ""
   const decoder = new TextDecoder()
-  for (const stream of [child.stdout, child.stderr]) {
-    void (async () => {
-      for await (const chunk of stream) text += decoder.decode(chunk)
-    })()
-  }
-  return () => text
+  const read = [child.stdout, child.stderr].map(async (stream) => {
+    for await (const chunk of stream) text += decoder.decode(chunk)
+  })
+  const output = () => text
+  drains.set(output, Promise.all(read))
+  return output
+}
+
+/** How a process that did not answer stands, with everything it wrote, also when it ended and its output has not all been read yet. */
+async function outcome(child: Bun.Subprocess<"ignore", "pipe", "pipe">, output: () => string): Promise<string> {
+  if (child.exitCode === null && child.signalCode === null) return `it is still running:\n${output()}`
+  await child.exited
+  await drains.get(output)
+  return `it ended with exit code ${child.exitCode}${child.signalCode ? ` and signal ${child.signalCode}` : ""}:\n${output()}`
 }
 
 async function startCli(root: string, command: "dev" | "preview"): Promise<Started> {
@@ -178,13 +188,14 @@ async function startCliOn(port: number, root: string, command: "dev" | "preview"
       child = spawn()
       output = collect(child)
       if (await answers()) return
-      throw new Error(`hamur ${command} ${root} did not answer again on ${origin}:\n${output()}`)
+      throw new Error(`hamur ${command} ${root} did not answer again on ${origin}; ${await outcome(child, output)}`)
     },
   }
   running.add(started)
   if (await answers()) return started
+  const result = await outcome(child, output)
   await halt()
-  throw new Error(`hamur ${command} ${root} did not answer on ${origin}:\n${output()}`)
+  throw new Error(`hamur ${command} ${root} did not answer on ${origin}; ${result}`)
 }
 
 /** `hamur build` or `hamur generate` of the copy at `root`; removes it and throws with the output when the command fails. */
