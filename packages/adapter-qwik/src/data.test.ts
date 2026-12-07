@@ -1,0 +1,166 @@
+import { afterAll, beforeAll, expect, test } from "bun:test"
+import { buildFixture, type Fixture } from "../../../tests/utils/app.ts"
+
+let fixture: Fixture
+
+beforeAll(async () => {
+  fixture = await buildFixture("qwik-data")
+}, 300_000)
+
+afterAll(() => fixture?.close())
+
+const page = async (path: string, headers: Record<string, string> = {}) => {
+  const response = await fixture.fetch(path, { headers: { accept: "text/html", ...headers }, redirect: "manual" })
+  return { response, html: await response.text() }
+}
+
+/** The text of the element with `id`, without the comments and tags Qwik writes inside it. */
+const textOf = (html: string, id: string) => {
+  const open = new RegExp(`<\\w+\\b[^>]*\\sid="${id}"[^>]*>`).exec(html)
+  if (!open) return ""
+  const rest = html.slice(open.index + open[0].length)
+  return rest
+    .slice(0, rest.search(/<\/(?:p|h1|h2)>/))
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+const container = (html: string) => /<hamur-app\b[^>]*>/.exec(html)?.[0] ?? ""
+
+/** The JSON of the core's payload script. */
+const payloadOf = (html: string) => /<script\b[^>]*id="__hamur_payload"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? ""
+
+test("useData reads the loader's data, useAsyncData and useFetch the value the server awaited", async () => {
+  const { response, html } = await page("/")
+  expect(response.status).toBe(200)
+  expect(textOf(html, "data")).toBe("Data: Hello from the loader")
+  expect(textOf(html, "answer")).toBe("Answer: 42 success")
+  expect(textOf(html, "counted")).toMatch(/^Counted: \d+$/)
+  expect(payloadOf(html)).toContain("answer")
+})
+
+test("useState gives every reader of a key one value, and useCookie reads the request's cookie", async () => {
+  const { html } = await page("/", { cookie: "theme=dark" })
+  expect(textOf(html, "count")).toBe("Count: 1")
+  expect(textOf(html, "shared")).toBe("Shared count: 1")
+  expect(textOf(html, "theme")).toBe("Theme: dark")
+  expect(textOf((await page("/")).html, "theme")).toBe("Theme: light")
+})
+
+test("useHead, useSeoMeta and the Head components write the document's head", async () => {
+  const { html } = await page("/head")
+  const head = html.slice(0, html.indexOf("</head>"))
+  expect(head).toContain("<title>Head page · Qwik</title>")
+  expect(head).toMatch(/<meta\b[^>]*name="description"[^>]*content="The head page"/)
+  expect(head).toMatch(/<meta\b[^>]*name="probe"[^>]*content="head-meta"/)
+  expect(head).toMatch(/<meta\b[^>]*name="count"[^>]*content="0"/)
+  expect(head).toMatch(/<meta\b[^>]*name="safe"[^>]*content="kept"/)
+  expect(head).toMatch(/<link\b[^>]*rel="canonical"[^>]*href="https:\/\/example.com\/head"/)
+  expect(html).not.toContain("alert(1)")
+  expect(html).toMatch(/<html\b[^>]*\slang="en"/)
+  expect(html).toMatch(/<body\b[^>]*\sclass="head-body"/)
+})
+
+test("the request functions read the request, and HttpStatusCode and HttpHeader set the answer", async () => {
+  const { html } = await page("/", { "x-probe": "probed" })
+  expect(textOf(html, "probe")).toBe("Probe: probed")
+  expect(textOf(html, "path")).toBe("Path: /")
+  const status = await page("/status")
+  expect(status.response.status).toBe(203)
+  expect(status.response.headers.get("x-qwik-data")).toBe("yes")
+})
+
+test("a page that throws in its render before the first flush renders its _error with status 500 and resumes", async () => {
+  const { response, html } = await page("/throws")
+  expect(response.status).toBe(500)
+  expect(textOf(html, "boundary")).toBe("Boundary 500 at /throws")
+  expect(textOf(html, "use-error")).toBe("useError: 500")
+  expect(html).toContain('data-layout="default"')
+  expect(html).not.toContain("App error page")
+  expect(container(html)).toContain('q:container="paused"')
+  expect(html).toMatch(/<button\b(?=[^>]*\sid="boundary-clear")(?=[^>]*\sq-e:click="[^"]+")[^>]*>/)
+})
+
+test("a page that throws in its render with no boundary answers the core's error page with 500", async () => {
+  const { response, html } = await page("/uncaught")
+  expect(response.status).toBe(500)
+  expect(html).toContain("App error page 500")
+  expect(html).not.toContain("Uncaught page")
+})
+
+test("a Catch of the app's own that catches before the first flush answers 500", async () => {
+  const { response, html } = await page("/app-catch")
+  expect(response.status).toBe(500)
+  expect(html).toContain("App fallback: ")
+  expect(html).toContain("App catch page")
+})
+
+test("an ErrorBoundary that catches before the first flush answers its error's status and shows its fallback", async () => {
+  const { response, html } = await page("/element")
+  expect(response.status).toBe(409)
+  expect(textOf(html, "element-fallback")).toBe("Fallback: conflict in the render")
+  expect(html).toContain('id="break"')
+})
+
+test("a page that throws after the first flush shows its _error in place, with the status already sent", async () => {
+  const { response, html } = await page("/late")
+  expect(response.status).toBe(200)
+  expect(textOf(html, "slow")).toBe("Slow: slow value")
+  expect(html).toMatch(/\sq:cf="\d+"[^>]*>[\s\S]*Boundary 500 at \/late/)
+  expect(html).toMatch(/<script\b[^>]*>qErr\(\d+\)<\/script>/)
+})
+
+test("a redirect caught by a level's Catch still answers the redirect", async () => {
+  const { response } = await page("/go")
+  expect(response.status).toBe(302)
+  expect(response.headers.get("location")).toBe("/")
+})
+
+test("a script-free page whose level throws renders its _error in place with status 500, and no script or swap host", async () => {
+  const { response, html } = await page("/quiet")
+  expect(response.status).toBe(500)
+  expect(textOf(html, "boundary")).toBe("Boundary 500 at /quiet")
+  expect(html).not.toContain("<script")
+  expect(html).not.toMatch(/\sq:c[cf]=/)
+  expect(html).not.toContain("Quiet page")
+})
+
+test("two sibling ErrorBoundarys that both catch on a script-free page each show their own fallback, with the masked message", async () => {
+  const { response, html } = await page("/quiet-siblings")
+  expect(textOf(html, "first")).toBe("First: Internal Server Error")
+  expect(textOf(html, "second")).toBe("Second: Internal Server Error")
+  expect(textOf(html, "after")).toBe("After the boundaries")
+  expect(html).not.toContain("<script")
+  expect(html).not.toMatch(/\sq:c[cf]=/)
+  expect(response.status).toBe(500)
+})
+
+test("a page that does not stream answers with the status a boundary sets after Qwik's first flush", async () => {
+  const { response, html } = await page("/big-late")
+  expect(response.status).toBe(500)
+  expect(textOf(html, "boundary")).toBe("Boundary 500 at /big-late")
+})
+
+test("a page that does not stream answers an error no boundary shows after Qwik's first flush with the core's error page", async () => {
+  const { response, html } = await page("/big-uncaught")
+  expect(response.status).toBe(500)
+  expect(html).toContain("App error page 500")
+  expect(html).not.toContain("Big uncaught page")
+})
+
+test("a page that does not stream answers a redirect after Qwik's first flush", async () => {
+  const { response } = await page("/big-go")
+  expect(response.status).toBe(302)
+  expect(response.headers.get("location")).toBe("/")
+})
+
+test("the page carries the server's useHead inputs to the browser, a script that does not run", async () => {
+  const { html } = await page("/head")
+  const seed = /<script type="application\/json" data-hamur-qwik-head>([\s\S]*?)<\/script>/.exec(html)?.[1]
+  const inputs = JSON.stringify(Object.values(JSON.parse(seed ?? "{}")))
+  expect(inputs).toContain('"name":"probe","content":"head-meta"')
+  expect(inputs).toContain('"name":"layout","content":"default"')
+  expect(inputs).toContain('"title":"Head page","titleTemplate":"%s · Qwik"')
+})

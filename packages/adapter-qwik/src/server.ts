@@ -2,24 +2,17 @@ import { type FunctionComponent, jsx } from "@qwik.dev/core"
 import { isDev } from "@qwik.dev/core/build"
 import { type RenderToStreamOptions, renderToStream } from "@qwik.dev/core/server"
 import { manifest, publicPath } from "@hamur/adapter-qwik/manifest"
-import { appGlobal, cspHash, publicError } from "hamur/adapter"
+import { appGlobal, cspHash } from "hamur/adapter"
 import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/adapter"
-import type { AppContext } from "hamur/app"
 import { HamurQwikApp } from "./app.tsx"
 import { renderBase } from "./base.ts"
+import { settleCaught, shownError } from "./boundary.tsx"
+import { headSeed } from "./head-entries.ts"
 import { COMPONENT_REFUSAL, pageRefusal, renderScriptFree } from "./script-free.ts"
 import { assertSerializable } from "./serializable.ts"
 import { executedScripts } from "./scripts.ts"
 
 ;(globalThis as { __QWIK_MANIFEST__?: unknown }).__QWIK_MANIFEST__ = manifest
-
-/** What a boundary shows for `error`: the core's mask of a server render, as its error page shows it. */
-const shownError = (app: AppContext) => (error: unknown) => {
-  const shown = publicError(app, error)
-  if (shown instanceof Error) return shown
-  const message = (shown as { message?: unknown } | null)?.message
-  return new Error(typeof message === "string" ? message : String(shown))
-}
 
 const baseOf = (ctx: Pick<RenderContext, "app" | "baseURL">): string =>
   renderBase(
@@ -59,16 +52,30 @@ function options(ctx: RenderContext): Omit<RenderToStreamOptions, "stream"> {
 
 async function toString(node: Parameters<typeof renderToStream>[0], options: Omit<RenderToStreamOptions, "stream">) {
   let html = ""
-  await renderToStream(node, { ...options, stream: { write: (chunk) => void (html += chunk) } })
+  const { hasCaughtError = false } = await renderToStream(node, {
+    ...options,
+    stream: { write: (chunk) => void (html += chunk) },
+  })
+  return { html, hasCaughtError }
+}
+
+/**
+ * The page as a string, rendered in full before anything is answered: what the boundaries caught anywhere in it sets the
+ * status, and an error no boundary shows throws, so the core answers with its error page or the redirect.
+ */
+async function toText(ctx: RenderContext, extra: Partial<RenderToStreamOptions> = {}): Promise<string> {
+  const { html, hasCaughtError } = await toString(jsx(HamurQwikApp as FunctionComponent<Record<string, unknown>>, {}), {
+    ...options(ctx),
+    ...extra,
+  })
+  const failed = settleCaught(ctx, hasCaughtError)
+  if (failed) throw failed.error
   return html
 }
 
-const toText = (ctx: RenderContext, extra: Partial<RenderToStreamOptions> = {}): Promise<string> =>
-  toString(jsx(HamurQwikApp as FunctionComponent<Record<string, unknown>>, {}), { ...options(ctx), ...extra })
-
 /**
- * The body as a stream once Qwik flushed for the first time; a render that fails before it throws here, so the core answers
- * with its error page or the redirect.
+ * The body as a stream once Qwik flushed for the first time. A render that fails before it, or whose error no boundary
+ * shows before it, throws here, so the core answers with its error page or the redirect; Qwik's further output is dropped.
  */
 function toStream(ctx: RenderContext, head: string): Promise<ReadableStream<Uint8Array>> {
   const encoder = new TextEncoder()
@@ -81,10 +88,16 @@ function toStream(ctx: RenderContext, head: string): Promise<ReadableStream<Uint
   })
   return new Promise((resolve, reject) => {
     let flushed = false
+    let failed: { error: unknown } | undefined
     renderToStream(jsx(HamurQwikApp as FunctionComponent<Record<string, unknown>>, {}), {
       ...options(ctx),
+      onBeforeFirstFlush({ hasCaughtError }) {
+        failed = settleCaught(ctx, hasCaughtError)
+        if (failed) reject(failed.error)
+      },
       stream: {
         write(chunk) {
+          if (failed) return
           controller.enqueue(encoder.encode(chunk))
           if (!flushed) {
             flushed = true
@@ -94,10 +107,14 @@ function toStream(ctx: RenderContext, head: string): Promise<ReadableStream<Uint
       },
     }).then(
       () => {
+        if (failed) return
+        const seed = headSeed(ctx.head)
+        if (seed) controller.enqueue(encoder.encode(seed))
         controller.close()
         resolve(body)
       },
       (error: unknown) => {
+        if (failed) return
         if (!flushed) return reject(error)
         controller.error(error)
       },
@@ -114,7 +131,7 @@ export async function render(ctx: RenderContext): Promise<RenderResult> {
   }
   const importer = importerScript(ctx.nonce)
   if (ctx.stream && !ctx.scriptHashes) return { body: await toStream(ctx, importer) }
-  const html = importer + (await toText(ctx))
+  const html = importer + (await toText(ctx)) + headSeed(ctx.head)
   if (ctx.scriptHashes) for (const text of executedScripts(html)) ctx.scriptHashes.push(await cspHash(text))
   return { body: html }
 }
@@ -125,8 +142,8 @@ export async function renderComponent(
   props: Record<string, unknown>,
   ctx: ComponentRenderContext,
 ): Promise<{ html: string }> {
-  const once = () =>
-    toString(jsx(component as FunctionComponent<Record<string, unknown>>, props), {
+  const once = async () => {
+    const { html } = await toString(jsx(component as FunctionComponent<Record<string, unknown>>, props), {
       containerTagName: "hamur-component",
       base: baseOf(ctx),
       serverData: { hamur: ctx },
@@ -135,5 +152,7 @@ export async function renderComponent(
       streaming: { outOfOrder: false },
       transformError: shownError(ctx.app),
     })
+    return html
+  }
   return { html: await renderScriptFree(ctx, once, COMPONENT_REFUSAL) }
 }

@@ -33,3 +33,30 @@ export type {
 } from "./routing.tsx"
 export { Announcer, LoadingIndicator, RouteAnnouncer } from "./indicators.tsx"
 export type { LoadingIndicatorProps, RouteAnnouncerProps } from "./indicators.tsx"
+export { useAsyncData, useCookie, useData, useFetch, useState } from "./data.tsx"
+export type { QwikAsyncData, QwikAsyncDataOptions, QwikCookieOptions, QwikFetchOptions } from "./data.tsx"
+export {
+  BodyAttrs,
+  HeadLink,
+  HeadMeta,
+  HeadScript,
+  HeadStyle,
+  HeadTitle,
+  HtmlAttrs,
+  useHead,
+  useHeadSafe,
+  useSeoMeta,
+} from "./head.tsx"
+export {
+  HttpHeader,
+  HttpStatusCode,
+  setResponseStatus,
+  useRequestEvent,
+  useRequestFetch,
+  useRequestHeader,
+  useRequestHeaders,
+  useRequestURL,
+  useResponseHeader,
+} from "./request.tsx"
+export { ErrorBoundary, clearError, useError } from "./boundary.tsx"
+export type { ErrorBoundaryFallbackProps, ErrorBoundaryProps } from "./boundary.tsx"

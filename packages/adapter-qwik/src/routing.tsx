@@ -67,18 +67,18 @@ export { navigateTo } from "hamur/app"
 export type { QwikRouter } from "./router-api.tsx"
 export type { StoreNavigation as QwikNavigation } from "./store.ts"
 
-type Context = RenderContext | ClientContext | ComponentRenderContext
+export type Context = RenderContext | ClientContext | ComponentRenderContext
 
 /** The render's context on the server and in `mount`, the started client's in the browser; `undefined` in a resumed page whose client waits for its first event, which a component then starts with `clientContext()`. */
-const contextOf = (served: Context | undefined): Context | undefined => served ?? startedClientContext()
+export const contextOf = (served: Context | undefined): Context | undefined => served ?? startedClientContext()
 
-function appOf(name: string): HamurQwikStore {
+export function appOf(name: string): HamurQwikStore {
   const app = useContext(HAMUR_QWIK, null)
   if (!app) throw new Error(`${name}() must be called inside a Hamur app`)
   return app
 }
 
-const NO_PATH: { index: number; path: [] } = { index: -1, path: [] }
+export const NO_PATH: { index: number; path: [] } = { index: -1, path: [] }
 
 /** The route of the level the component renders in: the page's, or that of the slot that shows another route. */
 const levelRoute = (app: HamurQwikStore, level: { path: readonly { index: number; name: string }[] }): RouteValue =>

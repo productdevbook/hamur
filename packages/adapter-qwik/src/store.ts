@@ -22,6 +22,8 @@ export interface StoreEntry {
   clears?: true
   /** The tree of each named slot of the entry, which `Outlet name="<slot>"` renders. */
   outlets?: Record<string, StoreTree>
+  /** The route boundary and not-found component covering the entry, which a render error below it shows. */
+  boundary?: RenderEntry["boundary"]
 }
 
 /** A slot's tree; `route` is set when the slot shows another route than the page (an intercepted one). */
@@ -67,6 +69,13 @@ export const inRoot = (root: Element, element: Element | undefined): boolean => 
 
 export const UPDATE_EVENT = "hamur-update"
 export const NAVIGATION_EVENT = "hamur-navigation"
+/** Dispatched on `document` with `{ root }` when the client of a resumed page started. */
+export const START_EVENT = "hamur-start"
+
+/** The detail of the `hamur-start` event. */
+export interface StartDetail {
+  root: Element
+}
 
 const IDLE: StoreNavigation = { state: "idle", pending: false }
 
@@ -131,7 +140,7 @@ function treeValue(tree: RenderTree, ctx: StoreSource): StoreTree {
   return { components, route: routeOf({ ...ctx, route: { ...tree.route, state, key, navigationType }, tree }) }
 }
 
-function entryValue({ id, component, props, key, outlets }: RenderEntry, ctx: StoreSource): StoreEntry {
+function entryValue({ id, component, props, key, outlets, boundary }: RenderEntry, ctx: StoreSource): StoreEntry {
   const { clearError, ...rest } = props ?? {}
   return {
     id,
@@ -139,6 +148,7 @@ function entryValue({ id, component, props, key, outlets }: RenderEntry, ctx: St
     ...(props ? { props: rest } : {}),
     ...(typeof clearError === "function" ? { clears: true as const } : {}),
     ...(key === undefined ? {} : { key }),
+    ...(boundary ? { boundary } : {}),
     ...(outlets
       ? { outlets: Object.fromEntries(Object.entries(outlets).map(([name, slot]) => [name, treeValue(slot, ctx)])) }
       : {}),

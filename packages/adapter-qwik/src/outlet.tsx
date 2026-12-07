@@ -1,33 +1,48 @@
-import { $, type Component, component$, useContext, useContextProvider, useStore } from "@qwik.dev/core"
-import { isDev } from "@qwik.dev/core/build"
+import {
+  type Component,
+  component$,
+  useConstant,
+  useContext,
+  useContextProvider,
+  useServerData,
+  useStore,
+} from "@qwik.dev/core"
+import { isDev, isServer } from "@qwik.dev/core/build"
 import { noteOutlet } from "hamur/adapter"
-import { clearError } from "hamur/app"
-import type { ClearErrorOptions } from "hamur/app"
-import { clientContext } from "./client-context.ts"
-import { HAMUR_LEVEL, HAMUR_OUTLET_CONTEXT, HAMUR_QWIK } from "./context.ts"
+import type { ClientContext, RenderContext } from "hamur/adapter"
+import { RouteBoundary, clearError, levelCatch, levelKey } from "./boundary.tsx"
+import { HAMUR_BOUNDARY, HAMUR_LEVEL, HAMUR_OUTLET_CONTEXT, HAMUR_QWIK } from "./context.ts"
+import { caughtBefore } from "./script-free.ts"
 import { type TreeStep, slotOf, treeAt } from "./store.ts"
-
-/** The `clearError` an error page or boundary gets: a QRL, which waits for the app's client to start on a resumed page before it clears. */
-const clearErrorQrl = $(async (options?: ClearErrorOptions) => {
-  await clientContext()
-  await clearError(options)
-})
 
 const samePath = (a: readonly TreeStep[], b: readonly TreeStep[]): boolean =>
   a.length === b.length && a.every((step, at) => step.index === b[at]!.index && step.name === b[at]!.name)
 
-/** Renders level `index` of the tree at `path`, keyed by its `key` or id so a changed entry mounts again and a kept one is not rendered again. */
+/**
+ * Renders level `index` of the tree at `path`, keyed by its `key` or id so a changed entry mounts again and a kept one is
+ * not rendered again. A level whose route has a boundary renders inside a `Catch` that shows it.
+ */
 export const Level = component$((props: { index: number; path: TreeStep[] }) => {
   const app = useContext(HAMUR_QWIK)
+  const served = useServerData<RenderContext | ClientContext>("hamur")
   const level = useStore({ index: props.index, path: props.path }, { deep: false })
   if (level.index !== props.index) level.index = props.index
   if (!samePath(level.path, props.path)) level.path = props.path
   useContextProvider(HAMUR_LEVEL, level)
+  const key = levelKey(props.path, props.index)
+  useContextProvider(
+    HAMUR_BOUNDARY,
+    useConstant(() => ({ key, next: 0 })),
+  )
   const entry = treeAt(app, props.path)?.components[props.index]
   if (!entry) return null
   const Entry = entry.component as Component<Record<string, unknown>>
-  const entryProps = entry.clears ? { ...entry.props, clearError: clearErrorQrl } : entry.props
-  return <Entry key={entry.key ?? entry.id} {...entryProps} />
+  const entryProps = entry.clears ? { ...entry.props, clearError } : entry.props
+  const element = <Entry key={entry.key ?? entry.id} {...entryProps} />
+  if (!entry.boundary) return element
+  const before = isServer && served ? caughtBefore(served, key) : undefined
+  if (before) return <RouteBoundary path={props.path} index={props.index} error={before.error} />
+  return levelCatch(served, props.path, props.index, key, entry.key ?? entry.id, element)
 })
 
 export interface OutletProps {

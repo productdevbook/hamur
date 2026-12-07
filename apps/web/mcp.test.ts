@@ -91,15 +91,16 @@ test("get_page returns the Markdown that /routing.md serves", async () => {
   expect(page.markdown).not.toContain("@include")
 })
 
-test("list_api returns the anchor of useHead, and every symbol without one", async () => {
+test("list_api returns the anchor of useHead on each page that documents it, and every symbol without one", async () => {
   const found = await data<Array<{ symbol: string; path: string; anchor: string; url: string }>>("list_api", {
     symbol: "useHead",
   })
-  const [hit] = found
-  expect(found).toHaveLength(1)
-  expect(hit).toMatchObject({ symbol: "useHead", path: "/api-reference/adapters" })
-  expect(hit!.anchor).not.toBe("")
-  expect(hit!.url).toBe(`https://server.hamur.dev/api-reference/adapters#${hit!.anchor}`)
+  expect(found.map((hit) => hit.path).sort()).toEqual(["/api-reference/adapter-qwik", "/api-reference/adapters"])
+  for (const hit of found) {
+    expect(hit.symbol).toBe("useHead")
+    expect(hit.anchor).not.toBe("")
+    expect(hit.url).toBe(`https://server.hamur.dev${hit.path}#${hit.anchor}`)
+  }
   expect((await data<unknown[]>("list_api", {})).length).toBeGreaterThan(found.length)
 })
 
