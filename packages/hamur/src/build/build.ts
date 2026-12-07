@@ -458,6 +458,9 @@ async function runSteps(
       cache: !cache ? "off" : lookup?.restored ? "hit" : "miss",
     } satisfies BuildReport,
   }
+  await trace.step("report-json", () =>
+    Bun.write(join(options.outputDir, "report.json"), `${JSON.stringify(outputs.report, null, 2)}\n`),
+  )
   const { routeFilter } = hamur
   if (routeFilter)
     log.warn(

@@ -257,6 +257,7 @@ describe("cloudflare-static", () => {
       expect((await list(join(app.root, ".output"))).filter((entry) => !entry.includes("/"))).toEqual([
         "hamur.json",
         "public",
+        "report.json",
         "wrangler.json",
       ])
       expect(await list(join(app.root, ".output/public"))).toEqual(

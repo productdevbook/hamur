@@ -13,6 +13,9 @@ export interface OutputFile {
   gzip?: number
 }
 
+/** The build's own description, written last; it is not one of the files it describes. */
+const REPORT_FILE = "report.json"
+
 const PRECOMPRESSED = /\.(?:map|gz|br|zst)$/
 
 /** A gzip size means something for a file under `public/` that is not a source map or a precompressed variant. */
@@ -21,8 +24,10 @@ export const isGzipped = (file: string): boolean => file.startsWith("public/") &
 export async function listOutput(hamur: HamurContext, args: TraceArgs = {}): Promise<OutputFile[]> {
   const outputDir = hamur.options.outputDir
   const entries = await readdir(outputDir, { recursive: true, withFileTypes: true })
-  const paths = entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name))
-  const names = paths.map((path) => relative(outputDir, path).split("\\").join("/"))
+  const found = entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name))
+  const listed = found.map((path) => relative(outputDir, path).split("\\").join("/"))
+  const paths = found.filter((_, i) => listed[i] !== REPORT_FILE)
+  const names = listed.filter((name) => name !== REPORT_FILE)
   const stats = await statFiles(paths)
   const chosen = names.flatMap((name, i) => (isGzipped(name) ? i : []))
   const meter = sizeMeter(hamur)
