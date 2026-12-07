@@ -2915,8 +2915,12 @@ describe("hamur build and generate for every reader", () => {
     const app = await fakeApp({})
     const result = await hamur(["build", app.root], { cwd: app.root, env: person() })
     expect(result.code, result.stderr).toBe(0)
-    expect(JSON.parse(await Bun.file(join(app.root, ".output/report.json")).text())).toHaveProperty("routes")
+    const text = await Bun.file(join(app.root, ".output/report.json")).text()
+    expect(JSON.parse(text)).toHaveProperty("routes")
+    expect(text.endsWith("}\n")).toBe(true)
     expect(result.stdout).toMatch(/^File\s+Size\s+Gzip$/m)
+    expect(result.stdout).not.toMatch(/^report\.json\s/m)
+    expect(result.stdout + result.stderr).not.toMatch(/^Wrote .*report\.json/m)
   }, 60_000)
 
   test("--format agent prints the verdict as line 1 and no file table", async () => {

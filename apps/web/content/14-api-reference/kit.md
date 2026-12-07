@@ -1147,7 +1147,7 @@ function loadHamur(options?: {
 
 ### `buildHamur`, `BuildOutputs`
 
-`buildHamur(hamur, options?)` runs the production build of `hamur build`, the prerender included, into `.output/`, then calls the `close` hook, also when the build fails; it then rejects with the build's error. `force` skips the build cache, `analyze` writes the report of `--analyze`, and `checkLinks` crawls the static routes after the build as `--check-links`. `BuildOutputs` has the client and server `Bun.BuildOutput`, `analyzed`, the files the report wrote, and `report`, the route report `hamur build` prints. An `analyze` other than `"text"`, `"html"` or `"json"` rejects with `hamur/kit: buildHamur() analyze must be "text", "html" or "json" (got "pdf")`.
+`buildHamur(hamur, options?)` runs the production build of `hamur build`, the prerender included, into `.output/`, then calls the `close` hook, also when the build fails; it then rejects with the build's error. `force` skips the build cache, `analyze` writes the report of `--analyze`, and `checkLinks` crawls the static routes after the build as `--check-links`. `BuildOutputs` has the client and server `Bun.BuildOutput`, `analyzed`, the files the report wrote, and `report`, the route report `hamur build` prints; the same object is in `.output/report.json`, which every build writes. An `analyze` other than `"text"`, `"html"` or `"json"` rejects with `hamur/kit: buildHamur() analyze must be "text", "html" or "json" (got "pdf")`.
 
 ```ts
 function buildHamur(

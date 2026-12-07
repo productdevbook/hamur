@@ -218,8 +218,6 @@ async function buildOnce(
     if (debug) for (const line of [...formatRules(hamur), ...formatPhases(outputs.report)]) out.detail(line)
     const outputDir = relative(hamur.options.rootDir, hamur.options.outputDir) || "."
     out.result({ outputDir, preset: hamur.options.preset, files, report: outputs.report })
-    const reportFile = join(hamur.options.outputDir, "report.json")
-    await trace.step("report-json", () => Bun.write(reportFile, `${JSON.stringify(outputs.report, null, 2)}\n`))
     if (traced) await writeTraceTo(out.line, outputs.report.cache)
     const warning =
       outputs.client.metafile && chunkSizeWarning(outputs.client.metafile, hamur.options.build.chunkSizeWarningLimit)

@@ -197,6 +197,7 @@ test("listOutput measures gzip only for public files that are not maps or precom
     ["public/a.js.zst", text],
     ["server/index.mjs", text],
     ["hamur.json", "{}"],
+    ["report.json", "{}"],
   ] as const) {
     await mkdir(dirname(join(out, name)), { recursive: true })
     await writeFile(join(out, name), body)
@@ -216,5 +217,6 @@ test("listOutput measures gzip only for public files that are not maps or precom
   ])
     expect(byFile[name]!.gzip, name).toBeUndefined()
   expect(byFile["server/index.mjs"]!.size).toBe(5000)
+  expect(Object.keys(byFile)).not.toContain("report.json")
   expect(args).toEqual({ files: 7, gzipped: 1 })
 })

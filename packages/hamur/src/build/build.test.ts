@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addRouteRules, defineModule } from "../kit/index.ts"
 import { build } from "./build.ts"
+import { listOutput } from "./report.ts"
 import { buildClient } from "./client.ts"
 import type { BuildReport } from "./route-report.ts"
 import { createContext } from "./context.ts"
@@ -164,6 +165,18 @@ const phaseApp = (build: string, preset = "bun") =>
     `export default { framework: "fake", preset: "${preset}", build: ${build} };`,
   )
 
+const reportFile = async (app: FakeApp) => Bun.file(join(app.root, ".output/report.json")).json()
+
+test("build() writes .output/report.json as outputs.report, and listOutput does not list it", async () => {
+  app = await phaseApp("{ cache: false }")
+  const hamur = await createContext({ rootDir: app.root })
+  const { report } = await build(hamur)
+  const text = await Bun.file(join(app.root, ".output/report.json")).text()
+  expect(text).toBe(`${JSON.stringify(report, null, 2)}\n`)
+  expect(await walk(join(app.root, ".output"))).toContain("report.json")
+  expect((await listOutput(hamur)).map((entry) => entry.file)).not.toContain("report.json")
+}, 60_000)
+
 test("the report times every build phase and says the cache is off", async () => {
   app = await phaseApp("{ cache: false }")
   const from = performance.now()
@@ -181,11 +194,13 @@ test("with build.cache the first build is a miss that stores, the second a hit t
   const miss = (await build(await createContext({ rootDir: app.root }))).report
   expectPhases(miss, missFrom, performance.now())
   expect(miss.cache).toBe("miss")
+  expect(await reportFile(app)).toEqual(miss)
   expect(miss.phases.store.ms).toBeGreaterThan(0)
   const hitFrom = performance.now()
   const hit = (await build(await createContext({ rootDir: app.root }))).report
   expectPhases(hit, hitFrom, performance.now())
   expect(hit.cache).toBe("hit")
+  expect(await reportFile(app)).toEqual(hit)
   expect(hit.phases.cache.ms).toBeGreaterThan(0)
   expect([hit.phases.client.ms, hit.phases.server.ms, hit.phases.store.ms]).toEqual([0, 0, 0])
 }, 60_000)
@@ -197,4 +212,5 @@ test("hamur generate's build has every phase too", async () => {
   const { report } = await build(hamur)
   expectPhases(report, from, performance.now())
   expect(report.cache).toBe("off")
+  expect(await reportFile(app)).toEqual(report)
 }, 60_000)
