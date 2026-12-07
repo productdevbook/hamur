@@ -8,6 +8,7 @@ import { stripBase } from "../shared/url.ts"
 import { appRules, matchAppRule } from "../shared/route-rules.ts"
 import { createError, isHamurError } from "./error.ts"
 import { redirect } from "./redirect.ts"
+import { markdownPageOf } from "./markdown-page.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import type { HeadInput } from "./head.ts"
 import {
@@ -495,6 +496,36 @@ test("the render tree puts the layout outside the matched pages", async () => {
     ],
   })
   expect(renderTree(match, modules).components.map((entry) => entry.id)).toEqual(["parent", "child"])
+})
+
+test("a page module's markdownPage is copied to its entry, and markdownPageOf gives the deepest entry's", async () => {
+  const outer = { frontmatter: { title: "Docs" }, headings: [], toc: [] }
+  const inner = {
+    frontmatter: { title: "Intro" },
+    headings: [{ depth: 2, id: "setup", text: "Setup" }],
+    toc: [{ id: "setup", text: "Setup", depth: 2, children: [] }],
+  }
+  const routes = [
+    {
+      ...route("docs", "/d", [route("docs-intro", "/d/i")]),
+      component: async () => ({ default: "D", markdownPage: outer }),
+    },
+  ]
+  routes[0]!.children[0]!.component = async () => ({ default: "I", markdownPage: inner })
+  const tree = renderTree(
+    createRouteTable(routes).match("/d/i")!,
+    await loadModules(createRouteTable(routes).match("/d/i")!.chain),
+    {
+      name: "default",
+      component: "L",
+    },
+  )
+  expect(tree.components.map((entry) => entry.markdownPage)).toEqual([undefined, outer, inner])
+  expect(markdownPageOf(tree)).toBe(inner)
+  routes[0]!.children[0]!.component = async () => ({ default: "I" })
+  const plain = createRouteTable(routes).match("/d/i")!
+  expect(markdownPageOf(renderTree(plain, await loadModules(plain.chain)))).toBeUndefined()
+  expect(markdownPageOf({ components: [{ id: "x", component: "X" }] })).toBeUndefined()
 })
 
 describe("route templates and meta.key", () => {

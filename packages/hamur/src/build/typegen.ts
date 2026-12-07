@@ -39,7 +39,7 @@ import { serviceWorkerEntry } from "../scan/service-worker.ts"
 import { buildLogger } from "../log/index.ts"
 import { findWasmFiles, readWasmFile, wasmDeclarations } from "./wasm.ts"
 import { readSocketKeys, socketFraming } from "../presets/socket-routes.ts"
-import { isMarkdownPage } from "../scan/markdown-pages.ts"
+import { isMarkdownPage, isMdxPage } from "../scan/markdown-pages.ts"
 import { openApiTypes, readOpenApiDocuments } from "./typegen-openapi.ts"
 
 const q = JSON.stringify
@@ -200,7 +200,7 @@ function searchDts(hamur: HamurContext): string {
   const dir = join(hamur.options.buildDir, "types")
   const included = inAppProgram(hamur)
   const lines = withSlots(hamur.routes).map((route) => {
-    if (!included(route.file) || isMarkdownPage(route.file))
+    if (!included(route.file) || isMarkdownPage(route.file) || isMdxPage(route.file))
       return `    ${q(route.name)}: Record<string, string | string[]>;`
     const mod = `typeof import(${q(typeImportPath(dir, route.file))})`
     return `    ${q(route.name)}: ${mod} extends { search: infer S extends StandardSchemaV1 } ? StandardSchemaV1.InferOutput<S> : Record<string, string | string[]>;`
@@ -603,8 +603,8 @@ function assetsDts(hamur: HamurContext): string {
   ].join("\n")
 }
 
-/** What `import post from "./post.md"` gives. */
-const markdownDts = () =>
+/** What `import post from "./post.md"` gives, and with an adapter that has `mdx`, what `import Intro from "./intro.mdx"` gives. */
+const markdownDts = (hamur: HamurContext) =>
   [
     `declare module "*.md" {`,
     `  import type { MarkdownDocument, MdHeading, MdRoot } from "hamur/markdown";`,
@@ -615,6 +615,17 @@ const markdownDts = () =>
     `  export const html: string;`,
     `  export const ast: MdRoot;`,
     `}`,
+    ...(hamur.adapter.mdx
+      ? [
+          `declare module "*.mdx" {`,
+          `  import type { MdHeading, TocLink } from "hamur/markdown";`,
+          `  const MDXContent: (props: { components?: Record<string, unknown>; [prop: string]: unknown }) => any;`,
+          `  export default MDXContent;`,
+          `  export const frontmatter: Record<string, unknown>;`,
+          `  export const markdownPage: { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] };`,
+          `}`,
+        ]
+      : []),
     "",
   ].join("\n")
 

@@ -759,6 +759,16 @@ export function onStay(route: ResolvedRoute): void
 export function onLeave(route: ResolvedRoute): void
 ```
 
+### `markdownPageOf`
+
+`markdownPageOf(tree)` returns the `markdownPage` of the deepest entry of a `RenderTree`: `{ frontmatter, headings, toc }` of the Markdown or MDX page on screen, `undefined` when that page is neither. A Markdown page (`app/pages/**/*.md`) and an MDX page (`app/pages/**/*.mdx`) export `markdownPage`, and the core copies it to the page's `RenderEntry` on the server and in the browser, for a layout that renders a table of contents.
+
+```ts
+function markdownPageOf(
+  tree: RenderTree,
+): { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] } | undefined
+```
+
 ### `RouteLocation`, `HamurRoutes`
 
 `RouteLocation` is `{ name, params?, query?, hash? }`. Before typegen `name` is any string; after it, `name` is a route name and `params` is checked against that route. `HamurRoutes` is the empty interface typegen fills with route names and their params.

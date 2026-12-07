@@ -7,7 +7,7 @@ import { appRules, matchAppRule, split, type AppRule } from "../shared/route-rul
 import type { HamurContext } from "./context.ts"
 import { scriptBlocks } from "./source-scan.ts"
 import { typeImportPath, inAppProgram } from "./typegen.ts"
-import { isMarkdownPage } from "../scan/markdown-pages.ts"
+import { isMarkdownPage, isMdxPage, pageSourceOf } from "../scan/markdown-pages.ts"
 
 const q = JSON.stringify
 const META_START = /\bexport\s+const\s+meta\b[^=]*=\s*/
@@ -236,6 +236,16 @@ function routeTypes(hamur: HamurContext, chain: RouteRecord[], codes: string[]):
 
 const TYPE_DIRS = ["pages", "layers"]
 
+/** A Markdown or MDX page as its `meta` export, empty when its frontmatter does not parse (the scan reports that); any other file as written. */
+function markdownSource(file: string, source: string): string {
+  if (!isMarkdownPage(file) && !isMdxPage(file)) return source
+  try {
+    return pageSourceOf(file, source, file)
+  } catch {
+    return ""
+  }
+}
+
 const flatten = (routes: RouteRecord[]): RouteRecord[] => routes.flatMap((route) => [route, ...flatten(route.children)])
 
 /**
@@ -255,7 +265,7 @@ export async function writePageTypes(hamur: HamurContext): Promise<void> {
         (code = Bun.file(file)
           .text()
           .then(
-            (source) => pageCode(file, isMarkdownPage(file) ? "" : source),
+            (source) => pageCode(file, markdownSource(file, source)),
             () => undefined,
           )),
       )

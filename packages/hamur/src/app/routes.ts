@@ -122,6 +122,8 @@ export interface PageModule {
   onStay?: (route: ResolvedRoute) => unknown
   /** Client only, after the commit of a navigation that took this route out of the chain, with the route it had. */
   onLeave?: (route: ResolvedRoute) => unknown
+  /** Written by the build for a Markdown or MDX page. */
+  markdownPage?: RenderEntry["markdownPage"]
 }
 
 /** What a page's `shouldRefresh` export gets for `refresh()` and on a navigation. */
@@ -770,12 +772,14 @@ export function renderTree(
       (metaOf(modules[index]!) as { props?: unknown }).props === true
         ? { ...(route?.params ?? match.params) }
         : (modules[index] as { [PAGE_PROPS]?: Record<string, unknown> })[PAGE_PROPS]
+    const markdownPage = modules[index]!.markdownPage
     const page: RenderEntry = {
       id: entry.name,
       component: modules[index]!.default,
       ...(props === undefined ? {} : { props }),
       ...(key === undefined ? {} : { key }),
       ...(boundary === undefined ? {} : { boundary }),
+      ...(markdownPage === undefined ? {} : { markdownPage }),
     }
     const template = templates[index]
     if (template === undefined) return [page]

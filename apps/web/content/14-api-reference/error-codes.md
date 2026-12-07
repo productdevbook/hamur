@@ -507,6 +507,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1262](/errors/HAMUR_E1262) | An entity type has no source |  |
 | [HAMUR_E1263](/errors/HAMUR_E1263) | Cedar policies without entities.ts |  |
 | [HAMUR_E1264](/errors/HAMUR_E1264) | A policy of an authorizedWhere call has no SQL form |  |
+| [HAMUR_E1265](/errors/HAMUR_E1265) | An MDX page with an adapter that cannot render it |  |
+| [HAMUR_E1266](/errors/HAMUR_E1266) | An MDX page exports meta |  |
 
 ## Server (2001 – 2999)
 
@@ -739,6 +741,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5367](/errors/HAMUR_E5367) | A repository archive cannot be fetched |  |
 | [HAMUR_E5368](/errors/HAMUR_E5368) | The cached copy of a repository is missing |  |
 | [HAMUR_W5369](/errors/HAMUR_W5369) | A collection schema has no JSON Schema for the editor |  |
+| [HAMUR_E5370](/errors/HAMUR_E5370) | A collection matches an .mdx file |  |
 
 ## @hamur/css (5401 – 5500)
 

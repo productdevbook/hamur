@@ -82,7 +82,7 @@ import { refreshGraphQL, type GraphQLState } from "./graphql.ts"
 import { loadEnv, type EnvState } from "./env.ts"
 import { registerVirtualModules } from "./modules.ts"
 import { checkServerOnlyPages, checkServerOnlyRules } from "./server-only-pages.ts"
-import { checkMarkdownPages } from "../scan/markdown-pages.ts"
+import { checkMarkdownPages, checkMdxPages } from "../scan/markdown-pages.ts"
 import { checkIslandPages, checkIslandRules, islandLibraryNames, scanIslandFiles } from "./islands.ts"
 import type { IslandEntry } from "../scan/islands.ts"
 import { typegen } from "./typegen.ts"
@@ -395,6 +395,7 @@ async function scanAgain(hamur: HamurContext) {
   const routes = await applyRouteTable(options, scanned)
   checkServerOnlyPages(routes, adapter, options.framework, options.rootDir)
   checkMarkdownPages(routes, adapter, adapterLabelOf(hamur))
+  checkMdxPages(routes, adapter, options.rootDir, adapterLabelOf(hamur))
   checkIslandPages(routes, adapter, options)
   const layouts = await scanLayeredLayouts(options, adapter.extensions)
   const documents = await scanLayeredDocuments(options)
@@ -636,6 +637,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
         const routes = await applyRouteTable(resolved, scanned)
         checkServerOnlyPages(routes, adapter, resolved.framework, resolved.rootDir)
         checkMarkdownPages(routes, adapter, adapterLabelOf(hamur))
+        checkMdxPages(routes, adapter, resolved.rootDir, adapterLabelOf(hamur))
         checkIslandPages(routes, adapter, resolved)
         pageCounts.pages = routeCount(scanned)
         pageCounts.routes = routeCount(routes)

@@ -87,6 +87,11 @@ export function sourceLoader(source: CollectionSource, cacheDir?: string): Conte
         const transformed =
           !FORMATS.has(file.extension) &&
           ctx.transformers.some((item) => item.parse !== undefined && item.extensions.includes(`.${file.extension}`))
+        if (file.extension === "mdx" && !transformed)
+          throw new ContentError(
+            "HAMUR_E5370",
+            `content.config.ts: collection "${ctx.collection}" matched ${shown}; MDX is code, not data: make it a page or import it`,
+          )
         if (!FORMATS.has(file.extension) && !transformed)
           throw new ContentError(
             "HAMUR_E5355",

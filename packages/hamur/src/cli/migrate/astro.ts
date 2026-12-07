@@ -182,7 +182,12 @@ export const astro: MigrationSource = {
     ...["node", "cloudflare", "vercel", "netlify"].map((name) =>
       dependency(`@astrojs/${name}`, code("preset"), "manual", PRESET),
     ),
-    dependency("@astrojs/mdx", "–", "none", "Markdown components cover the same job"),
+    dependency(
+      "@astrojs/mdx",
+      code("@mdx-js/mdx"),
+      "manual",
+      "`bun add -d @mdx-js/mdx`; `.mdx` pages and imports compile with no integration, on an adapter that sets `mdx`, which the shipped adapters get in a later release",
+    ),
     dependency("@astrojs/sitemap", code("@hamur/seo"), "manual", "the sitemap of `@hamur/seo`"),
     dependency("@astrojs/rss", code("@hamur/seo"), "manual", "the feeds of `@hamur/seo`, or a raw handler"),
     dependency("@astrojs/db", code("@hamur/db"), "manual", "its tables are SQL migrations of `@hamur/db`"),

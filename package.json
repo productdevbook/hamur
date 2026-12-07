@@ -14,6 +14,7 @@
     "tests/fixtures/css-svelte",
     "tests/fixtures/tailwind",
     "tests/fixtures/fumadocs-react",
+    "tests/fixtures/mdx-core",
     "tests/fixtures/angular-compile",
     "examples/*",
     "apps/web"

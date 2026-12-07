@@ -23,6 +23,19 @@ test("a 0:0 position without a location in the message keeps the file alone", ()
   expect(formatLog(root, { message: "boom", position: { line: 0, column: 0 } })).toBe("boom")
 })
 
+test("a 0:0 position whose message starts with the file is not prefixed again", () => {
+  const position = { file: "/work/app/app/pages/x.mdx", line: 0, column: 0 }
+  for (const message of [
+    "app/pages/x.mdx: HAMUR_E1265 MDX needs an adapter that renders JSX",
+    "app/pages/x.mdx is MDX; it needs @mdx-js/mdx in the app",
+    "app/pages/x.mdx(3,12): error: Could not parse expression with acorn",
+  ])
+    expect(formatLog(root, { message, position })).toBe(message)
+  expect(formatLog(root, { message: "app/pages/x.mdxy: boom", position })).toBe(
+    "app/pages/x.mdx: app/pages/x.mdxy: boom",
+  )
+})
+
 test("a log without a position keeps String(log)", () => {
   expect(formatLog(root, { message: "m", toString: () => "ResolveMessage: m" } as never)).toBe("ResolveMessage: m")
 })
