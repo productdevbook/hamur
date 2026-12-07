@@ -173,8 +173,6 @@ browserDescribe("qwik · routing", () => {
       await page.gotoScriptFree("/late")
       await page.waitForLines(["Late page"])
       expect(await page.evaluate<boolean>("Boolean(history.state?.hamurKey)")).toBe(false)
-      // The build's chunk importer, which a component's segment loads through, is defined by the client's entry only.
-      await page.evaluate(`(globalThis.__hamur_import ??= (promise) => promise, true)`)
       await page.click("Show late")
       await page.waitFor(
         () => attribute(page, "#late-link", "href"),

@@ -2,7 +2,7 @@ import { type FunctionComponent, jsx } from "@qwik.dev/core"
 import { isDev } from "@qwik.dev/core/build"
 import { type RenderToStreamOptions, renderToStream } from "@qwik.dev/core/server"
 import { manifest, publicPath } from "@hamur/adapter-qwik/manifest"
-import { cspHash, publicError } from "hamur/adapter"
+import { appGlobal, cspHash, publicError } from "hamur/adapter"
 import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/adapter"
 import type { AppContext } from "hamur/app"
 import { HamurQwikApp } from "./app.tsx"
@@ -28,6 +28,17 @@ const baseOf = (ctx: Pick<RenderContext, "app" | "baseURL">): string =>
     ctx.app.config.runtimeApp?.buildAssetsDir ?? "/_hamur/",
     globalThis.process?.env ?? {},
   )
+
+/**
+ * The build's chunk importer until the client's entry defines its own: a segment a click loads before the client started calls it for
+ * each `import()` it makes, and the entry still loads on the first link event.
+ */
+const IMPORTER = `globalThis[${JSON.stringify(appGlobal("_import"))}]??=(promise)=>promise`
+
+const importerScript = (nonce?: string): string =>
+  isDev
+    ? ""
+    : `<script${nonce ? ` nonce="${nonce.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"` : ""}>${IMPORTER}</script>`
 
 /** Under `hamur dev` a segment has no chunk: each symbol is the dev server's `/_hamur/qwik/<symbol>.js`, answered from the page's registry. */
 const devSymbols = (baseURL: string): Pick<RenderToStreamOptions, "symbolMapper"> =>
@@ -59,10 +70,15 @@ const toText = (ctx: RenderContext, extra: Partial<RenderToStreamOptions> = {}):
  * The body as a stream once Qwik flushed for the first time; a render that fails before it throws here, so the core answers
  * with its error page or the redirect.
  */
-function toStream(ctx: RenderContext): Promise<ReadableStream<Uint8Array>> {
+function toStream(ctx: RenderContext, head: string): Promise<ReadableStream<Uint8Array>> {
   const encoder = new TextEncoder()
   let controller!: ReadableStreamDefaultController<Uint8Array>
-  const body = new ReadableStream<Uint8Array>({ start: (opened) => void (controller = opened) })
+  const body = new ReadableStream<Uint8Array>({
+    start(opened) {
+      controller = opened
+      if (head) opened.enqueue(encoder.encode(head))
+    },
+  })
   return new Promise((resolve, reject) => {
     let flushed = false
     renderToStream(jsx(HamurQwikApp as FunctionComponent<Record<string, unknown>>, {}), {
@@ -89,15 +105,16 @@ function toStream(ctx: RenderContext): Promise<ReadableStream<Uint8Array>> {
   })
 }
 
-/** The page in a `hamur-app` container that resumes through the inline qwikloader. */
+/** The page in a `hamur-app` container that resumes through the inline qwikloader, after the script defining the chunk importer. */
 export async function render(ctx: RenderContext): Promise<RenderResult> {
   assertSerializable(ctx.payload, ctx.url.pathname)
   if (ctx.route.meta.scripts === false) {
     const once = () => toText(ctx, { qwikLoader: "never", streaming: { outOfOrder: false } })
     return { body: await renderScriptFree(ctx, once, pageRefusal(ctx.url.pathname)) }
   }
-  if (ctx.stream && !ctx.scriptHashes) return { body: await toStream(ctx) }
-  const html = await toText(ctx)
+  const importer = importerScript(ctx.nonce)
+  if (ctx.stream && !ctx.scriptHashes) return { body: await toStream(ctx, importer) }
+  const html = importer + (await toText(ctx))
   if (ctx.scriptHashes) for (const text of executedScripts(html)) ctx.scriptHashes.push(await cspHash(text))
   return { body: html }
 }
