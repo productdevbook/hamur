@@ -58,6 +58,7 @@ export {
   injectLayout,
   injectLayoutSegment,
   injectLayoutSegments,
+  injectMarkdownPage,
   injectMatches,
   injectNavigation,
   injectOutletContext,

@@ -3,6 +3,7 @@ import { clientComponentModule, serverComponentModule } from "hamur/adapter/buil
 import { vueFeatureFlags, vueHydrationPlugin, vuePlugin } from "./plugin.ts"
 import { svgComponent } from "./svg.ts"
 import { markdownComponent } from "./markdown-page.ts"
+import { mdx } from "./mdx-page.ts"
 
 export default defineAdapter({
   name: "vue",
@@ -20,6 +21,7 @@ export default defineAdapter({
   trustedTypesPolicies: ["vue"],
   svgComponent,
   markdownComponent,
+  mdx,
   serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-vue/runtime") },
   clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-vue/runtime") },
 })

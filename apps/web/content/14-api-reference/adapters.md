@@ -1000,11 +1000,25 @@ function useLayout(): { name: string | false; props: Record<string, unknown> }
 | ------------------- | ----------------- | ----------------- | ------------------------------ | --------------------------- | ------------------------------------- | ----------------- |
 | `useLayout` returns | `{ name, props }` | `{ name, props }` | `ComputedRef<{ name, props }>` | `Accessor<{ name, props }>` | `{ readonly value: { name, props } }` | `{ name, props }` |
 
+### `useMarkdownPage`
+
+`useMarkdownPage()` is the `markdownPage` of the Markdown or MDX page on screen, `{ frontmatter, headings, toc }`, for a layout or template that renders a table of contents. `headings` lists each heading as `{ depth, id, text }`, and `toc` nests those the `markdown.toc` depth keeps as `{ id, text, depth, children }`. It is `undefined` when the page is neither, and follows client navigations (html: the value at render). Outside an app it throws `useMarkdownPage() must be called inside a Hamur app`. A Markdown or MDX page sets it for the layout above it as for any component below; [Markdown](/markdown#mdx-imports) has a layout that renders it.
+
+```ts
+function useMarkdownPage(): { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] } | undefined
+```
+
+|                           | React                       | Preact                      | Vue                                      | Solid                                 | Svelte                                          | html                        |
+| ------------------------- | --------------------------- | --------------------------- | ---------------------------------------- | ------------------------------------- | ----------------------------------------------- | --------------------------- |
+| `useMarkdownPage` returns | `MarkdownPage \| undefined` | `MarkdownPage \| undefined` | `ComputedRef<MarkdownPage \| undefined>` | `Accessor<MarkdownPage \| undefined>` | `{ readonly value: MarkdownPage \| undefined }` | `MarkdownPage \| undefined` |
+
+`MarkdownPage` stands for `{ frontmatter, headings, toc }`. In Angular, `injectMarkdownPage()` returns a signal of it, as the table of the Angular section shows.
+
 ### `addRouteMiddleware`
 
 `addRouteMiddleware` is the function of `hamur/app`, re-exported by every adapter (see [`addRouteMiddleware`](/api-reference/app#addroutemiddleware)). Call it in an app plugin with the plugin's `{ app }`; it returns the function that removes the middleware.
 
-### `injectRoute`, `injectRouter`, `injectNavigation`, `injectLink`, `injectLinkStatus`, `injectResolvedPath`, `injectOutletContext`, `injectLayout`, `injectLayoutSegment`, `injectLayoutSegments`, `injectSearch`, `injectBlocker`, `injectPreventNavigate`, `injectMatches`, `injectRouteData`
+### `injectRoute`, `injectRouter`, `injectNavigation`, `injectLink`, `injectLinkStatus`, `injectResolvedPath`, `injectOutletContext`, `injectLayout`, `injectLayoutSegment`, `injectLayoutSegments`, `injectMarkdownPage`, `injectSearch`, `injectBlocker`, `injectPreventNavigate`, `injectMatches`, `injectRouteData`
 
 Angular only. Each is the `use…` name of the same section, called in an injection context (a constructor, a field initializer, a factory or `runInInjectionContext`); outside one it throws Angular's `NG0203: injectRoute() can only be used within an injection context …`, naming the function. What changes returns a signal that follows every navigation.
 
@@ -1018,6 +1032,7 @@ Angular only. Each is the `use…` name of the same section, called in an inject
 | `useResolvedPath(to, { relative? })`                                 | `injectResolvedPath(to, { relative? }): Signal<string>`                                    |
 | `useOutletContext<T>()`                                              | `injectOutletContext<T>(): Signal<T>`                                                      |
 | `useLayout()`, `useLayoutSegment(slot?)`, `useLayoutSegments(slot?)` | `injectLayout()`, `injectLayoutSegment(slot?)`, `injectLayoutSegments(slot?)`, signals     |
+| `useMarkdownPage()`                                                  | `injectMarkdownPage(): Signal<MarkdownPage \| undefined>`                                  |
 | `useSearch(select?)`                                                 | `injectSearch(select?): { value: Signal<S>; set }`                                         |
 | `useBlocker(options)`, `usePreventNavigate(fn)`                      | `injectBlocker(options): Signal<Blocker>`, `injectPreventNavigate(fn)`                     |
 | `useMatches()`, `useRouteData(name)`                                 | `injectMatches(): Signal<MatchedRoute[]>`, `injectRouteData(name): Signal<RouteDataOf<N>>` |
@@ -1525,6 +1540,10 @@ The wrappers stay each library's own: `Accessor<…>`, `Ref<…>`, `ShallowRef<�
 ### `@hamur/adapter-<library>/adapter`, `@hamur/adapter-<library>/error-page`
 
 `@hamur/adapter-<library>/adapter` default-exports the adapter `hamur` loads (see [`hamur/adapter`](/api-reference/adapter)). `@hamur/adapter-<library>/error-page` re-exports `DefaultErrorPage`.
+
+### `@hamur/adapter-<library>/jsx-runtime`, `@hamur/adapter-<library>/jsx-dev-runtime`
+
+Vue only: the JSX runtime that MDX's output calls (`jsxImportSource: "@hamur/adapter-vue"`). It is `vue/jsx-runtime` except that a component gets its children as its default slot, since Vue warns in development about children a component receives as a plain value. You do not import it; the build does when an `.mdx` file is compiled.
 
 ### `@hamur/adapter-<library>/runtime/client`, `@hamur/adapter-<library>/runtime/server`, `@hamur/adapter-<library>/runtime/island`, `@hamur/adapter-<library>/runtime/keepalive`
 

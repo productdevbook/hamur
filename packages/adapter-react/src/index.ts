@@ -122,7 +122,7 @@ import type {
   TimeInput,
 } from "hamur/adapter"
 import { diagnosticURL, noteOutlet, prehydrate } from "hamur/adapter"
-import type { DiagnosticCode } from "hamur/adapter"
+import type { DiagnosticCode, RenderEntry } from "hamur/adapter"
 import type { LinkDefaults, LinkSlot, ResolvedLinkDefaults, UseLinkOptions } from "hamur/adapter"
 import type {
   ActionOptions,
@@ -193,6 +193,7 @@ import {
   ErrorContext,
   HeadContext,
   LayoutContext,
+  MarkdownPageContext,
   OutletContext,
   LazyPartContext,
   NeverHydratedContext,
@@ -777,6 +778,12 @@ export function useLayout(): { name: string | false; props: Record<string, unkno
 }
 
 const noopSubscribe = () => () => {}
+
+export function useMarkdownPage(): RenderEntry["markdownPage"] {
+  const page = useContext(MarkdownPageContext)
+  if (page === null) throw new Error("useMarkdownPage() must be called inside a Hamur app")
+  return page
+}
 
 export function ClientOnly({ children, fallback }: { children?: ReactNode; fallback?: ReactNode }): ReactNode {
   const hydrated = useSyncExternalStore(

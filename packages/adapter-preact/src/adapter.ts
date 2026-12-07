@@ -9,6 +9,7 @@ import {
 } from "./plugin.ts"
 import { svgComponent } from "./svg.ts"
 import { markdownComponent } from "./markdown-page.ts"
+import { mdx } from "./mdx-page.ts"
 
 export default defineAdapter({
   name: "preact",
@@ -30,6 +31,7 @@ export default defineAdapter({
   peers: ["preact", "preact-render-to-string"],
   svgComponent,
   markdownComponent,
+  mdx,
   serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-preact/runtime") },
   clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-preact/runtime") },
 })

@@ -14,7 +14,7 @@ import {
   untrack,
   useContext,
 } from "solid-js"
-import { reportWebVitals, syncedState } from "hamur/app"
+import { markdownPageOf, reportWebVitals, syncedState } from "hamur/app"
 import type { SyncedStateOptions } from "hamur/app"
 import type { Accessor, Component, Setter } from "solid-js"
 import type { AppHooks, WebVitalMetric } from "hamur/app"
@@ -52,7 +52,7 @@ import type {
   TimeInput,
 } from "hamur/adapter"
 import { diagnosticURL, prehydrate } from "hamur/adapter"
-import type { DiagnosticCode } from "hamur/adapter"
+import type { DiagnosticCode, RenderEntry } from "hamur/adapter"
 import {
   clearAsyncData,
   createForm,
@@ -1182,6 +1182,11 @@ export function useLayoutSegment(): Accessor<string | null> {
 export function useLayout(): Accessor<{ name: string | false; props: Record<string, unknown> }> {
   const state = useAppState("useLayout")
   return createMemo(() => layoutOf(state()), { equals: (a, b) => a.name === b.name && a.props === b.props })
+}
+
+export function useMarkdownPage(): Accessor<RenderEntry["markdownPage"]> {
+  const state = useAppState("useMarkdownPage")
+  return createMemo(() => markdownPageOf(state()))
 }
 
 export function useRouteData<N extends RouteDataName>(name: N): Accessor<RouteDataOf<N>> {

@@ -5,7 +5,7 @@ import { whenAppReady } from "hamur/adapter"
 import { reportWebVitals, syncedState } from "hamur/app"
 import type { SyncedStateOptions } from "hamur/app"
 import { createSubscriber } from "svelte/reactivity"
-import { clearAsyncData, createForm, useCookie as useCookieRef, withoutBase } from "hamur/app"
+import { clearAsyncData, createForm, markdownPageOf, useCookie as useCookieRef, withoutBase } from "hamur/app"
 import {
   callOnce as callOnceOf,
   clearState as clearStateOf,
@@ -189,6 +189,7 @@ export { default as Island } from "./Island.svelte"
 export { default as ServerIsland } from "./ServerIsland.svelte"
 export { default as MarkdownRenderer } from "./MarkdownRenderer.svelte"
 import { layoutOf, layoutSegments, matchesOf, routeDataOf } from "hamur/adapter"
+import type { RenderEntry } from "hamur/adapter"
 import { equalSearch, isOnline, pollInterval, resolveRelative, startPoll, subscribeOnline } from "hamur/adapter"
 import type { SetSearch } from "hamur/adapter"
 import { createAppUpdate } from "hamur/adapter"
@@ -344,6 +345,15 @@ export function useLayout(): { readonly value: { name: string | false; props: Re
   return {
     get value() {
       return layoutOf(read())
+    },
+  }
+}
+
+export function useMarkdownPage(): { readonly value: RenderEntry["markdownPage"] } {
+  const read = useAppState("useMarkdownPage")
+  return {
+    get value() {
+      return markdownPageOf(read())
     },
   }
 }

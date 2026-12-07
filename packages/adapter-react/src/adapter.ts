@@ -3,6 +3,7 @@ import { clientComponentModule, serverComponentModule } from "hamur/adapter/buil
 import { reactCompilerPlugin, reactHydrationPlugin, reactLocatorPlugin, reactPlugin } from "./plugin.ts"
 import { svgComponent } from "./svg.ts"
 import { markdownComponent } from "./markdown-page.ts"
+import { mdx } from "./mdx-page.ts"
 
 export default defineAdapter({
   name: "react",
@@ -23,6 +24,7 @@ export default defineAdapter({
   peers: ["react", "react-dom"],
   svgComponent,
   markdownComponent,
+  mdx,
   serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-react/runtime") },
   clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-react/runtime") },
 })

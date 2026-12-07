@@ -53,6 +53,8 @@ const homeSetsTitle = (library: string) => {
   )
 }
 
+const rendersMdx = (library: string) => pageFile(library, "docs-intro")?.endsWith(".mdx") === true
+
 const pageSetsMarker = (library: string, name: string) => {
   const file = pageFile(library, name)
   return (
@@ -363,6 +365,38 @@ function pages(library: string) {
           expect(html).toMatch(/<span\b[^>]*\bclass="line line-highlight ?"[^>]*>/)
           expect(html).toMatch(new RegExp(`<span\\b[^>]*\\bclass="tok-keyword ?"[^>]*>${gap}const${gap}</span>`))
           expect(html).toMatch(new RegExp(`<span\\b[^>]*\\bclass="tok-number ?"[^>]*>${gap}1${gap}</span>`))
+        },
+      )
+
+      kTest(
+        "mdx · /docs-intro, a Markdown or MDX page, has its frontmatter title and description, and its layout reads useMarkdownPage() for the table of contents",
+        async () => {
+          const html = await app.html("/docs-intro")
+          const head = html.split("</head>")[0]!
+          expect(head).toContain("<title>Docs intro · Conformance</title>")
+          expect(head).toMatch(
+            /<meta [^>]*name="description"[^>]*content="Intro to the docs"|<meta [^>]*content="Intro to the docs"[^>]*name="description"/,
+          )
+          const body = visible(html)
+          expect(body).toContain("Toc layout")
+          expect(body).toContain("Frontmatter title: Docs intro")
+          expect(body).toContain("Toc: First section|Second section")
+          expect(body).toMatch(/<h2[^>]*\bid="first-section"[^>]*>First section<\/h2>/)
+          expect(anchor(html, "Docs guide")).toContain('href="/docs-guide"')
+          const guide = await app.html("/docs-guide")
+          expect(guide.split("</head>")[0]).toContain("<title>Docs guide · Conformance</title>")
+          expect(visible(guide)).toContain("Frontmatter title: Docs guide")
+          expect(visible(guide)).toContain("Toc: Install|Usage")
+        },
+      )
+
+      kTest.skipIf(!rendersMdx(library))(
+        "mdx · /docs-intro renders the app's component and the provider's pre in the MDX body",
+        async () => {
+          const body = visible(await app.html("/docs-intro"))
+          expect(body).toMatch(/<h3\b[^>]*\bstyle="background-color:\s?#fff;?"/)
+          expect(body).toMatch(/<div\b[^>]*\bdata-mdx-box="from MDX"[^>]*>\s*<b>from MDX<\/b>: Boxed text/)
+          expect(body).toMatch(/<pre\b[^>]*\bdata-mdx-pre(?:=""|(?=[\s>]))[^>]*>\s*<code\b[^>]*>[^]*const answer = 42/)
         },
       )
 

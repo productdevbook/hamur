@@ -1,4 +1,7 @@
+import paintH3 from "./paint-h3.ts"
+
 export default {
+  markdown: { rehypePlugins: [paintH3] },
   framework: "solid",
   experimental: { islands: true },
   app: { head: { titleTemplate: "%s · Conformance" } },

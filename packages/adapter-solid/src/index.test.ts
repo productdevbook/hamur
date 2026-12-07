@@ -1568,6 +1568,32 @@ describe("useLayoutSegment, useLayoutSegments and outlet context", () => {
 
 const routeStateCase = await import("./test/RouteStateCase.tsx")
 
+const markdownPageCase = await import("./test/MarkdownPageCase.tsx")
+
+describe("useMarkdownPage", () => {
+  const markdownPage = {
+    frontmatter: { title: "Intro" },
+    headings: [{ depth: 2, id: "first", text: "First" }],
+    toc: [{ id: "first", text: "First", depth: 2, children: [] }],
+  }
+  const show = (page?: typeof markdownPage) =>
+    html([
+      { id: "layout:default", component: markdownPageCase.Layout as never },
+      { id: "intro", component: markdownPageCase.Page as never, ...(page ? { markdownPage: page } : {}) },
+    ])
+
+  test("a layout and the page read the markdownPage of the page entry", async () => {
+    expect(await show(markdownPage)).toContain("First")
+    expect(await show(markdownPage)).toContain("<p>Intro</p>")
+  })
+
+  test("it is undefined when the page is not a Markdown or MDX page", async () => {
+    const body = await show()
+    expect(body).toContain("none")
+    expect(body).toContain("<p>none</p>")
+  })
+})
+
 describe("useRoute status, error and renderMode", () => {
   const show = async (payload: Record<string, unknown>, error?: ReturnType<typeof createError>) => {
     const component = routeStateCase.default as never

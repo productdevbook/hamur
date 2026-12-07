@@ -18,7 +18,7 @@ import type { KeptOutlet } from "./keepalive.ts"
 import { activation, detach, setHidden, type Activation } from "./activation.ts"
 import { Guard, RouteBoundary, rethrown } from "./route-boundary.ts"
 import { routeStateOf, setServerHTML, emptyServerHTML, SLOT_ELEMENT } from "hamur/adapter"
-import { withBase } from "hamur/app"
+import { markdownPageOf, withBase } from "hamur/app"
 import type { RouteLocation } from "hamur/app"
 
 export const RouteContext: Context<RouteValue | null> = createContext<RouteValue | null>(null)
@@ -82,6 +82,8 @@ export const OutletContext = createContext<ComponentChildren>(null)
 export const SlotsContext = createContext<Record<string, ComponentChildren> | null>(null)
 export const OutletValueContext = createContext<unknown>(undefined)
 export const LayoutContext = createContext<ReturnType<typeof layoutOf> | null>(null)
+/** `null` outside an app; `undefined` inside one when the page on screen is not a Markdown or MDX page. */
+export const MarkdownPageContext = createContext<RenderEntry["markdownPage"] | null>(null)
 export const ActivationContext = createContext<Activation | undefined>(undefined)
 
 export interface NavigationSource {
@@ -291,9 +293,13 @@ export function buildElement(ctx: Source): VNode<any> {
                           createElement(
                             LayoutContext.Provider,
                             { value: layoutOf(ctx.tree) },
-                            ctx.tree.kept === undefined
-                              ? nest(ctx.tree, ctx)
-                              : keepAlive()(ctx.tree, ctx.tree.components[0], nest(ctx.tree, ctx), ctx),
+                            createElement(
+                              MarkdownPageContext.Provider,
+                              { value: markdownPageOf(ctx.tree) },
+                              ctx.tree.kept === undefined
+                                ? nest(ctx.tree, ctx)
+                                : keepAlive()(ctx.tree, ctx.tree.components[0], nest(ctx.tree, ctx), ctx),
+                            ),
                           ),
                         ),
                       ),

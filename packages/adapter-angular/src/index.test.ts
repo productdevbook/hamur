@@ -609,12 +609,12 @@ describe("the routing inject functions", () => {
     { id: "routing", component: Home },
   ]
 
-  const setup = (overrides: Partial<ResolvedRoute> = {}, navigator?: unknown, level = 0) => {
+  const setup = (overrides: Partial<ResolvedRoute> = {}, navigator?: unknown, level = 0, components = entries()) => {
     const app = makeApp()
     const state = createState({
       app,
       route: route(overrides),
-      tree: { components: entries() },
+      tree: { components },
       payload: { data: { routing: { value: 1 } } },
       baseURL: "/",
       href: (to) => withBase(to as string, "/"),
@@ -709,6 +709,20 @@ describe("the routing inject functions", () => {
     expect(run(() => routing.injectResolvedPath("../up"))()).toBe("/up")
     expect(run(() => routing.injectOutletContext())()).toBeUndefined()
     expect(state.router.currentRoute.path).toBe("/blog/hello")
+  })
+
+  test("injectMarkdownPage is the markdownPage of the page entry, undefined for a page that is not Markdown", () => {
+    const markdownPage = {
+      frontmatter: { title: "Intro" },
+      headings: [{ depth: 2, id: "first", text: "First" }],
+      toc: [{ id: "first", text: "First", depth: 2, children: [] }],
+    }
+    const markdown = setup({}, undefined, 0, [
+      { id: "layout:default", component: Layout },
+      { id: "routing", component: Home, markdownPage },
+    ])
+    expect(markdown.run(() => routing.injectMarkdownPage())()).toBe(markdownPage)
+    expect(setup().run(() => routing.injectMarkdownPage())()).toBeUndefined()
   })
 
   test("a page reads them all in a render", async () => {
@@ -1579,6 +1593,18 @@ describe("generated modules", () => {
     expect(text).toContain("<title>Hello</title>")
     expect(text).toContain('content="About it"')
   }, 60_000)
+
+  test("two Markdown pages with the same document differ in their component definition, so Angular gives them different ids", async () => {
+    const { markdownComponent } = await import("./markdown-page.ts")
+    const page = (file: string) =>
+      markdownComponent.module({
+        document: { title: "T", frontmatter: {}, ast: ["root", {}, ["p", {}, "Body"]] },
+        file,
+        components: {},
+        html: false,
+      } as never).contents
+    expect(page("/app/pages/a.md")).not.toBe(page("/app/pages/b.md"))
+  })
 
   test("a client-only component's wrapper carries the real selector and inputs: nothing on the server, the chunk of its file on the client", async () => {
     const adapter = (await import("./adapter.ts")).default

@@ -10,10 +10,15 @@
     "./runtime/server": "./src/runtime/server.ts",
     "./runtime/client": "./src/runtime/client.ts",
     "./runtime/keepalive": "./src/keepalive.ts",
-    "./runtime/island": "./src/runtime/island.ts"
+    "./runtime/island": "./src/runtime/island.ts",
+    "./jsx-runtime": "./src/jsx-runtime.ts",
+    "./jsx-dev-runtime": "./src/jsx-runtime.ts"
   },
   "peerDependencies": {
     "vue": "^3.5.44",
     "hamur": "workspace:*"
+  },
+  "devDependencies": {
+    "@mdx-js/mdx": "3.1.1"
   }
 }

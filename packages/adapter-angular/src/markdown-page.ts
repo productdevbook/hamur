@@ -8,6 +8,8 @@ const COMPONENT = "@Component"
 function module(source: MarkdownSource): { contents: string; extension: string } {
   const { imports, value, props, head } = markdownPageCode(source)
   const names = Object.keys(source.components)
+  // Angular derives a component's id from its definition, so two Markdown pages with one template collide (NG0912); `exportAs` is part of the definition and invisible.
+  const exportAs = `markdown-${Bun.hash(source.file).toString(36)}`
   const template = `<hamur-markdown [value]="value"${source.html ? ` [raw]="raw"` : ""}${names.length ? ` [components]="components"` : ""} />`
   const contents = `import { Component } from "@angular/core";
 import { MarkdownRenderer, injectHead } from "@hamur/adapter-angular";
@@ -15,7 +17,7 @@ ${imports}
 const value = ${value};
 const props: Record<string, unknown> = ${props};
 
-${COMPONENT}({ imports: [MarkdownRenderer], template: ${JSON.stringify(template)} })
+${COMPONENT}({ imports: [MarkdownRenderer], template: ${JSON.stringify(template)}, exportAs: ${JSON.stringify(exportAs)} })
 export default class MarkdownPage {
   protected readonly value = value as never;
   protected readonly raw = props["raw"] as never;

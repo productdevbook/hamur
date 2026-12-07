@@ -216,6 +216,7 @@ export async function mdxModule(hamur: HamurContext, file: string, source: strin
             rehypePlugins: [headingIds, ...(markdown.rehypePlugins ?? []), headingList],
             ...(page ? { recmaPlugins: [mdxPageContent(found)] } : {}),
             elementAttributeNameCase: library === "react" || library === "preact" ? "react" : "html",
+            stylePropertyNameCase: mdx.jsx ? "css" : "dom",
           },
         )
       ).value,
