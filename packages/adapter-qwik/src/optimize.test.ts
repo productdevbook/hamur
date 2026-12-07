@@ -1,10 +1,18 @@
 import { afterAll, expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
+import { readFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import type { AdapterBuildContext, TransformContext } from "hamur/adapter"
 import { setSourceDirs } from "./build-state.ts"
-import { defaultExportFound, optimizeFilter, optimizeStep, withExperiments } from "./optimize.ts"
+import {
+  defaultExportFound,
+  hoistedSymbols,
+  optimizeFilter,
+  optimizeStep,
+  withExperiments,
+  withoutSelfImport,
+} from "./optimize.ts"
 
 const CORE = join(import.meta.dir, "../node_modules/@qwik.dev/core")
 
@@ -26,25 +34,42 @@ async function app(files: Record<string, string> = {}): Promise<string> {
   return root
 }
 
-const context = (rootDir: string, target: "client" | "server" = "client"): AdapterBuildContext => ({
+const context = (rootDir: string, target: "client" | "server" = "client", dev = false): AdapterBuildContext => ({
   target,
-  dev: false,
-  hmr: false,
+  dev,
+  hmr: dev,
   rootDir,
   buildDir: join(rootDir, ".hamur"),
 })
 
-const load = (id: string, target: "client" | "server" = "client"): TransformContext => ({
+const load = (id: string, target: "client" | "server" = "client", dev = false): TransformContext => ({
   id,
   loader: id.endsWith(".tsx") ? "tsx" : "js",
   target,
-  dev: false,
+  dev,
 })
 
-async function run(root: string, file: string, code: string, target: "client" | "server" = "client") {
+async function run(root: string, file: string, code: string, target: "client" | "server" = "client", dev = false) {
   const id = join(root, file)
-  return optimizeStep(context(root, target)).transform(code, load(id, target))
+  return optimizeStep(context(root, target, dev)).transform(code, load(id, target, dev))
 }
+
+async function codeOf(root: string, file: string, code: string, target: "client" | "server" = "client", dev = false) {
+  const result = await run(root, file, code, target, dev)
+  if (!result || typeof result !== "object") throw new Error(`no output for ${file}`)
+  return result.code
+}
+
+const COUNTER_PAGE = `import { component$, useSignal } from "@qwik.dev/core"
+export default component$(() => {
+  const count = useSignal(0)
+  return <button onClick$={() => count.value++}>{count.value}</button>
+})
+`
+const RELOAD =
+  "if (import.meta.hot) { import.meta.hot.accept(); if (import.meta.hot.data.loaded) location.reload(); import.meta.hot.data.loaded = true }"
+const REGISTER =
+  /import \{ registerSymbols as ɵhamurQwikRegister \} from\s"@hamur\/adapter-qwik\/dev";\nɵhamurQwikRegister\(\{ (.*) \}\);/
 
 async function failure(root: string, file: string, code: string, target: "client" | "server" = "client") {
   return Promise.resolve(run(root, file, code, target)).then(
@@ -205,4 +230,84 @@ test("the default-export reading covers each kind of value", () => {
   expect(defaultExportFound(`export default 4`)).toBe("number")
   expect(defaultExportFound(`export default null`)).toBe("other value")
   expect(defaultExportFound(`export const a = 1`)).toBe("undefined")
+})
+
+test("the dev client registers each segment of a page under its <displayName>_<hash> symbol and reloads when the module is evaluated again", async () => {
+  const root = await app()
+  const code = await codeOf(root, "app/pages/index.tsx", COUNTER_PAGE, "client", true)
+  const symbols = hoistedSymbols(code)
+  expect(
+    [...symbols.keys()].some((symbol) => /^pages_component_\w+_q_e_click_\w+$/.test(symbol)),
+    [...symbols.keys()].join(", "),
+  ).toBe(true)
+  for (const [symbol, local] of symbols) expect(local).toBe(symbol)
+  const registered = REGISTER.exec(code)?.[1]
+  expect(registered).toBe([...symbols].map(([symbol, local]) => `${JSON.stringify(symbol)}: ${local}`).join(", "))
+  expect(code.trimEnd().endsWith(RELOAD)).toBe(true)
+  expect(code).not.toMatch(/import\("\.\/index\.tsx_/)
+})
+
+test("a dev handler the server strips registers nothing, and the server and the production client register nothing", async () => {
+  const root = await app()
+  const server = await codeOf(root, "app/pages/index.tsx", COUNTER_PAGE, "server", true)
+  expect(server).toMatch(/_noopQrlDEV\("\w+_q_e_click_\w+"/)
+  expect([...hoistedSymbols(server).keys()].some((symbol) => symbol.includes("_q_e_click_"))).toBe(false)
+  expect(server).not.toContain("registerSymbols")
+  expect(server).not.toContain(RELOAD)
+  const production = await codeOf(root, "app/pages/index.tsx", COUNTER_PAGE)
+  expect(production).not.toContain("registerSymbols")
+  expect(production).not.toContain(RELOAD)
+})
+
+test("an app helper the dev client compiles gets the reload; a Qwik library registers its segments without it", async () => {
+  const root = await app()
+  const helper = await codeOf(
+    root,
+    "app/utils/hello.ts",
+    `import { $ } from "@qwik.dev/core"\nexport const hello = $(() => "hi")\n`,
+    "client",
+    true,
+  )
+  expect(helper).toMatch(REGISTER)
+  expect(helper.trimEnd().endsWith(RELOAD)).toBe(true)
+  const library = await codeOf(
+    root,
+    "node_modules/qwik-badge/dist/badge.qwik.mjs",
+    `import { component$ } from "@qwik.dev/core"\nimport { jsx } from "@qwik.dev/core/jsx-runtime"\nexport const Badge = component$(() => jsx("b", { children: "new" }))\n`,
+    "client",
+    true,
+  )
+  expect(library).toMatch(REGISTER)
+  expect(library).not.toContain(RELOAD)
+})
+
+test("the dev client compiles Qwik's own core with its self-imports rewritten, its experiments replaced and its segments registered", async () => {
+  const root = await app()
+  const file = "node_modules/@qwik.dev/core/dist/core.qwik.mjs"
+  const code = await codeOf(root, file, await readFile(join(root, file), "utf8"), "client", true)
+  expect(code).not.toMatch(/\bfrom\s"@qwik\.dev\/core";/)
+  expect(code).toMatch(/^var _noopQrlDEV = \(\.\.\.args\) => \w+\(\.\.\.args\);$/m)
+  expect(code).not.toMatch(/__EXPERIMENTAL__\.\w/)
+  const symbols = [...hoistedSymbols(code).keys()]
+  expect(
+    symbols.some((symbol) => /^run_qrl_run_\w+$/.test(symbol)),
+    symbols.join(", "),
+  ).toBe(true)
+  expect(code).toMatch(REGISTER)
+  expect(code).not.toContain(RELOAD)
+})
+
+test("the self-import rewrite calls the binding the export clause names, and refuses a name the file does not export", () => {
+  const code = `import { _noopQrlDEV, _fnSignal as fs } from "@qwik.dev/core";\nconst q = _noopQrlDEV("a");\nfunction _noopQrlDEV1() {}\nfunction fs1() {}\nexport { _noopQrlDEV1 as _noopQrlDEV, fs1 as _fnSignal };\n`
+  expect(withoutSelfImport(code, "node_modules/@qwik.dev/core/dist/core.qwik.mjs")).toBe(
+    `var _noopQrlDEV = (...args) => _noopQrlDEV1(...args);\nvar fs = (...args) => fs1(...args);\n\nconst q = _noopQrlDEV("a");\nfunction _noopQrlDEV1() {}\nfunction fs1() {}\nexport { _noopQrlDEV1 as _noopQrlDEV, fs1 as _fnSignal };\n`,
+  )
+  expect(() =>
+    withoutSelfImport(
+      `import { _missing } from "@qwik.dev/core";\nexport { a as b };\n`,
+      "node_modules/@qwik.dev/core/dist/core.qwik.mjs",
+    ),
+  ).toThrow(
+    "@hamur/adapter-qwik: node_modules/@qwik.dev/core/dist/core.qwik.mjs imports _missing from itself and does not export it",
+  )
 })

@@ -17,7 +17,7 @@ The only peer is `@qwik.dev/core`, pinned to the one release candidate the adapt
 
 ### `@hamur/adapter-qwik/adapter`
 
-The adapter object Hamur loads for `framework: "qwik"`: name `qwik`, extensions `.tsx` and `.jsx`, `jsx: { runtime: "automatic", importSource: "@qwik.dev/core" }` for the generated `tsconfig.json`, and `resumes: true`. In a production build with no client plugin, no `reports`, `webmcp`, `serviceWorker` or `serverIslands` option and an `app.history` other than `"hash"`, a page the server rendered loads no JavaScript before its first event, and Hamur's client starts on the first hover, focus or click of a link. Any other production build loads Hamur's client on load, still without loading the page's modules, and `hamur dev` does not resume.
+The adapter object Hamur loads for `framework: "qwik"`: name `qwik`, extensions `.tsx` and `.jsx`, `jsx: { runtime: "automatic", importSource: "@qwik.dev/core" }` for the generated `tsconfig.json`, and `resumes: true`. In a production build with no client plugin, no `reports`, `webmcp`, `serviceWorker` or `serverIslands` option and an `app.history` other than `"hash"`, a page the server rendered loads no JavaScript before its first event, and Hamur's client starts on the first hover, focus or click of a link. Any other production build loads Hamur's client on load, still without loading the page's modules. `hamur dev` loads the page's modules on load (`@hamur/adapter-qwik/dev`).
 
 Before anything compiles, each build checks the installed Qwik and fails with one of these:
 
@@ -55,6 +55,12 @@ The browser entry. It imports nothing of Qwik: the document resumes through Qwik
 ### `@hamur/adapter-qwik/dev`
 
 `registerSymbols(symbols: Record<string, unknown>): void` holds the segments of a module that `hamur dev` compiled, by the symbol name their QRL carries.
+
+Under `hamur dev` Bun's dev bundler gives a segment no URL of its own, so each `$` function stays in its file, the optimizer step appends a `registerSymbols` call with every segment of the file (Qwik's own core included) under its dev symbol, `<name>_<hash>` such as `pages_component_button_q_e_click_Pb0PikIx7P0`, and the server writes `<app.baseURL>_hamur/qwik/<symbol>.js` for each. The dev server answers that URL with a module that waits for the page's modules to register the symbol; a symbol no module of the page registers fails after 10 seconds with `Qwik symbol run_qrl_run_2xRpqnukrhk is not in a module this page loaded` in the console. A production client has none of this.
+
+- An edit of a Qwik file, or of a module it imports, reloads the page; a CSS edit updates the page without a reload.
+- An optimizer error shows in Bun's error overlay in the line of the table above, and saving the fix reloads the page.
+- Bun's dev bundler gives a module that imports itself a `null` namespace while it evaluates, and Qwik's compiled core imports its own helpers, so the step points those imports at the core's own bindings. A Qwik core whose helper is imported but not exported fails with `@hamur/adapter-qwik: node_modules/@qwik.dev/core/dist/core.qwik.mjs imports _noopQrlDEV from itself and does not export it`.
 
 ### `@hamur/adapter-qwik/manifest`
 

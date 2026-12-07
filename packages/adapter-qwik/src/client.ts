@@ -1,3 +1,4 @@
+import { isDev } from "@qwik.dev/core/build"
 import type { ClientContext } from "hamur/adapter"
 import { setClientContext } from "./client-context.ts"
 import {
@@ -20,9 +21,13 @@ function follow(ctx: ClientContext): void {
   })
 }
 
-/** The server's document resumes through qwikloader on its first event: nothing hydrates, the client keeps the context. */
+/**
+ * The server's document resumes through qwikloader on its first event: nothing hydrates, the client keeps the context. Under
+ * `hamur dev` the root's module loads too, so its listeners' segments are registered before an event asks for them.
+ */
 export function hydrate(ctx: ClientContext): void {
   follow(ctx)
+  if (isDev) void import("./app.tsx")
 }
 
 /** A route rendered in the browser only: Qwik renders every component of it into the root, and qwikloader, which the server did not send, dispatches its events. */

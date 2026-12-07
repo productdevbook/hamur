@@ -1,4 +1,5 @@
 import { type FunctionComponent, jsx } from "@qwik.dev/core"
+import { isDev } from "@qwik.dev/core/build"
 import { type RenderToStreamOptions, renderToStream } from "@qwik.dev/core/server"
 import { manifest, publicPath } from "@hamur/adapter-qwik/manifest"
 import { cspHash, publicError } from "hamur/adapter"
@@ -28,10 +29,15 @@ const baseOf = (ctx: Pick<RenderContext, "app" | "baseURL">): string =>
     globalThis.process?.env ?? {},
   )
 
+/** Under `hamur dev` a segment has no chunk: each symbol is the dev server's `/_hamur/qwik/<symbol>.js`, answered from the page's registry. */
+const devSymbols = (baseURL: string): Pick<RenderToStreamOptions, "symbolMapper"> =>
+  isDev ? { symbolMapper: (symbol) => [symbol, `${baseURL}_hamur/qwik/${symbol}.js`] } : {}
+
 function options(ctx: RenderContext): Omit<RenderToStreamOptions, "stream"> {
   return {
     containerTagName: "hamur-app",
     base: baseOf(ctx),
+    ...devSymbols(ctx.baseURL),
     serverData: { hamur: ctx, ...(ctx.nonce ? { nonce: ctx.nonce } : {}) },
     qwikLoader: "inline",
     preloader: false,
