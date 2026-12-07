@@ -41,6 +41,10 @@ for (const framework of ["react", "vue"] as const) {
       for await (const chunk of stream) output += decoder.decode(chunk, { stream: true })
     }
     const page = async (path: string) => (await fetch(`${origin}${path}`, PAGE)).text()
+    const answered = async (path: string) => {
+      const response = await fetch(`${origin}${path}`, PAGE)
+      return response.ok ? response.text() : ""
+    }
 
     beforeAll(async () => {
       root = await mkdtemp(join(tmpdir(), `hamur-large-app-dev-${framework}-`))
@@ -79,6 +83,7 @@ for (const framework of ["react", "vue"] as const) {
         `an edit of the ${kind} file reaches the page the server renders and the client bundle`,
         async () => {
           const edit = plan.edits[kind]
+          const { marker } = plan.routes.find((route) => route.path === edit.route)!
           const change = await editor(root, edit.file)
           await change.apply(1)
           try {
@@ -93,7 +98,10 @@ for (const framework of ["react", "vue"] as const) {
             await change.restore()
           }
           await until(
-            async () => !(await page(edit.route)).includes("LA-EDIT:1"),
+            async () => {
+              const html = await answered(edit.route)
+              return html.includes(marker) && !html.includes("LA-EDIT:1")
+            },
             `${edit.route} to render the restored file`,
             EDIT_MS,
             () => output,
