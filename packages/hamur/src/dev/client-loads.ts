@@ -6,7 +6,7 @@ import { realPath } from "../build/paths.ts"
 export interface ClientLoads {
   /** Records each file Bun's dev bundler loads; it must be the first plugin, since a plugin that answers a load hides it from the next. */
   plugin: BunPlugin
-  /** Makes sure that Bun loads the files it knows among `files` as they are now. */
+  /** Makes sure that Bun loads the files it knows among `files` as they are now; resolves once it did, or gave up on them. */
   expect(files: string[]): Promise<void>
 }
 
@@ -27,7 +27,7 @@ export function createClientLoads(wake: () => Promise<string>): ClientLoads {
   const loaded = new Map<string, string>()
   const pending = new Map<string, number>()
   let wakes = 0
-  let running = false
+  let running: Promise<void> | undefined
 
   const isLoaded = async (file: string): Promise<boolean> => {
     const info = await stat(file, { bigint: true }).catch(() => undefined)
@@ -65,15 +65,9 @@ export function createClientLoads(wake: () => Promise<string>): ClientLoads {
         })
       },
     },
-    async expect(files) {
+    expect(files) {
       for (const file of files.map(realPath)) if (loaded.has(file)) pending.set(file, wakes)
-      if (running) return
-      running = true
-      try {
-        await run()
-      } finally {
-        running = false
-      }
+      return (running ??= run().finally(() => (running = undefined)))
     },
   }
 }

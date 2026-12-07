@@ -346,9 +346,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   const devHandlers = await loadDevHandlers(hamur)
 
   const clientLoads = createClientLoads(() => virtual.tick())
-  const expectLoads = (files: string[]) => {
-    if (hamur.options.devServer.hmr) clientLoads.expect(files).catch(report)
-  }
+  const expectLoads = (files: string[]): Promise<void> =>
+    hamur.options.devServer.hmr ? clientLoads.expect(files).catch(report) : Promise.resolve()
   const virtual = createDevVirtual(
     hamur,
     devDir,
@@ -1305,9 +1304,11 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
         .changed(files)
         .then((written) => expectLoads(written))
         .catch(report)
-      if (poll === false) expectLoads(files)
+      const client = poll === false ? expectLoads(files) : undefined
       const upTo = seen
+      // A server rebuild runs its plugins on this thread, where Bun's dev bundler runs its own: the page's update goes first.
       queue = queue
+        .then(() => client)
         .then(() => handle(files))
         .catch(report)
         .then(() => passOn(files))
