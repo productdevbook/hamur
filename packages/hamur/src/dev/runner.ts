@@ -750,6 +750,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     })
     if (file) return (await guardPublic(request, peer)) ?? ruleHeaders(request, file)
     // Bun's HMR can reload the page before the server rebuild for the same edit is done; answer from the new worker.
+    // The wait can outlast Bun's idle timeout, which would close the connection instead of answering.
+    server.timeout(incoming, 0)
     await catchUp()
     if (!owned && (doorFailure || ssr.startupError())) return null
     if (doorFailure && request.headers.get("accept")?.includes("text/html"))
