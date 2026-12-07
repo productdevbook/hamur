@@ -1,7 +1,7 @@
 import { readdir, realpath } from "node:fs/promises"
-import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
-import { shownPath } from "../build/paths.ts"
+import { fromRealPath, realPath, shownPath } from "../build/paths.ts"
 import type { Diagnostic } from "./diagnostic.ts"
 import type { Output } from "./output.ts"
 import { CliError } from "./types.ts"
@@ -41,6 +41,14 @@ const BARE_LINE = /\berror (?<code>(?:TS|NG)\d+): (?<message>[\s\S]*)$/
 const SVELTE_START = /^\d+ (WARNING|START|COMPLETED) /
 const SVELTE_ERROR = /^\d+ ERROR ("(?:[^"\\]|\\.)*") (\d+):(\d+) ("(?:[^"\\]|\\.)*")$/
 
+/** A checker prints a file relative to its working directory, which is the real path of the root; the path from the root as given. */
+function fromCheckerCwd(rootDir: string, file: string): string {
+  const path = file.split("\\").join("/")
+  return relative(rootDir, fromRealPath([rootDir])(resolve(realPath(rootDir), path)))
+    .split(sep)
+    .join("/")
+}
+
 /** One counted checker line as a diagnostic; a line without a file and position keeps its code and message, or the whole line. */
 export function readErrorLine(line: string, source: string, rootDir = "."): Diagnostic {
   const found = (TSC_LINE.exec(line) ?? NGC_LINE.exec(line))?.groups
@@ -58,7 +66,7 @@ export function readErrorLine(line: string, source: string, rootDir = "."): Diag
     severity: "error",
     ...(found.code === undefined ? {} : { code: found.code }),
     message: found.message!,
-    file: isAbsolute(file) ? shownPath(rootDir, file) : file.split("\\").join("/"),
+    file: isAbsolute(file) ? shownPath(rootDir, file) : fromCheckerCwd(rootDir, file),
     line: Number(found.line),
     column: Number(found.column),
     source,
