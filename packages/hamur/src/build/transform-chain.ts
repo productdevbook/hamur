@@ -2,7 +2,7 @@ import type { BunPlugin, OnLoadCallback, OnLoadResult, PluginBuilder, PluginCons
 import { shownPath } from "../config/errors.ts"
 import { buildLogger } from "../log/index.ts"
 import { composeMappings, decodeInlineMap, splitInlineMap, type SourceMapV3 } from "../shared/sourcemap.ts"
-import { fromRealPath } from "./paths.ts"
+import { fromRealPath, realPath } from "./paths.ts"
 import { VIRTUAL_NAMESPACE, virtualId, type BuildTarget } from "./vfs.ts"
 
 export interface TransformContext {
@@ -217,7 +217,7 @@ async function chain(
   const trace: InspectStep[] = []
   const out = await apply(steps, content, ctx, timings, trace)
   if (inspect)
-    inspect.set(inspectKey(ctx.target, ctx.id), {
+    inspect.set(inspectKey(ctx.target, realPath(ctx.id)), {
       id: ctx.id,
       target: ctx.target,
       loader: ctx.loader,

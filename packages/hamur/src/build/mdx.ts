@@ -11,7 +11,7 @@ import { isMdxPage, markdownPageMeta, metaExport } from "../scan/markdown-pages.
 import type { RouteRecord } from "../scan/types.ts"
 import { DiagnosticError } from "../shared/diagnostics.ts"
 import type { HamurContext } from "./context.ts"
-import { realPath } from "./paths.ts"
+import { fromRealPath, realPath } from "./paths.ts"
 import { matches, type ChainStep, type StepContext, type TransformOptions } from "./transform-chain.ts"
 import type { BuildTarget } from "./vfs.ts"
 
@@ -247,7 +247,7 @@ export async function mdxModule(hamur: HamurContext, file: string, source: strin
     ...exports,
     metaExport(meta!).trimEnd(),
     mdx.page({
-      file,
+      file: fromRealPath([rootDir])(file),
       ...(title === undefined ? {} : { title }),
       ...(description === undefined ? {} : { description }),
     }),

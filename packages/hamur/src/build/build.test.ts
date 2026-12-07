@@ -1,9 +1,10 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
-import { readdir } from "node:fs/promises"
+import { readdir, rm, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addRouteRules, defineModule } from "../kit/index.ts"
 import { build } from "./build.ts"
+import { buildClient } from "./client.ts"
 import type { BuildReport } from "./route-report.ts"
 import { createContext } from "./context.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
@@ -140,6 +141,22 @@ function expectPhases(report: BuildReport, from: number, to: number) {
     previous = start
   }
 }
+
+test("an app built through a symlinked root, as macOS gives /tmp, names its files from the root", async () => {
+  app = await createApp({
+    "app/pages/index.ts": `import "../main.scss";\nexport default () => "home";`,
+    "app/main.scss": `.a { color: red; }`,
+  })
+  const link = `${app.root}-link`
+  await symlink(app.root, link)
+  try {
+    await expect(buildClient(await createContext({ rootDir: link }))).rejects.toThrow(
+      "The client build failed:\napp/main.scss: Sass needs the @hamur/css module",
+    )
+  } finally {
+    await rm(link, { force: true })
+  }
+})
 
 const phaseApp = (build: string, preset = "bun") =>
   createApp(
