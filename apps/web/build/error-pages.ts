@@ -36,7 +36,7 @@ export function ownerOf(block: Block): string {
   return `${area} (${digits(block.from)} – ${digits(block.to)})`
 }
 
-/** The page at `/errors/<code>`: the heading and the line of its package, then `override` (the Markdown of `content/errors/<code>.md`) or, without one, the messages its sites write, cause and fix of its row. */
+/** The page at `/errors/<code>`: the heading, for a `usage` row the line that says the command exits with 2, the line of its package, then `override` (the Markdown of `content/errors/<code>.md`) or, without one, the messages its sites write, cause and fix of its row. */
 export function errorPage(code: DiagnosticCode, override?: string): string {
   const row: DiagnosticRow = DIAGNOSTICS[code]
   const kind = code.startsWith("HAMUR_W") ? "Warning" : "Error"
@@ -44,6 +44,7 @@ export function errorPage(code: DiagnosticCode, override?: string): string {
   const lines = [
     `# ${code}: ${markdownTitle(row.title)}`,
     "",
+    ...(row.usage ? ["The command exits with code 2.", ""] : []),
     `${markdownTitle(row.title)}. ${kind} \`${code}\` belongs to ${ownerOf(blockOf(code))}.${retired}`,
     "",
   ]

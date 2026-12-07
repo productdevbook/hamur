@@ -65,6 +65,32 @@ describe("the CLI page", () => {
   })
 })
 
+describe("the CLI output page", () => {
+  const golden = join(docsSite, "../../packages/hamur/src/cli/fixtures/output")
+  const copies: Array<[string, string]> = [
+    ["text.txt", "text.stdout"],
+    ["text-stderr.txt", "text.stderr"],
+    ["agent.txt", "agent.stdout"],
+    ["json.json", "json.stdout"],
+    ["jsonl.txt", "jsonl.stdout"],
+    ["github.txt", "github.stdout"],
+    ["github-stderr.txt", "github.stderr"],
+  ]
+
+  test.each(copies)("samples/cli/output/%s is the golden file %s", async (sample, fixture) => {
+    expect(await Bun.file(join(docsSite, "samples/cli/output", sample)).text()).toBe(
+      await Bun.file(join(golden, fixture)).text(),
+    )
+  })
+
+  test("the CLI reference names no --json flag in its tables, and the output page shows every format", async () => {
+    expect(pageFlags().get("routes")).not.toContain("--json")
+    expect(page.split("\n").filter((line) => line.startsWith("| `--json"))).toEqual([])
+    const output = await Bun.file(join(docsSite, "content/02.915-cli-output.md")).text()
+    for (const format of ["text", "agent", "json", "jsonl", "github"]) expect(output).toContain(`### \`${format}\``)
+  })
+})
+
 describe("the shell samples of the CLI and dev server pages", () => {
   const files = [...new Bun.Glob("{cli,dev-server}/*.sh").scanSync({ cwd: join(docsSite, "samples") })].sort()
 

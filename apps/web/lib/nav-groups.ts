@@ -418,6 +418,7 @@ export const SECTIONS: Section[] = [
         title: "Commands and build",
         pages: {
           "/cli": "CLI",
+          "/cli-output": "CLI output",
           "/build-pipeline": "Build options",
           "/build-output": "Build output",
           "/experimental": "Experimental keys",
