@@ -394,6 +394,7 @@ function pages(library: string) {
         "mdx · /docs-intro renders the app's component and the provider's pre in the MDX body",
         async () => {
           const body = visible(await app.html("/docs-intro"))
+          expect(body).toMatch(/<h3\b[^>]*\bstyle="background-color:\s?#fff;?"/)
           expect(body).toMatch(/<div\b[^>]*\bdata-mdx-box="from MDX"[^>]*>\s*<b>from MDX<\/b>: Boxed text/)
           expect(body).toMatch(/<pre\b[^>]*\bdata-mdx-pre(?:=""|(?=[\s>]))[^>]*>\s*<code\b[^>]*>[^]*const answer = 42/)
         },

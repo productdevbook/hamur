@@ -40,7 +40,9 @@ const waitForToc = (page: Page, text: string) =>
 const TOC_TEST =
   "/docs-intro's layout reads useMarkdownPage(), and its table of contents follows a client navigation to /docs-guide and back"
 
-async function followToc(page: Page): Promise<void> {
+const MDX_LIBRARIES = ["react", "preact", "vue", "solid"]
+
+async function followToc(page: Page, mdx: boolean): Promise<void> {
   await page.goto("/docs-intro")
   await page.waitForPage("Docs intro", "/docs-intro")
   await waitForToc(page, "Toc: First section|Second section")
@@ -52,13 +54,19 @@ async function followToc(page: Page): Promise<void> {
   await page.waitForPage("Docs intro", "/docs-intro")
   await waitForToc(page, "Toc: First section|Second section")
   await page.waitForServerTitle("/docs-intro")
+  if (mdx)
+    expect(
+      await page.evaluate<string | undefined>(
+        `(() => { const h3 = document.querySelector("h3"); return h3 && getComputedStyle(h3).backgroundColor })()`,
+      ),
+    ).toBe("rgb(255, 255, 255)")
   expect(page.documents).toHaveLength(1)
   expect(page.console.filter((entry) => /mismatch|no component/i.test(entry.text))).toEqual([])
   expect(page.problems()).toEqual([])
 }
 
 browserDescribe("Markdown pages", () => {
-  eachPreview((_library, target) => {
+  eachPreview((library, target) => {
     browserTest(
       "/about (about.md) is the same after hydration and after a client navigation, with its frontmatter title and no mismatch",
       target,
@@ -80,7 +88,7 @@ browserDescribe("Markdown pages", () => {
       },
     )
 
-    browserTest(TOC_TEST, target, followToc)
+    browserTest(TOC_TEST, target, (page) => followToc(page, MDX_LIBRARIES.includes(library)))
 
     browserTest(
       "/md-components hydrates the app's Alert and Badge with the server's text, and its internal link navigates on the client",
@@ -111,7 +119,7 @@ browserDescribe("Markdown pages in hamur dev", () => {
       browserTest(
         TOC_TEST,
         { label: `${library}-dev`, origin: () => server.origin, output: () => server?.output() ?? "" },
-        followToc,
+        (page) => followToc(page, MDX_LIBRARIES.includes(library)),
       )
     })
   }
