@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, relative, resolve } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
@@ -507,6 +507,15 @@ test("a virtual module's chunk key is computed from hamur-virtual:<id>, from any
   })
   expect(keys[0]).toBe(chunkKey(["hamur-virtual:#hamur/routes"], "/a/app"))
   expect(keys[1]).toBe(keys[0])
+})
+
+test("a chunk's key is the same for a file that is not on disk, whether its path goes through the root's symlink or not", async () => {
+  const root = await mkdtemp(join(tmpdir(), "hamur-chunk-key-"))
+  const link = `${root}-link`
+  dirs.push(root, link)
+  await symlink(root, link)
+  expect(chunkKey([join(link, "app/a.js_segment.js")], root)).toBe(chunkKey([join(root, "app/a.js_segment.js")], root))
+  expect(chunkKey([join(link, "app/a.js_segment.js")], link)).toBe(chunkKey([join(root, "app/a.js_segment.js")], root))
 })
 
 describe("stableChunks with a content memo", () => {
