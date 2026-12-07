@@ -1,5 +1,5 @@
-import { expect } from "bun:test"
-import { browserDescribe, browserTest, eachPreview, type Page } from "./runner.ts"
+import { afterAll, beforeAll, describe, expect } from "bun:test"
+import { browserDescribe, browserTest, dev, eachPreview, LIBRARIES, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 /** What a reader sees of the page: the title, the heading and its id, and the text and links of the element holding the heading. */
 const snapshot = (page: Page) =>
@@ -24,6 +24,39 @@ const componentText = (page: Page, html?: string) =>
       : `(${COMPONENT_TEXT})(new DOMParser().parseFromString(${JSON.stringify(html)}, "text/html").getElementById(${JSON.stringify(page.rootId)}))`,
   )
 
+/** The text of the layout's table of contents line. */
+const tocText = (page: Page) =>
+  page.evaluate<string | undefined>(
+    `[...document.querySelectorAll("p")].find((node) => node.textContent.startsWith("Toc: "))?.textContent`,
+  )
+
+const waitForToc = (page: Page, text: string) =>
+  page.waitFor(
+    () => tocText(page),
+    (value) => value === text,
+    `the layout's "${text}"`,
+  )
+
+const TOC_TEST =
+  "/docs-intro's layout reads useMarkdownPage(), and its table of contents follows a client navigation to /docs-guide and back"
+
+async function followToc(page: Page): Promise<void> {
+  await page.goto("/docs-intro")
+  await page.waitForPage("Docs intro", "/docs-intro")
+  await waitForToc(page, "Toc: First section|Second section")
+  await page.click("Docs guide")
+  await page.waitForPage("Docs guide", "/docs-guide")
+  await waitForToc(page, "Toc: Install|Usage")
+  await page.waitForServerTitle("/docs-guide")
+  await page.click("Docs intro")
+  await page.waitForPage("Docs intro", "/docs-intro")
+  await waitForToc(page, "Toc: First section|Second section")
+  await page.waitForServerTitle("/docs-intro")
+  expect(page.documents).toHaveLength(1)
+  expect(page.console.filter((entry) => /mismatch|no component/i.test(entry.text))).toEqual([])
+  expect(page.problems()).toEqual([])
+}
+
 browserDescribe("Markdown pages", () => {
   eachPreview((_library, target) => {
     browserTest(
@@ -47,6 +80,8 @@ browserDescribe("Markdown pages", () => {
       },
     )
 
+    browserTest(TOC_TEST, target, followToc)
+
     browserTest(
       "/md-components hydrates the app's Alert and Badge with the server's text, and its internal link navigates on the client",
       target,
@@ -65,4 +100,19 @@ browserDescribe("Markdown pages", () => {
       },
     )
   })
+})
+
+browserDescribe("Markdown pages in hamur dev", () => {
+  for (const library of LIBRARIES) {
+    describe(`conformance-${library} · dev`, () => {
+      let server: Awaited<ReturnType<typeof dev>>
+      beforeAll(async () => void (server = await dev(library)), SERVER_TIMEOUT)
+      afterAll(() => server?.stop())
+      browserTest(
+        TOC_TEST,
+        { label: `${library}-dev`, origin: () => server.origin, output: () => server?.output() ?? "" },
+        followToc,
+      )
+    })
+  }
 })
