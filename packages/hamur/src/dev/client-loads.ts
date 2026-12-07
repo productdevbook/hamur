@@ -51,7 +51,7 @@ export function createClientLoads(wake: () => Promise<string>): ClientLoads {
         // The bundle no longer imports it.
         if (!current && !pending.has(file)) loaded.delete(file)
       }
-      if (unanswered++ === MAX_UNANSWERED) pending.clear()
+      if (unanswered++ >= MAX_UNANSWERED) pending.clear()
       if (pending.size) woken = realPath(await wake())
       else if (read) {
         // A load starts the update; Bun reads the next batch once it sent this one, so the wake's load marks its end.
