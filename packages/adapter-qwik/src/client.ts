@@ -9,6 +9,7 @@ import {
   inRoot,
   navigationOf,
 } from "./store.ts"
+import { connectWidgets } from "./widgets.ts"
 
 let unsubscribe: (() => void) | undefined
 
@@ -27,6 +28,7 @@ function follow(ctx: ClientContext): void {
  */
 export function hydrate(ctx: ClientContext): void {
   follow(ctx)
+  connectWidgets(ctx)
   if (isDev) void import("./app.tsx")
 }
 
@@ -40,6 +42,7 @@ export async function mount(ctx: ClientContext): Promise<void> {
   follow(ctx)
   ctx.setRootHTML("")
   await render(ctx.root, jsx(HamurQwikApp, {}), { serverData: { hamur: ctx } })
+  connectWidgets(ctx)
 }
 
 /** What qwikloader puts in the `qerror` event on `document` when a handler's chunk cannot be imported (`importError` is then set) or the handler throws. */
@@ -62,8 +65,9 @@ export function update(ctx: ClientContext): Promise<void> {
   return new Promise((resolve, reject) => {
     const settle = (error?: unknown) => {
       document.removeEventListener("qerror", failed)
-      if (error === undefined) resolve()
-      else reject(error)
+      if (error !== undefined) return reject(error)
+      connectWidgets(ctx)
+      resolve()
     }
     function failed(event: Event): void {
       const { importError, error, element } = (event as CustomEvent<LoaderError>).detail ?? {}
