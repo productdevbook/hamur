@@ -1,9 +1,10 @@
-import { dirname } from "node:path"
+import { dirname, join } from "node:path"
 import type { BunPlugin } from "bun"
 import type { AdapterTransform } from "../adapter/types.ts"
 import { shownPath } from "../config/errors.ts"
 import { adapterLabel } from "../adapter/load.ts"
 import { adapterLabelOf, adapterPackageOf, kitState } from "../kit/context.ts"
+import { isInside } from "../dev/watch.ts"
 import { runtimeName } from "../presets/index.ts"
 import { sqliteGuardStep } from "./assets.ts"
 import { assetUrlStep } from "./asset-url.ts"
@@ -18,6 +19,7 @@ import { globStep } from "./glob.ts"
 import type { ImportGuard } from "./import-guard.ts"
 import { islandJsxSteps, islandScope } from "./island-plugins.ts"
 import { mdxStep } from "./mdx.ts"
+import { realPath } from "./paths.ts"
 import { adapterContext } from "./shared.ts"
 import { workerStep } from "./workers.ts"
 import {
@@ -49,13 +51,17 @@ export function callSiteScope(hamur: HamurContext, target: BuildTarget): CallSit
   }
 }
 
-/** An `addTransform` call as a step: without `filter.id` it sees script files, and compiled `.vue`/`.svelte`, outside `node_modules`. */
-function userStep({ name, filter = {}, version, transform }: TransformOptions): ChainStep {
+/**
+ * An `addTransform` call as a step: without `filter.id` it sees script files, and compiled `.vue`/`.svelte`, outside `node_modules`;
+ * never a module `hamur dev` writes for its own client code in `internal`, as no build shows it a `#hamur/` module.
+ */
+function userStep({ name, filter = {}, version, transform }: TransformOptions, internal: string[]): ChainStep {
   const id = filter.id
   return {
     name,
     files: id ?? SCRIPT,
     sees(path, namespace, loaded) {
+      if (namespace === "file" && internal.some((dir) => isInside(path, dir))) return false
       const full = namespace === "file" ? path : `${namespace}:${path}`
       if (id) return matches(id, full)
       return matches(loaded ? COMPILED : SCRIPT, full) && !full.includes("/node_modules/")
@@ -155,7 +161,12 @@ export function withTransforms(
   const added = kitState(hamur).transforms.filter(
     (entry) => (entry.target ?? "both") === "both" || entry.target === target,
   )
-  const group = (enforce?: "pre" | "post") => added.filter((entry) => entry.enforce === enforce).map(userStep)
+  const { buildDir } = hamur.options
+  const internal = hamur.options.dev
+    ? [...new Set([buildDir, realPath(buildDir)])].map((dir) => join(dir, "dev", "virtual"))
+    : []
+  const group = (enforce?: "pre" | "post") =>
+    added.filter((entry) => entry.enforce === enforce).map((entry) => userStep(entry, internal))
   const client = target === "client"
   const extract =
     client &&
