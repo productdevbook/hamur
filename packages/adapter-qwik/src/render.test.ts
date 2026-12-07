@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test"
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test"
 import { cspHash } from "hamur/adapter"
 import { defineModule } from "hamur/kit"
 import { buildFixture, type Fixture } from "../../../tests/utils/app.ts"
@@ -135,6 +135,66 @@ test("a script-free page whose own Catch caught is refused with the core's error
   expect(response.status).toBe(500)
   expect(html).not.toContain("Refused page")
   expect(html).not.toMatch(/\sq:cf="/)
+})
+
+const clearButton = (html: string, id: string) =>
+  new RegExp(`<button\\b(?=[^>]*\\sid="${id}")(?=[^>]*\\sq-e:click="[^"]+")[^>]*>`).test(html)
+
+test("the error page, the not-found page and a route boundary render as the app's own, each with a clearError that resumes", async () => {
+  const missing = await page(nonced, "/missing")
+  expect(missing.response.status).toBe(404)
+  expect(missing.html).toContain("Not-found page 404")
+  expect(clearButton(missing.html, "not-found-clear")).toBe(true)
+  expect(container(missing.html)).toContain('q:container="paused"')
+
+  const crash = await page(nonced, "/crash")
+  expect(crash.response.status).toBe(500)
+  expect(crash.html).toContain("App error page 500")
+  expect(clearButton(crash.html, "app-clear")).toBe(true)
+
+  const broken = await page(nonced, "/broken")
+  expect(broken.response.status).toBe(500)
+  expect(broken.html).toContain("Broken boundary 500")
+  expect(broken.html).toContain('data-layout="default"')
+  expect(broken.html).not.toContain("App error page")
+  expect(clearButton(broken.html, "boundary-clear")).toBe(true)
+})
+
+/** Everything the core wrote to its log while `run` ran. */
+async function logged(run: () => Promise<void>): Promise<string> {
+  const lines: string[] = []
+  const spies = [
+    spyOn(console, "error").mockImplementation((...args: unknown[]) => void lines.push(args.map(String).join(" "))),
+    spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => (lines.push(String(chunk)), true)),
+    spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => (lines.push(String(chunk)), true)),
+  ]
+  try {
+    await run()
+  } finally {
+    for (const spy of spies) spy.mockRestore()
+  }
+  return lines.join("\n")
+}
+
+test("a page whose data holds a value Qwik cannot serialize answers with the error page and logs the page and the value", async () => {
+  let result: Awaited<ReturnType<typeof page>> | undefined
+  const log = await logged(async () => void (result = await page(nonced, "/money")))
+  expect(result!.response.status).toBe(500)
+  expect(result!.html).toContain("App error page 500")
+  expect(result!.html).not.toContain("Money page")
+  expect(log).toContain("the data of /money holds an instance of Money at data.money.price")
+})
+
+test("a component rendered alone passes with a Catch that caught nothing, and is refused when its Catch caught", async () => {
+  const idle = await nonced.json<{ html?: string; error?: string }>("/api/component")
+  expect(idle.error).toBeUndefined()
+  expect(idle.html).toContain("The level inside Catch")
+  expect(idle.html).not.toContain("<script")
+  const caught = await nonced.json<{ html?: string; error?: string }>("/api/component?throws=1")
+  expect(caught.html).toBeUndefined()
+  expect(caught.error).toBe(
+    "Qwik's Catch or Pending in a component rendered alone needs its inline script, which such output does not send; use ErrorBoundary or Await of @hamur/adapter-qwik",
+  )
 })
 
 test("the client entry's static imports hold no input of @qwik.dev/core", () => {

@@ -13,6 +13,8 @@ export interface StoreEntry {
   component: unknown
   props?: Record<string, unknown>
   key?: string
+  /** The entry's props carried a `clearError` function, which a container's state cannot hold; `Level` gives the component a QRL in its place. */
+  clears?: true
 }
 
 /** The navigator's state without its promise and its route, which the container's state cannot hold. */
@@ -32,18 +34,29 @@ export interface UpdateDetail {
   done(error?: unknown): void
 }
 
+/** The detail of the `hamur-navigation` event the client module dispatches: the root of the app whose navigator changed, and its state. */
+export interface NavigationDetail {
+  root: Element
+  navigation: StoreNavigation
+}
+
+/** Whether `element`, the one qwikloader found a document listener on, is inside `root`: with two apps on one document, an event reaches both roots' listeners and each must ignore the other's. */
+export const inRoot = (root: Element, element: Element | undefined): boolean => !element || root.contains(element)
+
 export const UPDATE_EVENT = "hamur-update"
 export const NAVIGATION_EVENT = "hamur-navigation"
 
 const IDLE: StoreNavigation = { state: "idle", pending: false }
 
-/** Data a container's state holds as it is: primitives, arrays, plain objects, `Date` and `URL`, with no function at any depth. */
-function plain(value: unknown): boolean {
+/** Data a container's state holds as it is: primitives, arrays, plain objects, `Date` and `URL`, with no function at any depth and no cycle. */
+function plain(value: unknown, path: object[] = []): boolean {
   if (value === null || typeof value !== "object") return typeof value !== "function" && typeof value !== "symbol"
   if (value instanceof Date || value instanceof URL) return true
-  if (Array.isArray(value)) return value.every(plain)
+  if (path.includes(value)) return false
+  const inside = [...path, value]
+  if (Array.isArray(value)) return value.every((item) => plain(item, inside))
   const proto = Object.getPrototypeOf(value)
-  return (proto === Object.prototype || proto === null) && Object.values(value).every(plain)
+  return (proto === Object.prototype || proto === null) && Object.values(value).every((item) => plain(item, inside))
 }
 
 const plainKeys = <T extends object>(value: T | undefined): T =>
@@ -73,12 +86,16 @@ export function navigationOf(state: Partial<StoreNavigation> | undefined): Store
   }
 }
 
-const entryValue = ({ id, component, props, key }: RenderEntry): StoreEntry => ({
-  id,
-  component,
-  ...(props ? { props } : {}),
-  ...(key === undefined ? {} : { key }),
-})
+function entryValue({ id, component, props, key }: RenderEntry): StoreEntry {
+  const { clearError, ...rest } = props ?? {}
+  return {
+    id,
+    component,
+    ...(props ? { props: rest } : {}),
+    ...(typeof clearError === "function" ? { clears: true as const } : {}),
+    ...(key === undefined ? {} : { key }),
+  }
+}
 
 /** The store's tree, route and data for a render or an update; `navigation` is written by its own event. */
 export function storeValue(

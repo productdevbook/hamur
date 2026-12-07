@@ -107,7 +107,7 @@ test("@qwik.dev/core still exports the internals the adapter's update and server
   const core = (await import("@qwik.dev/core")) as Record<string, unknown>
   for (const name of ["getClientManifest", "useOnDocument", "render"]) expect(typeof core[name], name).toBe("function")
   const internal = (await import("@qwik.dev/core/internal")) as Record<string, unknown>
-  for (const name of ["_waitUntilRendered", "_getDomContainer"])
+  for (const name of ["_waitUntilRendered", "_getDomContainer", "_canSerialize"])
     expect(typeof internal[name], `@qwik.dev/core/internal ${name}`).toBe("function")
   const global = globalThis as { __QWIK_MANIFEST__?: unknown }
   const before = global.__QWIK_MANIFEST__

@@ -5,9 +5,10 @@ import { HAMUR_QWIK } from "./context.ts"
 import { Level } from "./outlet.tsx"
 import {
   NAVIGATION_EVENT,
-  type StoreNavigation,
+  type NavigationDetail,
   UPDATE_EVENT,
   type UpdateDetail,
+  inRoot,
   storeOf,
   storeValue,
 } from "./store.ts"
@@ -20,8 +21,9 @@ export const HamurQwikApp = component$(() => {
   useContextProvider(HAMUR_QWIK, store)
   useOnDocument(
     UPDATE_EVENT,
-    $(async (event: Event) => {
+    $(async (event: Event, element: Element) => {
       const { ctx, done } = (event as CustomEvent<UpdateDetail>).detail
+      if (!inRoot(ctx.root, element)) return
       try {
         Object.assign(store, storeValue(ctx))
         await _waitUntilRendered(_getDomContainer(ctx.root.querySelector("hamur-app") ?? ctx.root))
@@ -33,8 +35,9 @@ export const HamurQwikApp = component$(() => {
   )
   useOnDocument(
     NAVIGATION_EVENT,
-    $((event: Event) => {
-      store.navigation = (event as CustomEvent<StoreNavigation>).detail
+    $((event: Event, element: Element) => {
+      const { root, navigation } = (event as CustomEvent<NavigationDetail>).detail
+      if (inRoot(root, element)) store.navigation = navigation
     }),
   )
   return <Level index={0} />

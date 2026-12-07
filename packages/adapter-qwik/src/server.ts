@@ -1,5 +1,5 @@
 import { type FunctionComponent, jsx } from "@qwik.dev/core"
-import { type RenderToStreamOptions, renderToStream, renderToString } from "@qwik.dev/core/server"
+import { type RenderToStreamOptions, renderToStream } from "@qwik.dev/core/server"
 import { manifest, publicPath } from "@hamur/adapter-qwik/manifest"
 import { cspHash, publicError } from "hamur/adapter"
 import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/adapter"
@@ -7,6 +7,7 @@ import type { AppContext } from "hamur/app"
 import { HamurQwikApp } from "./app.tsx"
 import { renderBase } from "./base.ts"
 import { COMPONENT_REFUSAL, pageRefusal, renderScriptFree } from "./script-free.ts"
+import { assertSerializable } from "./serializable.ts"
 import { executedScripts } from "./scripts.ts"
 
 ;(globalThis as { __QWIK_MANIFEST__?: unknown }).__QWIK_MANIFEST__ = manifest
@@ -39,15 +40,14 @@ function options(ctx: RenderContext): Omit<RenderToStreamOptions, "stream"> {
   }
 }
 
-async function toText(ctx: RenderContext, extra: Partial<RenderToStreamOptions> = {}): Promise<string> {
+async function toString(node: Parameters<typeof renderToStream>[0], options: Omit<RenderToStreamOptions, "stream">) {
   let html = ""
-  await renderToStream(jsx(HamurQwikApp as FunctionComponent<Record<string, unknown>>, {}), {
-    ...options(ctx),
-    ...extra,
-    stream: { write: (chunk) => void (html += chunk) },
-  })
+  await renderToStream(node, { ...options, stream: { write: (chunk) => void (html += chunk) } })
   return html
 }
+
+const toText = (ctx: RenderContext, extra: Partial<RenderToStreamOptions> = {}): Promise<string> =>
+  toString(jsx(HamurQwikApp as FunctionComponent<Record<string, unknown>>, {}), { ...options(ctx), ...extra })
 
 /**
  * The body as a stream once Qwik flushed for the first time; a render that fails before it throws here, so the core answers
@@ -85,6 +85,7 @@ function toStream(ctx: RenderContext): Promise<ReadableStream<Uint8Array>> {
 
 /** The page in a `hamur-app` container that resumes through the inline qwikloader. */
 export async function render(ctx: RenderContext): Promise<RenderResult> {
+  assertSerializable(ctx.payload, ctx.url.pathname)
   if (ctx.route.meta.scripts === false) {
     const once = () => toText(ctx, { qwikLoader: "never", streaming: { outOfOrder: false } })
     return { body: await renderScriptFree(ctx, once, pageRefusal(ctx.url.pathname)) }
@@ -101,16 +102,15 @@ export async function renderComponent(
   props: Record<string, unknown>,
   ctx: ComponentRenderContext,
 ): Promise<{ html: string }> {
-  const once = async () =>
-    (
-      await renderToString(jsx(component as FunctionComponent<Record<string, unknown>>, props), {
-        containerTagName: "hamur-component",
-        base: baseOf(ctx),
-        serverData: { hamur: ctx },
-        qwikLoader: "never",
-        preloader: false,
-        transformError: shownError(ctx.app),
-      })
-    ).html
+  const once = () =>
+    toString(jsx(component as FunctionComponent<Record<string, unknown>>, props), {
+      containerTagName: "hamur-component",
+      base: baseOf(ctx),
+      serverData: { hamur: ctx },
+      qwikLoader: "never",
+      preloader: false,
+      streaming: { outOfOrder: false },
+      transformError: shownError(ctx.app),
+    })
   return { html: await renderScriptFree(ctx, once, COMPONENT_REFUSAL) }
 }
