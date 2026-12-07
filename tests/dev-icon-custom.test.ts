@@ -3,6 +3,7 @@ import { cp, mkdtemp, rm, unlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { freePort, linkPackages } from "./utils/app.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let root: string | undefined
@@ -43,6 +44,7 @@ test("a file added, changed and removed under a custom collection's dir shows in
   const port = freePort()
   const base = `http://localhost:${port}`
   proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",

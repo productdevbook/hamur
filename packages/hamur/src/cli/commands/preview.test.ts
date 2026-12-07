@@ -4,6 +4,7 @@ import { createApp, type FakeApp } from "../../../../../tests/utils/app.ts"
 import { track } from "../../../../../tests/utils/processes.ts"
 import { build } from "../../build/build.ts"
 import { createContext } from "../../build/context.ts"
+import { cliEnv } from "../../../../../tests/utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../../../bin/hamur.ts")
 const apps: FakeApp[] = []
@@ -41,6 +42,7 @@ async function built(preset: string): Promise<FakeApp> {
 function preview(root: string, port = "0") {
   const child = track(
     Bun.spawn([process.execPath, CLI, "preview", root, "--port", port, "--host", "127.0.0.1"], {
+      env: cliEnv(),
       stdout: "pipe",
       stderr: "pipe",
     }),

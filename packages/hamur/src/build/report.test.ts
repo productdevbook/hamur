@@ -7,6 +7,7 @@ import { analyzeChunks, chunkSizeWarning, formatSize, formatTable, listOutput, t
 import type { HamurContext } from "./context.ts"
 import type { TraceArgs } from "./trace.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
+import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 
 const apps: FakeApp[] = []
 const cleanups: (() => Promise<void>)[] = []
@@ -99,7 +100,7 @@ test("hamur build --analyze prints the client chunks with their modules after th
   apps.push(app)
   const proc = Bun.spawn(
     [process.execPath, join(import.meta.dir, "../../bin/hamur.ts"), "build", app.root, "--analyze"],
-    { stdout: "pipe", stderr: "pipe" },
+    { env: cliEnv(), stdout: "pipe", stderr: "pipe" },
   )
   const [stdout, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited])
   expect(code).toBe(0)

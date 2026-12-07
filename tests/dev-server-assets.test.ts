@@ -3,6 +3,7 @@ import { cp, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "./utils/app.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 
@@ -17,6 +18,7 @@ test("hamur dev reads server assets live, in the app's mount and a module's", as
     })
     await linkPackages(dir)
     child = Bun.spawn([process.execPath, CLI, "dev", dir, "--port", "0"], {
+      env: cliEnv(),
       cwd: dir,
       stdin: "ignore",
       stdout: "pipe",

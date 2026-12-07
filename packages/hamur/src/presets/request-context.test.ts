@@ -6,6 +6,7 @@ import { track } from "../../../../tests/utils/processes.ts"
 import { findWorkerd, serveWorkerd } from "../../../../tests/utils/workerd.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
+import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 
 const OUTSIDE = "useEvent() was called outside a request"
 const OFF = "useEvent() needs the request context; set server.asyncContext: true in hamur.config.ts"
@@ -199,6 +200,7 @@ describe("useEvent() through the request context on every preset", () => {
     const port = freePort()
     const dev = track(
       Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+        env: cliEnv(),
         cwd: root,
         stdin: "ignore",
         stdout: "pipe",

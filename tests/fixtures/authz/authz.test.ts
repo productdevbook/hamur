@@ -3,6 +3,7 @@ import { cp, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildFixture, freePort, linkPackages } from "../../utils/app.ts"
+import { cliEnv } from "../../utils/cli-env.ts"
 
 const REPO = join(import.meta.dir, "../../..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
@@ -119,6 +120,7 @@ test("hamur dev reloads the policy set on an edit, and keeps the last good set w
   const root = await copy("dev")
   const port = freePort()
   proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",

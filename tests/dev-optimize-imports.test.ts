@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { clientBundle } from "./utils/dev.ts"
 import { freePort, linkPackages } from "./utils/app.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const REPO = join(import.meta.dir, "..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
@@ -38,6 +39,7 @@ test("probe: one lucide-react icon in the dev client, Bun's automatic mode only"
   await cp(lucide, join(root, "node_modules/lucide-react"), { recursive: true, dereference: true })
   const port = freePort()
   const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",

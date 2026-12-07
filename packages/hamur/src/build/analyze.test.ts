@@ -12,6 +12,7 @@ import {
   type AnalyzeStats,
   type AnalyzeTarget,
 } from "./analyze.ts"
+import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 
 const apps: FakeApp[] = []
 const dirs: string[] = []
@@ -181,6 +182,7 @@ test("writeAnalyze json writes stats.json with the client and server targets and
 
 const hamur = (root: string, ...args: string[]) =>
   Bun.spawn([process.execPath, join(import.meta.dir, "../../bin/hamur.ts"), "build", root, ...args], {
+    env: cliEnv(),
     stdout: "pipe",
     stderr: "pipe",
   })

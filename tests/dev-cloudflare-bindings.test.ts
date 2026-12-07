@@ -3,6 +3,7 @@ import { symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "./utils/app.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const WRANGLER = process.env.HAMUR_TEST_WRANGLER
@@ -29,6 +30,7 @@ const files = {
 
 async function startDev(root: string): Promise<{ origin: string; log: () => string }> {
   const child = Bun.spawn([process.execPath, CLI, "dev", root, "--port", "0"], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",

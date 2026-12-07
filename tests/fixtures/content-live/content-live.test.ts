@@ -3,6 +3,7 @@ import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildFixture, linkPackages, type Fixture } from "../../utils/app.ts"
+import { cliEnv } from "../../utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../../../packages/hamur/bin/hamur.ts")
 
@@ -138,6 +139,7 @@ describe("content-live in hamur dev", () => {
     })
     await linkPackages(dir)
     proc = Bun.spawn([process.execPath, CLI, "dev", dir, "--port", "0"], {
+      env: cliEnv(),
       cwd: dir,
       stdin: "ignore",
       stdout: "pipe",

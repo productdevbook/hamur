@@ -6,6 +6,7 @@ import { OVERLAY_HOOK_SCRIPT } from "../packages/hamur/src/dev/overlay.ts"
 import { linkPackages } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x30, 0x30, 0x30, 0x30])
@@ -60,6 +61,7 @@ beforeAll(async () => {
   const port = freePort()
   base = `http://localhost:${port}`
   proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",
@@ -560,6 +562,7 @@ test("a page importing a .server file answers 500 with the importing line from t
     )
     const port = freePort()
     child = Bun.spawn([process.execPath, CLI, "dev", other, "--port", String(port)], {
+      env: cliEnv(),
       cwd: other,
       stdin: "ignore",
       stdout: "pipe",
@@ -609,6 +612,7 @@ async function withDevServer<T>(
     }
     const port = freePort()
     child = Bun.spawn([process.execPath, CLI, "dev", other, "--port", String(port)], {
+      env: cliEnv(),
       cwd: other,
       stdin: "ignore",
       stdout: "pipe",
@@ -1104,6 +1108,7 @@ test("hamur dev --debug prints the debug record of a route", async () => {
   await cp(join(import.meta.dir, "fixtures/dev-server"), debugRoot, { recursive: true })
   await linkPackages(debugRoot)
   const child = Bun.spawn([process.execPath, CLI, "dev", debugRoot, "--port", String(port), "--debug"], {
+    env: cliEnv(),
     cwd: debugRoot,
     stdin: "ignore",
     stdout: "pipe",
@@ -1284,6 +1289,7 @@ async function devOn(dir: string): Promise<{ url: string; text: () => string; st
   let log = ""
   const port = freePort()
   const child = Bun.spawn([process.execPath, CLI, "dev", dir, "--port", String(port)], {
+    env: cliEnv(),
     cwd: dir,
     stdin: "ignore",
     stdout: "pipe",
@@ -1376,6 +1382,7 @@ test("hamur build of an app without pages warns and writes no welcome page", asy
   const dir = await welcomeApp()
   try {
     const built = Bun.spawn([process.execPath, CLI, "build", dir], {
+      env: cliEnv(),
       cwd: dir,
       stdin: "ignore",
       stdout: "pipe",
@@ -1691,6 +1698,7 @@ test("--inspect prints a Debugger: URL that accepts a WebSocket after Local: and
     const port = freePort()
     const inspector = freePort()
     child = Bun.spawn([process.execPath, CLI, "dev", dir, "--port", String(port), "--inspect=" + inspector], {
+      env: cliEnv(),
       cwd: dir,
       stdin: "ignore",
       stdout: "pipe",
@@ -1737,6 +1745,7 @@ test("--inspect-brk prints the Debugger: URL while the first process waits for a
     await linkPackages(dir)
     const inspector = freePort()
     child = Bun.spawn([process.execPath, CLI, "dev", dir, "--port", String(freePort()), "--inspect-brk=" + inspector], {
+      env: cliEnv(),
       cwd: dir,
       stdin: "ignore",
       stdout: "pipe",

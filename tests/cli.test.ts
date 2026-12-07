@@ -10,6 +10,7 @@ import pkg from "../packages/hamur/package.json" with { type: "json" }
 import { buildFixture, createApp, linkPackages, serveOutput, type Fixture, type FakeApp } from "./utils/app.ts"
 import { linkTooling } from "./utils/starter.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let fixture: Fixture
@@ -89,6 +90,7 @@ test("hamur build --cpu-prof leaves a .cpuprofile in .hamur/profiles/ and prints
 
 test("hamur preview serves the built output and /_hamur assets", async () => {
   const proc = Bun.spawn([process.execPath, bin, "preview", fixture.root, "--port", "0", "--host", "127.0.0.1"], {
+    env: cliEnv(),
     stdout: "pipe",
     stderr: "pipe",
   })
@@ -117,7 +119,7 @@ test("hamur preview without a build fails with a hint", async () => {
   const empty = await mkdtemp(join(tmpdir(), "hamur-preview-empty-"))
   try {
     await Bun.write(join(empty, "hamur.config.ts"), `export default { framework: "react" };`)
-    const proc = Bun.spawn([process.execPath, bin, "preview", empty], { stdout: "pipe", stderr: "pipe" })
+    const proc = Bun.spawn([process.execPath, bin, "preview", empty], { env: cliEnv(), stdout: "pipe", stderr: "pipe" })
     const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited])
     expect(code).toBe(1)
     expect(stderr).toContain("Run `hamur build` first")
@@ -166,6 +168,7 @@ for (const preset of ["static", "bun"] as const) {
   test(`hamur preview --host (bare) listens on every interface for the ${preset} preset`, async () => {
     const root = await previewApp(preset)
     const proc = Bun.spawn([process.execPath, bin, "preview", root, "--port", "0", "--host"], {
+      env: cliEnv(),
       stdout: "pipe",
       stderr: "pipe",
     })
@@ -249,6 +252,7 @@ describe("hamur preview --open and HTTPS", () => {
 
   test("--open rejects a path without a leading slash", async () => {
     const proc = Bun.spawn([process.execPath, bin, "preview", fixture.root, "--open=docs"], {
+      env: cliEnv(),
       stdout: "pipe",
       stderr: "pipe",
     })

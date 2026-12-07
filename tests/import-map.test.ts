@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { clientBundle } from "./utils/dev.ts"
 import { buildFixture, freePort, linkPackages, type Fixture, type FixtureOptions } from "./utils/app.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const REPO = join(import.meta.dir, "..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
@@ -122,6 +123,7 @@ test('hamur dev writes a document import map of these entries only and leaves im
   const port = freePort()
   let output = ""
   const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",

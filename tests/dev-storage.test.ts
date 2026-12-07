@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, serveOutput, type FakeApp } from "./utils/app.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 
@@ -41,6 +42,7 @@ const counted = () => {
 
 async function startDev(root: string): Promise<{ origin: string; stop: () => Promise<void> }> {
   const child = Bun.spawn([process.execPath, CLI, "dev", root, "--port", "0"], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",

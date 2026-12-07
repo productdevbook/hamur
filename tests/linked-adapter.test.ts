@@ -8,6 +8,7 @@ import { realPath } from "../packages/hamur/src/build/paths.ts"
 import { freePort } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { track } from "./utils/processes.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const REPO = join(import.meta.dir, "..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
@@ -120,6 +121,7 @@ describe("hamur dev with a linked react adapter", () => {
     base = `http://localhost:${port}`
     proc = track(
       Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+        env: cliEnv(),
         cwd: root,
         stdin: "ignore",
         stdout: "pipe",

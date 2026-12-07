@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { clientBundle } from "./utils/dev.ts"
 import { freePort, linkPackages } from "./utils/app.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const roots: string[] = []
@@ -54,6 +55,7 @@ async function devClient(build: string): Promise<{ source: string; log: string }
   await writeFile(join(root, "node_modules/pick/default.js"), `export default "PICK_DEFAULT";\n`)
   const port = freePort()
   const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port), "--debug"], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { OVERLAY_HOOK_SCRIPT } from "../packages/hamur/src/dev/overlay.ts"
 import { freePort, linkPackages, writeDoorFiles } from "./utils/app.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let root: string
@@ -24,6 +25,7 @@ beforeAll(async () => {
   const port = freePort()
   base = `http://localhost:${port}`
   proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",
