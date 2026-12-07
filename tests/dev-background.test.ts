@@ -162,7 +162,7 @@ test("a lock whose pid is dead is stale for status, stop and the next hamur dev"
     result: { state: "not-running" },
   })
   const agent = await hamur(root, "dev", "status", root, "--format", "agent")
-  expect(agent.stdout.split("\n")[0]).toBe("hamur dev status: failed. no problems. not running.")
+  expect(agent.stdout.split("\n")[0]).toBe("hamur dev status: failed. not running.")
   expect(existsSync(join(root, ".hamur/dev.lock"))).toBe(false)
 }, 60_000)
 
