@@ -1,4 +1,5 @@
-import { createContextId } from "@qwik.dev/core"
+import { type Signal, createContextId } from "@qwik.dev/core"
+import type { ErrorPageProps } from "hamur/app"
 import type { QwikRouter } from "./router-api.tsx"
 import type { HamurQwikStore, TreeStep } from "./store.ts"
 
@@ -14,3 +15,15 @@ export const HAMUR_OUTLET_CONTEXT = createContextId<{ value: unknown }>("hamur-q
 export const HAMUR_LINK = createContextId<{ href: string }>("hamur-qwik-link")
 
 export const HAMUR_ROUTER = createContextId<QwikRouter>("hamur-qwik-router")
+
+/** The error a route boundary shows to the components below it, read by `useError()`. */
+export const HAMUR_ERROR = createContextId<{ value?: ErrorPageProps }>("hamur-qwik-error")
+
+/** The place of the nearest boundary above: its key, and how many boundaries directly inside it rendered so far. */
+export const HAMUR_BOUNDARY = createContextId<{ key: string; next: number }>("hamur-qwik-boundary")
+
+/** The one signal of each `useState` key and each `useCookie` name, shared by every component that reads it. */
+export const HAMUR_STATE = createContextId<{
+  state: Record<string, Signal<unknown>>
+  cookies: Record<string, Signal<unknown>>
+}>("hamur-qwik-state")

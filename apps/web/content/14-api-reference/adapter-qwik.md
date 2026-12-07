@@ -1,6 +1,6 @@
 # `@hamur/adapter-qwik`
 
-The Qwik 2 adapter. Pages, layouts, the app root and the error page are `component$`s in `.tsx` or `.jsx` files; Qwik's own optimizer compiles them inside Hamur's build, and the browser resumes from the server's HTML. The package is in progress: it builds an app, renders it on the server, resumes it in the browser and navigates; of its components and hooks the routing ones below are published yet.
+The Qwik 2 adapter. Pages, layouts, the app root and the error page are `component$`s in `.tsx` or `.jsx` files; Qwik's own optimizer compiles them inside Hamur's build, and the browser resumes from the server's HTML. The package is in progress: it builds an app, renders it on the server, resumes it in the browser and navigates; its routing, data, state, head, request and error components and hooks below are published; client parts are not yet.
 
 ```sh
 bun add hamur @hamur/adapter-qwik @qwik.dev/core@2.0.0-rc.6
@@ -143,6 +143,50 @@ A `component$` that renders the bar of the navigation in flight: `color`, `error
 ### `transitionName`
 
 `transitionName(name): { style }` with the element's `view-transition-name`; spread it on the element.
+
+### `useData`
+
+`useData<T>(): Readonly<Signal<T | null>>`, the loader data of the route the component renders under; `null` when it has none.
+
+@include samples/qwik/docs-data.tsx
+
+### `useAsyncData`, `useFetch`, `QwikAsyncData`, `QwikAsyncDataOptions`, `QwikFetchOptions`
+
+`useAsyncData(key, handler, options?)` takes `handler` as a QRL and gives a read-only store `{ data, error, status, pending, refresh, clear }` of the app's async data entry `key`, `refresh` and `clear` as QRLs. The server awaits the handler before the component's render ends, and its value reaches the page's state and the payload. `useFetch(url, options?)` is the same over a `$fetch` of `url`, keyed by the URL and the request unless `key` is given. The options are those of the other adapters with `default` and `transform` as QRLs; `lazy` is kept on the entry, but the server still waits for it, as a resumed page has no client to receive it later. A `refresh()` on a page whose client has not started starts it first.
+
+### `useState`
+
+`useState(key, init?)` or `useState(stateKey)` is a `Signal<T>` of the app state `key`, which every component reading the key shares. A write in the browser reaches Hamur's state, starting the app's client first on a resumed page.
+
+### `useCookie`, `QwikCookieOptions`
+
+`useCookie(name, options?)` is a `Signal` of the cookie `name`, shared by every component reading it; a write in the browser sets the cookie and `undefined` deletes it. The options are those of `useCookie` of `hamur/app` without `encode` and `decode`: the value is JSON, as a write in the browser has no function to call.
+
+### `useHead`, `useSeoMeta`, `useHeadSafe`
+
+`useHead(input)` adds `input`, or what a function returns, to the page's head; the function is read again on each render of the component. On the server the entry joins the document's head when the component renders before the first byte; in the browser the head follows each render, and the entry is dropped when the component leaves. `useSeoMeta` takes the meta names of `hamur/app` (`title`, `description`, `ogImage`, …); `useHeadSafe` keeps only the tags and attributes that cannot run code.
+
+### `HeadTitle`, `HeadMeta`, `HeadLink`, `HeadScript`, `HeadStyle`, `HtmlAttrs`, `BodyAttrs`
+
+`component$`s that render nothing and add their props to the head: `HeadTitle` takes `title` and `template`, `HtmlAttrs` and `BodyAttrs` the attributes of `<html>` and `<body>`, the others the attributes of their tag.
+
+### `useRequestEvent`, `useRequestHeaders`, `useRequestHeader`, `useRequestURL`, `useRequestFetch`
+
+The request functions of `hamur/app`, read from the render: on the server the request's event, headers, URL and a `$fetch` that forwards its cookie; in the browser `undefined`, `{}`, the page's URL and the plain `$fetch`.
+
+### `setResponseStatus`, `useResponseHeader`, `HttpStatusCode`, `HttpHeader`
+
+`setResponseStatus(status, text?)` and `useResponseHeader(name)` (`[value, set]`) set the server's answer while it has not started, and do nothing in the browser. `HttpStatusCode` (`code`, `text`) and `HttpHeader` (`name`, `value`) do the same from the render and render nothing.
+
+### `ErrorBoundary`, `ErrorBoundaryProps`, `ErrorBoundaryFallbackProps`
+
+`<ErrorBoundary fallback={Fallback}>` shows the `component$` `fallback` in place of its children when one of them throws in a render, a task or an event, on the server and in the browser, through Qwik's `Catch`. The fallback gets `error` and `reset`, a QRL that renders the children again. On the server `error` is masked as the error page masks it, and a boundary that catches before the first byte answers with its error's status (a `createError` status, else `500`); on a page with `meta.scripts: false` the fallback renders in place with no script.
+
+A page's own `_error` is its route boundary: a render error of the page, or of a level below a layout that has one, shows it in the layout with the error's status, and `clearError`, a QRL, is its `clearError` prop. An error no boundary shows answers the core's error page with its status before the first byte; after it, the error shows in place, as the status is already sent.
+
+### `useError`, `clearError`
+
+`useError(): Readonly<Signal<ErrorPageProps | undefined>>`, the error the component renders under: a route boundary's, or the error page's; `undefined` elsewhere. `clearError(options?)` is `clearError` of `hamur/app` as a QRL, which starts the app's client first on a resumed page.
 
 ### Publishing a Qwik library
 

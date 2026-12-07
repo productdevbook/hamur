@@ -22,6 +22,8 @@ export interface StoreEntry {
   clears?: true
   /** The tree of each named slot of the entry, which `Outlet name="<slot>"` renders. */
   outlets?: Record<string, StoreTree>
+  /** The route boundary and not-found component covering the entry, which a render error below it shows. */
+  boundary?: RenderEntry["boundary"]
 }
 
 /** A slot's tree; `route` is set when the slot shows another route than the page (an intercepted one). */
@@ -131,7 +133,7 @@ function treeValue(tree: RenderTree, ctx: StoreSource): StoreTree {
   return { components, route: routeOf({ ...ctx, route: { ...tree.route, state, key, navigationType }, tree }) }
 }
 
-function entryValue({ id, component, props, key, outlets }: RenderEntry, ctx: StoreSource): StoreEntry {
+function entryValue({ id, component, props, key, outlets, boundary }: RenderEntry, ctx: StoreSource): StoreEntry {
   const { clearError, ...rest } = props ?? {}
   return {
     id,
@@ -139,6 +141,7 @@ function entryValue({ id, component, props, key, outlets }: RenderEntry, ctx: St
     ...(props ? { props: rest } : {}),
     ...(typeof clearError === "function" ? { clears: true as const } : {}),
     ...(key === undefined ? {} : { key }),
+    ...(boundary ? { boundary } : {}),
     ...(outlets
       ? { outlets: Object.fromEntries(Object.entries(outlets).map(([name, slot]) => [name, treeValue(slot, ctx)])) }
       : {}),
