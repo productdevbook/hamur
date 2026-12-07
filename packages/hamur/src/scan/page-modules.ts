@@ -13,7 +13,16 @@ const OLD_FILE = /^(.+)\.(server|shared|client)(\.(?:ts|mts|js|mjs|tsx|jsx))$/
 export const isLoadFile = (rel: string) => LOAD_SUFFIXES.some((suffix) => rel.endsWith(suffix))
 
 /** The value exports an `x.load.ts` may have. */
-export const LOAD_EXPORTS = ["load", "head", "headers", "entries", "dynamicParams", "blocking", "searchKeys"] as const
+export const LOAD_EXPORTS = [
+  "load",
+  "head",
+  "headers",
+  "entries",
+  "dynamicParams",
+  "blocking",
+  "searchKeys",
+  "serialization",
+] as const
 
 const transpiler = new Bun.Transpiler({ loader: "ts" })
 

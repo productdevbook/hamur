@@ -3309,7 +3309,7 @@ export const DIAGNOSTICS = {
     title: "A load file has an export Hamur does not read",
     messages: ['Unknown export "<name>" in <file> (did you mean "<known>"?)', 'Unknown export "<name>" in <file>'],
     cause:
-      "An `x.load.ts` exports a value that is not `load`, `head`, `headers`, `entries`, `dynamicParams`, `blocking` or `searchKeys`, so Hamur ignores it. Often a misspelling. A type-only export is not checked.",
+      "An `x.load.ts` exports a value that is not `load`, `head`, `headers`, `entries`, `dynamicParams`, `blocking`, `searchKeys` or `serialization`, so Hamur ignores it. Often a misspelling. A type-only export is not checked.",
     fix: "Rename the export to the name the message suggests, or remove it.",
   },
   HAMUR_W1243: {

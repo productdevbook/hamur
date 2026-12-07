@@ -37,6 +37,7 @@ test("known exports and type-only exports do not warn", async () => {
     dynamicParams: "true",
     blocking: "false",
     searchKeys: '["q"]',
+    serialization: '"never"',
   }
   for (const name of LOAD_EXPORTS.filter((known) => known !== "load" && known !== "entries")) {
     const source = `export const load = () => 1;\nexport const entries = () => [];\nexport const ${name} = ${values[name]};\nexport type Data = { a: number };\nexport interface Other {}\n`

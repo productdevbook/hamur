@@ -179,3 +179,24 @@ test("a template error throws for its page with file, line, column and NG8002; o
   await put(bad, page("Bad", `<div title="fixed">fixed</div>`))
   expect(await emitted(step, bad)).toContain("fixed")
 }, 120_000)
+
+test("the generated modules of hamur dev read the declaration files the dev program parsed, not their own copies", async () => {
+  const root = await app({ "app/pages/index.ts": page("Index", "<h1>Home</h1>") })
+  const ctx = context(root)
+  const step = compileStep(ctx)
+  const program = angularDevProgram(ctx)
+  await emitted(step, join(root, "app/pages/index.ts"))
+  const core = () =>
+    [...program.sourceFiles].find(([file]) => /@angular[\\/]core[\\/].*index\.d\.ts$/.test(file))?.[1].file
+  const parsed = core()
+  expect(parsed).toBeDefined()
+
+  for (const name of ["a", "b"]) {
+    const file = join(root, ".hamur/markdown", `${name}.ts`)
+    await put(file, page(name.toUpperCase(), `<p>${name}</p>`))
+    expect(await emitted(step, file)).toContain(`class ${name.toUpperCase()}`)
+  }
+  expect(core()).toBe(parsed)
+  const generated = [...program.sourceFiles.keys()].filter((file) => file.includes(".hamur/markdown/"))
+  expect(generated.map((file) => file.split("/").pop()).sort()).toEqual(["a.ts", "b.ts"])
+}, 120_000)
