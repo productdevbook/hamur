@@ -806,6 +806,7 @@
 /errors/HAMUR_W0247
 /errors/HAMUR_W0248
 /errors/HAMUR_W0249
+/errors/HAMUR_W0250
 /errors/HAMUR_W1183
 /errors/HAMUR_W1184
 /errors/HAMUR_W1185

@@ -87,6 +87,12 @@ describe("hamur dev --background, status, logs and stop", () => {
   test("status prints running at <url> with exit 0; a second hamur dev prints already running and the first still serves", async () => {
     const lock = await lockOf(root)
     expect(await hamur(root, "dev", "status", root)).toMatchObject({ code: 0, stdout: `running at ${lock.url}\n` })
+    const json = JSON.parse((await hamur(root, "dev", "status", root, "--format", "json")).stdout)
+    expect(json).toMatchObject({
+      schema: "hamur.dev-status/1",
+      status: "ok",
+      result: { state: "running", url: lock.url, pid: lock.pid },
+    })
     expect(await hamur(root, "dev", root, "--port=0")).toMatchObject({
       code: 0,
       stdout: `already running at ${lock.url}\n`,
@@ -147,6 +153,16 @@ test("a lock whose pid is dead is stale for status, stop and the next hamur dev"
     }),
   )
   expect(await hamur(root, "dev", "status", root)).toMatchObject({ code: 1, stdout: "not running\n" })
+  const json = await hamur(root, "dev", "status", root, "--format", "json")
+  expect(json.code).toBe(1)
+  expect(JSON.parse(json.stdout)).toMatchObject({
+    schema: "hamur.dev-status/1",
+    status: "failed",
+    exitCode: 1,
+    result: { state: "not-running" },
+  })
+  const agent = await hamur(root, "dev", "status", root, "--format", "agent")
+  expect(agent.stdout.split("\n")[0]).toBe("hamur dev status: failed. no problems. not running.")
   expect(existsSync(join(root, ".hamur/dev.lock"))).toBe(false)
 }, 60_000)
 

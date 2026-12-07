@@ -1770,6 +1770,12 @@ export const DIAGNOSTICS = {
     cause: "The robots meta says `noindex` and `sitemap.xml` asks search engines to index the page.",
     fix: "Remove the page from the sitemap, or remove `noindex`.",
   },
+  HAMUR_W0250: {
+    title: "npm search is unavailable",
+    messages: ["npm search unavailable: <reason>"],
+    cause: "`hamur module search` could not read the registry's search; the first-party list is still printed.",
+    fix: "Check the network and the registry in `.npmrc`, then run it again.",
+  },
   HAMUR_E1001: {
     title: "A page file has the name of a metadata file",
     messages: [

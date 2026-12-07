@@ -1059,6 +1059,8 @@ describe("hamur task", () => {
     const port = String(freePort())
     const run = (...args: string[]) => hamur(["task", "run", ...args, "--port", port, app.root])
     expect(await run("echo", "--payload", '{"a":1}')).toMatchObject({ code: 0, stdout: '{"a":1}\n' })
+    const json = await run("echo", "--payload", '{"a":1}', "--format", "json")
+    expect(JSON.parse(json.stdout)).toMatchObject({ schema: "hamur.task-run/1", status: "ok", result: { result: { a: 1 } } })
     expect(await run("map")).toMatchObject({ code: 0, stdout: '["$M",1,["$B","2"]]\n' })
     expect(await run("echo")).toMatchObject({ code: 0, stdout: "" })
     const failed = await run("fail")
@@ -1401,6 +1403,9 @@ test("hamur routes prints server routes then pages in match order, and --format 
 
   const json = await hamur(["routes", app.root, "--format", "json"])
   expect(json.code, json.stderr).toBe(0)
+  expect(JSON.parse(json.stdout).schema).toBe("hamur.routes/1")
+  const agent = await hamur(["routes", app.root, "--format", "agent"])
+  expect(agent.stdout.split("\n")[0]).toBe("hamur routes: ok. no problems. 4 pages, 1 server route.")
   const table = JSON.parse(json.stdout).result as {
     pages: Array<{ name: string; path: string; file: string }>
     serverRoutes: Array<{ method: string; path: string }>
@@ -2316,6 +2321,9 @@ describe("hamur module add and hamur module search", () => {
       ],
       registry: [{ name: "@acme/hamur-seo", version: "1.0.0", description: "Search things" }],
     })
+    expect(JSON.parse(json.stdout)).toMatchObject({ schema: "hamur.module-search/1", diagnostics: [] })
+    const agent = await hamur(["module", "search", "i18n", "--format", "agent"], { cwd: dir, env: env() })
+    expect(agent.stdout.split("\n")[0]).toBe("hamur module search: ok. no problems. 2 modules.")
   })
 
   test("a registry answer that is not a search result is unexpected answer", async () => {
@@ -2342,6 +2350,38 @@ describe("hamur module add and hamur module search", () => {
     const lines = result.stdout.split("\n")
     expect(lines[0]).toBe("i18n  @hamur/i18n  " + core + "  Routing and messages for every library")
     expect(lines[1]).toStartWith("npm search unavailable: HAMUR_E0113 Cannot reach " + url)
+
+    const json = await hamur(["module", "search", "i18n", "--format", "json"], {
+      cwd: dir,
+      env: env({ npm_config_registry: url }),
+    })
+    expect(json.code, json.stderr).toBe(0)
+    const document = JSON.parse(json.stdout) as {
+      schema: string
+      status: string
+      counts: { warnings: number }
+      diagnostics: Array<{ code: string; severity: string; title: string; message: string; fix: string }>
+      result: { firstParty: unknown[]; registry: unknown; error?: string }
+    }
+    expect(document).toMatchObject({ schema: "hamur.module-search/1", status: "ok", counts: { warnings: 1 } })
+    expect(document.result.registry).toBeNull()
+    expect(document.result.firstParty).toHaveLength(1)
+    expect(document.result).not.toHaveProperty("error")
+    expect(document.diagnostics).toMatchObject([
+      {
+        code: "HAMUR_W0250",
+        severity: "warning",
+        title: "npm search is unavailable",
+        fix: "Check the network and the registry in `.npmrc`, then run it again.",
+      },
+    ])
+    expect(document.diagnostics[0]!.message).toStartWith("npm search unavailable: HAMUR_E0113 Cannot reach " + url)
+
+    const agent = await hamur(["module", "search", "i18n", "--format", "agent"], {
+      cwd: dir,
+      env: env({ npm_config_registry: url }),
+    })
+    expect(agent.stdout.split("\n")[0]).toBe("hamur module search: ok. 1 warning. 1 modules.")
   })
 })
 
@@ -2469,6 +2509,7 @@ export default { framework: "fake", modules: [changer, quiet], debug: { template
       const env = { ...cleanEnv(), HOME: home }
       const info = await hamur(["info", app.root, "--format", "json"], { cwd: app.root, env })
       expect(info.code, info.stderr).toBe(0)
+      expect(JSON.parse(info.stdout).schema).toBe("hamur.info/1")
       expect(JSON.parse(info.stdout).result.rc).toEqual([join(app.root, ".hamurrc"), join(home, ".hamurrc")])
       const text = await hamur(["info", app.root], { cwd: app.root, env })
       expect(text.stdout).toContain(`rc:\n  ${join(app.root, ".hamurrc")}\n  ${join(home, ".hamurrc")}\n`)

@@ -36,7 +36,12 @@ function listLines(hamur: HamurContext): string[] {
 }
 
 /** What the dev endpoint answered, printed as one line of JSON, or in the serializer's text when JSON cannot hold it. */
-export async function printAnswer(name: string, response: Response, write: (line: string) => void): Promise<number> {
+export async function printAnswer(
+  name: string,
+  response: Response,
+  write: (line: string) => void,
+  record: (value: unknown) => void = () => {},
+): Promise<number> {
   const text = await response.text()
   if (!response.ok) {
     let message = text
@@ -46,7 +51,11 @@ export async function printAnswer(name: string, response: Response, write: (line
     throw new CliError("HAMUR_E0140", `Task ${q(name)} failed: ${message}`)
   }
   const { result } = parse(text) as { result: unknown }
-  if (result !== undefined) write(jsonHolds(result) ? JSON.stringify(result) : stringify(result, "result"))
+  if (result !== undefined) {
+    const text = jsonHolds(result) ? JSON.stringify(result) : stringify(result, "result")
+    record({ result: jsonHolds(result) ? result : text })
+    write(text)
+  } else record({})
   return 0
 }
 
@@ -211,7 +220,7 @@ export const task: Command = {
         payload,
         values.port as string | undefined,
       )
-      if (answer) return printAnswer(name, answer, out.line)
+      if (answer) return printAnswer(name, answer, out.line, out.result)
     }
     const hamur = await createContext({
       rootDir,
@@ -222,7 +231,7 @@ export const task: Command = {
       overrides: { devServer: { tasks: false }, tasks: { runOnStart: [] } },
     })
     try {
-      return await printAnswer(name, await inProcess(hamur, name, payload), out.line)
+      return await printAnswer(name, await inProcess(hamur, name, payload), out.line, out.result)
     } finally {
       await hamur.hooks.callHook("close")
     }
