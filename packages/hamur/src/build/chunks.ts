@@ -7,7 +7,7 @@ import type { TraceArgs } from "./trace.ts"
 import { asyncDataDir } from "./async-data-handlers.ts"
 import { CLIENT_ENTRY_INPUT } from "./manifest.ts"
 import { fileHash } from "./assets.ts"
-import { realPath } from "./paths.ts"
+import { realPath, realPathOf } from "./paths.ts"
 import { publicPath } from "./shared.ts"
 import { islandChunkEntries } from "./islands.ts"
 import { memoKey, type ContentMemo, type MemoStep } from "./memo.ts"
@@ -215,7 +215,7 @@ export function chunkKey(inputs: string[], rootDir: string, kind = ""): string {
   const root = realPath(rootDir)
   const paths = inputs.map((input) => {
     if (/^[\w-]+:/.test(input) && !isAbsolute(input)) return input
-    return relative(root, realPath(resolve(process.cwd(), input)))
+    return relative(root, realPathOf(resolve(process.cwd(), input)))
       .split("\\")
       .join("/")
   })

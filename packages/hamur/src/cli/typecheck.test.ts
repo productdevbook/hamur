@@ -1,4 +1,8 @@
 import { describe, expect, test } from "bun:test"
+import { realpathSync } from "node:fs"
+import { mkdtemp, rm, symlink } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join, relative } from "node:path"
 import { createOutput, type Io } from "./output.ts"
 import { detectReader, type OutputFormat } from "./reader.ts"
 import { readErrorLine, report, type TypecheckResult } from "./typecheck.ts"
@@ -21,6 +25,21 @@ describe("readErrorLine", () => {
       file: "app/App.vue",
       source: "vue-tsc",
     })
+  })
+
+  test("a file the checker prints from the real path of a symlinked root is named from the root as given", async () => {
+    const real = realpathSync(await mkdtemp(join(tmpdir(), "hamur-typecheck-real-")))
+    const link = `${real}-link`
+    await symlink(real, link)
+    try {
+      const printed = relative(real, join(link, "app/pages/a.tsx"))
+      expect(readErrorLine(`${printed}(1,7): error TS2322: wrong`, "tsc", link)).toMatchObject({
+        file: "app/pages/a.tsx",
+      })
+    } finally {
+      await rm(link, { force: true })
+      await rm(real, { recursive: true, force: true })
+    }
   })
 
   test("svelte-check's rewritten line has no code", () => {

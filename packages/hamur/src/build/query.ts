@@ -105,14 +105,17 @@ const registries = new WeakMap<HamurContext, Map<string, Queried>>()
 function queriedOf(hamur: HamurContext, file: string): Queried {
   let registry = registries.get(hamur)
   if (!registry) registries.set(hamur, (registry = new Map()))
-  let entry = registry.get(file)
-  if (!entry) registry.set(file, (entry = { importers: new Set(), inputs: new Set() }))
+  const key = realPath(file)
+  let entry = registry.get(key)
+  if (!entry) registry.set(key, (entry = { importers: new Set(), inputs: new Set() }))
   return entry
 }
 
 /** Every file a queried import was built from, with the files its bundle read. */
-export const queryInputs = (hamur: HamurContext): string[] =>
-  [...(registries.get(hamur) ?? [])].flatMap(([file, { inputs }]) => [file, ...inputs])
+export function queryInputs(hamur: HamurContext): string[] {
+  const shown = fromRealPath([hamur.options.rootDir])
+  return [...(registries.get(hamur) ?? [])].flatMap(([file, { inputs }]) => [file, ...inputs].map(shown))
+}
 
 /** Records that `importer` imports a module generated from `file`, so a change of `file` reaches it in dev (`hamur-wasm`). */
 export function addQueryImporter(hamur: HamurContext, file: string, importer: string): void {
@@ -125,7 +128,7 @@ export function queryDependents(hamur: HamurContext, files: readonly string[]): 
   const shown = fromRealPath([hamur.options.rootDir])
   const found = new Set<string>()
   for (const [file, { importers, inputs }] of registries.get(hamur) ?? []) {
-    if (changed.has(realPath(file)) || [...inputs].some((input) => changed.has(realPath(input))))
+    if (changed.has(file) || [...inputs].some((input) => changed.has(realPath(input))))
       for (const importer of importers) found.add(shown(importer))
   }
   return [...found]

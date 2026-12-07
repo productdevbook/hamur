@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "bun:test"
-import { readdir, rm } from "node:fs/promises"
+import { realpathSync } from "node:fs"
+import { readdir, rm, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build as buildOutput } from "./build.ts"
 import { buildClient } from "./client.ts"
-import { queryDependents } from "./query.ts"
+import { addQueryImporter, queryDependents, queryInputs } from "./query.ts"
 import { createContext } from "./context.ts"
 
 const apps: FakeApp[] = []
@@ -172,6 +173,25 @@ test("an edit to a file the CSS imports changes ?inline and ?url on the next bui
   expect(second).toContain(".base{color:purple}")
   expect(second).not.toContain("green")
   expect(second.match(/\/_hamur\/x-[a-z0-9]+\.css/)?.[0]).not.toBe(first.match(/\/_hamur\/x-[a-z0-9]+\.css/)?.[0])
+})
+
+test("a queried file reached by its real path and by the root's symlink is one entry, shown from the root", async () => {
+  const { app } = await queryApp(`export default () => "home";`)
+  const link = `${app.root}-link`
+  await symlink(app.root, link)
+  try {
+    const hamur = await createContext({ rootDir: link })
+    addQueryImporter(hamur, join(link, "app/x.css"), join(link, "app/pages/index.ts"))
+    const real = realpathSync(app.root)
+    addQueryImporter(hamur, join(real, "app/x.css"), join(real, "app/pages/other.ts"))
+    expect(queryInputs(hamur)).toEqual([join(link, "app/x.css")])
+    expect(queryDependents(hamur, [join(link, "app/x.css")]).sort()).toEqual([
+      join(link, "app/pages/index.ts"),
+      join(link, "app/pages/other.ts"),
+    ])
+  } finally {
+    await rm(link, { force: true })
+  }
 })
 
 test("?inline of a .css file adds no CSS to the chunk's cssBundle, the route's css or the global css, and no stylesheet is written", async () => {
