@@ -1,6 +1,7 @@
 import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { brotliCompressSync, constants } from "node:zlib"
+import { gzipBytes } from "../build/gzip.ts"
 import { memoKey, type ContentMemo, type MemoStep } from "../build/memo.ts"
 import { contentType } from "../shared/static.ts"
 
@@ -38,7 +39,7 @@ function compressed(bytes: Uint8Array<ArrayBuffer>, variant: Variant): Uint8Arra
       },
     })
   if (variant.coding === "zst") return new Uint8Array(Bun.zstdCompressSync(bytes, { level: variant.level }))
-  return Bun.gzipSync(bytes, { level: variant.level })
+  return gzipBytes(bytes, { level: variant.level })
 }
 
 /**

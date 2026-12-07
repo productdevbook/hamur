@@ -54,6 +54,7 @@ test("true writes .br, .zst and .gz next to each compressible file of 1 KiB or m
   ])
   expect(new TextDecoder().decode(brotliDecompressSync(await Bun.file(join(dir, "big.txt.br")).bytes()))).toBe(text)
   expect(new TextDecoder().decode(Bun.gunzipSync(await Bun.file(join(dir, "big.txt.gz")).bytes()))).toBe(text)
+  expect((await Bun.file(join(dir, "big.txt.gz")).bytes())[9]).toBe(3)
   expect(new TextDecoder().decode(Bun.zstdDecompressSync(await Bun.file(join(dir, "big.txt.zst")).bytes()))).toBe(text)
 })
 
