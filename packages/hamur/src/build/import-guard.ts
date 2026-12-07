@@ -82,7 +82,7 @@ const withoutHeaders = new Bun.Transpiler({
   exports: { eliminate: ["headers"] },
   trimUnusedImports: true,
 })
-const SCANNED = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
+const SCANNED = /\.(?:[cm]?[jt]sx?|vue|svelte|mdx)$/
 const SCRIPT_LOADERS = new Set<Bun.Loader>(["js", "jsx", "ts", "tsx"])
 const importScanners = new Map<Bun.Loader, Bun.Transpiler>()
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")

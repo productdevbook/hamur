@@ -7,7 +7,7 @@ import { metaLiteralsOf, parentsOf, serverPageOf, setReadLiterals, type MetaLite
 import { InvalidPatternError, parsePattern, type Segment } from "../router/pattern.ts"
 import { scanParams } from "./params.ts"
 import { isReservedName, NO_IGNORE, type Ignore } from "./ignore.ts"
-import { MARKDOWN_EXTENSION, MDX_EXTENSION } from "./markdown-pages.ts"
+import { MARKDOWN_EXTENSION, MDX_EXTENSION, mdxExportNames } from "./markdown-pages.ts"
 import { DiagnosticError } from "../shared/diagnostics.ts"
 
 const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -597,8 +597,9 @@ const scanners = new Map<string, Bun.Transpiler>()
 const SERVER_EXPORTS = ["load", "head", "action", "actions"]
 const ENTRIES_EXPORTS = ["entries", "dynamicParams", "generateStaticParams"]
 
-/** The export names of a script file, or of the `<script>` blocks of a `.vue` or `.svelte` file; none for another file or one that does not parse (the build reports that). */
+/** The export names of a script file, of the `<script>` blocks of a `.vue` or `.svelte` file, or of an `.mdx` file's ESM; none for another file or one that does not parse (the build reports that). */
 export async function exportedNames(file: string): Promise<string[]> {
+  if (file.endsWith(MDX_EXTENSION)) return mdxExportNames(await Bun.file(file).text())
   const ext = SCRIPT_FILE.exec(file)?.[1]
   if (!ext && !/\.(?:vue|svelte)$/.test(file)) return []
   const loader = ext ? SCRIPT_LOADERS[ext]! : "ts"

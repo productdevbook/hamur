@@ -169,7 +169,7 @@ export function withTransforms(
   ]
   const steps = [
     guard.functions,
-    mdxStep(hamur),
+    mdxStep(hamur, target),
     ...adapterSteps(hamur, target, islands),
     ...group("pre"),
     ...group(),

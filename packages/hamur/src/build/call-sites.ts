@@ -292,6 +292,7 @@ export function rewritePackageMiddleware(source: string, file: string): string |
 }
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
+const MDX = /\.mdx$/
 
 export interface CallSiteScope {
   target: BuildTarget
@@ -370,7 +371,8 @@ export function callSiteStep(scope: CallSiteScope): ChainStep {
     files: owned ? SCRIPT : new RegExp(`^(?:${roots}).*\\.[cm]?[jt]sx?$`),
     sees(path, namespace, loaded) {
       if (namespace !== "file") return false
-      if (loaded) return inScope(path)
+      // An app's `.mdx` file reaches this step as the JavaScript `hamur:mdx` compiled it.
+      if (loaded || MDX.test(path)) return inScope(path)
       return SCRIPT.test(path) && (inScope(path) || !!owned?.(path))
     },
     transform(code, { path }) {

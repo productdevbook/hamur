@@ -4,7 +4,7 @@ import { shownPath } from "../config/errors.ts"
 import { adapterLabelOf, kitState } from "../kit/context.ts"
 import type { MdHeading } from "../markdown/ast.ts"
 import { splitFrontmatter } from "../markdown/frontmatter.ts"
-import { HEADING_LINK_DEPTH, TOC_DEFAULTS, type MarkdownOptions } from "../markdown/options.ts"
+import { HEADING_LINK_DEPTH, TOC_DEFAULTS, type MarkdownAttacher, type MarkdownOptions } from "../markdown/options.ts"
 import { createSlugger } from "../markdown/slug.ts"
 import { toc } from "../markdown/toc.ts"
 import { isMdxPage, markdownPageMeta, metaExport } from "../scan/markdown-pages.ts"
@@ -12,12 +12,13 @@ import type { RouteRecord } from "../scan/types.ts"
 import { DiagnosticError } from "../shared/diagnostics.ts"
 import type { HamurContext } from "./context.ts"
 import { realPath } from "./paths.ts"
-import { matches, type ChainStep } from "./transform-chain.ts"
+import { matches, type ChainStep, type StepContext, type TransformOptions } from "./transform-chain.ts"
+import type { BuildTarget } from "./vfs.ts"
 
 const MDX = /\.mdx$/
 const MDX_PEER = "@mdx-js/mdx"
 const MDX_RANGE = "^3.1.1"
-const CONTENT = "export default function MDXContent("
+const CONTENT = "MDXContent"
 
 /** The node fields of hast and MDX's JSX nodes the headings plugin reads. */
 interface HastNode {
@@ -26,6 +27,13 @@ interface HastNode {
   properties?: Record<string, unknown>
   children?: HastNode[]
   value?: string
+}
+
+/** The estree fields the page plugin reads. */
+interface EsNode {
+  type: string
+  declaration?: EsNode | null
+  id?: { name?: string } | null
 }
 
 interface MdxCompiler {
@@ -41,45 +49,77 @@ const JSX_ELEMENT = new Set(["mdxJsxFlowElement", "mdxJsxTextElement"])
 const textOf = (node: HastNode): string =>
   node.type === "text" ? (node.value ?? "") : (node.children ?? []).map(textOf).join("")
 
+const isHeading = (node: HastNode): number | undefined => {
+  const depth = node.type === "element" ? HEADING.exec(node.tagName ?? "")?.[1] : undefined
+  return depth === undefined ? undefined : Number(depth)
+}
+
+/** Each `h1` – `h6` of `tree` with its text, and how many JSX elements deep it is. */
+function eachHeading(tree: HastNode, each: (node: HastNode, depth: number, text: string, level: number) => void): void {
+  const visit = (node: HastNode, level: number): void => {
+    const depth = isHeading(node)
+    if (depth !== undefined) return each(node, depth, textOf(node).trim(), level)
+    const inner = JSX_ELEMENT.has(node.type) ? level + 1 : level
+    for (const child of node.children ?? []) visit(child, inner)
+  }
+  visit(tree, 0)
+}
+
 /**
- * `hamur:mdx-headings`: each `h1` – `h6` without an `id` gets the Markdown page's heading id, `headings` lists those at most
- * `markdown.toc.searchDepth` JSX elements deep, and `markdown.headingLinks` adds its link after the text is read.
+ * `hamur:mdx-headings`, two rehype plugins around `markdown.rehypePlugins`, in the Markdown page's order: the first gives each
+ * `h1` – `h6` without an `id` the Markdown page's heading id; the last lists in `headings` those at most `markdown.toc.searchDepth`
+ * JSX elements deep, with the ids the app's plugins left, and then adds `markdown.headingLinks`.
  */
-export function mdxHeadings(markdown: MarkdownOptions, headings: MdHeading[]) {
+export function mdxHeadings(markdown: MarkdownOptions, headings: MdHeading[]): [MarkdownAttacher, MarkdownAttacher] {
   const searchDepth = (markdown.toc === false ? undefined : markdown.toc?.searchDepth) ?? TOC_DEFAULTS.searchDepth
   const linkDepths = markdown.headingLinkDepth ?? HEADING_LINK_DEPTH
-  return function hamurMdxHeadings() {
+  function hamurMdxHeadingIds() {
     return (tree: HastNode): undefined => {
       const unique = createSlugger()
-      const visit = (node: HastNode, level: number): void => {
-        const depth = node.type === "element" ? HEADING.exec(node.tagName ?? "")?.[1] : undefined
-        if (depth !== undefined) {
-          const text = textOf(node).trim()
-          const properties = (node.properties ??= {})
-          if (typeof properties.id !== "string") properties.id = unique(text)
-          const id = properties.id as string
-          if (level <= searchDepth) headings.push({ depth: Number(depth), id, text })
-          if (markdown.headingLinks && linkDepths.includes(Number(depth))) {
-            const href = `#${id}`
-            node.children =
-              markdown.headingLinks === "prepend"
-                ? [
-                    {
-                      type: "element",
-                      tagName: "a",
-                      properties: { className: ["heading-anchor"], href, ariaHidden: "true" },
-                      children: [{ type: "text", value: "#" }],
-                    },
-                    ...(node.children ?? []),
-                  ]
-                : [{ type: "element", tagName: "a", properties: { href }, children: node.children ?? [] }]
-          }
-          return
-        }
-        const inner = JSX_ELEMENT.has(node.type) ? level + 1 : level
-        for (const child of node.children ?? []) visit(child, inner)
-      }
-      visit(tree, 0)
+      eachHeading(tree, (node, _depth, text) => {
+        const properties = (node.properties ??= {})
+        if (typeof properties.id !== "string") properties.id = unique(text)
+      })
+    }
+  }
+  function hamurMdxHeadings() {
+    return (tree: HastNode): undefined => {
+      eachHeading(tree, (node, depth, text, level) => {
+        const id = typeof node.properties?.id === "string" ? node.properties.id : ""
+        if (level <= searchDepth) headings.push({ depth, id, text })
+        if (!markdown.headingLinks || !linkDepths.includes(depth)) return
+        const href = `#${id}`
+        node.children =
+          markdown.headingLinks === "prepend"
+            ? [
+                {
+                  type: "element",
+                  tagName: "a",
+                  properties: { className: ["heading-anchor"], href, ariaHidden: "true" },
+                  children: [{ type: "text", value: "#" }],
+                },
+                ...(node.children ?? []),
+              ]
+            : [{ type: "element", tagName: "a", properties: { href }, children: node.children ?? [] }]
+      })
+    }
+  }
+  return [hamurMdxHeadingIds, hamurMdxHeadings]
+}
+
+/** A recma plugin for a page: MDX's `export default function MDXContent` as a plain declaration, the adapter's page being the default export. */
+function mdxPageContent(found: { content: boolean }): MarkdownAttacher {
+  return function hamurMdxPage() {
+    return (tree: { body: EsNode[] }): undefined => {
+      const index = tree.body.findIndex(
+        (node) =>
+          node.type === "ExportDefaultDeclaration" &&
+          node.declaration?.type === "FunctionDeclaration" &&
+          node.declaration.id?.name === CONTENT,
+      )
+      if (index === -1) return
+      tree.body[index] = tree.body[index]!.declaration!
+      found.content = true
     }
   }
 }
@@ -156,6 +196,8 @@ export async function mdxModule(hamur: HamurContext, file: string, source: strin
   const meta = page ? markdownPageMeta(frontmatter, shown) : undefined
   const { compile } = await mdxCompiler(rootDir, shown)
   const headings: MdHeading[] = []
+  const [headingIds, headingList] = mdxHeadings(markdown, headings)
+  const found = { content: false }
   const provider = mdxProvider(hamur)
   const library = mdx.jsxImportSource
   let code: string
@@ -171,7 +213,8 @@ export async function mdxModule(hamur: HamurContext, file: string, source: strin
             development: dev,
             ...(provider === undefined ? {} : { providerImportSource: provider }),
             remarkPlugins: markdown.remarkPlugins ?? [],
-            rehypePlugins: [mdxHeadings(markdown, headings), ...(markdown.rehypePlugins ?? [])],
+            rehypePlugins: [headingIds, ...(markdown.rehypePlugins ?? []), headingList],
+            ...(page ? { recmaPlugins: [mdxPageContent(found)] } : {}),
             elementAttributeNameCase: library === "react" || library === "preact" ? "react" : "html",
           },
         )
@@ -187,7 +230,7 @@ export async function mdxModule(hamur: HamurContext, file: string, source: strin
     `export const markdownPage = { frontmatter, headings: ${json(headings)}, toc: ${json(contents)} };`,
   ]
   if (!page) return `${code}\n${exports.join("\n")}\n`
-  if (!code.includes(CONTENT)) throw new Error(`${shown}: MDX's output has no "${CONTENT.slice(0, -1)}"`)
+  if (!found.content) throw new Error(`${shown}: MDX's output has no "export default function ${CONTENT}"`)
   const head = (frontmatter.meta as { head?: { title?: unknown } } | undefined)?.head
   const title =
     head?.title !== undefined
@@ -199,7 +242,7 @@ export async function mdxModule(hamur: HamurContext, file: string, source: strin
           : headings.find((heading) => heading.depth === 1)?.text
   const description = typeof frontmatter.description === "string" ? frontmatter.description : undefined
   return [
-    code.replace(CONTENT, "function MDXContent("),
+    code,
     ...exports,
     metaExport(meta!).trimEnd(),
     mdx.page({
@@ -211,10 +254,33 @@ export async function mdxModule(hamur: HamurContext, file: string, source: strin
   ].join("\n")
 }
 
+const onTarget = (target: TransformOptions["target"], side: BuildTarget): boolean =>
+  target === undefined || target === "both" || target === side
+
+/** Whether `filter` takes the `.mdx` file `path` for its extension: one that also takes the path with another extension is a catch-all. */
+const namesMdx = (filter: RegExp, path: string): boolean =>
+  matches(filter, path) && !matches(filter, path.replace(MDX, ".\0"))
+
+/**
+ * Whether a transform whose filter takes every file returns code for this `.mdx` file, as an unfiltered Vite MDX plugin does: it runs
+ * here on the file as written, and then again at its own place in the chain.
+ */
+async function compiledByTransform(hamur: HamurContext, code: string, ctx: StepContext): Promise<boolean> {
+  for (const { filter, target, transform } of kitState(hamur).transforms) {
+    if (!filter?.id || !matches(filter.id, ctx.path) || !onTarget(target, ctx.target)) continue
+    if (filter.code && !matches(filter.code, code)) continue
+    const out = await Promise.resolve(
+      transform(code, { id: ctx.id, loader: ctx.loader, target: ctx.target, dev: ctx.dev }),
+    ).catch(() => undefined)
+    if (typeof out === "string" || typeof out?.code === "string") return true
+  }
+  return false
+}
+
 const outputs = new WeakMap<HamurContext, Map<string, { key: string; out: Promise<string> }>>()
 
-/** The loader step `hamur:mdx`, after `hamur:functions` and before the adapters' steps: compiles each `.mdx` file that no plugin loaded and no `addTransform` filter names, once for both build sides. */
-export function mdxStep(hamur: HamurContext): ChainStep {
+/** The loader step `hamur:mdx`, after `hamur:functions` and before the adapters' steps: compiles each `.mdx` file that no plugin loaded, no `addTransform` filter names by its extension and no catch-all transform compiles, once for both build sides. */
+export function mdxStep(hamur: HamurContext, target: BuildTarget): ChainStep {
   let cache = outputs.get(hamur)
   if (!cache) outputs.set(hamur, (cache = new Map()))
   const memo = cache
@@ -225,9 +291,14 @@ export function mdxStep(hamur: HamurContext): ChainStep {
       namespace === "file" &&
       !loaded &&
       MDX.test(path) &&
-      !kitState(hamur).transforms.some(({ filter }) => filter?.id && matches(filter.id, path)),
-    version: () => mdxProvider(hamur) ?? "",
-    async transform(code, { path, dev }) {
+      !kitState(hamur).transforms.some(
+        (transform) =>
+          transform.filter?.id && onTarget(transform.target, target) && namesMdx(transform.filter.id, path),
+      ),
+    version: (id) => `${isPage(hamur, id) ? "page" : "import"}:${mdxProvider(hamur) ?? ""}`,
+    async transform(code, ctx) {
+      const { path, dev } = ctx
+      if (await compiledByTransform(hamur, code, ctx)) return undefined
       const key = `${Bun.hash(code).toString(36)}:${dev}:${isPage(hamur, path)}:${mdxProvider(hamur) ?? ""}`
       let entry = memo.get(path)
       if (entry?.key !== key) {
