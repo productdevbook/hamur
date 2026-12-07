@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto"
-import { dirname, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import type { BunPlugin } from "bun"
 import type { Adapter, AdapterBuildContext } from "hamur/adapter"
-import { useHamur } from "hamur/kit"
+import { addDevServerHandler, useHamur } from "hamur/kit"
 import {
   builtClient,
   builtPublicPath,
@@ -16,6 +16,24 @@ import type { QwikSymbolManifest } from "./manifest.ts"
 import { SEGMENT } from "./optimize.ts"
 
 const NAMESPACE = "hamur-qwik"
+const DEV_MODULE = join(import.meta.dir, "dev.ts")
+const SYMBOL_PATH = /^\/_hamur\/qwik\/(\w+)\.js$/
+const SYMBOL_HEADERS = { "content-type": "text/javascript", "cache-control": "no-store" }
+
+/**
+ * The module a dev client's `/_hamur/qwik/<symbol>.js` import gets: the segment once a module of the page registered it.
+ * Qwik's loader can import it on a click before the page's modules have created the registry, so it waits for that too.
+ */
+export const symbolModule = (symbol: string): string =>
+  [
+    "const until = Date.now() + 10000;",
+    "while (!globalThis.__hamurQwik) {",
+    `  if (Date.now() > until) throw new Error("Qwik symbol ${symbol}: the page's modules did not load");`,
+    "  await new Promise((resolve) => setTimeout(resolve, 10));",
+    "}",
+    `export const ${symbol} = await globalThis.__hamurQwik.get(${JSON.stringify(symbol)});`,
+    "",
+  ].join("\n")
 
 /** The first 8 hex characters of the SHA-256 of the sorted mapping. */
 export const manifestHashOf = (mapping: Record<string, string>): string =>
@@ -80,6 +98,8 @@ export function segmentsPlugin(ctx: AdapterBuildContext): BunPlugin {
             ? `export const isServer = ${server}, isBrowser = ${!server}, isDev = ${ctx.dev};\n`
             : manifestModule(ctx),
       }))
+      if (!server && ctx.dev)
+        build.onResolve({ filter: /^@hamur\/adapter-qwik\/dev$/ }, () => ({ path: DEV_MODULE, namespace: "file" }))
       if (server || ctx.dev) return
       build.onResolve({ filter: SEGMENT }, ({ path, importer }) => {
         if (!importer) return undefined
@@ -96,8 +116,18 @@ export function segmentsPlugin(ctx: AdapterBuildContext): BunPlugin {
 
 export const qwikHooks: NonNullable<Adapter["hooks"]> = {
   "modules:done": () => {
-    const { buildDir, srcDir, layers } = useHamur().options
+    const { buildDir, srcDir, layers, dev, app } = useHamur().options
     setSourceDirs(buildDir, [srcDir, ...layers.map((layer) => layer.srcDir)])
+    if (!dev) return
+    addDevServerHandler({
+      route: "/_hamur/qwik",
+      handler: (request) => {
+        if (request.method !== "GET" && request.method !== "HEAD") return undefined
+        const path = new URL(request.url).pathname.slice(app.baseURL.replace(/\/+$/, "").length)
+        const symbol = SYMBOL_PATH.exec(path)?.[1]
+        return symbol ? new Response(symbolModule(symbol), { headers: SYMBOL_HEADERS }) : undefined
+      },
+    })
   },
   "build:before": () => {
     const { build, dev } = useHamur().options

@@ -124,3 +124,14 @@ test("no __EXPERIMENTAL__.<name> read is left in either output", async () => {
   expect(files.length).toBeGreaterThan(1)
   for (const file of files) expect(await readFile(file, "utf8"), file).not.toMatch(/__EXPERIMENTAL__\.\w/)
 })
+
+test("the production client registers no dev symbol", async () => {
+  const files = await filesBelow(join(fixture.root, ".output/public"), /\.js$/)
+  expect(files.length).toBeGreaterThan(1)
+  for (const file of files) {
+    const text = await readFile(file, "utf8")
+    expect(text, file).not.toContain("registerSymbols")
+    expect(text, file).not.toContain("__hamurQwik")
+    expect(text, file).not.toContain("/_hamur/qwik/")
+  }
+})

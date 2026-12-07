@@ -15,6 +15,11 @@ const QWIK_LIBRARY = /[\\/]node_modules[\\/].+\.qwik\.mjs$/
 const JSX_FILE = /\.[jt]sx$/
 const QWIK_CALL = /\$[(<]/
 const SERVER_QRL = /\bserverQrl\(/
+const DEV_QRL = /\bconst (\w+) = \/\*#__PURE__\*\/ _noopQrlDEV\("(\w+)"/g
+const SET_SYMBOL = /^(\w+)\.s\((\w+)\);$/gm
+const SELF_IMPORT = /\bimport \{([^}]*)\} from\s"@qwik\.dev\/core";/g
+const RELOAD_ON_UPDATE =
+  "if (import.meta.hot) { import.meta.hot.accept(); if (import.meta.hot.data.loaded) location.reload(); import.meta.hot.data.loaded = true }"
 
 const OWN_SOURCES = /[\\/]node_modules[\\/]/.test(import.meta.dir) ? undefined : import.meta.dir
 
@@ -48,6 +53,59 @@ export function optimizeFilter(ctx: Pick<AdapterBuildContext, "rootDir" | "build
 /** Each `__EXPERIMENTAL__.<name>` read becomes a literal, as Qwik's own plugin does before anything else. */
 export const withExperiments = (code: string): string =>
   code.replace(EXPERIMENTAL, (_, name: string) => String(ENABLED_EXPERIMENTS.has(name)))
+
+/** `symbol → local` for each `_noopQrlDEV("<symbol>")` of a dev `hoist` module that its `.s(<local>)` gives a segment. */
+export function hoistedSymbols(code: string): Map<string, string> {
+  const symbolOf = new Map<string, string>()
+  for (const [, qrl, symbol] of code.matchAll(DEV_QRL)) symbolOf.set(qrl!, symbol!)
+  const symbols = new Map<string, string>()
+  for (const [, qrl, local] of code.matchAll(SET_SYMBOL)) {
+    const symbol = symbolOf.get(qrl!)
+    if (symbol) symbols.set(symbol, local!)
+  }
+  return symbols
+}
+
+/**
+ * Each `import { … } from "@qwik.dev/core"` of the core's own dev output becomes a wrapper that calls the core's binding when
+ * called: Bun's dev bundler hands a module that imports itself a null namespace while it evaluates (oven-sh/bun#40248).
+ */
+export function withoutSelfImport(code: string, path: string): string {
+  const localOf = new Map<string, string>()
+  for (const entry of (/\bexport \{([^}]*)\};/.exec(code)?.[1] ?? "").split(",")) {
+    const [local, exported = local] = entry.trim().split(/\s+as\s+/)
+    if (local) localOf.set(exported!.trim(), local.trim())
+  }
+  const wrappers: string[] = []
+  const rest = code.replace(SELF_IMPORT, (_, names: string) => {
+    for (const entry of names
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean)) {
+      const [name, alias = name] = entry.split(/\s+as\s+/).map((part) => part.trim())
+      const local = localOf.get(name!)
+      if (!local) throw new Error(`@hamur/adapter-qwik: ${path} imports ${name} from itself and does not export it`)
+      wrappers.push(`var ${alias} = (...args) => ${local}(...args);`)
+    }
+    return ""
+  })
+  return wrappers.length ? `${wrappers.join("\n")}\n${rest}` : rest
+}
+
+/** The dev client's parent module: the core's self-imports rewritten, its segments registered, and an app module reloading the page when an edit evaluates it again. */
+function devClientCode(code: string, path: string, kind: { core: boolean; app: boolean; hmr: boolean }): string {
+  const own = kind.core ? withoutSelfImport(code, path) : code
+  const symbols = hoistedSymbols(own)
+  const parts = [own]
+  if (symbols.size) {
+    const entries = [...symbols].map(([symbol, local]) => `${JSON.stringify(symbol)}: ${local}`).join(", ")
+    parts.push(
+      `import { registerSymbols as ɵhamurQwikRegister } from "@hamur/adapter-qwik/dev";\nɵhamurQwikRegister({ ${entries} });`,
+    )
+  }
+  if (kind.app && kind.hmr) parts.push(RELOAD_ON_UPDATE)
+  return parts.length === 1 ? own : `${parts.join("\n")}\n`
+}
 
 /** One line per diagnostic: `<file>(<line>,<col>): error <code>: <message>`. */
 export function diagnosticLine(diagnostic: Diagnostic): string {
@@ -134,6 +192,7 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
   const state = stateOf(ctx)
   const client = ctx.target === "client"
   const segments = client && !ctx.dev
+  const devClient = client && ctx.dev
   const options = client ? clientOptions(ctx.dev) : SERVER_OPTIONS
   return {
     name: "hamur-qwik-optimize",
@@ -181,6 +240,12 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
               symbol: module.segment.name,
               origin: path,
             })
+      const core = CORE_DIST.test(id)
+      if (devClient) {
+        const app = !library && !(OWN_SOURCES && id.startsWith(OWN_SOURCES + sep))
+        const code = devClientCode(parent.code, path, { core, app, hmr: ctx.hmr })
+        return { code, loader: "js", ...(!core && parent.map ? { map: parent.map } : {}) }
+      }
       return { code: parent.code, loader: "js", ...(ctx.dev && parent.map ? { map: parent.map } : {}) }
     },
   }

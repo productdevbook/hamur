@@ -2,28 +2,44 @@ const WAIT_MS = 10_000
 
 interface Registry {
   get(symbol: string): Promise<unknown>
+  register(entries: Record<string, unknown>): void
 }
 
-const symbols = new Map<string, unknown>()
-const waiting = new Map<string, Array<(value: unknown) => void>>()
-
-/** Holds the segments of a module the dev client compiled, under the symbol name their QRL carries. */
-export function registerSymbols(entries: Record<string, unknown>): void {
-  for (const [symbol, value] of Object.entries(entries)) {
-    symbols.set(symbol, value)
-    for (const resolve of waiting.get(symbol) ?? []) resolve(value)
-    waiting.delete(symbol)
+function createRegistry(): Registry {
+  const symbols = new Map<string, unknown>()
+  const waiting = new Map<string, Array<(value: unknown) => void>>()
+  return {
+    register(entries) {
+      for (const [symbol, value] of Object.entries(entries)) {
+        // A module Bun evaluates again in a live page (a second Qwik core after a failed build) would hand the page's container another copy's segments; the page keeps its own until it reloads.
+        if (symbols.has(symbol)) continue
+        symbols.set(symbol, value)
+        for (const resolve of waiting.get(symbol) ?? []) resolve(value)
+        waiting.delete(symbol)
+      }
+    },
+    get(symbol) {
+      if (symbols.has(symbol)) return Promise.resolve(symbols.get(symbol))
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error(`Qwik symbol ${symbol} is not in a module this page loaded`)),
+          WAIT_MS,
+        )
+        waiting.set(symbol, [
+          ...(waiting.get(symbol) ?? []),
+          (value) => {
+            clearTimeout(timer)
+            resolve(value)
+          },
+        ])
+      })
+    },
   }
 }
 
-const registry: Registry = {
-  get(symbol) {
-    if (symbols.has(symbol)) return Promise.resolve(symbols.get(symbol))
-    return new Promise((resolve, reject) => {
-      waiting.set(symbol, [...(waiting.get(symbol) ?? []), resolve])
-      setTimeout(() => reject(new Error(`Qwik symbol ${symbol} is not in a module this page loaded`)), WAIT_MS)
-    })
-  },
-}
+const registry = ((globalThis as { __hamurQwik?: Registry }).__hamurQwik ??= createRegistry())
 
-;(globalThis as { __hamurQwik?: Registry }).__hamurQwik ??= registry
+/** Holds the segments of a module the dev client compiled, under the symbol name their QRL carries. */
+export function registerSymbols(entries: Record<string, unknown>): void {
+  registry.register(entries)
+}
