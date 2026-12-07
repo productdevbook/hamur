@@ -2385,7 +2385,7 @@ describe("hamur module add and hamur module search", () => {
       cwd: dir,
       env: env({ npm_config_registry: url }),
     })
-    expect(agent.stdout.split("\n")[0]).toBe("hamur module search: ok. 1 warning. 1 modules.")
+    expect(agent.stdout.split("\n")[0]).toBe("hamur module search: ok. 1 warning. 1 module.")
   })
 })
 

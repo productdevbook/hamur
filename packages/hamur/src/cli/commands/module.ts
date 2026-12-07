@@ -209,7 +209,8 @@ async function search(query: string, out: Output): Promise<number> {
     })),
     registry,
   })
-  out.summary(`${firstParty.length + (registry?.length ?? 0)} modules`)
+  const found = firstParty.length + (registry?.length ?? 0)
+  out.summary(`${found} module${found === 1 ? "" : "s"}`)
   const width = Math.max(0, ...firstParty.map((item) => item.name.length))
   const packageWidth = Math.max(0, ...firstParty.map((item) => item.package.length))
   for (const item of firstParty)
