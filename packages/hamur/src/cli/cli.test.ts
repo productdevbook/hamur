@@ -4,7 +4,9 @@ import { chmod, mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
-import { diagnostic } from "../shared/diagnostics.ts"
+import { commandRoot } from "./index.ts"
+import { failureText } from "./output.ts"
+import { findCommand } from "./registry.ts"
 
 const bin = join(import.meta.dir, "../../bin/hamur.ts")
 let root: string
@@ -73,6 +75,7 @@ test("--help lists every command", async () => {
     "package",
   ])
     expect(r.stdout).toContain(name)
+  expect(r.stdout).toContain("--format <text|agent|json|jsonl|github>")
 })
 
 test("<command> --help prints its usage", async () => {
@@ -143,39 +146,66 @@ test("hamur dev refuses an --inspect port that is not 1 to 65535, an IPv6 host w
     ["--inspect-brk=70000", "70000"],
   ] as const) {
     const r = await hamur("dev", root, flag)
-    expect(r.code, flag).toBe(1)
+    expect(r.code, flag).toBe(2)
     expect(r.stderr, flag).toBe(
-      "error: " +
-        diagnostic(
-          "HAMUR_E0189",
-          flag.slice(0, flag.indexOf("=")) +
-            " port must be an integer from 1 to 65535 (got " +
-            JSON.stringify(got) +
-            ")",
-        ) +
-        "\n",
+      failureText(
+        "HAMUR_E0189",
+        flag.slice(0, flag.indexOf("=")) + " port must be an integer from 1 to 65535 (got " + JSON.stringify(got) + ")",
+      ) + "\n",
     )
+    expect(r.stdout, flag).toBe("next: hamur dev --help   (lists its flags)\n")
   }
   const unbracketed = await hamur("dev", root, "--inspect=::1")
-  expect(unbracketed.code).toBe(1)
+  expect(unbracketed.code).toBe(2)
   expect(unbracketed.stderr).toBe(
-    `error: ${diagnostic("HAMUR_E0188", '--inspect takes an IPv6 host in brackets, as [::1]:9229 (got "::1")')}\n`,
+    `${failureText("HAMUR_E0188", '--inspect takes an IPv6 host in brackets, as [::1]:9229 (got "::1")')}\n`,
   )
   const noPort = await hamur("dev", root, "--inspect=[::1]")
   expect(noPort.stderr).toBe(
-    `error: ${diagnostic("HAMUR_E0189", '--inspect port must be an integer from 1 to 65535 (got "")')}\n`,
+    `${failureText("HAMUR_E0189", '--inspect port must be an integer from 1 to 65535 (got "")')}\n`,
   )
   const both = await hamur("dev", root, "--inspect", "--inspect-brk")
-  expect(both.code).toBe(1)
-  expect(both.stderr).toBe(`error: ${diagnostic("HAMUR_E0187", "--inspect and --inspect-brk cannot be combined")}\n`)
+  expect(both.code).toBe(2)
+  expect(both.stderr).toBe(`${failureText("HAMUR_E0187", "--inspect and --inspect-brk cannot be combined")}\n`)
 })
 
-test("unknown flag exits 1 with a message and no stack", async () => {
+test("an unknown flag exits 2 with HAMUR_E0234, its fix and no stack", async () => {
   const r = await hamur("info", "--nope")
-  expect(r.code).toBe(1)
-  expect(r.stderr).toContain("error:")
-  expect(r.stderr).toContain("--nope")
-  expect(r.stderr).not.toContain("    at ")
+  expect(r.code).toBe(2)
+  expect(r.stderr).toBe(
+    failureText("HAMUR_E0234", "Unknown option --nope for hamur info; run hamur info --help for its flags") + "\n",
+  )
+  expect(r.stdout).toBe("next: hamur info --help   (lists its flags)\n")
+})
+
+test("a switch given a value exits 2 with HAMUR_E0235; a value flag without one with HAMUR_E0067", async () => {
+  const flagged = await hamur("info", root, "--copy=yes")
+  expect([flagged.code, flagged.stderr]).toEqual([
+    2,
+    failureText("HAMUR_E0235", '--copy takes no value (got "yes")') + "\n",
+  ])
+  const bare = await hamur("warm", "https://example.com", root, "--concurrency")
+  expect([bare.code, bare.stderr]).toEqual([2, failureText("HAMUR_E0067", "--concurrency needs a value") + "\n"])
+  const extra = await hamur("info", root, "extra")
+  expect([extra.code, extra.stderr]).toEqual([2, failureText("HAMUR_E0068", "Unexpected argument: extra") + "\n"])
+})
+
+test("--format is read anywhere before --, the last one wins; a bad or missing value exits 2", async () => {
+  const before = await hamur("--format", "text", "info", root, "--format=json")
+  expect(JSON.parse(before.stdout).command).toBe("info")
+  const bad = await hamur("info", root, "--format", "yaml")
+  expect([bad.code, bad.stderr]).toEqual([
+    2,
+    failureText("HAMUR_E0236", '--format must be one of text, agent, json, jsonl, github (got "yaml")') + "\n",
+  ])
+  const missing = await hamur("info", root, "--format")
+  expect([missing.code, missing.stderr]).toEqual([2, failureText("HAMUR_E0067", "--format needs a value") + "\n"])
+  const env = await hamurWith({ HAMUR_FORMAT: "yaml" }, "info", root, "--format", "agent")
+  expect(env.stderr).toBe("")
+  const warned = await hamurWith({ HAMUR_FORMAT: "yaml" }, "docs")
+  expect(warned.stderr.match(/HAMUR_W0237 HAMUR_FORMAT "yaml"/g)).toHaveLength(1)
+  expect((await hamur("--format", "json", "--help")).stdout).toStartWith("Usage: hamur <command>")
+  expect((await hamur("info", "--format", "json", "--help")).stdout).toStartWith("Print environment")
 })
 
 test("--debug shows the stack", async () => {
@@ -184,15 +214,18 @@ test("--debug shows the stack", async () => {
   expect(r.stderr).toContain("    at ")
 })
 
-test("unknown command exits 1", async () => {
+test("an unknown command exits 2 with HAMUR_E0233 and points at hamur --help", async () => {
   const r = await hamur("frobnicate")
-  expect(r.code).toBe(1)
-  expect(r.stderr).toContain("Unknown command: frobnicate")
+  expect(r.code).toBe(2)
+  expect(r.stderr).toBe(
+    failureText("HAMUR_E0233", 'Unknown command "frobnicate"; run hamur --help for the commands') + "\n",
+  )
+  expect(r.stdout).toBe("next: hamur --help   (lists the commands)\n")
 })
 
-test("init without --framework exits 1 and lists the libraries", async () => {
+test("init without --framework exits 2 and lists the libraries", async () => {
   const r = await hamur("init", join(root, "new-app"))
-  expect(r.code).toBe(1)
+  expect(r.code).toBe(2)
   expect(r.stderr).toContain("--framework")
   expect(r.stderr).toContain("react, vue, preact, svelte, solid, html, angular")
 })
@@ -208,11 +241,12 @@ test("info prints versions, library, preset, modules and paths", async () => {
   expect(r.stdout).toContain(join(root, ".output"))
 })
 
-test("info --json prints one object with every key", async () => {
-  const r = await hamur("info", root, "--json")
+test("info --format json has one object with every key as its result", async () => {
+  const r = await hamur("info", root, "--format", "json")
   expect(r.code).toBe(0)
-  expect(r.stdout.trimEnd().split("\n")).toHaveLength(1)
-  const report = JSON.parse(r.stdout) as Record<string, unknown>
+  const document = JSON.parse(r.stdout) as { schema: string; result: Record<string, unknown> }
+  expect(document.schema).toBe("hamur.info/1")
+  const report = document.result
   for (const key of [
     "hamur",
     "bun",
@@ -265,19 +299,31 @@ test("info --copy sends the block to the first clipboard command on PATH", async
   }
 })
 
-test("info --json with --markdown or --copy fails", async () => {
-  for (const flag of ["--markdown", "--copy"]) {
-    const r = await hamur("info", root, "--json", flag)
-    expect(r.code).toBe(1)
-    expect(r.stderr).toContain("--json cannot be combined with --markdown or --copy")
+test("--json is replaced by --format json on every command, with exit 2", async () => {
+  for (const args of [
+    ["info", root],
+    ["routes", root],
+    ["seo", "audit", root],
+    ["module", "search", "x"],
+  ]) {
+    const r = await hamur(...args, "--json")
+    expect([r.code, r.stderr], args.join(" ")).toEqual([
+      2,
+      failureText("HAMUR_E0238", "--json is replaced by --format json") + "\n",
+    ])
   }
+  const built = await hamur("build", root, "--json")
+  expect([built.code, built.stderr]).toEqual([
+    2,
+    failureText("HAMUR_E0238", "--json is replaced by --format json; every build writes .output/report.json") + "\n",
+  ])
 })
 
 test("docs prints the topic URL and rejects a bad topic", async () => {
   expect((await hamur("docs")).stdout.trim()).toBe(pkg.hamur.docsURL)
   expect((await hamur("docs", "routing")).stdout.trim()).toBe(pkg.hamur.docsURL + "/routing")
   const bad = await hamur("docs", "../x")
-  expect(bad.code).toBe(1)
+  expect(bad.code).toBe(2)
   expect(bad.stderr).toContain('Invalid topic "../x"')
 })
 
@@ -341,4 +387,27 @@ test("create-key --env adds one line and the second run says it is set", async (
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test("the root of each command is its root positional, not its first", () => {
+  const rootOf = (name: string, ...positionals: string[]) => commandRoot(findCommand(name)!, positionals)
+  expect(rootOf("build", "site")).toBe("site")
+  expect(rootOf("build")).toBe(".")
+  expect(rootOf("inspect", "app/pages/index.vue", "site")).toBe("site")
+  expect(rootOf("inspect", "app/pages/index.vue")).toBe(".")
+  expect(rootOf("add", "page", "about", "site")).toBe("site")
+  expect(rootOf("add", "error", "site")).toBe("site")
+  expect(rootOf("warm", "https://example.com", "site")).toBe("site")
+  expect(rootOf("migrate", "nuxt", "site")).toBe("site")
+  expect(rootOf("db", "new", "add_users", "site")).toBe("site")
+  expect(rootOf("db", "new", "add_users")).toBe(".")
+  expect(rootOf("db", "migrate", "site")).toBe("site")
+  expect(rootOf("task", "run", "db:seed", "site")).toBe("site")
+  expect(rootOf("task", "list", "site")).toBe("site")
+  expect(rootOf("i18n", "extract", "site")).toBe("site")
+  expect(rootOf("seo", "audit", "site")).toBe("site")
+  expect(rootOf("dev", "site")).toBe("site")
+  expect(rootOf("dev", "logs", "site")).toBe("site")
+  expect(rootOf("module", "add", "i18n")).toBe(".")
+  expect(rootOf("docs", "routing")).toBe(".")
 })

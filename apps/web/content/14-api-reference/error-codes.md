@@ -135,7 +135,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0127](/errors/HAMUR_E0127) | The app's package.json is not valid JSON |  |
 | [HAMUR_E0128](/errors/HAMUR_E0128) | The package manager is not on PATH |  |
 | [HAMUR_E0129](/errors/HAMUR_E0129) | The package install exits with an error |  |
-| [HAMUR_E0130](/errors/HAMUR_E0130) | --json is passed to a command other than hamur module search |  |
+| [HAMUR_E0130](/errors/HAMUR_E0130) | --json is passed to a command other than hamur module search | retired |
 | [HAMUR_E0131](/errors/HAMUR_E0131) | --dry-run or --no-install is passed to a command other than hamur module add |  |
 | [HAMUR_E0132](/errors/HAMUR_E0132) | package.json changes while hamur upgrade runs |  |
 | [HAMUR_E0133](/errors/HAMUR_E0133) | package.json depends on no Hamur package |  |
@@ -143,7 +143,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0135](/errors/HAMUR_E0135) | The registry answers with no package document |  |
 | [HAMUR_E0136](/errors/HAMUR_E0136) | The target version is older than the installed one |  |
 | [HAMUR_E0137](/errors/HAMUR_E0137) | The target version has breaking changes |  |
-| [HAMUR_E0138](/errors/HAMUR_E0138) | --json is combined with --markdown or --copy |  |
+| [HAMUR_E0138](/errors/HAMUR_E0138) | --json is combined with --markdown or --copy | retired |
 | [HAMUR_E0139](/errors/HAMUR_E0139) | The task does not exist |  |
 | [HAMUR_E0140](/errors/HAMUR_E0140) | The task fails |  |
 | [HAMUR_E0141](/errors/HAMUR_E0141) | The running server does not answer the task request |  |
@@ -238,6 +238,13 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0230](/errors/HAMUR_E0230) | hamur upgrade finds @hamur packages without hamur |  |
 | [HAMUR_E0231](/errors/HAMUR_E0231) | No version of an @hamur package accepts the target hamur |  |
 | [HAMUR_E0232](/errors/HAMUR_E0232) | Two @hamur packages picked by hamur upgrade do not fit |  |
+| [HAMUR_E0233](/errors/HAMUR_E0233) | Hamur has no such command |  |
+| [HAMUR_E0234](/errors/HAMUR_E0234) | A command does not take a flag |  |
+| [HAMUR_E0235](/errors/HAMUR_E0235) | A flag that takes no value is given one |  |
+| [HAMUR_E0236](/errors/HAMUR_E0236) | --format names no output format |  |
+| [HAMUR_W0237](/errors/HAMUR_W0237) | HAMUR_FORMAT names no output format |  |
+| [HAMUR_E0238](/errors/HAMUR_E0238) | --json is replaced by --format json |  |
+| [HAMUR_E0239](/errors/HAMUR_E0239) | A command that runs until stopped is given --format json |  |
 
 ## Scan, build and dev (1001 – 1999)
 

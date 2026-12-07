@@ -8,6 +8,7 @@ import { startDev } from "../../dev/index.ts"
 import { DEV_LOG, isLive, liveDevLock, portOpen, readDevLock, removeDevLock } from "../../dev/lock.ts"
 import type { DevInspector } from "../../dev/runner-protocol.ts"
 import { CliError, type Command } from "../types.ts"
+import type { Output } from "../output.ts"
 
 const BIN = join(import.meta.dir, "../../../bin/hamur.ts")
 const START_MS = 60_000
@@ -57,7 +58,7 @@ function lastLines(text: string, count: number): string[] {
 }
 
 /** `hamur dev logs -f`: what is appended, line by line, until SIGINT; a log truncated by a new start is read from its top. */
-async function follow(file: string, from: number, out: (line: string) => void): Promise<void> {
+async function follow(file: string, from: number, out: Output): Promise<void> {
   let offset = from
   let partial = ""
   let stopped = false
@@ -72,7 +73,7 @@ async function follow(file: string, from: number, out: (line: string) => void): 
         offset = size
         const lines = text.split(/\r?\n/)
         partial = lines.pop() ?? ""
-        for (const line of lines) out(line)
+        for (const line of lines) out.line(line)
       }
       await Bun.sleep(250)
     }
@@ -87,10 +88,11 @@ async function subcommand(
   root: string,
   config: ConfigFlags,
   values: Values,
-  out: (line: string) => void,
+  out: Output,
 ): Promise<number> {
   const { rootDir, buildDir } = await buildDirOf(root, config, values)
   if (name === "logs") {
+    if (values.follow === true) out.stream()
     const lines = values.lines as string | undefined
     if (lines !== undefined && (!/^\d+$/.test(lines) || Number(lines) < 1))
       throw new CliError("HAMUR_E0213", `-n must be a positive integer (got ${JSON.stringify(lines)})`)
@@ -102,19 +104,19 @@ async function subcommand(
         `No dev log at ${shownPath(rootDir, file)}; start the server with hamur dev --background`,
       )
     const text = await log.text()
-    for (const line of lastLines(text, lines === undefined ? LOG_LINES : Number(lines))) out(line)
+    for (const line of lastLines(text, lines === undefined ? LOG_LINES : Number(lines))) out.line(line)
     if (values.follow === true) await follow(file, Buffer.byteLength(text), out)
     return 0
   }
   const lock = await liveDevLock(buildDir)
   if (name === "status") {
-    if (!lock) out("not running")
-    else if (lock.url === undefined) out(`starting (pid ${lock.pid})`)
-    else out((await portOpen(lock)) ? `running at ${lock.url}` : `restarting at ${lock.url} (pid ${lock.pid})`)
+    if (!lock) out.line("not running")
+    else if (lock.url === undefined) out.line(`starting (pid ${lock.pid})`)
+    else out.line((await portOpen(lock)) ? `running at ${lock.url}` : `restarting at ${lock.url} (pid ${lock.pid})`)
     return lock?.url === undefined ? 1 : 0
   }
   if (!lock) {
-    out("not running")
+    out.line("not running")
     return 0
   }
   try {
@@ -128,17 +130,12 @@ async function subcommand(
     } catch {}
   }
   await removeDevLock(buildDir, lock)
-  out(`stopped hamur dev (pid ${lock.pid})`)
+  out.line(`stopped hamur dev (pid ${lock.pid})`)
   return 0
 }
 
 /** `--background`: the same command, detached, its output in `<buildDir>/dev.log`; returns once the dev lock has its URL. */
-async function background(
-  root: string,
-  config: ConfigFlags,
-  values: Values,
-  out: (line: string) => void,
-): Promise<number> {
+async function background(root: string, config: ConfigFlags, values: Values, out: Output): Promise<number> {
   if (values["inspect-brk"] !== undefined)
     throw new CliError("HAMUR_E0209", "--background cannot be combined with --inspect-brk")
   const rootDir = resolve(root)
@@ -149,7 +146,7 @@ async function background(
   )
   const running = await liveDevLock(buildDir)
   if (running) {
-    out(running.url === undefined ? `already starting (pid ${running.pid})` : `already running at ${running.url}`)
+    out.line(running.url === undefined ? `already starting (pid ${running.pid})` : `already running at ${running.url}`)
     return 0
   }
   const file = join(buildDir, DEV_LOG)
@@ -189,7 +186,7 @@ async function background(
     const other = await liveDevLock(buildDir)
     if (!other || other.pid === child.pid) return false
     if (!placed) rmSync(pending, { force: true })
-    out(other.url === undefined ? `already starting (pid ${other.pid})` : `already running at ${other.url}`)
+    out.line(other.url === undefined ? `already starting (pid ${other.pid})` : `already running at ${other.url}`)
     return true
   }
   const deadline = Date.now() + START_MS
@@ -197,16 +194,16 @@ async function background(
     if (child.exitCode !== null) {
       if (await heldByOther()) return 0
       place()
-      for (const line of lastLines(await Bun.file(file).text(), FAILED_LINES)) out(line)
+      for (const line of lastLines(await Bun.file(file).text(), FAILED_LINES)) out.line(line)
       throw new CliError("HAMUR_E0210", `hamur dev exited with ${child.exitCode}; see ${shown}`)
     }
     const lock = await readDevLock(buildDir)
     if (lock?.pid === child.pid) {
       place()
       if (lock.url !== undefined) {
-        out(`[hamur] Local: ${lock.url}`)
-        if (lock.mcp !== undefined) out(`[hamur] Dev MCP: ${lock.mcp}`)
-        out(`[hamur] Log: ${shown}`)
+        out.line(`[hamur] Local: ${lock.url}`)
+        if (lock.mcp !== undefined) out.line(`[hamur] Dev MCP: ${lock.mcp}`)
+        out.line(`[hamur] Log: ${shown}`)
         return 0
       }
     }
@@ -253,6 +250,8 @@ export const dev: Command = {
     "hamur dev [root] [--port <n>] [--host <name>] [--dotenv <file>] [--mode <name>] [--open[=<path>]] [--qr] [--https] [--clear-screen] [--inspect[=<[host:]port>]] [--inspect-brk[=<[host:]port>]] [--background] [--debug]\n       hamur dev status [root]\n       hamur dev logs [root] [-f] [-n <count>]\n       hamur dev stop [root]",
   positional: "root",
   positionals: 2,
+  subcommands: [...SUBCOMMANDS],
+  rootOf: ([first, second]) => (first !== undefined && SUBCOMMANDS.has(first) ? second : first),
   loadsConfig: true,
   profiles: true,
   options: {
@@ -283,20 +282,24 @@ export const dev: Command = {
     const inspect = inspectFlag(values)
     // One flag also sets the app logger's level in the processes this command starts.
     if (config.logLevel !== undefined) process.env.HAMUR_LOG_LEVEL = config.logLevel
-    return startDev({
-      rootDir: root,
-      port,
-      host: values.host as string | undefined,
-      dotenv: values.dotenv as string | undefined,
-      mode: values.mode as string | undefined,
-      open,
-      qr: values.qr === true,
-      https: values.https === true,
-      clearScreen: values["clear-screen"] === true,
-      inspect,
-      cpuProf,
-      debug,
-      ...config,
-    })
+    out.stream()
+    return startDev(
+      {
+        rootDir: root,
+        port,
+        host: values.host as string | undefined,
+        dotenv: values.dotenv as string | undefined,
+        mode: values.mode as string | undefined,
+        open,
+        qr: values.qr === true,
+        https: values.https === true,
+        clearScreen: values["clear-screen"] === true,
+        inspect,
+        cpuProf,
+        debug,
+        ...config,
+      },
+      out.childStdout,
+    )
   },
 }

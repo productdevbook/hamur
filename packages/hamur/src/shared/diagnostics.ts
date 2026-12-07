@@ -7,6 +7,8 @@ export interface DiagnosticRow {
   readonly title: string
   /** The text each site writes after the code, `<name>` for a part that changes; left out where no site writes a fixed text. */
   readonly messages?: readonly string[]
+  /** The command's own arguments cause it: the call must change, so the CLI exits with 2. Errors only. */
+  readonly usage?: true
   readonly cause: string
   readonly fix: string
   readonly retired?: true
@@ -68,6 +70,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0008: {
     title: "--config names a file that is not .ts, .js or .mjs",
     messages: ['--config must name a .ts, .js or .mjs file (got "<configFile>")'],
+    usage: true,
     cause: "The `--config` flag names a file whose extension is not `.ts`, `.js` or `.mjs`.",
     fix: "Pass a config file with one of those extensions.",
   },
@@ -80,6 +83,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0010: {
     title: "--set has no key=value",
     messages: ['--set needs key=value (got "<raw>")'],
+    usage: true,
     cause: "A `--set` flag has no `=` in it.",
     fix: "Write `--set key=value`, for example `--set server.port=4000`.",
   },
@@ -93,6 +97,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0012: {
     title: "--set names a $ block",
     messages: ["--set <first>: blocks are read from the config file"],
+    usage: true,
     cause:
       "A `--set` key starts with `$`. The `$production` and `$development` blocks are read from the config file only.",
     fix: "Put the block in `hamur.config.ts` and set the key there.",
@@ -100,6 +105,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0013: {
     title: "--set names a key the command line cannot change",
     messages: ["--set <first>: <FIXED_BY_SET>"],
+    usage: true,
     cause:
       "A `--set` key is `rootDir`, `extends` or `dev`. Layers load, and the root is fixed, before `--set` applies.",
     fix: "Pass the root as the `[root]` argument, or set `extends` and `dev` in the config file.",
@@ -251,6 +257,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0034: {
     title: "The mode is not a valid name",
     messages: ['Invalid mode "<mode>"; use letters, digits, "-" and "_", not starting with "-"'],
+    usage: true,
     cause:
       "The mode (`--mode`) has characters other than letters, digits, `-` and `_`, or starts with `-`. The mode is part of the `.env.<mode>` file name.",
     fix: "Use a mode such as `staging`.",
@@ -473,18 +480,21 @@ export const DIAGNOSTICS = {
   HAMUR_E0067: {
     title: "A flag has no value",
     messages: ["<flag> needs a value"],
+    usage: true,
     cause: "A command-line flag that takes a value is the last argument, or is followed by another flag.",
     fix: "Give the flag a value, for example `--port 4000`.",
   },
   HAMUR_E0068: {
     title: "A command gets an argument it does not take",
     messages: ["Unexpected argument: <positionals>", "Unexpected argument: <rest>"],
+    usage: true,
     cause: "A command got a positional argument it does not take.",
     fix: "Remove the argument.",
   },
   HAMUR_E0069: {
     title: "--log-level is not a log level",
     messages: ['--log-level must be one of <LEVELS> (got "<logLevel>")'],
+    usage: true,
     cause: "The value of `--log-level` is not one of the levels the message lists.",
     fix: "Use one of the listed levels.",
   },
@@ -508,6 +518,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0072: {
     title: "--open is not an app path",
     messages: ['--open must be a path starting with "/" (got "<open>")'],
+    usage: true,
     cause: "The value of `--open` does not start with `/`.",
     fix: "Pass an app path such as `--open /about`.",
   },
@@ -519,6 +530,7 @@ export const DIAGNOSTICS = {
       'Unknown command "hamur i18n<command>"; use extract',
       'Unknown command "hamur task<command>"; use list, run, failed or retry',
     ],
+    usage: true,
     cause: "A command that has subcommands got one it does not know.",
     fix: "Use a subcommand the message lists.",
   },
@@ -531,24 +543,28 @@ export const DIAGNOSTICS = {
   HAMUR_E0075: {
     title: "--archive is combined with --watch",
     messages: ["--archive cannot be combined with --watch"],
+    usage: true,
     cause: "`--archive` is used together with `--watch`.",
     fix: "Use one of them.",
   },
   HAMUR_E0076: {
     title: "--docker is combined with --watch",
     messages: ["--docker cannot be combined with --watch"],
+    usage: true,
     cause: "`--docker` is used together with `--watch`.",
     fix: "Use one of them.",
   },
   HAMUR_E0077: {
     title: "--analyze is given an unknown format",
     messages: ['--analyze takes html or json (got "<mode>")'],
+    usage: true,
     cause: "`--analyze` is given a value other than `html` or `json`.",
     fix: "Use `--analyze=html` or `--analyze=json`.",
   },
   HAMUR_E0078: {
     title: "--insights is used without --analyze=html",
     messages: ["--insights needs --analyze=html"],
+    usage: true,
     cause: "`--insights` reads the analysis that `--analyze=html` writes; without that mode there is none to read.",
     fix: "Add `--analyze=html`.",
   },
@@ -565,12 +581,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0081: {
     title: "--routes holds an invalid pattern",
+    usage: true,
     cause: "A pattern of `--routes` cannot be read as a route pattern. The message says why.",
     fix: "Fix the pattern named in the message.",
   },
   HAMUR_E0082: {
     title: "--check-links is passed to hamur generate",
     messages: ["--check-links is a hamur build flag; hamur generate checks links while it prerenders"],
+    usage: true,
     cause: "`--check-links` is passed to `hamur generate`, which checks links while it prerenders anyway.",
     fix: "Remove the flag, or use `hamur build --check-links`.",
   },
@@ -691,6 +709,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0101: {
     title: "--port is not a port number",
     messages: ["Invalid port: <values>", "Invalid --port: <values>"],
+    usage: true,
     cause: "The value of `--port` is not an integer from 0 to 65535.",
     fix: "Pass a port number.",
   },
@@ -703,12 +722,14 @@ export const DIAGNOSTICS = {
   HAMUR_E0103: {
     title: "hamur inspect has no file",
     messages: ["hamur inspect needs a file such as app/pages/index.vue"],
+    usage: true,
     cause: "`hamur inspect` is run without a file.",
     fix: "Pass a file such as `app/pages/index.vue`.",
   },
   HAMUR_E0104: {
     title: "--target is neither client nor server",
     messages: ['--target must be "client" or "server" (got "<target>")'],
+    usage: true,
     cause: "The value of `--target` is not `client` or `server`.",
     fix: "Use one of the two.",
   },
@@ -721,6 +742,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0106: {
     title: "hamur docs is given an invalid topic",
     messages: ['Invalid topic "<topic>"'],
+    usage: true,
     cause: "The topic given to `hamur docs` has a segment with characters that are not plain, or is `.` or `..`.",
     fix: "Pass a topic like `routing` or `deploy/bun`.",
   },
@@ -730,12 +752,14 @@ export const DIAGNOSTICS = {
       "hamur warm needs an origin such as https://example.com (got <value>)",
       "hamur warm needs an origin such as https://example.com",
     ],
+    usage: true,
     cause: "`hamur warm` is run without an origin, or the origin is not a URL.",
     fix: "Pass an origin such as `https://example.com`.",
   },
   HAMUR_E0108: {
     title: "--concurrency is not a positive integer",
     messages: ["--concurrency must be a positive integer (got <value>)"],
+    usage: true,
     cause: "The value of `--concurrency` is not a positive integer.",
     fix: "Pass a number such as `--concurrency 4`.",
   },
@@ -822,12 +846,14 @@ export const DIAGNOSTICS = {
   HAMUR_E0122: {
     title: "hamur module add is given a local path",
     messages: ["hamur module add takes a package name; list a local file in modules yourself"],
+    usage: true,
     cause: "The argument of `hamur module add` is a path. The command adds packages.",
     fix: "Pass a package name, or add the local file to `modules` by hand.",
   },
   HAMUR_E0123: {
     title: "hamur module add is given an invalid package name",
     messages: ['Invalid package name "<name>"; use a name as npm writes it, such as @acme/seo or some-module'],
+    usage: true,
     cause: "The package name given to `hamur module add` is not a valid npm name.",
     fix: "Write the name as npm does, such as `@acme/seo` or `some-module`.",
   },
@@ -840,6 +866,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0125: {
     title: "hamur module add has no module name",
     messages: ["hamur module add needs a module name"],
+    usage: true,
     cause: "`hamur module add` is run without a module name.",
     fix: "Pass the name of the module.",
   },
@@ -881,10 +908,12 @@ export const DIAGNOSTICS = {
     messages: ["--json is for hamur module search"],
     cause: "`--json` is passed to a `hamur module` command other than `search`.",
     fix: "Remove the flag, or use `hamur module search --json`.",
+    retired: true,
   },
   HAMUR_E0131: {
     title: "--dry-run or --no-install is passed to a command other than hamur module add",
     messages: ["--dry-run and --no-install are for hamur module add"],
+    usage: true,
     cause: "`--dry-run` or `--no-install` is passed to a `hamur module` command other than `add`.",
     fix: "Remove the flag.",
   },
@@ -937,6 +966,7 @@ export const DIAGNOSTICS = {
     messages: ["--json cannot be combined with --markdown or --copy"],
     cause: "`hamur info --json` is combined with `--markdown` or `--copy`.",
     fix: "Use one output flag.",
+    retired: true,
   },
   HAMUR_E0139: {
     title: "The task does not exist",
@@ -962,12 +992,14 @@ export const DIAGNOSTICS = {
   HAMUR_E0142: {
     title: "hamur task run has no task name",
     messages: ["hamur task run needs a task name (hamur task run db:seed)"],
+    usage: true,
     cause: "`hamur task run` is run without a task name.",
     fix: "Pass the name, for example `hamur task run db:seed`.",
   },
   HAMUR_E0143: {
     title: "--payload is not JSON",
     messages: ["--payload is not JSON: <as>"],
+    usage: true,
     cause: "The value of `--payload` is not valid JSON. The message ends with the parser's reason.",
     fix: "Pass JSON, quoted for your shell, for example `--payload '{\"id\":1}'`.",
   },
@@ -1023,18 +1055,21 @@ export const DIAGNOSTICS = {
   HAMUR_E0152: {
     title: "A template spec is malformed",
     messages: ['Template "<spec>" must be <value>:<owner>/<repo>[/<path>][#<ref>]'],
+    usage: true,
     cause: "The `--template` value is not written as `<provider>:<owner>/<repo>[/<path>][#<ref>]`.",
     fix: "Write the template in that form, for example `github:owner/repo/starter#main`.",
   },
   HAMUR_E0153: {
     title: "A template URL holds credentials",
     messages: ['Template "<display>" has credentials in its URL'],
+    usage: true,
     cause: "The URL of a template has a user name or password in it.",
     fix: "Remove the credentials from the URL.",
   },
   HAMUR_E0154: {
     title: "A template URL is not a valid https URL",
     messages: ['Template "<display>" is not a valid https: URL'],
+    usage: true,
     cause: "The URL of a template cannot be parsed, or its scheme is not `https:`.",
     fix: "Write a valid `https://` URL.",
   },
@@ -1099,42 +1134,49 @@ export const DIAGNOSTICS = {
   HAMUR_E0164: {
     title: "The starter does not exist",
     messages: ['Unknown starter "<template>"; use one of: <starters>'],
+    usage: true,
     cause: "The starter name given to `hamur init` is not one of the starters. The message lists them.",
     fix: "Use one of the listed names.",
   },
   HAMUR_E0165: {
     title: "--modules is empty",
     messages: ["--modules needs a comma-separated list of module names"],
+    usage: true,
     cause: "`--modules` is given an empty value.",
     fix: "Pass a comma-separated list such as `--modules content,seo`.",
   },
   HAMUR_E0166: {
     title: "--modules names an unknown first-party module",
     messages: ['Unknown module "<name>"; first-party modules: <FIRST_PARTY_MODULES>; pass a package name for another'],
+    usage: true,
     cause: "A name in `--modules` is not a first-party module and is not a package name.",
     fix: "Use a name from the list in the message, or pass a package name.",
   },
   HAMUR_E0167: {
     title: "--package-manager is not a known package manager",
     messages: ['--package-manager must be one of "bun", "npm", "pnpm", "yarn" (got "<chosen>")'],
+    usage: true,
     cause: "The value of `--package-manager` is not `bun`, `npm`, `pnpm` or `yarn`.",
     fix: "Use one of the four.",
   },
   HAMUR_E0168: {
     title: "hamur init has no --framework",
     messages: ["Missing --framework <id> (one of: <ids>)"],
+    usage: true,
     cause: "The app is not made from a remote template, and `--framework` is not given.",
     fix: "Pass `--framework` with one of the listed libraries.",
   },
   HAMUR_E0169: {
     title: "--framework names an unknown library",
     messages: ['Unknown framework "<framework>" (one of: <ids>)'],
+    usage: true,
     cause: "The value of `--framework` is not one of the libraries the message lists.",
     fix: "Use one of them.",
   },
   HAMUR_E0170: {
     title: "The starter has no version for the library",
     messages: ['Starter "<chosenTemplate>" has no <framework> version; it supports <starter>'],
+    usage: true,
     cause: "The starter chosen has no version for the library chosen.",
     fix: "Choose a library the message lists, or another starter.",
   },
@@ -1150,6 +1192,7 @@ export const DIAGNOSTICS = {
       'Invalid name "<name>"; use letters, digits and _ - . [ ] ( ) @ separated by "/"',
       'Invalid name "<name>"; the last segment must make an export name that starts with a letter and is not a reserved word',
     ],
+    usage: true,
     cause:
       "The name given to `hamur add` has a character other than letters, digits and `_ - . [ ] ( ) @`, separated by `/`, or its last segment does not make an export name that starts with a letter.",
     fix: "Use a name made of those characters.",
@@ -1157,6 +1200,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0173: {
     title: "--route or --method is passed to a template other than handler",
     messages: ["--<flag> is for the handler template"],
+    usage: true,
     cause:
       "`--route` and `--method` set the route and method of a server handler, so only the `handler` template takes them.",
     fix: "Remove the flag, or use the `handler` template.",
@@ -1164,24 +1208,28 @@ export const DIAGNOSTICS = {
   HAMUR_E0174: {
     title: "--loader is passed to a template other than page",
     messages: ["--loader is for the page template"],
+    usage: true,
     cause: "`--loader` adds a `.load.ts` file next to a page, so only the `page` template takes it.",
     fix: "Remove the flag, or use the `page` template.",
   },
   HAMUR_E0175: {
     title: "--route is not an app path",
     messages: ['--route must be a path starting with "/" (got "<route>")'],
+    usage: true,
     cause: "The value of `--route` does not start with `/`.",
     fix: "Pass an app path such as `/api/users`.",
   },
   HAMUR_E0176: {
     title: "--method is not an HTTP method",
     messages: ['--method must be one of <METHODS> (got "<method>")'],
+    usage: true,
     cause: "The value of `--method` is not one of the HTTP methods the message lists.",
     fix: "Use one of them.",
   },
   HAMUR_E0177: {
     title: "--method other than get or post has no --route",
     messages: ["--method <method> needs --route: only GET and POST handlers have no public route"],
+    usage: true,
     cause: "A handler with a method other than GET or POST has no public route unless `--route` says one.",
     fix: "Pass `--route`.",
   },
@@ -1192,6 +1240,7 @@ export const DIAGNOSTICS = {
       'Unknown template "<template>"; use one of: <TEMPLATES>',
       'Unknown template "tool"; set experimental.webmcp to add tools',
     ],
+    usage: true,
     cause:
       "The template name given to `hamur add` is not one of its templates. The message names the templates, or says to use `hamur module add`.",
     fix: "Use one of the listed templates. For the `tool` template, set `experimental.webmcp` first.",
@@ -1199,6 +1248,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0179: {
     title: "hamur add has no name",
     messages: ["hamur add <template> needs a name"],
+    usage: true,
     cause: "`hamur add <template>` is run without a name.",
     fix: "Pass the name of the file to add.",
   },
@@ -1257,18 +1307,21 @@ export const DIAGNOSTICS = {
   HAMUR_E0187: {
     title: "--inspect and --inspect-brk are combined",
     messages: ["--inspect and --inspect-brk cannot be combined"],
+    usage: true,
     cause: "`--inspect` and `--inspect-brk` are both given.",
     fix: "Use one.",
   },
   HAMUR_E0188: {
     title: "An --inspect IPv6 host has no brackets",
     messages: ['<flag> takes an IPv6 host in brackets, as [::1]:9229 (got "<value>")'],
+    usage: true,
     cause: "The host of `--inspect` or `--inspect-brk` is an IPv6 address without brackets.",
     fix: "Write it as `[::1]:9229`.",
   },
   HAMUR_E0189: {
     title: "An --inspect port is out of range",
     messages: ['<flag> port must be an integer from 1 to 65535 (got "<portText>")'],
+    usage: true,
     cause: "The port of `--inspect` or `--inspect-brk` is not an integer from 1 to 65535.",
     fix: "Pass a port in that range.",
   },
@@ -1338,6 +1391,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0199: {
     title: "hamur migrate has no source it reads",
     messages: ["hamur migrate needs a source: <sources>", 'Unknown source "<from>"; hamur migrate reads <sources>'],
+    usage: true,
     cause:
       "`hamur migrate` takes the framework the app comes from as its first argument, and it was missing or is not one the command reads.",
     fix: "Run `hamur migrate nuxt [dir]` or `hamur migrate next [dir]`.",
@@ -1367,6 +1421,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0203: {
     title: "hamur migrate got --force without --write",
     messages: ["--force needs --write"],
+    usage: true,
     cause:
       "`--force` skips the clean work tree check of `--write`, and the command was run without `--write`, so there was nothing to skip.",
     fix: "Add `--write`, or drop `--force` to write the report only.",
@@ -1411,6 +1466,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0209: {
     title: "hamur dev --background is combined with --inspect-brk",
     messages: ["--background cannot be combined with --inspect-brk"],
+    usage: true,
     cause:
       "`--inspect-brk` stops the server on its first line until a debugger attaches, so a detached start would never serve.",
     fix: "Use `--inspect` with `--background`, or run `hamur dev --inspect-brk` in a terminal.",
@@ -1437,6 +1493,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0213: {
     title: "hamur dev logs -n is not a positive integer",
     messages: ['-n must be a positive integer (got "<value>")'],
+    usage: true,
     cause: "`-n` (`--lines`) of `hamur dev logs` is the number of lines to print.",
     fix: "Pass a whole number of 1 or more, as `-n 100`.",
   },
@@ -1445,6 +1502,7 @@ export const DIAGNOSTICS = {
     messages: [
       "--fix cannot be combined with --to, --major or --no-install; run hamur upgrade, then hamur upgrade --fix",
     ],
+    usage: true,
     cause:
       "`--fix` rewrites the app's uses of deprecated APIs and moves no version, reads no registry and installs nothing, so the options of a version move have nothing to act on.",
     fix: "Run `hamur upgrade` with the options, then `hamur upgrade --fix` on its own.",
@@ -1459,6 +1517,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0216: {
     title: "hamur upgrade got --force without --fix",
     messages: ["--force needs --fix"],
+    usage: true,
     cause:
       "`--force` skips the clean work tree check of `--fix`, and the command was run without `--fix`, so there was nothing to skip.",
     fix: "Add `--fix`, or drop `--force`.",
@@ -1524,6 +1583,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0224: {
     title: "hamur down --secret is not a valid secret",
     messages: ["hamur down --secret must be 16 to 128 characters of A-Z, a-z, 0-9, - and _"],
+    usage: true,
     cause: "The secret of `--secret` is shorter than 16 or longer than 128 characters, or holds another character.",
     fix: "Pass a secret of 16 to 128 characters of `A-Z a-z 0-9 - _`.",
   },
@@ -1545,6 +1605,7 @@ export const DIAGNOSTICS = {
       "hamur down --allow must be a list of addresses",
       "hamur down --message must be text",
     ],
+    usage: true,
     cause:
       "`--retry-after` is not a positive whole number, or an `--allow` value is not an IP address or a CIDR range.",
     fix: "Pass seconds as digits, and addresses such as `203.0.113.7` or `10.0.0.0/8`.",
@@ -1568,6 +1629,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0229: {
     title: "hamur task retry has no run id",
     messages: ["hamur task retry needs the id of a failed run (hamur task failed lists them)"],
+    usage: true,
     cause: "`hamur task retry` is run without the id of a failed queue row.",
     fix: "Run `hamur task failed`, then pass one of the ids it prints.",
   },
@@ -1593,6 +1655,60 @@ export const DIAGNOSTICS = {
     cause:
       "The newest version of one `@hamur/*` package of the app names another one as a peer, and the version `hamur upgrade` picked for that other package is outside the range.",
     fix: "Move `hamur` with `--to` to a version both support, or change one of the two packages by hand.",
+  },
+  HAMUR_E0233: {
+    title: "Hamur has no such command",
+    messages: ['Unknown command "<name>"; run hamur --help for the commands'],
+    usage: true,
+    cause: "The first argument is not a command of `hamur`.",
+    fix: "Check the spelling, or run `hamur --help`.",
+  },
+  HAMUR_E0234: {
+    title: "A command does not take a flag",
+    messages: [
+      "Unknown option <flag> for hamur <command>; run hamur <command> --help for its flags",
+      "Unknown option <flag>; run hamur --help",
+    ],
+    usage: true,
+    cause: "A flag is not one the command takes.",
+    fix: "Remove the flag, or use the one `--help` lists.",
+  },
+  HAMUR_E0235: {
+    title: "A flag that takes no value is given one",
+    messages: ['<flag> takes no value (got "<value>")'],
+    usage: true,
+    cause: "A switch such as `--force` is written `--force=yes`.",
+    fix: "Write the flag alone.",
+  },
+  HAMUR_E0236: {
+    title: "--format names no output format",
+    messages: ['--format must be one of text, agent, json, jsonl, github (got "<value>")'],
+    usage: true,
+    cause: "`--format` has a value Hamur does not print.",
+    fix: "Pass one of the five formats.",
+  },
+  HAMUR_W0237: {
+    title: "HAMUR_FORMAT names no output format",
+    messages: ['HAMUR_FORMAT "<value>" is not a format; use text, agent, json, jsonl or github'],
+    cause: "The environment sets `HAMUR_FORMAT` to a value Hamur does not print, so the reader decides the format.",
+    fix: "Set it to one of the five formats, or unset it.",
+  },
+  HAMUR_E0238: {
+    title: "--json is replaced by --format json",
+    messages: [
+      "--json is replaced by --format json",
+      "--json is replaced by --format json; every build writes .output/report.json",
+    ],
+    usage: true,
+    cause: "A script or an old guide passes `--json`, which Hamur no longer has.",
+    fix: "Pass `--format json`; for the route report, read `.output/report.json`.",
+  },
+  HAMUR_E0239: {
+    title: "A command that runs until stopped is given --format json",
+    messages: ["hamur <command> runs until it is stopped and has no JSON document; use --format jsonl"],
+    usage: true,
+    cause: "`dev`, `preview`, `--watch` and `dev logs -f` never end, so there is no moment to write one document.",
+    fix: "Pass `--format jsonl` to read records as they happen.",
   },
   HAMUR_E1001: {
     title: "A page file has the name of a metadata file",

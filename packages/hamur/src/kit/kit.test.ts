@@ -3,6 +3,7 @@ import { mkdir, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { textOutput } from "../../../../tests/utils/cli-output.ts"
 import { createContext, rescanSources, type HamurContext } from "../build/context.ts"
 import { publicFileGuard } from "../dev/public-guard.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
@@ -1760,7 +1761,7 @@ test("hamur info lists each layer as name (root)", async () => {
     values: {},
     debug: false,
     config: {},
-    out: (line: string) => lines.push(line),
+    out: textOutput((line) => void lines.push(line)),
   } as never)
   expect(lines.slice(lines.indexOf("Layers:"), lines.indexOf("rc:"))).toEqual([
     "Layers:",

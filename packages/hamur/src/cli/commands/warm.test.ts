@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../../tests/utils/app.ts"
 import { run } from "../index.ts"
-import { diagnostic } from "../../shared/diagnostics.ts"
+import { failureText } from "../output.ts"
 
 let app: FakeApp
 let server: ReturnType<typeof Bun.serve>
@@ -98,11 +98,11 @@ test("--concurrency bounds the requests in flight", async () => {
 
 test("bad input is reported", async () => {
   expect((await warm("example.com", app.root)).errors[0]).toBe(
-    `error: ${diagnostic("HAMUR_E0107", "hamur warm needs an origin such as https://example.com (got example.com)")}`,
+    `${failureText("HAMUR_E0107", "hamur warm needs an origin such as https://example.com (got example.com)")}`,
   )
-  expect((await warm("https://example.com/app", app.root)).code).toBe(1)
+  expect((await warm("https://example.com/app", app.root)).code).toBe(2)
   expect((await warm(origin(), app.root, "--concurrency", "0")).errors[0]).toBe(
-    `error: ${diagnostic("HAMUR_E0108", "--concurrency must be a positive integer (got 0)")}`,
+    `${failureText("HAMUR_E0108", "--concurrency must be a positive integer (got 0)")}`,
   )
 })
 
@@ -112,9 +112,7 @@ test("without a build it says so", async () => {
     `export default { framework: "fake" };`,
   )
   try {
-    expect((await warm(origin(), bare.root)).errors[0]).toBe(
-      `error: ${diagnostic("HAMUR_E0111", "Run hamur build first")}`,
-    )
+    expect((await warm(origin(), bare.root)).errors[0]).toBe(`${failureText("HAMUR_E0111", "Run hamur build first")}`)
   } finally {
     await bare.cleanup()
   }

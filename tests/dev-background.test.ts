@@ -3,6 +3,8 @@ import { existsSync } from "node:fs"
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { failureText } from "../packages/hamur/src/cli/output.ts"
+import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics.ts"
 import { linkPackages } from "./utils/app.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
@@ -43,8 +45,7 @@ async function hamur(root: string, ...args: string[]): Promise<{ code: number; s
   return { code, stdout, stderr }
 }
 
-const coded = (code: string, message: string) =>
-  `error: ${code} ${message}; see https://server.hamur.dev/errors/${code}\n`
+const coded = (code: DiagnosticCode, message: string) => `${failureText(code, message)}\n`
 const lockOf = async (root: string) =>
   JSON.parse(await readFile(join(root, ".hamur/dev.lock"), "utf8")) as {
     version: number
@@ -103,7 +104,7 @@ describe("hamur dev --background, status, logs and stop", () => {
     }
     expect(logs).toContain("GET /about 200")
     expect(await hamur(root, "dev", "logs", root, "-n", "0")).toMatchObject({
-      code: 1,
+      code: 2,
       stderr: coded("HAMUR_E0213", '-n must be a positive integer (got "0")'),
     })
   }, 60_000)
@@ -157,7 +158,7 @@ test("--background with a config error prints the log lines and exits 1", async 
   expect(started.stdout).toContain('devServer.mcp must be a boolean (got "yes")')
   expect(started.stderr).toBe(coded("HAMUR_E0210", "hamur dev exited with 1; see .hamur/dev.log"))
   expect(await hamur(root, "dev", root, "--background", "--inspect-brk")).toMatchObject({
-    code: 1,
+    code: 2,
     stderr: coded("HAMUR_E0209", "--background cannot be combined with --inspect-brk"),
   })
 }, 90_000)

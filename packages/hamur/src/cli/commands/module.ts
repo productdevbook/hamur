@@ -5,6 +5,7 @@ import { addModule } from "../config-edit.ts"
 import { FIRST_PARTY_MODULES, findFirstPartyModule, moduleRange } from "../modules.ts"
 import { dependencySpans, registryJson, registryURL, unifiedDiff } from "../upgrade.ts"
 import { CliError, type Command } from "../types.ts"
+import type { Output } from "../output.ts"
 import { packageManager } from "./info.ts"
 
 const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/
@@ -93,7 +94,7 @@ export function addDependencies(source: string, additions: Array<{ package: stri
 async function add(
   names: string[],
   values: Record<string, string | boolean | undefined>,
-  out: (line: string) => void,
+  out: Output,
 ): Promise<number> {
   if (!names.length) throw new CliError("HAMUR_E0125", "hamur module add needs a module name")
   const targets: Target[] = []
@@ -125,9 +126,9 @@ async function add(
   const { next, lines } = addToModules(configFile ? source : undefined, targets)
 
   if (values["dry-run"] === true) {
-    if (configFile) for (const line of unifiedDiff("hamur.config.ts", source, next)) out(line)
-    for (const line of unifiedDiff("package.json", manifestSource, nextManifest)) out(line)
-    for (const line of lines) if (!line.startsWith("Added ")) out(line)
+    if (configFile) for (const line of unifiedDiff("hamur.config.ts", source, next)) out.line(line)
+    for (const line of unifiedDiff("package.json", manifestSource, nextManifest)) out.line(line)
+    for (const line of lines) if (!line.startsWith("Added ")) out.line(line)
     return 0
   }
 
@@ -143,14 +144,14 @@ async function add(
     const child = Bun.spawn([bin, ...argv.slice(1)], {
       cwd: root,
       stdin: "inherit",
-      stdout: "inherit",
+      stdout: out.childStdout,
       stderr: "inherit",
     })
     const code = await child.exited
     if (code !== 0) throw new CliError("HAMUR_E0129", "Install failed: " + command + " exited with " + code)
   }
   if (configFile && next !== source) await Bun.write(configFile, next)
-  for (const line of lines) out(line)
+  for (const line of lines) out.line(line)
   return 0
 }
 
@@ -179,7 +180,7 @@ function searchResult(doc: unknown): Found[] | undefined {
   return found
 }
 
-async function search(query: string, json: boolean, out: (line: string) => void): Promise<number> {
+async function search(query: string, out: Output): Promise<number> {
   const needle = query.toLowerCase()
   const firstParty = FIRST_PARTY_MODULES.filter((item) =>
     [item.name, item.package, item.description].some((text) => text.toLowerCase().includes(needle)),
@@ -198,24 +199,20 @@ async function search(query: string, json: boolean, out: (line: string) => void)
     reason = error instanceof Error ? error.message : String(error)
   }
 
-  if (json) {
-    const body = {
-      firstParty: firstParty.map((item) => ({
-        name: item.name,
-        package: item.package,
-        version: moduleRange(item.package).replace(/^\^/, ""),
-        description: item.description,
-      })),
-      registry,
-      ...(reason === undefined ? {} : { error: "npm search unavailable: " + reason }),
-    }
-    out(JSON.stringify(body, null, 2))
-    return 0
-  }
+  out.result({
+    firstParty: firstParty.map((item) => ({
+      name: item.name,
+      package: item.package,
+      version: moduleRange(item.package).replace(/^\^/, ""),
+      description: item.description,
+    })),
+    registry,
+    ...(reason === undefined ? {} : { error: "npm search unavailable: " + reason }),
+  })
   const width = Math.max(0, ...firstParty.map((item) => item.name.length))
   const packageWidth = Math.max(0, ...firstParty.map((item) => item.package.length))
   for (const item of firstParty)
-    out(
+    out.line(
       item.name.padEnd(width) +
         "  " +
         item.package.padEnd(packageWidth) +
@@ -224,35 +221,32 @@ async function search(query: string, json: boolean, out: (line: string) => void)
         "  " +
         item.description,
     )
-  for (const item of registry ?? []) out(item.name + "  " + item.version + "  " + item.description)
-  if (reason !== undefined) out("npm search unavailable: " + reason)
+  for (const item of registry ?? []) out.line(item.name + "  " + item.version + "  " + item.description)
+  if (reason !== undefined) out.line("npm search unavailable: " + reason)
   return 0
 }
 
 export const moduleCommand: Command = {
   name: "module",
   summary: "Add a module to the app or search for one",
-  usage:
-    "hamur module add <name...> [--dry-run] [--no-install] [--debug] | hamur module search [query] [--json] [--debug]",
+  usage: "hamur module add <name...> [--dry-run] [--no-install] [--debug] | hamur module search [query] [--debug]",
   positional: "name",
   positionals: 1000,
+  subcommands: ["add", "search"],
+  rootOf: () => undefined,
   options: {
     "dry-run": { type: "boolean" },
     "no-install": { type: "boolean" },
-    json: { type: "boolean" },
     debug: { type: "boolean" },
   },
   async run({ positionals, values, out }) {
     const [sub = "", ...rest] = positionals
-    if (sub === "add") {
-      if (values.json === true) throw new CliError("HAMUR_E0130", "--json is for hamur module search")
-      return add(rest, values, out)
-    }
+    if (sub === "add") return add(rest, values, out)
     if (sub === "search") {
       if (values["dry-run"] === true || values["no-install"] === true)
         throw new CliError("HAMUR_E0131", "--dry-run and --no-install are for hamur module add")
       if (rest.length > 1) throw new CliError("HAMUR_E0068", "Unexpected argument: " + rest[1])
-      return search(rest[0] ?? "", values.json === true, out)
+      return search(rest[0] ?? "", out)
     }
     throw new CliError("HAMUR_E0073", 'Unknown command "hamur module' + (sub ? " " + sub : "") + '"; use add or search')
   },

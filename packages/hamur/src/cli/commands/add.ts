@@ -112,6 +112,7 @@ export const add: Command = {
   usage: `hamur add <${TEMPLATES.join("|")}> <name> [root] [--force] [--route <path>] [--method <name>] [--loader] [--debug]`,
   positional: "root",
   positionals: 3,
+  rootOf: ([template = "", ...rest]) => rest[NO_NAME.includes(template) ? 0 : 1],
   options: {
     force: { type: "boolean" },
     route: { type: "string" },
@@ -266,12 +267,12 @@ export const add: Command = {
 
     for (const target of plan.files) {
       await Bun.write(target.path, target.content)
-      out(`Wrote ${shown(target.path)}`)
+      out.line(`Wrote ${shown(target.path)}`)
     }
     for (const edit of plan.edits) {
       await Bun.write(edit.path, edit.content)
-      out(`Updated ${shown(edit.path)}`)
+      out.line(`Updated ${shown(edit.path)}`)
     }
-    if (hint) out(hint)
+    if (hint) out.line(hint)
   },
 }

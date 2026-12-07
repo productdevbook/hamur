@@ -122,7 +122,7 @@ The module reads each page through `prerender:page`, so the prerender cache (`pr
 
 ### `hamur seo audit`
 
-`hamur seo audit [root] [--strict] [--json]` is a core command: it needs no module and makes no network request. It reads every `.output/public/**/*.html` except `200.html`, `404.html` and redirect pages (a `<meta http-equiv="refresh">`), mapping `index.html` to `/`, and `a.html` and `a/index.html` to `/a`. With none it exits 1 with `No prerendered HTML in .output/public; run hamur generate first`.
+`hamur seo audit [root] [--strict]` is a core command: it needs no module and makes no network request. It reads every `.output/public/**/*.html` except `200.html`, `404.html` and redirect pages (a `<meta http-equiv="refresh">`), mapping `index.html` to `/`, and `a.html` and `a/index.html` to `/a`. With none it exits 1 with `No prerendered HTML in .output/public; run hamur generate first`.
 
 | Rule                    | Finding when                                                | Message                                                       |
 | ----------------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
@@ -137,7 +137,7 @@ The module reads each page through `prerender:page`, so the prerender cache (`pr
 | `h1-count`              | a number of `<h1>` other than 1                             | `/a has 2 <h1> elements; a page has one`                      |
 | `noindex-in-sitemap`    | a `noindex` page that `sitemap*.xml` lists                  | `/a is noindex and listed in sitemap.xml`                     |
 
-The output is `hamur seo audit: 12 pages, 2 findings` and one message per line; a duplicate is one finding at the first page in path order. The exit code is 0, or 1 under `--strict` when there is any finding. `--json` prints only `{ pages: number, findings: Array<{ rule, path, message }> }`.
+The output is `hamur seo audit: 12 pages, 2 findings` and one message per line; a duplicate is one finding at the first page in path order. The exit code is 0, or 1 under `--strict` when there is any finding. `--format json` has `{ pages: number, findings: Array<{ rule, path, message }> }` as its `result`.
 
 ### `LlmsConfig`
 

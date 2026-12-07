@@ -128,7 +128,7 @@ test(
     expect(both.code).toBe(1)
     expect(both.err).toContain("--check and --prune cannot be used together")
     const other = await hamur(root, "sync")
-    expect(other.code).toBe(1)
+    expect(other.code).toBe(2)
     expect(other.err).toContain('Unknown command "hamur i18n sync"; use extract')
     await writeFile(join(root, "locales/en.json"), "{ nope")
     const broken = await hamur(root, "extract")

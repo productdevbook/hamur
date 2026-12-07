@@ -26,11 +26,11 @@ export const typegen: Command = {
       if (!isRemote(source)) continue
       const file = openApiCache(loaded.buildDir, name)
       await Bun.write(file, JSON.stringify(await fetchOpenApi(name, source)))
-      out(`Fetched ${source} to ${file}`)
+      out.line(`Fetched ${source} to ${file}`)
     }
     const hamur = await createContext({ rootDir: root, mode, debug, ...flagged })
     try {
-      out(`Wrote ${join(hamur.options.buildDir, "tsconfig.json")} and ${join(hamur.options.buildDir, "types")}`)
+      out.line(`Wrote ${join(hamur.options.buildDir, "tsconfig.json")} and ${join(hamur.options.buildDir, "types")}`)
     } finally {
       await hamur.hooks.callHook("close")
     }

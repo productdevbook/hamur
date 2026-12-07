@@ -13,7 +13,7 @@ export const agents: Command = {
   async run({ root, values, config: flags, out }) {
     const config = await loadConfig({ rootDir: root, ...flags })
     if (!config.agentRules) {
-      out("agentRules is false; AGENTS.md is left as it is")
+      out.line("agentRules is false; AGENTS.md is left as it is")
       return 0
     }
     const detected = (await packageManager(config.rootDir)).split(" ")[0]!
@@ -22,7 +22,7 @@ export const agents: Command = {
       manager: detected === "unknown" ? "bun" : detected,
       check: values.check === true,
     })
-    out(result.line)
+    out.line(result.line)
     return result.code
   },
 }

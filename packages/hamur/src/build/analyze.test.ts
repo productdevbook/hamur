@@ -248,7 +248,7 @@ test("--analyze=pdf, --insights without --analyze=html and an unreadable --insig
   const app = await createApp(pages)
   apps.push(app)
   const pdf = await run(app.root, "--analyze=pdf")
-  expect(pdf.code).toBe(1)
+  expect(pdf.code).toBe(2)
   expect(pdf.stderr).toContain('--analyze takes html or json (got "pdf")')
   for (const args of [
     ["--insights", "r.json"],
@@ -256,7 +256,7 @@ test("--analyze=pdf, --insights without --analyze=html and an unreadable --insig
     ["--analyze=json", "--insights", "r.json"],
   ]) {
     const result = await run(app.root, ...args)
-    expect(result.code).toBe(1)
+    expect(result.code).toBe(2)
     expect(result.stderr).toContain("--insights needs --analyze=html")
   }
   const missing = await run(app.root, "--analyze=html", "--insights", join(app.root, "none.json"))

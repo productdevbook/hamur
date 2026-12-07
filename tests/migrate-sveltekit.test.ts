@@ -71,7 +71,7 @@ test("an app that is not SvelteKit fails with exit 1 and names svelte.config.*",
   const { code, err } = await hamur("migrate", "sveltekit", empty)
   expect(code).toBe(1)
   expect(err[0]).toStartWith(
-    `error: HAMUR_E0201 ${empty} has no svelte.config.* and no "@sveltejs/kit" in package.json; is it a SvelteKit app?;`,
+    `error: HAMUR_E0201 ${empty} has no svelte.config.* and no "@sveltejs/kit" in package.json; is it a SvelteKit app?\n`,
   )
   expect(await readdir(empty)).toEqual([])
 })

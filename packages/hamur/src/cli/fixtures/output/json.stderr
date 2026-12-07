@@ -1,0 +1,2 @@
+[hamur] app/pages/x.load.ts:3:14: HAMUR_W1242 Unknown export "laod" in app/pages/x.load.ts (did you mean "load"?); see https://server.hamur.dev/errors/HAMUR_W1242
+[seo] sitemap.xml lists 3 pages that were not prerendered

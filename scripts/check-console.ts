@@ -10,7 +10,7 @@ export interface Violation {
 
 const SOURCE = "packages/hamur/src"
 
-/** The logger itself, the preset sinks, the client logger, the dev client that forwards and prints the browser console, and a probe script whose stdout is its answer. */
+/** The logger itself, the preset sinks, the client logger, the dev client that forwards and prints the browser console, a probe script whose stdout is its answer, and the fake command whose module prints. */
 export const ALLOWED = [
   "log/",
   "presets/telemetry.ts",
@@ -18,6 +18,7 @@ export const ALLOWED = [
   "runtime/dev-console.ts",
   "build/peer-probe.ts",
   "build/sub-build.ts",
+  "cli/fixtures/output/command.ts",
 ]
 
 /** Files still waiting to move to a logger; empty. */

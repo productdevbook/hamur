@@ -7,7 +7,7 @@ import { moduleLabel } from "../../kit/module.ts"
 import { packageDir, versionWarnings } from "../../build/peers.ts"
 import { loadConfig } from "../../config/load.ts"
 import { layerName } from "../../config/layers.ts"
-import { CliError, type Command } from "../types.ts"
+import type { Command } from "../types.ts"
 
 async function adapterVersion(rootDir: string, framework: string): Promise<string | null> {
   try {
@@ -92,20 +92,17 @@ async function detectPackageManager(rootDir: string): Promise<{ name: string; lo
 export const info: Command = {
   name: "info",
   summary: "Print environment and resolved paths",
-  usage: "hamur info [root] [--json] [--markdown] [--copy] [--debug]",
+  usage: "hamur info [root] [--markdown] [--copy] [--debug]",
   positional: "root",
   loadsConfig: true,
   options: {
-    json: { type: "boolean" },
     markdown: { type: "boolean" },
     copy: { type: "boolean" },
     debug: { type: "boolean" },
   },
   async run({ root, values, config: flags, out }) {
-    const json = values.json === true
     const copy = values.copy === true
     const markdown = values.markdown === true || copy
-    if (json && markdown) throw new CliError("HAMUR_E0138", "--json cannot be combined with --markdown or --copy")
     const config = await loadConfig({ rootDir: root, ...flags })
     let modules: Array<{ name: string; version?: string }>
     let adapters: Array<{ name: string; from: string }> = []
@@ -129,34 +126,29 @@ export const info: Command = {
       outputDir: config.outputDir,
       cacheDir: config.cacheDir,
     }
-    if (json) {
-      out(
-        JSON.stringify({
-          hamur: pkg.version,
-          bun: Bun.version,
-          node: process.versions.node,
-          os: { platform: process.platform, arch: process.arch, release: release() },
-          packageManager: manager,
-          framework: config.framework,
-          adapter: registered
-            ? { name: registered.from, version: null }
-            : { name: "@hamur/adapter-" + config.framework, version: adapterPackageVersion },
-          library: await libraryPackage(config.rootDir, config.framework),
-          preset: config.preset,
-          experimental: Object.entries(config.experimental)
-            .filter(([, on]) => on)
-            .map(([name]) => name),
-          future: future.map(([name]) => name),
-          modules: modules.map(({ name, version }) => ({ name, version: version ?? null })),
-          layers: config.layers.map((layer) => ({ name: layerName(layer), rootDir: layer.rootDir })),
-          rc: config.rcFiles,
-          config: configFile ?? null,
-          paths,
-          warnings,
-        }),
-      )
-      return
-    }
+    out.result({
+      hamur: pkg.version,
+      bun: Bun.version,
+      node: process.versions.node,
+      os: { platform: process.platform, arch: process.arch, release: release() },
+      packageManager: manager,
+      framework: config.framework,
+      adapter: registered
+        ? { name: registered.from, version: null }
+        : { name: "@hamur/adapter-" + config.framework, version: adapterPackageVersion },
+      library: await libraryPackage(config.rootDir, config.framework),
+      preset: config.preset,
+      experimental: Object.entries(config.experimental)
+        .filter(([, on]) => on)
+        .map(([name]) => name),
+      future: future.map(([name]) => name),
+      modules: modules.map(({ name, version }) => ({ name, version: version ?? null })),
+      layers: config.layers.map((layer) => ({ name: layerName(layer), rootDir: layer.rootDir })),
+      rc: config.rcFiles,
+      config: configFile ?? null,
+      paths,
+      warnings,
+    })
     const lines: Array<[string, string]> = [
       ["Hamur", pkg.version],
       ["Bun", Bun.version],
@@ -198,13 +190,13 @@ export const info: Command = {
       for (const line of warnings) text.push("  " + line)
     }
     if (!markdown) {
-      for (const line of text) out(line)
+      for (const line of text) out.line(line)
       return
     }
     const report = hideHome(["```text", "Hamur info", ...text, "```"].join("\n"))
-    out(report)
+    out.line(report)
     if (!copy) return
-    out(
+    out.line(
       (await copyToClipboard(report)) ? "Copied to the clipboard" : "No clipboard command found; copy the block above",
     )
   },

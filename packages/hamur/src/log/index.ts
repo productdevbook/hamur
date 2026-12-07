@@ -56,9 +56,28 @@ export function readLogEnv(env: Env): { level?: LogLevel | "silent"; format?: Lo
   return out
 }
 
-/** Colour only on a TTY with `NO_COLOR` unset, and never under `bun test`, whose spies compare the plain line. */
+/** Never under `bun test`, whose spies compare the plain line; then `FORCE_COLOR`, a non-empty `NO_COLOR`, `TERM=dumb`, the TTY. */
 export function useColor(isTTY: boolean | undefined, env: Env): boolean {
-  return isTTY === true && env.NO_COLOR === undefined && env.NODE_ENV !== "test"
+  if (env.NODE_ENV === "test") return false
+  const force = env.FORCE_COLOR
+  if (force !== undefined && force !== "") return force !== "0" && force !== "false"
+  if (env.NO_COLOR !== undefined && env.NO_COLOR !== "") return false
+  if (env.TERM === "dumb") return false
+  return isTTY === true
+}
+
+let consoleOnStderr = false
+
+/** Whether `consoleToStderr` ran in this thread, so a worker it starts does the same. */
+export const consoleIsOnStderr = (): boolean => consoleOnStderr
+
+/** `console.log`, `console.info` and `console.debug` write to stderr from now on, so stdout holds only what the CLI writes there. */
+export function consoleToStderr(): void {
+  consoleOnStderr = true
+  const write = console.error.bind(console)
+  console.log = write
+  console.info = write
+  console.debug = write
 }
 
 const toStderr = (level: LogLevel) => level === "warn" || level === "error" || level === "fatal"

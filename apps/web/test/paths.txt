@@ -348,6 +348,12 @@
 /errors/HAMUR_E0230
 /errors/HAMUR_E0231
 /errors/HAMUR_E0232
+/errors/HAMUR_E0233
+/errors/HAMUR_E0234
+/errors/HAMUR_E0235
+/errors/HAMUR_E0236
+/errors/HAMUR_E0238
+/errors/HAMUR_E0239
 /errors/HAMUR_E1001
 /errors/HAMUR_E1002
 /errors/HAMUR_E1003
@@ -789,6 +795,7 @@
 /errors/HAMUR_W0197
 /errors/HAMUR_W0198
 /errors/HAMUR_W0215
+/errors/HAMUR_W0237
 /errors/HAMUR_W1183
 /errors/HAMUR_W1184
 /errors/HAMUR_W1185

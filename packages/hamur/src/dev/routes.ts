@@ -8,7 +8,7 @@ import { appRules, createRouteRules, matchAppRule, type RouteRule } from "../sha
 
 const SEPARATOR = "___"
 
-/** The JSON of `<baseURL>_hamur/routes` and `hamur routes --json`. */
+/** The JSON of `<baseURL>_hamur/routes` and the result of `hamur routes --format json`. */
 export interface DevRouteTable {
   pages: Array<{
     name: string

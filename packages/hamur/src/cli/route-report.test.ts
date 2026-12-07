@@ -22,7 +22,7 @@ beforeAll(async () => {
     filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$/.test(source),
   })
   await linkPackages(root)
-  const proc = Bun.spawn([process.execPath, bin, "build", root, "--json", "--debug"], {
+  const proc = Bun.spawn([process.execPath, bin, "build", root, "--debug"], {
     stdout: "pipe",
     stderr: "pipe",
     env: { ...process.env, NO_COLOR: "1" },
@@ -84,7 +84,7 @@ test("server routes list their methods and the legend closes the report", () => 
   expect(stdout).toContain(`\n${LEGEND}\n`)
 })
 
-test("--json writes the report beside the printed one", () => {
+test("every build writes the report beside the printed one", () => {
   expect(report.routes.map((route) => [route.path, route.mode])).toEqual([
     ["/", "request"],
     ["/about", "prerendered"],
@@ -94,7 +94,6 @@ test("--json writes the report beside the printed one", () => {
     ["/spa", "spa"],
   ])
   expect(report.server).toEqual([{ path: "/api/hello", methods: ["GET", "POST"] }])
-  expect(stdout).toContain("Wrote ")
 })
 
 test("--debug prints the resolved route rules and redirects", () => {
@@ -118,7 +117,7 @@ test("--debug prints the Phases block after the route rules, the cache state and
   expect(Math.abs(seconds[8]! - sum)).toBeLessThanOrEqual(0.05)
 })
 
-test("--json writes the phases and the cache state to report.json", () => {
+test("report.json has the phases and the cache state", () => {
   expect(Object.keys(report.phases)).toEqual([
     "scan",
     "checks",

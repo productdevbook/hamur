@@ -96,7 +96,7 @@ function switchCommand(options: {
           await hamur.hooks.callHook("close")
         }
       }
-      out(name === "down" ? "Maintenance mode is on" : "Maintenance mode is off")
+      out.line(name === "down" ? "Maintenance mode is on" : "Maintenance mode is off")
       return 0
     },
   }

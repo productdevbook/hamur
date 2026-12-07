@@ -88,6 +88,7 @@ interface Row {
   cause?: string
   fix?: string
   retired: boolean
+  usage: boolean
 }
 
 interface Use {
@@ -154,6 +155,7 @@ function readTable(text: string): Row[] {
         cause: field(...fields, "cause"),
         fix: field(...fields, "fix"),
         retired: /\bretired\s*:\s*true\b/.test(fields[1]),
+        usage: /\busage\s*:\s*true\b/.test(fields[1]),
       })
     }
   }
@@ -254,6 +256,8 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
         )
       else titles.set(key, row)
     }
+    if (row.usage && row.code.startsWith("HAMUR_W"))
+      add(TABLE, row.line, `"${row.code}" is a warning; usage is for errors`)
     if (!isLine(row.cause)) add(TABLE, row.line, `"${row.code}" has no cause`)
     if (!isLine(row.fix)) add(TABLE, row.line, `"${row.code}" has no fix`)
     if (row.fix !== undefined && row.cause !== undefined && bare(row.fix) === bare(row.cause))

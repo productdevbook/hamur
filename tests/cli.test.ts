@@ -4,6 +4,7 @@ import { chmod, cp, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from
 import { networkInterfaces, tmpdir } from "node:os"
 import { join, relative } from "node:path"
 import { archiveOutput, tarFiles } from "../packages/hamur/src/cli/archive.ts"
+import { failureText } from "../packages/hamur/src/cli/output.ts"
 import { createDevCertificate } from "../packages/hamur/src/dev/cert.ts"
 import pkg from "../packages/hamur/package.json" with { type: "json" }
 import { buildFixture, createApp, linkPackages, serveOutput, type Fixture, type FakeApp } from "./utils/app.ts"
@@ -149,6 +150,7 @@ for (const preset of ["static", "bun"] as const) {
     const held = Bun.serve({ port: 0, fetch: () => new Response() })
     try {
       const proc = Bun.spawn([process.execPath, bin, "preview", root, "--port", String(held.port)], {
+        env: process.env,
         stdout: "pipe",
         stderr: "pipe",
       })
@@ -251,7 +253,7 @@ describe("hamur preview --open and HTTPS", () => {
       stderr: "pipe",
     })
     const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited])
-    expect(code).toBe(1)
+    expect(code).toBe(2)
     expect(stderr).toContain('--open must be a path starting with "/" (got "docs")')
   })
 
@@ -383,8 +385,8 @@ test.skipIf(process.platform === "win32")(
 
 test("hamur build --archive with --watch is an error", async () => {
   const result = await hamur(["build", fixture.root, "--archive", "--watch"])
-  expect(result.code).toBe(1)
-  expect(result.stderr).toBe(`error: ${diagnostic("HAMUR_E0075", "--archive cannot be combined with --watch")}\n`)
+  expect(result.code).toBe(2)
+  expect(result.stderr).toBe(`${failureText("HAMUR_E0075", "--archive cannot be combined with --watch")}\n`)
 })
 
 describe("hamur preview --from", () => {
@@ -452,7 +454,7 @@ describe("hamur preview --from", () => {
     })
     const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited])
     expect(code).toBe(1)
-    expect(stderr).toBe(`error: ${diagnostic("HAMUR_E0094", `Archive "${file}" has an unsafe path "../x"`)}\n`)
+    expect(stderr).toBe(`${failureText("HAMUR_E0094", `Archive "${file}" has an unsafe path "../x"`)}\n`)
     expect(await readdir(tmp)).toEqual([])
   })
 
@@ -461,7 +463,7 @@ describe("hamur preview --from", () => {
     const missing = join(scratch, "missing.tar.gz")
     const absent = await hamur(["preview", root, "--from", missing])
     expect(absent.code).toBe(1)
-    expect(absent.stderr).toBe(`error: ${diagnostic("HAMUR_E0099", `Archive not found: ${missing}`)}\n`)
+    expect(absent.stderr).toBe(`${failureText("HAMUR_E0099", `Archive not found: ${missing}`)}\n`)
     const file = await archiveOf("bare.tar.gz", [
       { path: "public/index.html", mode: 0o644, bytes: new TextEncoder().encode("x") },
     ])
@@ -472,7 +474,7 @@ describe("hamur preview --from", () => {
     })
     const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited])
     expect(code).toBe(1)
-    expect(stderr).toBe(`error: ${diagnostic("HAMUR_E0100", `Archive "${file}" has no hamur.json at its root`)}\n`)
+    expect(stderr).toBe(`${failureText("HAMUR_E0100", `Archive "${file}" has no hamur.json at its root`)}\n`)
     expect(await readdir(tmp)).toEqual([])
   })
 })
@@ -619,7 +621,7 @@ test("an invalid config prints one line per problem and no stack", async () => {
   const result = await hamur(["build", app.root], { cwd: app.root })
   expect(result.code).toBe(1)
   expect(result.stderr).toBe(
-    `error: ${diagnostic("HAMUR_E0018", `Invalid config (hamur.config.ts):\n  devServer.port must be an integer from 0 to 65535 (got "3000")\n  build.sourcemap must be "none", "linked" or "external" (got "inline")`)}\n`,
+    `${failureText("HAMUR_E0018", `Invalid config (hamur.config.ts):\n  devServer.port must be an integer from 0 to 65535 (got "3000")\n  build.sourcemap must be "none", "linked" or "external" (got "inline")`)}\n`,
   )
 })
 
@@ -627,7 +629,7 @@ for (const command of ["build", "dev", "preview", "typegen", "info"]) {
   test(`hamur ${command} <missing root> says the root is missing`, async () => {
     const result = await hamur([command, "/nonexistent"])
     expect(result.code).toBe(1)
-    expect(result.stderr).toBe(`error: ${diagnostic("HAMUR_E0016", "Root directory not found: /nonexistent")}\n`)
+    expect(result.stderr).toBe(`${failureText("HAMUR_E0016", "Root directory not found: /nonexistent")}\n`)
   })
 }
 
@@ -745,11 +747,11 @@ describe("--mode and the mode files", () => {
     for (const command of ["dev", "build", "generate", "preview", "typegen", "typecheck"]) {
       for (const args of [["--mode"], ["--mode", "--debug"], ["--mode="], ["--mode", "-x"]]) {
         const result = await hamur([command, app.root, ...args], { cwd: app.root })
-        expect(result.code, `${command} ${args}`).toBe(1)
+        expect(result.code, `${command} ${args}`).toBe(2)
         expect(result.stderr).toContain("error: HAMUR_E0067 --mode needs a value")
       }
       const invalid = await hamur([command, app.root, "--mode", "../x"], { cwd: app.root })
-      expect(invalid.code, command).toBe(1)
+      expect(invalid.code, command).toBe(2)
       expect(invalid.stderr).toContain(
         `error: HAMUR_E0034 Invalid mode "../x"; use letters, digits, "-" and "_", not starting with "-"`,
       )
@@ -1014,7 +1016,7 @@ describe("hamur task", () => {
       'error: HAMUR_E0139 Task "nope" not found (tasks: count, db:seed, echo, fail, kv, map)',
     )
     const bad = await run("echo", "--payload", "{a")
-    expect(bad.code).toBe(1)
+    expect(bad.code).toBe(2)
     expect(bad.stderr).toContain("error: HAMUR_E0143 --payload is not JSON: ")
     expect((await hamur(["task", "go", app.root])).stderr).toContain(
       'error: HAMUR_E0073 Unknown command "hamur task go"; use list, run, failed or retry',
@@ -1210,7 +1212,7 @@ describe("hamur deploy", () => {
     const result = await deploy(["--prebuilt"], fakes)
     expect(result.code).toBe(1)
     expect(result.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0118", `Nothing to deploy: ${join(realpathSync(app), ".output/hamur.json")} does not exist. Run \`hamur build\` first`)}\n`,
+      `${failureText("HAMUR_E0118", `Nothing to deploy: ${join(realpathSync(app), ".output/hamur.json")} does not exist. Run \`hamur build\` first`)}\n`,
     )
   })
 
@@ -1220,11 +1222,11 @@ describe("hamur deploy", () => {
     expect(result.code).toBe(1)
     expect(result.stdout).toBe("")
     expect(result.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0121", "wrangler not found on PATH; install it or run: bunx wrangler deploy --config .output/wrangler.json")}\n`,
+      `${failureText("HAMUR_E0121", "wrangler not found on PATH; install it or run: bunx wrangler deploy --config .output/wrangler.json")}\n`,
     )
     await built("azure-swa")
     expect((await deploy(["--prebuilt", "--preview"], empty)).stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0121", "swa not found on PATH; install it or run: bunx --package @azure/static-web-apps-cli swa deploy .output/public --api-location .output/server --env preview")}\n`,
+      `${failureText("HAMUR_E0121", "swa not found on PATH; install it or run: bunx --package @azure/static-web-apps-cli swa deploy .output/public --api-location .output/server --env preview")}\n`,
     )
   })
 
@@ -1237,7 +1239,7 @@ describe("hamur deploy", () => {
       const name = args[2]
       expect(result.code).toBe(1)
       expect(result.stderr).toBe(
-        `error: ${diagnostic("HAMUR_E0120", `The "${name}" preset has no deploy command; see the deploy page for ${name}`)}\n`,
+        `${failureText("HAMUR_E0120", `The "${name}" preset has no deploy command; see the deploy page for ${name}`)}\n`,
       )
     }
   })
@@ -1256,7 +1258,7 @@ describe("hamur deploy", () => {
     expect(stdout).toContain("Built ")
     expect(code).toBe(1)
     expect(stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0120", `The "bun" preset has no deploy command; see the deploy page for bun`)}\n`,
+      `${failureText("HAMUR_E0120", `The "bun" preset has no deploy command; see the deploy page for bun`)}\n`,
     )
   })
 })
@@ -1318,12 +1320,12 @@ describe("hamur preview --check", () => {
     const result = await hamur(["preview", app.root, "--check"], { cwd: app.root, timeout: 60_000 })
     expect(result.code, result.stdout + result.stderr).toBe(1)
     expect(result.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0090", `hamur preview --check has no local runner for the "cloudflare" preset; its preview command is: bunx wrangler dev --config .output/wrangler.json`)}\n`,
+      `${failureText("HAMUR_E0090", `hamur preview --check has no local runner for the "cloudflare" preset; its preview command is: bunx wrangler dev --config .output/wrangler.json`)}\n`,
     )
   }, 90_000)
 })
 
-test("hamur routes prints server routes then pages in match order, and --json prints the DevRouteTable alone", async () => {
+test("hamur routes prints server routes then pages in match order, and --format json has the DevRouteTable as its result", async () => {
   const app = await fakeApp({
     "app/pages/about.ts": `export default () => "about";`,
     "app/pages/blog/[...slug].ts": `export default () => "rest";`,
@@ -1345,9 +1347,9 @@ test("hamur routes prints server routes then pages in match order, and --json pr
     ["PAGE", "/blog/**:slug", "app/pages/blog/[...slug].ts"],
   ])
 
-  const json = await hamur(["routes", app.root, "--json"])
+  const json = await hamur(["routes", app.root, "--format", "json"])
   expect(json.code, json.stderr).toBe(0)
-  const table = JSON.parse(json.stdout) as {
+  const table = JSON.parse(json.stdout).result as {
     pages: Array<{ name: string; path: string; file: string }>
     serverRoutes: Array<{ method: string; path: string }>
     routeRules: Record<string, unknown>
@@ -1384,10 +1386,10 @@ test("hamur inspect prints a page's text after the transform chain of a build: t
     )
     await expect(stat(join(root, ".output"))).rejects.toThrow()
     const target = await hamur(["inspect", "app/pages/index.vue", root, "--target", "worker"], { cwd: root })
-    expect(target.code).toBe(1)
+    expect(target.code).toBe(2)
     expect(target.stderr).toContain('error: HAMUR_E0104 --target must be "client" or "server" (got "worker")')
     const none = await hamur(["inspect"], { cwd: root })
-    expect(none.code).toBe(1)
+    expect(none.code).toBe(2)
     expect(none.stderr).toContain("error: HAMUR_E0103 hamur inspect needs a file such as app/pages/index.vue")
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -1595,7 +1597,7 @@ describe("hamur upgrade", () => {
     const result = await hamur(["upgrade", root], { env: env({ FAKE_EXIT: "1" }) })
     expect(result.code).toBe(1)
     expect(result.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0129", "Install failed: bun install exited with 1; package.json was changed, run it again")}\n`,
+      `${failureText("HAMUR_E0129", "Install failed: bun install exited with 1; package.json was changed, run it again")}\n`,
     )
     expect(await Bun.file(join(root, "package.json")).text()).toBe(upgraded("1.2.0"))
   })
@@ -1605,12 +1607,10 @@ describe("hamur upgrade", () => {
     const refused = await hamur(["upgrade", root, "--to", "next"], { env: env() })
     expect(refused.code).toBe(1)
     expect(refused.stderr).toBe(
-      "error: " +
-        diagnostic(
-          "HAMUR_E0137",
-          "hamur 2.0.0 has breaking changes since 1.1.0; read " + changelog + " and run hamur upgrade --major",
-        ) +
-        "\n",
+      failureText(
+        "HAMUR_E0137",
+        "hamur 2.0.0 has breaking changes since 1.1.0; read " + changelog + " and run hamur upgrade --major",
+      ) + "\n",
     )
     expect(await Bun.file(join(root, "package.json")).text()).toBe(PACKAGE)
     expect(await exists(join(root, ".hamur"))).toBe(true)
@@ -1631,7 +1631,7 @@ describe("hamur upgrade", () => {
     })
     const unknown = await hamur(["upgrade", root, "--to", "9.9.9"], { env: env() })
     expect(unknown.code).toBe(1)
-    expect(unknown.stderr).toBe(`error: ${diagnostic("HAMUR_E0117", 'hamur has no version "9.9.9"')}\n`)
+    expect(unknown.stderr).toBe(`${failureText("HAMUR_E0117", 'hamur has no version "9.9.9"')}\n`)
     expect(await Bun.file(join(root, "package.json")).text()).toBe(PACKAGE)
   })
 
@@ -1642,12 +1642,12 @@ describe("hamur upgrade", () => {
     })
     expect(missing.code).toBe(1)
     expect(missing.stderr).toBe(
-      "error: " + diagnostic("HAMUR_E0113", "Cannot reach " + registry + "/missing: 404 Not Found") + "\n",
+      failureText("HAMUR_E0113", "Cannot reach " + registry + "/missing: 404 Not Found") + "\n",
     )
     const bad = await hamur(["upgrade", root, "--dry-run"], { env: env({ npm_config_registry: registry + "/bad" }) })
     expect(bad.code).toBe(1)
     expect(bad.stderr).toBe(
-      "error: " + diagnostic("HAMUR_E0135", registry + "/bad did not answer with a package for hamur") + "\n",
+      failureText("HAMUR_E0135", registry + "/bad did not answer with a package for hamur") + "\n",
     )
   })
 
@@ -1657,7 +1657,7 @@ describe("hamur upgrade", () => {
     await writeFile(join(root, "package.json"), text)
     const result = await hamur(["upgrade", root, "--no-install"], { env: env() })
     expect(result.code).toBe(1)
-    expect(result.stderr).toBe(`error: ${diagnostic("HAMUR_E0231", "No version of @hamur/i18n accepts hamur 1.2.0")}\n`)
+    expect(result.stderr).toBe(`${failureText("HAMUR_E0231", "No version of @hamur/i18n accepts hamur 1.2.0")}\n`)
     expect(await Bun.file(join(root, "package.json")).text()).toBe(text)
   })
 
@@ -1680,7 +1680,7 @@ describe("hamur upgrade", () => {
     const result = await hamur(["upgrade", root, "--to", "1.1.0", "--no-install"], { env: env() })
     expect(result.code).toBe(1)
     expect(result.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0136", "hamur 1.1.0 is older than 1.2.0 in package.json; run hamur upgrade --to 1.1.0 --major to move back")}\n`,
+      `${failureText("HAMUR_E0136", "hamur 1.1.0 is older than 1.2.0 in package.json; run hamur upgrade --to 1.1.0 --major to move back")}\n`,
     )
     expect(await Bun.file(join(root, "package.json")).text()).toBe(upgraded("1.2.0"))
   })
@@ -1691,27 +1691,23 @@ describe("hamur upgrade", () => {
     const result = await hamur(["upgrade", root], { env: env() })
     expect(result.code).toBe(1)
     expect(result.stderr).toBe(
-      "error: " +
-        diagnostic(
-          "HAMUR_E0134",
-          "hamur in " +
-            join(root, "package.json") +
-            " is not a version range (workspace:*); hamur upgrade changes version ranges only",
-        ) +
-        "\n",
+      failureText(
+        "HAMUR_E0134",
+        "hamur in " +
+          join(root, "package.json") +
+          " is not a version range (workspace:*); hamur upgrade changes version ranges only",
+      ) + "\n",
     )
     await writeFile(join(root, "package.json"), '{ "dependencies": { "@hamur/adapter-react": "^1.1.0" } }\n')
     const alone = await hamur(["upgrade", root], { env: env() })
     expect(alone.code).toBe(1)
     expect(alone.stderr).toBe(
-      "error: " +
-        diagnostic(
-          "HAMUR_E0230",
-          "No hamur in " +
-            join(root, "package.json") +
-            "; hamur upgrade picks the @hamur/* versions that accept a hamur version, so add hamur first",
-        ) +
-        "\n",
+      failureText(
+        "HAMUR_E0230",
+        "No hamur in " +
+          join(root, "package.json") +
+          "; hamur upgrade picks the @hamur/* versions that accept a hamur version, so add hamur first",
+      ) + "\n",
     )
   })
 
@@ -1747,7 +1743,7 @@ describe("hamur upgrade", () => {
     const result = await hamur(["upgrade", root], { env: env() })
     expect(result.code).toBe(1)
     expect(result.stderr).toBe(
-      "error: " + diagnostic("HAMUR_E0133", "No hamur or @hamur/* package in " + join(root, "package.json")) + "\n",
+      failureText("HAMUR_E0133", "No hamur or @hamur/* package in " + join(root, "package.json")) + "\n",
     )
   })
 })
@@ -1847,12 +1843,10 @@ describe("hamur upgrade with a version of each package's own", () => {
     const refused = await upgrade(app, ["--to", "0.1.0"])
     expect(refused.code).toBe(1)
     expect(refused.stderr).toBe(
-      "error: " +
-        diagnostic(
-          "HAMUR_E0137",
-          "hamur 0.1.0 has breaking changes since 0.0.9; read " + changelog + " and run hamur upgrade --major",
-        ) +
-        "\n",
+      failureText(
+        "HAMUR_E0137",
+        "hamur 0.1.0 has breaking changes since 0.0.9; read " + changelog + " and run hamur upgrade --major",
+      ) + "\n",
     )
     expect(refused.unchanged).toBe(true)
     const moved = await upgrade(app, ["--to", "0.1.0", "--major"])
@@ -1874,7 +1868,7 @@ describe("hamur upgrade with a version of each package's own", () => {
     world["@hamur/icon"] = { "0.0.3": { hamur: ">=0.0.3 <0.1.0" } }
     const result = await upgrade({ ...app, "@hamur/icon": "^0.0.3" }, ["--to", "0.1.0", "--major"])
     expect(result.code).toBe(1)
-    expect(result.stderr).toBe(`error: ${diagnostic("HAMUR_E0231", "No version of @hamur/icon accepts hamur 0.1.0")}\n`)
+    expect(result.stderr).toBe(`${failureText("HAMUR_E0231", "No version of @hamur/icon accepts hamur 0.1.0")}\n`)
     expect(result.unchanged).toBe(true)
   })
 
@@ -1884,12 +1878,10 @@ describe("hamur upgrade with a version of each package's own", () => {
     const result = await upgrade({ ...app, "@hamur/fumadocs": "^0.0.4" }, ["--to", "0.0.10"])
     expect(result.code).toBe(1)
     expect(result.stderr).toBe(
-      "error: " +
-        diagnostic(
-          "HAMUR_E0232",
-          "@hamur/fumadocs 0.0.4 needs @hamur/adapter-react >=0.0.6 <0.1.0, and hamur 0.0.10 takes @hamur/adapter-react 0.0.5",
-        ) +
-        "\n",
+      failureText(
+        "HAMUR_E0232",
+        "@hamur/fumadocs 0.0.4 needs @hamur/adapter-react >=0.0.6 <0.1.0, and hamur 0.0.10 takes @hamur/adapter-react 0.0.5",
+      ) + "\n",
     )
     expect(result.unchanged).toBe(true)
   })
@@ -1903,23 +1895,19 @@ describe("hamur upgrade with a version of each package's own", () => {
     const older = await upgrade({ ...app, "@hamur/icon": "^0.0.4" }, ["--to", "0.0.10"])
     expect(older.code).toBe(1)
     expect(older.stderr).toBe(
-      "error: " +
-        diagnostic(
-          "HAMUR_E0136",
-          "@hamur/icon 0.0.3 is older than 0.0.4 in package.json; run hamur upgrade --to 0.0.10 --major to move back",
-        ) +
-        "\n",
+      failureText(
+        "HAMUR_E0136",
+        "@hamur/icon 0.0.3 is older than 0.0.4 in package.json; run hamur upgrade --to 0.0.10 --major to move back",
+      ) + "\n",
     )
     world["@hamur/icon"] = { "0.0.4": { hamur: ">=0.0.4 <0.1.0" }, "0.1.0": { hamur: ">=0.0.10 <0.1.0" } }
     const breaking = await upgrade({ ...app, "@hamur/icon": "^0.0.4" }, ["--to", "0.0.10"])
     expect(breaking.code).toBe(1)
     expect(breaking.stderr).toBe(
-      "error: " +
-        diagnostic(
-          "HAMUR_E0137",
-          "@hamur/icon 0.1.0 has breaking changes since 0.0.4; read " + changelog + " and run hamur upgrade --major",
-        ) +
-        "\n",
+      failureText(
+        "HAMUR_E0137",
+        "@hamur/icon 0.1.0 has breaking changes since 0.0.4; read " + changelog + " and run hamur upgrade --major",
+      ) + "\n",
     )
     expect(breaking.unchanged).toBe(true)
   })
@@ -2012,7 +2000,7 @@ describe("hamur cleanup", () => {
       const result = await hamur(["cleanup", app.root])
       expect(result.code).toBe(1)
       expect(result.stderr).toContain(
-        `error: ${diagnostic("HAMUR_E0186", "Refusing to remove .output: it is a symbolic link")}\n`,
+        `${failureText("HAMUR_E0186", "Refusing to remove .output: it is a symbolic link")}\n`,
       )
       expect(await exists(join(elsewhere, "keep"))).toBe(true)
       expect(await exists(join(app.root, ".hamur/sub/file"))).toBe(true)
@@ -2027,7 +2015,7 @@ describe("hamur cleanup", () => {
     const refused = await hamur(["cleanup", held.root])
     expect(refused.code).toBe(1)
     expect(refused.stderr).toContain(
-      `error: ${diagnostic("HAMUR_E0186", "Refusing to remove node_modules: it holds node_modules")}\n`,
+      `${failureText("HAMUR_E0186", "Refusing to remove node_modules: it holds node_modules")}\n`,
     )
     expect(await exists(join(held.root, ".hamur/sub/file"))).toBe(true)
     const nested = await fakeApp({}, 'export default { framework: "fake", cacheDir: ".hamur/cache" };')
@@ -2183,9 +2171,7 @@ describe("hamur module add and hamur module search", () => {
     const config = await read(dir, "hamur.config.ts")
     const result = await hamur(["module", "add", "i18n"], { cwd: dir, env: env({ FAKE_EXIT: "1" }) })
     expect(result.code).toBe(1)
-    expect(result.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0129", "Install failed: bun add @hamur/i18n exited with 1")}\n`,
-    )
+    expect(result.stderr).toBe(`${failureText("HAMUR_E0129", "Install failed: bun add @hamur/i18n exited with 1")}\n`)
     expect(await read(dir, "hamur.config.ts")).toBe(config)
   })
 
@@ -2239,9 +2225,7 @@ describe("hamur module add and hamur module search", () => {
     const manifest = await read(dir, "package.json")
     const result = await hamur(["module", "add", "alpine"], { cwd: dir, env: env() })
     expect(result.code).toBe(1)
-    expect(result.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0124", "@hamur/alpine supports html; this app uses react")}\n`,
-    )
+    expect(result.stderr).toBe(`${failureText("HAMUR_E0124", "@hamur/alpine supports html; this app uses react")}\n`)
     expect(await read(dir, "hamur.config.ts")).toBe(config)
     expect(await read(dir, "package.json")).toBe(manifest)
     expect(await Bun.file(log).exists()).toBe(false)
@@ -2251,18 +2235,18 @@ describe("hamur module add and hamur module search", () => {
     const { dir, log, env } = await app()
     const local = await hamur(["module", "add", "./x"], { cwd: dir, env: env() })
     expect(local.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0122", "hamur module add takes a package name; list a local file in modules yourself")}\n`,
+      `${failureText("HAMUR_E0122", "hamur module add takes a package name; list a local file in modules yourself")}\n`,
     )
     const bad = await hamur(["module", "add", "Bad Name"], { cwd: dir, env: env() })
-    expect(bad.code).toBe(1)
+    expect(bad.code).toBe(2)
     expect(bad.stderr).toContain('error: HAMUR_E0123 Invalid package name "Bad Name"')
     const flag = await hamur(["module", "add", "--", "-g"], { cwd: dir, env: env() })
-    expect(flag.code).toBe(1)
+    expect(flag.code).toBe(2)
     expect(flag.stderr).toContain('error: HAMUR_E0123 Invalid package name "-g"')
     expect(await Bun.file(log).exists()).toBe(false)
   })
 
-  test("module search prints the first-party matches, then the registry entries, and --json parses", async () => {
+  test("module search prints the first-party matches, then the registry entries, and --format json has them as its result", async () => {
     const { dir, env } = await app()
     requests.length = 0
     const result = await hamur(["module", "search", "i18n"], { cwd: dir, env: env() })
@@ -2273,8 +2257,8 @@ describe("hamur module add and hamur module search", () => {
         "  Routing and messages for every library\n@acme/hamur-seo  1.0.0  Search things\n",
     )
     expect(requests).toEqual(["/-/v1/search?text=keywords:hamur-module+i18n&size=20"])
-    const json = await hamur(["module", "search", "i18n", "--json"], { cwd: dir, env: env() })
-    expect(JSON.parse(json.stdout)).toEqual({
+    const json = await hamur(["module", "search", "i18n", "--format", "json"], { cwd: dir, env: env() })
+    expect(JSON.parse(json.stdout).result).toEqual({
       firstParty: [
         { name: "i18n", package: "@hamur/i18n", version: core, description: "Routing and messages for every library" },
       ],
@@ -2325,11 +2309,11 @@ describe("--config, --log-level, --set, debug and the rc file", () => {
     const missing = await hamur(["build", app.root, "--config", "nope.config.ts"], { cwd: app.root })
     expect(missing.code).toBe(1)
     expect(missing.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0009", `Config file not found: ${join(realpathSync(app.root), "nope.config.ts")}`)}\n`,
+      `${failureText("HAMUR_E0009", `Config file not found: ${join(realpathSync(app.root), "nope.config.ts")}`)}\n`,
     )
     const json = await hamur(["build", app.root, "--config=x.json"], { cwd: app.root })
     expect(json.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0008", '--config must name a .ts, .js or .mjs file (got "x.json")')}\n`,
+      `${failureText("HAMUR_E0008", '--config must name a .ts, .js or .mjs file (got "x.json")')}\n`,
     )
     const info = await hamur(["info", app.root, "--config", "hamur.staging.config.ts"], { cwd: app.root })
     expect(info.stdout).toMatch(/^Config\s+\S*hamur\.staging\.config\.ts$/m)
@@ -2351,32 +2335,32 @@ describe("--config, --log-level, --set, debug and the rc file", () => {
       hamur(["build", app.root, ...args], { cwd: app.root }).then((result) => [result.code, result.stderr])
     expect(await run("--set", "app.baseURL=https://x")).toEqual([
       1,
-      `error: ${diagnostic("HAMUR_E0018", 'Invalid config (hamur.config.ts):\n  --set app.baseURL=https://x: app.baseURL must be a path such as "/docs/" (got "https://x")')}\n`,
+      `${failureText("HAMUR_E0018", 'Invalid config (hamur.config.ts):\n  --set app.baseURL=https://x: app.baseURL must be a path such as "/docs/" (got "https://x")')}\n`,
     ])
     expect(await run("--set", "app.baseURL")).toEqual([
-      1,
-      `error: ${diagnostic("HAMUR_E0010", '--set needs key=value (got "app.baseURL")')}\n`,
+      2,
+      `${failureText("HAMUR_E0010", '--set needs key=value (got "app.baseURL")')}\n`,
     ])
-    expect(await run("--set")).toEqual([1, `error: ${diagnostic("HAMUR_E0067", "--set needs a value")}\n`])
+    expect(await run("--set")).toEqual([2, `${failureText("HAMUR_E0067", "--set needs a value")}\n`])
     expect(await run("--set", "rootDir=x")).toEqual([
-      1,
-      `error: ${diagnostic("HAMUR_E0013", "--set rootDir: rootDir is the [root] argument")}\n`,
+      2,
+      `${failureText("HAMUR_E0013", "--set rootDir: rootDir is the [root] argument")}\n`,
     ])
     expect(await run("--set", "extends=./base")).toEqual([
-      1,
-      `error: ${diagnostic("HAMUR_E0013", "--set extends: layers load before overrides apply; set it in the config file")}\n`,
+      2,
+      `${failureText("HAMUR_E0013", "--set extends: layers load before overrides apply; set it in the config file")}\n`,
     ])
     expect(await run("--set", "$production.ssr=false")).toEqual([
-      1,
-      `error: ${diagnostic("HAMUR_E0012", "--set $production: blocks are read from the config file")}\n`,
+      2,
+      `${failureText("HAMUR_E0012", "--set $production: blocks are read from the config file")}\n`,
     ])
     expect(await run("--set", "__proto__.ssr=false")).toEqual([
       1,
-      `error: ${diagnostic("HAMUR_E0011", '--set __proto__.ssr=false: "__proto__" cannot be a key')}\n`,
+      `${failureText("HAMUR_E0011", '--set __proto__.ssr=false: "__proto__" cannot be a key')}\n`,
     ])
     expect(await run("--set", "app.constructor=1")).toEqual([
       1,
-      `error: ${diagnostic("HAMUR_E0011", '--set app.constructor=1: "constructor" cannot be a key')}\n`,
+      `${failureText("HAMUR_E0011", '--set app.constructor=1: "constructor" cannot be a key')}\n`,
     ])
     expect(await Bun.file(join(app.root, ".output/hamur.json")).exists()).toBe(false)
   }, 60_000)
@@ -2399,8 +2383,8 @@ describe("--config, --log-level, --set, debug and the rc file", () => {
     }
     const loud = await hamur(["build", app.root, "--log-level", "loud"], { cwd: app.root })
     expect([loud.code, loud.stderr]).toEqual([
-      1,
-      `error: ${diagnostic("HAMUR_E0069", '--log-level must be one of "trace", "debug", "info", "warn", "error", "fatal", "silent" (got "loud")')}\n`,
+      2,
+      `${failureText("HAMUR_E0069", '--log-level must be one of "trace", "debug", "info", "warn", "error", "fatal", "silent" (got "loud")')}\n`,
     ])
   }, 90_000)
 
@@ -2431,9 +2415,9 @@ export default { framework: "fake", modules: [changer, quiet], debug: { template
         `export default { framework: "fake", devServer: { port: 5000 } };`,
       )
       const env = { ...cleanEnv(), HOME: home }
-      const info = await hamur(["info", app.root, "--json"], { cwd: app.root, env })
+      const info = await hamur(["info", app.root, "--format", "json"], { cwd: app.root, env })
       expect(info.code, info.stderr).toBe(0)
-      expect(JSON.parse(info.stdout).rc).toEqual([join(app.root, ".hamurrc"), join(home, ".hamurrc")])
+      expect(JSON.parse(info.stdout).result.rc).toEqual([join(app.root, ".hamurrc"), join(home, ".hamurrc")])
       const text = await hamur(["info", app.root], { cwd: app.root, env })
       expect(text.stdout).toContain(`rc:\n  ${join(app.root, ".hamurrc")}\n  ${join(home, ".hamurrc")}\n`)
       const load = join(import.meta.dir, "../packages/hamur/src/config/load.ts")
@@ -2451,11 +2435,214 @@ export default { framework: "fake", modules: [changer, quiet], debug: { template
       const built = await hamur(["build", app.root], { cwd: app.root, env })
       expect([built.code, built.stderr]).toEqual([
         1,
-        "error: ~/.hamurrc:2: " + diagnostic("HAMUR_E0036", '"ssr" ' + RC_ONLY) + "\n",
+        failureText("HAMUR_E0036", '"ssr" ' + RC_ONLY, "~/.hamurrc:2") + "\n",
       ])
       expect(await Bun.file(join(app.root, ".output/hamur.json")).exists()).toBe(false)
     } finally {
       await rm(home, { recursive: true, force: true })
     }
   }, 60_000)
+})
+
+describe("output for every reader", () => {
+  /** No agent, no CI and no HAMUR_FORMAT, so the reader is the pipe or the terminal the test gives. */
+  const person = (extra: Record<string, string> = {}) => {
+    const { HAMUR_FORMAT: _format, FORCE_COLOR: _force, ...env } = cleanEnv()
+    return { ...env, AI_AGENT: "0", CI: "false", TERM: "xterm-256color", ...extra }
+  }
+
+  test("hamur biuld exits 2 with HAMUR_E0233, its fix and page, and names hamur --help", async () => {
+    const result = await hamur(["biuld"], { env: person() })
+    expect(result).toEqual({
+      code: 2,
+      stdout: "next: hamur --help   (lists the commands)\n",
+      stderr: [
+        'error: HAMUR_E0233 Unknown command "biuld"; run hamur --help for the commands',
+        "  fix: Check the spelling, or run `hamur --help`.",
+        "  see: https://server.hamur.dev/errors/HAMUR_E0233",
+        "",
+      ].join("\n"),
+    })
+  })
+
+  test("hamur build --nope exits 2 with HAMUR_E0234 and names hamur build --help", async () => {
+    const app = await fakeApp({})
+    const result = await hamur(["build", app.root, "--nope"], { env: person() })
+    expect(result.code).toBe(2)
+    expect(result.stderr).toBe(
+      failureText("HAMUR_E0234", "Unknown option --nope for hamur build; run hamur build --help for its flags") + "\n",
+    )
+    expect(result.stdout).toBe("next: hamur build --help   (lists its flags)\n")
+  })
+
+  test("hamur info --json exits 2 with HAMUR_E0238", async () => {
+    const app = await fakeApp({})
+    const result = await hamur(["info", app.root, "--json"], { env: person() })
+    expect([result.code, result.stderr]).toEqual([
+      2,
+      failureText("HAMUR_E0238", "--json is replaced by --format json") + "\n",
+    ])
+  })
+
+  test("info and routes --format json stay one document while a module logs and prints at load and at setup", async () => {
+    const talk = `import { useLogger } from "hamur/kit";
+useLogger("talk").info("loaded");
+console.log("printed at load");
+export default { meta: { name: "talk" }, setup() { useLogger("talk").info("set up"); console.log("printed at setup"); } };`
+    const app = await fakeApp(
+      { "modules/talk.ts": talk },
+      `import talk from "./modules/talk.ts";\nexport default { framework: "fake", modules: [talk] };`,
+    )
+    for (const command of ["info", "routes"]) {
+      const result = await hamur([command, app.root, "--format", "json"], { cwd: app.root, env: person() })
+      expect(result.code, result.stderr).toBe(0)
+      const document = JSON.parse(result.stdout) as { schema: string; status: string; result: unknown }
+      expect([document.schema, document.status]).toEqual([`hamur.${command}/1`, "ok"])
+      expect(document.result).not.toBeNull()
+      expect(result.stderr).toContain("printed at load")
+    }
+  }, 60_000)
+
+  test("a failure that is not the call's fault exits 1 with fix: and see:", async () => {
+    const result = await hamur(["build", "/nonexistent-hamur-root"], { env: person() })
+    expect([result.code, result.stderr]).toEqual([
+      1,
+      failureText("HAMUR_E0016", "Root directory not found: /nonexistent-hamur-root") + "\n",
+    ])
+    expect(result.stdout).toBe("")
+  })
+
+  test("FORCE_COLOR=1 colours error: on a pipe; an empty NO_COLOR does not stop colour on a TTY", async () => {
+    const forced = await hamur(["biuld"], { env: person({ FORCE_COLOR: "1" }) })
+    expect(forced.stderr).toStartWith("\x1b[31merror:\x1b[39m HAMUR_E0233")
+    let text = ""
+    const decoder = new TextDecoder()
+    const { NO_COLOR: _off, ...env } = person()
+    const proc = Bun.spawn([process.execPath, bin, "biuld"], {
+      env: { ...env, NO_COLOR: "" },
+      terminal: { data: (_terminal, data) => void (text += decoder.decode(data)) },
+    })
+    expect(await proc.exited).toBe(2)
+    await Bun.sleep(100)
+    expect(text).toContain("\x1b[31merror:\x1b[39m HAMUR_E0233")
+  })
+
+  test("AI_AGENT gives the agent report; GitHub Actions gives annotations", async () => {
+    const agent = await hamur(["biuld"], { env: person({ AI_AGENT: "claude-code_2-1-332_agent" }) })
+    expect(agent).toEqual({
+      code: 2,
+      stdout: [
+        "hamur: action required. 1 error.",
+        'error HAMUR_E0233 Unknown command "biuld"; run hamur --help for the commands. fix: Check the spelling, or run `hamur --help`.',
+        "next: hamur --help   (lists the commands)",
+        "",
+      ].join("\n"),
+      stderr: "",
+    })
+    const actions = await hamur(["biuld"], { env: person({ CI: "true", GITHUB_ACTIONS: "true" }) })
+    expect(actions.stderr.split("\n")[0]).toBe(
+      '::error title=HAMUR_E0233 Hamur has no such command::Unknown command "biuld"; run hamur --help for the commands%0Afix: Check the spelling, or run `hamur --help`.%0Ahttps://server.hamur.dev/errors/HAMUR_E0233',
+    )
+  })
+})
+
+describe("commands that run until stopped, and output a child writes", () => {
+  const reader = (extra: Record<string, string> = {}) => {
+    const { HAMUR_FORMAT: _format, FORCE_COLOR: _force, ...env } = cleanEnv()
+    return { ...env, AI_AGENT: "0", CI: "false", ...extra }
+  }
+
+  /** Reads stdout until `until` matches, then sends SIGTERM and returns everything both streams wrote. */
+  async function stopWhen(args: string[], env: Record<string, string>, until: RegExp) {
+    const proc = Bun.spawn([process.execPath, bin, ...args], { env, stdout: "pipe", stderr: "pipe" })
+    const stderr = new Response(proc.stderr).text()
+    const decoder = new TextDecoder()
+    let stdout = ""
+    let seen = false
+    const timer = setTimeout(() => proc.kill("SIGKILL"), 30_000)
+    for await (const chunk of proc.stdout) {
+      stdout += decoder.decode(chunk, { stream: true })
+      if (!seen && until.test(stdout)) {
+        seen = true
+        proc.kill("SIGTERM")
+      }
+    }
+    const code = await proc.exited
+    clearTimeout(timer)
+    return { seen, code, stdout, stderr: await stderr }
+  }
+
+  test("dev, dev logs -f, preview and build --watch refuse --format json with exit 2", async () => {
+    const app = await fakeApp({})
+    for (const [args, words] of [
+      [["dev", app.root], "dev"],
+      [["dev", "logs", app.root, "-f"], "dev logs"],
+      [["preview", app.root], "preview"],
+      [["build", app.root, "--watch"], "build"],
+      [["generate", app.root, "--watch"], "generate"],
+    ] as const) {
+      const result = await hamur([...args, "--format", "json"], { env: reader() })
+      expect(result.code, words).toBe(2)
+      const document = JSON.parse(result.stdout) as {
+        status: string
+        diagnostics: Array<{ code: string; message: string }>
+      }
+      expect([document.status, document.diagnostics], words).toMatchObject([
+        "action_required",
+        [
+          {
+            code: "HAMUR_E0239",
+            message: `hamur ${words} runs until it is stopped and has no JSON document; use --format jsonl`,
+          },
+        ],
+      ])
+    }
+  }, 60_000)
+
+  test("an agent reads preview's URL while it serves, and the server's own stdout goes to stderr", async () => {
+    const root = await previewApp("bun")
+    await writeFile(
+      join(root, ".output/server/index.mjs"),
+      `console.log("printed by the server");\nBun.serve({ port: Number(process.env.PORT), hostname: process.env.HOST, fetch: () => new Response("bun") });\n`,
+    )
+    try {
+      const agent = await stopWhen(["preview", root], reader({ AI_AGENT: "codex" }), /➜ Local: /)
+      expect(agent.seen).toBe(true)
+      expect(agent.stdout).not.toContain("printed by the server")
+      expect(agent.stderr).toContain("printed by the server")
+      const jsonl = await stopWhen(["preview", root, "--format", "jsonl"], reader(), /➜ Local: /)
+      expect(jsonl.seen).toBe(true)
+      const records = jsonl.stdout
+        .trimEnd()
+        .split("\n")
+        .map((line) => JSON.parse(line) as { type: string })
+      expect([records[0]!.type, records.at(-1)!.type]).toEqual(["start", "end"])
+      expect(jsonl.stderr).toContain("printed by the server")
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  }, 60_000)
+
+  test("build --cpu-prof --format json is the document of the profiled build, failure included", async () => {
+    const app = await fakeApp({ "app/pages/bad.ts": `import x from "./nothere";\nexport default () => x;\n` })
+    const result = await hamur(["build", app.root, "--cpu-prof", "--format", "json"], { cwd: app.root, env: reader() })
+    expect(result.code).toBe(1)
+    const document = JSON.parse(result.stdout) as { status: string; exitCode: number; counts: { errors: number } }
+    expect([document.status, document.exitCode]).toEqual(["failed", 1])
+    expect(document.counts.errors).toBeGreaterThan(0)
+  }, 90_000)
+
+  test("console.log of a page prerendered in a worker goes to stderr in json", async () => {
+    const app = await fakeApp(
+      {
+        "app/pages/index.ts": `export default () => { console.log("logged by a page"); return "<h1>home</h1>"; };`,
+        "app/pages/about.ts": `export default () => { console.log("logged by a page"); return "<h1>about</h1>"; };`,
+      },
+      `export default { framework: "fake", preset: "static", prerender: { workers: 2, routes: ["/about"] } };`,
+    )
+    const result = await hamur(["build", app.root, "--format", "json"], { cwd: app.root, env: reader() })
+    expect(result.code, result.stderr).toBe(0)
+    expect(JSON.parse(result.stdout).status).toBe("ok")
+    expect(result.stderr).toContain("logged by a page")
+  }, 90_000)
 })

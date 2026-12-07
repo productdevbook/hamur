@@ -16,6 +16,8 @@ export const db: Command = {
   usage: "hamur db <migrate|status|new <name>> [root] [--connection <name>] [--prod] [--mode <name>] [--debug]",
   positional: "root",
   positionals: 3,
+  subcommands: SUBCOMMANDS,
+  rootOf: ([command, ...rest]) => rest[command === "new" ? 1 : 0],
   loadsConfig: true,
   options: { connection: { type: "string" }, prod: { type: "boolean" }, mode: { type: "string" } },
   async run({ positionals, values, debug, config, out }) {
@@ -48,7 +50,7 @@ export const db: Command = {
           command,
           ...(name === undefined ? {} : { name }),
           ...(typeof values.connection === "string" ? { connection: values.connection } : {}),
-          out,
+          out: out.line,
         },
         hamur,
       )

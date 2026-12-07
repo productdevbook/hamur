@@ -153,6 +153,8 @@ export async function previewHamur(options: PreviewHamurOptions = {}): Promise<H
     CLI,
     "preview",
     resolve(options.rootDir ?? "."),
+    "--format",
+    "text",
     ...(options.port === undefined ? [] : ["--port", String(options.port)]),
     ...(options.host ? ["--host", options.host] : []),
   ]

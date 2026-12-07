@@ -73,7 +73,7 @@ test("an app that is not Astro fails with exit 1 and names astro.config.*", asyn
   const { code, err } = await hamur("migrate", "astro", empty)
   expect(code).toBe(1)
   expect(err[0]).toStartWith(
-    `error: HAMUR_E0201 ${empty} has no astro.config.* and no "astro" in package.json; is it an Astro app?;`,
+    `error: HAMUR_E0201 ${empty} has no astro.config.* and no "astro" in package.json; is it an Astro app?\n`,
   )
   expect(await readdir(empty)).toEqual([])
 })

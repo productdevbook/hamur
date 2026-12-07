@@ -22,7 +22,7 @@ beforeAll(async () => {
 afterAll(() => rm(base, { recursive: true, force: true }))
 
 async function build(root: string) {
-  const proc = Bun.spawn([process.execPath, BIN, "build", root, "--preset", "bun", "--trace", "--json"], {
+  const proc = Bun.spawn([process.execPath, BIN, "build", root, "--preset", "bun", "--trace"], {
     cwd: root,
     env: { ...process.env, NODE_ENV: "production", SOURCE_DATE_EPOCH: "1700000000" },
     stdout: "pipe",

@@ -1,6 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { textOutput } from "../../../../tests/utils/cli-output.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { existsSync } from "node:fs"
@@ -247,7 +248,7 @@ export default defineModule({
     `import hooks from "./modules/hooks.ts";
 export default { framework: "fake", modules: [hooks], hooks: { "config:resolved": () => { (globalThis.__hamurModuleLog ??= []).push("config:resolved (config)"); } } };`,
   )
-  await buildCommand.run({ root, values: {}, debug: false, config: {}, out: () => {} } as never)
+  await buildCommand.run({ root, values: {}, debug: false, config: {}, out: textOutput() } as never)
   expect(log()).toEqual([
     "config:resolved (config)",
     "setup",
@@ -510,7 +511,7 @@ import x from "./modules/x.ts";
 export default { framework: "fake", modules: [first, x] };`,
   )
   await expect(
-    buildCommand.run({ root, values: {}, debug: false, config: {}, out: () => {} } as never),
+    buildCommand.run({ root, values: {}, debug: false, config: {}, out: textOutput() } as never),
   ).rejects.toThrow("supports vue")
   expect(log()).toEqual([])
 })
@@ -580,7 +581,7 @@ export default { framework: "fake", modules: [a, bare] };`,
     values: {},
     debug: false,
     config: {},
-    out: (line: string) => lines.push(line),
+    out: textOutput((line) => void lines.push(line)),
   } as never)
   expect(lines.slice(lines.indexOf("Modules:"), lines.indexOf("Layers:"))).toEqual([
     "Modules:",

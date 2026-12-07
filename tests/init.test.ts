@@ -8,7 +8,8 @@ import { run } from "../packages/hamur/src/cli/index.ts"
 import pkg from "../packages/hamur/package.json" with { type: "json" }
 import { linkPackages } from "./utils/app.ts"
 import { track } from "./utils/processes.ts"
-import { diagnostic, type DiagnosticCode } from "../packages/hamur/src/shared/diagnostics.ts"
+import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics.ts"
+import { failureText } from "../packages/hamur/src/cli/output.ts"
 
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const libraries = ["react", "vue", "preact", "svelte", "solid", "html", "angular"]
@@ -223,10 +224,10 @@ describe("hamur init", () => {
 
   test("rejects a missing or unknown framework", async () => {
     const missing = await hamur(parent, "init", join(parent, "none"))
-    expect(missing.code).toBe(1)
+    expect(missing.code).toBe(2)
     expect(missing.stderr).toContain("--framework")
     const unknown = await hamur(parent, "init", join(parent, "none"), "--framework", "ember")
-    expect(unknown.code).toBe(1)
+    expect(unknown.code).toBe(2)
     expect(unknown.stderr).toContain("ember")
   })
 })
@@ -403,8 +404,8 @@ describe("hamur init --template", () => {
         "vue",
       )
       expect([vue.code, vue.stderr.trim()]).toEqual([
-        1,
-        `error: ${diagnostic("HAMUR_E0170", 'Starter "blog" has no vue version; it supports react, html')}`,
+        2,
+        `${failureText("HAMUR_E0170", 'Starter "blog" has no vue version; it supports react, html')}`,
       ])
       const unknown = await hamurWith(
         env,
@@ -417,8 +418,8 @@ describe("hamur init --template", () => {
         "react",
       )
       expect([unknown.code, unknown.stderr.trim()]).toEqual([
-        1,
-        `error: ${diagnostic("HAMUR_E0164", 'Unknown starter "nope"; use one of: basic, blog, docs, api, graphql, i18n, realtime, saas')}`,
+        2,
+        `${failureText("HAMUR_E0164", 'Unknown starter "nope"; use one of: basic, blog, docs, api, graphql, i18n, realtime, saas')}`,
       ])
       expect(served.paths).toEqual([])
       const missing = await hamurWith(
@@ -433,7 +434,7 @@ describe("hamur init --template", () => {
       )
       expect([missing.code, missing.stderr.trim()]).toEqual([
         1,
-        "error: " + diagnostic("HAMUR_E0145", "Cannot download @hamur/starters " + pkg.version + ": 404 Not Found"),
+        failureText("HAMUR_E0145", "Cannot download @hamur/starters " + pkg.version + ": 404 Not Found"),
       ])
       expect(await readdir(join(parent, "blog-404")).catch(() => undefined)).toBeUndefined()
     } finally {
@@ -486,7 +487,7 @@ describe("hamur init --template", () => {
     expect([result.code, result.err]).toEqual([
       1,
       [
-        `error: ${diagnostic("HAMUR_E0157", 'Template archive "https://example.com/t.tar.gz" has no package.json or hamur.config.ts at its root')}`,
+        `${failureText("HAMUR_E0157", 'Template archive "https://example.com/t.tar.gz" has no package.json or hamur.config.ts at its root')}`,
       ],
     ])
   })
@@ -513,7 +514,7 @@ describe("hamur init --template", () => {
       const result = await init(dir, "--template", "gh:acme/site#v2")
       expect([result.code, result.err]).toEqual([
         1,
-        ["error: " + diagnostic(code, 'Template archive "gh:acme/site#v2" ' + message)],
+        [failureText(code, 'Template archive "gh:acme/site#v2" ' + message)],
       ])
       expect(await readdir(dir).catch(() => undefined)).toBeUndefined()
     }
@@ -538,7 +539,7 @@ describe("hamur init --template", () => {
     const result = await init(clash, "--template", "gh:acme/site#v2")
     expect([result.code, result.err]).toEqual([
       1,
-      [`error: ${diagnostic("HAMUR_E0158", 'The template has a file "lib" and a file inside it, "lib/a.ts"')}`],
+      [`${failureText("HAMUR_E0158", 'The template has a file "lib" and a file inside it, "lib/a.ts"')}`],
     ])
     expect(await readdir(clash).catch(() => undefined)).toBeUndefined()
 
@@ -549,7 +550,7 @@ describe("hamur init --template", () => {
     const forced = await init(occupied, "--template", "gh:acme/site#v2", "--force")
     expect(forced.code).toBe(1)
     expect(forced.err[0]).toMatch(
-      /^error: (HAMUR_E0160 app in .* is a file; hamur init would write app\/pages\/index\.ts inside it; see \S+\/errors\/HAMUR_E0160|HAMUR_E0161 hamur\.config\.ts in .* is a folder; hamur init would write a file there; see \S+\/errors\/HAMUR_E0161)$/,
+      /^error: (HAMUR_E0160 app in .* is a file; hamur init would write app\/pages\/index\.ts inside it|HAMUR_E0161 hamur\.config\.ts in .* is a folder; hamur init would write a file there)\n {2}fix: .+\n {2}see: \S+\/errors\/HAMUR_E016[01]$/,
     )
     expect((await readdir(occupied)).sort()).toEqual(["app", "hamur.config.ts"])
   })
@@ -574,8 +575,8 @@ describe("hamur init --template", () => {
     answer(tarball(SITE))
     const result = await init(join(parent, "bad-spec"), "--template", "github:x")
     expect([result.code, result.err]).toEqual([
-      1,
-      [`error: ${diagnostic("HAMUR_E0152", 'Template "github:x" must be github:<owner>/<repo>[/<path>][#<ref>]')}`],
+      2,
+      [`${failureText("HAMUR_E0152", 'Template "github:x" must be github:<owner>/<repo>[/<path>][#<ref>]')}`],
     ])
     expect(seen).toEqual([])
   })
@@ -603,8 +604,8 @@ describe("hamur init --template", () => {
     expect(npm.stdout).toContain("npm install && npm run dev")
     const pip = await hamur(parent, "init", join(parent, "pip-app"), "--framework", "html", "--package-manager", "pip")
     expect([pip.code, pip.stderr.trim()]).toEqual([
-      1,
-      `error: ${diagnostic("HAMUR_E0167", '--package-manager must be one of "bun", "npm", "pnpm", "yarn" (got "pip")')}`,
+      2,
+      `${failureText("HAMUR_E0167", '--package-manager must be one of "bun", "npm", "pnpm", "yarn" (got "pip")')}`,
     ])
   })
 
@@ -714,7 +715,7 @@ describe("create-hamur", () => {
     async () => {
       const path = await shim("failing", 'shift\nexec "' + process.execPath + '" "' + bin + '" "$@"\n')
       const result = await createWith(path, join(parent, "created-bad"), "--framework", "ember")
-      expect(result.code).toBe(1)
+      expect(result.code).toBe(2)
       expect(result.stderr).toContain("ember")
     },
   )

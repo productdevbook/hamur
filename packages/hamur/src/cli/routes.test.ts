@@ -89,7 +89,7 @@ test("hamur deploy refuses an output built with --routes", async () => {
 
 test("--routes with no pattern or with a pattern that matches no page fails", async () => {
   const empty = await hamur("build", routed.root, "--routes", " , ")
-  expect(empty.code).toBe(1)
+  expect(empty.code).toBe(2)
   expect(empty.stderr).toContain('error: HAMUR_E0081 --routes needs patterns such as "/blog/**"')
   const none = await hamur("build", routed.root, "--routes", "/nope")
   expect(none.code).toBe(1)

@@ -16,6 +16,8 @@ export const i18n: Command = {
   usage: "hamur i18n extract [root] [--check] [--prune] [--mode <name>] [--debug]",
   positional: "root",
   positionals: 2,
+  subcommands: SUBCOMMANDS,
+  rootOf: (positionals) => positionals[1],
   loadsConfig: true,
   options: { check: { type: "boolean" }, prune: { type: "boolean" }, mode: { type: "string" } },
   async run({ positionals, values, debug, config, out }) {
@@ -37,7 +39,10 @@ export const i18n: Command = {
         throw new CliError("HAMUR_E0102", NEEDS)
       }
       const { runI18nCommand } = (await import(entry)) as { runI18nCommand: RunI18nCommand }
-      return await runI18nCommand({ command, check: values.check === true, prune: values.prune === true, out }, hamur)
+      return await runI18nCommand(
+        { command, check: values.check === true, prune: values.prune === true, out: out.line },
+        hamur,
+      )
     } finally {
       await hamur.hooks.callHook("close")
     }

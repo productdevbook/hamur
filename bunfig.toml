@@ -6,7 +6,7 @@ pathIgnorePatterns = [
   "apps/web/samples/authz/**",
   "apps/web/samples/mail/**",
 ]
-preload = ["./tests/utils/vue-sfc.ts", "./tests/utils/cleanup.ts"]
+preload = ["./tests/utils/vue-sfc.ts", "./tests/utils/cleanup.ts", "./tests/utils/format.ts"]
 
 [fmt]
 printWidth = 120

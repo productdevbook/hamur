@@ -45,6 +45,7 @@ export const migrate: Command = {
   usage: "hamur migrate <from> [dir] [--write] [--dry-run] [--force] [--debug]",
   positional: "dir",
   positionals: 2,
+  rootOf: (positionals) => positionals[1],
   options: {
     write: { type: "boolean" },
     "dry-run": { type: "boolean" },
@@ -74,19 +75,19 @@ export const migrate: Command = {
     if (!write) {
       const report = reportText(source, migration)
       if (dry) {
-        out(report.slice(0, -1))
+        out.line(report.slice(0, -1))
         return 0
       }
       await writeReport(real, report)
-      out(summaryLine(source, migration))
-      out(`Wrote ${REPORT}`)
+      out.line(summaryLine(source, migration))
+      out.line(`Wrote ${REPORT}`)
       return 0
     }
     await checkPlan(real, dir, plan)
     if (dry) {
-      for (const line of planDiff(plan)) out(line)
-      out(`would ${summaryLine(source, migration)}`)
-      out(
+      for (const line of planDiff(plan)) out.line(line)
+      out.line(`would ${summaryLine(source, migration)}`)
+      out.line(
         `would ${writeLine(plan)
           .replace(/^Rewrote/, "rewrite")
           .replace(", moved", ", move")}`,
@@ -97,8 +98,8 @@ export const migrate: Command = {
       throw new CliError("HAMUR_E0205", `${dir} has uncommitted changes; commit them first, or pass --force`)
     await writePlan(real, plan)
     await writeReport(real, reportText(source, migration, true))
-    out(summaryLine(source, migration))
-    out(`${writeLine(plan)} (${REPORT})`)
+    out.line(summaryLine(source, migration))
+    out.line(`${writeLine(plan)} (${REPORT})`)
     return 0
   },
 }

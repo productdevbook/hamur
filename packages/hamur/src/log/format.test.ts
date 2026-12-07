@@ -122,10 +122,17 @@ test("pretty colours warn yellow, error red, debug dim, info not at all", () => 
   expect(formatPretty(record({ level: "warn", msg: "w" }))).toBe("w")
 })
 
-test("colour only on a TTY with NO_COLOR unset", () => {
+test("colour: off under NODE_ENV=test, then FORCE_COLOR, a non-empty NO_COLOR, TERM=dumb, else the TTY", () => {
   expect(useColor(true, {})).toBe(true)
   expect(useColor(true, { NO_COLOR: "1" })).toBe(false)
-  expect(useColor(true, { NO_COLOR: "" })).toBe(false)
+  expect(useColor(true, { NO_COLOR: "" })).toBe(true)
+  expect(useColor(true, { TERM: "dumb" })).toBe(false)
   expect(useColor(false, {})).toBe(false)
   expect(useColor(undefined, {})).toBe(false)
+  expect(useColor(false, { FORCE_COLOR: "1" })).toBe(true)
+  expect(useColor(false, { FORCE_COLOR: "1", NO_COLOR: "1" })).toBe(true)
+  expect(useColor(true, { FORCE_COLOR: "0" })).toBe(false)
+  expect(useColor(true, { FORCE_COLOR: "false" })).toBe(false)
+  expect(useColor(true, { FORCE_COLOR: "" })).toBe(true)
+  expect(useColor(true, { NODE_ENV: "test", FORCE_COLOR: "1" })).toBe(false)
 })

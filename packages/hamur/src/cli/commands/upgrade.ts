@@ -97,18 +97,18 @@ async function fix({ root, values, config: flags, out }: CommandContext): Promis
   const plan = await planFixes(real, roots, skip, fixes)
   await checkPlan(real, root, plan)
   const dry = values["dry-run"] === true
-  if (dry) for (const line of planDiff(plan)) out(line)
+  if (dry) for (const line of planDiff(plan)) out.line(line)
   else if (plan.changes.length) {
     if (values.force !== true && uncommitted(real))
       throw new CliError("HAMUR_E0205", `${root} has uncommitted changes; commit them first, or pass --force`)
     await writePlan(real, plan, "upgrade")
   }
-  if (!plan.fixed.length && !plan.left.length) out("No deprecated API in use")
+  if (!plan.fixed.length && !plan.left.length) out.line("No deprecated API in use")
   for (const { id, uses, files } of plan.fixed)
-    out(
+    out.line(
       `${id}: ${dry ? "would rewrite " + counted(uses, "use") : counted(uses, "use") + " rewritten"} in ${counted(files, "file")}`,
     )
-  for (const { path, line, id, reason } of plan.left) out(`  ${path}:${line} ${id}: ${reason}`)
+  for (const { path, line, id, reason } of plan.left) out.line(`  ${path}:${line} ${id}: ${reason}`)
   return 0
 }
 
@@ -297,18 +297,18 @@ export const upgrade: Command = {
     notes.push(...kept, ...overrideNotes(manifest))
 
     if (!edits.length) {
-      for (const note of notes) out(note)
-      out("Already on hamur " + target)
+      for (const note of notes) out.line(note)
+      out.line("Already on hamur " + target)
       return 0
     }
     const next = rewriteRanges(source, edits)
 
     if (values["dry-run"] === true) {
-      for (const line of unifiedDiff("package.json", source, next)) out(line)
-      for (const line of changes) out("would change " + line)
-      if (await hasAgentsBlock(rootDir)) out("would change AGENTS.md")
-      for (const note of notes) out(note)
-      out("Changelog " + changelog)
+      for (const line of unifiedDiff("package.json", source, next)) out.line(line)
+      for (const line of changes) out.line("would change " + line)
+      if (await hasAgentsBlock(rootDir)) out.line("would change AGENTS.md")
+      for (const note of notes) out.line(note)
+      out.line("Changelog " + changelog)
       return 0
     }
 
@@ -327,7 +327,7 @@ export const upgrade: Command = {
       const child = Bun.spawn([bin, "install"], {
         cwd: rootDir,
         stdin: "inherit",
-        stdout: "inherit",
+        stdout: out.childStdout,
         stderr: "inherit",
       })
       const code = await child.exited
@@ -339,17 +339,17 @@ export const upgrade: Command = {
     }
     const running = await liveDevLock(join(rootDir, ".hamur"))
     if (running)
-      out("Kept .hamur/: hamur dev runs there (pid " + running.pid + "); run hamur dev stop and hamur cleanup")
+      out.line("Kept .hamur/: hamur dev runs there (pid " + running.pid + "); run hamur dev stop and hamur cleanup")
     else await removeTree(join(rootDir, ".hamur"))
-    for (const line of changes) out(line)
-    out(
+    for (const line of changes) out.line(line)
+    out.line(
       values["no-install"] === true
         ? "AGENTS.md not updated; run hamur agents after the install"
         : await agentsStep(rootDir),
     )
-    for (const note of notes) out(note)
-    out("Changelog " + changelog)
-    out("Then run hamur upgrade --fix to rewrite uses of deprecated APIs")
+    for (const note of notes) out.line(note)
+    out.line("Changelog " + changelog)
+    out.line("Then run hamur upgrade --fix to rewrite uses of deprecated APIs")
     return 0
   },
 }

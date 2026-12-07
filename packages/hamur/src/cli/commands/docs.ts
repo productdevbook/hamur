@@ -18,10 +18,11 @@ export const docs: Command = {
   summary: "Print the URL of a docs page",
   usage: "hamur docs [topic] [--open]",
   positional: "topic",
+  rootOf: () => undefined,
   options: { open: { type: "boolean" }, debug: { type: "boolean" } },
   async run({ positionals, values, out }) {
     const url = docsURL(positionals[0])
-    out(url)
+    out.line(url)
     if (values.open === true) openUrl(url)
   },
 }
