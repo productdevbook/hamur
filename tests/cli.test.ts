@@ -1060,7 +1060,11 @@ describe("hamur task", () => {
     const run = (...args: string[]) => hamur(["task", "run", ...args, "--port", port, app.root])
     expect(await run("echo", "--payload", '{"a":1}')).toMatchObject({ code: 0, stdout: '{"a":1}\n' })
     const json = await run("echo", "--payload", '{"a":1}', "--format", "json")
-    expect(JSON.parse(json.stdout)).toMatchObject({ schema: "hamur.task-run/1", status: "ok", result: { result: { a: 1 } } })
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      schema: "hamur.task-run/1",
+      status: "ok",
+      result: { result: { a: 1 } },
+    })
     expect(await run("map")).toMatchObject({ code: 0, stdout: '["$M",1,["$B","2"]]\n' })
     expect(await run("echo")).toMatchObject({ code: 0, stdout: "" })
     const failed = await run("fail")
