@@ -284,3 +284,63 @@ test("src/cli writes to stdout only through output.ts", () => {
   const writers = files.filter((file) => /process\.stdout\.write|console\.log/.test(readFileSync(file, "utf8")))
   expect(writers).toEqual([])
 })
+
+describe("progress", () => {
+  const terminal = { stdin: { isTTY: true }, stdout: { isTTY: true }, stderr: { isTTY: true } }
+
+  function progressOf(format: OutputFormat, tty: { isTTY?: boolean }, env: Record<string, string> = {}) {
+    const written: string[] = []
+    const io: Io = {
+      out() {},
+      err() {},
+      errRaw: (text) => void written.push(text),
+      env,
+      stdin: terminal.stdin,
+      stdout: tty,
+      stderr: tty,
+    }
+    const out = createOutput({
+      argv: ["build"],
+      command: "build",
+      io,
+      detection: detectReader({ env, stdin: terminal.stdin, stdout: tty, stderr: tty }),
+      format,
+    })
+    return { out, written }
+  }
+
+  test("on a terminal nothing is written for 2 s, then a grouped line at most every 100 ms, cleared at stop", async () => {
+    const { out, written } = progressOf("text", { isTTY: true })
+    const bar = out.progress("Prerendering", 45_000, "pages")
+    bar.update(1)
+    expect(written).toEqual([])
+    await Bun.sleep(2050)
+    bar.update(1234)
+    expect(written).toEqual(["\r\x1b[2KPrerendering 1,234 of 45,000 pages (2%)"])
+    bar.update(2000)
+    expect(written).toHaveLength(1)
+    await Bun.sleep(120)
+    bar.update(45_000)
+    expect(written.at(-1)).toBe("\r\x1b[2KPrerendering 45,000 of 45,000 pages (100%)")
+    bar.stop()
+    expect(written.at(-1)).toBe("\r\x1b[2K")
+  }, 10_000)
+
+  test("a pipe, a reader that is not a terminal and every format but text get nothing", async () => {
+    const quiet = [
+      progressOf("text", { isTTY: false }),
+      progressOf("agent", { isTTY: true }),
+      progressOf("json", { isTTY: true }),
+      progressOf("jsonl", { isTTY: true }),
+      progressOf("github", { isTTY: true }),
+      progressOf("text", { isTTY: true }, { AI_AGENT: "claude-code" }),
+    ]
+    const bars = quiet.map(({ out }) => out.progress("Prerendering", 10, "pages"))
+    await Bun.sleep(2050)
+    for (const bar of bars) {
+      bar.update(5)
+      bar.stop()
+    }
+    expect(quiet.flatMap(({ written }) => written)).toEqual([])
+  }, 10_000)
+})

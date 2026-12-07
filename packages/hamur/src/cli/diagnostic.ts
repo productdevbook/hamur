@@ -33,6 +33,7 @@ export interface Diagnostic {
 
 const CODED = /^(?:(.+?): )?(HAMUR_[EW]\d{4}) ([\s\S]*?); see (\S+)(?:\n[\s\S]*)?$/
 const POSITIONED = /^([^\s:][^\n]*?):(\d+):(\d+): ([\s\S]*)$/
+const FIRST_POSITION = /^([^\s:][^\n]*?:\d+:\d+): /m
 const LOCATION = /^(.*?)(?::(\d+)(?::(\d+))?)?$/
 
 const isCode = (code: string): code is DiagnosticCode => Object.hasOwn(DIAGNOSTICS, code)
@@ -61,8 +62,10 @@ function located(at: string, rootDir: string): Pick<Diagnostic, "file" | "line" 
   }
 }
 
+/** Without a location of its own, the first `file:line:column: ` line of the text is the place. */
 function coded(code: DiagnosticCode, text: string, at: string | undefined, rootDir: string): Diagnostic {
   const row = rowOf(code)!
+  at ??= FIRST_POSITION.exec(text)?.[1]
   return {
     severity: code[6] === "W" ? "warning" : "error",
     code,

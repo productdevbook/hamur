@@ -59,6 +59,7 @@ import type { FixedParamsTable } from "../shared/fixed-params.ts"
 import type { ShellTable } from "../shared/shells.ts"
 import type { HighlightBlock, HighlightHookResult } from "../markdown/highlight/blocks.ts"
 import type { RouteRuleTable } from "../shared/route-rules.ts"
+import type { Progress } from "../cli/output.ts"
 import { createTrace, type BuildTrace, type TraceArgs } from "./trace.ts"
 import type { BuildReport } from "./route-report.ts"
 import type { PrerenderPage, PrerenderRun, PrerenderedPage } from "./prerender.ts"
@@ -265,6 +266,8 @@ export interface HamurContext {
   routeFilter?: RouteFilter
   /** Every step of the build on a wall clock; the `phase` steps are `BuildReport.phases`. */
   trace: BuildTrace
+  /** The prerender's progress line; a build from code gets a no-op, `hamur build` the terminal's. */
+  progress: (label: string, total: number, unit?: string) => Progress
   debug: boolean
 }
 
@@ -278,6 +281,8 @@ export interface CreateContextOptions extends ConfigFlags {
   debug?: boolean
   /** `hamur build --trace` passes its own, so a context that fails to build still leaves its steps to write. */
   trace?: BuildTrace
+  /** `hamur build` passes `out.progress`; left out, a build from code shows no progress. */
+  progress?: (label: string, total: number, unit?: string) => Progress
 }
 
 export function emptyManifest(): Manifest {
@@ -500,6 +505,7 @@ async function resolveConfig(options: CreateContextOptions, trace = createTrace(
     templates: [],
     manifest: emptyManifest(),
     trace,
+    progress: options.progress ?? (() => ({ update() {}, stop() {} })),
     debug,
   } as unknown as HamurContext
   runHooksInContext(hamur, hooks)

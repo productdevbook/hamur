@@ -1983,3 +1983,31 @@ test("an ensureStatic page that answers 404 fails the build", async () => {
   )
   await expect(build(await createContext({ rootDir: root }))).rejects.toThrow("/x: 404")
 })
+
+test("the prerender reports its pages to the progress function the context was made with", async () => {
+  const { root } = await app(
+    {
+      "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+      "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
+    },
+    configFor("static"),
+  )
+  const seen: unknown[] = []
+  const hamur = await createContext({
+    rootDir: root,
+    progress(label, total, unit) {
+      seen.push({ label, total, unit })
+      return { update: (done) => void seen.push(done), stop: () => void seen.push("stop") }
+    },
+  })
+  await build(hamur)
+  expect(seen[0]).toEqual({ label: "Prerendering", total: 2, unit: "pages" })
+  expect(seen.slice(1)).toEqual([1, 2, "stop"])
+})
+
+test("a context made without progress prerenders with a no-op", async () => {
+  const { root } = await app({ "app/pages/index.ts": `export default () => "<h1>home</h1>";` }, configFor("static"))
+  const hamur = await createContext({ rootDir: root })
+  expect(hamur.progress("Prerendering", 1).update(1)).toBeUndefined()
+  await build(hamur)
+})

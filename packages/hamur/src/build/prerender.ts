@@ -1481,6 +1481,8 @@ async function prerenderRoutes(
   }
 
   const concurrency = Math.max(1, options.prerender.concurrency) * prerenderWorkers(options.prerender.workers)
+  const bar = checkOnly ? undefined : hamur.progress("Prerendering", seeds.length, "pages")
+  let finished = 0
   let active = 0
   const drain = () =>
     new Promise<void>((done, fail) => {
@@ -1493,6 +1495,7 @@ async function prerenderRoutes(
           visit(queue.shift()!).then(
             () => {
               active--
+              bar?.update(Math.min(++finished, seeds.length))
               pump()
             },
             (error: unknown) => {
@@ -1552,10 +1555,14 @@ async function prerenderRoutes(
     }
   }
 
-  do {
-    await drain()
-    await writeRedirects()
-  } while (queue.length)
+  try {
+    do {
+      await drain()
+      await writeRedirects()
+    } while (queue.length)
+  } finally {
+    bar?.stop()
+  }
 
   if (everything && !checkOnly) await writeFunctionAnswers()
 

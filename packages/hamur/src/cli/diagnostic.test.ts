@@ -69,3 +69,17 @@ test("a log record's level is its severity; one without a code names its logger"
     code: "HAMUR_W1242",
   })
 })
+
+test("a coded error without a location takes the first file:line:column line of its text", () => {
+  const error = new ConfigError(
+    "HAMUR_E0014",
+    "Cannot load hamur.config.ts:\nhamur.config.ts:1:17: Expected identifier\n  1 | export default {{{",
+  )
+  expect(toDiagnostic(error, "/app")).toMatchObject({
+    code: "HAMUR_E0014",
+    file: "hamur.config.ts",
+    line: 1,
+    column: 17,
+  })
+  expect(toDiagnostic(new ConfigError("HAMUR_E0014", "no place here"), "/app").file).toBeUndefined()
+})

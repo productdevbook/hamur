@@ -22,6 +22,8 @@ import { CliError } from "./types.ts"
 export interface Io {
   out(line: string): void
   err(line: string): void
+  /** Text to stderr as it is, for a line rewritten in place; none set when left out. */
+  errRaw?(text: string): void
   /** Read for the reader, the format and colour; none set when left out. */
   env?: Record<string, string | undefined>
   stdin?: { isTTY?: boolean }
@@ -33,6 +35,7 @@ export function processIo(): Io {
   return {
     out: (line) => process.stdout.write(`${line}\n`),
     err: (line) => process.stderr.write(`${line}\n`),
+    errRaw: (text) => process.stderr.write(text),
     env: process.env,
     stdin: process.stdin,
     stdout: process.stdout,
@@ -66,7 +69,8 @@ export interface Output {
   rerun(args: string[]): string
   /** The command runs until it is stopped; refuses `json`. */
   stream(): void
-  progress(label: string, total: number): Progress
+  /** `unit` follows the total: `Prerendering 1,234 of 45,000 pages (2%)`. */
+  progress(label: string, total: number, unit?: string): Progress
   /** `"inherit"` in `text` and `github`; `2`, the parent's stderr, in `agent`, `json` and `jsonl`. */
   readonly childStdout: "inherit" | 2
 }
@@ -150,6 +154,9 @@ function byFirstOfCode(found: Diagnostic[]): Diagnostic[] {
 }
 
 const noProgress: Progress = { update() {}, stop() {} }
+const PROGRESS_DELAY_MS = 2000
+const PROGRESS_EVERY_MS = 100
+const grouped = (count: number) => count.toLocaleString("en-US")
 
 /** The failure block of a coded error: `error: [<at>: ]<code> <text>`, then its row's fix and page. */
 export function failureText(code: DiagnosticCode, text: string, at?: string): string {
@@ -460,7 +467,28 @@ export function createOutput(options: {
           logFormat === false ? { write() {} } : createConsoleSink(logFormat),
         )
     },
-    progress: () => noProgress,
+    progress(label, total, unit) {
+      const raw = io.errRaw
+      if (raw === undefined || detection.reader !== "terminal" || format !== "text" || !io.stderr?.isTTY)
+        return noProgress
+      const began = performance.now()
+      let wrote = 0
+      return {
+        update(done) {
+          const now = performance.now()
+          if (now - began < PROGRESS_DELAY_MS || (wrote > 0 && now - wrote < PROGRESS_EVERY_MS)) return
+          wrote = now
+          const percent = total === 0 ? 100 : Math.floor((done / total) * 100)
+          raw(
+            `\r\x1b[2K${label} ${grouped(done)} of ${grouped(total)}${unit === undefined ? "" : ` ${unit}`} (${percent}%)`,
+          )
+        },
+        stop() {
+          if (wrote > 0) raw("\r\x1b[2K")
+          wrote = 0
+        },
+      }
+    },
     handOff() {
       handedOff = true
       stopListening()
