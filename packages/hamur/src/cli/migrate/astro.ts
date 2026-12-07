@@ -186,7 +186,7 @@ export const astro: MigrationSource = {
       "@astrojs/mdx",
       code("@mdx-js/mdx"),
       "manual",
-      "`bun add -d @mdx-js/mdx`; `.mdx` pages and imports compile with no integration, on an adapter that sets `mdx`, which the shipped adapters get in a later release",
+      "`bun add -d @mdx-js/mdx`; `.mdx` pages and imports compile with no integration, on an adapter that sets `mdx`: React, Preact, Vue or Solid",
     ),
     dependency("@astrojs/sitemap", code("@hamur/seo"), "manual", "the sitemap of `@hamur/seo`"),
     dependency("@astrojs/rss", code("@hamur/seo"), "manual", "the feeds of `@hamur/seo`, or a raw handler"),
