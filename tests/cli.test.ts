@@ -828,6 +828,25 @@ describe("hamur typecheck and build.typecheck", () => {
     expect(lines.filter((line) => line.startsWith("error TS2322 "))).toHaveLength(2)
   }, 120_000)
 
+  test("a counted checker error without a position is still a diagnostic, and counts, result.errors and the verdict agree", async () => {
+    const dir = await starter("react")
+    const tsconfig = (await Bun.file(join(dir, "tsconfig.json")).json()) as { references: Array<{ path: string }> }
+    tsconfig.references.push({ path: "./missing" })
+    await Bun.write(join(dir, "tsconfig.json"), JSON.stringify(tsconfig))
+    const json = await hamur(["typecheck", dir, "--format", "json"], { cwd: dir })
+    expect(json.code).toBe(1)
+    const document = JSON.parse(json.stdout) as {
+      counts: { errors: number }
+      diagnostics: Array<{ code?: string; message: string; file?: string }>
+      result: { errors: number }
+    }
+    expect(document.result.errors).toBeGreaterThan(0)
+    expect(document.counts.errors).toBe(document.result.errors)
+    expect(document.diagnostics.some((d) => d.file === undefined && d.message.includes("missing"))).toBe(true)
+    const agent = await hamur(["typecheck", dir, "--format", "agent"], { cwd: dir })
+    expect(agent.stdout.split("\n")[0]).toStartWith(`hamur typecheck: failed. ${document.result.errors} error`)
+  }, 120_000)
+
   test("build --typecheck and build.typecheck stop a build on a type error; a build without them goes on", async () => {
     const dir = await starter("react")
     await Bun.write(join(dir, "app/pages/a.tsx"), wrong)

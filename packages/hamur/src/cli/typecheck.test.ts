@@ -46,9 +46,32 @@ describe("readErrorLine", () => {
     })
   })
 
-  test("a line that does not parse has no diagnostic; an absolute file is relative to the root", () => {
-    expect(readErrorLine("error TS5083: Cannot read file 'tsconfig.json'.", "tsc")).toBeUndefined()
-    expect(readErrorLine("/work/site/app/a.ts(1,1): error TS1: m", "tsc", "/work/site")?.file).toBe("app/a.ts")
+  test("ngc also prints TS codes in its file:line:col form", () => {
+    expect(readErrorLine("src/app/a.component.ts:3:5 - error TS2322: wrong", "ngc")).toMatchObject({
+      code: "TS2322",
+      file: "src/app/a.component.ts",
+      line: 3,
+      column: 5,
+    })
+  })
+
+  test("a message with line breaks, as svelte-check's machine output gives it, parses whole", () => {
+    expect(readErrorLine("app/a.svelte(4,2): error: first\n  second", "svelte-check")).toMatchObject({
+      message: "first\n  second",
+      file: "app/a.svelte",
+      line: 4,
+      column: 2,
+    })
+  })
+
+  test("a counted line with no position is a diagnostic with its code and no location; an absolute file is relative to the root", () => {
+    expect(readErrorLine("error TS5083: Cannot read file '/x/tsconfig.json'.", "tsc")).toEqual({
+      severity: "error",
+      code: "TS5083",
+      message: "Cannot read file '/x/tsconfig.json'.",
+      source: "tsc",
+    })
+    expect(readErrorLine("/work/site/app/a.ts(1,1): error TS1: m", "tsc", "/work/site").file).toBe("app/a.ts")
   })
 })
 

@@ -35,15 +35,24 @@ const NGC: Checker = {
 }
 
 const ERROR_LINE = /\berror (?:TS|NG)\d+:|\(\d+,\d+\): error: /
-const TSC_LINE = /^(?<file>.+?)\((?<line>\d+),(?<column>\d+)\): error(?: (?<code>TS\d+|NG\d+))?: (?<message>.*)$/
-const NGC_LINE = /^(?<file>.+?):(?<line>\d+):(?<column>\d+) - error (?<code>NG\d+): (?<message>.*)$/
+const TSC_LINE = /^(?<file>.+?)\((?<line>\d+),(?<column>\d+)\): error(?: (?<code>TS\d+|NG\d+))?: (?<message>[\s\S]*)$/
+const NGC_LINE = /^(?<file>.+?):(?<line>\d+):(?<column>\d+) - error (?<code>(?:NG|TS)\d+): (?<message>[\s\S]*)$/
+const BARE_LINE = /\berror (?<code>(?:TS|NG)\d+): (?<message>[\s\S]*)$/
 const SVELTE_START = /^\d+ (WARNING|START|COMPLETED) /
 const SVELTE_ERROR = /^\d+ ERROR ("(?:[^"\\]|\\.)*") (\d+):(\d+) ("(?:[^"\\]|\\.)*")$/
 
-/** One counted checker line as a diagnostic; undefined when it has no file and position to read. */
-export function readErrorLine(line: string, source: string, rootDir = "."): Diagnostic | undefined {
+/** One counted checker line as a diagnostic; a line without a file and position keeps its code and message, or the whole line. */
+export function readErrorLine(line: string, source: string, rootDir = "."): Diagnostic {
   const found = (TSC_LINE.exec(line) ?? NGC_LINE.exec(line))?.groups
-  if (!found) return undefined
+  if (!found) {
+    const bare = BARE_LINE.exec(line)?.groups
+    return {
+      severity: "error",
+      ...(bare ? { code: bare.code } : {}),
+      message: bare ? bare.message! : line.trim(),
+      source,
+    }
+  }
   const file = found.file!
   return {
     severity: "error",
@@ -204,7 +213,7 @@ export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
         seen.add(line)
         result.errors++
         current = readErrorLine(line, checker.bin, root)
-        if (current) result.diagnostics.push(current)
+        result.diagnostics.push(current)
       } else if (skipping && /^\s/.test(line)) continue
       else {
         skipping = false

@@ -111,6 +111,16 @@ test("every other rule reports its message", async () => {
   expect(found.get("HAMUR_W0243")).toBe(`duplicate description "${LONG}" on /dupe-a, /dupe-b`)
 })
 
+test("the same image without alt twice is one finding everywhere: the heading, the diagnostics, the counts and --strict", async () => {
+  const root = await site({ "index.html": page({ body: '<h1>a</h1><img src="/logo.png"><img src="/logo.png">' }) })
+  const json = JSON.parse((await audit(root, "--format", "json")).out)
+  expect(json.diagnostics).toHaveLength(1)
+  expect(json.counts.warnings).toBe(1)
+  const strict = await audit(root, "--strict")
+  expect(strict.out).toContain("1 finding")
+  expect(strict.code).toBe(1)
+})
+
 test("a noindex page listed in sitemap.xml is a finding; redirect pages are skipped", async () => {
   const root = await site({
     "index.html": page({ title: "Home" }),

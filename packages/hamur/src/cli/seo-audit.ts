@@ -180,7 +180,7 @@ export async function auditSite(root: string): Promise<AuditReport | undefined> 
     }
     if (!page.lang) add("lang-missing", path, `${path} has no <html lang>`)
     if (!page.canonical) add("canonical-missing", path, `${path} has no canonical link`)
-    for (const src of page.missingAlt) add("img-alt-missing", path, `${path}: <img src="${src}"> has no alt`)
+    for (const src of new Set(page.missingAlt)) add("img-alt-missing", path, `${path}: <img src="${src}"> has no alt`)
     if (page.h1 !== 1) add("h1-count", path, `${path} has ${page.h1} <h1> elements; a page has one`)
     if (page.noindex && listed.has(normalize(path)))
       add("noindex-in-sitemap", path, `${path} is noindex and listed in sitemap.xml`)
