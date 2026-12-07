@@ -90,6 +90,17 @@ test("the mapping names a client chunk for every segment of the client graph, th
   expect(manifest.manifestHash).toMatch(/^[0-9a-f]{8}$/)
 })
 
+test("a file or folder whose name holds .. builds, its segments in the mapping", () => {
+  const { mapping } = mappingOf(buildDir)!
+  for (const origin of ["app/pages/[...slug].tsx", "app/pages/gallery/@modal/(..)photo/[id].tsx"]) {
+    const symbols = segments()
+      .filter((segment) => segment.origin === origin)
+      .map((segment) => segment.symbol)
+    expect(symbols.length, origin).toBeGreaterThan(1)
+    for (const symbol of symbols) expect(mapping[symbol], `${origin} ${symbol}`).toMatch(/\.js$/)
+  }
+})
+
 test("a default-exported component$ gets the segment <file>_<folder>_component_<hash>.js", () => {
   const names = [...(builtClient(buildDir)?.segments ?? [])]
     .filter(([, segment]) => segment.origin === "app/pages/index.tsx")

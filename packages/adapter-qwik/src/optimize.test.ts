@@ -2,14 +2,16 @@ import { afterAll, expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { readFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import type { AdapterBuildContext, TransformContext } from "hamur/adapter"
-import { setSourceDirs } from "./build-state.ts"
+import { setSourceDirs, stateOf } from "./build-state.ts"
 import {
+  SEGMENT,
   defaultExportFound,
   hoistedSymbols,
   optimizeFilter,
   optimizeStep,
+  segmentPath,
   withExperiments,
   withoutSelfImport,
 } from "./optimize.ts"
@@ -162,6 +164,40 @@ export default component$(() => {
   expect(result.loader).toBe("js")
   expect(result.code).toMatch(/componentQrl\(/)
   expect(result.code).toMatch(/import\("\.\/index\.tsx_pages_component_\w+\.js"\)/)
+})
+
+test("a segment of a file whose folder and name hold .. loads at a path without .., each relative import written from there", async () => {
+  const root = await app({ "app/lib/label.ts": "export const label = (n: number) => `Photo ${n}`\n" })
+  const file = "app/pages/gallery/@modal/(..)photo/[...id].tsx"
+  await run(
+    root,
+    file,
+    `import { component$, useSignal } from "@qwik.dev/core"
+import { label } from "../../../../lib/label.ts"
+export default component$(() => {
+  const count = useSignal(1)
+  return <button onClick$={() => count.value++}>{label(count.value)}</button>
+})
+`,
+  )
+  const segments = [...stateOf(context(root)).segments].filter(([, segment]) => segment.origin === file)
+  expect(segments.length).toBeGreaterThan(1)
+  const relativeImports: string[] = []
+  for (const [path, segment] of segments) {
+    expect(path).not.toContain("..")
+    expect(dirname(path)).toBe(join(root, "app/pages/gallery/@modal/(.%2E)photo"))
+    for (const { path: specifier } of new Bun.Transpiler({ loader: "js" }).scanImports(segment.code)) {
+      if (!specifier.startsWith(".")) continue
+      relativeImports.push(specifier)
+      const target = resolve(dirname(path), specifier)
+      if (SEGMENT.test(target)) expect(stateOf(context(root)).segments.has(segmentPath(target)), specifier).toBe(true)
+      else expect(await Bun.file(target).exists(), specifier).toBe(true)
+    }
+  }
+  expect(relativeImports).toContain("../../../../lib/label.ts")
+  expect(relativeImports.find((specifier) => SEGMENT.test(specifier))).toMatch(
+    /^\.\.\/\(\.\.\)photo\/\[\.\.\.id\]\.tsx_\w+\.js$/,
+  )
 })
 
 test("an optimizer error fails the step with one line naming the file and the code", async () => {
