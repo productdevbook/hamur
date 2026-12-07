@@ -9,6 +9,7 @@ export const seo: Command = {
   positional: "root",
   positionals: 2,
   subcommands: ["audit"],
+  rootOf: (positionals) => positionals[1],
   options: { strict: { type: "boolean" } },
   async run({ positionals, values, out }) {
     const [command = "", ...rest] = positionals

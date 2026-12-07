@@ -341,7 +341,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
         [PREVIEW_HOSTS_ENV]: JSON.stringify(hosts),
       },
       stdin: check ? "ignore" : "inherit",
-      stdout: check ? "ignore" : "inherit",
+      stdout: check ? "ignore" : out.childStdout,
       stderr: "inherit",
     },
   )
@@ -484,6 +484,7 @@ async function servePreview(
 ): Promise<number> {
   const hostname = values.host as string | undefined
   const check = values.check === true
+  if (!check) out.stream()
   const server = await startPreview({
     rootDir: root,
     port,

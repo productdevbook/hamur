@@ -66,8 +66,14 @@ export function useColor(isTTY: boolean | undefined, env: Env): boolean {
   return isTTY === true
 }
 
+let consoleOnStderr = false
+
+/** Whether `consoleToStderr` ran in this thread, so a worker it starts does the same. */
+export const consoleIsOnStderr = (): boolean => consoleOnStderr
+
 /** `console.log`, `console.info` and `console.debug` write to stderr from now on, so stdout holds only what the CLI writes there. */
 export function consoleToStderr(): void {
+  consoleOnStderr = true
   const write = console.error.bind(console)
   console.log = write
   console.info = write

@@ -1,3 +1,4 @@
+import { consoleToStderr } from "../log/index.ts"
 import { settlePrerenderRuns } from "../shared/prerender.ts"
 import {
   answer,
@@ -16,6 +17,7 @@ let base = ""
 async function reply(message: WorkerMessage): Promise<unknown> {
   switch (message.type) {
     case "start":
+      if (message.consoleToStderr) consoleToStderr()
       ;(globalThis as Record<string, unknown>)[message.flag] = true
       serverFetch = await loadServer(message.entry)
       base = message.entry.base

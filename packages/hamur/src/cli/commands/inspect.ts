@@ -7,6 +7,7 @@ export const inspect: Command = {
   usage: "hamur inspect <file> [root] [--target client|server] [--debug]",
   positional: "file",
   positionals: 2,
+  rootOf: (positionals) => positionals[1],
   loadsConfig: true,
   options: { target: { type: "string" } },
   async run({ positionals, values, config, out }) {

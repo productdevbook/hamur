@@ -92,6 +92,7 @@ async function subcommand(
 ): Promise<number> {
   const { rootDir, buildDir } = await buildDirOf(root, config, values)
   if (name === "logs") {
+    if (values.follow === true) out.stream()
     const lines = values.lines as string | undefined
     if (lines !== undefined && (!/^\d+$/.test(lines) || Number(lines) < 1))
       throw new CliError("HAMUR_E0213", `-n must be a positive integer (got ${JSON.stringify(lines)})`)
@@ -250,6 +251,7 @@ export const dev: Command = {
   positional: "root",
   positionals: 2,
   subcommands: [...SUBCOMMANDS],
+  rootOf: ([first, second]) => (first !== undefined && SUBCOMMANDS.has(first) ? second : first),
   loadsConfig: true,
   profiles: true,
   options: {
@@ -280,20 +282,24 @@ export const dev: Command = {
     const inspect = inspectFlag(values)
     // One flag also sets the app logger's level in the processes this command starts.
     if (config.logLevel !== undefined) process.env.HAMUR_LOG_LEVEL = config.logLevel
-    return startDev({
-      rootDir: root,
-      port,
-      host: values.host as string | undefined,
-      dotenv: values.dotenv as string | undefined,
-      mode: values.mode as string | undefined,
-      open,
-      qr: values.qr === true,
-      https: values.https === true,
-      clearScreen: values["clear-screen"] === true,
-      inspect,
-      cpuProf,
-      debug,
-      ...config,
-    })
+    out.stream()
+    return startDev(
+      {
+        rootDir: root,
+        port,
+        host: values.host as string | undefined,
+        dotenv: values.dotenv as string | undefined,
+        mode: values.mode as string | undefined,
+        open,
+        qr: values.qr === true,
+        https: values.https === true,
+        clearScreen: values["clear-screen"] === true,
+        inspect,
+        cpuProf,
+        debug,
+        ...config,
+      },
+      out.childStdout,
+    )
   },
 }

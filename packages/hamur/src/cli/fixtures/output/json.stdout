@@ -39,7 +39,7 @@
   },
   "next": [
     {
-      "command": "hamur seo audit /work/apps/web --strict",
+      "command": "hamur seo audit /work/site --strict",
       "reason": "exits 1 on any finding"
     }
   ]

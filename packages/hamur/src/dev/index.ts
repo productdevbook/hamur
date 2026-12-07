@@ -43,10 +43,10 @@ export interface DevSession {
   stop(): void
 }
 
-/** `hamur dev`: the session until it ends, stopped by SIGINT or SIGTERM. */
-export async function startDev(options: RunnerOptions): Promise<number> {
+/** `hamur dev`: the session until it ends, stopped by SIGINT or SIGTERM. `stdout` is the runner's (see `devSession`). */
+export async function startDev(options: RunnerOptions, stdout: "inherit" | 2 = "inherit"): Promise<number> {
   reportVersionWarnings(options.rootDir)
-  const session = devSession(options)
+  const session = devSession(options, stdout)
   const stop = () => session.stop()
   process.on("SIGINT", stop)
   process.on("SIGTERM", stop)
@@ -61,8 +61,9 @@ export async function startDev(options: RunnerOptions): Promise<number> {
 /**
  * `Bun.serve` takes dev-bundler plugins only from bunfig `[serve.static]`, read at process start, so the dev
  * server runs in a child `bun --config=.hamur/dev/bunfig.toml` process; it exits with 75 to be restarted.
+ * `stdout` is the runner's: the terminal's, or the CLI's stderr when stdout holds a format's records.
  */
-export function devSession(options: RunnerOptions): DevSession {
+export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inherit"): DevSession {
   let child: Bun.Subprocess | undefined
   let stopping = false
   let wake: (() => void) | undefined
@@ -260,7 +261,7 @@ export function devSession(options: RunnerOptions): DevSession {
                 inspect,
               }),
             },
-            stdio: ["inherit", "inherit", "inherit"],
+            stdio: ["inherit", stdout, "inherit"],
             ipc: onReport,
           })
           code = await child.exited

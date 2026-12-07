@@ -25,6 +25,8 @@ export interface Command {
   positionals?: number
   /** The words its first positional can be (`hamur seo audit`); they name the command in its output. */
   subcommands?: readonly string[]
+  /** The app's root among the positionals when it is not the first (`hamur inspect <file> [root]`); `undefined` for `.`. */
+  rootOf?(positionals: string[]): string | undefined
   options: NonNullable<ParseArgsConfig["options"]>
   /** Takes `--config`, `--set` and `--log-level`. */
   loadsConfig?: boolean

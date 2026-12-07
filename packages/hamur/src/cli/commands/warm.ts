@@ -55,6 +55,7 @@ export const warm: Command = {
   usage: "hamur warm <origin> [root] [--routes <file>] [--concurrency <n>] [--debug]",
   positional: "origin",
   positionals: 2,
+  rootOf: (positionals) => positionals[1],
   loadsConfig: true,
   options: { routes: { type: "string" }, concurrency: { type: "string" } },
   async run({ positionals, values, config: flags, out }) {

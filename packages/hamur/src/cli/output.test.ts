@@ -29,12 +29,12 @@ async function fake(format: OutputFormat, scenario = "fail") {
   return { stdout: versionless(stdout), stderr: versionless(stderr), code }
 }
 
-function capture(format: OutputFormat, env: Record<string, string> = {}) {
+function capture(format: OutputFormat, env: Record<string, string> = {}, argv = ["build", "site"]) {
   const stdout: string[] = []
   const stderr: string[] = []
   const io: Io = { out: (line) => void stdout.push(line), err: (line) => void stderr.push(line), env }
   const out = createOutput({
-    argv: ["build", "apps/web"],
+    argv,
     command: "build",
     io,
     detection: detectReader({ env, stdin: {}, stdout: {}, stderr: {} }),
@@ -60,6 +60,25 @@ describe("one fake command in every format", () => {
     expect(JSON.parse(result.stdout).status).toBe("action_required")
   })
 
+  test("SIGTERM in json writes the whole document, larger than a pipe holds, to a reader that is slow, and exits 143", async () => {
+    const proc = Bun.spawn([process.execPath, COMMAND, "json", "big-sigterm"], {
+      stdout: "pipe",
+      stderr: "ignore",
+      env: { PATH: process.env.PATH ?? "" },
+    })
+    const reader = proc.stdout.getReader()
+    const chunks: Uint8Array[] = []
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(value)
+      await Bun.sleep(5)
+    }
+    const document = JSON.parse(Buffer.concat(chunks).toString("utf8"))
+    expect(await proc.exited).toBe(143)
+    expect([document.exitCode, document.result.rows.length]).toEqual([143, 20_000])
+  })
+
   test("SIGTERM in agent writes the report at once, interrupted, and exits 143", async () => {
     const result = await fake("agent", "sigterm")
     expect(result.code).toBe(143)
@@ -72,7 +91,7 @@ describe("one fake command in every format", () => {
 describe("the agent report", () => {
   test("300 warnings of two codes keep the verdict first, one line of each code, and the hidden line last, within the budget", () => {
     const { out, stdout } = capture("agent")
-    out.found("build", "/work/apps/web")
+    out.found("build", "/work/site")
     for (let index = 0; index < 300; index++)
       out.diagnostic({
         severity: "warning",
@@ -87,7 +106,7 @@ describe("the agent report", () => {
     expect(stdout[0]).toBe("hamur build: ok. 300 warnings.")
     expect(stdout[1]).toStartWith("warning HAMUR_W1227 app/pages/p0.tsx warning number 0 ")
     expect(stdout[2]).toStartWith("warning HAMUR_W1242 app/pages/p1.tsx warning number 1 ")
-    expect(stdout.at(-1)).toMatch(/^hidden: \d+ warnings, 1 line\. rerun: hamur build apps\/web --format json$/)
+    expect(stdout.at(-1)).toMatch(/^hidden: \d+ warnings, 1 line\. rerun: hamur build site --format json$/)
     expect(stdout).not.toContain("Built .output")
   })
 
@@ -124,7 +143,7 @@ describe("the agent report", () => {
 describe("GitHub annotations", () => {
   test("escape the message and the properties, name the file from the workspace, and stop at 10 a level with a notice", () => {
     const { out, stderr } = capture("github", { GITHUB_WORKSPACE: "/work" })
-    out.found("build", "/work/apps/web")
+    out.found("build", "/work/site")
     out.diagnostic({
       severity: "warning",
       code: "TS2322",
@@ -135,7 +154,7 @@ describe("GitHub annotations", () => {
     })
     out.diagnostic({ severity: "error", message: "no code, no file" })
     expect(stderr).toEqual([
-      "::warning title=TS2322,file=apps/web/app/a%2Cb%3Ac.ts,line=4,col=7::100%25 wrong:%0D%0Asecond, line",
+      "::warning title=TS2322,file=site/app/a%2Cb%3Ac.ts,line=4,col=7::100%25 wrong:%0D%0Asecond, line",
       "::error::no code, no file",
     ])
     for (let index = 0; index < 11; index++) out.diagnostic({ severity: "error", message: `error ${index}` })
@@ -159,6 +178,56 @@ describe("GitHub annotations", () => {
     expect(coded.stderr).toEqual(["::warning file=app/x.ts::m"])
     out.end(1)
     coded.out.end(0)
+  })
+})
+
+describe("rerun", () => {
+  test("quotes every word outside a strict safe set, so a pasted line cannot redirect, glob or expand", () => {
+    const { out } = capture("text", {}, [
+      "build",
+      "site",
+      "--set",
+      "title=a>b",
+      "--x=[1]",
+      "=x",
+      "a*",
+      "~/x",
+      "!x",
+      "#x",
+      "{a,b}",
+      "it's",
+      "",
+    ])
+    expect(out.rerun(["--debug"])).toBe(
+      `hamur build site --set 'title=a>b' '--x=[1]' '=x' 'a*' '~/x' '!x' '#x' '{a,b}' 'it'\\''s' '' --debug`,
+    )
+    out.end(0)
+  })
+})
+
+describe("a command that runs until stopped", () => {
+  test("in agent, lines and a failure are written as they happen, and there is no report", () => {
+    const { out, stdout } = capture("agent")
+    out.stream()
+    out.line("Watching for changes")
+    expect(stdout).toEqual(["Watching for changes"])
+    const code = out.fail(new CliError("HAMUR_E0083", '--routes "/x" matches no page'))
+    expect(stdout.slice(1)).toEqual([
+      'error HAMUR_E0083 --routes "/x" matches no page. fix: Pass a route of the app, such as `--routes /about`.',
+    ])
+    out.end(code)
+    expect(stdout).toHaveLength(2)
+  })
+})
+
+describe("handOff", () => {
+  test("a command whose child writes the output writes no document of its own", () => {
+    for (const format of ["json", "jsonl", "agent", "text"] as const) {
+      const { out, stdout } = capture(format)
+      out.handOff()
+      out.end(1)
+      expect(stdout, format).toEqual([])
+    }
   })
 })
 

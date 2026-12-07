@@ -4,6 +4,6 @@
 {"type":"line","text":"checked 2 pages in 0.1 s"}
 {"type":"diagnostic","severity":"warning","code":"HAMUR_W1242","title":"A load file has an export Hamur does not read","message":"Unknown export \"laod\" in app/pages/x.load.ts (did you mean \"load\"?)","file":"app/pages/x.load.ts","line":3,"column":14,"fix":"Rename the export to the name the message suggests, or remove it.","docs":"https://server.hamur.dev/errors/HAMUR_W1242"}
 {"type":"log","time":"<time>","level":"warn","msg":"sitemap.xml lists 3 pages that were not prerendered","name":"seo"}
-{"type":"next","command":"hamur seo audit /work/apps/web --strict","reason":"exits 1 on any finding"}
+{"type":"next","command":"hamur seo audit /work/site --strict","reason":"exits 1 on any finding"}
 {"type":"diagnostic","severity":"error","code":"HAMUR_E0236","title":"--format names no output format","message":"--format must be one of text, agent, json, jsonl, github (got \"yaml\")","fix":"Pass one of the five formats.","docs":"https://server.hamur.dev/errors/HAMUR_E0236"}
 {"type":"end","status":"action_required","exitCode":2,"counts":{"errors":1,"warnings":1},"result":{"pages":2}}

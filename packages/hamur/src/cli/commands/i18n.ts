@@ -17,6 +17,7 @@ export const i18n: Command = {
   positional: "root",
   positionals: 2,
   subcommands: SUBCOMMANDS,
+  rootOf: (positionals) => positionals[1],
   loadsConfig: true,
   options: { check: { type: "boolean" }, prune: { type: "boolean" }, mode: { type: "string" } },
   async run({ positionals, values, debug, config, out }) {

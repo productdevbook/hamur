@@ -27,6 +27,7 @@ import {
   type RedirectPageProps,
   type ShellBuild,
 } from "../shared/prerender.ts"
+import { consoleIsOnStderr } from "../log/index.ts"
 import { stringify } from "../shared/serialize.ts"
 import { realPath, WASM_DIR } from "./paths.ts"
 
@@ -212,7 +213,7 @@ export async function inProcessServer(entry: ServerEntry): Promise<PrerenderServ
 
 /** What the main thread asks a prerender worker to do. */
 export type WorkerCommand =
-  | { type: "start"; entry: ServerEntry; flag: string }
+  | { type: "start"; entry: ServerEntry; flag: string; consoleToStderr: boolean }
   | { type: "ask"; ask: PrerenderAsk }
   | { type: "calls" }
   | { type: "settle" }
@@ -318,7 +319,8 @@ export async function workerPool(
       })
       slots.push(slot)
     }
-    await Promise.all(slots.map((slot) => send(slot, { type: "start", entry, flag })))
+    const toStderr = consoleIsOnStderr()
+    await Promise.all(slots.map((slot) => send(slot, { type: "start", entry, flag, consoleToStderr: toStderr })))
   } catch (error) {
     close()
     throw error

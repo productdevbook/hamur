@@ -1,5 +1,5 @@
 [hamur] app/pages/x.load.ts:3:14: HAMUR_W1242 Unknown export "laod" in app/pages/x.load.ts (did you mean "load"?); see https://server.hamur.dev/errors/HAMUR_W1242
-::warning title=HAMUR_W1242 A load file has an export Hamur does not read,file=apps/web/app/pages/x.load.ts,line=3,col=14::Unknown export "laod" in app/pages/x.load.ts (did you mean "load"?)%0Afix: Rename the export to the name the message suggests, or remove it.%0Ahttps://server.hamur.dev/errors/HAMUR_W1242
+::warning title=HAMUR_W1242 A load file has an export Hamur does not read,file=site/app/pages/x.load.ts,line=3,col=14::Unknown export "laod" in app/pages/x.load.ts (did you mean "load"?)%0Afix: Rename the export to the name the message suggests, or remove it.%0Ahttps://server.hamur.dev/errors/HAMUR_W1242
 [seo] sitemap.xml lists 3 pages that were not prerendered
 ::error title=HAMUR_E0236 --format names no output format::--format must be one of text, agent, json, jsonl, github (got "yaml")%0Afix: Pass one of the five formats.%0Ahttps://server.hamur.dev/errors/HAMUR_E0236
 error: HAMUR_E0236 --format must be one of text, agent, json, jsonl, github (got "yaml")

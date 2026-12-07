@@ -13,6 +13,7 @@ import { recordDiagnostic, rowOf, sameDiagnostic, toDiagnostic, type Diagnostic 
 import { DIAGNOSTICS, diagnosticURL, type DiagnosticCode } from "../shared/diagnostics.ts"
 import type { PromptIO } from "./prompt.ts"
 import type { Detection, OutputFormat } from "./reader.ts"
+import { drainAndExit } from "./exit.ts"
 import { CliError } from "./types.ts"
 
 /** Where the CLI writes, and what it reads to decide how; a test passes a fake terminal. */
@@ -75,6 +76,8 @@ export interface CommandOutput extends Output {
   end(code: number): number
   /** A thrown value as its diagnostic; returns its exit code. */
   fail(error: unknown): number
+  /** A child process writes this command's output from here on; this one writes nothing more to stdout. */
+  handOff(): void
 }
 
 type Status = "ok" | "failed" | "action_required"
@@ -91,7 +94,9 @@ const cut = (text: string) => (text.length > LINE_MAX ? `${text.slice(0, LINE_MA
 const isWarnOrUp = (record: LogRecord) =>
   record.level === "warn" || record.level === "error" || record.level === "fatal"
 const beforeDashes = (argv: string[]) => (argv.includes("--") ? argv.slice(0, argv.indexOf("--")) : argv)
-const shellWord = (word: string) => (/^[\w@%+=:,./<>[\]-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`)
+/** zsh expands a word that starts with `=`, so it is quoted too. */
+const shellWord = (word: string) =>
+  /^[\w@%+:,./-][\w@%+=:,./-]*$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`
 const escapeData = (text: string) => text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")
 const escapeProperty = (text: string) => escapeData(text).replaceAll(":", "%3A").replaceAll(",", "%2C")
 
@@ -176,6 +181,7 @@ export function createOutput(options: {
   let streaming = false
   let started = false
   let ended: number | undefined
+  let handedOff = false
   const annotated = { error: 0, warning: 0 }
   const skipped = { error: 0, warning: 0 }
 
@@ -289,7 +295,7 @@ export function createOutput(options: {
     const code = signal === "SIGINT" ? 130 : 143
     summaryText = `interrupted by ${signal} after ${((performance.now() - startedAt) / 1000).toFixed(1)} s`
     finish(code)
-    setTimeout(() => process.exit(code), 0)
+    void drainAndExit(code)
   }
   const listening = format === "agent" || format === "json" || format === "jsonl"
   if (listening) for (const signal of signals) process.once(signal, onSignal)
@@ -382,6 +388,7 @@ export function createOutput(options: {
     ended = code
     stopListening()
     if (sink) setBuildLogSink(undefined)
+    if (handedOff) return
     const status = statusOf(code)
     const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length
     const counts = { errors, warnings: diagnostics.length - errors }
@@ -461,6 +468,12 @@ export function createOutput(options: {
         )
     },
     progress: () => noProgress,
+    handOff() {
+      handedOff = true
+      stopListening()
+      if (sink) setBuildLogSink(undefined)
+      if (format !== "text" && format !== "github") consoleToStderr()
+    },
     found(given, root) {
       words = given
       rootDir = resolve(root)
@@ -474,12 +487,13 @@ export function createOutput(options: {
       const diagnostic = toDiagnostic(error, rootDir)
       if (debug && error instanceof Error && error.stack) diagnostic.stack = error.stack
       const usage = diagnostic.code !== undefined && rowOf(diagnostic.code)?.usage === true
+      collect(diagnostic)
+      if (format === "agent" && streaming) for (const text of findingLines(diagnostic)) io.out(text)
       if (usage && !nexts.length) {
         const name = diagnostic.code === "HAMUR_E0233" ? undefined : words?.split(" ")[0]
         if (name === undefined) addNext("hamur --help", "lists the commands")
         else addNext(`hamur ${name} --help`, "lists its flags")
       }
-      collect(diagnostic)
       if (format === "text" || format === "github") {
         const block =
           diagnostic.docs === undefined

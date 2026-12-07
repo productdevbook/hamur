@@ -2545,3 +2545,104 @@ export default { meta: { name: "talk" }, setup() { useLogger("talk").info("set u
     )
   })
 })
+
+describe("commands that run until stopped, and output a child writes", () => {
+  const reader = (extra: Record<string, string> = {}) => {
+    const { HAMUR_FORMAT: _format, FORCE_COLOR: _force, ...env } = cleanEnv()
+    return { ...env, AI_AGENT: "0", CI: "false", ...extra }
+  }
+
+  /** Reads stdout until `until` matches, then sends SIGTERM and returns everything both streams wrote. */
+  async function stopWhen(args: string[], env: Record<string, string>, until: RegExp) {
+    const proc = Bun.spawn([process.execPath, bin, ...args], { env, stdout: "pipe", stderr: "pipe" })
+    const stderr = new Response(proc.stderr).text()
+    const decoder = new TextDecoder()
+    let stdout = ""
+    let seen = false
+    const timer = setTimeout(() => proc.kill("SIGKILL"), 30_000)
+    for await (const chunk of proc.stdout) {
+      stdout += decoder.decode(chunk, { stream: true })
+      if (!seen && until.test(stdout)) {
+        seen = true
+        proc.kill("SIGTERM")
+      }
+    }
+    const code = await proc.exited
+    clearTimeout(timer)
+    return { seen, code, stdout, stderr: await stderr }
+  }
+
+  test("dev, dev logs -f, preview and build --watch refuse --format json with exit 2", async () => {
+    const app = await fakeApp({})
+    for (const [args, words] of [
+      [["dev", app.root], "dev"],
+      [["dev", "logs", app.root, "-f"], "dev logs"],
+      [["preview", app.root], "preview"],
+      [["build", app.root, "--watch"], "build"],
+      [["generate", app.root, "--watch"], "generate"],
+    ] as const) {
+      const result = await hamur([...args, "--format", "json"], { env: reader() })
+      expect(result.code, words).toBe(2)
+      const document = JSON.parse(result.stdout) as {
+        status: string
+        diagnostics: Array<{ code: string; message: string }>
+      }
+      expect([document.status, document.diagnostics], words).toMatchObject([
+        "action_required",
+        [
+          {
+            code: "HAMUR_E0239",
+            message: `hamur ${words} runs until it is stopped and has no JSON document; use --format jsonl`,
+          },
+        ],
+      ])
+    }
+  }, 60_000)
+
+  test("an agent reads preview's URL while it serves, and the server's own stdout goes to stderr", async () => {
+    const root = await previewApp("bun")
+    await writeFile(
+      join(root, ".output/server/index.mjs"),
+      `console.log("printed by the server");\nBun.serve({ port: Number(process.env.PORT), hostname: process.env.HOST, fetch: () => new Response("bun") });\n`,
+    )
+    try {
+      const agent = await stopWhen(["preview", root], reader({ AI_AGENT: "codex" }), /➜ Local: /)
+      expect(agent.seen).toBe(true)
+      expect(agent.stdout).not.toContain("printed by the server")
+      expect(agent.stderr).toContain("printed by the server")
+      const jsonl = await stopWhen(["preview", root, "--format", "jsonl"], reader(), /➜ Local: /)
+      expect(jsonl.seen).toBe(true)
+      const records = jsonl.stdout
+        .trimEnd()
+        .split("\n")
+        .map((line) => JSON.parse(line) as { type: string })
+      expect([records[0]!.type, records.at(-1)!.type]).toEqual(["start", "end"])
+      expect(jsonl.stderr).toContain("printed by the server")
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  }, 60_000)
+
+  test("build --cpu-prof --format json is the document of the profiled build, failure included", async () => {
+    const app = await fakeApp({ "app/pages/bad.ts": `import x from "./nothere";\nexport default () => x;\n` })
+    const result = await hamur(["build", app.root, "--cpu-prof", "--format", "json"], { cwd: app.root, env: reader() })
+    expect(result.code).toBe(1)
+    const document = JSON.parse(result.stdout) as { status: string; exitCode: number; counts: { errors: number } }
+    expect([document.status, document.exitCode]).toEqual(["failed", 1])
+    expect(document.counts.errors).toBeGreaterThan(0)
+  }, 90_000)
+
+  test("console.log of a page prerendered in a worker goes to stderr in json", async () => {
+    const app = await fakeApp(
+      {
+        "app/pages/index.ts": `export default () => { console.log("logged by a page"); return "<h1>home</h1>"; };`,
+        "app/pages/about.ts": `export default () => { console.log("logged by a page"); return "<h1>about</h1>"; };`,
+      },
+      `export default { framework: "fake", preset: "static", prerender: { workers: 2, routes: ["/about"] } };`,
+    )
+    const result = await hamur(["build", app.root, "--format", "json"], { cwd: app.root, env: reader() })
+    expect(result.code, result.stderr).toBe(0)
+    expect(JSON.parse(result.stdout).status).toBe("ok")
+    expect(result.stderr).toContain("logged by a page")
+  }, 90_000)
+})

@@ -43,6 +43,7 @@ const WATCH_ARM_MS = 2000
 
 async function watchBuild(ctx: CommandContext, overrides: HamurConfig, generate: boolean): Promise<number> {
   if (ctx.values.docker) throw new CliError("HAMUR_E0076", "--docker cannot be combined with --watch")
+  ctx.out.stream()
   let latest: HamurContext | undefined
   const first = async () => {
     const started = performance.now()
@@ -68,9 +69,10 @@ async function watchBuild(ctx: CommandContext, overrides: HamurConfig, generate:
     if (ctx.config.configFile !== undefined) args.push("--config", ctx.config.configFile)
     for (const entry of ctx.config.set ?? []) args.push("--set", entry)
     if (ctx.config.logLevel !== undefined) args.push("--log-level", ctx.config.logLevel)
+    args.push("--format", ctx.out.format)
     child = Bun.spawn([process.execPath, ...args], {
       stdin: "ignore",
-      stdout: ctx.out.childStdout,
+      stdout: "inherit",
       stderr: "inherit",
     })
     const code = await child.exited

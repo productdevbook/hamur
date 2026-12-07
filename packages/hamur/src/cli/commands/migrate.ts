@@ -45,6 +45,7 @@ export const migrate: Command = {
   usage: "hamur migrate <from> [dir] [--write] [--dry-run] [--force] [--debug]",
   positional: "dir",
   positionals: 2,
+  rootOf: (positionals) => positionals[1],
   options: {
     write: { type: "boolean" },
     "dry-run": { type: "boolean" },

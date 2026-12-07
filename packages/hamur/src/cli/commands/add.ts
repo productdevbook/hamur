@@ -112,6 +112,7 @@ export const add: Command = {
   usage: `hamur add <${TEMPLATES.join("|")}> <name> [root] [--force] [--route <path>] [--method <name>] [--loader] [--debug]`,
   positional: "root",
   positionals: 3,
+  rootOf: ([template = "", ...rest]) => rest[NO_NAME.includes(template) ? 0 : 1],
   options: {
     force: { type: "boolean" },
     route: { type: "string" },

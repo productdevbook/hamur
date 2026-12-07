@@ -157,6 +157,7 @@ export const task: Command = {
   positional: "root",
   positionals: 3,
   subcommands: SUBCOMMANDS,
+  rootOf: ([command, ...rest]) => rest[command === "run" || command === "retry" ? 1 : 0],
   loadsConfig: true,
   options: {
     payload: { type: "string" },

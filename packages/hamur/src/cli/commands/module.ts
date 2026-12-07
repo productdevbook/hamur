@@ -233,6 +233,7 @@ export const moduleCommand: Command = {
   positional: "name",
   positionals: 1000,
   subcommands: ["add", "search"],
+  rootOf: () => undefined,
   options: {
     "dry-run": { type: "boolean" },
     "no-install": { type: "boolean" },

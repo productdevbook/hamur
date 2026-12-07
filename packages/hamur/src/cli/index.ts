@@ -190,10 +190,7 @@ async function runCommand(command: Command, given: string[], out: CommandOutput)
     const debug = values.debug === true
     const sub =
       positionals[0] !== undefined && command.subcommands?.includes(positionals[0]) ? positionals[0] : undefined
-    out.found(
-      sub === undefined ? command.name : `${command.name} ${sub}`,
-      (sub === undefined ? positionals[0] : positionals.length > 1 ? positionals.at(-1) : undefined) ?? ".",
-    )
+    out.found(sub === undefined ? command.name : `${command.name} ${sub}`, commandRoot(command, positionals))
     const most = command.positionals ?? 1
     if (positionals.length > most) throw new CliError("HAMUR_E0068", `Unexpected argument: ${positionals[most]}`)
     const root = positionals[0] ?? "."
@@ -218,11 +215,11 @@ async function runCommand(command: Command, given: string[], out: CommandOutput)
         mode: named.mode as string | undefined,
         ...config,
       })
+      out.handOff()
       return await runProfiled(
         [command.name, ...given, "--format", out.format],
         { dir: join(loaded.buildDir, "profiles"), md: markdown },
         loaded.rootDir,
-        out.childStdout,
       )
     }
     const result = await command.run({
@@ -239,6 +236,10 @@ async function runCommand(command: Command, given: string[], out: CommandOutput)
     setBuildLogLevel(previousLevel)
   }
 }
+
+/** The app's root among a command's positionals: its `rootOf`, else the first, `.` when none is given. */
+export const commandRoot = (command: Command, positionals: string[]): string =>
+  (command.rootOf ? command.rootOf(positionals) : positionals[0]) ?? "."
 
 const REPORT_NOTE = new Set(["build", "generate"])
 

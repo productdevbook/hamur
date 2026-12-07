@@ -17,6 +17,7 @@ export const db: Command = {
   positional: "root",
   positionals: 3,
   subcommands: SUBCOMMANDS,
+  rootOf: ([command, ...rest]) => rest[command === "new" ? 1 : 0],
   loadsConfig: true,
   options: { connection: { type: "string" }, prod: { type: "boolean" }, mode: { type: "string" } },
   async run({ positionals, values, debug, config, out }) {

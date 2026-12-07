@@ -4,7 +4,9 @@ import { chmod, mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
+import { commandRoot } from "./index.ts"
 import { failureText } from "./output.ts"
+import { findCommand } from "./registry.ts"
 
 const bin = join(import.meta.dir, "../../bin/hamur.ts")
 let root: string
@@ -385,4 +387,27 @@ test("create-key --env adds one line and the second run says it is set", async (
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test("the root of each command is its root positional, not its first", () => {
+  const rootOf = (name: string, ...positionals: string[]) => commandRoot(findCommand(name)!, positionals)
+  expect(rootOf("build", "site")).toBe("site")
+  expect(rootOf("build")).toBe(".")
+  expect(rootOf("inspect", "app/pages/index.vue", "site")).toBe("site")
+  expect(rootOf("inspect", "app/pages/index.vue")).toBe(".")
+  expect(rootOf("add", "page", "about", "site")).toBe("site")
+  expect(rootOf("add", "error", "site")).toBe("site")
+  expect(rootOf("warm", "https://example.com", "site")).toBe("site")
+  expect(rootOf("migrate", "nuxt", "site")).toBe("site")
+  expect(rootOf("db", "new", "add_users", "site")).toBe("site")
+  expect(rootOf("db", "new", "add_users")).toBe(".")
+  expect(rootOf("db", "migrate", "site")).toBe("site")
+  expect(rootOf("task", "run", "db:seed", "site")).toBe("site")
+  expect(rootOf("task", "list", "site")).toBe("site")
+  expect(rootOf("i18n", "extract", "site")).toBe("site")
+  expect(rootOf("seo", "audit", "site")).toBe("site")
+  expect(rootOf("dev", "site")).toBe("site")
+  expect(rootOf("dev", "logs", "site")).toBe("site")
+  expect(rootOf("module", "add", "i18n")).toBe(".")
+  expect(rootOf("docs", "routing")).toBe(".")
 })

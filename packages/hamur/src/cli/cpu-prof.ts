@@ -35,20 +35,14 @@ const profiles = async (dir: string): Promise<string[]> =>
 
 /**
  * Runs `hamur <argv>` again under `bun --cpu-prof` with `prof` in `CPU_PROF_ENV`, forwards SIGINT and SIGTERM to it, and logs
- * `Profile written: <path>` for every profile that appeared in `prof.dir` once it ended. Returns its exit code. The child's
- * stdout is `stdout`, the command output's `childStdout`.
+ * `Profile written: <path>` for every profile that appeared in `prof.dir` once it ended. Returns its exit code.
  */
-export async function runProfiled(
-  argv: string[],
-  prof: CpuProf,
-  rootDir: string,
-  stdout: "inherit" | 2 = "inherit",
-): Promise<number> {
+export async function runProfiled(argv: string[], prof: CpuProf, rootDir: string): Promise<number> {
   await mkdir(prof.dir, { recursive: true })
   const before = new Set(await profiles(prof.dir))
   const child = Bun.spawn([process.execPath, ...cpuProfArgs(prof), process.argv[1]!, ...argv], {
     env: { ...process.env, [CPU_PROF_ENV]: JSON.stringify(prof) },
-    stdio: ["inherit", stdout, "inherit"],
+    stdio: ["inherit", "inherit", "inherit"],
   })
   const forward = (signal: NodeJS.Signals) => () => child.kill(signal)
   const onInt = forward("SIGINT")
