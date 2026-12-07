@@ -311,6 +311,8 @@ interface Lexical {
   packages: string[]
 }
 
+const STAMP_MARGIN_MS = 100
+
 /**
  * The import guard. The client build refuses server-only modules (`.server` files, `serverDir`, `server`
  * folders, `hamur/server`, `node:*`, `bun:*`, `server-only` markers, `build.importProtection.client.deny`); the server
@@ -361,7 +363,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   )
   let builtTable: DoorTable | undefined
   let builtStamps: Array<[string, string]> = []
-  // A file saved while the table is read gets a stamp no file has, so the next check reads the doors again.
+  // A file saved while the table is read gets a stamp no file has, so the next check reads the doors again; a file system stamps a write up to a few ms before the clock read ahead of it, so the margin covers those too.
   const stampOf = (file: string, since = Infinity) => {
     const info = statSync(file, { throwIfNoEntry: false })
     return !info ? "" : info.mtimeMs >= since ? "?" : `${info.ino}:${info.mtimeMs}:${info.size}`
@@ -369,7 +371,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   // A build's plugin lives for one build; hamur dev keeps the table while the files it was read from stay as they were.
   const doors = () => {
     if (builtTable) return builtTable
-    const started = Date.now()
+    const started = Date.now() - STAMP_MARGIN_MS
     const table = doorTable(hamur)
     if (dev) builtStamps = [...table.inputs].map((file) => [file, stampOf(file, started)])
     return (builtTable = table)

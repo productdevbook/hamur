@@ -179,7 +179,7 @@ export interface DoorTable {
   chains: Map<string, MiddlewareRef[]>
   /** The files `handlerMiddleware` lists; the guard lets exactly these through. */
   listed: Set<string>
-  /** Every file the table was read from, and each door's path whether or not it exists. */
+  /** Every file the table was read from, each door's path whether or not it exists, and the folders a specifier was looked up in. */
   inputs: Set<string>
 }
 
@@ -190,6 +190,7 @@ export function doorTable(hamur: HamurContext): DoorTable {
   const shown = (file: string) => shownPath(rootDir, file)
   const read = new Map<string, DoorEntry[]>()
   const readers = new Map<string, DoorReader>()
+  const searched = new Set<string>()
   const readerOf = (root: DoorRoot): DoorReader => {
     let reader = readers.get(root.door)
     if (!reader) {
@@ -199,7 +200,12 @@ export function doorTable(hamur: HamurContext): DoorTable {
       }
       readers.set(
         root.door,
-        (reader = { owner: root.specifier, shown, foreign, file: (name, door) => rootFile(hamur, name, door) }),
+        (reader = {
+          owner: root.specifier,
+          shown,
+          foreign,
+          file: (name, door) => rootFile(hamur, name, door, searched),
+        }),
       )
     }
     return reader
@@ -282,6 +288,7 @@ export function doorTable(hamur: HamurContext): DoorTable {
   const inputs = new Set([
     ...roots.map(({ door }) => door),
     ...[...readers.values()].flatMap(readFiles),
+    ...searched,
     ...byFile.keys(),
   ])
   return { roots, doors, files, servers, chains, listed, inputs }
@@ -292,13 +299,29 @@ const withChain = (row: ServerFunctionExport, chains: DoorTable["chains"]): Serv
   return chain ? { ...row, chain } : row
 }
 
+const RESOLVE_EXTENSIONS = [".tsx", ".jsx", ".mts", ".ts", ".mjs", ".js", ".cts", ".cjs", ".json"]
+
+/** Bun's resolver keeps the entries it listed, so a file created later is missed; a relative path is looked up here, in Bun's order. */
+function pathFile(base: string): string | undefined {
+  return [
+    base,
+    ...RESOLVE_EXTENSIONS.map((extension) => `${base}${extension}`),
+    ...RESOLVE_EXTENSIONS.map((extension) => join(base, `index${extension}`)),
+  ].find(isFile)
+}
+
 /** A virtual module has no directory, so `#hamur/server-root` names each import by the file its door resolves. */
-function rootFile(hamur: HamurContext, specifier: string, door: string): string {
+function rootFile(hamur: HamurContext, specifier: string, door: string, searched: Set<string>): string {
   const path = mapImport(specifier, door)
+  const local = path.startsWith(".") || isAbsolute(path)
+  const base = resolve(dirname(door), path)
+  if (local) searched.add(dirname(base))
   try {
-    return Bun.resolveSync(path, dirname(door))
+    const file = (local ? pathFile(base) : undefined) ?? Bun.resolveSync(path, dirname(door))
+    if (local) searched.add(dirname(file))
+    return file
   } catch {
-    if (!path.startsWith(".") && !isAbsolute(path)) return path
+    if (!local) return path
     throw new ScanError("HAMUR_E1149", `import from ${q(specifier)}: no such file`, {
       at: shownPath(hamur.options.rootDir, door),
     })
