@@ -375,7 +375,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   }
   // A build's plugin lives for one build; the dev client's keeps the table while the files it was read from stay as they were.
   const doors = () => {
-    if (builtTable) return builtTable
+    if (builtTable && !inputChanged) return builtTable
     const started = Date.now() - STAMP_MARGIN_MS
     const table = doorTable(hamur)
     if (lasting) builtStamps = [...table.inputs].map((file) => [file, stampOf(file, started)])
