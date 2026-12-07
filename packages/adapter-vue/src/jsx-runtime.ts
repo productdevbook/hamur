@@ -1,4 +1,4 @@
-import { Fragment, h } from "vue"
+import { Fragment, Teleport, h } from "vue"
 import type { VNode, VNodeTypes } from "vue"
 
 export { Fragment }
@@ -9,7 +9,7 @@ type Props = Record<string, unknown> & { children?: unknown }
 export function jsx(type: VNodeTypes, props: Props, key?: unknown): VNode {
   const { children, ...rest } = props
   if (key !== undefined) rest.key = key
-  const slotless = typeof type === "string" || type === Fragment || children === undefined
+  const slotless = typeof type === "string" || type === Fragment || type === Teleport || children === undefined
   return h(type as never, rest, slotless ? (children as never) : ({ default: () => children } as never))
 }
 

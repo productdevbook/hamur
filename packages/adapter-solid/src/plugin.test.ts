@@ -189,6 +189,12 @@ describe("compileSolid", () => {
     expect(plain).not.toContain("Dynamic")
   })
 
+  test("an .mdx file that already has a HamurDynamic binding gets another name for the import", async () => {
+    const source = `export const HamurDynamic = 1;\nexport default function MDXContent(props) {\n  const _components = { p: "p", ...props.components };\n  return <_components.p>hi</_components.p>;\n}\n`
+    const server = await compileSolid("/app/pages/p.mdx", source, "server")
+    expect(server).toContain("HamurDynamic2")
+  })
+
   test("on:click on a native element fails with the Babel message naming onClick, the file and the line", async () => {
     const source = `export default function P() {\n  return <button on:click={() => {}}>x</button>;\n}\n`
     const error = (await compileSolid("/app/pages/p.tsx", source, "client").then(
