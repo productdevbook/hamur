@@ -243,6 +243,24 @@ browserDescribe("qwik · routing", () => {
     expect(page.problems()).toEqual([])
   })
 
+  browserTest("the route announcer a Qwik render wrote is hidden once the client binds it", target, async (page) => {
+    await page.gotoScriptFree("/")
+    await page.waitForLines(["Home page"])
+    await page.click("About")
+    await page.waitForLines(["About page"], ["Home page"])
+    await page.waitFor(
+      () => page.evaluate<string>(`document.querySelector("[data-hamur-route-announcer]").textContent`),
+      (message) => message.trim().length > 0,
+      "the route announcer's message",
+    )
+    expect(
+      await page.evaluate<number>(
+        `document.querySelector("[data-hamur-route-announcer]").getBoundingClientRect().height`,
+      ),
+    ).toBeLessThanOrEqual(1)
+    expect(page.problems()).toEqual([])
+  })
+
   browserTest("a blocker keeps its pending navigation when its predicate changes", target, async (page) => {
     await page.gotoScriptFree("/guard")
     await page.waitForLines(["Guard page", "Blocker: unblocked"])

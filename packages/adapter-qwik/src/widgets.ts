@@ -24,7 +24,8 @@ const numberOf = (element: Element, name: string): number | undefined => {
   return value === null || value === "" ? undefined : Number(value)
 }
 
-const unstyled = (element: Element) => !element.hasAttribute("class") && !element.hasAttribute("style")
+/** Qwik's server render writes `class=""` and `style=""` for a prop that was not given, so an empty attribute is none. */
+const unstyled = (element: Element) => !element.getAttribute("class") && !element.getAttribute("style")
 
 function connect(element: HTMLElement, ctx: ClientContext, served: boolean): () => void {
   if (element.hasAttribute(LOADING_INDICATOR)) {
