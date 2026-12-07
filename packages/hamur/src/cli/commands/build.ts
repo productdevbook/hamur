@@ -196,7 +196,7 @@ async function buildOnce(
         hamur.routeFilter = filter
       }
       if (values.typecheck || hamur.options.build.typecheck) {
-        const code = report(await typecheck(hamur), out.line)
+        const code = report(await typecheck(hamur), out)
         if (code !== 0) return code
       }
       return runBuild(hamur, {

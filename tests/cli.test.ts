@@ -795,6 +795,39 @@ describe("hamur typecheck and build.typecheck", () => {
     expect((await hamur(["typecheck", dir], { cwd: dir })).code).toBe(0)
   }, 120_000)
 
+  test("two type errors are two diagnostics in json, two ::error lines in github and two findings in agent", async () => {
+    const dir = await starter("react")
+    await Bun.write(
+      join(dir, "app/pages/a.tsx"),
+      `const x: number = "a";\nconst y: string = 1;\n\nexport default function A() {\n  return <p>{x}{y}</p>;\n}\n`,
+    )
+    const json = await hamur(["typecheck", dir, "--format", "json"], { cwd: dir })
+    expect(json.code).toBe(1)
+    const document = JSON.parse(json.stdout) as {
+      counts: unknown
+      diagnostics: Array<{ code: string; file: string; line: number; column: number; source: string }>
+      result: unknown
+    }
+    expect(document.counts).toEqual({ errors: 2, warnings: 0 })
+    expect(
+      document.diagnostics.map(({ code, file, line, column, source }) => ({ code, file, line, column, source })),
+    ).toEqual([
+      { code: "TS2322", file: "app/pages/a.tsx", line: 1, column: 7, source: "tsc" },
+      { code: "TS2322", file: "app/pages/a.tsx", line: 2, column: 7, source: "tsc" },
+    ])
+    expect(document.result).toEqual({ checkers: ["tsc"], errors: 2, checkerExitCode: expect.any(Number) })
+
+    const github = await hamur(["typecheck", dir, "--format", "github"], { cwd: dir })
+    expect(github.code).toBe(1)
+    expect(github.stderr.split("\n").filter((line) => line.startsWith("::error "))).toHaveLength(2)
+
+    const agent = await hamur(["typecheck", dir, "--format", "agent"], { cwd: dir })
+    expect(agent.code).toBe(1)
+    const lines = agent.stdout.trimEnd().split("\n")
+    expect(lines[0]).toBe("hamur typecheck: failed. 2 errors. Checked with tsc.")
+    expect(lines.filter((line) => line.startsWith("error TS2322 "))).toHaveLength(2)
+  }, 120_000)
+
   test("build --typecheck and build.typecheck stop a build on a type error; a build without them goes on", async () => {
     const dir = await starter("react")
     await Bun.write(join(dir, "app/pages/a.tsx"), wrong)

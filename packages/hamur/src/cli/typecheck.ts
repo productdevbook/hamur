@@ -1,6 +1,9 @@
 import { readdir, realpath } from "node:fs/promises"
-import { delimiter, dirname, join, resolve } from "node:path"
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
 import type { HamurContext } from "../build/context.ts"
+import { shownPath } from "../build/paths.ts"
+import type { Diagnostic } from "./diagnostic.ts"
+import type { Output } from "./output.ts"
 import { CliError } from "./types.ts"
 
 interface Checker {
@@ -32,8 +35,26 @@ const NGC: Checker = {
 }
 
 const ERROR_LINE = /\berror (?:TS|NG)\d+:|\(\d+,\d+\): error: /
+const TSC_LINE = /^(?<file>.+?)\((?<line>\d+),(?<column>\d+)\): error(?: (?<code>TS\d+|NG\d+))?: (?<message>.*)$/
+const NGC_LINE = /^(?<file>.+?):(?<line>\d+):(?<column>\d+) - error (?<code>NG\d+): (?<message>.*)$/
 const SVELTE_START = /^\d+ (WARNING|START|COMPLETED) /
 const SVELTE_ERROR = /^\d+ ERROR ("(?:[^"\\]|\\.)*") (\d+):(\d+) ("(?:[^"\\]|\\.)*")$/
+
+/** One counted checker line as a diagnostic; undefined when it has no file and position to read. */
+export function readErrorLine(line: string, source: string, rootDir = "."): Diagnostic | undefined {
+  const found = (TSC_LINE.exec(line) ?? NGC_LINE.exec(line))?.groups
+  if (!found) return undefined
+  const file = found.file!
+  return {
+    severity: "error",
+    ...(found.code === undefined ? {} : { code: found.code }),
+    message: found.message!,
+    file: isAbsolute(file) ? shownPath(rootDir, file) : file.split("\\").join("/"),
+    line: Number(found.line),
+    column: Number(found.column),
+    source,
+  }
+}
 
 async function exists(path: string): Promise<boolean> {
   return Bun.file(path).exists()
@@ -159,31 +180,43 @@ export interface TypecheckResult {
   errors: number
   code: number
   output: string[]
+  /** The binaries that ran, in order. */
+  checkers: string[]
+  diagnostics: Diagnostic[]
 }
 
 /** The app's own checker, from the node_modules of the root, run after typegen. */
 export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
   const { rootDir: root, buildDir, framework } = hamur.options
   const tsconfig = join(root, "tsconfig.json")
-  const result: TypecheckResult = { errors: 0, code: 0, output: [] }
+  const result: TypecheckResult = { errors: 0, code: 0, output: [], checkers: [], diagnostics: [] }
   const seen = new Set<string>()
   let skipping = false
+  let current: Diagnostic | undefined
   // The app, server and shared contexts all include `shared/`, so one mistake is reported by each project.
-  const add = (output: string[]) => {
+  const add = (output: string[], checker: Checker) => {
+    if (!result.checkers.includes(checker.bin)) result.checkers.push(checker.bin)
+    current = undefined
     for (const line of output) {
       if (ERROR_LINE.test(line)) {
         skipping = seen.has(line)
         if (skipping) continue
         seen.add(line)
         result.errors++
+        current = readErrorLine(line, checker.bin, root)
+        if (current) result.diagnostics.push(current)
       } else if (skipping && /^\s/.test(line)) continue
-      else skipping = false
+      else {
+        skipping = false
+        if (current && /^\s/.test(line)) current.message += `\n${line.trimEnd()}`
+        else current = undefined
+      }
       result.output.push(line)
     }
   }
   const tsLike = async (checker: Checker, runtime: string, args: string[]) => {
     const ran = await run(root, runtime, [await binPath(root, checker), ...args, "--pretty", "false"])
-    add(lines(ran.stdout + ran.stderr))
+    add(lines(ran.stdout + ran.stderr), checker)
     result.code ||= ran.code
   }
   const runtimeFor = async (checker: Checker) =>
@@ -201,13 +234,13 @@ export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
         "--output",
         "machine",
       ])
-      add(svelteOutput(ran))
+      add(svelteOutput(ran), SVELTE_CHECK)
       result.code ||= ran.code
     } else {
       await assertTypescriptSupported(root, NGC)
       const bin = await binPath(root, NGC)
       const ran = await run(root, await nodeFor(NGC), [bin, "-p", join(buildDir, "tsconfig.app.json")])
-      add(lines(Bun.stripANSI(ran.stdout + ran.stderr)))
+      add(lines(Bun.stripANSI(ran.stdout + ran.stderr)), NGC)
       result.code ||= ran.code
     }
     const others = ["server", "shared", "node", "sw"].map((name) => join(buildDir, `tsconfig.${name}.json`))
@@ -232,17 +265,20 @@ export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
   return result
 }
 
-/** Prints a result as `hamur typecheck` and the `build.typecheck` gate do; returns the exit code. */
-export function report(result: TypecheckResult, out: (line: string) => void): number {
-  for (const line of result.output) out(line)
+/** Writes a result as `hamur typecheck` and the `build.typecheck` gate do; returns the exit code. */
+export function report(result: TypecheckResult, out: Output): number {
+  for (const line of result.output) out.detail(line)
+  for (const diagnostic of result.diagnostics) out.diagnostic(diagnostic)
+  out.result({ checkers: result.checkers, errors: result.errors, checkerExitCode: result.code })
+  out.summary(`Checked with ${result.checkers.join(" and ")}`)
   if (result.errors > 0) {
-    out(`Type errors: ${result.errors}`)
+    out.detail(`Type errors: ${result.errors}`)
     return 1
   }
   if (result.code !== 0) {
-    out(`The type checker exited with code ${result.code}`)
+    out.line(`The type checker exited with code ${result.code}`)
     return 1
   }
-  out("Type check passed")
+  out.detail("Type check passed")
   return 0
 }

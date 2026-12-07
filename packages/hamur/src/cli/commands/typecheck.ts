@@ -17,7 +17,7 @@ export const typecheck: Command = {
     )
     const hamur = await createContext({ rootDir: root, mode: values.mode as string | undefined, debug, ...config })
     try {
-      return report(await check(hamur), out.line)
+      return report(await check(hamur), out)
     } finally {
       await hamur.hooks.callHook("close")
     }
