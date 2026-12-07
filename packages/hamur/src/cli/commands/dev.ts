@@ -176,7 +176,7 @@ async function background(root: string, config: ConfigFlags, values: Values, out
   const fd = openSync(pending, "w")
   let child: Bun.Subprocess
   try {
-    child = Bun.spawn([process.execPath, BIN, "dev", rootDir, ...args], {
+    child = Bun.spawn([process.execPath, BIN, "dev", rootDir, "--format", "text", ...args], {
       cwd: process.cwd(),
       env: process.env,
       detached: true,
@@ -307,12 +307,21 @@ export const dev: Command = {
         qr: values.qr === true,
         https: values.https === true,
         clearScreen: values["clear-screen"] === true,
+        format: out.format,
+        reader: out.detection.reader,
         inspect,
         cpuProf,
         debug,
         ...config,
       },
       out.childStdout,
+      out.format === "agent"
+        ? () =>
+            out.next(
+              "hamur dev --background",
+              "returns once the server serves; hamur dev logs and hamur dev stop follow it",
+            )
+        : undefined,
     )
   },
 }

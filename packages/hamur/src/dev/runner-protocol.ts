@@ -1,8 +1,10 @@
 import { join, resolve } from "node:path"
 import { bunDotenvNames } from "../config/dotenv.ts"
 import type { CpuProf } from "../cli/cpu-prof.ts"
+import { detectReader, type OutputFormat, type Reader } from "../cli/reader.ts"
 import type { ConfigFlags } from "../config/load.ts"
 import type { HamurConfig } from "../config/types.ts"
+import type { WireLogRecord } from "../log/wire.ts"
 
 export const RESTART_EXIT_CODE = 75
 export const RUNNER_ENV = "HAMUR_DEV_RUNNER"
@@ -29,8 +31,12 @@ export interface RunnerOptions extends ConfigFlags {
   qr?: boolean
   /** `--https`: serve the dev certificate unless `devServer.https` is `{ key, cert }`. */
   https?: boolean
-  /** `--clear-screen`: the supervisor clears a TTY before each restarted runner. */
+  /** `--clear-screen`: the supervisor clears a terminal before each restarted runner. */
   clearScreen?: boolean
+  /** The command's output format, detected by the CLI; the runner writes its log lines for it. */
+  format?: OutputFormat
+  /** Who reads the output, detected by the CLI; detected here from the process when a caller leaves it out. */
+  reader?: Reader
   /** `--inspect` or `--inspect-brk`: each SSR process runs with Bun's inspector. */
   inspect?: DevInspector
   /** `--cpu-prof`: each SSR process runs under `bun --cpu-prof` into this folder. */
@@ -39,6 +45,11 @@ export interface RunnerOptions extends ConfigFlags {
   /** `setup({ storage: "memory" })` of `hamur/test`. */
   storage?: "app" | "memory"
 }
+
+/** `options.reader`, or what this process's streams say when the caller left it out. */
+export const runnerReader = (options: Pick<RunnerOptions, "reader">): Reader =>
+  options.reader ??
+  detectReader({ env: process.env, stdin: process.stdin, stdout: process.stdout, stderr: process.stderr }).reader
 
 /** Where each SSR process listens; `brk` stops the first one on its first line. */
 export interface DevInspector {
@@ -54,10 +65,11 @@ export const inspectorTarget = (inspector: DevInspector): string =>
 export const inspectorUrl = (inspector: DevInspector): string => "ws://" + inspectorTarget(inspector)
 
 /**
- * What a runner tells the supervisor over IPC: the `Local:` URL once it serves, the message of the error that stops its start, or
- * that it spawned the `--inspect-brk` process, after which every runner starts with `--inspect`.
+ * What a runner tells the supervisor over IPC: the `Local:` URL once it serves, the message of the error that stops its start,
+ * that it spawned the `--inspect-brk` process, after which every runner starts with `--inspect`, or, under `--format jsonl`,
+ * a log record for the supervisor to write as its own.
  */
-export type RunnerReport = { ready: string } | { failed: string } | { brkSpawned: true }
+export type RunnerReport = { ready: string } | { failed: string } | { brkSpawned: true } | { log: WireLogRecord }
 
 /** Restart names in `rootDir` only, not in a layer or a nested package. */
 export const DEPENDENCY_FILES = new Set(["package.json", "bun.lock", "bun.lockb"])
