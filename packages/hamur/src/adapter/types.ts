@@ -13,6 +13,8 @@ import type { TransformContext, TransformResult } from "../build/transform-chain
 import type { ModuleHooks } from "../kit/module.ts"
 import type { HamurLayouts, HamurPageMeta } from "../app/registry.ts"
 import type { MarkdownDocument } from "../markdown/parse.ts"
+import type { MdHeading } from "../markdown/ast.ts"
+import type { TocLink } from "../markdown/toc.ts"
 
 /** The keys of a registry interface typegen filled, `string` while it is empty. */
 type NameOf<T> = [keyof T] extends [never] ? string : keyof T & string
@@ -188,6 +190,15 @@ export interface Adapter {
   svgComponent?: { types: string; module(svg: SvgSource): { contents: string; extension: string } }
   /** The source of the component a Markdown page (`app/pages/**\/*.md`) default-exports: its `MarkdownRenderer` over `document.ast`; without it a Markdown page fails the scan. */
   markdownComponent?: { module(source: MarkdownSource): { contents: string; extension: string } }
+  /** MDX pages and `.mdx` imports: the core compiles them with `@mdx-js/mdx` to this library's JSX runtime calls (`jsxImportSource`) or, with `jsx`, to JSX this adapter's own transform compiles; without it an `.mdx` file fails. */
+  mdx?: {
+    /** MDX's `jsxImportSource`: the output calls `<jsxImportSource>/jsx-runtime`. */
+    jsxImportSource?: string
+    /** The output keeps its JSX for this adapter's own transform, whose filter takes `.mdx`. */
+    jsx?: boolean
+    /** Code appended to a compiled MDX page that default-exports the page component around `MDXContent` and writes its head with the library's `useHead`. */
+    page(source: MdxPageSource): string
+  }
   /** Whether a page streams when its route rule sets no `stream`; absent means true. */
   stream?: boolean
   /** The source of the module an import of a server-only component resolves to in each build; without it such a file is refused like any `.server` file. */
@@ -237,6 +248,16 @@ export interface MarkdownSource {
   imageModule?: string
 }
 
+/** An MDX page as the build hands it to `Adapter.mdx.page`. */
+export interface MdxPageSource {
+  /** Absolute path of the `.mdx` file. */
+  file: string
+  /** Frontmatter `title`, else the text of the first `h1`; unset when frontmatter `meta.head` sets the title. */
+  title?: string
+  /** Frontmatter `description`. */
+  description?: string
+}
+
 /** An SVG file after the core sanitised it; an `{ id }` part is an id defined in the file, to prefix per rendered instance. */
 export interface SvgSource {
   /** The root `<svg>`'s attributes. */
@@ -279,6 +300,8 @@ export interface RenderEntry {
   kept?: KeptUnit[]
   /** The keep-alive key of this page entry when its route has `meta.keepalive`; it is kept when it leaves. */
   keepalive?: string
+  /** The `markdownPage` export of a Markdown or MDX page: its frontmatter, headings and table of contents. */
+  markdownPage?: { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] }
 }
 
 /** A page subtree a navigation left, kept with its component instances in the outlet of the entry above it. */

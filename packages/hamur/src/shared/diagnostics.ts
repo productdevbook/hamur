@@ -3372,6 +3372,20 @@ export const DIAGNOSTICS = {
       "A server file calls `authorizedWhere` with a literal action and resource type, and a policy that can apply to them reads the resource in a way SQL cannot answer exactly.",
     fix: "Load the rows and filter them with `canEach`, or rewrite the policy without the expression the message names.",
   },
+  HAMUR_E1265: {
+    title: "An MDX page with an adapter that cannot render it",
+    messages: ["MDX needs an adapter that renders JSX; <label> does not"],
+    cause:
+      "The app has an `.mdx` page and its adapter has no `mdx`: Svelte, Angular and html have no JSX runtime for MDX's output.",
+    fix: "Write the page as Markdown (`.md`), or use the React, Preact, Vue, Solid or Qwik adapter.",
+  },
+  HAMUR_E1266: {
+    title: "An MDX page exports meta",
+    messages: ["an MDX page takes its meta from frontmatter, not export const meta"],
+    cause:
+      "An `.mdx` page has a line `export const meta`. The build writes an MDX page's `meta` from its frontmatter, as for a Markdown page.",
+    fix: "Move `layout` and the keys of `meta` into the frontmatter (`layout: wide`, `meta:` with the keys under it) and remove the export.",
+  },
   HAMUR_E2001: {
     title: "A preset breaks the preset contract",
     messages: ['Preset "<name>" <the problem found>'],
@@ -4698,6 +4712,15 @@ export const DIAGNOSTICS = {
     ],
     cause: "A collection's schema gives no JSON Schema, so no editor schema is written for the collection.",
     fix: "Use a schema library that supports `~standard.jsonSchema`, if you want editor support.",
+  },
+  HAMUR_E5370: {
+    title: "A collection matches an .mdx file",
+    messages: [
+      'content.config.ts: collection "<name>" matched <file>; MDX is code, not data: make it a page or import it',
+    ],
+    cause:
+      "A collection's `source` matches an `.mdx` file. Collections hold Markdown and data files; MDX is compiled to code.",
+    fix: "Move the file under `app/pages/` or import it from a component, or narrow the collection's `include` so it no longer matches.",
   },
   HAMUR_E5401: {
     title: "cssCompilers names a compiler Hamur does not know",

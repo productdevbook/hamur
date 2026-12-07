@@ -448,6 +448,13 @@ test("a transformer with parse makes a file of its extension an entry; any other
   ).rejects.toThrow("content/n/b.txt: .txt is not a content format")
 })
 
+test("a collection that matches an .mdx file fails: MDX is code, so it is a page or an import", async () => {
+  await files({ "content/docs/intro.mdx": "# Intro\n", "content/docs/a.md": "A.\n" })
+  await expect(collectionEntries("docs", page("docs/**"), ctx())).rejects.toThrow(
+    'content.config.ts: collection "docs" matched docs/intro.mdx; MDX is code, not data: make it a page or import it',
+  )
+})
+
 test("a failing parse names the file and the transformer", async () => {
   await files({ "content/n/a.adoc": "x" })
   const bad = {

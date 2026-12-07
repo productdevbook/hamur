@@ -291,5 +291,6 @@ export async function markdownPageModule(hamur: HamurContext, file: string): Pro
     ),
     contents,
   )
-  return `export { default } from ${JSON.stringify(importPath(file, path))};\n${metaExport(meta)}`
+  const { frontmatter, headings, toc } = document
+  return `export { default } from ${JSON.stringify(importPath(file, path))};\n${metaExport(meta)}export const markdownPage = ${JSON.stringify({ frontmatter, headings, toc })};\n`
 }

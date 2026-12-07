@@ -70,6 +70,13 @@ test("the page module re-exports the adapter's component and exports meta from f
   expect(generated.startsWith("../../.hamur/markdown/about-")).toBe(true)
   expect(await readFile(join(root, "app/pages", generated), "utf8")).toBe('export default "About us";\n')
   expect(module).toContain('export const meta = { section: "guide", keepalive: true, layout: "wide" };\n')
+  expect(module).toContain(
+    `export const markdownPage = ${JSON.stringify({
+      frontmatter: { title: "About us", layout: "wide", meta: { section: "guide", keepalive: true } },
+      headings: [{ depth: 1, id: "about", text: "About" }],
+      toc: [],
+    })};\n`,
+  )
   expect(seen).toHaveLength(1)
   expect(seen[0]!.file).toBe(join(root, "app/pages/about.md"))
   expect(seen[0]!.components).toEqual({})

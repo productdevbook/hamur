@@ -1,3 +1,4 @@
+import { relative, sep } from "node:path"
 import { splitFrontmatter } from "../markdown/frontmatter.ts"
 import type { RouteRecord } from "./types.ts"
 import type { Adapter } from "../adapter/types.ts"
@@ -5,7 +6,14 @@ import { ScanError } from "./pages.ts"
 
 export const MARKDOWN_EXTENSION = ".md"
 
+export const MDX_EXTENSION = ".mdx"
+
 export const isMarkdownPage = (file: string): boolean => file.endsWith(MARKDOWN_EXTENSION)
+
+export const isMdxPage = (file: string): boolean => file.endsWith(MDX_EXTENSION)
+
+const FENCE = /^ {0,3}(`{3,}|~{3,})/
+const META_EXPORT = /^export\s+const\s+meta\b/
 
 const kindOf = (value: unknown) => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value)
 
@@ -33,9 +41,29 @@ export function markdownMetaSource(source: string, shown: string): string {
   return metaExport(markdownPageMeta(frontmatter, shown))
 }
 
-/** The text the scan reads of a page file: a Markdown page's `meta` export, any other file as written. */
+/** An MDX page's `meta` export as for a Markdown page; an `export const meta` of its own, outside a code block, fails. */
+export function mdxMetaSource(source: string, shown: string): string {
+  const { frontmatter, body } = splitFrontmatter(source, (text) => Bun.YAML.parse(text), shown)
+  let fence: string | undefined
+  for (const line of body.split(/\r?\n/)) {
+    const marker = FENCE.exec(line)?.[1]
+    if (marker && (fence === undefined || (marker[0] === fence[0] && marker.length >= fence.length)))
+      fence = fence === undefined ? marker : undefined
+    else if (fence === undefined && META_EXPORT.test(line))
+      throw new ScanError("HAMUR_E1266", "an MDX page takes its meta from frontmatter, not export const meta", {
+        at: shown,
+      })
+  }
+  return metaExport(markdownPageMeta(frontmatter, shown))
+}
+
+/** The text the scan reads of a page file: a Markdown or MDX page's `meta` export, any other file as written. */
 export function pageSourceOf(file: string, source: string, shown: string): string {
-  return isMarkdownPage(file) ? markdownMetaSource(source, shown) : source
+  return isMarkdownPage(file)
+    ? markdownMetaSource(source, shown)
+    : isMdxPage(file)
+      ? mdxMetaSource(source, shown)
+      : source
 }
 
 const records = (routes: RouteRecord[]): RouteRecord[] =>
@@ -54,6 +82,21 @@ export function checkMarkdownPages(
   if (adapter.markdownComponent) return
   if (records(routes).some((route) => isMarkdownPage(route.file)))
     throw new ScanError("HAMUR_E1116", `Markdown pages need an adapter with markdownComponent; ${label} has none`)
+}
+
+/** An MDX page needs the adapter's `mdx`. */
+export function checkMdxPages(
+  routes: RouteRecord[],
+  adapter: Adapter,
+  rootDir: string,
+  label = `@hamur/adapter-${adapter.name}`,
+): void {
+  if (adapter.mdx) return
+  const page = records(routes).find((route) => isMdxPage(route.file))
+  if (page)
+    throw new ScanError("HAMUR_E1265", `MDX needs an adapter that renders JSX; ${label} does not`, {
+      at: relative(rootDir, page.file).split(sep).join("/"),
+    })
 }
 
 /** The Markdown page files of `routes`, by absolute path. */

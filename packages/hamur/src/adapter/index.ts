@@ -55,6 +55,7 @@ export type {
   IslandContext,
   KeptUnit,
   MarkdownSource,
+  MdxPageSource,
   RenderContext,
   RenderEntry,
   RenderResult,

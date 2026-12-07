@@ -309,6 +309,7 @@ export function loaderGuard(hamur: HamurContext): Bun.BunPlugin {
     ...ASSET_EXTENSIONS,
     ...hamur.options.build.assetsInclude,
     ...BUN_LOADER_EXTENSIONS,
+    "mdx",
     ...Object.keys(PREPROCESSORS),
     ...[hamur.adapter, ...(hamur.islandLibraries ?? [])]
       .flatMap((adapter) => adapter.extensions)

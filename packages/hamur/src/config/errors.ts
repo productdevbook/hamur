@@ -36,11 +36,15 @@ interface PositionedLog {
 
 const OWN_LOCATION = /^[^\s:][^\n]*?:\d+:\d+: /
 
-/** An error a plugin threw has Bun's `0:0` position, which says nothing: a message that names its own `file:line:column` is printed alone, else the file stands alone. */
+/** An error a plugin threw has Bun's `0:0` position, which says nothing: a message that names its own `file:line:column` or starts with the file is printed alone, else the file stands before it. */
 export function formatLog(rootDir: string, log: PositionedLog): string {
   const { position } = log
   if (!position) return String(log)
   if (OWN_LOCATION.test(log.message)) return log.message
   if (position.line > 0 || position.column > 0) return formatPosition(rootDir, log.message, position)
-  return position.file ? `${shownPath(rootDir, position.file)}: ${log.message}` : log.message
+  if (!position.file) return log.message
+  const shown = shownPath(rootDir, position.file)
+  return [":", " ", "("].some((next) => log.message.startsWith(`${shown}${next}`))
+    ? log.message
+    : `${shown}: ${log.message}`
 }

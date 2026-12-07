@@ -110,6 +110,7 @@ export type { Loader, LoaderContext } from "./loader.ts"
 export type { Load, LoadContext, LoadHead, SharedLoaderContext } from "./client-loader.ts"
 export { withBase, withoutBase } from "./location.ts"
 export type { ShouldRefreshArgs } from "./routes.ts"
+export { markdownPageOf } from "./markdown-page.ts"
 export type {
   AppPath,
   Entries,

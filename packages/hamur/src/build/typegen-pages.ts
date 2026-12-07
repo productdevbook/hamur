@@ -7,7 +7,7 @@ import { appRules, matchAppRule, split, type AppRule } from "../shared/route-rul
 import type { HamurContext } from "./context.ts"
 import { scriptBlocks } from "./source-scan.ts"
 import { typeImportPath, inAppProgram } from "./typegen.ts"
-import { isMarkdownPage } from "../scan/markdown-pages.ts"
+import { isMarkdownPage, isMdxPage } from "../scan/markdown-pages.ts"
 
 const q = JSON.stringify
 const META_START = /\bexport\s+const\s+meta\b[^=]*=\s*/
@@ -255,7 +255,7 @@ export async function writePageTypes(hamur: HamurContext): Promise<void> {
         (code = Bun.file(file)
           .text()
           .then(
-            (source) => pageCode(file, isMarkdownPage(file) ? "" : source),
+            (source) => pageCode(file, isMarkdownPage(file) || isMdxPage(file) ? "" : source),
             () => undefined,
           )),
       )

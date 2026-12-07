@@ -7,7 +7,7 @@ import { metaLiteralsOf, parentsOf, serverPageOf, setReadLiterals, type MetaLite
 import { InvalidPatternError, parsePattern, type Segment } from "../router/pattern.ts"
 import { scanParams } from "./params.ts"
 import { isReservedName, NO_IGNORE, type Ignore } from "./ignore.ts"
-import { MARKDOWN_EXTENSION } from "./markdown-pages.ts"
+import { MARKDOWN_EXTENSION, MDX_EXTENSION } from "./markdown-pages.ts"
 import { DiagnosticError } from "../shared/diagnostics.ts"
 
 const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -21,7 +21,7 @@ export interface ScanPagesOptions {
   /** The `app/params` folders a `[id=integer]` matcher is looked up in, highest priority first; default the one beside `pagesDir`. */
   paramsDirs?: string[]
   ignore?: Ignore
-  /** `.md` files are pages too, after `extensions`; convention files (`_error`, `x.error`, …) stay in `extensions`. */
+  /** `.md` and `.mdx` files are pages too, after `extensions`; convention files (`_error`, `x.error`, …) stay in `extensions`. */
   markdown?: boolean
 }
 
@@ -985,8 +985,9 @@ export async function scanPages({
   const underscored: string[] = []
   const files = await listFiles(pagesDir, "", underscored, ignore)
   const fileSet = new Set(files)
-  const pageExtensions =
-    markdown && !extensions.includes(MARKDOWN_EXTENSION) ? [...extensions, MARKDOWN_EXTENSION] : extensions
+  const pageExtensions = markdown
+    ? [...extensions, ...[MARKDOWN_EXTENSION, MDX_EXTENSION].filter((extension) => !extensions.includes(extension))]
+    : extensions
   await checkPageFiles(files, fileSet, pageExtensions, pagesDir, rootDir)
   const conventions = [...extensions].sort((a, b) => b.length - a.length)
   const byLength = [...pageExtensions].sort((a, b) => b.length - a.length)

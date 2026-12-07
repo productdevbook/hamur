@@ -1,0 +1,10 @@
+{
+  "name": "mdx-core",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@mdx-js/mdx": "3.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

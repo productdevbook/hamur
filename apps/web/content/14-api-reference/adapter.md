@@ -30,6 +30,7 @@ function defineAdapter(adapter: Adapter): Adapter
 | `serverComponent`            | `{ module(component: ServerComponentSource): { contents: string; extension: string } }` | server-only components (`app/components/**/<Name>.server.<ext>`), optional                                                                                     |
 | `clientComponent`            | `{ module(component: ClientComponentSource): { contents: string; extension: string } }` | client-only components (`app/components/**/<Name>.client.<ext>`), optional; without it a `.client` file is an empty module on the server                       |
 | `markdownComponent`          | `{ module(source: MarkdownSource): { contents: string; extension: string } }`           | the component a Markdown page (`app/pages/**/*.md`) default-exports, optional; without it a Markdown page fails the scan                                       |
+| `mdx`                        | `{ jsxImportSource?: string; jsx?: boolean; page(source: MdxPageSource): string }`      | MDX pages and `.mdx` imports, optional; without it an `.mdx` file fails                                                                                        |
 | `keepAliveOutlet`            | `string`                                                                                | module specifier of the code that renders kept units; the browser bundle loads it with the keep-alive feature, optional                                        |
 | `islandEntry`                | `string`                                                                                | module specifier of the island runtime (`AdapterIslandEntry`); island pages (`meta.hydrate: "islands"`), optional                                              |
 | `shells`                     | `boolean`                                                                               | its `Await` writes a held value (`isHeld`) as its fallback and the render ends without the value; without it a `prerender: "shell"` route is refused, optional |
@@ -210,6 +211,18 @@ function markdownPageCode(source: MarkdownSource): {
 }
 ```
 
+### `MdxPageSource`
+
+`mdx` says how the core's MDX compile (`@mdx-js/mdx`, the app's) becomes the library's code. `jsxImportSource` makes MDX's output call `<jsxImportSource>/jsx-runtime` (React `react`, Preact `preact`, Vue `vue`), and the props of the elements it writes are React's (`className`) for `react` and `preact`, HTML's (`class`) otherwise; `jsx: true` keeps the JSX for the adapter's own transform, whose `filter.id` must take `.mdx` (Solid, Qwik). The core runs the compile as the loader step `hamur:mdx` of the transform chain, after `hamur:functions` and before the adapter's `transforms`. Every module exports `frontmatter` and `markdownPage`; for a page the core turns MDX's `export default function MDXContent` into a plain `function MDXContent`, adds `export const meta` from frontmatter `layout` and `meta`, and appends what `page(source)` returns, which must `export default` a component of the library that renders `MDXContent` with its props and calls the library's `useHead` with `title` and `description`. Without `mdx` an `.mdx` page fails the scan with `app/pages/guide.mdx: MDX needs an adapter that renders JSX; @hamur/adapter-<library> does not`, and an `.mdx` import fails the same way when it loads.
+
+```ts
+interface MdxPageSource {
+  file: string // the absolute path of the .mdx file
+  title?: string // frontmatter title, else the first h1; unset when frontmatter meta.head sets the title
+  description?: string // frontmatter description
+}
+```
+
 ### `markdownView`, `markdownLink`, `MarkdownViewOptions`, `MdView`, `MdViewElement`, `MdViewHtml`, `MdViewComponent`
 
 The nodes every `MarkdownRenderer` and `renderMarkdownAst` write for a Markdown AST node, a list of nodes or a document (its `ast`), with the safety rules applied once: only the Markdown elements and custom element names become elements, any other tag becomes a component node (`MdViewComponent`: `props` as written, for the component it resolves to; `attrs`, the same props checked as attributes, when its name is a custom element name, which renders as that element when nothing resolves it; `children`, its default slot; `slots`, each named slot's nodes by name, from its `["template", { slot }, …]` children, `slot: "default"` joining `children`); only a lowercase HTML attribute name (`/^[a-z][a-z0-9-]*$/`) or `xlink:href` becomes an attribute, never `on…`, `style`, `key` or `ref`, so no library reads one as a DOM property (`innerHTML`, `prop:x`); `href`, `src` and the other URL attributes are checked against `app.linkProtocols` (`#` for an `href`, empty otherwise) and percent-encoded as `Bun.markdown.html` writes them; `attrs` values are not HTML-escaped, `true` is a bare attribute. A task-list item gets its checkbox, a `pre`'s `language` becomes the `code`'s class, `math` is `x-equation`, an `html` node is `{ html }` with its raw HTML under `{ html: true }` and left out otherwise. With `components`, the components the renderer resolves by name, a component node whose name is not an own key of it logs `[markdown] no component for "alert"` once per name and per process; a renderer then writes its default slot (or the custom element). `markdownLink(view)` gives `{ to, attrs }` for an `a` whose `href` is an app path (`/…`, not `//…`), which a renderer writes as its `Link`; `undefined` for any other element.
@@ -305,6 +318,8 @@ One level of `RenderTree.components`: `id`, `component`, `props`, `key`, `bounda
 
 `key` is set on a page entry whose `meta.key` is set and on a route template entry (`id: "template:<folder>"`, rendered with `Outlet` as its child). Key the level's element by it, so the level mounts again, with its state reset, when `key` changes, and keeps its state when it does not: React and Preact `key`, Vue `:key`, Svelte `{#key}`, Solid a memo that reads it. An html component is rendered again on every update, so it ignores `key`.
 
+`markdownPage` is set on the entry of a Markdown or MDX page: the page module's `markdownPage` export, `{ frontmatter, headings, toc }`, on the server and in the browser. `markdownPageOf(tree)` of `hamur/app` reads the deepest entry's.
+
 `pending` is set on the last entry of the tree a client navigation sends through `update` while it is still loading after 1000 ms: `{ id: "<route>:pending", component, pending: true }`, the pending component (`<page>.pending.<ext>` or `_pending.<ext>`) of the first page that is not on screen, in that page's place, below the entries on screen above it. `ctx.route` and `ctx.payload` are still those of the page on screen. Render it in that place, with no `Outlet` content and `useData()` as `null`, keep the levels above it mounted, and replace it with the page on the next `update`. The server and the first render never send one.
 
 `outlets` is set on the entry of a page with slots (`app/pages/dash/@team/`): the tree of each slot by name, matched against the same URL as the page. `Outlet name="team"` renders `entry.outlets.team.components` in the entry it sits in, as the unnamed `Outlet` renders the next level; each slot entry's id is its route name (`dash@team`, `dash@team-settings`), so `useData()` in it reads that route's data. A slot with no page for the URL holds its `default.<ext>` as `{ id: "<owner>@<slot>:default" }`, or no entry; after a client navigation it keeps the tree it showed. After a client navigation that an intercepting route of the slot took (`app/pages/feed/@modal/(..)photo/[id].<ext>`), the slot holds that route's chain and its tree has `route`, the route of the URL as that chain resolves it: `useRoute()` inside the outlet is that route, and elsewhere the page on screen's. A tree without `route` renders under `ctx.route`.
@@ -321,6 +336,7 @@ interface RenderEntry {
   caught?: "error" | "not-found"
   pending?: true
   outlets?: Record<string, RenderTree>
+  markdownPage?: { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] }
 }
 
 function routeBoundary(

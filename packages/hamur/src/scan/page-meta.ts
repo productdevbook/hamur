@@ -3,13 +3,14 @@ import type { RouteRecord } from "./types.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
 import { parsePattern } from "../router/pattern.ts"
 import { SCRIPT_BLOCK, SCRIPT_FILE, SCRIPT_LOADERS, ScanError } from "./pages.ts"
-import { isMarkdownPage, markdownMetaSource } from "./markdown-pages.ts"
+import { isMarkdownPage, isMdxPage, markdownMetaSource, mdxMetaSource } from "./markdown-pages.ts"
 
 const transpilers = new Map<string, Bun.Transpiler>()
 
 /** The code of a script file, or of each `<script>` block of a `.vue` or `.svelte` file, transpiled; a Markdown page's `meta` export; none for another file or one that does not parse (the build reports that). */
 export function transpiledScripts(file: string, source: string, shown = file): string[] {
   if (isMarkdownPage(file)) return [markdownMetaSource(source, shown)]
+  if (isMdxPage(file)) return [mdxMetaSource(source, shown)]
   const ext = SCRIPT_FILE.exec(file)?.[1]
   if (!ext && !/\.(?:vue|svelte)$/.test(file)) return []
   const loader = ext ? SCRIPT_LOADERS[ext]! : "ts"
