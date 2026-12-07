@@ -569,6 +569,19 @@ For a module's or adapter's `window` global: `__<appId><name>` (`appGlobal("_scr
 function appGlobal(name: string, appId?: string): string
 ```
 
+### `startPublicPath`
+
+For a library that writes the client build's URLs itself (Qwik's container `base`): the prefix the server writes for the build's files at start, from the manifest's `publicPath`. `HAMUR_APP_CDN_URL` in `env` replaces it when set (empty means no CDN, so `baseURL` and `buildAssetsDir`); else a CDN URL the build wrote stays, else it is `baseURL` and `buildAssetsDir`. Returns `undefined` when the prefix is the one the build wrote, and throws `HAMUR_APP_CDN_URL must be an absolute URL such as "https://cdn.example.com/" (got "cdn")` for a value that is not an absolute `http:` or `https:` URL without `?` or `#`.
+
+```ts
+function startPublicPath(
+  manifest: { publicPath?: string },
+  env: Record<string, string | undefined>,
+  baseURL: string,
+  buildAssetsDir: string,
+): string | undefined
+```
+
 ### `deferPartId`
 
 For a library's `Defer` placeholder: the id of deferred part `id`, `<appId>-d<id>` (`hamur-d<id>` by default; `appId` defaults to the build's [`appId`](/configuration)), so two apps streaming on one page never share an id. The server's swap script and its in-place replacement look the part up by this id, so the placeholder `<hamur-defer id="…">` must carry it.

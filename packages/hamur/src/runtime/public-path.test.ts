@@ -43,9 +43,7 @@ test("an empty HAMUR_APP_CDN_URL serves the files from the base; unset keeps the
   expect(startPublicPath(built("/_hamur/"), { HAMUR_APP_CDN_URL: "https://b.test" }, "/", "/_hamur/")).toBe(
     "https://b.test/_hamur/",
   )
-  expect(
-    startPublicPath({ entry: "", css: [], routes: {} }, { HAMUR_APP_CDN_URL: "https://b.test/" }, "/", "/_hamur/"),
-  ).toBeUndefined()
+  expect(startPublicPath({}, { HAMUR_APP_CDN_URL: "https://b.test/" }, "/", "/_hamur/")).toBeUndefined()
 })
 
 test("a run-time base moves a build without a CDN to that base", () => {
