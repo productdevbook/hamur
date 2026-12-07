@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
@@ -283,4 +283,102 @@ test("src/cli writes to stdout only through output.ts", () => {
   walk(dir)
   const writers = files.filter((file) => /process\.stdout\.write|console\.log/.test(readFileSync(file, "utf8")))
   expect(writers).toEqual([])
+})
+
+describe("progress", () => {
+  const terminal = { stdin: { isTTY: true }, stdout: { isTTY: true }, stderr: { isTTY: true } }
+
+  function progressOf(format: OutputFormat, tty: { isTTY?: boolean }, env: Record<string, string> = {}) {
+    const written: string[] = []
+    const io: Io = {
+      out() {},
+      err() {},
+      errRaw: (text) => void written.push(text),
+      env,
+      stdin: terminal.stdin,
+      stdout: tty,
+      stderr: tty,
+    }
+    const out = createOutput({
+      argv: ["build"],
+      command: "build",
+      io,
+      detection: detectReader({ env, stdin: terminal.stdin, stdout: tty, stderr: tty }),
+      format,
+    })
+    return { out, written }
+  }
+
+  test("on a terminal nothing is written for 2 s, then a grouped line at most every 100 ms, cleared at stop", async () => {
+    const { out, written } = progressOf("text", { isTTY: true })
+    const bar = out.progress("Prerendering", 45_000, "pages")
+    bar.update(1)
+    expect(written).toEqual([])
+    await Bun.sleep(2050)
+    bar.update(1234)
+    expect(written).toEqual(["\r\x1b[2KPrerendering 1,234 of 45,000 pages (2%)"])
+    bar.update(2000)
+    expect(written).toHaveLength(1)
+    await Bun.sleep(120)
+    bar.update(45_000)
+    expect(written.at(-1)).toBe("\r\x1b[2KPrerendering 45,000 of 45,000 pages (100%)")
+    bar.stop()
+    expect(written.at(-1)).toBe("\r\x1b[2K")
+  }, 10_000)
+
+  test("a pipe, a reader that is not a terminal and every format but text get nothing", async () => {
+    const quiet = [
+      progressOf("text", { isTTY: false }),
+      progressOf("agent", { isTTY: true }),
+      progressOf("json", { isTTY: true }),
+      progressOf("jsonl", { isTTY: true }),
+      progressOf("github", { isTTY: true }),
+      progressOf("text", { isTTY: true }, { AI_AGENT: "claude-code" }),
+    ]
+    const bars = quiet.map(({ out }) => out.progress("Prerendering", 10, "pages"))
+    await Bun.sleep(2050)
+    for (const bar of bars) {
+      bar.update(5)
+      bar.stop()
+    }
+    expect(quiet.flatMap(({ written }) => written)).toEqual([])
+  }, 10_000)
+
+  test("other output clears the line first and the line comes back after it; stop restores the writers; update after stop draws nothing", async () => {
+    const seen: string[] = []
+    const logged = spyOn(console, "log").mockImplementation((text) => void seen.push(`log:${text}`))
+    const stdoutWrite = process.stdout.write
+    try {
+      const written: string[] = []
+      const io: Io = { out() {}, err() {}, errRaw: (text) => void (written.push(text), seen.push(text)), env: {} }
+      const out = createOutput({
+        argv: ["build"],
+        command: "build",
+        io: { ...io, stdin: terminal.stdin, stdout: terminal.stdout, stderr: terminal.stderr },
+        detection: detectReader({ env: {}, ...terminal }),
+        format: "text",
+      })
+      const bar = out.progress("Prerendering", 500, "pages")
+      expect(process.stdout.write).not.toBe(stdoutWrite)
+      await Bun.sleep(2050)
+      bar.update(120)
+      console.log("my log line")
+      expect(seen).toEqual([
+        "\r\x1b[2KPrerendering 120 of 500 pages (24%)",
+        "\r\x1b[2K",
+        "log:my log line",
+        "Prerendering 120 of 500 pages (24%)",
+      ])
+      bar.stop()
+      expect(seen.at(-1)).toBe("\r\x1b[2K")
+      expect(process.stdout.write).toBe(stdoutWrite)
+      const count = seen.length
+      await Bun.sleep(120)
+      bar.update(300)
+      console.log("after")
+      expect(seen.slice(count)).toEqual(["log:after"])
+    } finally {
+      logged.mockRestore()
+    }
+  }, 10_000)
 })

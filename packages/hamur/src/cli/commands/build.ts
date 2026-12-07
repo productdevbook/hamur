@@ -179,6 +179,7 @@ async function buildOnce(
       generate,
       debug,
       trace,
+      progress: out.progress,
       ...config,
     })
     context = hamur
@@ -210,14 +211,12 @@ async function buildOnce(
       return outputs
     }
     const tableArgs: TraceArgs = {}
-    const table = await trace.step(
-      "size-table",
-      async () => formatTable(await listOutput(hamur, tableArgs), { assetsPath: assetsPath(hamur), all: debug }),
-      tableArgs,
-    )
-    for (const line of table) out.line(line)
-    for (const line of formatReport(outputs.report)) out.line(line)
-    if (debug) for (const line of [...formatRules(hamur), ...formatPhases(outputs.report)]) out.line(line)
+    const files = await trace.step("size-table", () => listOutput(hamur, tableArgs), tableArgs)
+    for (const line of formatTable(files, { assetsPath: assetsPath(hamur), all: debug })) out.detail(line)
+    for (const line of formatReport(outputs.report)) out.detail(line)
+    if (debug) for (const line of [...formatRules(hamur), ...formatPhases(outputs.report)]) out.detail(line)
+    const outputDir = relative(hamur.options.rootDir, hamur.options.outputDir) || "."
+    out.result({ outputDir, preset: hamur.options.preset, files, report: outputs.report })
     const reportFile = join(hamur.options.outputDir, "report.json")
     await trace.step("report-json", () => Bun.write(reportFile, `${JSON.stringify(outputs.report, null, 2)}\n`))
     if (traced) await writeTraceTo(out.line, outputs.report.cache)
@@ -225,10 +224,10 @@ async function buildOnce(
       outputs.client.metafile && chunkSizeWarning(outputs.client.metafile, hamur.options.build.chunkSizeWarningLimit)
     if (warning) out.line(warning)
     if (analyze.mode === "text" && outputs.client.metafile) {
-      out.line("")
-      out.line("Largest modules per client chunk:")
-      for (const line of analyzeChunks(outputs.client.metafile, hamur.options.rootDir)) out.line(line)
-      out.line("")
+      out.detail("")
+      out.detail("Largest modules per client chunk:")
+      for (const line of analyzeChunks(outputs.client.metafile, hamur.options.rootDir)) out.detail(line)
+      out.detail("")
     }
     for (const file of outputs.analyzed ?? []) out.line(`Wrote ${relative(process.cwd(), file) || file}`)
     if (hamur.prerenderSummary) out.line(hamur.prerenderSummary)
@@ -238,7 +237,10 @@ async function buildOnce(
       const shown = (path: string) => relative(hamur.options.rootDir, path) || path
       out.line("Archived " + shown(hamur.options.outputDir) + " → " + shown(file) + " (" + formatSize(size) + ")")
     }
-    out.line(`Built ${hamur.options.outputDir}`)
+    out.summary(
+      `Built ${outputDir} for the ${hamur.options.preset} preset in ${((performance.now() - started) / 1000).toFixed(1)} s`,
+    )
+    out.detail(`Built ${hamur.options.outputDir}`)
   } catch (error) {
     if (traced && !wrote) await writeTraceTo(toStderr)
     throw error

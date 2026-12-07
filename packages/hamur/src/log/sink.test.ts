@@ -3,13 +3,17 @@ import {
   addBuildLogSink,
   buildLogger,
   defineLogSink,
+  setBuildDefaultSink,
   setBuildLogLevel,
   setBuildLogSink,
   type LogRecord,
 } from "./index.ts"
 import { REDACTED } from "./redact.ts"
 
-afterEach(() => setBuildLogSink(undefined))
+afterEach(() => {
+  setBuildLogSink(undefined)
+  setBuildDefaultSink(undefined)
+})
 
 test("defineLogSink returns the factory it is given", () => {
   const factory = () => ({ write() {} })
@@ -106,5 +110,25 @@ test("a custom sink that always throws is dropped alone: the default and added s
     remove()
     log.mockRestore()
     warn.mockRestore()
+  }
+})
+
+test("the CLI's default sink survives setBuildLogSink and a module sink that forwards reaches it", () => {
+  const log = spyOn(console, "log").mockImplementation(() => {})
+  try {
+    const cli: LogRecord[] = []
+    setBuildDefaultSink(() => ({ write: (record) => void cli.push(record) }))
+    buildLogger("c921").info("one")
+    setBuildLogSink(({ defaultSink }) => ({ write: (record) => defaultSink?.write(record) }))
+    buildLogger("c921").info("two")
+    setBuildLogSink(undefined)
+    buildLogger("c921").info("three")
+    expect(cli.map((record) => record.msg)).toEqual(["one", "two", "three"])
+    expect(log).not.toHaveBeenCalled()
+    setBuildDefaultSink(undefined)
+    buildLogger("c921").info("four")
+    expect(log).toHaveBeenCalledTimes(1)
+  } finally {
+    log.mockRestore()
   }
 })

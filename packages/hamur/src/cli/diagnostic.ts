@@ -31,8 +31,9 @@ export interface Diagnostic {
   stack?: string
 }
 
-const CODED = /^(?:(.+?): )?(HAMUR_[EW]\d{4}) ([\s\S]*); see (\S+)$/
+const CODED = /^(?:(.+?): )?(HAMUR_[EW]\d{4}) ([\s\S]*)$/
 const POSITIONED = /^([^\s:][^\n]*?):(\d+):(\d+): ([\s\S]*)$/
+const FIRST_POSITION = /^([^\s:][^\n]*?:\d+:\d+): /m
 const LOCATION = /^(.*?)(?::(\d+)(?::(\d+))?)?$/
 
 const isCode = (code: string): code is DiagnosticCode => Object.hasOwn(DIAGNOSTICS, code)
@@ -40,15 +41,21 @@ const isCode = (code: string): code is DiagnosticCode => Object.hasOwn(DIAGNOSTI
 export const rowOf = (code: string): DiagnosticRow | undefined =>
   isCode(code) ? (DIAGNOSTICS[code] as DiagnosticRow) : undefined
 
-/** A message in the form `[<at>: ]<code> <text>; see <url>`, the URL the code's own. */
+/** A message in the form `[<at>: ]<code> <text>; see <url>`, the URL the code's own, with the source lines of a position under it. */
 export function parseDiagnosticMessage(
   message: string,
 ): { at?: string; code: DiagnosticCode; text: string } | undefined {
   const match = CODED.exec(message)
   if (!match) return undefined
-  const [, at, code, text, url] = match
-  if (!isCode(code!) || url !== diagnosticURL(code)) return undefined
-  return at === undefined ? { code, text: text! } : { at, code, text: text! }
+  const [, at, code, rest] = match
+  if (!isCode(code!)) return undefined
+  const marker = `; see ${diagnosticURL(code)}`
+  let end = rest!.indexOf(marker)
+  while (end !== -1 && !(rest!.length === end + marker.length || rest![end + marker.length] === "\n"))
+    end = rest!.indexOf(marker, end + 1)
+  if (end === -1) return undefined
+  const text = rest!.slice(0, end)
+  return at === undefined ? { code, text } : { at, code, text }
 }
 
 function located(at: string, rootDir: string): Pick<Diagnostic, "file" | "line" | "column"> {
@@ -61,8 +68,10 @@ function located(at: string, rootDir: string): Pick<Diagnostic, "file" | "line" 
   }
 }
 
+/** Without a location of its own, the first `file:line:column: ` line of the text is the place. */
 function coded(code: DiagnosticCode, text: string, at: string | undefined, rootDir: string): Diagnostic {
   const row = rowOf(code)!
+  at ??= FIRST_POSITION.exec(text)?.[1]
   return {
     severity: code[6] === "W" ? "warning" : "error",
     code,

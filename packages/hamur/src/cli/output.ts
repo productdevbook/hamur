@@ -3,7 +3,9 @@ import pkg from "../../package.json" with { type: "json" }
 import {
   consoleToStderr,
   createConsoleSink,
-  setBuildLogSink,
+  addBuildLogSink,
+  setBuildDefaultSink,
+  type LogSinkFactory,
   toJsonObject,
   useColor,
   type LogRecord,
@@ -20,6 +22,8 @@ import { CliError } from "./types.ts"
 export interface Io {
   out(line: string): void
   err(line: string): void
+  /** Text to stderr as it is, for a line rewritten in place; none set when left out. */
+  errRaw?(text: string): void
   /** Read for the reader, the format and colour; none set when left out. */
   env?: Record<string, string | undefined>
   stdin?: { isTTY?: boolean }
@@ -31,6 +35,7 @@ export function processIo(): Io {
   return {
     out: (line) => process.stdout.write(`${line}\n`),
     err: (line) => process.stderr.write(`${line}\n`),
+    errRaw: (text) => process.stderr.write(text),
     env: process.env,
     stdin: process.stdin,
     stdout: process.stdout,
@@ -64,7 +69,8 @@ export interface Output {
   rerun(args: string[]): string
   /** The command runs until it is stopped; refuses `json`. */
   stream(): void
-  progress(label: string, total: number): Progress
+  /** `unit` follows the total: `Prerendering 1,234 of 45,000 pages (2%)`. */
+  progress(label: string, total: number, unit?: string): Progress
   /** `"inherit"` in `text` and `github`; `2`, the parent's stderr, in `agent`, `json` and `jsonl`. */
   readonly childStdout: "inherit" | 2
 }
@@ -148,6 +154,9 @@ function byFirstOfCode(found: Diagnostic[]): Diagnostic[] {
 }
 
 const noProgress: Progress = { update() {}, stop() {} }
+const PROGRESS_DELAY_MS = 2000
+const PROGRESS_EVERY_MS = 100
+const grouped = (count: number) => count.toLocaleString("en-US")
 
 /** The failure block of a coded error: `error: [<at>: ]<code> <text>`, then its row's fix and page. */
 export function failureText(code: DiagnosticCode, text: string, at?: string): string {
@@ -242,51 +251,42 @@ export function createOutput(options: {
     collect(diagnostic, diagnostic.code === undefined)
   }
 
-  function logSink():
-    ((defaultSink: LogSink | undefined, logFormat: "json" | "pretty" | false) => LogSink) | undefined {
-    if (format === "github")
-      return (defaultSink) => ({
-        write(entry) {
-          defaultSink?.write(entry)
-          if (isWarnOrUp(entry)) {
+  const quiet: LogSinkFactory = () => ({ write() {} })
+  const takesDefault = format === "agent" || format === "jsonl"
+  const collector: LogSink | undefined =
+    format === "github"
+      ? {
+          write(entry) {
+            if (!isWarnOrUp(entry)) return
             const diagnostic = recordDiagnostic(entry, rootDir)
             if (diagnostic.code !== undefined) collect(diagnostic)
-          }
-        },
-      })
-    if (format === "agent")
-      return () => ({
-        write(entry) {
-          if (isWarnOrUp(entry)) fromRecord(entry)
-        },
-      })
-    if (format === "json")
-      return (_, logFormat) => {
-        const plain = logFormat === false ? undefined : createConsoleSink(logFormat)
-        return {
-          write(entry) {
-            plain?.write(entry)
-            if (isWarnOrUp(entry)) fromRecord(entry)
           },
         }
-      }
-    if (format === "jsonl")
-      return () => ({
-        write(entry) {
-          if (isWarnOrUp(entry)) {
-            const diagnostic = recordDiagnostic(entry, rootDir)
-            if (diagnostic.code !== undefined) return collect(diagnostic)
+      : format === "agent" || format === "json"
+        ? {
+            write(entry) {
+              if (isWarnOrUp(entry)) fromRecord(entry)
+            },
           }
-          const line: Record<string, unknown> = { type: "log", ...toJsonObject(entry) }
-          line.type = "log"
-          record(line)
-        },
-      })
-    return undefined
+        : format === "jsonl"
+          ? {
+              write(entry) {
+                if (isWarnOrUp(entry)) {
+                  const diagnostic = recordDiagnostic(entry, rootDir)
+                  if (diagnostic.code !== undefined) return collect(diagnostic)
+                }
+                const line: Record<string, unknown> = { type: "log", ...toJsonObject(entry) }
+                line.type = "log"
+                record(line)
+              },
+            }
+          : undefined
+  const removeCollector = collector ? addBuildLogSink(collector) : () => {}
+  if (takesDefault) setBuildDefaultSink(quiet)
+  const releaseLogs = () => {
+    removeCollector()
+    if (takesDefault) setBuildDefaultSink(undefined)
   }
-
-  const sink = logSink()
-  if (sink) setBuildLogSink(({ defaultSink, format: logFormat }) => sink(defaultSink, logFormat))
   if (format === "json" || format === "jsonl") consoleToStderr()
 
   const signals = ["SIGINT", "SIGTERM"] as const
@@ -387,7 +387,7 @@ export function createOutput(options: {
   function finish(code: number): void {
     ended = code
     stopListening()
-    if (sink) setBuildLogSink(undefined)
+    releaseLogs()
     if (handedOff) return
     const status = statusOf(code)
     const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length
@@ -463,15 +463,73 @@ export function createOutput(options: {
       streaming = true
       stopListening()
       if (format === "agent")
-        setBuildLogSink(({ format: logFormat }) =>
+        setBuildDefaultSink(({ format: logFormat }) =>
           logFormat === false ? { write() {} } : createConsoleSink(logFormat),
         )
     },
-    progress: () => noProgress,
+    progress(label, total, unit) {
+      const raw = io.errRaw
+      if (raw === undefined || detection.reader !== "terminal" || format !== "text" || !io.stderr?.isTTY)
+        return noProgress
+      const began = performance.now()
+      let wrote = 0
+      let line = ""
+      let drawn = false
+      let stopped = false
+      let busy = false
+      const erase = () => {
+        if (!drawn) return
+        raw("\r\x1b[2K")
+        drawn = false
+      }
+      const around = <T>(write: () => T): T => {
+        if (busy || !drawn) return write()
+        busy = true
+        try {
+          erase()
+          return write()
+        } finally {
+          raw(line)
+          drawn = true
+          busy = false
+        }
+      }
+      const restore: Array<() => void> = []
+      const wrap = <K extends string>(target: Record<K, (...args: never[]) => unknown>, name: K) => {
+        const original = target[name]
+        target[name] = function (this: unknown, ...args: never[]) {
+          return around(() => original.apply(this, args))
+        } as (typeof target)[K]
+        restore.push(() => void (target[name] = original))
+      }
+      for (const stream of [process.stdout, process.stderr]) wrap(stream as never, "write")
+      for (const name of ["log", "info", "debug", "warn", "error"] as const) wrap(console as never, name)
+      return {
+        update(done) {
+          const now = performance.now()
+          if (stopped || now - began < PROGRESS_DELAY_MS || (wrote > 0 && now - wrote < PROGRESS_EVERY_MS)) return
+          wrote = now
+          const percent = total === 0 ? 100 : Math.floor((done / total) * 100)
+          line = `${label} ${grouped(done)} of ${grouped(total)}${unit === undefined ? "" : ` ${unit}`} (${percent}%)`
+          busy = true
+          raw(`\r\x1b[2K${line}`)
+          busy = false
+          drawn = true
+        },
+        stop() {
+          if (stopped) return
+          stopped = true
+          busy = true
+          erase()
+          busy = false
+          for (const undo of restore.reverse()) undo()
+        },
+      }
+    },
     handOff() {
       handedOff = true
       stopListening()
-      if (sink) setBuildLogSink(undefined)
+      releaseLogs()
       if (format !== "text" && format !== "github") consoleToStderr()
     },
     found(given, root) {
