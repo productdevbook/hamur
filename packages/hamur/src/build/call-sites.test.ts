@@ -17,6 +17,11 @@ test("mask blanks comments, strings, templates and regular expressions but keeps
   expect(masked.match(/\)/g)!.length).toBe(masked.match(/\(/g)!.length)
 })
 
+test("mask keeps line breaks and gives one space per UTF-16 unit it blanks, up to an unclosed string at the end", () => {
+  const source = 'f("ab", \'c\') /* x\ny */ g(`t${h}u`) // z\r\nk = /r[/]e/.x; m = "😀"; n = "open'
+  expect(mask(source)).toBe('f("  ", \' \')     \n     g(` ${h} `)     \r\nk = /     /.x; m = "  "; n = "    ')
+})
+
 test("serverOnly in the client build becomes a throwing function and its imports are dropped", () => {
   const source = [
     `import { serverOnly } from "hamur/app";`,

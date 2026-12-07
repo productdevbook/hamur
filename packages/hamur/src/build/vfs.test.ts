@@ -143,6 +143,12 @@ test("a module Hamur writes loads with each import of a file by its path from th
   )
 })
 
+test("a module Hamur writes that imports no file by its absolute path loads as written; an escaped absolute path is still rewritten", () => {
+  const data = `export default {"routes":{"index":{"js":["/_hamur/a.js"]}},"from":"/x","import":"/y"};`
+  expect(relativeImports(data, "/app/.hamur/virtual/server/manifest.ts")).toBe(data)
+  expect(relativeImports(`import("\\/app\\/x.ts");`, "/app/.hamur/virtual/server/routes.ts")).toBe(`import("../../../x.ts");`)
+})
+
 test("with buildDir outside rootDir a virtual module loads under rootDir, so a template's bare import resolves as from the app", async () => {
   const root = await tree({
     "package.json": JSON.stringify({ name: "app", type: "module" }),
