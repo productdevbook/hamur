@@ -70,7 +70,9 @@ test("apps built one after another through a symlinked root, as macOS gives /tmp
     await build(await createContext({ rootDir: root }))
     const server = await import(join(root, ".output/server/index.mjs"))
     const get = async (path: string) =>
-      (await server.default.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }))) as Response
+      (await server.default.fetch(
+        new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }),
+      )) as Response
     expect(await (await get("/api/k72-calls")).json()).toEqual({ calls: 0 })
     expect(await (await get("/k72")).text()).toContain("Item: a")
     expect(await (await get("/api/k72-calls")).json()).toEqual({ calls: 1 })
