@@ -4,6 +4,7 @@ import { build as runBuild, closingAfter } from "../../build/build.ts"
 import { createContext, type HamurContext } from "../../build/context.ts"
 import { reportVersionWarnings } from "../../build/peers.ts"
 import { assetsPath } from "../../build/shared.ts"
+import { realPathOf } from "../../build/paths.ts"
 import {
   createTrace,
   timePlugins,
@@ -253,7 +254,7 @@ async function writeTrace(
   write: (line: string) => void,
   meta: TraceMeta,
 ): Promise<void> {
-  const shown = relative(process.cwd(), file) || file
+  const shown = relative(process.cwd(), realPathOf(file)) || file
   try {
     await mkdir(dirname(file), { recursive: true })
     await Bun.write(file, traceFile(trace, meta))

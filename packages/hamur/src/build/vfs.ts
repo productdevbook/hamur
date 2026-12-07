@@ -2,7 +2,7 @@ import type { BunPlugin } from "bun"
 import { join, resolve, sep } from "node:path"
 import { importName } from "../config/imports.ts"
 import { buildLogger } from "../log/index.ts"
-import { importPath, realPathOf } from "./paths.ts"
+import { importPath } from "./paths.ts"
 import { mask } from "./source-scan.ts"
 
 export type BuildTarget = "client" | "server"
@@ -155,8 +155,8 @@ export function createVfs(options: VfsOptions): Vfs {
   const dirOf = (target: BuildTarget) => {
     let dir = dirs.get(target)
     if (dir === undefined) {
-      const root = realPathOf(options.rootDir)
-      const build = realPathOf(options.buildDir)
+      const { rootDir: root, buildDir: build } = options
+      // As given, like the paths Hamur's resolvers return: from the real path an app file would load twice (macOS /tmp, /var).
       const base = build === root || build.startsWith(root + sep) ? build : join(root, "node_modules", ".hamur")
       dirs.set(target, (dir = join(base, "virtual", target)))
     }

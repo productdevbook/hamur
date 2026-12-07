@@ -92,7 +92,8 @@ const within = (dir: string, file: string) => file === dir || file.startsWith(di
  * `<package name>/<path inside it>` for a file of a package (the nearest named `package.json` that is not the app's or one
  * enclosing it), else its path from `rootDir`.
  */
-export function shownPath(rootDir: string, file: string): string {
+export function shownPath(rootDir: string, path: string): string {
+  const file = fromRealPath([rootDir])(path)
   const fromRoot = relative(rootDir, file).split(sep).join("/")
   if (fromRoot === "") return "."
   const inApp = !fromRoot.startsWith("../") && fromRoot !== ".." && !isAbsolute(fromRoot)
