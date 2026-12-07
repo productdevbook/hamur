@@ -124,20 +124,20 @@ The module reads each page through `prerender:page`, so the prerender cache (`pr
 
 `hamur seo audit [root] [--strict]` is a core command: it needs no module and makes no network request. It reads every `.output/public/**/*.html` except `200.html`, `404.html` and redirect pages (a `<meta http-equiv="refresh">`), mapping `index.html` to `/`, and `a.html` and `a/index.html` to `/a`. With none it exits 1 with `No prerendered HTML in .output/public; run hamur generate first`.
 
-| Rule                    | Finding when                                                | Message                                                       |
-| ----------------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
-| `title-missing`         | no `<title>` or an empty one                                | `/a has no <title>`                                           |
-| `description-missing`   | no `<meta name="description">`                              | `/a has no meta description`                                  |
-| `title-duplicate`       | two or more pages with one title                            | `duplicate title "X" on /a, /b`                               |
-| `description-duplicate` | two or more pages with one description                      | `duplicate description "X" on /a, /b`                         |
-| `description-length`    | a description shorter than 50 or longer than 160 characters | `/a description is 32 characters; keep it between 50 and 160` |
-| `lang-missing`          | no `lang` on `<html>`                                       | `/a has no <html lang>`                                       |
-| `canonical-missing`     | no `<link rel="canonical">`                                 | `/a has no canonical link`                                    |
-| `img-alt-missing`       | an `<img>` without `alt` (`alt=""` passes)                  | `/a: <img src="/x.png"> has no alt`                           |
-| `h1-count`              | a number of `<h1>` other than 1                             | `/a has 2 <h1> elements; a page has one`                      |
-| `noindex-in-sitemap`    | a `noindex` page that `sitemap*.xml` lists                  | `/a is noindex and listed in sitemap.xml`                     |
+| Rule                    | Code                               | Finding when                                                | Message                                                       |
+| ----------------------- | ---------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
+| `title-missing`         | [HAMUR_W0240](/errors/HAMUR_W0240) | no `<title>` or an empty one                                | `/a has no <title>`                                           |
+| `description-missing`   | [HAMUR_W0241](/errors/HAMUR_W0241) | no `<meta name="description">`                              | `/a has no meta description`                                  |
+| `title-duplicate`       | [HAMUR_W0242](/errors/HAMUR_W0242) | two or more pages with one title                            | `duplicate title "X" on /a, /b`                               |
+| `description-duplicate` | [HAMUR_W0243](/errors/HAMUR_W0243) | two or more pages with one description                      | `duplicate description "X" on /a, /b`                         |
+| `description-length`    | [HAMUR_W0244](/errors/HAMUR_W0244) | a description shorter than 50 or longer than 160 characters | `/a description is 32 characters; keep it between 50 and 160` |
+| `lang-missing`          | [HAMUR_W0245](/errors/HAMUR_W0245) | no `lang` on `<html>`                                       | `/a has no <html lang>`                                       |
+| `canonical-missing`     | [HAMUR_W0246](/errors/HAMUR_W0246) | no `<link rel="canonical">`                                 | `/a has no canonical link`                                    |
+| `img-alt-missing`       | [HAMUR_W0247](/errors/HAMUR_W0247) | an `<img>` without `alt` (`alt=""` passes)                  | `/a: <img src="/x.png"> has no alt`                           |
+| `h1-count`              | [HAMUR_W0248](/errors/HAMUR_W0248) | a number of `<h1>` other than 1                             | `/a has 2 <h1> elements; a page has one`                      |
+| `noindex-in-sitemap`    | [HAMUR_W0249](/errors/HAMUR_W0249) | a `noindex` page that `sitemap*.xml` lists                  | `/a is noindex and listed in sitemap.xml`                     |
 
-The output is `hamur seo audit: 12 pages, 2 findings` and one message per line; a duplicate is one finding at the first page in path order. The exit code is 0, or 1 under `--strict` when there is any finding. `--format json` has `{ pages: number, findings: Array<{ rule, path, message }> }` as its `result`.
+The output is `hamur seo audit: 12 pages, 2 findings` and one message per line; a duplicate is one finding at the first page in path order. Each finding is a warning with its code, so `--format agent` prints one line per finding with its fix, `--format github` marks it on the pull request, and `--format json` lists it in `diagnostics`. A finding carries the source `file` of the page whose pattern in `.hamur/routes.json` matches its path (`/blog/hello` gets `app/pages/blog/[slug].tsx`); a build without that file, or a path no page matches, has none. The exit code is 0, or 1 under `--strict` when there is any finding. `--format json` has `{ pages: number }` as its `result`; the code names the rule.
 
 ### `LlmsConfig`
 

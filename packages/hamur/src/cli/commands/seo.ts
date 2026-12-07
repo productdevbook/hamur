@@ -1,3 +1,4 @@
+import { codedDiagnostic } from "../diagnostic.ts"
 import { auditSite, formatAudit } from "../seo-audit.ts"
 import { CliError, type Command } from "../types.ts"
 
@@ -15,10 +16,14 @@ export const seo: Command = {
     const [command = "", ...rest] = positionals
     if (command !== "audit")
       throw new CliError("HAMUR_E0073", `Unknown command "hamur seo${command ? ` ${command}` : ""}"; use audit`)
-    const report = await auditSite(rest[0] ?? ".")
+    const root = rest[0] ?? "."
+    const report = await auditSite(root)
     if (!report) throw new CliError("HAMUR_E0074", "No prerendered HTML in .output/public; run hamur generate first")
-    out.result(report)
-    out.line(formatAudit(report))
+    for (const finding of report.findings)
+      out.diagnostic(codedDiagnostic(finding.code, finding.message, finding.file, root))
+    out.result({ pages: report.pages })
+    out.summary(`${report.pages} page${report.pages === 1 ? "" : "s"}`)
+    out.detail(formatAudit(report))
     return values.strict === true && report.findings.length > 0 ? 1 : 0
   },
 }

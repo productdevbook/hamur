@@ -1710,6 +1710,66 @@ export const DIAGNOSTICS = {
     cause: "`dev`, `preview`, `--watch` and `dev logs -f` never end, so there is no moment to write one document.",
     fix: "Pass `--format jsonl` to read records as they happen.",
   },
+  HAMUR_W0240: {
+    title: "A prerendered page has no title",
+    messages: ["<path> has no <title>"],
+    cause: "The page's HTML has no `<title>`, or an empty one.",
+    fix: "Give the page a title with `useHead({ title })`, or a default with `app.head.title` in `hamur.config.ts`.",
+  },
+  HAMUR_W0241: {
+    title: "A prerendered page has no meta description",
+    messages: ["<path> has no meta description"],
+    cause: 'The page\'s HTML has no `<meta name="description">` with content.',
+    fix: 'Add one with `useHead({ meta: [{ name: "description", content }] })`.',
+  },
+  HAMUR_W0242: {
+    title: "Two prerendered pages share a title",
+    messages: ['duplicate title "<title>" on <paths>'],
+    cause: "Search results cannot tell the pages apart when their titles are the same.",
+    fix: "Give each page its own title.",
+  },
+  HAMUR_W0243: {
+    title: "Two prerendered pages share a description",
+    messages: ['duplicate description "<description>" on <paths>'],
+    cause: "The pages show the same text under their titles in search results.",
+    fix: "Write a description for each page.",
+  },
+  HAMUR_W0244: {
+    title: "A meta description is too short or too long",
+    messages: ["<path> description is <n> characters; keep it between 50 and 160"],
+    cause: "Search engines cut a description over 160 characters and may replace one under 50.",
+    fix: "Write a description of 50 to 160 characters.",
+  },
+  HAMUR_W0245: {
+    title: "A prerendered page has no html lang",
+    messages: ["<path> has no <html lang>"],
+    cause: "The `<html>` element has no `lang`, so screen readers and translators guess the language.",
+    fix: "Set it with `useHead({ htmlAttrs: { lang } })`, or `app.head.htmlAttrs.lang` in `hamur.config.ts`.",
+  },
+  HAMUR_W0246: {
+    title: "A prerendered page has no canonical link",
+    messages: ["<path> has no canonical link"],
+    cause: 'Without `<link rel="canonical">` a page reached by several URLs is indexed more than once.',
+    fix: "Set `site.url` in `hamur.config.ts`; every page then gets its canonical link.",
+  },
+  HAMUR_W0247: {
+    title: "An image has no alt text",
+    messages: ['<path>: <img src="<src>"> has no alt'],
+    cause: "An `<img>` has no `alt` attribute, so a screen reader reads its file name.",
+    fix: 'Give the image an `alt` that says what it shows, or `alt=""` when it is decoration.',
+  },
+  HAMUR_W0248: {
+    title: "A page does not have one h1",
+    messages: ["<path> has <n> <h1> elements; a page has one"],
+    cause: "The page has no `<h1>`, or more than one, so its main heading is not clear.",
+    fix: "Keep one `<h1>` per page and use `<h2>` and lower for the rest.",
+  },
+  HAMUR_W0249: {
+    title: "A noindex page is listed in the sitemap",
+    messages: ["<path> is noindex and listed in sitemap.xml"],
+    cause: "The robots meta says `noindex` and `sitemap.xml` asks search engines to index the page.",
+    fix: "Remove the page from the sitemap, or remove `noindex`.",
+  },
   HAMUR_E1001: {
     title: "A page file has the name of a metadata file",
     messages: [

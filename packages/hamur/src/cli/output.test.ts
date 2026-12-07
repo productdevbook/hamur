@@ -2,6 +2,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
+import { buildLogger } from "../log/index.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
 import { AGENT_BUDGET, createOutput, type Io } from "./output.ts"
 import { detectReader, type OutputFormat } from "./reader.ts"
@@ -228,6 +229,41 @@ describe("handOff", () => {
       out.end(1)
       expect(stdout, format).toEqual([])
     }
+  })
+})
+
+describe("an uncoded warn record", () => {
+  test("is one warning in agent, json and jsonl, and a diagnostic record in jsonl", () => {
+    const warnings: Record<string, number> = {}
+    for (const format of ["agent", "json", "jsonl"] as const) {
+      const { out, stdout } = capture(format)
+      buildLogger("seo").warn("sitemap.xml lists 3 pages that were not prerendered")
+      buildLogger("seo").info("below warn")
+      out.end(0)
+      if (format === "agent") {
+        expect(stdout[0]).toBe("hamur build: ok. 1 warning.")
+        warnings[format] = 1
+      } else if (format === "json") {
+        const document = JSON.parse(stdout.join("\n"))
+        expect(document.diagnostics).toEqual([
+          { severity: "warning", message: "sitemap.xml lists 3 pages that were not prerendered", source: "seo" },
+        ])
+        warnings[format] = document.counts.warnings
+      } else {
+        const records = stdout.map((line) => JSON.parse(line))
+        expect(records.filter((record) => record.type === "diagnostic")).toEqual([
+          {
+            type: "diagnostic",
+            severity: "warning",
+            message: "sitemap.xml lists 3 pages that were not prerendered",
+            source: "seo",
+          },
+        ])
+        expect(records.filter((record) => record.type === "log").map((record) => record.level)).toEqual(["info"])
+        warnings[format] = records.at(-1).counts.warnings
+      }
+    }
+    expect(warnings).toEqual({ agent: 1, json: 1, jsonl: 1 })
   })
 })
 

@@ -76,10 +76,11 @@ test("duplicate titles are one finding at the first page; exit 0, --strict exits
   expect(plain.code).toBe(0)
   expect((await audit(root, "--strict")).code).toBe(1)
   const json = await audit(root, "--format", "json")
-  expect(JSON.parse(json.out).result).toEqual({
-    pages: 2,
-    findings: [{ rule: "title-duplicate", path: "/a", message: 'duplicate title "X" on /a, /b' }],
-  })
+  const document = JSON.parse(json.out)
+  expect(document.result).toEqual({ pages: 2 })
+  expect(document.diagnostics).toMatchObject([
+    { severity: "warning", code: "HAMUR_W0242", message: 'duplicate title "X" on /a, /b' },
+  ])
   expect(json.fetched).toBe(0)
 })
 
@@ -97,20 +98,27 @@ test("every other rule reports its message", async () => {
     "dupe-b.html": page({ title: "D2", description: LONG }),
   })
   const r = await audit(root, "--format", "json")
-  const messages = Object.fromEntries(
-    JSON.parse(r.out).result.findings.map((f: { rule: string; message: string }) => [
-      f.rule + (f.rule === "description-length" ? f.message.slice(0, 6) : ""),
-      f.message,
-    ]),
+  const found = new Map<string, string>(
+    (JSON.parse(r.out).diagnostics as Array<{ code: string; message: string }>).map((d) => [d.code, d.message]),
   )
-  expect(messages["title-missing"]).toBe("/ has no <title>")
-  expect(messages["description-missing"]).toBe("/ has no meta description")
-  expect(messages["lang-missing"]).toBe("/ has no <html lang>")
-  expect(messages["canonical-missing"]).toBe("/ has no canonical link")
-  expect(messages["img-alt-missing"]).toBe('/: <img src="/x.png"> has no alt')
-  expect(messages["h1-count"]).toBe("/ has 2 <h1> elements; a page has one")
-  expect(messages["description-length/short"]).toBe("/short description is 9 characters; keep it between 50 and 160")
-  expect(messages["description-duplicate"]).toBe(`duplicate description "${LONG}" on /dupe-a, /dupe-b`)
+  expect(found.get("HAMUR_W0240")).toBe("/ has no <title>")
+  expect(found.get("HAMUR_W0241")).toBe("/ has no meta description")
+  expect(found.get("HAMUR_W0245")).toBe("/ has no <html lang>")
+  expect(found.get("HAMUR_W0246")).toBe("/ has no canonical link")
+  expect(found.get("HAMUR_W0247")).toBe('/: <img src="/x.png"> has no alt')
+  expect(found.get("HAMUR_W0248")).toBe("/ has 2 <h1> elements; a page has one")
+  expect(found.get("HAMUR_W0244")).toBe("/short description is 9 characters; keep it between 50 and 160")
+  expect(found.get("HAMUR_W0243")).toBe(`duplicate description "${LONG}" on /dupe-a, /dupe-b`)
+})
+
+test("the same image without alt twice is one finding everywhere: the heading, the diagnostics, the counts and --strict", async () => {
+  const root = await site({ "index.html": page({ body: '<h1>a</h1><img src="/logo.png"><img src="/logo.png">' }) })
+  const json = JSON.parse((await audit(root, "--format", "json")).out)
+  expect(json.diagnostics).toHaveLength(1)
+  expect(json.counts.warnings).toBe(1)
+  const strict = await audit(root, "--strict")
+  expect(strict.out).toContain("1 finding")
+  expect(strict.code).toBe(1)
 })
 
 test("a noindex page listed in sitemap.xml is a finding; redirect pages are skipped", async () => {
@@ -125,10 +133,53 @@ test("a noindex page listed in sitemap.xml is a finding; redirect pages are skip
     "sitemap.xml": "<urlset><url><loc>https://x.test/</loc></url><url><loc>https://x.test/hidden</loc></url></urlset>",
   })
   const r = await audit(root, "--format", "json")
-  expect(JSON.parse(r.out).result).toEqual({
-    pages: 2,
-    findings: [
-      { rule: "noindex-in-sitemap", path: "/hidden", message: "/hidden is noindex and listed in sitemap.xml" },
-    ],
+  const document = JSON.parse(r.out)
+  expect(document.result).toEqual({ pages: 2 })
+  expect(document.diagnostics).toMatchObject([
+    { code: "HAMUR_W0249", message: "/hidden is noindex and listed in sitemap.xml" },
+  ])
+})
+
+test("a finding names the source file of the page whose pattern matches its path, from .hamur/routes.json", async () => {
+  const root = await site({
+    "index.html": page({ title: "Home", description: `${LONG} home` }),
+    "blog/hello.html": page({ title: "", description: `${LONG} hello` }),
+    "about.html": page({ title: "", description: `${LONG} about` }),
   })
+  await mkdir(join(root, ".hamur"), { recursive: true })
+  await writeFile(
+    join(root, ".hamur/routes.json"),
+    JSON.stringify({
+      version: 1,
+      pages: [
+        { name: "index", path: "/", file: "app/pages/index.tsx" },
+        { name: "blog-slug", path: "/blog/:slug", file: "app/pages/blog/[slug].tsx" },
+      ],
+      server: [],
+    }),
+  )
+  const document = JSON.parse((await audit(root, "--format", "json")).out)
+  expect(
+    (document.diagnostics as Array<{ message: string; file?: string }>).map(({ message, file }) => [message, file]),
+  ).toEqual([
+    ["/about has no <title>", undefined],
+    ["/blog/hello has no <title>", "app/pages/blog/[slug].tsx"],
+  ])
+
+  await rm(join(root, ".hamur"), { recursive: true })
+  const without = JSON.parse((await audit(root, "--format", "json")).out)
+  expect((without.diagnostics as Array<{ file?: string }>).every((d) => d.file === undefined)).toBe(true)
+})
+
+test("github writes one ::warning per finding with its code, and agent counts them", async () => {
+  const root = await site({
+    "a.html": page({ title: "X", description: `${LONG} a` }),
+    "b.html": page({ title: "X", description: `${LONG} b`, lang: false }),
+  })
+  const github = await audit(root, "--format", "github")
+  expect(github.err.split("\n").filter((line) => line.startsWith("::warning title=HAMUR_W0245"))).toHaveLength(1)
+  expect(github.err.split("\n").filter((line) => line.startsWith("::warning"))).toHaveLength(2)
+  const agent = await audit(root, "--format", "agent", "--strict")
+  expect(agent.code).toBe(1)
+  expect(agent.out.split("\n")[0]).toBe("hamur seo audit: failed. 2 warnings. 2 pages.")
 })

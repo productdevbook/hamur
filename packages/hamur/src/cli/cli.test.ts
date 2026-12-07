@@ -122,6 +122,16 @@ test("a command that loads the config lists --config, --set and --log-level in i
   expect((await hamur("init", "--help")).stdout).not.toContain("--config")
 }, 60_000)
 
+test("every command's help ends with the --format block", async () => {
+  for (const command of [["build"], ["seo", "audit"], ["init"], ["info"]]) {
+    const r = await hamur(...command, "--help")
+    expect(r.code, command.join(" ")).toBe(0)
+    expect(r.stdout, command.join(" ")).toEndWith(
+      "\nOutput:\n  --format <text|agent|json|jsonl|github>\n                         how the command writes its output; the HAMUR_FORMAT variable sets it too\n",
+    )
+  }
+})
+
 test("build and generate list --trace in their help", async () => {
   for (const command of ["build", "generate"]) {
     const r = await hamur(command, "--help")

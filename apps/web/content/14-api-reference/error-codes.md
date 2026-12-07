@@ -245,6 +245,16 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W0237](/errors/HAMUR_W0237) | HAMUR_FORMAT names no output format |  |
 | [HAMUR_E0238](/errors/HAMUR_E0238) | --json is replaced by --format json |  |
 | [HAMUR_E0239](/errors/HAMUR_E0239) | A command that runs until stopped is given --format json |  |
+| [HAMUR_W0240](/errors/HAMUR_W0240) | A prerendered page has no title |  |
+| [HAMUR_W0241](/errors/HAMUR_W0241) | A prerendered page has no meta description |  |
+| [HAMUR_W0242](/errors/HAMUR_W0242) | Two prerendered pages share a title |  |
+| [HAMUR_W0243](/errors/HAMUR_W0243) | Two prerendered pages share a description |  |
+| [HAMUR_W0244](/errors/HAMUR_W0244) | A meta description is too short or too long |  |
+| [HAMUR_W0245](/errors/HAMUR_W0245) | A prerendered page has no html lang |  |
+| [HAMUR_W0246](/errors/HAMUR_W0246) | A prerendered page has no canonical link |  |
+| [HAMUR_W0247](/errors/HAMUR_W0247) | An image has no alt text |  |
+| [HAMUR_W0248](/errors/HAMUR_W0248) | A page does not have one h1 |  |
+| [HAMUR_W0249](/errors/HAMUR_W0249) | A noindex page is listed in the sitemap |  |
 
 ## Scan, build and dev (1001 – 1999)
 
