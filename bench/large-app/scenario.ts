@@ -116,7 +116,7 @@ async function measure(appDir: string, spec: RowSpec, runs: number): Promise<Row
     await spec.edit?.apply(i + 1)
     let run: TimedRun
     try {
-      run = timedRun(buildCommand(spec.cache, "--json", "--trace", "--debug"), dir, BUILD_ENV)
+      run = timedRun(buildCommand(spec.cache, "--format", "text", "--trace", "--debug"), dir, BUILD_ENV)
     } finally {
       await spec.edit?.restore()
     }
@@ -248,7 +248,7 @@ async function profiled(
   await rm(join(dir, ".hamur/profiles"), { recursive: true, force: true })
   await spec.edit?.apply(1)
   try {
-    timedRun(buildCommand(spec.cache, "--cpu-prof", "--cpu-prof-md", "--json"), dir, BUILD_ENV)
+    timedRun(buildCommand(spec.cache, "--format", "text", "--cpu-prof", "--cpu-prof-md"), dir, BUILD_ENV)
   } finally {
     await spec.edit?.restore()
   }
