@@ -1,5 +1,14 @@
 import { component$, useSignal } from "@qwik.dev/core"
-import { BodyAttrs, HeadLink, HeadMeta, HeadTitle, HtmlAttrs, useHead, useHeadSafe, useSeoMeta } from "@hamur/adapter-qwik"
+import {
+  BodyAttrs,
+  HeadLink,
+  HeadMeta,
+  HeadTitle,
+  HtmlAttrs,
+  useHead,
+  useHeadSafe,
+  useSeoMeta,
+} from "@hamur/adapter-qwik"
 
 export default component$(() => {
   const count = useSignal(0)
