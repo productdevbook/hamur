@@ -473,19 +473,56 @@ export function createOutput(options: {
         return noProgress
       const began = performance.now()
       let wrote = 0
+      let line = ""
+      let drawn = false
+      let stopped = false
+      let busy = false
+      const erase = () => {
+        if (!drawn) return
+        raw("\r\x1b[2K")
+        drawn = false
+      }
+      const around = <T>(write: () => T): T => {
+        if (busy || !drawn) return write()
+        busy = true
+        try {
+          erase()
+          return write()
+        } finally {
+          raw(line)
+          drawn = true
+          busy = false
+        }
+      }
+      const restore: Array<() => void> = []
+      const wrap = <K extends string>(target: Record<K, (...args: never[]) => unknown>, name: K) => {
+        const original = target[name]
+        target[name] = function (this: unknown, ...args: never[]) {
+          return around(() => original.apply(this, args))
+        } as (typeof target)[K]
+        restore.push(() => void (target[name] = original))
+      }
+      for (const stream of [process.stdout, process.stderr]) wrap(stream as never, "write")
+      for (const name of ["log", "info", "debug", "warn", "error"] as const) wrap(console as never, name)
       return {
         update(done) {
           const now = performance.now()
-          if (now - began < PROGRESS_DELAY_MS || (wrote > 0 && now - wrote < PROGRESS_EVERY_MS)) return
+          if (stopped || now - began < PROGRESS_DELAY_MS || (wrote > 0 && now - wrote < PROGRESS_EVERY_MS)) return
           wrote = now
           const percent = total === 0 ? 100 : Math.floor((done / total) * 100)
-          raw(
-            `\r\x1b[2K${label} ${grouped(done)} of ${grouped(total)}${unit === undefined ? "" : ` ${unit}`} (${percent}%)`,
-          )
+          line = `${label} ${grouped(done)} of ${grouped(total)}${unit === undefined ? "" : ` ${unit}`} (${percent}%)`
+          busy = true
+          raw(`\r\x1b[2K${line}`)
+          busy = false
+          drawn = true
         },
         stop() {
-          if (wrote > 0) raw("\r\x1b[2K")
-          wrote = 0
+          if (stopped) return
+          stopped = true
+          busy = true
+          erase()
+          busy = false
+          for (const undo of restore.reverse()) undo()
         },
       }
     },

@@ -31,7 +31,7 @@ export interface Diagnostic {
   stack?: string
 }
 
-const CODED = /^(?:(.+?): )?(HAMUR_[EW]\d{4}) ([\s\S]*?); see (\S+)(?:\n[\s\S]*)?$/
+const CODED = /^(?:(.+?): )?(HAMUR_[EW]\d{4}) ([\s\S]*)$/
 const POSITIONED = /^([^\s:][^\n]*?):(\d+):(\d+): ([\s\S]*)$/
 const FIRST_POSITION = /^([^\s:][^\n]*?:\d+:\d+): /m
 const LOCATION = /^(.*?)(?::(\d+)(?::(\d+))?)?$/
@@ -47,9 +47,15 @@ export function parseDiagnosticMessage(
 ): { at?: string; code: DiagnosticCode; text: string } | undefined {
   const match = CODED.exec(message)
   if (!match) return undefined
-  const [, at, code, text, url] = match
-  if (!isCode(code!) || url !== diagnosticURL(code)) return undefined
-  return at === undefined ? { code, text: text! } : { at, code, text: text! }
+  const [, at, code, rest] = match
+  if (!isCode(code!)) return undefined
+  const marker = `; see ${diagnosticURL(code)}`
+  let end = rest!.indexOf(marker)
+  while (end !== -1 && !(rest!.length === end + marker.length || rest![end + marker.length] === "\n"))
+    end = rest!.indexOf(marker, end + 1)
+  if (end === -1) return undefined
+  const text = rest!.slice(0, end)
+  return at === undefined ? { code, text } : { at, code, text }
 }
 
 function located(at: string, rootDir: string): Pick<Diagnostic, "file" | "line" | "column"> {

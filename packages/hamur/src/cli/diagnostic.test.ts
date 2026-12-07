@@ -83,3 +83,14 @@ test("a coded error without a location takes the first file:line:column line of 
   })
   expect(toDiagnostic(new ConfigError("HAMUR_E0014", "no place here"), "/app").file).toBeUndefined()
 })
+
+test("the leading code decides which `; see` ends the message, so a list of other coded lines stays inside the text", () => {
+  const text = `Prerender failed for 2 routes:\n  /a: ${diagnostic("HAMUR_E0018", "bad")}\n  /b: boom`
+  expect(parseDiagnosticMessage(diagnostic("HAMUR_W1213", text))).toEqual({ code: "HAMUR_W1213", text })
+  expect(
+    recordDiagnostic({ time: 0, bindings: {}, level: "warn", msg: diagnostic("HAMUR_W1213", text) }, "/app"),
+  ).toMatchObject({
+    code: "HAMUR_W1213",
+    severity: "warning",
+  })
+})

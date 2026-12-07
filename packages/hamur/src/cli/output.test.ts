@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
@@ -342,5 +342,43 @@ describe("progress", () => {
       bar.stop()
     }
     expect(quiet.flatMap(({ written }) => written)).toEqual([])
+  }, 10_000)
+
+  test("other output clears the line first and the line comes back after it; stop restores the writers; update after stop draws nothing", async () => {
+    const seen: string[] = []
+    const logged = spyOn(console, "log").mockImplementation((text) => void seen.push(`log:${text}`))
+    const stdoutWrite = process.stdout.write
+    try {
+      const written: string[] = []
+      const io: Io = { out() {}, err() {}, errRaw: (text) => void (written.push(text), seen.push(text)), env: {} }
+      const out = createOutput({
+        argv: ["build"],
+        command: "build",
+        io: { ...io, stdin: terminal.stdin, stdout: terminal.stdout, stderr: terminal.stderr },
+        detection: detectReader({ env: {}, ...terminal }),
+        format: "text",
+      })
+      const bar = out.progress("Prerendering", 500, "pages")
+      expect(process.stdout.write).not.toBe(stdoutWrite)
+      await Bun.sleep(2050)
+      bar.update(120)
+      console.log("my log line")
+      expect(seen).toEqual([
+        "\r\x1b[2KPrerendering 120 of 500 pages (24%)",
+        "\r\x1b[2K",
+        "log:my log line",
+        "Prerendering 120 of 500 pages (24%)",
+      ])
+      bar.stop()
+      expect(seen.at(-1)).toBe("\r\x1b[2K")
+      expect(process.stdout.write).toBe(stdoutWrite)
+      const count = seen.length
+      await Bun.sleep(120)
+      bar.update(300)
+      console.log("after")
+      expect(seen.slice(count)).toEqual(["log:after"])
+    } finally {
+      logged.mockRestore()
+    }
   }, 10_000)
 })
