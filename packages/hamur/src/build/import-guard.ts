@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import type { HamurContext } from "./context.ts"
 import { formatPosition, shownPath } from "../config/errors.ts"
@@ -345,6 +345,9 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   const importers = new Map<string, string>()
   const pending = new Map<string, Edge>()
   const into = new Map<string, Array<Written & { importer: string }>>()
+  /** hamur dev's index of the written imports by importer, so a reloaded module drops its own without a walk over all. */
+  const pendingOf = new Map<string, Set<string>>()
+  const intoOf = new Map<string, Set<string>>()
   const scanned = new Set<string>()
   const packageOf = packageNames()
   const resolutions = new Map<string, string | undefined>()
@@ -357,8 +360,24 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     `^(?:${[...new Set(handlerDirs.flatMap((dir) => [dir, realPath(dir)]))].map((dir) => `${dir}${sep}`.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")}).*\\.(?:ts|m?js)$`,
   )
   let builtTable: DoorTable | undefined
-  // hamur dev reads the doors on each load: they change while it runs, and a build's plugin lives for one build.
-  const doors = () => (dev ? doorTable(hamur) : (builtTable ??= doorTable(hamur)))
+  let builtStamps: Array<[string, string]> = []
+  // A file saved while the table is read gets a stamp no file has, so the next check reads the doors again.
+  const stampOf = (file: string, since = Infinity) => {
+    const info = statSync(file, { throwIfNoEntry: false })
+    return !info ? "" : info.mtimeMs >= since ? "?" : `${info.ino}:${info.mtimeMs}:${info.size}`
+  }
+  // A build's plugin lives for one build; hamur dev keeps the table while the files it was read from stay as they were.
+  const doors = () => {
+    if (builtTable) return builtTable
+    const started = Date.now()
+    const table = doorTable(hamur)
+    if (dev) builtStamps = [...table.inputs].map((file) => [file, stampOf(file, started)])
+    return (builtTable = table)
+  }
+  /** Bun's dev bundler loads a changed door or definition file again, and that load reads the doors again when one changed. */
+  const refreshDoors = () => {
+    if (dev && builtTable && builtStamps.some(([file, stamp]) => stampOf(file) !== stamp)) builtTable = undefined
+  }
   const virtual = (name: string) =>
     name.startsWith("#hamur/") || inside(name, buildDir) !== undefined || virtualId(name) !== undefined
 
@@ -520,6 +539,25 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     const key = "file" in to ? `${importer}\0${to.file}` : `${importer}\0${to.resolveDir}\0${to.specifier}`
     pending.delete(key)
     pending.set(key, { importer, ...to })
+    if (dev && !("file" in to)) indexed(pendingOf, importer).add(key)
+  }
+
+  const indexed = (index: Map<string, Set<string>>, importer: string) => {
+    let keys = index.get(importer)
+    if (!keys) index.set(importer, (keys = new Set()))
+    return keys
+  }
+
+  /** Drops the written imports of `importer`, which hamur dev loads again. */
+  function forget(importer: string): void {
+    for (const key of pendingOf.get(importer) ?? []) pending.delete(key)
+    pendingOf.delete(importer)
+    for (const file of intoOf.get(importer) ?? []) {
+      const edges = into.get(file)
+      if (edges)
+        for (let at = edges.length - 1; at >= 0; at--) if (edges[at]!.importer === importer) edges.splice(at, 1)
+    }
+    intoOf.delete(importer)
   }
 
   /** What an import records as its target, as `check` records it: nothing for a marker or `#server`, a `#hamur/` module by name, else its file. */
@@ -537,6 +575,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       if (!("file" in edge)) written(file, edge)
     }
     pending.clear()
+    pendingOf.clear()
   }
 
   function written(file: string, edge: Written & { importer: string }): void {
@@ -544,6 +583,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (!known) into.set(file, [edge])
     else if (!known.some((other) => other.importer === edge.importer && other.specifier === edge.specifier))
       known.push(edge)
+    if (dev) indexed(intoOf, edge.importer).add(file)
   }
 
   /** Finds an importer of `file`, a module the scan does not read (a package's), by reading the packages the known imports reach until one imports it. */
@@ -893,6 +933,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   /** A door module, a definition's client stub, or the server naming appended to it; `undefined` for any other file. */
   function functionModule(file: string, code: string): string | undefined {
     const { baseURL } = hamur.options.app
+    refreshDoors()
     // A `.client.` file a specifier did not name (a package's export, tsconfig `paths`) reaches the server as itself.
     if (target === "server" && clientFile.test(file)) return clientOnlyStub(code, SCANNABLE.test(file))
     if (doorDirs.some(({ door }) => door === file))
@@ -989,11 +1030,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       if (file && !appModule(importer)) return undefined
       const imports = scanImports(code, loader).filter(({ kind }) => RESOLVED_KINDS.has(kind))
       scanned.add(importer)
-      if (dev) {
-        for (const [key, edge] of pending) if (edge.importer === importer && !("file" in edge)) pending.delete(key)
-        for (const edges of into.values())
-          for (let at = edges.length - 1; at >= 0; at--) if (edges[at]!.importer === importer) edges.splice(at, 1)
-      }
+      if (dev) forget(importer)
       for (const { path: specifier } of imports) link(importer, { specifier, resolveDir })
       if (scanLoads && file && inside(importer, buildDir) !== undefined) return undefined
       const graph = target === "server" && file && inComponentGraph(importer)

@@ -215,3 +215,35 @@ test(
   },
   LOAD_TIMEOUT,
 )
+
+test(
+  "in dev a door saved after the door table was read is read again at the next load of a definition or a door",
+  async () => {
+    const app = await createApp({
+      "server/index.ts": `export { ok } from "./ok.ts";`,
+      "server/ok.ts": `import { defineHandler } from "hamur/server";\nexport const ok = defineHandler({ handler: () => 1 });`,
+    })
+    apps.push(app)
+    const { functions } = serverOnlyGuard(await createContext({ rootDir: app.root, dev: true }), "client")
+    const door = join(app.root, "server/index.ts")
+    const definition = join(app.root, "server/ok.ts")
+    const stub = () =>
+      functions.transform!(`export const ok = defineHandler({ handler: () => 1 });`, {
+        path: definition,
+      } as Parameters<NonNullable<typeof functions.transform>>[1])
+    await Bun.sleep(5)
+    expect(JSON.stringify(stub())).not.toContain("guard.ts")
+    await app.write(
+      "server/guard.ts",
+      `import { defineMiddleware } from "hamur/app";\nexport const guard = defineMiddleware({ client: ({ next }) => next() });`,
+    )
+    await app.write(
+      "server/index.ts",
+      `import { defineServer } from "hamur/server";\nimport { guard } from "./guard.ts";\nexport { ok } from "./ok.ts";\nexport default defineServer({ handlerMiddleware: [guard] });`,
+    )
+    expect(JSON.stringify(stub())).toContain("guard.ts")
+    await app.write("server/index.ts", `export { missing } from "./missing.ts";`)
+    expect(() => functions.version!(door, "")).toThrow("no such file")
+  },
+  LOAD_TIMEOUT,
+)

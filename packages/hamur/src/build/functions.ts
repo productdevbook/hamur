@@ -11,6 +11,7 @@ import { importPath } from "./paths.ts"
 import {
   DEFINE,
   readDoor,
+  readFiles,
   readRoot,
   type DoorEntry,
   type DoorReader,
@@ -178,6 +179,8 @@ export interface DoorTable {
   chains: Map<string, MiddlewareRef[]>
   /** The files `handlerMiddleware` lists; the guard lets exactly these through. */
   listed: Set<string>
+  /** Every file the table was read from, and each door's path whether or not it exists. */
+  inputs: Set<string>
 }
 
 /** Every door followed to its definitions, with no user code run. One definition has one id, its owner's, whichever doors export it. */
@@ -276,7 +279,12 @@ export function doorTable(hamur: HamurContext): DoorTable {
   const listed = new Set(
     [...servers.values()].flatMap(({ handlerMiddleware }) => handlerMiddleware.map(({ file }) => file)),
   )
-  return { roots, doors, files, servers, chains, listed }
+  const inputs = new Set([
+    ...roots.map(({ door }) => door),
+    ...[...readers.values()].flatMap(readFiles),
+    ...byFile.keys(),
+  ])
+  return { roots, doors, files, servers, chains, listed, inputs }
 }
 
 const withChain = (row: ServerFunctionExport, chains: DoorTable["chains"]): ServerFunctionExport => {

@@ -224,6 +224,11 @@ function parseModule(file: string): ParsedModule {
 
 const cache = new WeakMap<DoorReader, Map<string, ParsedModule>>()
 
+/** The files `reader` has read. */
+export function readFiles(reader: DoorReader): string[] {
+  return [...(cache.get(reader)?.keys() ?? [])]
+}
+
 function moduleOf(reader: DoorReader, file: string): ParsedModule {
   let modules = cache.get(reader)
   if (!modules) cache.set(reader, (modules = new Map()))
