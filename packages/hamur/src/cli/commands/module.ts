@@ -4,6 +4,7 @@ import { importName } from "../../config/imports.ts"
 import { addModule } from "../config-edit.ts"
 import { FIRST_PARTY_MODULES, findFirstPartyModule, moduleRange } from "../modules.ts"
 import { dependencySpans, registryJson, registryURL, unifiedDiff } from "../upgrade.ts"
+import { codedDiagnostic } from "../diagnostic.ts"
 import { CliError, type Command } from "../types.ts"
 import type { Output } from "../output.ts"
 import { packageManager } from "./info.ts"
@@ -207,8 +208,9 @@ async function search(query: string, out: Output): Promise<number> {
       description: item.description,
     })),
     registry,
-    ...(reason === undefined ? {} : { error: "npm search unavailable: " + reason }),
   })
+  const found = firstParty.length + (registry?.length ?? 0)
+  out.summary(`${found} module${found === 1 ? "" : "s"}`)
   const width = Math.max(0, ...firstParty.map((item) => item.name.length))
   const packageWidth = Math.max(0, ...firstParty.map((item) => item.package.length))
   for (const item of firstParty)
@@ -222,7 +224,11 @@ async function search(query: string, out: Output): Promise<number> {
         item.description,
     )
   for (const item of registry ?? []) out.line(item.name + "  " + item.version + "  " + item.description)
-  if (reason !== undefined) out.line("npm search unavailable: " + reason)
+  if (reason !== undefined) {
+    const message = "npm search unavailable: " + reason
+    out.diagnostic(codedDiagnostic("HAMUR_W0250", message, undefined, resolve(".")))
+    out.detail(message)
+  }
   return 0
 }
 

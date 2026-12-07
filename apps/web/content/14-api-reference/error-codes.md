@@ -255,6 +255,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W0247](/errors/HAMUR_W0247) | An image has no alt text |  |
 | [HAMUR_W0248](/errors/HAMUR_W0248) | A page does not have one h1 |  |
 | [HAMUR_W0249](/errors/HAMUR_W0249) | A noindex page is listed in the sitemap |  |
+| [HAMUR_W0250](/errors/HAMUR_W0250) | npm search is unavailable |  |
 
 ## Scan, build and dev (1001 – 1999)
 

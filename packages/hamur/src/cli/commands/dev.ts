@@ -110,9 +110,22 @@ async function subcommand(
   }
   const lock = await liveDevLock(buildDir)
   if (name === "status") {
-    if (!lock) out.line("not running")
-    else if (lock.url === undefined) out.line(`starting (pid ${lock.pid})`)
-    else out.line((await portOpen(lock)) ? `running at ${lock.url}` : `restarting at ${lock.url} (pid ${lock.pid})`)
+    let line: string
+    if (!lock) {
+      out.result({ state: "not-running" })
+      line = "not running"
+    } else if (lock.url === undefined) {
+      out.result({ state: "starting", pid: lock.pid })
+      line = `starting (pid ${lock.pid})`
+    } else if (await portOpen(lock)) {
+      out.result({ state: "running", url: lock.url, pid: lock.pid })
+      line = `running at ${lock.url}`
+    } else {
+      out.result({ state: "restarting", url: lock.url, pid: lock.pid })
+      line = `restarting at ${lock.url} (pid ${lock.pid})`
+    }
+    out.summary(line)
+    out.detail(line)
     return lock?.url === undefined ? 1 : 0
   }
   if (!lock) {
