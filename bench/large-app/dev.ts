@@ -161,7 +161,7 @@ export async function devRows(
               const ms = performance.now() - start
               const late = !shown && (await waitHtml(page, hasToken, START_TIMEOUT_MS))
               await edit.restore()
-              if (shown) run.hmr[kind] = ms
+              if (shown) run.hmr[kind] = ms > HMR_TIMEOUT_MS ? OVER : ms
               else if (late) run.hmr[kind] = OVER
               else
                 failures.push(
