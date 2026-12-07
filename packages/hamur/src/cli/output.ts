@@ -262,25 +262,14 @@ export function createOutput(options: {
             if (diagnostic.code !== undefined) collect(diagnostic)
           },
         }
-      : format === "agent" || format === "json"
-        ? {
+      : format === "text"
+        ? undefined
+        : {
             write(entry) {
               if (isWarnOrUp(entry)) fromRecord(entry)
+              else if (format === "jsonl") record({ type: "log", ...toJsonObject(entry) })
             },
           }
-        : format === "jsonl"
-          ? {
-              write(entry) {
-                if (isWarnOrUp(entry)) {
-                  const diagnostic = recordDiagnostic(entry, rootDir)
-                  if (diagnostic.code !== undefined) return collect(diagnostic)
-                }
-                const line: Record<string, unknown> = { type: "log", ...toJsonObject(entry) }
-                line.type = "log"
-                record(line)
-              },
-            }
-          : undefined
   const removeCollector = collector ? addBuildLogSink(collector) : () => {}
   if (takesDefault) setBuildDefaultSink(quiet)
   const releaseLogs = () => {
