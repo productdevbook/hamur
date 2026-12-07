@@ -102,3 +102,22 @@ test("transformModules' output keeps the fields the step reads, and an onClick$ 
   for (const module of segments)
     expect(serverSymbols.has(module.segment!.name), `_noopQrl("${module.segment!.name}") on the server`).toBe(true)
 })
+
+test("@qwik.dev/core still exports the internals the adapter's update and server read", async () => {
+  const core = (await import("@qwik.dev/core")) as Record<string, unknown>
+  for (const name of ["getClientManifest", "useOnDocument", "render"]) expect(typeof core[name], name).toBe("function")
+  const internal = (await import("@qwik.dev/core/internal")) as Record<string, unknown>
+  for (const name of ["_waitUntilRendered", "_getDomContainer", "_canSerialize"])
+    expect(typeof internal[name], `@qwik.dev/core/internal ${name}`).toBe("function")
+  const global = globalThis as { __QWIK_MANIFEST__?: unknown }
+  const before = global.__QWIK_MANIFEST__
+  const manifest = { manifestHash: "00000000", mapping: {} }
+  global.__QWIK_MANIFEST__ = manifest
+  try {
+    expect((core.getClientManifest as () => unknown)(), "getClientManifest reads globalThis.__QWIK_MANIFEST__").toBe(
+      manifest,
+    )
+  } finally {
+    global.__QWIK_MANIFEST__ = before
+  }
+})

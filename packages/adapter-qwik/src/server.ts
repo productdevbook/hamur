@@ -1,31 +1,116 @@
-import { jsx, type FunctionComponent } from "@qwik.dev/core"
-import { renderToStream } from "@qwik.dev/core/server"
+import { type FunctionComponent, jsx } from "@qwik.dev/core"
+import { type RenderToStreamOptions, renderToStream } from "@qwik.dev/core/server"
 import { manifest, publicPath } from "@hamur/adapter-qwik/manifest"
-import type { RenderContext, RenderResult } from "hamur/adapter"
+import { cspHash, publicError } from "hamur/adapter"
+import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/adapter"
+import type { AppContext } from "hamur/app"
+import { HamurQwikApp } from "./app.tsx"
 import { renderBase } from "./base.ts"
+import { COMPONENT_REFUSAL, pageRefusal, renderScriptFree } from "./script-free.ts"
+import { assertSerializable } from "./serializable.ts"
+import { executedScripts } from "./scripts.ts"
 
 ;(globalThis as { __QWIK_MANIFEST__?: unknown }).__QWIK_MANIFEST__ = manifest
 
-/** Renders the page level alone into a `hamur-app` container that resumes through the inline qwikloader. */
-export async function render(ctx: RenderContext): Promise<RenderResult> {
-  const page = ctx.tree.components.at(-1)
-  if (!page) return { body: "" }
-  let html = ""
-  await renderToStream(jsx(page.component as FunctionComponent<Record<string, unknown>>, page.props ?? {}), {
+/** What a boundary shows for `error`: the core's mask of a server render, as its error page shows it. */
+const shownError = (app: AppContext) => (error: unknown) => {
+  const shown = publicError(app, error)
+  if (shown instanceof Error) return shown
+  const message = (shown as { message?: unknown } | null)?.message
+  return new Error(typeof message === "string" ? message : String(shown))
+}
+
+const baseOf = (ctx: Pick<RenderContext, "app" | "baseURL">): string =>
+  renderBase(
+    publicPath,
+    ctx.baseURL,
+    ctx.app.config.runtimeApp?.buildAssetsDir ?? "/_hamur/",
+    globalThis.process?.env ?? {},
+  )
+
+function options(ctx: RenderContext): Omit<RenderToStreamOptions, "stream"> {
+  return {
     containerTagName: "hamur-app",
-    base: renderBase(
-      publicPath,
-      ctx.baseURL,
-      ctx.app.config.runtimeApp?.buildAssetsDir ?? "/_hamur/",
-      globalThis.process?.env.HAMUR_APP_CDN_URL,
-    ),
+    base: baseOf(ctx),
+    serverData: { hamur: ctx, ...(ctx.nonce ? { nonce: ctx.nonce } : {}) },
     qwikLoader: "inline",
     preloader: false,
-    stream: {
-      write(chunk) {
-        html += chunk
+    streaming: { outOfOrder: true },
+    transformError: shownError(ctx.app),
+  }
+}
+
+async function toString(node: Parameters<typeof renderToStream>[0], options: Omit<RenderToStreamOptions, "stream">) {
+  let html = ""
+  await renderToStream(node, { ...options, stream: { write: (chunk) => void (html += chunk) } })
+  return html
+}
+
+const toText = (ctx: RenderContext, extra: Partial<RenderToStreamOptions> = {}): Promise<string> =>
+  toString(jsx(HamurQwikApp as FunctionComponent<Record<string, unknown>>, {}), { ...options(ctx), ...extra })
+
+/**
+ * The body as a stream once Qwik flushed for the first time; a render that fails before it throws here, so the core answers
+ * with its error page or the redirect.
+ */
+function toStream(ctx: RenderContext): Promise<ReadableStream<Uint8Array>> {
+  const encoder = new TextEncoder()
+  let controller!: ReadableStreamDefaultController<Uint8Array>
+  const body = new ReadableStream<Uint8Array>({ start: (opened) => void (controller = opened) })
+  return new Promise((resolve, reject) => {
+    let flushed = false
+    renderToStream(jsx(HamurQwikApp as FunctionComponent<Record<string, unknown>>, {}), {
+      ...options(ctx),
+      stream: {
+        write(chunk) {
+          controller.enqueue(encoder.encode(chunk))
+          if (!flushed) {
+            flushed = true
+            resolve(body)
+          }
+        },
       },
-    },
+    }).then(
+      () => {
+        controller.close()
+        resolve(body)
+      },
+      (error: unknown) => {
+        if (!flushed) return reject(error)
+        controller.error(error)
+      },
+    )
   })
+}
+
+/** The page in a `hamur-app` container that resumes through the inline qwikloader. */
+export async function render(ctx: RenderContext): Promise<RenderResult> {
+  assertSerializable(ctx.payload, ctx.url.pathname)
+  if (ctx.route.meta.scripts === false) {
+    const once = () => toText(ctx, { qwikLoader: "never", streaming: { outOfOrder: false } })
+    return { body: await renderScriptFree(ctx, once, pageRefusal(ctx.url.pathname)) }
+  }
+  if (ctx.stream && !ctx.scriptHashes) return { body: await toStream(ctx) }
+  const html = await toText(ctx)
+  if (ctx.scriptHashes) for (const text of executedScripts(html)) ctx.scriptHashes.push(await cspHash(text))
   return { body: html }
+}
+
+/** `component` alone in a `hamur-component` container with no script: such output never resumes. */
+export async function renderComponent(
+  component: unknown,
+  props: Record<string, unknown>,
+  ctx: ComponentRenderContext,
+): Promise<{ html: string }> {
+  const once = () =>
+    toString(jsx(component as FunctionComponent<Record<string, unknown>>, props), {
+      containerTagName: "hamur-component",
+      base: baseOf(ctx),
+      serverData: { hamur: ctx },
+      qwikLoader: "never",
+      preloader: false,
+      streaming: { outOfOrder: false },
+      transformError: shownError(ctx.app),
+    })
+  return { html: await renderScriptFree(ctx, once, COMPONENT_REFUSAL) }
 }

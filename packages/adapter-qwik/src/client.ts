@@ -1,12 +1,75 @@
 import type { ClientContext } from "hamur/adapter"
+import { setClientContext } from "./client-context.ts"
+import {
+  NAVIGATION_EVENT,
+  type NavigationDetail,
+  UPDATE_EVENT,
+  type UpdateDetail,
+  inRoot,
+  navigationOf,
+} from "./store.ts"
 
-/** The server's document resumes through qwikloader on the first event; nothing runs on load. */
-export async function hydrate(_ctx: ClientContext): Promise<void> {}
+let unsubscribe: (() => void) | undefined
 
-export async function mount(_ctx: ClientContext): Promise<void> {
-  throw new Error("@hamur/adapter-qwik does not mount a page in the browser yet")
+function follow(ctx: ClientContext): void {
+  setClientContext(ctx)
+  unsubscribe?.()
+  unsubscribe = ctx.navigator.subscribe(() => {
+    const detail: NavigationDetail = { root: ctx.root, navigation: navigationOf(ctx.navigator.get()) }
+    document.dispatchEvent(new CustomEvent(NAVIGATION_EVENT, { detail }))
+  })
 }
 
-export async function update(_ctx: ClientContext): Promise<void> {
-  throw new Error("@hamur/adapter-qwik does not update a page in the browser yet")
+/** The server's document resumes through qwikloader on its first event: nothing hydrates, the client keeps the context. */
+export function hydrate(ctx: ClientContext): void {
+  follow(ctx)
+}
+
+/** A route rendered in the browser only: Qwik renders every component of it into the root, and qwikloader, which the server did not send, dispatches its events. */
+export async function mount(ctx: ClientContext): Promise<void> {
+  const [{ jsx, render }, { HamurQwikApp }] = await Promise.all([
+    import("@qwik.dev/core"),
+    import("./app.tsx"),
+    import("@qwik.dev/core/qwikloader.js"),
+  ])
+  follow(ctx)
+  ctx.setRootHTML("")
+  await render(ctx.root, jsx(HamurQwikApp, {}), { serverData: { hamur: ctx } })
+}
+
+/** What qwikloader puts in the `qerror` event on `document` when a handler's chunk cannot be imported (`importError` is then set) or the handler throws. */
+interface LoaderError {
+  importError?: "async" | "sync" | "no-symbol"
+  error: unknown
+  element?: Element
+}
+
+/** The attribute qwikloader finds the root's `hamur-update` handler by. */
+const UPDATE_ATTRIBUTE = `q-d:${UPDATE_EVENT.replace(/-/g, "--")}`
+
+/**
+ * Hands the new tree, route and data to the root's `hamur-update` listener, which qwikloader resumes if needed; resolves once Qwik
+ * rendered them. When qwikloader cannot load the listener's chunk (a page of an earlier deploy), the listener never runs: the update
+ * rejects with the loader's error, so the navigator's reload path runs.
+ */
+export function update(ctx: ClientContext): Promise<void> {
+  setClientContext(ctx)
+  return new Promise((resolve, reject) => {
+    const settle = (error?: unknown) => {
+      document.removeEventListener("qerror", failed)
+      if (error === undefined) resolve()
+      else reject(error)
+    }
+    function failed(event: Event): void {
+      const { importError, error, element } = (event as CustomEvent<LoaderError>).detail ?? {}
+      if (importError !== undefined && element?.hasAttribute(UPDATE_ATTRIBUTE) && inRoot(ctx.root, element))
+        settle(
+          error ??
+            new Error(`@hamur/adapter-qwik: qwikloader could not load the page's update handler (${importError})`),
+        )
+    }
+    document.addEventListener("qerror", failed)
+    const detail: UpdateDetail = { ctx, done: settle }
+    document.dispatchEvent(new CustomEvent(UPDATE_EVENT, { detail }))
+  })
 }

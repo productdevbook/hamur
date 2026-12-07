@@ -31,7 +31,7 @@ export function startOrigin(
  * else `baseURL`; `undefined` when it is the one the manifest was built with.
  */
 export function startPublicPath(
-  manifest: Manifest,
+  manifest: Pick<Manifest, "publicPath">,
   env: Record<string, string | undefined>,
   baseURL: string,
   buildAssetsDir: string,

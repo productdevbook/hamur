@@ -50,4 +50,5 @@ export default defineAdapter({
   transforms: (ctx) => [optimizeStep(ctx)],
   hooks: qwikHooks,
   peers: ["@qwik.dev/core"],
+  resumes: true,
 })
