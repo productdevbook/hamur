@@ -8,6 +8,7 @@ import {
   rotated,
   routeCheck,
   rssKb,
+  summaryOfTail,
 } from "./measure.ts"
 
 const STAT =
@@ -130,4 +131,18 @@ test("memoComparison says an edit build with the memo matches a --force build, o
   })
   const line = "memo output: 1 of 4 files differ from a --force build (public/_hamur/a.js.br)"
   expect(memoComparison(new Map([...forced, ["public/_hamur/a.js.br", "b"]]), forced)).toEqual({ line, failure: line })
+})
+
+test("summaryOfTail parses the phases and cache keys that end a report and refuses a tail without them", () => {
+  const tail = [
+    '  "x": "a\\n  \\"phases\\": ",',
+    '  "phases": {',
+    '    "scan": { "start": 0, "ms": 1 }',
+    "  },",
+    '  "cache": "miss"',
+    "}",
+    "",
+  ].join("\n")
+  expect(summaryOfTail(tail)).toEqual({ phases: { scan: { start: 0, ms: 1 } }, cache: "miss" })
+  expect(() => summaryOfTail('  "cache": "miss"\n}\n')).toThrow("no top-level phases key")
 })

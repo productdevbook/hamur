@@ -14,7 +14,7 @@ import { devRows } from "./dev.ts"
 import { ssrRows } from "./ssr.ts"
 import { exitCode, memoComparison, outputComparison } from "./measure.ts"
 import { stepsTable, type StepEvent } from "./steps.ts"
-import { BUILD_ENV, editor, fmt, keep, removeBuilt, row, type Edit } from "./util.ts"
+import { BUILD_ENV, editor, fmt, keep, readBuildSummary, removeBuilt, row, type Edit } from "./util.ts"
 
 const BENCH = join(import.meta.dir, "..")
 const REPO = join(BENCH, "..")
@@ -120,7 +120,7 @@ async function measure(appDir: string, spec: RowSpec, runs: number): Promise<Row
     } finally {
       await spec.edit?.restore()
     }
-    const report = (await Bun.file(join(dir, ".output/report.json")).json()) as Report
+    const report = await readBuildSummary<Report>(join(dir, ".output/report.json"))
     const { traceEvents } = (await Bun.file(join(dir, ".output/trace.json")).json()) as { traceEvents: StepEvent[] }
     // The scenario's own directory: the workflow uploads its kept/ folder alone.
     await keep(appDir, spec.label, {
@@ -252,7 +252,7 @@ async function profiled(
   } finally {
     await spec.edit?.restore()
   }
-  const report = (await Bun.file(join(dir, ".output/report.json")).json()) as Report
+  const report = await readBuildSummary<Report>(join(dir, ".output/report.json"))
   await keep(dir, `profile ${id}`, { [join(dir, ".output/report.json")]: "report.json" })
   const found = (await readdir(join(dir, ".hamur/profiles"))).filter((name) => name.endsWith(".cpuprofile"))
   if (found.length !== 1)

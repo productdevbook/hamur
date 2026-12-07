@@ -28,6 +28,13 @@ export function rssKb(statusText: string, field: "VmHWM" | "VmRSS"): number {
   return Number(value)
 }
 
+/** `report.json` is written with `phases` and `cache` as its last two keys, at the first indent: the object they form is the file's tail from `"phases"` on. */
+export function summaryOfTail<T>(tail: string): T {
+  const start = tail.lastIndexOf('\n  "phases": ')
+  if (start === -1) throw new Error("report.json: no top-level phases key in its last bytes")
+  return JSON.parse(`{${tail.slice(start)}`) as T
+}
+
 /** The order of the pages in round `round` (counted from 0): the list rotated left by one place per round. */
 export function rotated<T>(pages: readonly T[], round: number): T[] {
   const shift = pages.length === 0 ? 0 : round % pages.length
