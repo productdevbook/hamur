@@ -221,6 +221,27 @@ describe("a command that runs until stopped", () => {
   })
 })
 
+describe("jsonl of a command that runs until stopped", () => {
+  test("each occurrence of the same error is a record, and the end counts them all", () => {
+    const { out, stdout } = capture("jsonl")
+    out.stream()
+    for (let count = 0; count < 3; count++) buildLogger("hamur").error("GET /boom failed")
+    out.end(0)
+    const records = stdout.map(
+      (line) => JSON.parse(line) as { type: string; counts?: { errors: number; warnings: number } },
+    )
+    expect(records.filter((record) => record.type === "diagnostic")).toHaveLength(3)
+    expect(records.at(-1)!.counts).toEqual({ errors: 3, warnings: 0 })
+  })
+
+  test("a one-shot run still writes a repeated error once", () => {
+    const { out, stdout } = capture("jsonl")
+    for (let count = 0; count < 3; count++) buildLogger("hamur").error("same failure")
+    out.end(1)
+    expect(stdout.filter((line) => line.includes('"type":"diagnostic"'))).toHaveLength(1)
+  })
+})
+
 describe("handOff", () => {
   test("a command whose child writes the output writes no document of its own", () => {
     for (const format of ["json", "jsonl", "agent", "text"] as const) {

@@ -1252,6 +1252,42 @@ test("--clear-screen under an agent writes no escape on a restart", async () => 
   }
 }, 120_000)
 
+test("--clear-screen with --format jsonl writes no escape on a terminal", async () => {
+  const root = await app({})
+  let text = ""
+  const decoder = new TextDecoder()
+  const proc = Bun.spawn(
+    [process.execPath, CLI, "dev", root, "--port", String(freePort()), "--clear-screen", "--format", "jsonl"],
+    {
+      cwd: root,
+      env: reader({ NO_COLOR: "1" }),
+      terminal: { data: (_terminal, data) => void (text += decoder.decode(data)) },
+    },
+  )
+  procs.push(proc)
+  try {
+    const locals = () => text.split("Local:").length - 1
+    await until(
+      async () => locals(),
+      (count) => count === 1,
+      "the dev server",
+      () => text,
+      30_000,
+    )
+    await writeFile(join(root, "package.json"), JSON.stringify({ name: "app", type: "module" }))
+    await until(
+      async () => locals(),
+      (count) => count === 2,
+      "the restarted runner",
+      () => text,
+      45_000,
+    )
+    expect(text).not.toContain(CLEAR)
+  } finally {
+    proc.terminal?.close()
+  }
+}, 120_000)
+
 test("--format jsonl writes start, log records and end on stdout", async () => {
   const root = await app({})
   const dev = spawnDev(root, { args: ["--format", "jsonl"], env: reader() })

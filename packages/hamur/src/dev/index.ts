@@ -5,7 +5,7 @@ import { loadedFromDotenv, readModeDotenv } from "../config/dotenv.ts"
 import { sourceDirs } from "../build/layers.ts"
 import { reportVersionWarnings } from "../build/peers.ts"
 import { CONFIG_FILE_NAMES, loadConfig } from "../config/load.ts"
-import { buildLogger, fromWire, type WireLogRecord } from "../log/index.ts"
+import { buildLogger, fromWire, setBuildLogLevel, type WireLogRecord } from "../log/index.ts"
 import { modulesToJson } from "../kit/module.ts"
 import { openUrl } from "../cli/open.ts"
 import { qrMatrix } from "../cli/qr.ts"
@@ -45,11 +45,17 @@ export interface DevSession {
 }
 
 /** A runner's record, written as the supervisor's own so the CLI's sinks (the `log` and `diagnostic` records of `jsonl`) see it. */
-function replay(wire: WireLogRecord): void {
+export function replay(wire: WireLogRecord): void {
   const { err, bindings, fields } = fromWire(wire)
   const logger = buildLogger().child(bindings)
-  if (err !== undefined) logger[wire.level](err, wire.msg, fields)
-  else logger[wire.level](wire.msg, fields)
+  // The runner applied its own level; the supervisor's must not filter a second time.
+  const level = setBuildLogLevel("trace")
+  try {
+    if (err !== undefined) logger[wire.level](err, wire.msg, fields)
+    else logger[wire.level](wire.msg, fields)
+  } finally {
+    setBuildLogLevel(level)
+  }
 }
 
 /** `hamur dev`: the session until it ends, stopped by SIGINT or SIGTERM. `stdout` is the runner's (see `devSession`). */
@@ -230,7 +236,12 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
         try {
           spawnedAt = saves
           failure = undefined
-          if (restarted && options.clearScreen && runnerReader(options) === "terminal")
+          if (
+            restarted &&
+            options.clearScreen &&
+            (options.format ?? "text") === "text" &&
+            runnerReader(options) === "terminal"
+          )
             process.stdout.write(CLEAR_TERMINAL)
           const config = await loadConfig({
             rootDir,

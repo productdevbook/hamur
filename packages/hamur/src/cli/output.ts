@@ -193,6 +193,7 @@ export function createOutput(options: {
   let handedOff = false
   const annotated = { error: 0, warning: 0 }
   const skipped = { error: 0, warning: 0 }
+  const streamed = { error: 0, warning: 0 }
 
   const schema = () => (words === undefined ? "hamur/1" : `hamur.${words.split(" ").join("-")}/1`)
   const record = (value: Record<string, unknown>) => {
@@ -240,6 +241,11 @@ export function createOutput(options: {
 
   /** `fromUncodedRecord`: a log record without a code, which is never annotated. */
   function collect(diagnostic: Diagnostic, fromUncodedRecord = false): void {
+    if (format === "jsonl" && streaming) {
+      streamed[diagnostic.severity]++
+      record({ type: "diagnostic", ...diagnostic })
+      return
+    }
     if (diagnostics.some((other) => sameDiagnostic(other, diagnostic))) return
     diagnostics.push(diagnostic)
     if (format === "github" && !fromUncodedRecord) annotate(diagnostic)
@@ -380,7 +386,10 @@ export function createOutput(options: {
     if (handedOff) return
     const status = statusOf(code)
     const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length
-    const counts = { errors, warnings: diagnostics.length - errors }
+    const counts = {
+      errors: errors + streamed.error,
+      warnings: diagnostics.length - errors + streamed.warning,
+    }
     if (format === "text" || format === "github") {
       for (const next of nexts) io.out(`next: ${next.command}   (${next.reason})`)
       const more = [
