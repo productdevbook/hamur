@@ -7,7 +7,7 @@ import { inspectorUrl } from "../../packages/hamur/src/dev/runner-protocol.ts"
 const docsSite = import.meta.dir
 const page = await Bun.file(join(docsSite, "content/02.91-cli.md")).text()
 
-const EVERY = ["--help", "--debug"]
+const EVERY = ["--help", "--debug", "--format"]
 const CONFIG = ["--config", "--set", "--log-level"]
 const PROFILE = ["--cpu-prof", "--cpu-prof-md"]
 

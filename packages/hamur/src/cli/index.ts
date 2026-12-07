@@ -44,6 +44,13 @@ const PROFILE_HELP = [
   "  --cpu-prof-md          also write the markdown form beside it",
 ]
 
+const FORMAT_HELP = [
+  "",
+  "Output:",
+  `  --format <${OUTPUT_FORMATS.join("|")}>`,
+  "                         how the command writes its output; the HAMUR_FORMAT variable sets it too",
+]
+
 function commandHelp(command: Command): string {
   return [
     `${command.summary}`,
@@ -51,6 +58,7 @@ function commandHelp(command: Command): string {
     `Usage: ${command.usage}`,
     ...(command.loadsConfig ? CONFIG_HELP : []),
     ...(command.profiles ? PROFILE_HELP : []),
+    ...FORMAT_HELP,
   ].join("\n")
 }
 
