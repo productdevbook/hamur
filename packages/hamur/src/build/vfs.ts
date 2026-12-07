@@ -116,6 +116,7 @@ const SCRIPT_LOADERS = new Set<VirtualLoader>(["js", "jsx", "ts", "tsx"])
 const isScript = (loader: VirtualLoader): loader is Bun.JavaScriptLoader => SCRIPT_LOADERS.has(loader)
 const ABSOLUTE = /^(?:\/|[A-Za-z]:[\\/])/
 const IMPORTED = /(?<![\w$.])(?:from\s*|import\s*\(?\s*)(["'])/g
+const MAY_IMPORT_ABSOLUTE = /(?:from|import)(?:[\s(]|\/\*[^]*?\*\/|\/\/[^\n]*\n)*["'](?:[/\\]|[A-Za-z]:)/
 
 /** A string literal in either quote as JSON's double-quoted form, so `JSON.parse` decodes its escapes. */
 const doubleQuoted = (quoted: string) =>
@@ -123,6 +124,7 @@ const doubleQuoted = (quoted: string) =>
 
 /** `code` with the specifier of each `from "<absolute path>"` and `import("<absolute path>")` written relative to `path`; strings, comments and templates are left alone. */
 export function relativeImports(code: string, path: string): string {
+  if (!MAY_IMPORT_ABSOLUTE.test(code)) return code
   const masked = mask(code)
   let out = ""
   let last = 0

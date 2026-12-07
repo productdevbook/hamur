@@ -43,9 +43,12 @@ const KEYWORDS_BEFORE_REGEX = new Set([
  * in it are code. `${…}` of a template stays code.
  */
 export function mask(source: string): string {
-  const out = source.split("")
+  const out: string[] = []
+  let kept = 0
   const blank = (from: number, to: number) => {
-    for (let i = from; i < to; i++) if (out[i] !== "\n" && out[i] !== "\r") out[i] = " "
+    if (to <= from) return
+    out.push(source.slice(kept, from), source.slice(from, to).replace(/[^\n\r]/g, " "))
+    kept = to
   }
   const templates: number[] = []
   let braces = 0
@@ -129,6 +132,7 @@ export function mask(source: string): string {
       i++
     }
   }
+  out.push(source.slice(kept))
   return out.join("")
 }
 

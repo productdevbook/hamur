@@ -50,6 +50,7 @@ jobs:
       - name: Run the scenarios and write the tables
         run: bun bench/run.ts "$SCENARIO" --readme
       - name: Format the README
+        if: always()
         run: bun fmt bench/README.md
       - name: Add the tables to the job summary
         if: always()

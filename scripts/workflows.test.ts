@@ -362,6 +362,7 @@ describe("the benchmark README", () => {
     const formatted = run.steps.findIndex(({ run }) => run === "bun fmt bench/README.md")
     expect(formatted).toBeGreaterThan(run.steps.findIndex(({ run }) => run?.startsWith("bun bench/run.ts")))
     expect(formatted).toBeLessThan(run.steps.indexOf(upload))
+    expect(run.steps[formatted]!.if).toBe("always()")
   })
 
   test("uses the actions that check.yml pins, and the runner label names the machine line", () => {

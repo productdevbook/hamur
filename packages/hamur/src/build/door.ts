@@ -224,6 +224,13 @@ function parseModule(file: string): ParsedModule {
 
 const cache = new WeakMap<DoorReader, Map<string, ParsedModule>>()
 
+const searched = new WeakMap<DoorReader, Set<string>>()
+
+/** The files `reader` has read, and the folders it looked a specifier up in, where a new file would change what the specifier resolves to. */
+export function readFiles(reader: DoorReader): string[] {
+  return [...(cache.get(reader)?.keys() ?? []), ...(searched.get(reader) ?? [])]
+}
+
 function moduleOf(reader: DoorReader, file: string): ParsedModule {
   let modules = cache.get(reader)
   if (!modules) cache.set(reader, (modules = new Map()))
@@ -241,6 +248,9 @@ function resolveFrom(reader: DoorReader, importer: string, specifier: string): s
       { at: shown },
     )
   const base = join(dirname(importer), specifier)
+  let folders = searched.get(reader)
+  if (!folders) searched.set(reader, (folders = new Set()))
+  folders.add(dirname(base))
   for (const candidate of [base, `${base}.ts`, join(base, "index.ts")])
     if (existsSync(candidate) && statSync(candidate).isFile()) return candidate
   throw new ScanError("HAMUR_E1149", `export from ${q(specifier)}: no such file`, { at: shown })
