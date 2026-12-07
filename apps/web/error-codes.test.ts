@@ -61,6 +61,15 @@ test("a generated page gives the code, title, package and range, the messages, t
   )
 })
 
+test("a usage row's page says under its heading that the command exits with code 2, and no other page does", () => {
+  for (const [code, row] of Object.entries(DIAGNOSTICS)) {
+    const page = errorPage(code as DiagnosticCode)
+    const heading = `# ${code}: ${markdownTitle(row.title)}\n\nThe command exits with code 2.\n\n`
+    expect(page.startsWith(heading), code).toBe("usage" in row)
+  }
+  expect(errorPage("HAMUR_E0236")).toContain("\n\nThe command exits with code 2.\n\n")
+})
+
 test("a file in content/errors replaces the generated body under the generated heading at its URL, and every other code's page is the generated one", async () => {
   const overrides = new Set(
     (await readdir(join(docsSite, "content/errors")))

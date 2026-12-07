@@ -1,0 +1,5 @@
+[hamur] app/pages/x.load.ts:3:14: HAMUR_W1242 Unknown export "laod" in app/pages/x.load.ts (did you mean "load"?); see https://server.hamur.dev/errors/HAMUR_W1242
+[seo] sitemap.xml lists 3 pages that were not prerendered
+error: HAMUR_E0236 --format must be one of text, agent, json, jsonl, github (got "yaml")
+  fix: Pass one of the five formats.
+  see: https://server.hamur.dev/errors/HAMUR_E0236

@@ -1,0 +1,4 @@
+hamur seo audit: 2 pages, 1 finding
+/about has no <title>
+checked 2 pages in 0.1 s
+next: hamur seo audit /work/site --strict   (exits 1 on any finding)
