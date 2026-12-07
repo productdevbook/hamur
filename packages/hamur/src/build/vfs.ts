@@ -116,7 +116,7 @@ const SCRIPT_LOADERS = new Set<VirtualLoader>(["js", "jsx", "ts", "tsx"])
 const isScript = (loader: VirtualLoader): loader is Bun.JavaScriptLoader => SCRIPT_LOADERS.has(loader)
 const ABSOLUTE = /^(?:\/|[A-Za-z]:[\\/])/
 const IMPORTED = /(?<![\w$.])(?:from\s*|import\s*\(?\s*)(["'])/g
-const MAY_IMPORT_ABSOLUTE = /(?:from|import)\s*\(?\s*["'](?:[/\\]|[A-Za-z]:)/
+const MAY_IMPORT_ABSOLUTE = /(?:from|import)(?:[\s(]|\/\*[^]*?\*\/|\/\/[^\n]*\n)*["'](?:[/\\]|[A-Za-z]:)/
 
 /** A string literal in either quote as JSON's double-quoted form, so `JSON.parse` decodes its escapes. */
 const doubleQuoted = (quoted: string) =>
