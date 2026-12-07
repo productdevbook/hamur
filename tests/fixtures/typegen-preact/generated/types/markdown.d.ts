@@ -7,3 +7,10 @@ declare module "*.md" {
   export const html: string;
   export const ast: MdRoot;
 }
+declare module "*.mdx" {
+  import type { MdHeading, TocLink } from "hamur/markdown";
+  const MDXContent: (props: { components?: Record<string, unknown>; [prop: string]: unknown }) => any;
+  export default MDXContent;
+  export const frontmatter: Record<string, unknown>;
+  export const markdownPage: { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] };
+}

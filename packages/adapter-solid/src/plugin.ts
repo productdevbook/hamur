@@ -6,6 +6,7 @@ import { dirname, join, relative } from "node:path"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
 import { dropDevOnly } from "hamur/adapter/build"
 import { locateJsx } from "./jsx-locator.ts"
+import { mdxDynamicTags } from "./mdx-tags.ts"
 
 const HMR_RUNTIME = join(import.meta.dir, "runtime/hmr.ts")
 const PORTAL_RUNTIME = join(import.meta.dir, "runtime/portal.ts")
@@ -203,7 +204,8 @@ export function serverPortal(code: string): string {
   })
 }
 
-export async function compileSolid(path: string, source: string, target: "client" | "server"): Promise<string> {
+export async function compileSolid(path: string, input: string, target: "client" | "server"): Promise<string> {
+  const source = path.endsWith(".mdx") ? await mdxDynamicTags(path, input) : input
   const result = await transformAsync(source, {
     filename: path,
     babelrc: false,
@@ -222,16 +224,17 @@ export function solidPlugin({ target, dev, hmr, rootDir, buildDir }: AdapterBuil
   const appModule = appModuleId(rootDir, buildDir)
   return {
     name: `hamur-solid-${target}`,
-    filter: { id: /\.[jt]sx$/ },
+    filter: { id: /\.(?:[jt]sx|mdx)$/ },
     async transform(code, { id: path }) {
       if (path.includes("/node_modules/")) return undefined
       let source = code
+      const mdx = path.endsWith(".mdx")
       if (!dev) source = dropDevOnly(source, "@hamur/adapter-solid", "markup")
-      else {
+      else if (!mdx) {
         const file = appModule(path)
         if (file !== undefined) source = locateJsx(source, file)
       }
-      if (hot) {
+      if (hot && !mdx) {
         const id = appModule(path)
         const layerRoute = id === undefined ? relative(rootDir, path) : undefined
         if (id !== undefined) source = shimImports(refreshTransform(source, { id, route: ROUTE_MODULE.test(id) }).code)
@@ -286,7 +289,7 @@ export function solidDevBuild({ rootDir }: AdapterBuildContext): AdapterTransfor
   let files: Record<string, string> | undefined
   return {
     name: "hamur-solid-development",
-    filter: { id: /\.[cm]?[jt]sx?$/ },
+    filter: { id: /\.(?:[cm]?[jt]sx?|mdx)$/ },
     transform(code) {
       if (!code.includes("solid-js") && !code.includes("@solidjs/")) return undefined
       files ??= solidDevFiles(rootDir)

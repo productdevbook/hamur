@@ -178,6 +178,17 @@ describe("compileSolid", () => {
     expect(serverPortal(`import { Portal } from "solid-js/web";`)).toBe(`import { Portal } from "solid-js/web";`)
   })
 
+  test("an .mdx file calls each of MDX's elements through Dynamic, so a string tag renders and a component is called", async () => {
+    const source = `export default function MDXContent(props) {\n  const _components = { p: "p", ...props.components };\n  return <_components.p class="x">hi <Box /></_components.p>;\n}\n`
+    const server = await compileSolid("/app/pages/p.mdx", source, "server")
+    expect(server).toContain(`Dynamic`)
+    expect(server).toMatch(/import \{[^}]*\bDynamic\b[^}]*\} from/)
+    expect(server).toContain(`from "@solidjs/web"`)
+    expect(server).toContain("_components.p")
+    const plain = await compileSolid("/app/pages/p.tsx", `export default () => <b>x</b>;\n`, "server")
+    expect(plain).not.toContain("Dynamic")
+  })
+
   test("on:click on a native element fails with the Babel message naming onClick, the file and the line", async () => {
     const source = `export default function P() {\n  return <button on:click={() => {}}>x</button>;\n}\n`
     const error = (await compileSolid("/app/pages/p.tsx", source, "client").then(

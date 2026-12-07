@@ -4,6 +4,7 @@ import { clientComponentModule, serverComponentModule } from "hamur/adapter/buil
 import { solidDevBuild, solidHydrationPlugin, solidPlugin } from "./plugin.ts"
 import { svgComponent } from "./svg.ts"
 import { markdownComponent } from "./markdown-page.ts"
+import { mdx } from "./mdx-page.ts"
 
 /** The core's peer check only asks that each peer resolves, so a `solid-js` 1 left in the app would fail late inside the compiler. */
 export function assertSolid2(rootDir: string): void {
@@ -37,6 +38,7 @@ export default defineAdapter({
   trustedTypesPolicies: ["solid-trusted-html"],
   svgComponent,
   markdownComponent,
+  mdx,
   serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-solid/runtime") },
   clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-solid/runtime") },
 })
