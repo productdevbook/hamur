@@ -571,7 +571,7 @@ function appGlobal(name: string, appId?: string): string
 
 ### `startPublicPath`
 
-For a library that writes the client build's URLs itself (Qwik's container `base`): the prefix the server writes for the build's files at start, from the manifest's `publicPath`. `HAMUR_APP_CDN_URL` in `env` replaces it when set (empty means no CDN, so `baseURL` and `buildAssetsDir`); else a CDN URL the build wrote stays, else it is `baseURL` and `buildAssetsDir`. Returns `undefined` when the prefix is the one the build wrote, and throws `HAMUR_APP_CDN_URL must be an absolute URL such as "https://cdn.example.com/" (got "cdn")` for a value that is not an absolute `http:` or `https:` URL without `?` or `#`.
+For a library that writes the client build's URLs itself (Qwik's container `base`): the prefix the server writes for the build's files at start, from the manifest's `publicPath`. `HAMUR_APP_CDN_URL` in `env` replaces it when set (empty means no CDN, so `baseURL` and `buildAssetsDir`); else a CDN URL the build wrote stays, else it is `baseURL` and `buildAssetsDir`. Returns `undefined` when the manifest has no `publicPath` (the override is not read then) or when the prefix is the one the build wrote, and throws `HAMUR_APP_CDN_URL must be an absolute URL such as "https://cdn.example.com/" (got "cdn")` for a value that is not an absolute `http:` or `https:` URL without `?` or `#`.
 
 ```ts
 function startPublicPath(
@@ -581,6 +581,8 @@ function startPublicPath(
   buildAssetsDir: string,
 ): string | undefined
 ```
+
+@include samples/qwik/container-base.ts
 
 ### `deferPartId`
 

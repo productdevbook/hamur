@@ -17,7 +17,7 @@ The only peer is `@qwik.dev/core`, pinned to the one release candidate the adapt
 
 ### `@hamur/adapter-qwik/adapter`
 
-The adapter object Hamur loads for `framework: "qwik"`: name `qwik`, extensions `.tsx` and `.jsx`, `jsx: { runtime: "automatic", importSource: "@qwik.dev/core" }` for the generated `tsconfig.json`, and `resumes: true`: in a production build a page the server rendered loads no JavaScript before its first event, and Hamur's client starts on the first hover, focus or click of a link.
+The adapter object Hamur loads for `framework: "qwik"`: name `qwik`, extensions `.tsx` and `.jsx`, `jsx: { runtime: "automatic", importSource: "@qwik.dev/core" }` for the generated `tsconfig.json`, and `resumes: true`. In a production build with no client plugin, no `reports`, `webmcp`, `serviceWorker` or `serverIslands` option and an `app.history` other than `"hash"`, a page the server rendered loads no JavaScript before its first event, and Hamur's client starts on the first hover, focus or click of a link. Any other production build loads Hamur's client on load, still without loading the page's modules, and `hamur dev` does not resume.
 
 Before anything compiles, each build checks the installed Qwik and fails with one of these:
 
@@ -68,16 +68,7 @@ The components and hooks entry.
 
 A `component$` that renders the next level of the page's tree: a layout's page, or a parent page's child.
 
-```tsx
-import { component$ } from "@qwik.dev/core"
-import { Outlet } from "@hamur/adapter-qwik"
-
-export default component$(() => (
-  <main class="docs">
-    <Outlet />
-  </main>
-))
-```
+@include samples/qwik/docs-layout.tsx
 
 ### Publishing a Qwik library
 
