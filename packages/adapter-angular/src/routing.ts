@@ -21,7 +21,9 @@ import {
   routeGuard,
   equalSearch,
 } from "hamur/adapter"
+import { markdownPageOf } from "hamur/app"
 import type {
+  RenderEntry,
   AfterNavigateHook,
   BeforeNavigateHook,
   Blocker,
@@ -110,6 +112,13 @@ export function injectLayout(): Signal<ReturnType<typeof layoutOf>> {
   assertInInjectionContext(injectLayout)
   const tree = required(HAMUR_ROOT_TREE, "injectLayout")
   return computed(() => layoutOf(tree()))
+}
+
+/** The frontmatter, headings and table of contents of the Markdown page on screen; `undefined` when the page is not a Markdown page. */
+export function injectMarkdownPage(): Signal<RenderEntry["markdownPage"]> {
+  assertInInjectionContext(injectMarkdownPage)
+  const tree = required(HAMUR_ROOT_TREE, "injectMarkdownPage")
+  return computed(() => markdownPageOf(tree()))
 }
 
 /** The matched routes, outermost first, each with its params and loader data. */

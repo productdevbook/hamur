@@ -39,7 +39,7 @@ import type {
   RouteValue,
   RouterApi,
 } from "hamur/adapter"
-import { withBase } from "hamur/app"
+import { markdownPageOf, withBase } from "hamur/app"
 import type { RouteLocation } from "hamur/app"
 
 export const RouteKey: InjectionKey<RouteValue> = Symbol("hamur-route")
@@ -79,6 +79,7 @@ export const OutletValueKey: InjectionKey<() => unknown> = Symbol("hamur-outlet-
 export const OutletKey: InjectionKey<ShallowRef<Slot | undefined>> = Symbol("hamur-outlet")
 export const SlotsKey: InjectionKey<() => Record<string, () => VNode | undefined> | null> = Symbol("hamur-slots")
 export const LayoutKey: InjectionKey<ComputedRef<ReturnType<typeof layoutOf>>> = Symbol("hamur-layout")
+export const MarkdownPageKey: InjectionKey<ComputedRef<RenderEntry["markdownPage"]>> = Symbol("hamur-markdown-page")
 
 export function detachedHref(to: string | RouteLocation): string {
   if (typeof to !== "string") throw new Error(`Link to the route "${to.name}" must be rendered inside a Hamur app`)
@@ -331,6 +332,10 @@ export function createRoot(ctx: Source): HamurRoot {
       app.provide(
         LayoutKey,
         computed(() => layoutOf(tree.value)),
+      )
+      app.provide(
+        MarkdownPageKey,
+        computed(() => markdownPageOf(tree.value)),
       )
       const appContext = ctx.app
       if (appContext) app.provide(AppKey, appContext)

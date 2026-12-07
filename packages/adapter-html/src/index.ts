@@ -17,7 +17,7 @@ import {
   useCookie as useCookieRef,
   withoutBase,
 } from "hamur/app"
-import { reportWebVitals, syncedState } from "hamur/app"
+import { markdownPageOf, reportWebVitals, syncedState } from "hamur/app"
 import type { AppHooks, WebVitalMetric } from "hamur/app"
 import { deferPartId, whenAppReady } from "hamur/adapter"
 import type { SyncedStateOptions } from "hamur/app"
@@ -206,6 +206,7 @@ export type { HtmlIsland, IslandOptions, ServerIslandOptions } from "./island.ts
 export { MarkdownRenderer } from "./markdown.ts"
 export type { MarkdownRendererProps } from "./markdown.ts"
 import { layoutOf, layoutSegments, matchesOf, routeDataOf } from "hamur/adapter"
+import type { RenderEntry } from "hamur/adapter"
 import { isOnline, pollInterval, searchTarget, startPoll } from "hamur/adapter"
 import type { SetSearch } from "hamur/adapter"
 import { createAppUpdate } from "hamur/adapter"
@@ -807,6 +808,12 @@ export function useLayout(): { name: string | false; props: Record<string, unkno
   const state = currentState()
   if (!state) throw new Error("useLayout() must be called inside a Hamur app")
   return layoutOf(state.tree)
+}
+
+export function useMarkdownPage(): RenderEntry["markdownPage"] {
+  const state = currentState()
+  if (!state) throw new Error("useMarkdownPage() must be called inside a Hamur app")
+  return markdownPageOf(state.tree)
 }
 
 export interface ErrorBoundaryProps {

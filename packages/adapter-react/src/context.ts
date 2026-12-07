@@ -23,7 +23,7 @@ import type {
 } from "hamur/adapter"
 import { createRouterApi, layoutOf, routeBoundary, type RouterSource } from "hamur/adapter"
 import { routeStateOf, setServerHTML, emptyServerHTML, SLOT_ELEMENT } from "hamur/adapter"
-import { withBase } from "hamur/app"
+import { markdownPageOf, withBase } from "hamur/app"
 import type { RouteLocation } from "hamur/app"
 import type { RenderEntry } from "hamur/adapter"
 import type { KeptOutlet } from "./keepalive.ts"
@@ -103,6 +103,8 @@ export const OutletContext = createContext<ReactNode>(null)
 export const SlotsContext = createContext<Record<string, ReactNode> | null>(null)
 export const OutletValueContext = createContext<unknown>(undefined)
 export const LayoutContext = createContext<ReturnType<typeof layoutOf> | null>(null)
+/** `null` outside an app; `undefined` inside one when the page on screen is not a Markdown or MDX page. */
+export const MarkdownPageContext = createContext<RenderEntry["markdownPage"] | null>(null)
 
 export interface NavigationSource {
   get(): NavigationState
@@ -298,9 +300,13 @@ export function buildElement(ctx: Source): ReactElement {
                           createElement(
                             LayoutContext.Provider,
                             { value: layoutOf(ctx.tree) },
-                            ctx.tree.kept === undefined
-                              ? nest(ctx.tree, ctx)
-                              : keepAlive()(ctx.tree, ctx.tree.components[0], nest(ctx.tree, ctx), ctx),
+                            createElement(
+                              MarkdownPageContext.Provider,
+                              { value: markdownPageOf(ctx.tree) },
+                              ctx.tree.kept === undefined
+                                ? nest(ctx.tree, ctx)
+                                : keepAlive()(ctx.tree, ctx.tree.components[0], nest(ctx.tree, ctx), ctx),
+                            ),
                           ),
                         ),
                       ),

@@ -1440,6 +1440,32 @@ describe("useRouteData and useMatches", () => {
   })
 })
 
+const markdownPageCase = {
+  layout: (await import("./test/MarkdownPageLayout.svelte")).default,
+  page: (await import("./test/MarkdownPagePage.svelte")).default,
+}
+
+describe("useMarkdownPage", () => {
+  const markdownPage = {
+    frontmatter: { title: "Intro" },
+    headings: [{ depth: 2, id: "first", text: "First" }],
+    toc: [{ id: "first", text: "First", depth: 2, children: [] }],
+  }
+  const show = (page?: typeof markdownPage) =>
+    html([
+      { id: "layout:default", component: markdownPageCase.layout as never },
+      { id: "intro", component: markdownPageCase.page as never, ...(page ? { markdownPage: page } : {}) },
+    ])
+
+  test("a layout and the page read the markdownPage of the page entry", async () => {
+    expect(await show(markdownPage)).toBe("<div>First<p>Intro</p></div>")
+  })
+
+  test("it is undefined when the page is not a Markdown or MDX page", async () => {
+    expect(await show()).toBe("<div>none<p>none</p></div>")
+  })
+})
+
 const segments = {
   root: (await import("./test/SegmentsRoot.svelte")).default,
   blog: (await import("./test/SegmentsBlog.svelte")).default,

@@ -54,7 +54,7 @@ import {
   useRouteData,
 } from "./index.ts"
 import { ClientOnly, DevOnly } from "./index.ts"
-import { Outlet, useLayoutSegment, useLayoutSegments, useOutletContext } from "./index.ts"
+import { Outlet, useLayoutSegment, useLayoutSegments, useMarkdownPage, useOutletContext } from "./index.ts"
 import { asyncDataKey, fetchKey } from "hamur/adapter"
 import { createAnnouncer, createRouteAnnouncer } from "hamur/adapter"
 import {
@@ -2033,6 +2033,45 @@ describe("useLayoutSegment, useLayoutSegments and outlet context", () => {
         { id: "blog-slug", component: Bottom },
       ]),
     ).toBe("<div><u>top</u>undefined</div>")
+  })
+})
+
+describe("useMarkdownPage", () => {
+  const markdownPage = {
+    frontmatter: { title: "Intro" },
+    headings: [{ depth: 2, id: "first", text: "First" }],
+    toc: [{ id: "first", text: "First", depth: 2, children: [] }],
+  }
+  const show = async (page?: typeof markdownPage) =>
+    String(
+      (
+        await render(
+          context([
+            {
+              id: "layout:default",
+              component: () =>
+                `<div>${
+                  useMarkdownPage()
+                    ?.toc.map((link) => link.text)
+                    .join("|") ?? "none"
+                }${Outlet()}</div>`,
+            },
+            {
+              id: "intro",
+              component: () => `<p>${String(useMarkdownPage()?.frontmatter.title ?? "none")}</p>`,
+              ...(page ? { markdownPage: page } : {}),
+            },
+          ]),
+        )
+      ).body,
+    )
+
+  test("a layout and the page read the markdownPage of the page entry", async () => {
+    expect(await show(markdownPage)).toBe("<div>First<p>Intro</p></div>")
+  })
+
+  test("it is undefined when the page is not a Markdown or MDX page", async () => {
+    expect(await show()).toBe("<div>none<p>none</p></div>")
   })
 })
 

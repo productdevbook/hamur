@@ -52,6 +52,7 @@ import {
 } from "hamur/adapter"
 import type { AppHooks, WebVitalMetric } from "hamur/app"
 import { whenAppReady } from "hamur/adapter"
+import type { RenderEntry } from "hamur/adapter"
 import type {
   ComputedRef,
   DefineSetupFnComponent,
@@ -179,6 +180,7 @@ import {
   HeadKey,
   HrefKey,
   LayoutKey,
+  MarkdownPageKey,
   SubmittedKey,
   BaseURLKey,
   HeadPatchesKey,
@@ -294,6 +296,12 @@ export function useLayout(): ComputedRef<{ name: string | false; props: Record<s
   const layout = inject(LayoutKey, null)
   if (!layout) throw new Error("useLayout() must be called inside a Hamur app")
   return layout
+}
+
+export function useMarkdownPage(): ComputedRef<RenderEntry["markdownPage"]> {
+  const page = inject(MarkdownPageKey, null)
+  if (!page) throw new Error("useMarkdownPage() must be called inside a Hamur app")
+  return page
 }
 
 export function useRouter(): RouterApi {
