@@ -19,6 +19,7 @@ import {
   styleGuard,
   sveltePlugin,
 } from "./plugin.ts"
+import { cliEnv } from "../../../tests/utils/cli-env.ts"
 
 const ROOT = "/app"
 const FILE = "/app/app/pages/index.svelte"
@@ -439,7 +440,12 @@ describe("compile errors", () => {
       )
       await linkPackages(dir)
       const cli = join(import.meta.dir, "../../hamur/bin/hamur.ts")
-      const run = Bun.spawnSync([process.execPath, cli, "build", dir], { cwd: dir, stdout: "pipe", stderr: "pipe" })
+      const run = Bun.spawnSync([process.execPath, cli, "build", dir], {
+        env: cliEnv(),
+        cwd: dir,
+        stdout: "pipe",
+        stderr: "pipe",
+      })
       const output = `${run.stdout.toString()}${run.stderr.toString()}`
       expect(run.exitCode).not.toBe(0)
       const block = output.slice(output.indexOf("The client build failed:"))

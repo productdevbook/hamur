@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { clientBundle } from "./utils/dev.ts"
 import { freePort, linkPackages } from "./utils/app.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let root: string | undefined
@@ -67,6 +68,7 @@ export default { framework: "html", modules: [devTransforms] };\n`,
   const port = freePort()
   const base = `http://localhost:${port}`
   proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port), "--debug"], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",

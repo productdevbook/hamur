@@ -6,6 +6,7 @@ import { join, relative } from "node:path"
 import { buildHamur, createDevServer, loadHamur, previewHamur } from "../packages/hamur/src/kit/index.ts"
 import { linkPackages } from "./utils/app.ts"
 import { track } from "./utils/processes.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FIXTURE = join(import.meta.dir, "fixtures/app-react")
@@ -56,6 +57,7 @@ test("buildHamur(await loadHamur({ rootDir })) writes the same files under .outp
   const root = await fixtureCopy()
   const cli = track(
     Bun.spawn([process.execPath, CLI, "build", root], {
+      env: cliEnv(),
       cwd: process.cwd(),
       stdin: "ignore",
       stdout: "pipe",

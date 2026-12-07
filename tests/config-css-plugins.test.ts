@@ -6,6 +6,7 @@ import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, linkPackages, serveOutput, writeDoorFiles } from "./utils/app.ts"
 import { freePort } from "./utils/ports.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 
@@ -110,6 +111,7 @@ test("hamur dev: the app root's stylesheet and a layer plugin's are linked on ev
   const port = await freePort()
   const base = `http://localhost:${port}`
   const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",

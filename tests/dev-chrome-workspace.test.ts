@@ -3,6 +3,7 @@ import { cp, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildFixture, linkPackages } from "./utils/app.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const WELL_KNOWN = "/.well-known/appspecific/com.chrome.devtools.json"
@@ -33,6 +34,7 @@ async function scratch(config: string, layer = false): Promise<{ dir: string; ap
 
 async function start(app: string): Promise<{ origin: string; stop: () => Promise<void> }> {
   const proc = Bun.spawn([process.execPath, CLI, "dev", app, "--port", "0", "--host", "127.0.0.1"], {
+    env: cliEnv(),
     cwd: app,
     stdin: "ignore",
     stdout: "pipe",

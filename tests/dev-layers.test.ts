@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { doorFiles, linkPackages, writeDoorFiles } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let dir: string
@@ -54,6 +55,7 @@ beforeAll(async () => {
   await writeFile(join(base, "app/pages/from-layer.ts"), layerPage("layer page 1"))
   await linkPackages(dir)
   proc = Bun.spawn([process.execPath, CLI, "dev", app, "--port", "0"], {
+    env: cliEnv(),
     cwd: app,
     stdin: "ignore",
     stdout: "pipe",

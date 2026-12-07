@@ -20,6 +20,7 @@ import {
 import { inlineScripts } from "../runtime/csp.ts"
 import { cspHash } from "../shared/csp.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
+import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -314,6 +315,7 @@ test("percent-encoded paths are written under their decoded names, from links an
 
 async function cli(root: string) {
   const proc = Bun.spawn(["bun", join(import.meta.dir, "../../bin/hamur.ts"), "build", root], {
+    env: cliEnv(),
     stdout: "pipe",
     stderr: "pipe",
   })

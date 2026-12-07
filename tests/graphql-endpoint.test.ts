@@ -12,6 +12,7 @@ import {
   type Fixture,
   type ServedOutput,
 } from "./utils/app.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FIXTURE = join(import.meta.dir, "fixtures/graphql")
@@ -157,6 +158,7 @@ test("hamur dev answers GET /api/graphql", async () => {
   probe.stop(true)
   let output = ""
   const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",
@@ -188,6 +190,7 @@ test("hamur dev answers GET /api/graphql", async () => {
 const INTROSPECTION = { query: "{ __schema { queryType { name } } }" }
 const cliDev = (root: string, port: number) =>
   Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",

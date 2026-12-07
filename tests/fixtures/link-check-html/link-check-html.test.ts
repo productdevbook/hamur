@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages, buildFixture } from "../../utils/app.ts"
 import { freePort } from "../../utils/ports.ts"
+import { cliEnv } from "../../utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../../../packages/hamur/bin/hamur.ts")
 const MESSAGE = "matches no page or server route"
@@ -36,6 +37,7 @@ beforeAll(async () => {
   const port = freePort()
   base = `http://localhost:${port}`
   proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",

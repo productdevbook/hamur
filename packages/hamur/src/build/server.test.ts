@@ -7,6 +7,7 @@ import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp }
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { buildServer } from "./server.ts"
+import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 
 // Every test builds a bundle; bun:test's 5 s default is not enough when the whole suite runs at once.
 const LOAD_TIMEOUT = 60_000
@@ -224,6 +225,7 @@ test(
     const app = await createApp({ "app/pages/index.ts": `export default () => "<h1>cli</h1>";` })
     apps.push(app)
     const proc = Bun.spawn([process.execPath, join(import.meta.dir, "../../bin/hamur.ts"), "build", app.root], {
+      env: cliEnv(),
       stdout: "pipe",
       stderr: "pipe",
       cwd: app.root,

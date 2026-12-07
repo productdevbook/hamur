@@ -9,6 +9,7 @@ import type { VitePluginOption } from "../packages/vite-compat/src/types.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { freePort, linkPackages } from "./utils/app.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const roots: string[] = []
 afterEach(async () => {
@@ -237,6 +238,7 @@ export default { framework: "html", modules: [virtual] };\n`,
   const port = freePort()
   const base = `http://localhost:${port}`
   proc = Bun.spawn([process.execPath, CLI, "dev", devRoot, "--port", String(port)], {
+    env: cliEnv(),
     cwd: devRoot,
     stdin: "ignore",
     stdout: "pipe",

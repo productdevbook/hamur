@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { freePort, linkPackages } from "./utils/app.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const roots: string[] = []
@@ -45,6 +46,7 @@ for (const [library, extension, source] of LIBRARIES) {
     await linkPackages(root)
     const port = freePort()
     const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port), "--host", "127.0.0.1"], {
+      env: cliEnv(),
       cwd: root,
       stdin: "ignore",
       stdout: "pipe",

@@ -3,6 +3,7 @@ import { cp, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "../../utils/app.ts"
+import { cliEnv } from "../../utils/cli-env.ts"
 
 const REPO = join(import.meta.dir, "../../..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
@@ -67,6 +68,7 @@ test("hamur dev writes graphql.d.ts again when a .graphql file changes, and buil
   let output = ""
   const waiters = new Set<() => void>()
   const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+    env: cliEnv(),
     cwd: root,
     stdin: "ignore",
     stdout: "pipe",

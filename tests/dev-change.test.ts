@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { freePort, linkPackages } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let root: string | undefined
@@ -151,6 +152,7 @@ export default { framework: "dom", modules: [adapter], devServer: { hmr: false }
   const port = freePort()
   const base = `http://localhost:${port}`
   proc = Bun.spawn([process.execPath, CLI, "dev", app, "--port", String(port)], {
+    env: cliEnv(),
     cwd: app,
     stdin: "ignore",
     stdout: "pipe",
@@ -258,6 +260,7 @@ export const latePlugin = definePlugin(() => {
   await linkPackages(app)
   const port = freePort()
   proc = Bun.spawn([process.execPath, CLI, "dev", app, "--port", String(port)], {
+    env: cliEnv(),
     cwd: app,
     stdin: "ignore",
     stdout: "pipe",

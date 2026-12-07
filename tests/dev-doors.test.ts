@@ -3,6 +3,7 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "./utils/app.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const FIXTURE_LOADS = `export { loadIndex } from "./pages/index.ts";\nexport { loadLogBoom } from "./pages/log-boom.ts";\n`
 
@@ -64,6 +65,7 @@ test("one save of a definition, a layer's definition, a door and defineServer se
     await write(layer, "server/index.ts", `export { shared } from "./q.ts";\n`)
     await write(layer, "server/q.ts", inLayer("layer-one"))
     child = Bun.spawn([process.execPath, CLI, "dev", app, "--port", "0"], {
+      env: cliEnv(),
       cwd: app,
       stdin: "ignore",
       stdout: "pipe",

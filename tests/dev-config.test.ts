@@ -13,6 +13,7 @@ import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, linkPackages, writeDoorFiles } from "./utils/app.ts"
 import { freePort, startOnFreePort } from "./utils/ports.ts"
 import { LOCATOR_ICON, TAB_ICONS } from "../packages/devtools/src/icons.ts"
+import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const roots: string[] = []
@@ -958,6 +959,7 @@ for (const preset of ["bun", "node", "static"]) {
     roots.push(app.root)
     await build(await createContext({ rootDir: app.root }))
     const proc = Bun.spawn([process.execPath, CLI, "preview", app.root, "--port", "0", "--host", "127.0.0.1"], {
+      env: cliEnv(),
       stdout: "pipe",
       stderr: "pipe",
     })

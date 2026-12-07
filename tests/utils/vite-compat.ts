@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { freePort, linkPackages } from "./app.ts"
 import { track } from "./processes.ts"
+import { cliEnv } from "./cli-env.ts"
 
 const REPO = join(import.meta.dir, "../..")
 const FIXTURES = join(REPO, "tests/fixtures")
@@ -54,6 +55,7 @@ export async function devFixture(
   const port = freePort()
   const proc = track(
     Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port)], {
+      env: cliEnv(),
       cwd: root,
       stdin: "ignore",
       stdout: "pipe",
