@@ -181,7 +181,9 @@ const ErrorBoundaryHost = component$((props: ErrorBoundaryProps & { content?: JS
         recordCaught(server, key, thrownOf(error))
         noteCaught(server, { by: "element", error: thrownOf(error) })
       })}
-      fallback$={$((error: Error, reset: QRL<() => void>) => <Fallback error={error} reset={reset} />)}
+      fallback$={$((error: Error, reset: QRL<() => void>) => (
+        <Fallback error={error} reset={reset} />
+      ))}
     >
       {props.content}
     </Catch>
@@ -194,7 +196,9 @@ const ErrorBoundaryHost = component$((props: ErrorBoundaryProps & { content?: JS
  * `component$` that gets the children as a prop: Qwik renders a component's unclaimed children anyway, and a fallback
  * rendered in place must not render the children that threw.
  */
-export function ErrorBoundary(props: ErrorBoundaryProps & { children?: JSXChildren; key?: string | number | null }): JSXOutput {
+export function ErrorBoundary(
+  props: ErrorBoundaryProps & { children?: JSXChildren; key?: string | number | null },
+): JSXOutput {
   const { children, ...rest } = props
   return <ErrorBoundaryHost {...rest} content={children} />
 }
@@ -217,7 +221,9 @@ export function levelCatch(
         recordCaught(server, key, thrownOf(error))
         noteCaught(server, { by: "level", path, index, error: thrownOf(error) })
       })}
-      fallback$={$((error: Error) => <RouteBoundary path={path} index={index} error={error} />)}
+      fallback$={$((error: Error) => (
+        <RouteBoundary path={path} index={index} error={error} />
+      ))}
     >
       {children}
     </Catch>
