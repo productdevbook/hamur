@@ -83,6 +83,10 @@ function coded(code: DiagnosticCode, text: string, at: string | undefined, rootD
   }
 }
 
+/** A diagnostic of a row's code for a command that finds the problem itself; `at` is a file, with `:line:column` when it has them. */
+export const codedDiagnostic = (code: DiagnosticCode, message: string, at: string | undefined, rootDir: string) =>
+  coded(code, message, at, rootDir)
+
 function fromMessage(message: string, rootDir: string): Diagnostic {
   const parsed = parseDiagnosticMessage(message)
   if (parsed) return coded(parsed.code, parsed.text, parsed.at, rootDir)

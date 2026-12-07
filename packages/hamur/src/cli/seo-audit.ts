@@ -1,10 +1,29 @@
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import type { RoutesManifest } from "../build/routes-manifest.ts"
+import { createRouter } from "../router/index.ts"
+import type { DiagnosticCode } from "../shared/diagnostics.ts"
 
 export interface AuditFinding {
   rule: string
+  code: DiagnosticCode
   path: string
   message: string
+  /** The page's source file from `.hamur/routes.json`, relative to the root; none without the manifest or a match. */
+  file?: string
+}
+
+const CODES: Record<string, DiagnosticCode> = {
+  "title-missing": "HAMUR_W0240",
+  "description-missing": "HAMUR_W0241",
+  "title-duplicate": "HAMUR_W0242",
+  "description-duplicate": "HAMUR_W0243",
+  "description-length": "HAMUR_W0244",
+  "lang-missing": "HAMUR_W0245",
+  "canonical-missing": "HAMUR_W0246",
+  "img-alt-missing": "HAMUR_W0247",
+  "h1-count": "HAMUR_W0248",
+  "noindex-in-sitemap": "HAMUR_W0249",
 }
 
 export interface AuditReport {
@@ -118,6 +137,21 @@ async function sitemapPaths(publicDir: string): Promise<Set<string>> {
   return paths
 }
 
+/** The source file of the page whose pattern matches a path, as the router matches; none for a path no page matches. */
+async function pageSources(root: string): Promise<(path: string) => string | undefined> {
+  const manifest = (await Bun.file(join(root, ".hamur/routes.json"))
+    .json()
+    .catch(() => undefined)) as RoutesManifest | undefined
+  if (!Array.isArray(manifest?.pages)) return () => undefined
+  const router = createRouter<string>()
+  for (const { path, file } of manifest.pages) {
+    try {
+      router.insert(path, file)
+    } catch {}
+  }
+  return (path) => router.match(path)?.data
+}
+
 /** The rules over every prerendered page of `<root>/.output/public`; reads files only. */
 export async function auditSite(root: string): Promise<AuditReport | undefined> {
   const publicDir = join(root, ".output/public")
@@ -133,7 +167,8 @@ export async function auditSite(root: string): Promise<AuditReport | undefined> 
   pages.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   const listed = await sitemapPaths(publicDir).catch(() => new Set<string>())
   const findings: AuditFinding[] = []
-  const add = (rule: string, path: string, message: string) => findings.push({ rule, path, message })
+  const add = (rule: string, path: string, message: string) =>
+    findings.push({ rule, code: CODES[rule]!, path, message })
   for (const page of pages) {
     const { path } = page
     if (page.title === "") add("title-missing", path, `${path} has no <title>`)
@@ -165,6 +200,11 @@ export async function auditSite(root: string): Promise<AuditReport | undefined> 
   const order = (finding: AuditFinding) =>
     pages.findIndex((page) => page.path === finding.path) * RULES.length + RULES.indexOf(finding.rule)
   findings.sort((a, b) => order(a) - order(b))
+  const fileOf = await pageSources(root)
+  for (const finding of findings) {
+    const file = fileOf(finding.path)
+    if (file !== undefined) finding.file = file
+  }
   return { pages: pages.length, findings }
 }
 
