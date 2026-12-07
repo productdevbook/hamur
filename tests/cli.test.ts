@@ -2527,6 +2527,80 @@ export default { meta: { name: "talk" }, setup() { useLogger("talk").info("set u
     expect(text).toContain("\x1b[31merror:\x1b[39m HAMUR_E0233")
   })
 
+  /** `person()` without its `AI_AGENT=0`, so the variables of `extra` decide who reads. */
+  const agent = (extra: Record<string, string>) => {
+    const { AI_AGENT: _person, ...env } = person()
+    return { ...env, ...extra }
+  }
+
+  /** Runs `hamur init` with a real terminal for stdin, stdout and stderr; `type` answers once `waitFor` is on the screen. */
+  async function initOnTerminal(
+    dir: string,
+    env: Record<string, string>,
+    options: { waitFor?: string; type?: string; args?: string[] } = {},
+  ) {
+    let screen = ""
+    const decoder = new TextDecoder()
+    const proc = Bun.spawn([process.execPath, bin, "init", dir, ...(options.args ?? [])], {
+      env,
+      terminal: { data: (_terminal, data) => void (screen += decoder.decode(data)) },
+    })
+    const timer = setTimeout(() => proc.kill("SIGKILL"), 20_000)
+    if (options.waitFor !== undefined) {
+      for (let waited = 0; !screen.includes(options.waitFor) && waited < 15_000; waited += 50) await Bun.sleep(50)
+      proc.terminal?.write(options.type ?? "")
+    }
+    const code = await proc.exited
+    clearTimeout(timer)
+    await Bun.sleep(100)
+    proc.terminal?.close()
+    return { code, screen }
+  }
+
+  test("a person on a terminal is asked, and Ctrl+C exits 130 with nothing written", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "hamur-init-tty-"))
+    try {
+      const result = await initOnTerminal(join(parent, "app"), person(), { waitFor: "Library", type: "\x03" })
+      expect(result.code).toBe(130)
+      expect(await readdir(parent)).toEqual([])
+    } finally {
+      await rm(parent, { recursive: true, force: true })
+    }
+  }, 60_000)
+
+  test("a coding agent on a real terminal is not asked: exit 2 with the report and the flag to pass", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "hamur-init-tty-"))
+    try {
+      for (const extra of [{ CLAUDECODE: "1" }, { AI_AGENT: "claude-code_2-1-332_agent" }]) {
+        const result = await initOnTerminal(join(parent, "app"), agent(extra))
+        expect(result.code).toBe(2)
+        expect(result.screen).not.toContain("Library")
+        expect(result.screen).toContain("hamur init: action required. 1 error.")
+        expect(result.screen).toContain("error HAMUR_E0168 Missing --framework <id> (one of: react, vue,")
+        expect(result.screen).toMatch(/next: hamur init \S+ --framework '<id>' {3}\(one of: react, vue,/)
+        expect(await readdir(parent)).toEqual([])
+      }
+    } finally {
+      await rm(parent, { recursive: true, force: true })
+    }
+  }, 60_000)
+
+  test("an agent that asks for the text format on a terminal is still not asked: the failure block and exit 2", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "hamur-init-tty-"))
+    try {
+      const result = await initOnTerminal(join(parent, "app"), agent({ GEMINI_CLI: "1" }), {
+        args: ["--format", "text"],
+      })
+      expect(result.code).toBe(2)
+      expect(result.screen).not.toContain("Library")
+      expect(result.screen).toContain("error: HAMUR_E0168 Missing --framework <id>")
+      expect(result.screen).toContain("  fix: Pass `--framework` with one of the listed libraries.")
+      expect(await readdir(parent)).toEqual([])
+    } finally {
+      await rm(parent, { recursive: true, force: true })
+    }
+  }, 60_000)
+
   test("AI_AGENT gives the agent report; GitHub Actions gives annotations", async () => {
     const agent = await hamur(["biuld"], { env: person({ AI_AGENT: "claude-code_2-1-332_agent" }) })
     expect(agent).toEqual({

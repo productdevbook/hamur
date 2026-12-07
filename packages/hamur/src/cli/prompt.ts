@@ -1,4 +1,7 @@
 import { useColor } from "../log/index.ts"
+import type { DiagnosticCode } from "../shared/diagnostics.ts"
+import type { Output } from "./output.ts"
+import { CliError } from "./types.ts"
 
 export class PromptCancel extends Error {
   constructor() {
@@ -63,7 +66,7 @@ function keysOf(chunk: Uint8Array | string): Key[] {
   return keys
 }
 
-interface Question<T> {
+interface Frame<T> {
   frame(): string[]
   /** Returns the answer once there is one. */
   key(key: Key): { value: T; summary: string } | undefined
@@ -76,7 +79,7 @@ function palette(io: PromptIO) {
   return { accent: wrap("36"), dim: wrap("2") }
 }
 
-async function ask<T>(io: PromptIO, question: Question<T>): Promise<T> {
+async function ask<T>(io: PromptIO, question: Frame<T>): Promise<T> {
   const { input, output } = io
   let shown = 0
   const draw = (lines: string[]) => {
@@ -136,11 +139,46 @@ async function ask<T>(io: PromptIO, question: Question<T>): Promise<T> {
 
 const labelOf = (choice: Choice) => choice.label ?? choice.value
 
-/** One of `choices`: Up and Down move, Enter picks. */
-export function select(io: PromptIO, message: string, choices: Choice[]): Promise<string> {
-  if (!choices.length) return Promise.reject(new Error("select needs at least one choice"))
+export interface Question {
+  message: string
+  /** The flag that answers it: `--framework`. */
+  flag: string
+  /** The code thrown when it cannot be asked and has no default; `HAMUR_E0067` when left out. */
+  missing?: DiagnosticCode
+  /** The text of that error. */
+  missingText?: string
+}
+
+/** The terminal to ask on, or undefined when the reader is not a person at one. */
+const askable = (out: Output): PromptIO | undefined => (out.interactive ? out.prompts : undefined)
+
+function cannotAsk(out: Output, question: Question, values: string[]): never {
+  out.next(out.rerun([question.flag, "<id>"]), "one of: " + values.join(", "))
+  const code: DiagnosticCode = question.missing ?? "HAMUR_E0067"
+  // The code is the caller's literal, which the diagnostics check reads there; `new` would ask for one here.
+  throw Reflect.construct(CliError, [code, question.missingText ?? question.flag + " needs a value"]) as CliError
+}
+
+/** One of `choices`: Up and Down move, Enter picks. Not interactive, `default` or the error that names the flag. */
+export async function select(
+  out: Output,
+  question: Question & { choices: Choice[]; default?: string },
+): Promise<string> {
+  const { message, choices } = question
+  const io = askable(out)
+  if (!io || !choices.length) {
+    if (question.default !== undefined) return question.default
+    return cannotAsk(
+      out,
+      question,
+      choices.map((choice) => choice.value),
+    )
+  }
   const { accent, dim } = palette(io)
-  let at = 0
+  let at = Math.max(
+    0,
+    choices.findIndex((choice) => choice.value === question.default),
+  )
   return ask<string>(io, {
     frame: () => [
       "? " + message,
@@ -159,12 +197,14 @@ export function select(io: PromptIO, message: string, choices: Choice[]): Promis
   })
 }
 
-/** Any number of `choices`, none included: Space toggles, Up and Down move, Enter confirms. */
-export function multiselect(io: PromptIO, message: string, choices: Choice[]): Promise<string[]> {
+/** Any number of `choices`, none included: Space toggles, Up and Down move, Enter confirms. Not interactive, none. */
+export function multiselect(out: Output, question: Question & { choices: Choice[] }): Promise<string[]> {
+  const { message, choices } = question
+  const io = askable(out)
+  if (!io || !choices.length) return Promise.resolve([])
   const { accent, dim } = palette(io)
   const chosen = new Set<number>()
   let at = 0
-  if (!choices.length) return Promise.resolve([])
   return ask<string[]>(io, {
     frame: () => [
       "? " + message + dim("  (Space selects, Enter confirms)"),
@@ -191,10 +231,13 @@ export function multiselect(io: PromptIO, message: string, choices: Choice[]): P
   })
 }
 
-/** Yes or no: `y` and `n` answer, Enter takes `initial`. */
-export function confirm(io: PromptIO, message: string, initial = false): Promise<boolean> {
+/** Yes or no: `y` and `n` answer, Enter takes `default`. Not interactive, `default`. */
+export function confirm(out: Output, question: Question & { default: boolean }): Promise<boolean> {
+  const { message } = question
+  const io = askable(out)
+  if (!io) return Promise.resolve(question.default)
   const { accent } = palette(io)
-  const hint = initial ? "(Y/n)" : "(y/N)"
+  const hint = question.default ? "(Y/n)" : "(y/N)"
   const answer = (value: boolean) => ({ value, summary: "? " + message + " " + accent(value ? "yes" : "no") })
   return ask<boolean>(io, {
     frame: () => ["? " + message + " " + hint],
@@ -202,7 +245,7 @@ export function confirm(io: PromptIO, message: string, initial = false): Promise
       const lower = key.toLowerCase()
       if (lower === "y") return answer(true)
       if (lower === "n") return answer(false)
-      if (key === "enter") return answer(initial)
+      if (key === "enter") return answer(question.default)
       return undefined
     },
   })
