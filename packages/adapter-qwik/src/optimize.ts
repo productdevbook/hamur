@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs"
 import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import type * as QwikOptimizer from "@qwik.dev/core/optimizer"
 import type { Diagnostic, Optimizer, TransformModulesOptions } from "@qwik.dev/core/optimizer"
@@ -39,6 +40,26 @@ const clientOptions = (dev: boolean): Partial<TransformModulesOptions> => ({
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const dirPattern = (dir: string): string => escape(dir.replaceAll("\\", "/")).replaceAll("/", "[\\\\/]")
 
+const realOf = (dir: string): string => {
+  try {
+    return realpathSync(dir)
+  } catch {
+    return dir
+  }
+}
+
+/** Each dir as given and as Bun reports it: a symlinked dir (`/var` for `/private/var` on macOS) names its files by the real path. */
+const withReal = (dirs: string[]): string[] => [...new Set(dirs.flatMap((dir) => [dir, realOf(dir)]))]
+
+/** `id`, a real path, written under the dir it is in as the dir was given. */
+function asGiven(dirs: string[], id: string): string {
+  for (const dir of dirs) {
+    const real = realOf(dir)
+    if (real !== dir && (id === real || id.startsWith(real + sep))) return dir + id.slice(real.length)
+  }
+  return id
+}
+
 /** The path a segment of `file` loads at: each `..` written `.%2E`, since Bun refuses a plugin's path holding `..` anywhere (`[...slug]`, `(..)photo`). */
 export const segmentPath = (file: string): string => file.replaceAll("..", ".%2E")
 
@@ -55,9 +76,11 @@ export function rebaseImports(code: string, from: string, to: string): string {
 
 /** App files under each `srcDir` and `<buildDir>/markdown/`, the adapter's own components in the workspace, every `.qwik.mjs` under `node_modules`, and Qwik's own `dist/*.mjs`; never a loader, a declaration or a segment module. */
 export function optimizeFilter(ctx: Pick<AdapterBuildContext, "rootDir" | "buildDir">): RegExp {
-  const dirs = [...sourceDirsOf(ctx), join(ctx.buildDir, "markdown")].map(dirPattern).join("|")
+  const dirs = withReal([...sourceDirsOf(ctx), join(ctx.buildDir, "markdown")])
+    .map(dirPattern)
+    .join("|")
   const own = OWN_SOURCES ? `|${dirPattern(OWN_SOURCES)}[\\\\/].+\\.[jt]sx` : ""
-  const generated = `(?!${dirPattern(ctx.buildDir)}[\\\\/](?!markdown[\\\\/]))`
+  const generated = `(?!(?:${withReal([ctx.buildDir]).map(dirPattern).join("|")})[\\\\/](?!markdown[\\\\/]))`
   const inApp = "(?!(?:.*[\\\\/])?node_modules[\\\\/])"
   const skipped = `(?!.*(?:\\.load\\.[cm]?ts|\\.d\\.[cm]?ts|${SEGMENT.source.slice(0, -1)})$)`
   return new RegExp(
@@ -217,7 +240,8 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
       const replaced = withExperiments(code)
       if (!library && (CORE_DIST.test(id) || (!JSX_FILE.test(id) && !QWIK_CALL.test(replaced))))
         return replaced === code ? null : replaced
-      const path = relative(ctx.rootDir, id).split(sep).join("/")
+      const given = asGiven([ctx.rootDir, ...sourceDirsOf(ctx)], id)
+      const path = relative(ctx.rootDir, given).split(sep).join("/")
       const optimizer = await optimizerOf(ctx.rootDir)
       const output = await optimizer.transformModules({
         input: [{ path, code: replaced }],
@@ -242,7 +266,7 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
       if (!library) {
         if (client && output.modules.some((module) => SERVER_QRL.test(module.code)))
           throw new Error(`${path}: server$ is Qwik Router's; call a handler through #server instead`)
-        const kind = entryKind(sourceDirsOf(ctx), id)
+        const kind = entryKind(sourceDirsOf(ctx), given)
         const found = kind && defaultExportFound(parent.code)
         if (kind && found)
           throw new Error(`${path}: the default export of a Qwik ${kind} must be a component$ (found: ${found})`)

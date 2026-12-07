@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test"
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { readFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
@@ -124,6 +124,27 @@ test("with srcDir at the root the step still skips dependencies' app-shaped file
     "/srv/flat/.hamur/nested/generated.tsx",
   ])
     expect(filter.test(id), id).toBe(false)
+})
+
+test("a root given through a symlink, as macOS gives /tmp, sees its files by the real path Bun reports and names them from the root", async () => {
+  const real = await realpath(await app({ "app/pages/index.tsx": COUNTER_PAGE }))
+  const link = `${real}-link`
+  dirs.push(link)
+  await symlink(real, link)
+  const id = join(real, "app/pages/index.tsx")
+  const ctx = context(link)
+  expect(optimizeFilter(ctx).test(id)).toBe(true)
+  expect(optimizeFilter(ctx).test(join(real, "node_modules/some-lib/src/button.tsx"))).toBe(false)
+  expect(optimizeFilter(ctx).test(join(real, ".hamur/entry.ts"))).toBe(false)
+  await optimizeStep(ctx).transform(COUNTER_PAGE, load(id))
+  const origins = [...stateOf(ctx).segments.values()].map((segment) => segment.origin)
+  expect(origins.length).toBeGreaterThan(0)
+  expect(new Set(origins)).toEqual(new Set(["app/pages/index.tsx"]))
+  const refused = await Promise.resolve(optimizeStep(ctx).transform("export default () => null", load(id))).then(
+    () => "no error",
+    (error: unknown) => (error as Error).message,
+  )
+  expect(refused).toStartWith("app/pages/index.tsx: the default export of a Qwik page")
 })
 
 test("__EXPERIMENTAL__ reads become true for catchBoundary and pendingBoundary and false for any other name", () => {

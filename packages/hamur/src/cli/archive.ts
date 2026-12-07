@@ -1,5 +1,6 @@
 import { readdir, stat } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
+import { gzipBytes } from "../build/gzip.ts"
 
 const BLOCK = 512
 const encoder = new TextEncoder()
@@ -76,7 +77,7 @@ export async function archiveOutput(outputDir: string): Promise<{ file: string; 
     })
   }
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-  const gzip = Bun.gzipSync(tarFiles(files))
+  const gzip = gzipBytes(tarFiles(files))
   const file = `${outputDir}.tar.gz`
   await Bun.write(file, gzip)
   return { file, size: gzip.length }
