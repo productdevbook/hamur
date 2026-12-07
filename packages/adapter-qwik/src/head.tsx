@@ -1,32 +1,29 @@
 import { component$, useId, useServerData, useTask$ } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
 import { sanitizeHead, seoMetaToHead } from "hamur/adapter"
-import type { HeadEntry, HeadInput, HeadSafeInput, SeoMetaInput } from "hamur/app"
+import type { HeadInput, HeadSafeInput, SeoMetaInput } from "hamur/app"
 import { clientContext, startedClientContext } from "./client-context.ts"
+import { entriesOf, recordServed } from "./head-entries.ts"
 import type { Context } from "./routing.tsx"
-
-const entries = new WeakMap<object, Map<string, HeadEntry>>()
-
-const entriesOf = (ctx: object): Map<string, HeadEntry> => {
-  let map = entries.get(ctx)
-  if (!map) entries.set(ctx, (map = new Map()))
-  return map
-}
+import { useStarted } from "./started.tsx"
 
 /**
  * Adds `input` to the page's head; a function is read again on each render of the component. On the server it joins the
- * document's head, in the browser the head follows each render and drops the entry when the component leaves.
+ * document's head and the page carries it to the browser's head; in the browser the head follows each render and drops the
+ * entry when the component leaves, a resumed component's too.
  */
 export function useHead(input: HeadInput | (() => HeadInput)): void {
   const id = useId()
   const served = useServerData<Context>("hamur")
-  useTask$(({ cleanup }) => {
-    if (isServer) return
+  const started = useStarted()
+  useTask$(({ track, cleanup }) => {
+    if (!track(() => started.value)) return
     cleanup(() => {
       const ctx = startedClientContext()
       if (!ctx) return
-      entriesOf(ctx).get(id)?.dispose()
-      entriesOf(ctx).delete(id)
+      const own = entriesOf(ctx.head)
+      own.get(id)?.dispose()
+      own.delete(id)
       ctx.head.apply()
     })
   })
@@ -34,11 +31,12 @@ export function useHead(input: HeadInput | (() => HeadInput)): void {
   const ctx = served ?? startedClientContext()
   if (!ctx) throw clientContext()
   if (!("head" in ctx)) return
-  const own = entriesOf(ctx)
+  const own = entriesOf(ctx.head)
   const entry = own.get(id)
   if (entry) entry.patch(value)
   else own.set(id, ctx.head.push(value))
-  if (!isServer) ctx.head.apply()
+  if (isServer) recordServed(ctx.head, id, value)
+  else ctx.head.apply()
 }
 
 /** `useHead` of the meta tags `input` names (`title`, `description`, `ogImage`, …). */

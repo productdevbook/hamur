@@ -69,6 +69,13 @@ export const inRoot = (root: Element, element: Element | undefined): boolean => 
 
 export const UPDATE_EVENT = "hamur-update"
 export const NAVIGATION_EVENT = "hamur-navigation"
+/** Dispatched on `document` with `{ root }` when the client of a resumed page started. */
+export const START_EVENT = "hamur-start"
+
+/** The detail of the `hamur-start` event. */
+export interface StartDetail {
+  root: Element
+}
 
 const IDLE: StoreNavigation = { state: "idle", pending: false }
 

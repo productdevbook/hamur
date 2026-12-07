@@ -1,9 +1,12 @@
 import { isDev } from "@qwik.dev/core/build"
 import type { ClientContext } from "hamur/adapter"
 import { setClientContext } from "./client-context.ts"
+import { seedHead } from "./head-entries.ts"
 import {
   NAVIGATION_EVENT,
   type NavigationDetail,
+  START_EVENT,
+  type StartDetail,
   UPDATE_EVENT,
   type UpdateDetail,
   inRoot,
@@ -23,14 +26,18 @@ function follow(ctx: ClientContext): void {
 }
 
 /**
- * The server's document resumes through qwikloader on its first event: nothing hydrates, the client keeps the context. Under
- * `hamur dev` the root's module loads too, so its listeners' segments are registered before an event asks for them.
+ * The server's document resumes through qwikloader on its first event: nothing hydrates, the client keeps the context, the head
+ * takes the server's `useHead` entries, and `hamur-start` tells the resumed components that follow the app. Under `hamur dev`
+ * the root's module loads too, so its listeners' segments are registered before an event asks for them.
  */
 export function hydrate(ctx: ClientContext): void {
   follow(ctx)
+  seedHead(ctx.root, ctx.head)
   connectWidgets(ctx, true)
   watchWidgets(ctx)
   if (isDev) void import("./app.tsx")
+  const detail: StartDetail = { root: ctx.root }
+  document.dispatchEvent(new CustomEvent(START_EVENT, { detail }))
 }
 
 /** A route rendered in the browser only: Qwik renders every component of it into the root, and qwikloader, which the server did not send, dispatches its events. */

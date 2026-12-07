@@ -1,6 +1,18 @@
-import { $, type QRL, type Signal, createSignal, useComputed$, useConstant, useContext, useServerData, useStore, useTask$ } from "@qwik.dev/core"
+import {
+  $,
+  type QRL,
+  type Signal,
+  createSignal,
+  useComputed$,
+  useConstant,
+  useContext,
+  useServerData,
+  useSignal,
+  useStore,
+  useTask$,
+} from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
-import { fetchKey, isPending, stateArguments } from "hamur/adapter"
+import { fetchKey, isPending, isPreviewMode, stateArguments } from "hamur/adapter"
 import type { RouteLoaderData, UseDataArgs } from "hamur/adapter"
 import { $fetch, clearAsyncData, useCookie as cookieOf } from "hamur/app"
 import type {
@@ -13,9 +25,10 @@ import type {
   StateKey,
   UseCookieOptions,
 } from "hamur/app"
-import { clientContext } from "./client-context.ts"
+import { clientContext, startedClientContext } from "./client-context.ts"
 import { HAMUR_LEVEL, HAMUR_STATE } from "./context.ts"
 import { type Context, NO_PATH, appOf, contextOf } from "./routing.tsx"
+import { useStarted } from "./started.tsx"
 import { treeAt } from "./store.ts"
 
 /** The app context of the render, or of the started client; a component first rendered in the browser before the client started waits for it. */
@@ -68,12 +81,19 @@ type Source = { handler: QRL<(ctx: { signal: AbortSignal }) => unknown> } | { ur
 
 type Snapshot = Pick<QwikAsyncData<unknown, unknown>, "data" | "error" | "status" | "pending">
 
+type Result = Snapshot & { refresh?: QRL<() => Promise<void>>; clear?: QRL<() => Promise<void>> }
+
+/** The arguments of the component's latest call, which `refresh` and `clear` act on. */
+interface Latest {
+  key: string | undefined
+  source: Source
+  options: QwikAsyncDataOptions<any, any, any>
+}
+
 const runOf =
   (app: AppContext, source: Source) =>
   ({ signal }: { signal: AbortSignal }): unknown =>
-    "handler" in source
-      ? source.handler({ signal })
-      : (app.fetch ?? $fetch)(source.url, { ...source.request, signal })
+    "handler" in source ? source.handler({ signal }) : (app.fetch ?? $fetch)(source.url, { ...source.request, signal })
 
 /** The options with `default` and `transform` resolved, or the promise of resolving them. */
 function settingsOf(options: QwikAsyncDataOptions<any, any, any>): AsyncDataOptions<any, any, any> | Promise<unknown> {
@@ -87,7 +107,9 @@ function settingsOf(options: QwikAsyncDataOptions<any, any, any>): AsyncDataOpti
   }
 }
 
-async function resolvedSettings(options: QwikAsyncDataOptions<any, any, any>): Promise<AsyncDataOptions<any, any, any>> {
+async function resolvedSettings(
+  options: QwikAsyncDataOptions<any, any, any>,
+): Promise<AsyncDataOptions<any, any, any>> {
   const settings = settingsOf(options)
   if (settings instanceof Promise) {
     await settings
@@ -103,56 +125,94 @@ const snapshotOf = (app: AppContext, entry: AsyncDataEntry<unknown>): Snapshot =
   pending: isPending(app, entry),
 })
 
-const followed = new WeakSet<object>()
+/** The entry's data while the app hydrates a payload that holds it, so a component's first call takes it without running. */
+function cachedOf(app: AppContext, key: string): unknown {
+  if (!app.asyncData.hydrating || isPreviewMode(app)) return undefined
+  const entry = app.asyncData.get(key)
+  return entry?.status === "success" ? entry.data : undefined
+}
 
-/** Writes each change of entry `key` into `result`, from the first time the browser touches it. */
-function follow(app: AppContext, key: string, result: Snapshot): void {
+const bindings = new WeakMap<object, { key: string; stop: () => void }>()
+
+/** Writes entry `key` into `result` now and on each change, leaving the key it followed before. */
+function bind(app: AppContext, key: string, result: Result): void {
+  const bound = bindings.get(result)
+  if (bound?.key === key) return
+  bound?.stop()
   const write = () => {
     const entry = app.asyncData.get(key)
     if (entry) Object.assign(result, snapshotOf(app, entry))
   }
+  bindings.set(result, { key, stop: app.asyncData.subscribe(key, write) })
   write()
-  if (followed.has(result)) return
-  followed.add(result)
-  app.asyncData.subscribe(key, write)
 }
 
-function asyncData<T, D>(key: string, source: Source, options: QwikAsyncDataOptions<any, any, any>): QwikAsyncData<T, D> {
+/** Stops following `key`; the store drops the entry once nothing follows it. */
+function unbind(result: Result, key: string): void {
+  const bound = bindings.get(result)
+  if (bound?.key !== key) return
+  bound.stop()
+  bindings.delete(result)
+}
+
+function asyncData<T, D>(
+  key: string,
+  source: Source,
+  options: QwikAsyncDataOptions<any, any, any>,
+): QwikAsyncData<T, D> {
   const ctx = contextOf(useServerData<Context>("hamur"))
-  let initial: Snapshot = { data: undefined, error: undefined, status: "idle", pending: false }
-  if (ctx) {
-    const settings = settingsOf(options)
-    if (settings instanceof Promise) throw settings
-    const entry = ctx.app.asyncData.fetch(key, runOf(ctx.app, source), settings)
-    // Qwik writes a component's state once its render ends, so the server waits here even for a lazy entry.
-    if (isServer && entry.status === "pending" && entry.promise) throw entry.promise
-    initial = snapshotOf(ctx.app, entry)
-  }
-  const result = useStore<Snapshot & { refresh?: QwikAsyncData<T, D>["refresh"]; clear?: QwikAsyncData<T, D>["clear"] }>(
-    initial,
-    { deep: false },
+  if (!ctx) throw clientContext()
+  const { app } = ctx
+  const latest = useConstant((): Latest => ({ key: undefined, source, options }))
+  const settings = settingsOf(options)
+  if (settings instanceof Promise) throw settings
+  const entry = app.asyncData.fetch(
+    key,
+    runOf(app, source),
+    latest.key === key ? settings : { ...settings, cached: cachedOf(app, key) },
   )
+  Object.assign(latest, { key, source, options })
+  // Qwik writes a component's state once its render ends, so the server waits here even for a lazy entry.
+  if (isServer && entry.status === "pending" && entry.promise) throw entry.promise
+  const result = useStore<Result>(snapshotOf(app, entry), { deep: false })
+  const followed = useSignal<string>()
+  const started = useStarted()
   if (!result.refresh) {
     result.refresh = $(async () => {
       const { app } = await clientContext()
+      const { key, source, options } = latest as Latest & { key: string }
       const settings = await resolvedSettings(options)
       app.asyncData.fetch(key, runOf(app, source), { ...settings, immediate: false })
-      follow(app, key, result)
+      bind(app, key, result)
+      followed.value = key
       await app.asyncData.refresh(key, runOf(app, source))
     })
     result.clear = $(async () => {
       const { app } = await clientContext()
+      const key = latest.key as string
+      bind(app, key, result)
+      followed.value = key
       clearAsyncData(app, key)
-      follow(app, key, result)
     })
   }
-  if (ctx && !isServer) follow(ctx.app, key, result)
+  if (!isServer) {
+    bind(app, key, result)
+    followed.value = key
+  }
+  useTask$(({ track, cleanup }) => {
+    const key = track(() => followed.value) ?? (track(() => started.value) ? latest.key : undefined)
+    const client = startedClientContext()
+    if (isServer || key === undefined || !client) return
+    bind(client.app, key, result)
+    cleanup(() => unbind(result, key))
+  })
   return result as QwikAsyncData<T, D>
 }
 
 /**
  * The entry `key` of the app's async data, a read-only store: the server awaits `handler`, a QRL, and its value reaches
- * both the page's state and the payload; `refresh` and `clear` are QRLs.
+ * both the page's state and the payload; `refresh` and `clear` are QRLs. In the browser it follows the key of the latest
+ * render, and a component's first call runs the handler again for an entry it finds settled.
  */
 export function useAsyncData<R, T = R, D = undefined>(
   key: string,
@@ -163,7 +223,8 @@ export function useAsyncData<R, T = R, D = undefined>(
 }
 
 /** The options of `useFetch`: the request (plain values, which the page's state holds for `refresh`), the store `key` and those of `useAsyncData`. */
-export type QwikFetchOptions<T = unknown, R = T, D = T> = FetchOptions & QwikAsyncDataOptions<T, R, D> & { key?: string }
+export type QwikFetchOptions<T = unknown, R = T, D = T> = FetchOptions &
+  QwikAsyncDataOptions<T, R, D> & { key?: string }
 
 /** `useAsyncData` over a `$fetch` of `url`, keyed by the url and the request unless `key` is given. */
 export function useFetch<T = unknown, R = T, D = undefined>(
@@ -178,9 +239,27 @@ export function useFetch<T = unknown, R = T, D = undefined>(
   )
 }
 
-/** Pushes each later write of `signal` to the app with `write`, starting the app's client first on a resumed page; the first run (the render's) writes nothing. */
-function useWrites<T>(signal: Signal<T>, write: QRL<(app: AppContext, value: T) => void>): void {
+/** What a shared signal follows in the browser: the app's value and its changes. */
+interface Followed<T> {
+  get(): T
+  subscribe(listener: (value: T) => void): () => void
+}
+
+const following = new WeakSet<object>()
+const changed = new WeakSet<object>()
+
+/**
+ * Keeps `signal` at the app's value from the client's start on (`clearState`, `refreshCookie`, another tab, the state a reload
+ * carried over), unless the browser wrote it before; and pushes each later write of it to the app with `write`, starting the
+ * app's client first on a resumed page. The first run of the write task (the render's) writes nothing.
+ */
+function useShared<T>(
+  signal: Signal<T>,
+  source: QRL<(app: AppContext) => Followed<T>>,
+  write: QRL<(app: AppContext, value: T) => void>,
+): void {
   const seen = useConstant(() => ({ ran: false }))
+  const started = useStarted()
   useTask$(async ({ track }) => {
     const value = track(() => signal.value)
     if (!seen.ran) {
@@ -188,27 +267,43 @@ function useWrites<T>(signal: Signal<T>, write: QRL<(app: AppContext, value: T) 
       return
     }
     if (isServer) return
+    changed.add(signal)
     const { app } = await clientContext()
     await write(app, value)
   })
+  useTask$(async ({ track }) => {
+    if (!track(() => started.value) || following.has(signal)) return
+    following.add(signal)
+    const { app } = await clientContext()
+    const followed = await source(app)
+    followed.subscribe((value) => void (signal.value = value))
+    if (!changed.has(signal)) signal.value = followed.get()
+  })
 }
+
+const sameValue = (a: unknown, b: unknown): boolean => Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b)
 
 /**
  * The app state `key`, a signal every component that reads the key shares: the server's value reaches the page with it,
- * and a write in the browser reaches Hamur's state, starting the app's client first on a resumed page.
+ * a write in the browser reaches Hamur's state, starting the app's client first on a resumed page, and a change made
+ * elsewhere reaches the signal once the client started.
  */
 export function useState<T>(key: StateKey<T>): Signal<T>
 export function useState<T = unknown>(key: string, init?: T | (() => T)): Signal<T>
 export function useState<T = unknown>(...args: unknown[]): Signal<T> {
   const { key, init } = stateArguments(args) as { key: string; init: T | (() => T) | undefined }
   const shared = useContext(HAMUR_STATE)
-  let signal = shared.state[key] as Signal<T> | undefined
+  let signal = shared.state.get(key) as Signal<T> | undefined
   if (!signal) {
     signal = createSignal<T>(appContext().state.use<T>(key, init))
-    shared.state[key] = signal as Signal<unknown>
+    shared.state.set(key, signal as Signal<unknown>)
   }
-  useWrites(
+  useShared(
     signal,
+    $((app: AppContext): Followed<T> => ({
+      get: () => app.state.get<T>(key) as T,
+      subscribe: (listener) => app.state.subscribe(key, listener as (value: unknown) => void),
+    })),
     $((app: AppContext, value: T) => app.state.set(key, value)),
   )
   return signal
@@ -219,21 +314,31 @@ export type QwikCookieOptions<T = string> = Omit<UseCookieOptions<T>, "app" | "e
 
 /**
  * The cookie `name`, a signal every component that reads it shares; a write in the browser sets the cookie, starting the
- * app's client first on a resumed page, and `undefined` deletes it.
+ * app's client first on a resumed page, and `undefined` deletes it. Once the client started, a change made elsewhere
+ * (`refreshCookie`, another tab) reaches the signal.
  */
 export function useCookie<T = string>(name: string, options: QwikCookieOptions<T> & { default: () => T }): Signal<T>
 export function useCookie<T = string>(name: string, options?: QwikCookieOptions<T>): Signal<T | undefined>
 export function useCookie<T = string>(name: string, options: QwikCookieOptions<T> = {}): Signal<T | undefined> {
   const shared = useContext(HAMUR_STATE)
-  let signal = shared.cookies[name] as Signal<T | undefined> | undefined
+  const reader = options.signed ? `signed:${name}` : name
+  let signal = shared.cookies.get(reader) as Signal<T | undefined> | undefined
   if (!signal) {
     signal = createSignal<T | undefined>(cookieOf<T>(name, { ...options, app: appContext() }).get())
-    shared.cookies[name] = signal as Signal<unknown>
+    shared.cookies.set(reader, signal as Signal<unknown>)
   }
-  const { default: _default, ...written } = options
-  useWrites(
+  const { default: init, ...written } = options
+  // The default's value, not the function, which the page's state cannot hold.
+  const fallback = useConstant(() => init?.())
+  useShared(
     signal,
-    $((app: AppContext, value: T | undefined) => cookieOf<T>(name, { ...written, app }).set(value)),
+    $((app: AppContext): Followed<T | undefined> =>
+      cookieOf<T>(name, { ...written, default: () => fallback as T, app }),
+    ),
+    $((app: AppContext, value: T | undefined) => {
+      const cookie = cookieOf<T>(name, { ...written, default: () => fallback as T, app })
+      if (!sameValue(value, cookie.get())) cookie.set(value)
+    }),
   )
   return signal
 }

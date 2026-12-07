@@ -30,8 +30,7 @@ const textOf = (html: string, id: string) => {
 const container = (html: string) => /<hamur-app\b[^>]*>/.exec(html)?.[0] ?? ""
 
 /** The JSON of the core's payload script. */
-const payloadOf = (html: string) =>
-  /<script\b[^>]*id="__hamur_payload"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? ""
+const payloadOf = (html: string) => /<script\b[^>]*id="__hamur_payload"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? ""
 
 test("useData reads the loader's data, useAsyncData and useFetch the value the server awaited", async () => {
   const { response, html } = await page("/")
@@ -136,4 +135,32 @@ test("two sibling ErrorBoundarys that both catch on a script-free page each show
   expect(html).not.toContain("<script")
   expect(html).not.toMatch(/\sq:c[cf]=/)
   expect(response.status).toBe(500)
+})
+
+test("a page that does not stream answers with the status a boundary sets after Qwik's first flush", async () => {
+  const { response, html } = await page("/big-late")
+  expect(response.status).toBe(500)
+  expect(textOf(html, "boundary")).toBe("Boundary 500 at /big-late")
+})
+
+test("a page that does not stream answers an error no boundary shows after Qwik's first flush with the core's error page", async () => {
+  const { response, html } = await page("/big-uncaught")
+  expect(response.status).toBe(500)
+  expect(html).toContain("App error page 500")
+  expect(html).not.toContain("Big uncaught page")
+})
+
+test("a page that does not stream answers a redirect after Qwik's first flush", async () => {
+  const { response } = await page("/big-go")
+  expect(response.status).toBe(302)
+  expect(response.headers.get("location")).toBe("/")
+})
+
+test("the page carries the server's useHead inputs to the browser, a script that does not run", async () => {
+  const { html } = await page("/head")
+  const seed = /<script type="application\/json" data-hamur-qwik-head>([\s\S]*?)<\/script>/.exec(html)?.[1]
+  const inputs = JSON.stringify(Object.values(JSON.parse(seed ?? "{}")))
+  expect(inputs).toContain('"name":"probe","content":"head-meta"')
+  expect(inputs).toContain('"name":"layout","content":"default"')
+  expect(inputs).toContain('"title":"Head page","titleTemplate":"%s · Qwik"')
 })

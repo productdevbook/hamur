@@ -22,8 +22,8 @@ export const HAMUR_ERROR = createContextId<{ value?: ErrorPageProps }>("hamur-qw
 /** The place of the nearest boundary above: its key, and how many boundaries directly inside it rendered so far. */
 export const HAMUR_BOUNDARY = createContextId<{ key: string; next: number }>("hamur-qwik-boundary")
 
-/** The one signal of each `useState` key and each `useCookie` name, shared by every component that reads it. */
+/** The one signal of each `useState` key and each `useCookie` name (a signed reader's apart), shared by every component that reads it. */
 export const HAMUR_STATE = createContextId<{
-  state: Record<string, Signal<unknown>>
-  cookies: Record<string, Signal<unknown>>
+  state: Map<string, Signal<unknown>>
+  cookies: Map<string, Signal<unknown>>
 }>("hamur-qwik-state")

@@ -29,7 +29,7 @@ export const HamurQwikApp = component$(() => {
   useContextProvider(HAMUR_ROUTER, router)
   useContextProvider(
     HAMUR_STATE,
-    useConstant(() => ({ state: {}, cookies: {} })),
+    useConstant(() => ({ state: new Map(), cookies: new Map() })),
   )
   useOnDocument(
     UPDATE_EVENT,

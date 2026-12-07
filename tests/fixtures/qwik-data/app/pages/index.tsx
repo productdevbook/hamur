@@ -8,6 +8,7 @@ import {
   useRequestURL,
   useState,
 } from "@hamur/adapter-qwik"
+import { refreshCookie, reloadApp } from "hamur/app"
 import { SharedCount } from "../components/shared-count.tsx"
 
 export default component$(() => {
@@ -43,6 +44,12 @@ export default component$(() => {
       <p id="theme">Theme: {theme.value}</p>
       <button type="button" id="dark" onClick$={() => (theme.value = "dark")}>
         Dark
+      </button>
+      <button type="button" id="reread-theme" onClick$={() => refreshCookie("theme")}>
+        Reread theme
+      </button>
+      <button type="button" id="reload" onClick$={() => void reloadApp({ persistState: true, force: true })}>
+        Reload with state
       </button>
       <p id="probe">Probe: {agent ?? "none"}</p>
       <p id="path">Path: {url.pathname}</p>

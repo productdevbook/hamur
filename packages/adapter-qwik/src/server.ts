@@ -7,6 +7,7 @@ import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/
 import { HamurQwikApp } from "./app.tsx"
 import { renderBase } from "./base.ts"
 import { settleCaught, shownError } from "./boundary.tsx"
+import { headSeed } from "./head-entries.ts"
 import { COMPONENT_REFUSAL, pageRefusal, renderScriptFree } from "./script-free.ts"
 import { assertSerializable } from "./serializable.ts"
 import { executedScripts } from "./scripts.ts"
@@ -51,18 +52,23 @@ function options(ctx: RenderContext): Omit<RenderToStreamOptions, "stream"> {
 
 async function toString(node: Parameters<typeof renderToStream>[0], options: Omit<RenderToStreamOptions, "stream">) {
   let html = ""
-  await renderToStream(node, { ...options, stream: { write: (chunk) => void (html += chunk) } })
-  return html
+  const { hasCaughtError = false } = await renderToStream(node, {
+    ...options,
+    stream: { write: (chunk) => void (html += chunk) },
+  })
+  return { html, hasCaughtError }
 }
 
-/** The page as a string; an error no boundary shows before the first byte throws, so the core answers with its error page. */
+/**
+ * The page as a string, rendered in full before anything is answered: what the boundaries caught anywhere in it sets the
+ * status, and an error no boundary shows throws, so the core answers with its error page or the redirect.
+ */
 async function toText(ctx: RenderContext, extra: Partial<RenderToStreamOptions> = {}): Promise<string> {
-  let failed: { error: unknown } | undefined
-  const html = await toString(jsx(HamurQwikApp as FunctionComponent<Record<string, unknown>>, {}), {
+  const { html, hasCaughtError } = await toString(jsx(HamurQwikApp as FunctionComponent<Record<string, unknown>>, {}), {
     ...options(ctx),
     ...extra,
-    onBeforeFirstFlush: ({ hasCaughtError }) => void (failed = settleCaught(ctx, hasCaughtError)),
   })
+  const failed = settleCaught(ctx, hasCaughtError)
   if (failed) throw failed.error
   return html
 }
@@ -102,6 +108,8 @@ function toStream(ctx: RenderContext, head: string): Promise<ReadableStream<Uint
     }).then(
       () => {
         if (failed) return
+        const seed = headSeed(ctx.head)
+        if (seed) controller.enqueue(encoder.encode(seed))
         controller.close()
         resolve(body)
       },
@@ -123,7 +131,7 @@ export async function render(ctx: RenderContext): Promise<RenderResult> {
   }
   const importer = importerScript(ctx.nonce)
   if (ctx.stream && !ctx.scriptHashes) return { body: await toStream(ctx, importer) }
-  const html = importer + (await toText(ctx))
+  const html = importer + (await toText(ctx)) + headSeed(ctx.head)
   if (ctx.scriptHashes) for (const text of executedScripts(html)) ctx.scriptHashes.push(await cspHash(text))
   return { body: html }
 }
@@ -134,8 +142,8 @@ export async function renderComponent(
   props: Record<string, unknown>,
   ctx: ComponentRenderContext,
 ): Promise<{ html: string }> {
-  const once = () =>
-    toString(jsx(component as FunctionComponent<Record<string, unknown>>, props), {
+  const once = async () => {
+    const { html } = await toString(jsx(component as FunctionComponent<Record<string, unknown>>, props), {
       containerTagName: "hamur-component",
       base: baseOf(ctx),
       serverData: { hamur: ctx },
@@ -144,5 +152,7 @@ export async function renderComponent(
       streaming: { outOfOrder: false },
       transformError: shownError(ctx.app),
     })
+    return html
+  }
   return { html: await renderScriptFree(ctx, once, COMPONENT_REFUSAL) }
 }

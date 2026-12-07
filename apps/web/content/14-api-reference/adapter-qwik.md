@@ -152,19 +152,19 @@ A `component$` that renders the bar of the navigation in flight: `color`, `error
 
 ### `useAsyncData`, `useFetch`, `QwikAsyncData`, `QwikAsyncDataOptions`, `QwikFetchOptions`
 
-`useAsyncData(key, handler, options?)` takes `handler` as a QRL and gives a read-only store `{ data, error, status, pending, refresh, clear }` of the app's async data entry `key`, `refresh` and `clear` as QRLs. The server awaits the handler before the component's render ends, and its value reaches the page's state and the payload. `useFetch(url, options?)` is the same over a `$fetch` of `url`, keyed by the URL and the request unless `key` is given. The options are those of the other adapters with `default` and `transform` as QRLs; `lazy` is kept on the entry, but the server still waits for it, as a resumed page has no client to receive it later. A `refresh()` on a page whose client has not started starts it first.
+`useAsyncData(key, handler, options?)` takes `handler` as a QRL and gives a read-only store `{ data, error, status, pending, refresh, clear }` of the app's async data entry `key`, `refresh` and `clear` as QRLs. The server awaits the handler before the component's render ends, and its value reaches the page's state and the payload. `useFetch(url, options?)` is the same over a `$fetch` of `url`, keyed by the URL and the request unless `key` is given. The options are those of the other adapters with `default` and `transform` as QRLs; `lazy` is kept on the entry, but the server still waits for it, as a resumed page has no client to receive it later. A `refresh()` on a page whose client has not started starts it first. In the browser the store follows the key of the latest render, and a component that mounts for an entry already settled runs the handler again, as in the other adapters.
 
 ### `useState`
 
-`useState(key, init?)` or `useState(stateKey)` is a `Signal<T>` of the app state `key`, which every component reading the key shares. A write in the browser reaches Hamur's state, starting the app's client first on a resumed page.
+`useState(key, init?)` or `useState(stateKey)` is a `Signal<T>` of the app state `key`, which every component reading the key shares. A write in the browser reaches Hamur's state, starting the app's client first on a resumed page; once the client started, a change made elsewhere (`clearState`, the state a reload carried over) reaches the signal.
 
 ### `useCookie`, `QwikCookieOptions`
 
-`useCookie(name, options?)` is a `Signal` of the cookie `name`, shared by every component reading it; a write in the browser sets the cookie and `undefined` deletes it. The options are those of `useCookie` of `hamur/app` without `encode` and `decode`: the value is JSON, as a write in the browser has no function to call.
+`useCookie(name, options?)` is a `Signal` of the cookie `name`, shared by every component reading it; a write in the browser sets the cookie and `undefined` deletes it, and once the client started a change made elsewhere (`refreshCookie`, another tab) reaches the signal. The options are those of `useCookie` of `hamur/app` without `encode` and `decode`: the value is JSON, as a write in the browser has no function to call.
 
 ### `useHead`, `useSeoMeta`, `useHeadSafe`
 
-`useHead(input)` adds `input`, or what a function returns, to the page's head; the function is read again on each render of the component. On the server the entry joins the document's head when the component renders before the first byte; in the browser the head follows each render, and the entry is dropped when the component leaves. `useSeoMeta` takes the meta names of `hamur/app` (`title`, `description`, `ogImage`, …); `useHeadSafe` keeps only the tags and attributes that cannot run code.
+`useHead(input)` adds `input`, or what a function returns, to the page's head; the function is read again on each render of the component. On the server the entry joins the document's head when the component renders before the first byte; the page carries the server's entries to the browser's head, which then follows each render and drops an entry when its component leaves. `useSeoMeta` takes the meta names of `hamur/app` (`title`, `description`, `ogImage`, …); `useHeadSafe` keeps only the tags and attributes that cannot run code.
 
 ### `HeadTitle`, `HeadMeta`, `HeadLink`, `HeadScript`, `HeadStyle`, `HtmlAttrs`, `BodyAttrs`
 
