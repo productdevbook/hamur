@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
-import { createApp } from "./utils/app.ts"
+import { createApp, linkPackages } from "./utils/app.ts"
 
 const KIT = join(import.meta.dir, "../packages/hamur/src/kit/index.ts")
 const cleanups: Array<() => Promise<void>> = []
@@ -51,3 +51,28 @@ test("the JS of a production build names neither the app root nor a plugin packa
     expect(bundle).not.toContain(app.root)
   }
 }, 60_000)
+
+// The first build of a process got every file by its real path from Bun; a later one got some by the root as given.
+test("apps built one after another through a symlinked root, as macOS gives /tmp, each load a server module once", async () => {
+  for (let round = 0; round < 2; round++) {
+    const real = await realpath(await mkdtemp(join(tmpdir(), "hamur-linked-")))
+    const root = `${real}-link`
+    await symlink(real, root)
+    cleanups.push(async () => {
+      await rm(root, { force: true })
+      await rm(real, { recursive: true, force: true })
+    })
+    await cp(join(import.meta.dir, "fixtures/conformance-react"), real, {
+      recursive: true,
+      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    })
+    await linkPackages(root)
+    await build(await createContext({ rootDir: root }))
+    const server = await import(join(root, ".output/server/index.mjs"))
+    const get = async (path: string) =>
+      (await server.default.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }))) as Response
+    expect(await (await get("/api/k72-calls")).json()).toEqual({ calls: 0 })
+    expect(await (await get("/k72")).text()).toContain("Item: a")
+    expect(await (await get("/api/k72-calls")).json()).toEqual({ calls: 1 })
+  }
+}, 240_000)
