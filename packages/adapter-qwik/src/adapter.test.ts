@@ -38,7 +38,7 @@ const context = (rootDir: string, target: "client" | "server" = "client"): Adapt
   buildDir: join(rootDir, ".hamur"),
 })
 
-test("the adapter object names qwik, its contract, .tsx and .jsx, Qwik's JSX source and its one peer", () => {
+test("the adapter object names qwik, its contract, .tsx and .jsx, Qwik's JSX source and its one peer, and resumes", () => {
   expect(adapter.name).toBe("qwik")
   expect(adapter.contract).toBe(ADAPTER_CONTRACT)
   expect(adapter.extensions).toEqual([".tsx", ".jsx"])
@@ -46,6 +46,7 @@ test("the adapter object names qwik, its contract, .tsx and .jsx, Qwik's JSX sou
   expect(adapter.peers).toEqual(["@qwik.dev/core"])
   expect(adapter.clientEntry).toBe("@hamur/adapter-qwik/client")
   expect(adapter.serverEntry).toBe("@hamur/adapter-qwik/server")
+  expect(adapter.resumes).toBe(true)
 })
 
 test("the package publishes no dependency and peers on @qwik.dev/core 2.0.0-rc.6 exactly", async () => {

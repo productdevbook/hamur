@@ -1,6 +1,6 @@
 # `@hamur/adapter-qwik`
 
-The Qwik 2 adapter. Pages, layouts, the app root and the error page are `component$`s in `.tsx` or `.jsx` files; Qwik's own optimizer compiles them inside Hamur's build, and the browser resumes from the server's HTML. The package is in progress: it builds an app and renders its page level, and its components and hooks are not published yet.
+The Qwik 2 adapter. Pages, layouts, the app root and the error page are `component$`s in `.tsx` or `.jsx` files; Qwik's own optimizer compiles them inside Hamur's build, and the browser resumes from the server's HTML. The package is in progress: it builds an app, renders it on the server, resumes it in the browser and navigates; of its components and hooks only `Outlet` is published yet.
 
 ```sh
 bun add hamur @hamur/adapter-qwik @qwik.dev/core@2.0.0-rc.6
@@ -17,7 +17,7 @@ The only peer is `@qwik.dev/core`, pinned to the one release candidate the adapt
 
 ### `@hamur/adapter-qwik/adapter`
 
-The adapter object Hamur loads for `framework: "qwik"`: name `qwik`, extensions `.tsx` and `.jsx`, `jsx: { runtime: "automatic", importSource: "@qwik.dev/core" }` for the generated `tsconfig.json`.
+The adapter object Hamur loads for `framework: "qwik"`: name `qwik`, extensions `.tsx` and `.jsx`, `jsx: { runtime: "automatic", importSource: "@qwik.dev/core" }` for the generated `tsconfig.json`, and `resumes: true`: in a production build a page the server rendered loads no JavaScript before its first event, and Hamur's client starts on the first hover, focus or click of a link.
 
 Before anything compiles, each build checks the installed Qwik and fails with one of these:
 
@@ -40,11 +40,17 @@ An optimizer warning is logged in the same form with `warning`.
 
 ### `@hamur/adapter-qwik/server`
 
-The server entry. It sets `globalThis.__QWIK_MANIFEST__` to the client build's symbol mapping before the first render, and renders the page level with `renderToStream` into a `hamur-app` container that loads Qwik's loader inline. The container's base is the prefix of the client build's files: `app.cdnURL` or `HAMUR_APP_CDN_URL` when there is one, else `app.baseURL`, then `app.buildAssetsDir`.
+The server entry. It sets `globalThis.__QWIK_MANIFEST__` to the client build's symbol mapping before the first render. `render` streams the app into a `hamur-app` container inside the app's root element: the app root, the layout and the pages, each level placed by the `Outlet` of the level above. Qwik's loader is written inline once, every script Qwik writes carries the request's nonce, and a `Pending` streams its value out of order. The container's base is the prefix of the client build's files: `app.cdnURL` or `HAMUR_APP_CDN_URL` when there is one, else `app.baseURL`, then `app.buildAssetsDir`; a `HAMUR_APP_CDN_URL` that is not an absolute `http:` or `https:` URL fails the render as it fails the server's start.
+
+- On a hash document (`server.csp` with hashes) the page renders to a string and the hash of each inline script Qwik runs joins the policy.
+- On a page with `meta.scripts: false` the document has no `<script>`: Qwik's loader is left out and every script is removed, so the `q-e:` attributes stay and do nothing. Qwik's own `Catch` that caught an error, or its own `Pending`, needs its inline script there, and the page fails with `Qwik's Catch or Pending on the script-free page /static needs its inline script, which the page does not send; use ErrorBoundary or Await of @hamur/adapter-qwik`.
+- `renderComponent` renders a component alone in a `hamur-component` container with no script, under the same rule: `Qwik's Catch or Pending in a component rendered alone needs its inline script, which such output does not send; use ErrorBoundary or Await of @hamur/adapter-qwik`.
+
+Qwik's server keeps a few `MessagePort`s open after a render, so a script that renders a Qwik page once and waits for its event loop to empty (a mail sender run with `bun`) never exits: end it with `process.exit()`.
 
 ### `@hamur/adapter-qwik/client`
 
-The browser entry. The document resumes on its first event, so nothing runs on load.
+The browser entry. It imports nothing of Qwik: the document resumes through Qwik's loader on its first event, so `hydrate` renders nothing. `mount`, for a page rendered in the browser only, loads Qwik, Qwik's loader and the app's root, and renders the app into the root element. `update`, on a navigation, hands the new tree, route and data to the app's root through the `hamur-update` document event, which Qwik's loader resumes the container for, and resolves once Qwik has rendered them; a level whose entry did not change keeps its component and its state. Each change of the navigator's state reaches the app through the `hamur-navigation` event.
 
 ### `@hamur/adapter-qwik/dev`
 
@@ -56,7 +62,22 @@ The browser entry. The document resumes on its first event, so nothing runs on l
 
 ### `@hamur/adapter-qwik`
 
-The components and hooks entry; it exports nothing yet.
+The components and hooks entry.
+
+### `Outlet`
+
+A `component$` that renders the next level of the page's tree: a layout's page, or a parent page's child.
+
+```tsx
+import { component$ } from "@qwik.dev/core"
+import { Outlet } from "@hamur/adapter-qwik"
+
+export default component$(() => (
+  <main class="docs">
+    <Outlet />
+  </main>
+))
+```
 
 ### Publishing a Qwik library
 
