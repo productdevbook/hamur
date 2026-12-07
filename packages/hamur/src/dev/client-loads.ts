@@ -6,7 +6,7 @@ import { realPath } from "../build/paths.ts"
 export interface ClientLoads {
   /** Records each file Bun's dev bundler loads; it must be the first plugin, since a plugin that answers a load hides it from the next. */
   plugin: BunPlugin
-  /** Makes sure that Bun loads the files it knows among `files` as they are now; resolves once it did, or gave up on them. */
+  /** Makes sure that Bun loads the files it knows among `files` as they are now; resolves once Bun sent the update they are in, or gave up on them. */
   expect(files: string[]): Promise<void>
 }
 
@@ -37,6 +37,7 @@ export function createClientLoads(wake: () => Promise<string>): ClientLoads {
   async function run(): Promise<void> {
     let woken: string | undefined
     let unanswered = 0
+    let read = false
     while (pending.size) {
       await Bun.sleep(CHECK_MS)
       if (woken !== undefined && (await isLoaded(woken))) {
@@ -45,12 +46,20 @@ export function createClientLoads(wake: () => Promise<string>): ClientLoads {
       }
       for (const [file, since] of pending) {
         const current = await isLoaded(file)
+        if (current) read = true
         if (current || wakes - since >= WAKES) pending.delete(file)
         // The bundle no longer imports it.
         if (!current && !pending.has(file)) loaded.delete(file)
       }
       if (unanswered++ === MAX_UNANSWERED) pending.clear()
       if (pending.size) woken = realPath(await wake())
+      else if (read) {
+        // A load starts the update; Bun reads the next batch once it sent this one, so the wake's load marks its end.
+        read = false
+        woken = realPath(await wake())
+        for (let checks = 0; checks < MAX_UNANSWERED && !pending.size && !(await isLoaded(woken)); checks++)
+          await Bun.sleep(CHECK_MS)
+      }
     }
   }
 
