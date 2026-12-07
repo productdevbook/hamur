@@ -3376,8 +3376,8 @@ export const DIAGNOSTICS = {
     title: "An MDX page with an adapter that cannot render it",
     messages: ["MDX needs an adapter that renders JSX; <label> does not"],
     cause:
-      "The app has an `.mdx` page and its adapter has no `mdx`: Svelte, Angular and html have no JSX runtime for MDX's output.",
-    fix: "Write the page as Markdown (`.md`), or use the React, Preact, Vue, Solid or Qwik adapter.",
+      "The app has an `.mdx` page and its adapter has no `mdx`. None of the shipped adapters sets it yet: React, Preact, Vue, Solid and Qwik get it in a later release, and Svelte, Angular and html have no JSX runtime for MDX's output.",
+    fix: "Write the page as Markdown (`.md`), with MDC components for the JSX, or use an adapter that sets `mdx`.",
   },
   HAMUR_E1266: {
     title: "An MDX page exports meta",

@@ -4,11 +4,15 @@ description: Install the app and run it.
 layout: docs
 ---
 
-import { Steps } from "../components/Steps.tsx"
+export const steps = ["Install with bun add", "Run bun dev"]
 
 # Getting started
 
-<Steps count={2}>Install with **bun add**, then run `bun dev`.</Steps>
+<ol className="steps">
+  {steps.map((step) => (
+    <li key={step}>{step}</li>
+  ))}
+</ol>
 
 ## Configure it
 
