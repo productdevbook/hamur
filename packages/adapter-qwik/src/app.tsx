@@ -10,6 +10,7 @@ import {
   UPDATE_EVENT,
   type UpdateDetail,
   inRoot,
+  keepSlotRoutes,
   storeOf,
   storeValue,
   writeInto,
@@ -30,6 +31,7 @@ export const HamurQwikApp = component$(() => {
       if (!inRoot(ctx.root, element)) return
       try {
         const { route, link, ...rest } = storeValue(ctx)
+        keepSlotRoutes(store.tree, rest.tree)
         Object.assign(store, rest)
         writeInto(store.route, route)
         writeInto(store.link, link)

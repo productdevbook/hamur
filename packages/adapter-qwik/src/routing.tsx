@@ -8,7 +8,6 @@ import {
   type QRL,
   type Signal,
   Slot,
-  untrack,
   useComputed$,
   useContext,
   useContextProvider,
@@ -70,7 +69,7 @@ export type { StoreNavigation as QwikNavigation } from "./store.ts"
 
 type Context = RenderContext | ClientContext | ComponentRenderContext
 
-/** The render's context on the server and in `mount`, the started client's in the browser; `undefined` in a resumed page whose client waits for its first event. */
+/** The render's context on the server and in `mount`, the started client's in the browser; `undefined` in a resumed page whose client waits for its first event, which a component then starts with `clientContext()`. */
 const contextOf = (served: Context | undefined): Context | undefined => served ?? startedClientContext()
 
 function appOf(name: string): HamurQwikStore {
@@ -160,12 +159,10 @@ const classText = (value: ClassList): string =>
           .join(" ")
       : value || ""
 
-/** The based href of `to` outside a context that has the route table: an app path under `baseURL`; a named route cannot be built there. */
+/** The based href of `to` in a context that has no route table (an island's): an app path under `baseURL`; a named route cannot be built there. */
 function detachedHref(to: string | RouteLocation, baseURL: string): string {
   if (typeof to !== "string")
-    throw new Error(
-      `@hamur/adapter-qwik: Link to the route "${to.name}" renders before the app's client has started on this page`,
-    )
+    throw new Error(`@hamur/adapter-qwik: the route "${to.name}" cannot be linked to where the app has no route table`)
   return withBase(to, baseURL)
 }
 
@@ -173,24 +170,28 @@ function detachedHref(to: string | RouteLocation, baseURL: string): string {
 type JsxProps<P> = P & { key?: string | number | null; children?: JSXChildren }
 
 const LinkComponent = component$((props: LinkProps) => {
+  const ctx = contextOf(useServerData<Context>("hamur"))
+  // Qwik waits for a promise a render throws and renders again, so the client has started by then and the reads below are tracked.
+  if (!ctx) throw clientContext()
   const app = useContext(HAMUR_QWIK, null)
   const level = useContext(HAMUR_LEVEL, NO_PATH)
-  const ctx = contextOf(useServerData<Context>("hamur"))
+  const link = useStore({ href: "" })
+  useContextProvider(HAMUR_LINK, link)
   warnRemovedLinkProps(props)
   const rest = Object.fromEntries(
     Object.entries(props).filter(([name]) => !(LINK_OWN as readonly string[]).includes(name)),
   ) as Record<string, unknown>
-  const baseURL = app?.baseURL ?? ctx?.baseURL ?? "/"
-  const defaults = linkDefaultsOf(null, app?.link ?? ctx?.app.config.link)
+  const baseURL = app?.baseURL ?? ctx.baseURL ?? "/"
+  const defaults = linkDefaultsOf(null, app?.link ?? ctx.app.config.link)
   const route = app ? levelRoute(app, level) : undefined
   const given = route ? relativeTarget(props.to, route, props.relative) : props.to
-  const href = (to: string | RouteLocation) => (ctx && "href" in ctx ? ctx.href(to) : detachedHref(to, baseURL))
-  const resolved = resolveLinkTarget(ctx?.app, given, rest, ctx && "href" in ctx ? ctx.href : undefined, props.external)
+  const href = (to: string | RouteLocation) => ("href" in ctx ? ctx.href(to) : detachedHref(to, baseURL))
+  const resolved = resolveLinkTarget(ctx.app, given, rest, "href" in ctx ? ctx.href : undefined, props.external)
   const target = href(resolved.to)
   const { active, exact } = route
     ? linkState(typeof resolved.to === "string" ? resolved.to : withoutBase(target, baseURL), route)
     : { active: false, exact: false }
-  useContextProvider(HAMUR_LINK, { href: target })
+  link.href = target
   const attributes = linkAttributes({
     href: target,
     external: props.external,
@@ -301,15 +302,17 @@ type FormElementProps = FormBaseProps &
   }
 
 const FormElement = component$((props: FormElementProps) => {
-  const app = useContext(HAMUR_QWIK, null)
   const ctx = contextOf(useServerData<Context>("hamur"))
+  if (!ctx) throw clientContext()
+  const app = useContext(HAMUR_QWIK, null)
+  const level = useContext(HAMUR_LEVEL, NO_PATH)
   const { action, handler } = props
   const rest = Object.fromEntries(
     Object.entries(props).filter(([name]) => !(FORM_OWN as readonly string[]).includes(name)),
   ) as PropsOf<"form">
-  const baseURL = app?.baseURL ?? ctx?.baseURL ?? "/"
-  const href = (to: string | RouteLocation) => (ctx && "href" in ctx ? ctx.href(to) : detachedHref(to, baseURL))
-  const page = app ? untrack(() => app.route.fullPath).replace(/#.*$/, "") : undefined
+  const baseURL = app?.baseURL ?? ctx.baseURL ?? "/"
+  const href = (to: string | RouteLocation) => ("href" in ctx ? ctx.href(to) : detachedHref(to, baseURL))
+  const page = app ? levelRoute(app, level).fullPath.replace(/#.*$/, "") : undefined
   const target = handler
     ? functionFormAction(handler, page ? href(page) : "/", props.instance)
     : action !== undefined
@@ -382,7 +385,8 @@ export function useLinkStatus(): { readonly pending: boolean } {
   const status = useStore({ pending: false })
   useTask$(({ track }) => {
     const navigation = app && track(() => ({ ...app.navigation }))
-    status.pending = !!link && !!navigation && linkPending(link.href, navigation, app.baseURL)
+    const href = link && track(() => link.href)
+    status.pending = !!href && !!navigation && linkPending(href, navigation, app.baseURL)
   })
   return status
 }
@@ -489,34 +493,55 @@ export interface QwikBlockerOptions {
 }
 
 const blockers = new Map<string, BlockerStore>()
+const waiting = new Map<string, Array<(store: BlockerStore) => void>>()
+
+/** The blocker of `id` once the task that makes it has run. */
+const blockerOf = (id: string): Promise<BlockerStore> => {
+  const made = blockers.get(id)
+  return made ? Promise.resolve(made) : new Promise((resolve) => waiting.set(id, [...(waiting.get(id) ?? []), resolve]))
+}
 
 /** Blocks a navigation while `shouldBlock` (a QRL) is true, until `proceed` or `reset`. Registering starts the app's client. */
 export function useBlocker(options: QRL<ShouldBlock> | QwikBlockerOptions): Readonly<QwikBlocker> {
   const id = useId()
+  const given = typeof options === "function" ? { shouldBlock: options } : options
   const value = useStore<QwikBlocker>({
     state: "unblocked",
     proceed: $(() => blockers.get(id)?.get().proceed()),
     reset: $(() => blockers.get(id)?.get().reset()),
   })
+  const live = blockers.get(id)
+  if (live)
+    void given.shouldBlock.resolve().then((shouldBlock) => {
+      live.setOptions({ shouldBlock, beforeUnload: given.beforeUnload })
+      live.sync()
+    })
   useVisibleTask$(
-    async ({ track, cleanup }) => {
+    async ({ cleanup }) => {
       await clientContext()
-      const given = typeof options === "function" ? { shouldBlock: options } : options
       const shouldBlock = await given.shouldBlock.resolve()
       const store = createBlocker({ shouldBlock, beforeUnload: given.beforeUnload })
       blockers.set(id, store)
+      for (const resolve of waiting.get(id) ?? []) resolve(store)
+      waiting.delete(id)
       const unsubscribe = store.subscribe(() => {
         const { state, location } = store.get()
         value.state = state
         value.location = location && routeValue(location)
       })
       const stop = store.start()
-      track(() => store.sync())
       cleanup(() => {
         unsubscribe()
         stop()
         if (blockers.get(id) === store) blockers.delete(id)
       })
+    },
+    { strategy: "document-ready" },
+  )
+  useVisibleTask$(
+    async ({ track }) => {
+      const store = await blockerOf(id)
+      track(() => store.sync())
     },
     { strategy: "document-ready" },
   )

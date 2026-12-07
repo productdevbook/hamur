@@ -9,7 +9,7 @@ import {
   inRoot,
   navigationOf,
 } from "./store.ts"
-import { connectWidgets } from "./widgets.ts"
+import { connectWidgets, watchWidgets } from "./widgets.ts"
 
 let unsubscribe: (() => void) | undefined
 
@@ -28,7 +28,8 @@ function follow(ctx: ClientContext): void {
  */
 export function hydrate(ctx: ClientContext): void {
   follow(ctx)
-  connectWidgets(ctx)
+  connectWidgets(ctx, true)
+  watchWidgets(ctx)
   if (isDev) void import("./app.tsx")
 }
 
@@ -43,6 +44,7 @@ export async function mount(ctx: ClientContext): Promise<void> {
   ctx.setRootHTML("")
   await render(ctx.root, jsx(HamurQwikApp, {}), { serverData: { hamur: ctx } })
   connectWidgets(ctx)
+  watchWidgets(ctx)
 }
 
 /** What qwikloader puts in the `qerror` event on `document` when a handler's chunk cannot be imported (`importError` is then set) or the handler throws. */

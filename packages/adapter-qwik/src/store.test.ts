@@ -1,6 +1,17 @@
 import { expect, test } from "bun:test"
-import type { ResolvedRoute } from "hamur/adapter"
-import { inRoot, routeAt, routeValue, storeValue, treeAt, writeInto } from "./store.ts"
+import type { ResolvedRoute, RouteValue } from "hamur/adapter"
+import {
+  type StoreEntry,
+  type StoreTree,
+  inRoot,
+  keepSlotRoutes,
+  routeAt,
+  routeValue,
+  slotOf,
+  storeValue,
+  treeAt,
+  writeInto,
+} from "./store.ts"
 
 const route = (state: Record<string, unknown>) =>
   ({ path: "/", search: {}, meta: {}, matched: [], state }) as unknown as ResolvedRoute
@@ -87,4 +98,62 @@ test("writeInto writes changed keys in place, removes the missing ones and keeps
   writeInto(target, { path: "/b", params: { id: "1" } })
   expect(target).toEqual({ path: "/b", params: { id: "1" } })
   expect(target.params).toBe(params)
+})
+
+const slotRoute = (path: string, extra: Partial<ResolvedRoute> = {}) => page(path, extra) as unknown as RouteValue
+
+const withSlot = (name: string, tree: StoreTree): StoreEntry[] => [
+  { id: "owner", component: "Owner", outlets: { [name]: tree } },
+]
+
+test("keepSlotRoutes writes a slot's new route into the object the previous tree held and puts that object in the new tree", () => {
+  const held = slotRoute("/photo/1", { params: { id: "1" } })
+  const heldDeep = slotRoute("/deep/1")
+  const previous = withSlot("modal", {
+    route: held,
+    components: withSlot("deep", { components: [], route: heldDeep }),
+  })
+  const nextDeep = { components: [], route: slotRoute("/deep/2") }
+  const next = withSlot("modal", {
+    route: slotRoute("/photo/2", { params: { id: "2" } }),
+    components: withSlot("deep", nextDeep),
+  })
+  keepSlotRoutes(previous, next)
+  expect(next[0]!.outlets!.modal!.route).toBe(held)
+  expect(held.path).toBe("/photo/2")
+  expect(held.params).toEqual({ id: "2" })
+  expect(nextDeep.route).toBe(heldDeep)
+  expect(heldDeep.path).toBe("/deep/2")
+})
+
+test("keepSlotRoutes leaves a slot that had no route, or has none now, as it is", () => {
+  const route = slotRoute("/photo/1")
+  const next = withSlot("modal", { components: [], route })
+  keepSlotRoutes(withSlot("modal", { components: [] }), next)
+  expect(next[0]!.outlets!.modal!.route).toBe(route)
+  keepSlotRoutes(undefined, next)
+  expect(next[0]!.outlets!.modal!.route).toBe(route)
+  const closed = withSlot("modal", { components: [] })
+  keepSlotRoutes(withSlot("modal", { components: [], route }), closed)
+  expect(closed[0]!.outlets!.modal!.route).toBeUndefined()
+})
+
+test("a slot name is an own key of the entry's slots: constructor is not a slot unless it is declared", () => {
+  const entries = withSlot("team", { components: [] })
+  expect(slotOf(entries[0], "team")).toEqual({ components: [] })
+  expect(slotOf(entries[0], "constructor")).toBeUndefined()
+  expect(treeAt({ tree: entries }, [{ index: 0, name: "constructor" }])).toBeUndefined()
+  expect(slotOf(withSlot("constructor", { components: [] })[0], "constructor")).toEqual({ components: [] })
+})
+
+test("writeInto compares by value and type: a Date is not its ISO string, a bigint compares by value, and a bigint does not throw", () => {
+  const at = new Date(0)
+  const target: Record<string, unknown> = { state: { at, big: 1n, list: [1, { n: 1 }] } }
+  writeInto(target, { state: { at: at.toISOString(), big: 1n, list: [1, { n: 1 }] } })
+  expect((target.state as { at: unknown }).at).toBe(at.toISOString())
+  const state = target.state
+  writeInto(target, { state: { at: at.toISOString(), big: 1n, list: [1, { n: 1 }] } })
+  expect(target.state).toBe(state)
+  writeInto(target, { state: { at: at.toISOString(), big: 2n, list: [1, { n: 1 }] } })
+  expect((target.state as { big: unknown }).big).toBe(2n)
 })

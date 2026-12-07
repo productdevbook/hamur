@@ -1,4 +1,4 @@
-import { component$, useContext, useId, useServerData } from "@qwik.dev/core"
+import { component$, useContext, useId, useServerData, useSignal, useTask$ } from "@qwik.dev/core"
 import {
   ANNOUNCER_ASSERTIVE_ID,
   ANNOUNCER_POLITE_ID,
@@ -9,7 +9,7 @@ import {
 import type { ClientContext, ComponentRenderContext, RenderContext, RouteAnnouncerPoliteness } from "hamur/adapter"
 import { startedClientContext } from "./client-context.ts"
 import { HAMUR_QWIK } from "./context.ts"
-import { ANNOUNCER, LOADING_INDICATOR, ROUTE_ANNOUNCER } from "./widgets.ts"
+import { ANNOUNCER, LOADING_INDICATOR, ROUTE_ANNOUNCER, ROUTE_ANNOUNCER_CLAIM } from "./widgets.ts"
 
 type Context = RenderContext | ClientContext | ComponentRenderContext
 
@@ -37,6 +37,12 @@ export const LoadingIndicator = component$((props: LoadingIndicatorProps) => (
   />
 ))
 
+/** A `RouteAnnouncer` that leaves the page in the browser gives its claim to the next one waiting. */
+function releaseClaim(key: string): void {
+  const started = startedClientContext()
+  if (started) createRouteAnnouncer(started.app).release(key)
+}
+
 export interface RouteAnnouncerProps {
   /** Pins the region's `aria-live` and `role`, over the configured one and the one `set` gives. */
   politeness?: RouteAnnouncerPoliteness
@@ -52,7 +58,11 @@ export const RouteAnnouncer = component$((props: RouteAnnouncerProps) => {
   const app = useContext(HAMUR_QWIK, null)
   const ctx = useServerData<Context>("hamur") ?? startedClientContext()
   const key = useId()
-  const owner = ctx ? createRouteAnnouncer(ctx.app).claim(key) : true
+  const promoted = useSignal(0)
+  const store = ctx && createRouteAnnouncer(ctx.app)
+  const owner = store ? store.claim(key, () => void promoted.value++) : true
+  void promoted.value
+  useTask$(({ cleanup }) => cleanup(() => releaseClaim(key)))
   const live = props.politeness ?? (ctx?.app.config.routeAnnouncer || undefined)?.politeness ?? "polite"
   return (
     <div
@@ -62,7 +72,7 @@ export const RouteAnnouncer = component$((props: RouteAnnouncerProps) => {
       role={owner ? announcerRole(live) : undefined}
       class={props.class}
       style={props.style}
-      {...(owner && app ? { [ROUTE_ANNOUNCER]: props.politeness ?? "" } : {})}
+      {...(owner && app ? { [ROUTE_ANNOUNCER]: props.politeness ?? "", [ROUTE_ANNOUNCER_CLAIM]: key } : {})}
     />
   )
 })

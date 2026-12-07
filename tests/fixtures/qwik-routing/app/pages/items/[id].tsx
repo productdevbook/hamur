@@ -32,6 +32,17 @@ export default component$(() => {
       <button type="button" id="next-page" onClick$={() => search.set({ page: "2" })}>
         Next page
       </button>
+      <button
+        type="button"
+        id="bump-twice"
+        onClick$={() => {
+          const bump = (prev: Record<string, unknown>) => ({ page: String(Number(prev.page ?? 0) + 1) })
+          void search.set(bump)
+          void search.set(bump)
+        }}
+      >
+        Bump twice
+      </button>
       <Link to="/items/7" id="self-link" activeClass="on" exactActiveClass="exact">
         Self
       </Link>

@@ -1,11 +1,11 @@
-import { $, type Component, component$, useContext, useContextProvider } from "@qwik.dev/core"
+import { $, type Component, component$, useContext, useContextProvider, useStore } from "@qwik.dev/core"
 import { isDev } from "@qwik.dev/core/build"
 import { noteOutlet } from "hamur/adapter"
 import { clearError } from "hamur/app"
 import type { ClearErrorOptions } from "hamur/app"
 import { clientContext } from "./client-context.ts"
 import { HAMUR_LEVEL, HAMUR_OUTLET_CONTEXT, HAMUR_QWIK } from "./context.ts"
-import { type TreeStep, treeAt } from "./store.ts"
+import { type TreeStep, slotOf, treeAt } from "./store.ts"
 
 /** The `clearError` an error page or boundary gets: a QRL, which waits for the app's client to start on a resumed page before it clears. */
 const clearErrorQrl = $(async (options?: ClearErrorOptions) => {
@@ -13,10 +13,16 @@ const clearErrorQrl = $(async (options?: ClearErrorOptions) => {
   await clearError(options)
 })
 
+const samePath = (a: readonly TreeStep[], b: readonly TreeStep[]): boolean =>
+  a.length === b.length && a.every((step, at) => step.index === b[at]!.index && step.name === b[at]!.name)
+
 /** Renders level `index` of the tree at `path`, keyed by its `key` or id so a changed entry mounts again and a kept one is not rendered again. */
 export const Level = component$((props: { index: number; path: TreeStep[] }) => {
   const app = useContext(HAMUR_QWIK)
-  useContextProvider(HAMUR_LEVEL, { index: props.index, path: props.path })
+  const level = useStore({ index: props.index, path: props.path }, { deep: false })
+  if (level.index !== props.index) level.index = props.index
+  if (!samePath(level.path, props.path)) level.path = props.path
+  useContextProvider(HAMUR_LEVEL, level)
   const entry = treeAt(app, props.path)?.components[props.index]
   if (!entry) return null
   const Entry = entry.component as Component<Record<string, unknown>>
@@ -37,14 +43,17 @@ const warnedSlots = new Set<string>()
 export const Outlet = component$((props: OutletProps) => {
   const app = useContext(HAMUR_QWIK)
   const level = useContext(HAMUR_LEVEL)
-  if (props.context !== undefined) useContextProvider(HAMUR_OUTLET_CONTEXT, { value: props.context })
+  const parent = useContext(HAMUR_OUTLET_CONTEXT, null)
+  const outlet = useStore<{ value: unknown }>({ value: props.context }, { deep: false })
+  useContextProvider(HAMUR_OUTLET_CONTEXT, outlet)
+  outlet.value = props.context !== undefined ? props.context : parent?.value
   const owner = treeAt(app, level.path)?.components[level.index]
   const { name } = props
   if (name === undefined) {
     if (isDev) noteOutlet(owner?.id)
     return <Level index={level.index + 1} path={level.path} />
   }
-  if (!owner?.outlets || !(name in owner.outlets)) {
+  if (!slotOf(owner, name)) {
     const key = `${owner?.id}:${name}`
     if (isDev && !warnedSlots.has(key)) {
       warnedSlots.add(key)

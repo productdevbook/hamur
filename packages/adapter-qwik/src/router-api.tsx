@@ -16,11 +16,18 @@ export interface QwikRouter {
   readonly revalidation: "idle" | "loading"
 }
 
-/** The core's router over the page's navigator; a resumed page starts its client first. On the server, the router a render without a navigator has. */
+const routers = new WeakMap<object, RouterApi>()
+
+/** The core's router over the page's navigator, one per app: it chains the search updaters of its calls. A resumed page starts its client first. On the server, the router a render without a navigator has. */
 async function routerApi(): Promise<RouterApi> {
   if (isServer) return createRouterApi({})
   const ctx = await clientContext()
-  return createRouterApi({ navigator: ctx.navigator, baseURL: ctx.baseURL, href: ctx.href })
+  let router = routers.get(ctx.navigator)
+  if (!router) {
+    router = createRouterApi({ navigator: ctx.navigator, baseURL: ctx.baseURL, href: ctx.href })
+    routers.set(ctx.navigator, router)
+  }
+  return router
 }
 
 const navigate = $(((to, options) =>

@@ -157,10 +157,16 @@ export function storeValue(ctx: StoreSource): Omit<HamurQwikStore, "navigation">
   }
 }
 
+/** The tree of slot `name` of `entry`; a name that is not an own key of its slots, such as `constructor`, has none. */
+export function slotOf(entry: StoreEntry | undefined, name: string): StoreTree | undefined {
+  const outlets = entry?.outlets
+  return outlets && Object.prototype.hasOwnProperty.call(outlets, name) ? outlets[name] : undefined
+}
+
 /** The tree the level at `path` renders in: the page's, or a named slot's. */
 export function treeAt(store: Pick<HamurQwikStore, "tree">, path: readonly TreeStep[]): StoreTree | undefined {
   let tree: StoreTree | undefined = { components: store.tree }
-  for (const step of path) tree = tree?.components[step.index]?.outlets?.[step.name]
+  for (const step of path) tree = slotOf(tree?.components[step.index], step.name)
   return tree
 }
 
@@ -169,19 +175,30 @@ export function routeAt(store: Pick<HamurQwikStore, "tree" | "route">, path: rea
   let route = store.route
   let tree: StoreTree | undefined = { components: store.tree }
   for (const step of path) {
-    tree = tree?.components[step.index]?.outlets?.[step.name]
+    tree = slotOf(tree?.components[step.index], step.name)
     if (tree?.route) route = tree.route
   }
   return route
 }
 
-const same = (a: unknown, b: unknown): boolean =>
-  a === b ||
-  (typeof a === "object" &&
-    a !== null &&
-    typeof b === "object" &&
-    b !== null &&
-    JSON.stringify(a) === JSON.stringify(b))
+/** Equal by value and type: a `Date` is never a string, a `bigint` compares by value, and nothing is serialized. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) return false
+  if (a instanceof Date || b instanceof Date)
+    return a instanceof Date && b instanceof Date && a.getTime() === b.getTime()
+  if (a instanceof URL || b instanceof URL) return a instanceof URL && b instanceof URL && a.href === b.href
+  if (Array.isArray(a) || Array.isArray(b))
+    return (
+      Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => same(item, b[index]))
+    )
+  const left = Object.keys(a)
+  const right = b as Record<string, unknown>
+  return (
+    left.length === Object.keys(b).length &&
+    left.every((key) => key in right && same((a as Record<string, unknown>)[key], right[key]))
+  )
+}
 
 /** Writes `next` into `target` key by key, so a reader that holds `target` (`useRoute()`, `useNavigation()`) sees the change; an equal value is left. */
 export function writeInto<T extends object>(target: T, next: T): void {
@@ -189,6 +206,20 @@ export function writeInto<T extends object>(target: T, next: T): void {
   const given = next as Record<string, unknown>
   for (const key of Object.keys(own)) if (!(key in given)) delete own[key]
   for (const [key, value] of Object.entries(given)) if (!same(own[key], value)) own[key] = value
+}
+
+/** Moves the route of each slot of `previous` into `next` at the same place, written with the new route, so a component in a slot that holds it sees each change. */
+export function keepSlotRoutes(previous: readonly StoreEntry[] | undefined, next: readonly StoreEntry[]): void {
+  next.forEach((entry, index) => {
+    for (const [name, slot] of Object.entries(entry.outlets ?? {})) {
+      const before = slotOf(previous?.[index], name)
+      if (before?.route && slot.route) {
+        writeInto(before.route, slot.route)
+        slot.route = before.route
+      }
+      keepSlotRoutes(before?.components, slot.components)
+    }
+  })
 }
 
 export function storeOf(ctx: RenderContext | ClientContext): HamurQwikStore {
