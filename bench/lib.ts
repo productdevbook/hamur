@@ -27,6 +27,7 @@ export async function startProcess(
   command: string[],
   port: number,
   probe: (origin: string) => Promise<boolean>,
+  timeoutMs = 30_000,
 ): Promise<Server> {
   const t0 = performance.now()
   const child = Bun.spawn(command, {
@@ -54,9 +55,9 @@ export async function startProcess(
   running.add(stop)
   for (;;) {
     if (child.exitCode !== null) throw new Error(`${command.join(" ")} exited with ${child.exitCode}`)
-    if (performance.now() - t0 > 30_000) {
+    if (performance.now() - t0 > timeoutMs) {
       await stop()
-      throw new Error(`no 200 from ${origin}/ within 30 s`)
+      throw new Error(`no 200 from ${origin}/ within ${timeoutMs / 1000} s`)
     }
     if (await probe(origin)) return { origin, pid: child.pid, startMs: performance.now() - t0, stop }
     await Bun.sleep(2)
