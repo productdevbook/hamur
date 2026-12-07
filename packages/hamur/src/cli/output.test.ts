@@ -1,0 +1,217 @@
+import { afterEach, describe, expect, test } from "bun:test"
+import { readdirSync, readFileSync, statSync } from "node:fs"
+import { join } from "node:path"
+import pkg from "../../package.json" with { type: "json" }
+import { diagnostic } from "../shared/diagnostics.ts"
+import { AGENT_BUDGET, createOutput, type Io } from "./output.ts"
+import { detectReader, type OutputFormat } from "./reader.ts"
+import { CliError } from "./types.ts"
+
+const FIXTURES = join(import.meta.dir, "fixtures/output")
+const consoleWriters = { log: console.log, info: console.info, debug: console.debug }
+
+afterEach(() => Object.assign(console, consoleWriters))
+const COMMAND = join(FIXTURES, "command.ts")
+
+async function fake(format: OutputFormat, scenario = "fail") {
+  const proc = Bun.spawn([process.execPath, COMMAND, format, scenario], {
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", GITHUB_WORKSPACE: "/work" },
+  })
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ])
+  const versionless = (text: string) =>
+    text.replaceAll(pkg.version, "<version>").replace(/"time":"[^"]+"/g, '"time":"<time>"')
+  return { stdout: versionless(stdout), stderr: versionless(stderr), code }
+}
+
+function capture(format: OutputFormat, env: Record<string, string> = {}) {
+  const stdout: string[] = []
+  const stderr: string[] = []
+  const io: Io = { out: (line) => void stdout.push(line), err: (line) => void stderr.push(line), env }
+  const out = createOutput({
+    argv: ["build", "apps/web"],
+    command: "build",
+    io,
+    detection: detectReader({ env, stdin: {}, stdout: {}, stderr: {} }),
+    format,
+  })
+  return { out, stdout, stderr }
+}
+
+describe("one fake command in every format", () => {
+  test.each(["text", "github", "agent", "json", "jsonl"] as const)(
+    "%s: stdout and stderr equal the golden files; a usage error exits 2",
+    async (format) => {
+      const result = await fake(format)
+      expect(result.code).toBe(2)
+      expect(result.stdout).toBe(readFileSync(join(FIXTURES, `${format}.stdout`), "utf8"))
+      expect(result.stderr).toBe(readFileSync(join(FIXTURES, `${format}.stderr`), "utf8"))
+    },
+  )
+
+  test("a console.log inside the command lands on stderr in json, and stdout stays one document", async () => {
+    const result = await fake("json", "console")
+    expect(result.stderr).toContain("printed by a module")
+    expect(JSON.parse(result.stdout).status).toBe("action_required")
+  })
+
+  test("SIGTERM in agent writes the report at once, interrupted, and exits 143", async () => {
+    const result = await fake("agent", "sigterm")
+    expect(result.code).toBe(143)
+    const lines = result.stdout.trimEnd().split("\n")
+    expect(lines[0]).toMatch(/^hamur seo audit: failed\. 2 warnings\. interrupted by SIGTERM after \d+\.\d s\.$/)
+    expect(lines).toContain("hamur seo audit: 2 pages, 1 finding")
+  })
+})
+
+describe("the agent report", () => {
+  test("300 warnings of two codes keep the verdict first, one line of each code, and the hidden line last, within the budget", () => {
+    const { out, stdout } = capture("agent")
+    out.found("build", "/work/apps/web")
+    for (let index = 0; index < 300; index++)
+      out.diagnostic({
+        severity: "warning",
+        code: index % 2 ? "HAMUR_W1242" : "HAMUR_W1227",
+        message: `warning number ${index} `.padEnd(60, "x"),
+        file: `app/pages/p${index}.tsx`,
+      })
+    out.line("Built .output")
+    expect(out.end(0)).toBe(0)
+    const text = stdout.join("\n") + "\n"
+    expect(text.length).toBeLessThanOrEqual(AGENT_BUDGET)
+    expect(stdout[0]).toBe("hamur build: ok. 300 warnings.")
+    expect(stdout[1]).toStartWith("warning HAMUR_W1227 app/pages/p0.tsx warning number 0 ")
+    expect(stdout[2]).toStartWith("warning HAMUR_W1242 app/pages/p1.tsx warning number 1 ")
+    expect(stdout.at(-1)).toMatch(/^hidden: \d+ warnings, 1 line\. rerun: hamur build apps\/web --format json$/)
+    expect(stdout).not.toContain("Built .output")
+  })
+
+  test("a finding joins its lines, ends in a full stop and gives the fix; next lines follow the answer", () => {
+    const { out, stdout } = capture("agent")
+    out.next("hamur init my-app --framework <id>", "one of: react, vue")
+    out.line("an answer line")
+    out.detail("a detail line")
+    const code = out.fail(
+      new CliError("HAMUR_E0018", "Invalid config (hamur.config.ts):\n  app.baseURL must be a path"),
+    )
+    expect(code).toBe(1)
+    out.end(code)
+    expect(stdout).toEqual([
+      "hamur build: failed. 1 error.",
+      `error HAMUR_E0018 Invalid config (hamur.config.ts): app.baseURL must be a path. fix: Fix every line the message lists. Each line names the key and what it expects.`,
+      "an answer line",
+      "next: hamur init my-app --framework <id>   (one of: react, vue)",
+    ])
+  })
+
+  test("a usage error is action required with the command's --help as its next line", () => {
+    const { out, stdout } = capture("agent")
+    const code = out.fail(
+      new CliError("HAMUR_E0234", "Unknown option --nope for hamur build; run hamur build --help for its flags"),
+    )
+    expect(code).toBe(2)
+    out.end(code)
+    expect(stdout[0]).toBe("hamur build: action required. 1 error.")
+    expect(stdout.at(-1)).toBe("next: hamur build --help   (lists its flags)")
+  })
+})
+
+describe("GitHub annotations", () => {
+  test("escape the message and the properties, name the file from the workspace, and stop at 10 a level with a notice", () => {
+    const { out, stderr } = capture("github", { GITHUB_WORKSPACE: "/work" })
+    out.found("build", "/work/apps/web")
+    out.diagnostic({
+      severity: "warning",
+      code: "TS2322",
+      message: "100% wrong:\r\nsecond, line",
+      file: "app/a,b:c.ts",
+      line: 4,
+      column: 7,
+    })
+    out.diagnostic({ severity: "error", message: "no code, no file" })
+    expect(stderr).toEqual([
+      "::warning title=TS2322,file=apps/web/app/a%2Cb%3Ac.ts,line=4,col=7::100%25 wrong:%0D%0Asecond, line",
+      "::error::no code, no file",
+    ])
+    for (let index = 0; index < 11; index++) out.diagnostic({ severity: "error", message: `error ${index}` })
+    for (let index = 0; index < 10; index++) out.diagnostic({ severity: "warning", message: `warning ${index}` })
+    out.end(1)
+    expect(stderr.filter((line) => line.startsWith("::error"))).toHaveLength(10)
+    expect(stderr.filter((line) => line.startsWith("::warning"))).toHaveLength(10)
+    expect(stderr.at(-1)).toBe("::notice title=Hamur::2 more errors and 1 more warning are in this step's log")
+  })
+
+  test("a Hamur code is titled with its row; a file outside the workspace is named from the working directory", () => {
+    const { out, stderr } = capture("github", { GITHUB_WORKSPACE: "/elsewhere" })
+    out.found("build", process.cwd())
+    out.diagnostic(new CliError("HAMUR_E0083", '--routes "/x" matches no page'))
+    expect(stderr).toEqual([
+      `::error title=HAMUR_E0083 --routes matches no page::--routes "/x" matches no page%0Afix: Pass a route of the app, such as \`--routes /about\`.%0Ahttps://server.hamur.dev/errors/HAMUR_E0083`,
+    ])
+    const coded = capture("github", { GITHUB_WORKSPACE: "/elsewhere" })
+    coded.out.found("build", process.cwd())
+    coded.out.diagnostic({ severity: "warning", message: "m", file: "app/x.ts" })
+    expect(coded.stderr).toEqual(["::warning file=app/x.ts::m"])
+    out.end(1)
+    coded.out.end(0)
+  })
+})
+
+describe("json", () => {
+  test("a failure is one more diagnostic; lines stand in for a missing result", () => {
+    const { out, stdout } = capture("json")
+    out.line("a line")
+    out.end(out.fail(new Error("plain")))
+    expect(JSON.parse(stdout.join("\n"))).toEqual({
+      schema: "hamur.build/1",
+      hamur: pkg.version,
+      command: "build",
+      status: "failed",
+      exitCode: 1,
+      counts: { errors: 1, warnings: 0 },
+      diagnostics: [{ severity: "error", message: "plain" }],
+      result: null,
+      lines: ["a line"],
+      next: [],
+    })
+  })
+
+  test("a command that runs until stopped refuses json", () => {
+    const { out } = capture("json")
+    expect(() => out.stream()).toThrow(
+      diagnostic("HAMUR_E0239", "hamur build runs until it is stopped and has no JSON document; use --format jsonl"),
+    )
+    out.end(0)
+  })
+
+  test("an equal diagnostic is collected once", () => {
+    const { out, stdout } = capture("json")
+    const same = { severity: "warning" as const, code: "TS1", message: "m", file: "a.ts", line: 1 }
+    out.diagnostic(same)
+    out.diagnostic({ ...same })
+    out.diagnostic({ ...same, line: 2 })
+    out.end(0)
+    expect(JSON.parse(stdout.join("\n")).counts).toEqual({ errors: 0, warnings: 2 })
+  })
+})
+
+test("src/cli writes to stdout only through output.ts", () => {
+  const dir = import.meta.dir
+  const files: string[] = []
+  const walk = (at: string) => {
+    for (const name of readdirSync(at)) {
+      const path = join(at, name)
+      if (statSync(path).isDirectory()) {
+        if (name !== "fixtures") walk(path)
+      } else if (name.endsWith(".ts") && !name.endsWith(".test.ts") && path !== join(dir, "output.ts")) files.push(path)
+    }
+  }
+  walk(dir)
+  const writers = files.filter((file) => /process\.stdout\.write|console\.log/.test(readFileSync(file, "utf8")))
+  expect(writers).toEqual([])
+})

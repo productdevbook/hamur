@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { textOutput } from "../../../../tests/utils/cli-output.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { startPreview } from "../cli/commands/preview.ts"
@@ -65,7 +66,7 @@ describe("app.baseURL in what a platform publishes", () => {
 
   test("hamur preview serves a static Cloudflare build below the base", async () => {
     const { app } = await built("cloudflare-static")
-    const server = await startPreview({ rootDir: app.root, port: 0, out: () => {} })
+    const server = await startPreview({ rootDir: app.root, port: 0, out: textOutput() })
     if ("unsupported" in server) throw new Error(server.unsupported.join("\n"))
     try {
       expect(await (await fetch(`${server.origin}/about`)).text()).toContain("<h1>about</h1>")

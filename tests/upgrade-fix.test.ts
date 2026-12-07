@@ -39,16 +39,16 @@ test("--fix finds no deprecated API while the deprecations table is empty, and r
   expect(await readFile(join(dir, "app/pages/index.tsx"), "utf8")).toBe(APP["app/pages/index.tsx"])
 })
 
-test("--fix with --to, --major or --no-install, and --force without --fix, fail with exit 1 and write nothing", async () => {
+test("--fix with --to, --major or --no-install, and --force without --fix, fail with exit 2 and write nothing", async () => {
   const dir = await tree(APP)
   for (const flag of [["--to", "1.2.0"], ["--major"], ["--no-install"]]) {
     const { code, err } = await hamur("upgrade", dir, "--fix", ...flag)
-    expect(code).toBe(1)
+    expect(code).toBe(2)
     expect(err[0]).toStartWith(
-      "error: HAMUR_E0214 --fix cannot be combined with --to, --major or --no-install; run hamur upgrade, then hamur upgrade --fix;",
+      "error: HAMUR_E0214 --fix cannot be combined with --to, --major or --no-install; run hamur upgrade, then hamur upgrade --fix\n",
     )
   }
   const forced = await hamur("upgrade", dir, "--force")
-  expect(forced.code).toBe(1)
-  expect(forced.err[0]).toStartWith("error: HAMUR_E0216 --force needs --fix;")
+  expect(forced.code).toBe(2)
+  expect(forced.err[0]).toStartWith("error: HAMUR_E0216 --force needs --fix\n")
 })

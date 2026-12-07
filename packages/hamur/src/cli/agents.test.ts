@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { run } from "./index.ts"
 import { agentsBlock, BEGIN, END, hasAgentsBlock, writeAgents } from "./agents.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
+import { failureText } from "./output.ts"
 
 let parent: string
 let count = 0
@@ -147,9 +148,7 @@ describe("hamur agents", () => {
     const dir = await app(BEGIN + "\n")
     const result = await cli("agents", dir)
     expect(result.code).toBe(1)
-    expect(result.err).toEqual([
-      "error: " + diagnostic("HAMUR_E0217", `AGENTS.md has ${BEGIN} without ${END}; fix it by hand`),
-    ])
+    expect(result.err).toEqual([failureText("HAMUR_E0217", `AGENTS.md has ${BEGIN} without ${END}; fix it by hand`)])
   })
 
   test("agentRules: false leaves the file as it is", async () => {

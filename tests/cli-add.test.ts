@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "./utils/app.ts"
-import { diagnostic, type DiagnosticCode } from "../packages/hamur/src/shared/diagnostics.ts"
+import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics.ts"
+import { failureText } from "../packages/hamur/src/cli/output.ts"
 
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const libraries = ["react", "vue", "preact", "svelte", "solid", "html", "angular"]
@@ -137,7 +138,7 @@ describe("hamur add in a hamur init app", () => {
     const missing = await hamur(dir, "add", "loader", "docs")
     expect(missing.code).toBe(1)
     expect(missing.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0181", "app/pages/docs.tsx does not exist; run hamur add page docs first")}\n`,
+      `${failureText("HAMUR_E0181", "app/pages/docs.tsx does not exist; run hamur add page docs first")}\n`,
     )
     await hamur(dir, "add", "page", "docs")
     const loader = await hamur(dir, "add", "loader", "docs")
@@ -147,9 +148,9 @@ describe("hamur add in a hamur init app", () => {
   test("tool needs experimental.webmcp", async () => {
     const dir = await starter("react", "tool-app")
     const refused = await hamur(dir, "add", "tool", "search")
-    expect(refused.code).toBe(1)
+    expect(refused.code).toBe(2)
     expect(refused.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0178", 'Unknown template "tool"; set experimental.webmcp to add tools')}\n`,
+      `${failureText("HAMUR_E0178", 'Unknown template "tool"; set experimental.webmcp to add tools')}\n`,
     )
     const config = await read(dir, "hamur.config.ts")
     await writeFile(
@@ -168,7 +169,7 @@ describe("hamur add in a hamur init app", () => {
     const refused = await hamur(dir, "add", "page", "users/[id]", "--loader")
     expect(refused.code).toBe(1)
     expect(refused.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0182", "app/pages/users/[id].vue exists; pass --force to replace it")}\n`,
+      `${failureText("HAMUR_E0182", "app/pages/users/[id].vue exists; pass --force to replace it")}\n`,
     )
     expect(await read(dir, "app/pages/users/[id].vue")).toBe(before)
     expect(await exists(dir, "app/pages/users/[id].load.ts")).toBe(false)
@@ -187,7 +188,7 @@ describe("hamur add in a hamur init app", () => {
     const again = await hamur(dir, "add", "handler", "todos/list-all")
     expect(again.code).toBe(1)
     expect(again.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0182", "server/todos/list-all.ts exists; pass --force to replace it")}\n`,
+      `${failureText("HAMUR_E0182", "server/todos/list-all.ts exists; pass --force to replace it")}\n`,
     )
     const forced = await hamur(dir, "add", "handler", "todos/list-all", "--force")
     expect(forced.code).toBe(0)
@@ -199,7 +200,7 @@ describe("hamur add in a hamur init app", () => {
     await Bun.write(join(dir, "server/index.ts"), 'export { listAll } from "./other.ts";\n')
     await rm(join(dir, "server/todos"), { recursive: true })
     const taken = await hamur(dir, "add", "handler", "todos/list-all")
-    expect(taken.stderr).toBe(`error: ${diagnostic("HAMUR_E0183", 'server/index.ts already exports "listAll"')}\n`)
+    expect(taken.stderr).toBe(`${failureText("HAMUR_E0183", 'server/index.ts already exports "listAll"')}\n`)
   })
 
   test("a handler makes server/index.ts when it is missing", async () => {
@@ -251,8 +252,8 @@ describe("hamur add in a hamur init app", () => {
     ]
     for (const [args, code, message] of cases) {
       const result = await hamur(dir, "add", ...args)
-      expect(result.code, args.join(" ")).toBe(1)
-      expect(result.stderr, args.join(" ")).toBe(`error: ${diagnostic(code, message)}\n`)
+      expect(result.code, args.join(" ")).toBe(2)
+      expect(result.stderr, args.join(" ")).toBe(`${failureText(code, message)}\n`)
     }
     expect(await exists(dir, "app/pages/x.ts")).toBe(false)
     expect(await exists(dir, "server/todos.ts")).toBe(false)
@@ -266,7 +267,7 @@ describe("hamur add in a hamur init app", () => {
     const result = await hamur(dir, "add", "page", "linked/x")
     expect(result.code).toBe(1)
     expect(result.stderr).toBe(
-      `error: ${diagnostic("HAMUR_E0159", "app/pages/linked is a symbolic link; hamur add does not write through links")}\n`,
+      `${failureText("HAMUR_E0159", "app/pages/linked is a symbolic link; hamur add does not write through links")}\n`,
     )
     expect(await Bun.file(join(outside, "x.ts")).exists()).toBe(false)
   })

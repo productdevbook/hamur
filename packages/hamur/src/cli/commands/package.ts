@@ -9,6 +9,6 @@ export const packageCommand: Command = {
   positional: "dir",
   options: { debug: { type: "boolean" } },
   async run({ root, out }) {
-    await packageLibrary(root, out)
+    await packageLibrary(root, out.line)
   },
 }

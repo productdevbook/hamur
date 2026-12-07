@@ -70,6 +70,6 @@ test("a build without the flag runs no link check", async () => {
 
 test("hamur generate refuses --check-links", async () => {
   const r = await hamur("generate", failing.root, "--check-links")
-  expect(r.code).toBe(1)
+  expect(r.code).toBe(2)
   expect(r.stderr).toContain("--check-links is a hamur build flag; hamur generate checks links while it prerenders")
 })

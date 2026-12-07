@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { parse } from "../../../packages/hamur/src/shared/serialize.ts"
 import { generate } from "../../../packages/hamur/src/cli/commands/build.ts"
+import { textOutput } from "../../utils/cli-output.ts"
 
 const REPO = join(import.meta.dir, "../../..")
 let root: string
@@ -24,7 +25,7 @@ beforeAll(async () => {
   const warn = console.warn
   console.warn = () => {}
   try {
-    await generate.run({ root, values: {}, positionals: [], debug: false, config: {}, out: () => {} })
+    await generate.run({ root, values: {}, positionals: [], debug: false, config: {}, out: textOutput() })
   } finally {
     console.warn = warn
   }

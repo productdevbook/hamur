@@ -5,6 +5,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { initWith } from "./commands/init.ts"
 import { confirm, multiselect, PromptCancel, select, type PromptIO } from "./prompt.ts"
+import { createOutput } from "./output.ts"
+import { detectReader } from "./reader.ts"
 
 const UP = "\x1b[A"
 const DOWN = "\x1b[B"
@@ -131,7 +133,12 @@ describe("hamur init asks its questions", () => {
     positionals: [dir],
     debug: false,
     config: {},
-    out: (line: string) => lines.push(line),
+    out: createOutput({
+      argv: [],
+      io: { out: (line) => void lines.push(line), err: () => {} },
+      detection: detectReader({ env: {}, stdin: {}, stdout: {}, stderr: {} }),
+      format: "text",
+    }),
   })
 
   test("selects vue, answers every question and writes the app with the picked module", async () => {

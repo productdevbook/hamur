@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, linkPackages, type FakeApp } from "../../../tests/utils/app.ts"
-import { diagnostic } from "../../hamur/src/shared/diagnostics.ts"
+import { failureText } from "../../hamur/src/cli/output.ts"
 
 const TIMEOUT = 60_000
 const BIN = join(import.meta.dir, "../../hamur/bin/hamur.ts")
@@ -99,17 +99,17 @@ test(
     expect(await hamur("new", "Add users!", app.root)).toEqual({
       code: 1,
       out: "",
-      err: `error: ${diagnostic("HAMUR_E5504", 'Migration name "Add users!" may hold only a-z, 0-9 and _')}`,
+      err: `${failureText("HAMUR_E5504", 'Migration name "Add users!" may hold only a-z, 0-9 and _')}`,
     })
     expect(await hamur("up", app.root)).toEqual({
-      code: 1,
-      out: "",
-      err: `error: ${diagnostic("HAMUR_E0073", 'Unknown command "hamur db up"; use migrate, status or new')}`,
+      code: 2,
+      out: "next: hamur db --help   (lists its flags)",
+      err: `${failureText("HAMUR_E0073", 'Unknown command "hamur db up"; use migrate, status or new')}`,
     })
     expect(await hamur("migrate", "--connection", "analytics", app.root)).toEqual({
       code: 1,
       out: "",
-      err: `error: ${diagnostic("HAMUR_E5502", 'No database "analytics": set db.connections.analytics in hamur.config.ts')}`,
+      err: `${failureText("HAMUR_E5502", 'No database "analytics": set db.connections.analytics in hamur.config.ts')}`,
     })
   },
   TIMEOUT,
@@ -130,7 +130,7 @@ test(
     expect(await hamur("status", bare.root)).toEqual({
       code: 1,
       out: "",
-      err: `error: ${diagnostic("HAMUR_E5501", "hamur db needs @hamur/db (bun add @hamur/db, then add it to modules)")}`,
+      err: `${failureText("HAMUR_E5501", "hamur db needs @hamur/db (bun add @hamur/db, then add it to modules)")}`,
     })
   },
   TIMEOUT,

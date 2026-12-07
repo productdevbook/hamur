@@ -6,6 +6,7 @@ import { parse } from "../../../packages/hamur/src/shared/serialize.ts"
 import { refreshesTo } from "../../../packages/hamur/src/build/prerender.ts"
 import { generate } from "../../../packages/hamur/src/cli/commands/build.ts"
 import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics.ts"
+import { textOutput } from "../../utils/cli-output.ts"
 
 const REPO = join(import.meta.dir, "../../..")
 let root: string
@@ -34,7 +35,7 @@ beforeAll(async () => {
       positionals: [],
       debug: false,
       config: {},
-      out: (line) => void out.push(line),
+      out: textOutput((line) => void out.push(line)),
     })
   } finally {
     console.warn = warn

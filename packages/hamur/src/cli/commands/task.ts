@@ -12,6 +12,7 @@ import { TASKS_PATH } from "../../server/task-endpoint.ts"
 import { jsonHolds } from "../../server/task.ts"
 import { parse, stringify } from "../../shared/serialize.ts"
 import { CliError, type Command } from "../types.ts"
+import type { Output } from "../output.ts"
 
 const q = JSON.stringify
 const SUBCOMMANDS = ["list", "run", "failed", "retry"]
@@ -35,7 +36,7 @@ function listLines(hamur: HamurContext): string[] {
 }
 
 /** What the dev endpoint answered, printed as one line of JSON, or in the serializer's text when JSON cannot hold it. */
-export async function printAnswer(name: string, response: Response, out: (line: string) => void): Promise<number> {
+export async function printAnswer(name: string, response: Response, write: (line: string) => void): Promise<number> {
   const text = await response.text()
   if (!response.ok) {
     let message = text
@@ -45,7 +46,7 @@ export async function printAnswer(name: string, response: Response, out: (line: 
     throw new CliError("HAMUR_E0140", `Task ${q(name)} failed: ${message}`)
   }
   const { result } = parse(text) as { result: unknown }
-  if (result !== undefined) out(jsonHolds(result) ? JSON.stringify(result) : stringify(result, "result"))
+  if (result !== undefined) write(jsonHolds(result) ? JSON.stringify(result) : stringify(result, "result"))
   return 0
 }
 
@@ -125,7 +126,7 @@ type RunQueueCommand = (
 async function queueCommand(
   command: "failed" | "retry",
   id: string | undefined,
-  context: { rootDir: string; mode: string | undefined; debug: boolean; config: ConfigFlags; out(line: string): void },
+  context: { rootDir: string; mode: string | undefined; debug: boolean; config: ConfigFlags; out: Output },
 ): Promise<number> {
   const { rootDir, mode, debug, config, out } = context
   const hamur = await createContext({ rootDir, dev: false, mode, debug, ...config })
@@ -142,7 +143,7 @@ async function queueCommand(
       )
     }
     const { runQueueCommand } = (await import(entry)) as { runQueueCommand: RunQueueCommand }
-    return await runQueueCommand({ command, ...(id === undefined ? {} : { id }), out }, hamur)
+    return await runQueueCommand({ command, ...(id === undefined ? {} : { id }), out: out.line }, hamur)
   } finally {
     await hamur.hooks.callHook("close")
   }
@@ -155,6 +156,7 @@ export const task: Command = {
     "hamur task <list|run <name>|failed|retry <id>> [root] [--payload <json>] [--prod] [--port <n>] [--mode <name>] [--debug]",
   positional: "root",
   positionals: 3,
+  subcommands: SUBCOMMANDS,
   loadsConfig: true,
   options: {
     payload: { type: "string" },
@@ -186,7 +188,7 @@ export const task: Command = {
     if (name === undefined) {
       const hamur = await createContext({ rootDir, dev: true, mode, debug, ...config })
       try {
-        for (const line of listLines(hamur)) out(line)
+        for (const line of listLines(hamur)) out.line(line)
         return 0
       } finally {
         await hamur.hooks.callHook("close")
@@ -208,7 +210,7 @@ export const task: Command = {
         payload,
         values.port as string | undefined,
       )
-      if (answer) return printAnswer(name, answer, out)
+      if (answer) return printAnswer(name, answer, out.line)
     }
     const hamur = await createContext({
       rootDir,
@@ -219,7 +221,7 @@ export const task: Command = {
       overrides: { devServer: { tasks: false }, tasks: { runOnStart: [] } },
     })
     try {
-      return await printAnswer(name, await inProcess(hamur, name, payload), out)
+      return await printAnswer(name, await inProcess(hamur, name, payload), out.line)
     } finally {
       await hamur.hooks.callHook("close")
     }

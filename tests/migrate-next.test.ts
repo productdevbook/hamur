@@ -62,7 +62,7 @@ test("an app that is not Next fails with exit 1 and names next.config.*", async 
   const { code, err } = await hamur("migrate", "next", empty)
   expect(code).toBe(1)
   expect(err[0]).toStartWith(
-    `error: HAMUR_E0201 ${empty} has no next.config.* and no "next" in package.json; is it a Next.js app?;`,
+    `error: HAMUR_E0201 ${empty} has no next.config.* and no "next" in package.json; is it a Next.js app?\n`,
   )
   expect(await readdir(empty)).toEqual([])
 })

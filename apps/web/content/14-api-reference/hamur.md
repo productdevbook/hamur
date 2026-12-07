@@ -183,7 +183,7 @@ interface ImageMeta {
 
 ### `BuildReport`
 
-What `hamur build --json` writes to `.output/report.json`: the data of the printed route report. `routes` has one entry per page route, sorted by `path`, with the `mode` the report marks (`"script-free"` `∅`, `"spa"` `◌`, `"prerendered"` `○`, `"cached"` `◇`, `"request"` `λ`; the first that holds) and the `firstLoad` of the client entry, the app chunks and the route's chunks, as raw bytes, gzip bytes and the files under `.output/`. `server` lists each server route's path with its methods (`"*"` for a handler that answers every method).
+What every `hamur build` writes to `.output/report.json`: the data of the printed route report. `routes` has one entry per page route, sorted by `path`, with the `mode` the report marks (`"script-free"` `∅`, `"spa"` `◌`, `"prerendered"` `○`, `"cached"` `◇`, `"request"` `λ`; the first that holds) and the `firstLoad` of the client entry, the app chunks and the route's chunks, as raw bytes, gzip bytes and the files under `.output/`. `server` lists each server route's path with its methods (`"*"` for a handler that answers every method).
 
 ```ts
 interface BuildReport {

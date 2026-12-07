@@ -1,6 +1,7 @@
 import type { ParseArgsConfig } from "node:util"
 import type { CpuProf } from "./cpu-prof.ts"
 import type { ConfigFlags } from "../config/load.ts"
+import type { Output } from "./output.ts"
 import { DiagnosticError } from "../shared/diagnostics.ts"
 
 export interface CommandContext {
@@ -12,7 +13,7 @@ export interface CommandContext {
   config: ConfigFlags
   /** Set when this process runs under `bun --cpu-prof`: the processes the command starts are profiled into the same folder. */
   cpuProf?: CpuProf
-  out: (line: string) => void
+  out: Output
 }
 
 export interface Command {
@@ -22,6 +23,8 @@ export interface Command {
   positional?: string
   /** How many positionals the command takes, when more than one (`hamur db new <name> [root]`); it then reads them itself. */
   positionals?: number
+  /** The words its first positional can be (`hamur seo audit`); they name the command in its output. */
+  subcommands?: readonly string[]
   options: NonNullable<ParseArgsConfig["options"]>
   /** Takes `--config`, `--set` and `--log-level`. */
   loadsConfig?: boolean

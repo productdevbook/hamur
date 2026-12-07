@@ -92,6 +92,17 @@ test("a retired row stays in the table, keeps its place and is used by nothing",
   expect(report(root)).toEqual([])
 })
 
+test("usage marks an error; on a warning it fails", () => {
+  const root = tree({
+    [TABLE]: table([
+      'HAMUR_E0001: { title: "One", usage: true, cause: "The cause.", fix: "The fix." }',
+      'HAMUR_W0002: { title: "Two", usage: true, cause: "The cause.", fix: "The fix." }',
+    ]),
+    "packages/hamur/src/cli/a.ts": `new CliError("HAMUR_E0001", "a");\nlogger.warn(diagnostic("HAMUR_W0002", "x"));\n`,
+  })
+  expect(report(root)).toEqual([`${TABLE}:3 "HAMUR_W0002" is a warning; usage is for errors`])
+})
+
 test("a warning written through diagnostic() without a code literal fails", () => {
   const root = tree({
     [TABLE]: table(['HAMUR_W0001: { title: "One", cause: "The cause.", fix: "The fix." }']),

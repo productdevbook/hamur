@@ -17,6 +17,7 @@ import { writeAgents } from "../agents.ts"
 import { FIRST_PARTY_MODULES, findFirstPartyModule } from "../modules.ts"
 import { confirm, multiselect, PromptCancel, select, type PromptIO } from "../prompt.ts"
 import { CliError, type Command, type CommandContext } from "../types.ts"
+import type { Output } from "../output.ts"
 import { registryURL } from "../upgrade.ts"
 import { addDependencies, addToModules, assertSupports, resolveTarget, type Target } from "./module.ts"
 
@@ -284,12 +285,12 @@ async function writeAgentFiles(
   framework: string,
   manager: string,
   existed: Set<string>,
-  out: (line: string) => void,
+  out: Output,
 ): Promise<void> {
-  out((await writeAgents(dir, { framework, manager })).line)
+  out.line((await writeAgents(dir, { framework, manager })).line)
   for (const [path, text] of Object.entries(vscodeFiles(framework))) {
     if (await Bun.file(join(dir, path)).exists()) {
-      if (existed.has(path)) out("Kept " + path)
+      if (existed.has(path)) out.line("Kept " + path)
       continue
     }
     await mkdir(dirname(join(dir, path)), { recursive: true })
@@ -328,10 +329,10 @@ function gitEnv(): Record<string, string | undefined> {
 }
 
 /** `git init` in the new app unless git is missing or the app is inside a work tree; both are warnings. */
-async function gitInit(dir: string, out: (line: string) => void): Promise<void> {
+async function gitInit(dir: string, out: Output): Promise<void> {
   const git = Bun.which("git")
   if (!git) {
-    out("git not found; skipped git init")
+    out.line("git not found; skipped git init")
     return
   }
   const probe = Bun.spawn([git, "rev-parse", "--is-inside-work-tree"], {
@@ -343,28 +344,32 @@ async function gitInit(dir: string, out: (line: string) => void): Promise<void> 
   })
   const [inside, probed] = await Promise.all([new Response(probe.stdout).text(), probe.exited])
   if (probed === 0 && inside.trim() === "true") {
-    out("Already inside a git repository; skipped git init")
+    out.line("Already inside a git repository; skipped git init")
     return
   }
   const code = await Bun.spawn([git, "init", "--quiet"], {
     cwd: dir,
     env: gitEnv(),
     stdin: "ignore",
-    stdout: "inherit",
+    stdout: out.childStdout,
     stderr: "inherit",
   }).exited
   if (code !== 0) throw new CliError("HAMUR_E0163", "git init exited with " + code + "; the app was written")
 }
 
-async function installDependencies(dir: string, manager: string): Promise<void> {
+async function installDependencies(dir: string, manager: string, out: Output): Promise<void> {
   const bin = Bun.which(manager)
   if (!bin)
     throw new CliError(
       "HAMUR_E0128",
       "Install failed: " + manager + " is not on PATH; the app was written, run " + manager + " install",
     )
-  const code = await Bun.spawn([bin, "install"], { cwd: dir, stdin: "inherit", stdout: "inherit", stderr: "inherit" })
-    .exited
+  const code = await Bun.spawn([bin, "install"], {
+    cwd: dir,
+    stdin: "inherit",
+    stdout: out.childStdout,
+    stderr: "inherit",
+  }).exited
   if (code !== 0)
     throw new CliError(
       "HAMUR_E0129",
@@ -515,7 +520,7 @@ export async function initWith(
   const template = typeof values.template === "string" ? values.template : "basic"
   if (template === "list") {
     for (const starter of starters)
-      out(starter.name + "  " + starter.description + "  (" + starter.libraries.join(", ") + ")")
+      out.line(starter.name + "  " + starter.description + "  (" + starter.libraries.join(", ") + ")")
     return
   }
   const chosen = values["package-manager"]
@@ -591,7 +596,7 @@ export async function initWith(
 
   let files: Map<string, Uint8Array>
   if (source) {
-    out("Downloading " + archiveDisplay(source.url))
+    out.line("Downloading " + archiveDisplay(source.url))
     files = await remoteTemplateFiles(source, display)
   } else if (chosenTemplate === "basic") {
     files = await templateFiles(join(TEMPLATES, framework as string))
@@ -609,12 +614,12 @@ export async function initWith(
     : chosenTemplate === "basic"
       ? "(" + framework + ")"
       : "(" + chosenTemplate + ", " + framework + ")"
-  out("Created " + name + " " + what + " in " + (target || "."))
-  for (const line of moduleLines) out(line)
+  out.line("Created " + name + " " + what + " in " + (target || "."))
+  for (const line of moduleLines) out.line(line)
   const agentFramework =
     typeof framework === "string" && !remote ? framework : await detectFramework(dir).catch(() => undefined)
   if (agentFramework) await writeAgentFiles(dir, agentFramework, manager, existed, out)
   if (git) await gitInit(dir, out)
-  if (install) await installDependencies(dir, manager)
-  out((target ? "cd " + target + " && " : "") + (install ? "" : manager + " install && ") + manager + " run dev")
+  if (install) await installDependencies(dir, manager, out)
+  out.line((target ? "cd " + target + " && " : "") + (install ? "" : manager + " install && ") + manager + " run dev")
 }

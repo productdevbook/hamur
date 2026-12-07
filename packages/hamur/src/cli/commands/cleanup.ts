@@ -118,13 +118,13 @@ export const cleanup: Command = {
     }
     const removed = found.filter(({ dir }) => !found.some((other) => isInside(other.dir, dir)))
     if (!removed.length) {
-      out("Nothing to clean")
+      out.line("Nothing to clean")
       return 0
     }
     const dryRun = values["dry-run"] === true
     for (const { dir, stats } of removed) {
       if (!dryRun) await removeTree(dir, stats)
-      out((dryRun ? "Would remove " : "Removed ") + shown(dir))
+      out.line((dryRun ? "Would remove " : "Removed ") + shown(dir))
     }
     return 0
   },

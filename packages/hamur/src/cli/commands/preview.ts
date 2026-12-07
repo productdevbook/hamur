@@ -16,23 +16,24 @@ import { isWildcardHost, networkUrls, serveOnPort } from "../../dev/listen.ts"
 import { ArchiveError, readArchiveFiles } from "../../shared/archive-fetch.ts"
 import { servePublic, type StaticFile } from "../../shared/static.ts"
 import { CliError, type Command } from "../types.ts"
+import type { Output } from "../output.ts"
 
 const localURL = (hostname: string | undefined, port: number, secure = false) =>
   `${secure ? "https" : "http"}://${!hostname || isWildcardHost(hostname) ? "localhost" : hostname}:${port}/`
 
-function announce(out: (line: string) => void, hostname: string | undefined, port: number, secure: boolean): void {
-  out(`➜ Local: ${localURL(hostname, port, secure)}`)
+function announce(out: Output, hostname: string | undefined, port: number, secure: boolean): void {
+  out.line(`➜ Local: ${localURL(hostname, port, secure)}`)
   if (isWildcardHost(hostname))
-    for (const url of networkUrls(secure ? "https:" : "http:", port)) out(`➜ Network: ${url}`)
+    for (const url of networkUrls(secure ? "https:" : "http:", port)) out.line(`➜ Network: ${url}`)
 }
 
 const SELF_SIGNED = { rejectUnauthorized: false }
 
 /** The dev certificate for `devServer.https: true`, written if missing, with the line that says how to trust it. */
-async function previewCertificate(config: ResolvedConfig, hostname: string | undefined, out: (line: string) => void) {
+async function previewCertificate(config: ResolvedConfig, hostname: string | undefined, out: Output) {
   const dir = devCertDir(config.buildDir)
   const made = await ensureDevCertificate({ dir, names: devCertificateNames(hostname ?? config.devServer.host) })
-  out(
+  out.line(
     "[hamur] HTTPS with a self-signed certificate; the browser warns until you trust " +
       relative(config.rootDir, made.cert).split(sep).join("/"),
   )
@@ -43,7 +44,7 @@ async function previewCertificate(config: ResolvedConfig, hostname: string | und
 async function previewTlsFiles(
   config: ResolvedConfig,
   hostname: string | undefined,
-  out: (line: string) => void,
+  out: Output,
   temp: string,
 ): Promise<{ key: string; cert: string }> {
   const https = config.devServer.https
@@ -108,7 +109,7 @@ async function waitFor(url: string, child: Bun.Subprocess, attempts = 400): Prom
 const CHECK_START_MS = 30_000
 
 /** Requests each path of a running server, prints `<status> <path>`, and returns 1 when any answer is 5xx or missing. */
-async function smoke(out: (line: string) => void, origin: string, paths: string[]): Promise<number> {
+async function smoke(out: Output, origin: string, paths: string[]): Promise<number> {
   let failure: string | undefined
   for (const path of paths) {
     try {
@@ -118,14 +119,14 @@ async function smoke(out: (line: string) => void, origin: string, paths: string[
         signal: AbortSignal.timeout(CHECK_START_MS),
       })
       await response.arrayBuffer()
-      out(`${response.status} ${path}`)
+      out.line(`${response.status} ${path}`)
       if (response.status >= 500) failure ??= `${path} answered ${response.status}`
     } catch (error) {
-      out(`--- ${path}`)
+      out.line(`--- ${path}`)
       failure ??= `${path} did not answer: ${error instanceof Error ? error.message : String(error)}`
     }
   }
-  if (failure) out(`Check failed: ${failure}`)
+  if (failure) out.line(`Check failed: ${failure}`)
   return failure ? 1 : 0
 }
 
@@ -153,7 +154,7 @@ export interface PreviewOptions {
   config?: ConfigFlags
   /** `--cpu-prof`: the server process runs under `bun --cpu-prof` or `node --cpu-prof` into this folder. */
   cpuProf?: CpuProf
-  out: (line: string) => void
+  out: Output
 }
 
 /** A running preview: `started` settles once it serves, with what went wrong when its server process did not answer; `exited` with its exit code once it ends. */
@@ -212,7 +213,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
     config = at(await loadConfig({ ...loadOptions, mode: built }))
   const preset = await builtPreset(info, config)
   if (config.app.cdnURL)
-    out(
+    out.line(
       `[hamur] app.cdnURL is set: pages load their files from ${config.app.cdnURL}; upload ${relative(config.rootDir, builtPublicDir(preset.name, config))}${config.app.buildAssetsDir} there first`,
     )
   const { port } = options
@@ -220,8 +221,8 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
   const envPort = process.env.PORT ? Number(process.env.PORT) : undefined
   const hosts: HostOptions = { allowedHosts: config.devServer.allowedHosts, host: hostname ?? config.devServer.host }
   const listen = check
-    ? { port: port ?? 0, explicit: true, hostname, log: out }
-    : { port: port ?? envPort ?? 3000, explicit: port !== undefined || envPort !== undefined, hostname, log: out }
+    ? { port: port ?? 0, explicit: true, hostname, log: out.line }
+    : { port: port ?? envPort ?? 3000, explicit: port !== undefined || envPort !== undefined, hostname, log: out.line }
   const paths = [
     "/",
     ...(Array.isArray(info?.prerendered)
@@ -319,7 +320,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
   const tlsTemp = join(config.buildDir, "preview", "tls")
   let tlsEnv: Record<string, string> = {}
   if (config.devServer.https) {
-    if (preset.serverTarget === "node") out("The node preset serves HTTP; TLS belongs to the proxy in front of it")
+    if (preset.serverTarget === "node") out.line("The node preset serves HTTP; TLS belongs to the proxy in front of it")
     else {
       const files = await previewTlsFiles(config, hostname, out, tlsTemp)
       tlsEnv = { HAMUR_SSL_KEY: files.key, HAMUR_SSL_CERT: files.cert }
@@ -475,7 +476,7 @@ async function servePreview(
   root: string,
   values: Record<string, string | boolean | undefined>,
   config: ConfigFlags,
-  out: (line: string) => void,
+  out: Output,
   port: number | undefined,
   outputDir?: string,
   open?: string,
@@ -496,7 +497,7 @@ async function servePreview(
     out,
   })
   if ("unsupported" in server) {
-    for (const line of server.unsupported) out(line)
+    for (const line of server.unsupported) out.line(line)
     return 0
   }
   const stop = () => void server.close()
@@ -506,12 +507,12 @@ async function servePreview(
     const failure = await server.started
     if (check) {
       if (failure) {
-        out(`Check failed: ${failure}`)
+        out.line(`Check failed: ${failure}`)
         return 1
       }
       return await smoke(out, server.origin, server.paths)
     }
-    if (failure) out(`Preview failed: ${failure}`)
+    if (failure) out.line(`Preview failed: ${failure}`)
     else {
       announce(out, hostname, server.port, server.url.startsWith("https:"))
       if (open !== undefined) openUrl(server.origin + open)

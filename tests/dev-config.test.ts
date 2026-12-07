@@ -1087,7 +1087,7 @@ test.skipIf(process.platform === "win32")(
 test("--open without a leading slash and --qr without a wildcard host fail before anything serves", async () => {
   const root = await app({})
   const open = spawnDev(root, { args: ["--open=about"] })
-  expect(await open.proc.exited).toBe(1)
+  expect(await open.proc.exited).toBe(2)
   await open.drained
   expect(open.stderr()).toContain('error: HAMUR_E0072 --open must be a path starting with "/" (got "about")')
   const qr = spawnDev(root, { args: ["--qr"] })

@@ -1,3 +1,5 @@
+import { useColor } from "../log/index.ts"
+
 export class PromptCancel extends Error {
   constructor() {
     super("Cancelled")
@@ -21,7 +23,7 @@ export interface PromptOutput {
 export interface PromptIO {
   input: PromptInput
   output: PromptOutput
-  /** Read for `NO_COLOR`; the process environment when unset. */
+  /** Read for the colour rule of `useColor`; the process environment when unset. */
   env?: Record<string, string | undefined>
 }
 
@@ -68,8 +70,8 @@ interface Question<T> {
 }
 
 function palette(io: PromptIO) {
-  const env = io.env ?? process.env
-  const plain = (env.NO_COLOR ?? "") !== ""
+  // A prompt runs only on a terminal, so the TTY part of the rule holds.
+  const plain = !useColor(true, io.env ?? process.env)
   const wrap = (code: string) => (text: string) => (plain ? text : "\x1b[" + code + "m" + text + "\x1b[0m")
   return { accent: wrap("36"), dim: wrap("2") }
 }

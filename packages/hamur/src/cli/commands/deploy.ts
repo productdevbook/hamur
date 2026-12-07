@@ -77,16 +77,16 @@ export const deploy: Command = {
     const args = deployArgs(preset.deploy, values.preview === true, config.rootDir, config.outputDir)
     const line = [cli, ...args.map(shellWord)].join(" ")
     if (dryRun) {
-      out(line)
+      out.line(line)
       return 0
     }
     const bin = Bun.which(cli)
     if (!bin) throw new CliError("HAMUR_E0121", `${cli} not found on PATH; install it or run: ${bunxLine(cli, args)}`)
-    out(`Deploying with: ${line}`)
+    out.line(`Deploying with: ${line}`)
     const child = Bun.spawn([bin, ...args], {
       cwd: config.rootDir,
       stdin: "inherit",
-      stdout: "inherit",
+      stdout: out.childStdout,
       stderr: "inherit",
     })
     const forward = (signal: NodeJS.Signals) => () => child.kill(signal)

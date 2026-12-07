@@ -73,22 +73,23 @@ test("--dry-run prints the report and writes nothing", async () => {
   expect(await snapshot(dir)).toEqual(before)
 })
 
-test("a missing or unknown source, a missing directory and an app that is not Nuxt fail with exit 1 and write nothing", async () => {
+test("a missing or unknown source, a missing directory and an app that is not Nuxt fail and write nothing", async () => {
   const empty = await mkdtemp(join(tmpdir(), "hamur-migrate-empty-"))
   made.push(empty)
-  const cases: Array<[string[], string]> = [
-    [["migrate"], "HAMUR_E0199 hamur migrate needs a source: nuxt, next, sveltekit or astro;"],
-    [["migrate", "remix"], 'HAMUR_E0199 Unknown source "remix"; hamur migrate reads nuxt, next, sveltekit or astro;'],
-    [["migrate", "nuxt", join(empty, "missing")], `HAMUR_E0200 Directory not found: ${join(empty, "missing")};`],
+  const cases: Array<[string[], number, string]> = [
+    [["migrate"], 2, "HAMUR_E0199 hamur migrate needs a source: nuxt, next, sveltekit or astro"],
+    [["migrate", "remix"], 2, 'HAMUR_E0199 Unknown source "remix"; hamur migrate reads nuxt, next, sveltekit or astro'],
+    [["migrate", "nuxt", join(empty, "missing")], 1, `HAMUR_E0200 Directory not found: ${join(empty, "missing")}`],
     [
       ["migrate", "nuxt", empty],
-      `HAMUR_E0201 ${empty} has no nuxt.config.* and no "nuxt" in package.json; is it a Nuxt app?;`,
+      1,
+      `HAMUR_E0201 ${empty} has no nuxt.config.* and no "nuxt" in package.json; is it a Nuxt app?`,
     ],
   ]
-  for (const [args, message] of cases) {
+  for (const [args, exitCode, message] of cases) {
     const { code, err } = await hamur(...args)
-    expect(code).toBe(1)
-    expect(err[0]).toStartWith(`error: ${message}`)
+    expect(code).toBe(exitCode)
+    expect(err[0]).toStartWith(`error: ${message}\n  fix: `)
   }
   expect(await readdir(empty)).toEqual([])
 })
@@ -136,7 +137,7 @@ test("--write in a git work tree with uncommitted changes is refused, and --forc
   const refused = await hamur("migrate", "nuxt", dir, "--write")
   expect(refused.code).toBe(1)
   expect(refused.err[0]).toStartWith(
-    `error: HAMUR_E0205 ${dir} has uncommitted changes; commit them first, or pass --force;`,
+    `error: HAMUR_E0205 ${dir} has uncommitted changes; commit them first, or pass --force\n`,
   )
   expect(await snapshot(dir)).toEqual(before)
   expect((await hamur("migrate", "nuxt", dir, "--write", "--force")).code).toBe(0)
@@ -158,16 +159,16 @@ test("--write accepts the report a first run wrote, and another changed file sti
   const refused = await hamur("migrate", "nuxt", dir, "--write")
   expect(refused.code).toBe(1)
   expect(refused.err[0]).toStartWith(
-    `error: HAMUR_E0205 ${dir} has uncommitted changes; commit them first, or pass --force;`,
+    `error: HAMUR_E0205 ${dir} has uncommitted changes; commit them first, or pass --force\n`,
   )
   await rm(join(dir, "stray.txt"))
   expect((await hamur("migrate", "nuxt", dir, "--write")).code).toBe(0)
 })
 
-test("--force without --write, and a move through a linked folder out of dir, fail with exit 1 and write nothing", async () => {
+test("--force without --write, and a move through a linked folder out of dir, fail and write nothing", async () => {
   const forced = await hamur("migrate", "nuxt", FIXTURE, "--force")
-  expect(forced.code).toBe(1)
-  expect(forced.err[0]).toStartWith("error: HAMUR_E0203 --force needs --write;")
+  expect(forced.code).toBe(2)
+  expect(forced.err[0]).toStartWith("error: HAMUR_E0203 --force needs --write\n")
   const outside = await mkdtemp(join(tmpdir(), "hamur-migrate-outside-"))
   const dir = await mkdtemp(join(tmpdir(), "hamur-migrate-linked-"))
   made.push(outside, dir)
@@ -178,7 +179,7 @@ test("--force without --write, and a move through a linked folder out of dir, fa
   const before = await snapshot(dir)
   const { code, err } = await hamur("migrate", "nuxt", dir, "--write")
   expect(code).toBe(1)
-  expect(err[0]).toStartWith(`error: HAMUR_E0204 Refusing to write app/pages/index.vue: it is outside ${dir};`)
+  expect(err[0]).toStartWith(`error: HAMUR_E0204 Refusing to write app/pages/index.vue: it is outside ${dir}\n`)
   expect(await snapshot(dir)).toEqual(before)
   expect(await readdir(outside)).toEqual([])
 })

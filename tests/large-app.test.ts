@@ -22,10 +22,12 @@ interface Report {
 }
 
 async function build(root: string): Promise<Report> {
-  const child = Bun.spawn(
-    [process.execPath, HAMUR, "build", ".", "--preset", "bun", "--json", "--set", "build.cache=true"],
-    { cwd: root, env: { ...process.env, NODE_ENV: "production" }, stdout: "pipe", stderr: "pipe" },
-  )
+  const child = Bun.spawn([process.execPath, HAMUR, "build", ".", "--preset", "bun", "--set", "build.cache=true"], {
+    cwd: root,
+    env: { ...process.env, NODE_ENV: "production" },
+    stdout: "pipe",
+    stderr: "pipe",
+  })
   const [out, err, code] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { textOutput } from "../../../../tests/utils/cli-output.ts"
 import { generate } from "../cli/commands/build.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
@@ -48,7 +49,7 @@ async function generated(
       positionals: [],
       debug: false,
       config: {},
-      out: () => {},
+      out: textOutput(),
     })
     expect(code).toBeUndefined()
     return { app, lines: log.mock.calls.map(([line]) => String(line)) }
@@ -401,6 +402,7 @@ describe("WORKERS_CI", () => {
     expect((await list(join(app.root, ".output"))).filter((entry) => !entry.includes("/"))).toEqual([
       "hamur.json",
       "public",
+      "report.json",
       "wrangler.json",
     ])
     expect((await Bun.file(join(app.root, ".output/wrangler.json")).json()).assets).toEqual({

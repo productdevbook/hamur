@@ -68,7 +68,7 @@ test("buildHamur(await loadHamur({ rootDir })) writes the same files under .outp
     cli.exited,
   ])
   if (code !== 0) throw new Error("hamur build exited with " + code + "\n" + stdout + stderr)
-  const fromCli = await outputFiles(root)
+  const fromCli = (await outputFiles(root)).filter((file) => file !== "report.json")
   expect(fromCli).toContain("hamur.json")
 
   await rm(join(root, ".output"), { recursive: true, force: true })

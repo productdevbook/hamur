@@ -891,7 +891,7 @@ setup() {
 
 ### `useDevRouteTable`, `DevRouteTable`
 
-The table that `<baseURL>_hamur/routes` answers in `hamur dev` and `hamur routes --json` prints, read from the build's pages, server routes and route rules without running any app code. Pages are listed depth-first in the order the router tries them; an i18n route copy is folded into its page's `copies`, `layout` is the one the route rules set, and `middleware` lists the files modules add for every route (`addRouteMiddleware({ path, global: true })`); the middleware a page imports is not listed, since only running the page shows it. It needs an active context, so call it from a hook or an `extendDevtoolsRpc` function.
+The table that `<baseURL>_hamur/routes` answers in `hamur dev` and `hamur routes --format json` gives as its `result`, read from the build's pages, server routes and route rules without running any app code. Pages are listed depth-first in the order the router tries them; an i18n route copy is folded into its page's `copies`, `layout` is the one the route rules set, and `middleware` lists the files modules add for every route (`addRouteMiddleware({ path, global: true })`); the middleware a page imports is not listed, since only running the page shows it. It needs an active context, so call it from a hook or an `extendDevtoolsRpc` function.
 
 ```ts
 interface DevRouteTable {

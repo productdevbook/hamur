@@ -11,10 +11,12 @@ export const createKey: Command = {
   options: { env: { type: "boolean" } },
   async run({ root, values, out }) {
     if (values.env !== true) {
-      out(createAppKey())
+      out.line(createAppKey())
       return
     }
     const file = join(root, ".env")
-    out(writeAppKey(root).status === "written" ? `Wrote HAMUR_KEY to ${file}` : `HAMUR_KEY is already set in ${file}`)
+    out.line(
+      writeAppKey(root).status === "written" ? `Wrote HAMUR_KEY to ${file}` : `HAMUR_KEY is already set in ${file}`,
+    )
   },
 }

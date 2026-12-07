@@ -96,7 +96,7 @@ beforeAll(async () => {
 
 afterAll(() => rm(base, { recursive: true, force: true }))
 
-test("hamur build --trace --json writes every step in Chrome's trace event format, its phases those of report.json", async () => {
+test("hamur build --trace writes every step in Chrome's trace event format, its phases those of report.json", async () => {
   const root = await copy("traced")
   // hamur-imports answers `#…` subpath imports; the fixture's only one, `#server`, is resolved by a plugin before it.
   await writeFile(
@@ -109,11 +109,9 @@ test("hamur build --trace --json writes every step in Chrome's trace event forma
     join(root, "app/pages/about.tsx"),
     `import { label } from "#lib/label.ts"\nexport default function About() {\n  return <p>{label}</p>\n}\n`,
   )
-  const run = await hamurBuild(root, "--trace", "--json")
+  const run = await hamurBuild(root, "--trace")
   expect(run.code, run.stdout + run.stderr).toBe(0)
-  const lines = run.stdout.split("\n")
-  expect(lines).toContain("Wrote .output/trace.json")
-  expect(lines.indexOf("Wrote .output/trace.json")).toBe(lines.indexOf("Wrote .output/report.json") + 1)
+  expect(run.stdout.split("\n")).toContain("Wrote .output/trace.json")
 
   const trace = (await Bun.file(join(root, ".output/trace.json")).json()) as TraceJson
   const report = (await Bun.file(join(root, ".output/report.json")).json()) as {
@@ -181,7 +179,7 @@ test("without --trace there is no trace.json and report.json has its eight phase
   const root = await copy("untraced")
   await mkdir(join(root, ".output"), { recursive: true })
   await writeFile(join(root, ".output/trace.json"), "{}")
-  const run = await hamurBuild(root, "--json")
+  const run = await hamurBuild(root)
   expect(run.code, run.stdout + run.stderr).toBe(0)
   expect(run.stdout).not.toContain("trace.json")
   expect(await Bun.file(join(root, ".output/trace.json")).exists()).toBe(false)

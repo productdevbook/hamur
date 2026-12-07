@@ -99,11 +99,11 @@ export const warm: Command = {
           failed++
           line = `ERR ${Math.round(performance.now() - at)} ms ${path} (${error instanceof Error ? error.message : String(error)})`
         }
-        out(line)
+        out.line(line)
       }
     }
     await Promise.all(Array.from({ length: Math.min(concurrency, paths.length) }, worker))
-    out(`Warmed ${paths.length} paths in ${((performance.now() - started) / 1000).toFixed(1)} s, ${failed} failed`)
+    out.line(`Warmed ${paths.length} paths in ${((performance.now() - started) / 1000).toFixed(1)} s, ${failed} failed`)
     return failed > 0 ? 1 : 0
   },
 }

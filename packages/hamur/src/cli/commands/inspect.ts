@@ -17,6 +17,6 @@ export const inspect: Command = {
       throw new CliError("HAMUR_E0104", `--target must be "client" or "server" (got ${JSON.stringify(target)})`)
     const text = await inspectModule(root, file, target, config)
     if (text === undefined) throw new CliError("HAMUR_E0105", `hamur inspect: ${file} is not a module of this app`)
-    out(text)
+    out.line(text)
   },
 }

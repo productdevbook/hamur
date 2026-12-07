@@ -266,12 +266,12 @@ export const add: Command = {
 
     for (const target of plan.files) {
       await Bun.write(target.path, target.content)
-      out(`Wrote ${shown(target.path)}`)
+      out.line(`Wrote ${shown(target.path)}`)
     }
     for (const edit of plan.edits) {
       await Bun.write(edit.path, edit.content)
-      out(`Updated ${shown(edit.path)}`)
+      out.line(`Updated ${shown(edit.path)}`)
     }
-    if (hint) out(hint)
+    if (hint) out.line(hint)
   },
 }

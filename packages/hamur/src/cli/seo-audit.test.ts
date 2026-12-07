@@ -38,10 +38,12 @@ async function audit(root: string, ...flags: string[]) {
   const out: string[] = []
   const err: string[] = []
   const fetchSpy = spyOn(globalThis, "fetch")
+  const writers = { log: console.log, info: console.info, debug: console.debug }
   const code = await run(["seo", "audit", root, ...flags], {
     out: (line) => out.push(line),
     err: (line) => err.push(line),
   })
+  Object.assign(console, writers)
   const fetched = fetchSpy.mock.calls.length
   fetchSpy.mockRestore()
   return { code, out: out.join("\n"), err: err.join("\n"), fetched }
@@ -64,7 +66,7 @@ test("a clean site prints the count and exits 0, even with --strict", async () =
   expect(r.code).toBe(0)
 })
 
-test("duplicate titles are one finding at the first page; exit 0, --strict exits 1, --json prints the shape, no fetch", async () => {
+test("duplicate titles are one finding at the first page; exit 0, --strict exits 1, --format json has the report as its result, no fetch", async () => {
   const root = await site({
     "a.html": page({ title: "X", description: `${LONG} a` }),
     "b/index.html": page({ title: "X", description: `${LONG} b` }),
@@ -73,8 +75,8 @@ test("duplicate titles are one finding at the first page; exit 0, --strict exits
   expect(plain.out).toBe('hamur seo audit: 2 pages, 1 finding\nduplicate title "X" on /a, /b')
   expect(plain.code).toBe(0)
   expect((await audit(root, "--strict")).code).toBe(1)
-  const json = await audit(root, "--json")
-  expect(JSON.parse(json.out)).toEqual({
+  const json = await audit(root, "--format", "json")
+  expect(JSON.parse(json.out).result).toEqual({
     pages: 2,
     findings: [{ rule: "title-duplicate", path: "/a", message: 'duplicate title "X" on /a, /b' }],
   })
@@ -94,9 +96,9 @@ test("every other rule reports its message", async () => {
     "dupe-a.html": page({ title: "D1", description: LONG }),
     "dupe-b.html": page({ title: "D2", description: LONG }),
   })
-  const r = await audit(root, "--json")
+  const r = await audit(root, "--format", "json")
   const messages = Object.fromEntries(
-    JSON.parse(r.out).findings.map((f: { rule: string; message: string }) => [
+    JSON.parse(r.out).result.findings.map((f: { rule: string; message: string }) => [
       f.rule + (f.rule === "description-length" ? f.message.slice(0, 6) : ""),
       f.message,
     ]),
@@ -122,8 +124,8 @@ test("a noindex page listed in sitemap.xml is a finding; redirect pages are skip
     "old.html": '<html><head><meta http-equiv="refresh" content="0;url=/"></head></html>',
     "sitemap.xml": "<urlset><url><loc>https://x.test/</loc></url><url><loc>https://x.test/hidden</loc></url></urlset>",
   })
-  const r = await audit(root, "--json")
-  expect(JSON.parse(r.out)).toEqual({
+  const r = await audit(root, "--format", "json")
+  expect(JSON.parse(r.out).result).toEqual({
     pages: 2,
     findings: [
       { rule: "noindex-in-sitemap", path: "/hidden", message: "/hidden is noindex and listed in sitemap.xml" },

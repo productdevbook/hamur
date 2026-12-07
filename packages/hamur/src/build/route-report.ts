@@ -10,7 +10,7 @@ import { isDynamicPage, leaves, pageUrl, probeOf } from "./prerender.ts"
 import { BUILD_PHASES, type BuildPhase, type PhaseTime } from "./phases.ts"
 import { formatSize } from "./report.ts"
 
-/** What `hamur build --json` writes to `.output/report.json`. */
+/** What every `hamur build` writes to `.output/report.json`. */
 export interface BuildReport {
   routes: Array<{
     path: string

@@ -9,6 +9,6 @@ export const buildModuleCommand: Command = {
   positional: "root",
   options: { debug: { type: "boolean" } },
   async run({ root, out }) {
-    await buildModule(root, out)
+    await buildModule(root, out.line)
   },
 }
