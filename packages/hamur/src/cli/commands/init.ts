@@ -15,7 +15,7 @@ import {
 } from "../../shared/archive-fetch.ts"
 import { writeAgents } from "../agents.ts"
 import { FIRST_PARTY_MODULES, findFirstPartyModule } from "../modules.ts"
-import { confirm, multiselect, PromptCancel, select, type PromptIO } from "../prompt.ts"
+import { confirm, multiselect, PromptCancel, select } from "../prompt.ts"
 import { CliError, type Command, type CommandContext } from "../types.ts"
 import type { Output } from "../output.ts"
 import { registryURL } from "../upgrade.ts"
@@ -447,50 +447,53 @@ interface Known extends Settings {
   managerGiven: boolean
 }
 
-/** The questions in their order; a value already known answers its question. */
-async function askQuestions(io: PromptIO, known: Known): Promise<Settings> {
+/** The questions in their order; a value already known answers its question, and one that cannot be asked takes its default. */
+async function askQuestions(out: Output, known: Known): Promise<Settings> {
   const ids = Object.keys(LIBRARIES)
   let { framework, template } = known
   if (!known.remote && framework === undefined) {
-    const supported = known.templateGiven ? findStarter(template).libraries : ids
-    framework = await select(
-      io,
-      "Library",
-      ids.filter((id) => supported.includes(id)).map((id) => ({ value: id })),
-    )
+    const supported = ids.filter((id) => !known.templateGiven || findStarter(template).libraries.includes(id))
+    framework = await select(out, {
+      message: "Library",
+      flag: "--framework",
+      missing: "HAMUR_E0168",
+      missingText: "Missing --framework <id> (one of: " + supported.join(", ") + ")",
+      choices: supported.map((id) => ({ value: id })),
+    })
   }
   if (!known.remote && !known.templateGiven) {
     const offered = starters.filter((entry) => entry.libraries.includes(framework!))
-    template = await select(
-      io,
-      "Starter",
-      offered.map((entry) => ({ value: entry.name, hint: entry.description })),
-    )
+    template = await select(out, {
+      message: "Starter",
+      flag: "--template",
+      default: "basic",
+      choices: offered.map((entry) => ({ value: entry.name, hint: entry.description })),
+    })
   }
   let { manager } = known
   if (!known.managerGiven)
-    manager = await select(
-      io,
-      "Package manager",
-      [manager, ...PACKAGE_MANAGERS.filter((name) => name !== manager)].map((name) => ({ value: name })),
-    )
-  const install = known.install || (await confirm(io, "Install dependencies now?", false))
-  const gitInit = known.gitInit || (await confirm(io, "Initialize a git repository?", false))
+    manager = await select(out, {
+      message: "Package manager",
+      flag: "--package-manager",
+      default: manager,
+      choices: [manager, ...PACKAGE_MANAGERS.filter((name) => name !== manager)].map((name) => ({ value: name })),
+    })
+  const install =
+    known.install || (await confirm(out, { message: "Install dependencies now?", flag: "--install", default: false }))
+  const gitInit =
+    known.gitInit ||
+    (await confirm(out, { message: "Initialize a git repository?", flag: "--git-init", default: false }))
   let { modules } = known
   if (modules === undefined && framework !== undefined) {
     const offered = FIRST_PARTY_MODULES.filter((item) => item.libraries.includes(framework!))
-    const picked = await multiselect(
-      io,
-      "Modules",
-      offered.map((item) => ({ value: item.name, hint: item.description })),
-    )
+    const picked = await multiselect(out, {
+      message: "Modules",
+      flag: "--modules",
+      choices: offered.map((item) => ({ value: item.name, hint: item.description })),
+    })
     modules = picked.map((name) => resolveTarget(name))
   }
   return { framework, template, manager, install, gitInit, modules }
-}
-
-function terminal(): PromptIO | undefined {
-  return process.stdin.isTTY && process.stdout.isTTY ? { input: process.stdin, output: process.stdout } : undefined
 }
 
 export const init: Command = {
@@ -509,14 +512,11 @@ export const init: Command = {
     force: { type: "boolean" },
     debug: { type: "boolean" },
   },
-  run: (context) => initWith(context, terminal()),
+  run: initWith,
 }
 
-/** `init` with its questions asked on `prompts`; without them `--framework` is required. */
-export async function initWith(
-  { root, values, out }: CommandContext,
-  prompts: PromptIO | undefined,
-): Promise<number | void> {
+/** `init`, asking what `--framework` and the other flags leave open only of a person at a terminal. */
+export async function initWith({ root, values, out }: CommandContext): Promise<number | void> {
   const template = typeof values.template === "string" ? values.template : "basic"
   if (template === "list") {
     for (const starter of starters)
@@ -541,11 +541,11 @@ export async function initWith(
   let install = values.install === true
   let git = values["git-init"] === true
   let chosenTemplate = template
-  if (typeof framework !== "string" && prompts) {
+  if (typeof framework !== "string") {
     const templateGiven = typeof values.template === "string"
     if (templateGiven && !remote) findStarter(template)
     try {
-      const answers = await askQuestions(prompts, {
+      const answers = await askQuestions(out, {
         framework: undefined,
         template,
         manager,
