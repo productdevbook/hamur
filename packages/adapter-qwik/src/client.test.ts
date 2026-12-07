@@ -27,7 +27,7 @@ afterEach(() => {
   else delete (globalThis as { document?: unknown }).document
 })
 
-const ctx = { root: { contains: () => true } } as unknown as ClientContext
+const ctx = { root: { contains: () => true, querySelectorAll: () => [] } } as unknown as ClientContext
 const element = (attribute: string) => ({ hasAttribute: (name: string) => name === attribute }) as unknown as Element
 const updateHandler = element("q-d:hamur--update")
 const qerror = (detail: unknown) => doc.dispatchEvent(new CustomEvent("qerror", { detail }))
@@ -70,7 +70,9 @@ test("a qerror of another handler, or of a handler that threw, does not end the 
 test("a qerror of a handler in another app's root does not end this app's update", async () => {
   const mine = element("q-d:hamur--update")
   const other = element("q-d:hamur--update")
-  const own = { root: { contains: (candidate: unknown) => candidate === mine } } as unknown as ClientContext
+  const own = {
+    root: { contains: (candidate: unknown) => candidate === mine, querySelectorAll: () => [] },
+  } as unknown as ClientContext
   const chunkError = new TypeError("Failed to fetch dynamically imported module: /_hamur/s_update.js")
   const pending = update(own)
   qerror({ importError: "async", error: new Error("other app"), element: other })

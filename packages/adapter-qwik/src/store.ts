@@ -1,10 +1,15 @@
+import { routeStateOf } from "hamur/adapter"
+import type { AppContext } from "hamur/app"
 import type {
   ClientContext,
+  LinkDefaults,
   NavigationState,
   RenderContext,
   RenderEntry,
+  RenderTree,
   ResolvedRoute,
   RouteMatch,
+  RouteValue,
 } from "hamur/adapter"
 
 /** One level of the tree as the store holds it: what Qwik can serialize into the container's state. */
@@ -15,6 +20,20 @@ export interface StoreEntry {
   key?: string
   /** The entry's props carried a `clearError` function, which a container's state cannot hold; `Level` gives the component a QRL in its place. */
   clears?: true
+  /** The tree of each named slot of the entry, which `Outlet name="<slot>"` renders. */
+  outlets?: Record<string, StoreTree>
+}
+
+/** A slot's tree; `route` is set when the slot shows another route than the page (an intercepted one). */
+export interface StoreTree {
+  components: StoreEntry[]
+  route?: RouteValue
+}
+
+/** One step from a tree into a named slot of its entry `index`. */
+export interface TreeStep {
+  index: number
+  name: string
 }
 
 /** The navigator's state without its promise and its route, which the container's state cannot hold. */
@@ -23,9 +42,12 @@ export type StoreNavigation = Pick<NavigationState, "state" | "pending" | "to" |
 /** What `HamurQwikApp` provides as `HAMUR_QWIK`; the browser's `update` and the navigator's state write into it. */
 export interface HamurQwikStore {
   tree: StoreEntry[]
-  route: ResolvedRoute
+  route: RouteValue
   data: Record<string, unknown>
   navigation: StoreNavigation
+  baseURL: string
+  /** `app.link` of the config, which every `Link` reads its defaults from. */
+  link: LinkDefaults
 }
 
 /** The detail of the `hamur-update` event `update` dispatches; `done` takes the error when the store could not be written. */
@@ -86,7 +108,30 @@ export function navigationOf(state: Partial<StoreNavigation> | undefined): Store
   }
 }
 
-function entryValue({ id, component, props, key }: RenderEntry): StoreEntry {
+type StoreSource = Pick<RenderContext | ClientContext, "tree" | "route" | "payload" | "baseURL"> & {
+  app?: Pick<AppContext, "config" | "error">
+}
+
+/** What `useRoute()` reads: the route as the store holds it, with the status, error, render mode and history entry of the render. */
+export function routeOf(
+  ctx: Pick<StoreSource, "route" | "payload" | "app"> & { tree?: Pick<RenderTree, "error"> },
+): RouteValue {
+  const route = routeValue(ctx.route)
+  return {
+    ...route,
+    groups: route.groups ?? [],
+    ...routeStateOf({ route, payload: ctx.payload, tree: ctx.tree, app: ctx.app }),
+  } as RouteValue
+}
+
+function treeValue(tree: RenderTree, ctx: StoreSource): StoreTree {
+  const components = tree.components.map((entry) => entryValue(entry, ctx))
+  if (!tree.route) return { components }
+  const { state, key, navigationType } = ctx.route
+  return { components, route: routeOf({ ...ctx, route: { ...tree.route, state, key, navigationType }, tree }) }
+}
+
+function entryValue({ id, component, props, key, outlets }: RenderEntry, ctx: StoreSource): StoreEntry {
   const { clearError, ...rest } = props ?? {}
   return {
     id,
@@ -94,15 +139,87 @@ function entryValue({ id, component, props, key }: RenderEntry): StoreEntry {
     ...(props ? { props: rest } : {}),
     ...(typeof clearError === "function" ? { clears: true as const } : {}),
     ...(key === undefined ? {} : { key }),
+    ...(outlets
+      ? { outlets: Object.fromEntries(Object.entries(outlets).map(([name, slot]) => [name, treeValue(slot, ctx)])) }
+      : {}),
   }
 }
 
 /** The store's tree, route and data for a render or an update; `navigation` is written by its own event. */
-export function storeValue(
-  ctx: Pick<RenderContext | ClientContext, "tree" | "route" | "payload">,
-): Omit<HamurQwikStore, "navigation"> {
+export function storeValue(ctx: StoreSource): Omit<HamurQwikStore, "navigation"> {
   const { data = {} } = ctx.payload as { data?: Record<string, unknown> }
-  return { tree: ctx.tree.components.map(entryValue), route: routeValue(ctx.route), data }
+  return {
+    tree: treeValue(ctx.tree, ctx).components,
+    route: routeOf(ctx),
+    data,
+    baseURL: ctx.baseURL ?? "/",
+    link: plainKeys<LinkDefaults>(ctx.app?.config?.link),
+  }
+}
+
+/** The tree of slot `name` of `entry`; a name that is not an own key of its slots, such as `constructor`, has none. */
+export function slotOf(entry: StoreEntry | undefined, name: string): StoreTree | undefined {
+  const outlets = entry?.outlets
+  return outlets && Object.prototype.hasOwnProperty.call(outlets, name) ? outlets[name] : undefined
+}
+
+/** The tree the level at `path` renders in: the page's, or a named slot's. */
+export function treeAt(store: Pick<HamurQwikStore, "tree">, path: readonly TreeStep[]): StoreTree | undefined {
+  let tree: StoreTree | undefined = { components: store.tree }
+  for (const step of path) tree = slotOf(tree?.components[step.index], step.name)
+  return tree
+}
+
+/** The route `useRoute()` gives at `path`: the innermost slot's that shows another route, else the page's. */
+export function routeAt(store: Pick<HamurQwikStore, "tree" | "route">, path: readonly TreeStep[]): RouteValue {
+  let route = store.route
+  let tree: StoreTree | undefined = { components: store.tree }
+  for (const step of path) {
+    tree = slotOf(tree?.components[step.index], step.name)
+    if (tree?.route) route = tree.route
+  }
+  return route
+}
+
+/** Equal by value and type: a `Date` is never a string, a `bigint` compares by value, and nothing is serialized. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) return false
+  if (a instanceof Date || b instanceof Date)
+    return a instanceof Date && b instanceof Date && a.getTime() === b.getTime()
+  if (a instanceof URL || b instanceof URL) return a instanceof URL && b instanceof URL && a.href === b.href
+  if (Array.isArray(a) || Array.isArray(b))
+    return (
+      Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => same(item, b[index]))
+    )
+  const left = Object.keys(a)
+  const right = b as Record<string, unknown>
+  return (
+    left.length === Object.keys(b).length &&
+    left.every((key) => key in right && same((a as Record<string, unknown>)[key], right[key]))
+  )
+}
+
+/** Writes `next` into `target` key by key, so a reader that holds `target` (`useRoute()`, `useNavigation()`) sees the change; an equal value is left. */
+export function writeInto<T extends object>(target: T, next: T): void {
+  const own = target as Record<string, unknown>
+  const given = next as Record<string, unknown>
+  for (const key of Object.keys(own)) if (!(key in given)) delete own[key]
+  for (const [key, value] of Object.entries(given)) if (!same(own[key], value)) own[key] = value
+}
+
+/** Moves the route of each slot of `previous` into `next` at the same place, written with the new route, so a component in a slot that holds it sees each change. */
+export function keepSlotRoutes(previous: readonly StoreEntry[] | undefined, next: readonly StoreEntry[]): void {
+  next.forEach((entry, index) => {
+    for (const [name, slot] of Object.entries(entry.outlets ?? {})) {
+      const before = slotOf(previous?.[index], name)
+      if (before?.route && slot.route) {
+        writeInto(before.route, slot.route)
+        slot.route = before.route
+      }
+      keepSlotRoutes(before?.components, slot.components)
+    }
+  })
 }
 
 export function storeOf(ctx: RenderContext | ClientContext): HamurQwikStore {

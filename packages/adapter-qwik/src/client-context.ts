@@ -5,6 +5,9 @@ let current: ClientContext | undefined
 
 export const setClientContext = (ctx: ClientContext): void => void (current = ctx)
 
+/** The app context of the page once its client started, else `undefined`. */
+export const startedClientContext = (): ClientContext | undefined => current
+
 /**
  * The app context of the page, for a browser function that needs it before the client started: on a resumed page whose
  * client waits for its first event, it starts the client with `__<appId>_start()` first.

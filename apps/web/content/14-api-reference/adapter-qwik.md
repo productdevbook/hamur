@@ -1,6 +1,6 @@
 # `@hamur/adapter-qwik`
 
-The Qwik 2 adapter. Pages, layouts, the app root and the error page are `component$`s in `.tsx` or `.jsx` files; Qwik's own optimizer compiles them inside Hamur's build, and the browser resumes from the server's HTML. The package is in progress: it builds an app, renders it on the server, resumes it in the browser and navigates; of its components and hooks only `Outlet` is published yet.
+The Qwik 2 adapter. Pages, layouts, the app root and the error page are `component$`s in `.tsx` or `.jsx` files; Qwik's own optimizer compiles them inside Hamur's build, and the browser resumes from the server's HTML. The package is in progress: it builds an app, renders it on the server, resumes it in the browser and navigates; of its components and hooks the routing ones below are published yet.
 
 ```sh
 bun add hamur @hamur/adapter-qwik @qwik.dev/core@2.0.0-rc.6
@@ -50,7 +50,7 @@ Qwik's server keeps a few `MessagePort`s open after a render, so a script that r
 
 ### `@hamur/adapter-qwik/client`
 
-The browser entry. It imports nothing of Qwik: the document resumes through Qwik's loader on its first event, so `hydrate` renders nothing. `mount`, for a page rendered in the browser only, loads Qwik, Qwik's loader and the app's root, and renders the app into the root element. `update`, on a navigation, hands the new tree, route and data to the app's root through the `hamur-update` document event, which Qwik's loader resumes the container for, and resolves once Qwik has rendered them; a level whose entry did not change keeps its component and its state. Each change of the navigator's state reaches the app through the `hamur-navigation` event.
+The browser entry. It imports nothing of Qwik: the document resumes through Qwik's loader on its first event, so `hydrate` renders nothing. `mount`, for a page rendered in the browser only, loads Qwik, Qwik's loader and the app's root, and renders the app into the root element. `update`, on a navigation, hands the new tree, route and data to the app's root through the `hamur-update` document event, which Qwik's loader resumes the container for, and resolves once Qwik has rendered them; a level whose entry did not change keeps its component and its state. Each change of the navigator's state reaches the app through the `hamur-navigation` event. When it starts and after each render it binds the `LoadingIndicator`, `RouteAnnouncer` and `Announcer` elements of the root to Hamur's stores.
 
 ### `@hamur/adapter-qwik/dev`
 
@@ -70,11 +70,79 @@ Under `hamur dev` Bun's dev bundler gives a segment no URL of its own, so each `
 
 The components and hooks entry.
 
-### `Outlet`
+Every hook is called in a `component$`'s body. What changes is a read-only store or a `Readonly<Signal<T>>`, and every function the adapter hands a component is a QRL, so a `$` that captures it still serializes. A function an app hands the adapter is a QRL too: `useSearch($((search) => …))`.
 
-A `component$` that renders the next level of the page's tree: a layout's page, or a parent page's child.
+@include samples/qwik/docs-routing.tsx
+
+### `Outlet`, `OutletProps`
+
+A `component$` that renders the next level of the page's tree: a layout's page, or a parent page's child. `name` renders the first level of that slot's tree instead (a folder `@<name>` beside the page), and nothing when the page has no such slot (a warning under `hamur dev`). `context` is what `useOutletContext()` returns below it.
 
 @include samples/qwik/docs-layout.tsx
+
+### `useOutletContext`
+
+`useOutletContext<T>(): T`, the `context` of the nearest `Outlet` above the component; `undefined` when it has none.
+
+### `Link`, `LinkProps`
+
+A `component$` that renders `<a href>` with `<Slot />` as its content and no handler of its own: Hamur's document listener navigates on a click and prefetches on hover, so a click loads none of `Link`'s code, and a click before the client started starts it. `to` is an app path or a named route (`{ name, params, query, hash }`), and the props are those of the other adapters: `replace`, `prefetch`, `prefetchOn`, `prefetchDelay`, `relative`, `mask`, `unmaskOnReload`, `viewTransition`, `activeClass`, `exactActiveClass`, `pendingClass`, `ariaCurrentValue`, `external`, `noRel`, `prefetchedClass` and `scroll`, with `app.link` as their defaults; any other prop is an attribute of the anchor. `state`, `onBeforeNavigate`, `query` and a function as the content are not taken: each is a function or a value the browser would need before the first event.
+
+### `useLinkStatus`
+
+`useLinkStatus(): { readonly pending: boolean }`, a read-only store: inside a `Link`'s content, `pending` is true while a navigation to that link is in flight; false anywhere else.
+
+### `Navigate`, `NavigateProps`
+
+A `component$` that navigates to `to` (`replace` to replace the entry) once it is on screen. On the server it throws the redirect, so the document answers with a `302` to `to`.
+
+### `Form`, `FormProps`
+
+Renders `<form data-hamur-form>` around its content with no handler of its own, through a `component$` that gets the server function's id instead of the function, which Qwik cannot serialize. Without `action`, or with an app path or a named route, it is a `get` form that Hamur's submit listener sends through the navigator; `replace`, `reset`, `reloadDocument`, `refresh`, `restore` and `encType` write the attributes of the other adapters. `action={fn}`, a handler imported from `#server`, posts the form to the page with `?_fn=<id>`, which the server answers as a post without JavaScript.
+
+### `useRoute`
+
+`useRoute(name?): Readonly<RouteValue>`, a store of the route the component renders under: read `route.path` in the render, or track it in a task with `track(() => route.path)`. In a slot that shows another route, it is that route.
+
+### `useRouter`, `QwikRouter`, `navigateTo`
+
+`useRouter(): QwikRouter`, a store of `navigate`, `replace`, `back`, `forward`, `prefetch` and `refresh` as QRLs, and `revalidation` (`"loading"` while `refresh()` runs). A call on a page whose client has not started yet starts it first. `navigateTo` of `hamur/app` is exported too, for a `$` that imports it.
+
+### `useNavigation`, `QwikNavigation`
+
+`useNavigation(): Readonly<QwikNavigation>`, a read-only store of the navigator's state: `state`, `pending`, `to`, `requested`, `revalidation` and `type`.
+
+### `useResolvedPath`
+
+`useResolvedPath(to, { relative? }): Readonly<Signal<string>>`, the app path a `Link` with that `to` and `relative` goes to from the route the component renders under.
+
+### `useLayout`, `useLayoutSegments`, `useLayoutSegment`
+
+`useLayout()` is a signal of the layout the page renders in and its props, `{ name: false, props: {} }` without one. `useLayoutSegments()` is a signal of the path segments below the level the component renders in, outermost first; `useLayoutSegment()` of the first of them, or `null`.
+
+### `useMatches`, `useRouteData`
+
+`useMatches()` is a signal of `route.matched`, outermost first, each with its `params` and the `data` of its loader. `useRouteData(name)` is a signal of the loader data of route `name` while it is matched, else `undefined`.
+
+### `useSearch`, `QwikSetSearch`
+
+`useSearch(select?)` gives `{ value, set }`: `value` is a signal of the page's validated search, or of what `select`, a QRL, makes of it; `set(next, { replace? })` is a QRL that navigates to the page with the search `next` (or `next(prev)`), replacing the entry unless `replace: false`.
+
+### `useBlocker`, `usePreventNavigate`, `QwikBlocker`, `QwikBlockerOptions`
+
+`useBlocker(shouldBlock | { shouldBlock, beforeUnload? })` takes `shouldBlock` as a QRL and returns a read-only store `{ state, location, proceed, reset }`, `proceed` and `reset` as QRLs: while `shouldBlock` returns true, a navigation waits in `blocked` until `proceed()` or `reset()`, and leaving the document asks the browser's own dialog unless `beforeUnload` is `false`. `usePreventNavigate(fn)` takes a QRL that returns `true` to stop a navigation. Both register when the document is ready and start the app's client to do so, so a page that uses them loads Hamur's client on load.
+
+### `LoadingIndicator`, `LoadingIndicatorProps`
+
+A `component$` that renders the bar of the navigation in flight: `color`, `errorColor`, `height`, `duration` and `throttle`. Hamur's client paints it from its start, with no Qwik code. `estimatedProgress` of the other adapters is not taken.
+
+### `RouteAnnouncer`, `RouteAnnouncerProps`, `Announcer`
+
+`RouteAnnouncer` renders the live region that announces each client navigation (`politeness`, `class`, `style`); the first one rendered speaks and the others render an inert element. `Announcer` renders the two regions of the page announcer. Hamur's client writes their text, with no Qwik code.
+
+### `transitionName`
+
+`transitionName(name): { style }` with the element's `view-transition-name`; spread it on the element.
 
 ### Publishing a Qwik library
 
