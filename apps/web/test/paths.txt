@@ -55,6 +55,7 @@
 /caching-and-isr
 /cedar-support
 /cli
+/cli-output
 /configuration
 /content
 /contributing
