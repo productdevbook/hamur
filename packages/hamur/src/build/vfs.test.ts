@@ -106,8 +106,8 @@ test("virtualName finds a path vfs.path gave in another spelling: through the ro
 })
 
 test("a Windows path is one key in either slash and any case; a POSIX path is kept as written", () => {
-  expect(foldPath("C:\\Users\\RUNNER~1\\AppData\\.hamur\\virtual\\client\\client-entry.ts", "\\")).toBe(
-    foldPath("c:/users/runner~1/appdata/.hamur/virtual/client/Client-Entry.ts", "\\"),
+  expect(foldPath("D:\\TEMP~1\\AppData\\.hamur\\virtual\\client\\client-entry.ts", "\\")).toBe(
+    foldPath("d:/temp~1/appdata/.hamur/virtual/client/Client-Entry.ts", "\\"),
   )
   expect(foldPath("/App/.hamur/virtual/client/Entry.ts", "/")).toBe("/App/.hamur/virtual/client/Entry.ts")
 })

@@ -106,7 +106,7 @@ export function foldPath(path: string, separator: string): string {
   return separator === "\\" ? path.replaceAll("\\", "/").toLowerCase() : path
 }
 
-/** The key `virtualName` looks a path up by: absolute, under its directory's real path (`C:\Users\RUNNER~1` and `C:\Users\runneradmin` alike), folded. */
+/** The key `virtualName` looks a path up by: absolute, under its directory's real path (a short 8.3 name and the long name alike), folded. */
 export function virtualKey(path: string): string {
   const file = resolve(path)
   const dir = dirname(file)
