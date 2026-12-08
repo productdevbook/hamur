@@ -38,10 +38,10 @@ const devSymbols = (baseURL: string): Pick<RenderToStreamOptions, "symbolMapper"
   isDev ? { symbolMapper: (symbol) => [symbol, `${baseURL}_hamur/qwik/${symbol}.js`] } : {}
 
 /**
- * A document with no script never resumes, so a symbol the client build has no chunk for (a server-only component's own) is no
- * error: it is written with the chunk `_`, as the `q-e:` attributes it leaves behind do nothing.
+ * A symbol the client build has no chunk for is a server-only component's own: it is written with the chunk `_`, as nothing
+ * resumes it, instead of failing the page's state with no chunk for the symbol.
  */
-const scriptFreeSymbols: Pick<RenderToStreamOptions, "symbolMapper"> = isDev
+const serverOnlySymbols: Pick<RenderToStreamOptions, "symbolMapper"> = isDev
   ? {}
   : { symbolMapper: (symbol, mapper) => mapper?.[symbol.slice(symbol.lastIndexOf("_") + 1)] ?? [symbol, "_"] }
 
@@ -50,6 +50,7 @@ function options(ctx: RenderContext): Omit<RenderToStreamOptions, "stream"> {
     containerTagName: "hamur-app",
     base: baseOf(ctx),
     ...devSymbols(ctx.baseURL),
+    ...serverOnlySymbols,
     serverData: { hamur: ctx, ...(ctx.nonce ? { nonce: ctx.nonce } : {}) },
     qwikLoader: "inline",
     preloader: false,
@@ -134,7 +135,7 @@ function toStream(ctx: RenderContext, head: string): Promise<ReadableStream<Uint
 export async function render(ctx: RenderContext): Promise<RenderResult> {
   assertSerializable(ctx.payload, ctx.url.pathname)
   if (ctx.route.meta.scripts === false) {
-    const once = () => toText(ctx, { qwikLoader: "never", streaming: { outOfOrder: false }, ...scriptFreeSymbols })
+    const once = () => toText(ctx, { qwikLoader: "never", streaming: { outOfOrder: false } })
     return { body: await renderScriptFree(ctx, once, pageRefusal(ctx.url.pathname)) }
   }
   const importer = importerScript(ctx.nonce)
@@ -158,7 +159,7 @@ export async function renderComponent(
       qwikLoader: "never",
       preloader: false,
       streaming: { outOfOrder: false },
-      ...scriptFreeSymbols,
+      ...serverOnlySymbols,
       transformError: shownError(ctx.app),
     })
     return html

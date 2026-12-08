@@ -162,7 +162,7 @@ A Markdown page (`app/pages/**/*.md`) default-exports a `component$` that calls 
 
 ### `@hamur/adapter-qwik/component/server`, `@hamur/adapter-qwik/component/client`
 
-The modules a server-only component (`app/components/**/<Name>.server.tsx`) and a client-only component (`<Name>.client.tsx`) resolve to. On the server a server-only component renders inline inside `<hamur-component name uid>`; in the browser its wrapper keeps the server's HTML and requests `/_hamur/components/<Name>` for a new props text. A client-only component renders nothing on the server; in the browser it loads its file's chunk once on screen and shows the `fallback` of the `ClientOnly` above meanwhile. A client-only component the server rendered shows once a component above it renders in the browser, since the server's markup holds nothing that loads its chunk.
+The modules a server-only component (`app/components/**/<Name>.server.tsx`) and a client-only component (`<Name>.client.tsx`) resolve to. On the server a server-only component renders inline inside `<hamur-component name uid>`; in the browser its wrapper keeps the server's HTML, also when the parent renders again with the same props, and requests `/_hamur/components/<Name>` for a new props text. A client-only component renders nothing on the server; in the browser it loads its file's chunk once on screen and shows the `fallback` of the `ClientOnly` above meanwhile. A client-only component the server rendered shows once a component above it renders in the browser, since the server's markup holds nothing that loads its chunk.
 
 ### `transitionName`
 

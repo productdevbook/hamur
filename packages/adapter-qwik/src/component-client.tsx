@@ -7,7 +7,6 @@ import {
   noSerialize,
   useConstant,
   useContext,
-  useId,
   useServerData,
   useSignal,
   useStore,
@@ -21,6 +20,7 @@ import { hasChildren } from "./children.ts"
 import { clientContext, startedClientContext } from "./client-context.ts"
 import { HAMUR_CLIENT_ONLY } from "./context.ts"
 import { type Context, contextOf } from "./routing.tsx"
+import { serverComponentUid } from "./server-uid.ts"
 
 interface Shown {
   text?: string
@@ -28,11 +28,11 @@ interface Shown {
   error?: NoSerialize<{ value: unknown }>
 }
 
-/** The server HTML the page carried for this wrapper, else the answer of the component's endpoint for the props text; never rendered by Qwik, so it never hydrates. */
-const ServerPart = component$((props: { name: string; text: string }) => {
+/** The server HTML the page carried for the wrapper `uid` names, else the answer of the component's endpoint for the props text; never rendered by Qwik, so it never hydrates. */
+const ServerPart = component$((props: { name: string; uid: string; text: string }) => {
   const ctx = contextOf(useServerData<Context>("hamur"))
   if (!ctx) throw clientContext()
-  const uid = useId()
+  const uid = props.uid
   const head = useConstant((): { entry?: HeadEntry } => ({}))
   const shown = useStore<Shown>(
     () => {
@@ -68,10 +68,14 @@ const ServerPart = component$((props: { name: string; text: string }) => {
   })
 })
 
-/** The client side of a server-only component: the server HTML, never hydrated; a new props text fetches it anew. */
+/**
+ * The client side of a server-only component: the server HTML, never hydrated; a new props text fetches it anew. Its `uid` is
+ * the server's, from the props text, so a parent that renders again with the same props keeps the HTML its wrapper carried.
+ */
 export function serverComponent(name: string): (props: Record<string, unknown>) => JSXOutput {
   function ServerComponent(props: Record<string, unknown>): JSXOutput {
-    return jsx(ServerPart, { name, text: serverComponentProps(name, props, hasChildren(props.children)) })
+    const text = serverComponentProps(name, props, hasChildren(props.children))
+    return jsx(ServerPart, { name, uid: serverComponentUid(name, text), text })
   }
   return ServerComponent
 }
