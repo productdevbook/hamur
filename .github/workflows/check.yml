@@ -358,7 +358,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [bun, node, static, cloudflare, vercel, netlify]
+        preset: [bun, node, static, cloudflare, vercel, netlify, standard, aws-lambda]
     env:
       CONFORMANCE_PRESET: ${{ matrix.preset }}
       # @hamur/og-image rasterises the prerendered OG images with Bun.WebView.
