@@ -1,4 +1,4 @@
-import { type Signal, createContextId } from "@qwik.dev/core"
+import { type JSXOutput, type Signal, createContextId } from "@qwik.dev/core"
 import type { ErrorPageProps } from "hamur/app"
 import type { QwikRouter } from "./router-api.tsx"
 import type { HamurQwikStore, TreeStep } from "./store.ts"
@@ -27,3 +27,6 @@ export const HAMUR_STATE = createContextId<{
   state: Map<string, Signal<unknown>>
   cookies: Map<string, Signal<unknown>>
 }>("hamur-qwik-state")
+
+/** The `fallback` of the nearest `ClientOnly` above, which a client-only component shows while its chunk loads. */
+export const HAMUR_CLIENT_ONLY = createContextId<{ fallback: JSXOutput }>("hamur-qwik-client-only")

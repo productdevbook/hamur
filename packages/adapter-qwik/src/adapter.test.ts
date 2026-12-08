@@ -53,7 +53,52 @@ test("the package publishes no dependency and peers on @qwik.dev/core 2.0.0-rc.6
   const pkg = (await Bun.file(join(import.meta.dir, "../package.json")).json()) as Record<string, any>
   expect(pkg.dependencies ?? {}).toEqual({})
   expect(pkg.peerDependencies["@qwik.dev/core"]).toBe("2.0.0-rc.6")
-  expect(Object.keys(pkg.exports)).toEqual([".", "./adapter", "./client", "./server", "./dev", "./manifest"])
+  expect(Object.keys(pkg.exports)).toEqual([
+    ".",
+    "./adapter",
+    "./client",
+    "./server",
+    "./dev",
+    "./manifest",
+    "./component/server",
+    "./component/client",
+  ])
+})
+
+test("the adapter writes the modules of SVG files, Markdown pages, server-only and client-only components", () => {
+  expect(adapter.svgComponent).toBeDefined()
+  expect(adapter.markdownComponent).toBeDefined()
+  expect(adapter.serverComponent!.module({ name: "Card", target: "server", file: "/app/Card.server.tsx" })).toEqual({
+    contents: `import { serverComponent } from "@hamur/adapter-qwik/component/server";\nimport component from "/app/Card.server.tsx";\nexport default serverComponent("Card", component);\n`,
+    extension: ".js",
+  })
+  expect(adapter.serverComponent!.module({ name: "Card", target: "client" }).contents).toBe(
+    `import { serverComponent } from "@hamur/adapter-qwik/component/client";\nexport default serverComponent("Card");\n`,
+  )
+  expect(adapter.clientComponent!.module({ name: "Map", target: "client", file: "/app/Map.client.tsx" }).contents).toBe(
+    `import { clientComponent } from "@hamur/adapter-qwik/component/client";\nexport default clientComponent(() => import("/app/Map.client.tsx"));\n`,
+  )
+  expect(adapter.clientComponent!.module({ name: "Map", target: "server" }).contents).toBe(
+    `import { clientComponent } from "@hamur/adapter-qwik/component/server";\nexport default clientComponent();\n`,
+  )
+  for (const name of ["islandEntry", "keepAliveOutlet", "shells"]) expect(adapter).not.toHaveProperty(name)
+})
+
+test("the root exports the client parts and Markdown renderer and none of the names Qwik cannot do", async () => {
+  const text = await Bun.file(join(import.meta.dir, "index.ts")).text()
+  const names = new Bun.Transpiler({ loader: "ts" }).scan(text).exports
+  for (const name of ["ClientOnly", "DevOnly", "Await", "useDeferred", "Time", "useId", "useHydrated", "MarkdownRenderer"])
+    expect(names).toContain(name)
+  for (const name of [
+    "defineLazyHydrationComponent",
+    "onPrehydrate",
+    "Island",
+    "ServerIsland",
+    "ClientFallback",
+    "onPageActivated",
+    "onPageDeactivated",
+  ])
+    expect(names).not.toContain(name)
 })
 
 test("adapter.ts imports nothing from Qwik", async () => {
