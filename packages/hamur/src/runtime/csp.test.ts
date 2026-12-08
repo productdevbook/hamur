@@ -307,8 +307,8 @@ test("nonce: a page under swr or cache is never stored, so each visitor gets a n
 test("nonce: the import map is serialised once per handler; each request's tag carries its own nonce around the same map", async () => {
   let serialised = 0
   const importMap = Object.defineProperty({ ...manifest.importMap }, "toJSON", {
-    value() {
-      serialised++
+    value(key: string) {
+      if (key === "imports") serialised++
       return { ...this }
     },
   })
