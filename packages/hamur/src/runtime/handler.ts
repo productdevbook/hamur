@@ -5079,6 +5079,8 @@ export function createAppHandler({
             ruleRequest(request, requestURL, () => getRequestURL(event).hostname),
           )
     eventInternals(event).routeRule = matched.rule
+    if (dev && cachesAnswers(matched.rule))
+      eventInternals(event).cachePattern = matched.matches.findLast((entry) => cachesAnswers(entry.rule))?.pattern
     const state = { negotiated: false }
     let routed: Response
     try {

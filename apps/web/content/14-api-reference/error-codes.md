@@ -620,6 +620,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2085](/errors/HAMUR_E2085) | HTTP/3 is on and the server listens on a Unix socket |  |
 | [HAMUR_E2086](/errors/HAMUR_E2086) | Node is older than the server supports |  |
 | [HAMUR_W2087](/errors/HAMUR_W2087) | The server output is larger than the preset's platform takes |  |
+| [HAMUR_W2088](/errors/HAMUR_W2088) | A cached render reads what the cache fork drops |  |
 
 ## Client and shared app code (3001 – 3999)
 
