@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
+import { dropDevOnly } from "../adapter/dev-only.ts"
 import { shownPath } from "../config/errors.ts"
-import { adapterLabelOf, kitState } from "../kit/context.ts"
+import { adapterLabelOf, adapterPackageOf, kitState } from "../kit/context.ts"
 import type { MdHeading } from "../markdown/ast.ts"
 import { splitFrontmatter } from "../markdown/frontmatter.ts"
 import { HEADING_LINK_DEPTH, TOC_DEFAULTS, type MarkdownAttacher, type MarkdownOptions } from "../markdown/options.ts"
@@ -124,6 +125,34 @@ function mdxPageContent(found: { content: boolean }): MarkdownAttacher {
   }
 }
 
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/
+
+/** `body` with the lines of each fenced code block blanked while `change` runs, so a sample in a fence stays as written; `change` keeps every line. */
+function outsideCodeBlocks(body: string, change: (text: string) => string): string {
+  const lines = body.split("\n")
+  const fenced = new Set<number>()
+  let open: { marker: string; start: number } | undefined
+  const close = (end: number) => {
+    for (let line = open!.start; line <= end; line++) fenced.add(line)
+    open = undefined
+  }
+  for (const [index, line] of lines.entries()) {
+    const marker = FENCE.exec(line.replace(/\r$/, ""))
+    if (!open) {
+      if (marker) open = { marker: marker[1]!, start: index }
+    } else if (marker && marker[1]![0] === open.marker[0] && marker[1]!.length >= open.marker.length && marker[2]!.trim() === "")
+      close(index)
+  }
+  if (open) close(lines.length - 1)
+  if (!fenced.size) return change(body)
+  const changed = change(lines.map((line, index) => (fenced.has(index) ? "" : line)).join("\n")).split("\n")
+  return changed.map((line, index) => (fenced.has(index) ? lines[index]! : line)).join("\n")
+}
+
+/** Production: the children of each `<DevOnly>` imported from the adapter's package are emptied before MDX compiles, as in a `.tsx` file, so no adapter repeats it. */
+export const mdxDropDevOnly = (adapter: string, body: string): string =>
+  outsideCodeBlocks(body, (text) => dropDevOnly(text, adapter, "markup"))
+
 const compilers = new Map<string, Promise<MdxCompiler>>()
 
 /** `@mdx-js/mdx` as the app installed it, imported the first time an `.mdx` file is loaded. */
@@ -214,6 +243,8 @@ async function compileMdx(hamur: HamurContext, file: string, source: string, dev
   const headings: MdHeading[] = []
   const [headingIds, headingList] = mdxHeadings(markdown, headings)
   const found = { content: false }
+  const adapterPackage = adapterPackageOf(hamur)
+  const text = dev || adapterPackage === undefined ? body : mdxDropDevOnly(adapterPackage, body)
   const provider = mdxProvider(hamur)
   const library = mdx.jsxImportSource
   let code: string
@@ -221,7 +252,7 @@ async function compileMdx(hamur: HamurContext, file: string, source: string, dev
     code = String(
       (
         await compile(
-          { value: body, path: file },
+          { value: text, path: file },
           {
             format: "mdx",
             ...(mdx.jsx ? { jsx: true } : {}),
