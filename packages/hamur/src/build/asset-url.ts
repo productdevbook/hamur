@@ -122,7 +122,7 @@ export async function rewriteAssetUrls(code: string, file: string, scope: AssetU
         continue
       }
       if (SCRIPT_EXTENSIONS.has(extname(target).slice(1).toLowerCase())) {
-        say(`${show(target)} is a script, which has no URL until it is built`)
+        say(`${show(target)} is a script, which has no URL until it is built; import it with ?url for its built file`)
         continue
       }
       edits.push({

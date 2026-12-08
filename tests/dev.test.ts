@@ -1183,6 +1183,7 @@ test("?raw, ?url and ?inline give one value in the SSR HTML and the client bundl
   await writeFile(join(root, "app/q.svg"), `<!-- query --><svg></svg>`)
   await writeFile(join(root, "app/q.png"), PNG)
   await writeFile(join(root, "app/q.css"), `.a { color: red; .b { color: blue } }`)
+  await writeFile(join(root, "app/q-lib.ts"), `export const createPage = (n: number): number => n + 1;\n`)
   await writeFile(
     join(root, "app/pages/queries.ts"),
     [
@@ -1191,7 +1192,8 @@ test("?raw, ?url and ?inline give one value in the SSR HTML and the client bundl
       `import inline from "../q.png?inline";`,
       `import css from "../q.css?inline";`,
       `import sheet from "../q.css?url";`,
-      `export default (): string => \`<main>\${[raw, url, inline, css, sheet].join("|")}</main>\`;`,
+      `import script from "../q-lib.ts?url";`,
+      `export default (): string => \`<main>\${[raw, url, inline, css, sheet, script].join("|")}</main>\`;`,
       "",
     ].join("\n"),
   )
@@ -1201,7 +1203,7 @@ test("?raw, ?url and ?inline give one value in the SSR HTML and the client bundl
     "the queries page",
   )
   const values = html.match(/<main>(.*)<\/main>/s)![1]!.split("|")
-  const [raw, url, inline, css, sheet] = values as [string, string, string, string, string]
+  const [raw, url, inline, css, sheet, script] = values as [string, string, string, string, string, string]
   expect(raw).toBe(`<!-- query --><svg></svg>`)
   expect(url).toMatch(/^\/_hamur\/q-[0-9a-f]{8}\.png$/)
   expect(inline).toBe(`data:image/png;base64,${Buffer.from(PNG).toString("base64")}`)
@@ -1212,6 +1214,10 @@ test("?raw, ?url and ?inline give one value in the SSR HTML and the client bundl
   const served = await fetch(`${base}${sheet}`)
   expect(served.status).toBe(200)
   expect(await served.text()).toBe(css)
+  expect(script).toMatch(/^\/_hamur\/q-lib-[0-9a-f]{8}\.js$/)
+  const built = await fetch(`${base}${script}`)
+  expect(built.status).toBe(200)
+  expect(await built.text()).toContain("createPage")
   // Bun's printer writes a string with a newline as a template literal, so the CSS (it ends in "\n") is looked up in either form.
   for (const value of [raw, url, inline, css, sheet]) {
     const { source } = await clientBundle(base, value.trim())

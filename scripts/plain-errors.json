@@ -2967,7 +2967,7 @@
   ],
   "packages/hamur/src/build/query.ts": [
     {
-      "message": "`${shown}: ${answer.error ?? (errors.trim() || `the CSS build exited with ${code}`)}`",
+      "message": "`${shown}: ${answer.error ?? (errors.trim() || `the ${script ? \"script\" : \"CSS\"} build exited with ${code}`)}`",
       "reason": "unreviewed"
     },
     {
