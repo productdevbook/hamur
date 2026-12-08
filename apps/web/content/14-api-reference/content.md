@@ -719,14 +719,14 @@ In Qwik, call it in a `component$` and read `.value`:
 
 @include samples/qwik/content-page.tsx
 
-| Library      | Returns                                                                                                                             |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| React        | the entry; the component suspends until it loads                                                                                    |
-| Vue          | `Promise<ComputedRef<entry>>`: `const page = await useContentPage("docs")` in `<script setup>`, which a page's `Suspense` waits for |
-| Solid        | `Accessor<entry \| undefined>`; reading it throws the 404                                                                           |
-| Qwik         | `Readonly<Signal<entry \| undefined>>`; calling it throws the 404, and a catch-all page answers that status only with `routeRules: { "/**": { stream: false } }`, since Qwik has sent its first flush by then                                                            |
-| Preact, html | `entry \| undefined`, `undefined` while it loads                                                                                    |
-| Svelte       | `{ readonly page }`, a getter that is `undefined` while the entry loads and throws the 404 when read                                |
+| Library      | Returns                                                                                                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React        | the entry; the component suspends until it loads                                                                                                                                                              |
+| Vue          | `Promise<ComputedRef<entry>>`: `const page = await useContentPage("docs")` in `<script setup>`, which a page's `Suspense` waits for                                                                           |
+| Solid        | `Accessor<entry \| undefined>`; reading it throws the 404                                                                                                                                                     |
+| Qwik         | `Readonly<Signal<entry \| undefined>>`; calling it throws the 404, and a catch-all page answers that status only with `routeRules: { "/**": { stream: false } }`, since Qwik has sent its first flush by then |
+| Preact, html | `entry \| undefined`, `undefined` while it loads                                                                                                                                                              |
+| Svelte       | `{ readonly page }`, a getter that is `undefined` while the entry loads and throws the 404 when read                                                                                                          |
 
 The entry is typed from `HamurContentCollections`; before typegen has run it is a `PageEntry`. On a server render the entry reaches the browser through the payload, so hydration makes no query. With `content.prerender` on (the default on the `static` preset), `hamur generate` writes every page path with its `<title>`, and a path no entry has answers the 404 page.
 
