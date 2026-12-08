@@ -10,6 +10,8 @@ import type { HamurContext } from "./context.ts"
 import { relativeImports, type BuildTarget } from "./vfs.ts"
 import { isIslandPage, islandPageFile } from "./islands.ts"
 import { importPath } from "./paths.ts"
+import { mdxMarkdownPage, type MdxMarkdownPage } from "./mdx.ts"
+import { isMdxPage } from "../scan/markdown-pages.ts"
 
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/
 const COMPONENT_FILE = /\.(?:svelte|vue|astro)$/
@@ -47,6 +49,17 @@ const records = (routes: RouteRecord[]): RouteRecord[] =>
     ...records(route.children),
     ...Object.values(route.slots ?? {}).flatMap((slot) => [...records(slot.routes), ...records(slot.intercepts)]),
   ])
+
+const prepared = new WeakMap<HamurContext, Map<string, MdxMarkdownPage>>()
+
+/** Compiles each server-only MDX page, so `pageComponentFile` can write its `markdownPage` into the browser's module. */
+export async function prepareServerOnlyPages(hamur: HamurContext): Promise<void> {
+  const pages = new Map<string, MdxMarkdownPage>()
+  for (const route of records(hamur.routes))
+    if (wrapsServerPage(hamur, route) && isMdxPage(route.file))
+      pages.set(route.file, await mdxMarkdownPage(hamur, route.file))
+  prepared.set(hamur, pages)
+}
 
 /** A server-only page needs the adapter's server-only component wrapper; html renders its pages on the server already. */
 export function checkServerOnlyPages(
@@ -91,12 +104,17 @@ export function pageComponentFile(hamur: HamurContext, route: RouteRecord, targe
   let own: string
   if (target === "server") own = `export { meta } from ${q(importPath(path, route.file))};\n`
   else {
+    const markdownPage = prepared.get(hamur)?.get(route.file)
+    if (isMdxPage(route.file) && !markdownPage)
+      throw new Error(
+        `${relative(hamur.options.rootDir, route.file)}: its headings were not read before its browser module was written`,
+      )
     const { meta, css } = serverPageOf(
       route.file,
       readFileSync(route.file, "utf8"),
       relative(hamur.options.rootDir, route.file),
     )
-    own = `${css.map((spec) => `import ${q(spec.startsWith(".") ? importPath(path, join(dirname(route.file), spec)) : spec)};\n`).join("")}export const meta = ${q(meta)};\n`
+    own = `${css.map((spec) => `import ${q(spec.startsWith(".") ? importPath(path, join(dirname(route.file), spec)) : spec)};\n`).join("")}export const meta = ${q(meta)};\n${markdownPage ? `export const markdownPage = ${q(markdownPage)};\n` : ""}`
   }
   return writeGenerated(path, `${contents}${own}`)
 }

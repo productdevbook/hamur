@@ -229,10 +229,12 @@ export function solidPlugin({ target, dev, hmr, rootDir, buildDir }: AdapterBuil
       if (path.includes("/node_modules/")) return undefined
       let source = code
       const mdx = path.endsWith(".mdx")
-      if (!dev) source = dropDevOnly(source, "@hamur/adapter-solid", "markup")
-      else if (!mdx) {
-        const file = appModule(path)
-        if (file !== undefined) source = locateJsx(source, file)
+      if (!mdx) {
+        if (!dev) source = dropDevOnly(source, "@hamur/adapter-solid", "markup")
+        else {
+          const file = appModule(path)
+          if (file !== undefined) source = locateJsx(source, file)
+        }
       }
       if (hot && !mdx) {
         const id = appModule(path)

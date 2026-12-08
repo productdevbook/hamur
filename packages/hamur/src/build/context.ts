@@ -82,7 +82,7 @@ import {
 import { refreshGraphQL, type GraphQLState } from "./graphql.ts"
 import { loadEnv, type EnvState } from "./env.ts"
 import { registerVirtualModules } from "./modules.ts"
-import { checkServerOnlyPages, checkServerOnlyRules } from "./server-only-pages.ts"
+import { checkServerOnlyPages, checkServerOnlyRules, prepareServerOnlyPages } from "./server-only-pages.ts"
 import { checkMarkdownPages, checkMdxPages } from "../scan/markdown-pages.ts"
 import { checkIslandPages, checkIslandRules, islandLibraryNames, scanIslandFiles } from "./islands.ts"
 import type { IslandEntry } from "../scan/islands.ts"
@@ -463,6 +463,7 @@ export async function rescanSources(hamur: HamurContext): Promise<void> {
   reportPageRules(hamur)
   checkServerOnlyRules(hamur)
   checkIslandRules(hamur)
+  await prepareServerOnlyPages(hamur)
   addKitSources(hamur)
   await writeTemplates(hamur)
   await refreshGraphQL(hamur)
