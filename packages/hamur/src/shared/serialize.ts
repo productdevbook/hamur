@@ -227,10 +227,46 @@ export function stringify(
   taint?: TaintCheck,
   deferred?: DeferredWrite,
 ): string {
-  return JSON.stringify(encodeTree(value, root, parts, types, taint, deferred)).replace(
-    /[<\u2028\u2029]/g,
-    (char) => ESCAPED[char]!,
-  )
+  const tree =
+    !parts && !taint && !deferred && !transport.reducers.size && !types?.reducers.size && isPlainTree(value)
+      ? value
+      : encodeTree(value, root, parts, types, taint, deferred)
+  return JSON.stringify(tree).replace(/[<\u2028\u2029]/g, (char) => ESCAPED[char]!)
+}
+
+/** True when `encodeTree` would return `value` itself: JSON-only data in which no object appears twice. */
+function isPlainTree(value: unknown): boolean {
+  const seen = new Set<object>()
+  const walk = (v: unknown): boolean => {
+    switch (typeof v) {
+      case "string":
+      case "boolean":
+        return true
+      case "number":
+        return Number.isFinite(v) && (v !== 0 || 1 / v > 0)
+      case "object":
+        break
+      default:
+        return false
+    }
+    if (v === null) return true
+    const obj = v as Record<string, unknown>
+    if (seen.has(obj) || obj.toJSON !== undefined) return false
+    seen.add(obj)
+    if (Array.isArray(obj)) {
+      const first = obj[0]
+      if (typeof first === "string" && first.startsWith("$")) return false
+      for (let i = 0; i < obj.length; i++) if (!walk(obj[i])) return false
+      return true
+    }
+    const proto = Object.getPrototypeOf(obj)
+    if (proto !== Object.prototype && proto !== null) return false
+    if (Object.getOwnPropertySymbols(obj).length) return false
+    const keys = Object.keys(obj)
+    for (let i = 0; i < keys.length; i++) if (!walk(obj[keys[i]!])) return false
+    return true
+  }
+  return walk(value)
 }
 
 function encodeTree(

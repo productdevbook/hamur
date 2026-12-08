@@ -556,3 +556,139 @@ test("a HamurError's code round-trips through the payload; another error's code 
   expect([revived.name, revived.code]).toEqual(["HamurError", "HAMUR_E3015"])
   expect(other.code).toBeUndefined()
 })
+
+const viaSlowPath = (value: unknown) => stringify(value, "data", { files: [] })
+
+function plainTree(seed: number, depth: number): unknown {
+  const pick = (n: number) => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff
+    return seed % n
+  }
+  const leaves = [
+    "",
+    "a",
+    "<",
+    "</script>",
+    "<!--",
+    "a b",
+    " ",
+    "é😀",
+    "\ud800",
+    "$notATag",
+    0,
+    1,
+    -1,
+    1e21,
+    1e-7,
+    0.1,
+    Number.MAX_SAFE_INTEGER,
+    true,
+    false,
+    null,
+  ]
+  const make = (d: number): unknown => {
+    const kind = d <= 0 ? 0 : pick(3)
+    if (kind === 0) return leaves[pick(leaves.length)]
+    const size = pick(4)
+    if (kind === 1) return Array.from({ length: size }, () => make(d - 1))
+    const out: Record<string, unknown> = {}
+    for (let i = 0; i < size; i++) out[["k", "<k>", "a b", " ", "1", "$x", "constructor"][pick(7)]! + i] = make(d - 1)
+    return out
+  }
+  return make(depth)
+}
+
+test("a plain tree gives the same text by the fast path and the slow path", () => {
+  const trees: unknown[] = [
+    {},
+    [],
+    [[], {}, [[]]],
+    "</script><script>alert(1)</script>",
+    "  ",
+    1e21,
+    { n: 1e21, list: [1e21, 1e-7] },
+    { rows: Array.from({ length: 50 }, (_, i) => ({ id: i, name: `row <${i}>`, tags: ["a", "</script>"], on: i % 2 === 0 })) },
+    Object.assign(Object.create(null), { a: 1, b: [Object.create(null)] }),
+    JSON.parse('{"__proto__":{"x":1},"a":[1]}'),
+    { "</script>": " ", " ": ["<"] },
+  ]
+  for (let seed = 1; seed <= 200; seed++) trees.push(plainTree(seed, 1 + (seed % 5)))
+  for (const tree of trees) {
+    const text = stringify(tree)
+    expect(text).toBe(viaSlowPath(tree))
+    expect(text).not.toMatch(/[<  ]/)
+    expect(parse(text)).toEqual(tree as object)
+  }
+})
+
+test("hostile plain data round-trips: prototype keys stay own data and nothing breaks out of a script body", () => {
+  const hostile = JSON.parse('{"__proto__":{"polluted":true},"constructor":{"prototype":{"x":1}},"s":"</script><!--"}')
+  const text = stringify(hostile)
+  expect(text).toBe(viaSlowPath(hostile))
+  expect(text).not.toContain("</script>")
+  const back = parse(text) as Record<string, unknown>
+  expect(Object.keys(back)).toEqual(["__proto__", "constructor", "s"])
+  expect(Object.getPrototypeOf(back)).toBe(Object.prototype)
+  expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+  expect(back.s).toBe("</script><!--")
+})
+
+test("a value JSON cannot hold is tagged, as before the fast path", () => {
+  class Point {
+    x = 1
+  }
+  const symbolKeyed = { [Symbol("k")]: 1, a: 1 }
+  const sparse = [1, , 3]
+  const shared = { n: 1 }
+  const cases: Array<[unknown, unknown]> = [
+    [new Date(5), ["$D", 5]],
+    [new Map([[1, 2]]), ["$M", 1, 2]],
+    [10n, ["$B", "10"]],
+    [new Uint8Array([1, 2]), ["$T", "Uint8Array", "AQI="]],
+    [{ a: undefined }, { a: ["$u"] }],
+    [sparse, [1, ["$u"], 3]],
+    [[-0, NaN, Infinity], [["$z"], ["$N"], ["$I"]]],
+    [["$A", 1], ["$A", "$A", 1]],
+    [[shared, shared], [{ n: 1 }, ["$R", 1]]],
+    [symbolKeyed, { a: 1 }],
+    [{ toJSON: undefined }, { toJSON: ["$u"] }],
+  ]
+  for (const [value, tree] of cases) expect(JSON.parse(stringify(value))).toEqual(tree as object)
+  expect(() => stringify(new Point())).toThrow("Cannot serialize an instance of Point at data")
+  expect(() => stringify({ p: Promise.resolve(1) })).toThrow("Cannot serialize a Promise at data.p")
+  const cycle: Record<string, unknown> = { a: 1 }
+  cycle.self = cycle
+  expect(JSON.parse(stringify(cycle))).toEqual({ a: 1, self: ["$R", 0] })
+  const back = parse(stringify(cycle)) as Record<string, unknown>
+  expect(back.self).toBe(back)
+})
+
+test("with taint a plain tree still runs its checks, and a custom reducer still claims its objects", () => {
+  const met: Array<object | string> = []
+  stringify({ a: "x", b: [{ c: "y" }] }, "data", undefined, undefined, (v) => void met.push(v))
+  expect(met).toContain("x")
+  expect(met).toContain("y")
+  expect(met).toContain("c")
+  expect(() =>
+    stringify({ secret: "s3" }, "data", undefined, undefined, (v) => {
+      if (v === "s3") throw new Error("tainted")
+    }),
+  ).toThrow("tainted")
+
+  const types = createPayloadTypes()
+  types.reducers.set("Box", (v) => (v as { box?: unknown }).box !== undefined && (v as { box: unknown }).box)
+  expect(JSON.parse(stringify({ a: { box: 1 } }, "data", undefined, types))).toEqual({ a: ["$P", "Box", 1] })
+})
+
+test("a deferred writer streams around plain data", () => {
+  const pending = new Promise<number>(() => {})
+  const data = { rows: [{ id: 1 }], later: pending }
+  const sink = { ids: deferredIds(data), pending: [] as number[] }
+  const text = stringify(data, "payload", undefined, undefined, undefined, sink)
+  expect(JSON.parse(text)).toEqual({ rows: [{ id: 1 }], later: ["$Q", 0] })
+  expect(sink.pending).toEqual([0])
+  const plain = { rows: [{ id: 1 }] }
+  expect(stringify(plain, "payload", undefined, undefined, undefined, { ids: deferredIds(plain) })).toBe(
+    viaSlowPath(plain),
+  )
+})
