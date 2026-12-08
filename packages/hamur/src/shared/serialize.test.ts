@@ -646,7 +646,8 @@ test("a value JSON cannot hold is tagged, as before the fast path", () => {
     x = 1
   }
   const symbolKeyed = { [Symbol("k")]: 1, a: 1 }
-  const sparse = [1, , 3]
+  const sparse = [1, 2, 3]
+  delete sparse[1]
   const shared = { n: 1 }
   const cases: Array<[unknown, unknown]> = [
     [new Date(5), ["$D", 5]],
