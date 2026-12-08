@@ -87,7 +87,16 @@ test("the adapter writes the modules of SVG files, Markdown pages, server-only a
 test("the root exports the client parts and Markdown renderer and none of the names Qwik cannot do", async () => {
   const text = await Bun.file(join(import.meta.dir, "index.ts")).text()
   const names = new Bun.Transpiler({ loader: "ts" }).scan(text).exports
-  for (const name of ["ClientOnly", "DevOnly", "Await", "useDeferred", "Time", "useId", "useHydrated", "MarkdownRenderer"])
+  for (const name of [
+    "ClientOnly",
+    "DevOnly",
+    "Await",
+    "useDeferred",
+    "Time",
+    "useId",
+    "useHydrated",
+    "MarkdownRenderer",
+  ])
     expect(names).toContain(name)
   for (const name of [
     "defineLazyHydrationComponent",
