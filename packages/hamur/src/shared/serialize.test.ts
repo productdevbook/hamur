@@ -570,8 +570,8 @@ function plainTree(seed: number, depth: number): unknown {
     "<",
     "</script>",
     "<!--",
-    "a b",
-    " ",
+    "a\u2028b",
+    "\u2029",
     "é😀",
     "\ud800",
     "$notATag",
@@ -592,7 +592,8 @@ function plainTree(seed: number, depth: number): unknown {
     const size = pick(4)
     if (kind === 1) return Array.from({ length: size }, () => make(d - 1))
     const out: Record<string, unknown> = {}
-    for (let i = 0; i < size; i++) out[["k", "<k>", "a b", " ", "1", "$x", "constructor"][pick(7)]! + i] = make(d - 1)
+    for (let i = 0; i < size; i++)
+      out[["k", "<k>", "a b", "\u2028", "1", "$x", "constructor"][pick(7)]! + i] = make(d - 1)
     return out
   }
   return make(depth)
@@ -604,19 +605,26 @@ test("a plain tree gives the same text by the fast path and the slow path", () =
     [],
     [[], {}, [[]]],
     "</script><script>alert(1)</script>",
-    "  ",
+    "\u2028\u2029",
     1e21,
     { n: 1e21, list: [1e21, 1e-7] },
-    { rows: Array.from({ length: 50 }, (_, i) => ({ id: i, name: `row <${i}>`, tags: ["a", "</script>"], on: i % 2 === 0 })) },
+    {
+      rows: Array.from({ length: 50 }, (_, i) => ({
+        id: i,
+        name: `row <${i}>`,
+        tags: ["a", "</script>"],
+        on: i % 2 === 0,
+      })),
+    },
     Object.assign(Object.create(null), { a: 1, b: [Object.create(null)] }),
     JSON.parse('{"__proto__":{"x":1},"a":[1]}'),
-    { "</script>": " ", " ": ["<"] },
+    { "</script>": "\u2028", "\u2029": ["<"] },
   ]
   for (let seed = 1; seed <= 200; seed++) trees.push(plainTree(seed, 1 + (seed % 5)))
   for (const tree of trees) {
     const text = stringify(tree)
     expect(text).toBe(viaSlowPath(tree))
-    expect(text).not.toMatch(/[<  ]/)
+    expect(text).not.toMatch(/[<\u2028\u2029]/)
     expect(parse(text)).toEqual(tree as object)
   }
 })
@@ -647,9 +655,18 @@ test("a value JSON cannot hold is tagged, as before the fast path", () => {
     [new Uint8Array([1, 2]), ["$T", "Uint8Array", "AQI="]],
     [{ a: undefined }, { a: ["$u"] }],
     [sparse, [1, ["$u"], 3]],
-    [[-0, NaN, Infinity], [["$z"], ["$N"], ["$I"]]],
-    [["$A", 1], ["$A", "$A", 1]],
-    [[shared, shared], [{ n: 1 }, ["$R", 1]]],
+    [
+      [-0, NaN, Infinity],
+      [["$z"], ["$N"], ["$I"]],
+    ],
+    [
+      ["$A", 1],
+      ["$A", "$A", 1],
+    ],
+    [
+      [shared, shared],
+      [{ n: 1 }, ["$R", 1]],
+    ],
     [symbolKeyed, { a: 1 }],
     [{ toJSON: undefined }, { toJSON: ["$u"] }],
   ]
