@@ -1327,6 +1327,12 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/content/src/server-config.ts": [
+    {
+      "message": "`fromComponent: ${path} is read only through content.config.ts at build`",
+      "reason": "unreviewed"
+    }
+  ],
   "packages/content/src/server/search.ts": [
     {
       "message": "`searchCollection(${JSON.stringify(name)}): add ${JSON.stringify(name)} to content.search.collections`",
@@ -1338,12 +1344,6 @@
     },
     {
       "message": "search: limit must be a non-negative integer",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/content/src/server-config.ts": [
-    {
-      "message": "`fromComponent: ${path} is read only through content.config.ts at build`",
       "reason": "unreviewed"
     }
   ],
@@ -1368,6 +1368,12 @@
   "packages/db/src/connectors/bun-sqlite.ts": [
     {
       "message": "The bun-sqlite connector needs a path",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/db/src/connectors/client-fakes.ts": [
+    {
+      "message": "Bind parameters must not contain undefined. To pass SQL NULL specify JS null",
       "reason": "unreviewed"
     }
   ],
@@ -2589,6 +2595,10 @@
     {
       "message": "`The client chunk ${name} holds the placeholder of a worker that was not built (${found[2]}).`",
       "reason": "unreviewed"
+    },
+    {
+      "message": "`build.clientBundle \"inline\" left files under ${hamur.options.app.buildAssetsDir} that no document inlines: ${shown.join(\", \")}`",
+      "reason": "unreviewed"
     }
   ],
   "packages/hamur/src/build/client.ts": [
@@ -2995,6 +3005,12 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/hamur/src/build/server-only-pages.ts": [
+    {
+      "message": "`${relative(hamur.options.rootDir, route.file)}: its headings were not read before its browser module was written`",
+      "reason": "unreviewed"
+    }
+  ],
   "packages/hamur/src/build/service-worker.ts": [
     {
       "message": "serviceWorker.generate and app/sw.ts both define the service worker; keep one",
@@ -3380,6 +3396,10 @@
     },
     {
       "message": "`${at(this.options.file, source.lineAt(position))}${message}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`${at(options.file, line)}U+${reserved[0].codePointAt(0)!.toString(16).toUpperCase()} is reserved by Hamur's Markdown pre-pass`",
       "reason": "unreviewed"
     }
   ],
@@ -4381,6 +4401,32 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/hamur/src/server/cors.ts": [
+    {
+      "message": "handleCors: credentials cannot be used with origin \"*\"; list the allowed origins",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`handleCors: ${problem}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`handleCors: ${JSON.stringify(entry)} is not an origin like \"https://example.com\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`handleCors: invalid ${what} ${JSON.stringify(value)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "handleCors: maxAge must be a non-negative integer of seconds",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "handleCors: preflight.status must be 200 or 204",
+      "reason": "unreviewed"
+    }
+  ],
   "packages/hamur/src/server/crypto/app-key.ts": [
     {
       "message": "HAMUR_KEY must be 32 bytes of base64",
@@ -4656,6 +4702,12 @@
     },
     {
       "message": "`The schema has no ${kind} root type.`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/graphql/printer.ts": [
+    {
+      "message": "`print: ${definition.kind} is not an executable definition`",
       "reason": "unreviewed"
     }
   ],
@@ -5652,6 +5704,16 @@
   "packages/hamur/src/server/telemetry/otlp.ts": [
     {
       "message": "`OTLP export dropped ${count} ${signal.noun}: ${result.reason}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/telemetry/server-timing.ts": [
+    {
+      "message": "`setServerTiming: name must match ${NAME} (got ${JSON.stringify(name)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`setServerTiming: duration must be a finite number of ms (got ${String(duration)})`",
       "reason": "unreviewed"
     }
   ],
