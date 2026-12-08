@@ -1,6 +1,10 @@
-import { PRESET_TIERS, type PresetTier } from "../../../packages/hamur/src/presets/tiers.ts"
+import { dirname, join } from "node:path"
+import type { PresetTier } from "../../../packages/hamur/src/presets/tiers.ts"
 
-export { PRESET_TIERS }
+// A copy of the docs app outside apps/web (versions.test.ts) resolves only the package specifier.
+export const { PRESET_TIERS } = (await import(
+  join(dirname(Bun.resolveSync("hamur", import.meta.dir)), "presets/tiers.ts")
+)) as typeof import("../../../packages/hamur/src/presets/tiers.ts")
 
 export const TIER_MEANING: Record<PresetTier, string> = {
   deployed:
