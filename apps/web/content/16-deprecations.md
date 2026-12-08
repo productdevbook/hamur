@@ -8,5 +8,5 @@ Two experimental keys that graduated are deprecated under their old names; `expe
 
 | Id                           | Deprecated                  | Use instead        | Since | Removed in | Opt in | Warns  |
 | ---------------------------- | --------------------------- | ------------------ | ----- | ---------- | ------ | ------ |
-| `experimental-islands`       | `experimental.islands`      | `islands`          | 1.0   | 2.0        | –      | editor |
-| `experimental-offline-retry` | `experimental.offlineRetry` | `app.offlineRetry` | 1.0   | 2.0        | –      | editor |
+| `experimental-islands`       | `experimental.islands`      | `islands`          | 0.1   | 0.2        | –      | editor |
+| `experimental-offline-retry` | `experimental.offlineRetry` | `app.offlineRetry` | 0.1   | 0.2        | –      | editor |
