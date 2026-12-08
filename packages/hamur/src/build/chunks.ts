@@ -5,7 +5,7 @@ import { composeMappings, shiftMappings, type ColumnShift } from "../shared/sour
 import type { HamurContext } from "./context.ts"
 import type { TraceArgs } from "./trace.ts"
 import { asyncDataDir } from "./async-data-handlers.ts"
-import { CLIENT_ENTRY_INPUT } from "./manifest.ts"
+import { CLIENT_ENTRY_INPUT, noVirtualOutput } from "./manifest.ts"
 import { fileHash } from "./assets.ts"
 import { realPath, realPathOf } from "./paths.ts"
 import { publicPath } from "./shared.ts"
@@ -486,7 +486,7 @@ export async function stableChunks(
     owners.set(key, path)
     specifiers.set(path, `${chunkPrefix(hamur.options.appId)}${key}`)
   }
-  if (!entry) throw new Error("The client build produced no output for #hamur/client-entry.")
+  if (!entry) throw new Error(noVirtualOutput(output.metafile!, CLIENT_ENTRY_INPUT))
 
   const codes = new Map<string, string>()
   for (const path of js) codes.set(path, await readFile(join(outdir, name(path)), "utf8"))

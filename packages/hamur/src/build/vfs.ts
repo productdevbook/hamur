@@ -1,8 +1,8 @@
 import type { BunPlugin } from "bun"
-import { join, resolve, sep } from "node:path"
+import { basename, dirname, join, resolve, sep } from "node:path"
 import { importName } from "../config/imports.ts"
 import { buildLogger } from "../log/index.ts"
-import { importPath } from "./paths.ts"
+import { importPath, realPathOf } from "./paths.ts"
 import { mask } from "./source-scan.ts"
 
 export type BuildTarget = "client" | "server"
@@ -99,10 +99,31 @@ export function templateLoader(filename: string): VirtualLoader {
 }
 
 const names = new Map<string, string>()
+const realDirs = new Map<string, string>()
+
+/** `path` in one spelling where `separator` is a backslash: `/` for either slash and lower case, as Windows reads a path. */
+export function foldPath(path: string, separator: string): string {
+  return separator === "\\" ? path.replaceAll("\\", "/").toLowerCase() : path
+}
+
+/** The key `virtualName` looks a path up by: absolute, under its directory's real path (`C:\Users\RUNNER~1` and `C:\Users\runneradmin` alike), folded. */
+export function virtualKey(path: string): string {
+  const file = resolve(path)
+  const dir = dirname(file)
+  let real = realDirs.get(dir)
+  if (real === undefined) realDirs.set(dir, (real = realPathOf(dir)))
+  return foldPath(join(real, basename(file)), sep)
+}
+
+/** The keys of the paths `vfs.path` gave for `id`, for an error that names what was looked up. */
+export function virtualKeys(id: string): string[] {
+  const name = `${VIRTUAL_NAMESPACE}:${id}`
+  return [...names].flatMap(([key, value]) => (value === name ? [key] : []))
+}
 
 /** `hamur-virtual:<id>` for a path `vfs.path` gave, as Bun names it (absolute, or from the working directory in a metafile). */
 export function virtualName(path: string): string | undefined {
-  return names.get(path) ?? names.get(resolve(path))
+  return names.get(virtualKey(path))
 }
 
 /** The `#hamur/…` id of a path `vfs.path` gave. */
@@ -207,7 +228,7 @@ export function createVfs(options: VfsOptions): Vfs {
     ids: () => [...sources.keys()],
     path(id, target) {
       const path = join(dirOf(target), virtualFileName(id, loaders.get(id)))
-      names.set(path, `${VIRTUAL_NAMESPACE}:${id}`)
+      names.set(virtualKey(path), `${VIRTUAL_NAMESPACE}:${id}`)
       return path
     },
     async source(id, target, path = vfs.path(id, target)) {
