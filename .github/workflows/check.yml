@@ -101,6 +101,7 @@ jobs:
       - run: bun run check:console
       - run: bun run check:deprecations
       - run: bun run check:diagnostics
+      - run: bun run check:libraries
       - run: bun run check:skips
       - run: bun run check:links
       - run: bun run check:paths
