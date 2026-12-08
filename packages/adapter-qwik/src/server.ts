@@ -37,11 +37,20 @@ const importerScript = (nonce?: string): string =>
 const devSymbols = (baseURL: string): Pick<RenderToStreamOptions, "symbolMapper"> =>
   isDev ? { symbolMapper: (symbol) => [symbol, `${baseURL}_hamur/qwik/${symbol}.js`] } : {}
 
+/**
+ * A symbol the client build has no chunk for is a server-only component's own: it is written with the chunk `_`, as nothing
+ * resumes it, instead of failing the page's state with no chunk for the symbol.
+ */
+const serverOnlySymbols: Pick<RenderToStreamOptions, "symbolMapper"> = isDev
+  ? {}
+  : { symbolMapper: (symbol, mapper) => mapper?.[symbol.slice(symbol.lastIndexOf("_") + 1)] ?? [symbol, "_"] }
+
 function options(ctx: RenderContext): Omit<RenderToStreamOptions, "stream"> {
   return {
     containerTagName: "hamur-app",
     base: baseOf(ctx),
     ...devSymbols(ctx.baseURL),
+    ...serverOnlySymbols,
     serverData: { hamur: ctx, ...(ctx.nonce ? { nonce: ctx.nonce } : {}) },
     qwikLoader: "inline",
     preloader: false,
@@ -150,6 +159,7 @@ export async function renderComponent(
       qwikLoader: "never",
       preloader: false,
       streaming: { outOfOrder: false },
+      ...serverOnlySymbols,
       transformError: shownError(ctx.app),
     })
     return html

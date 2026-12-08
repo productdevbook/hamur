@@ -29,6 +29,7 @@ import { serverIslandsImport, serverIslandsOption } from "../build/islands.ts"
 import { kitState } from "../kit/context.ts"
 import { modulePackages } from "../kit/module.ts"
 import { devModes } from "./modes.ts"
+import { cssImportsPlugin } from "./css-imports.ts"
 import { buildLogger } from "../log/index.ts"
 import { openInEditorEndpoint } from "../runtime/overlay.ts"
 import { CONSOLE_MAX_BYTES } from "../shared/dev-console.ts"
@@ -120,6 +121,7 @@ export function createDevVirtual(
 ): DevVirtual {
   const dir = join(devDir, "virtual")
   const staging = join(devDir, "staging")
+  const cssImports = cssImportsPlugin(join(dir, "css"))
   const { appId } = hamur.options
   const NAVIGATOR_KEY = appGlobal("DevNavigator", appId)
   const RELOADING_KEY = appGlobal("DevReloading", appId)
@@ -569,6 +571,7 @@ export function createDevVirtual(
           // Bun keys a module by the path it resolves to and hot-updates it by the real path: under a symlinked tmp dir (macOS /var) an update then reaches no module.
           return { path: realpathSync(resolved) }
         })
+        cssImports.setup(build)
       },
     },
   }

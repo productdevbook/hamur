@@ -1780,6 +1780,13 @@ export const DIAGNOSTICS = {
     cause: "`hamur module search` could not read the registry's search; the first-party list is still printed.",
     fix: "Check the network and the registry in `.npmrc`, then run it again.",
   },
+  HAMUR_E0251: {
+    title: "Bun is older than Hamur supports",
+    messages: ["Hamur needs Bun <minimum> or newer; this is Bun <version>. Run bun upgrade"],
+    cause:
+      "`hamur` runs under a Bun older than the minimum. An older Bun lacks APIs Hamur calls, and would fail on the first of them with that API's own message.",
+    fix: "Run `bun upgrade`, or install a newer Bun, then run the command again.",
+  },
   HAMUR_E1001: {
     title: "A page file has the name of a metadata file",
     messages: [
@@ -4164,6 +4171,13 @@ export const DIAGNOSTICS = {
     ],
     cause: "`server.http3` or `HAMUR_HTTP3` turns HTTP/3 on and `HAMUR_UNIX_SOCKET` is set; HTTP/3 needs a UDP port.",
     fix: "Remove `HAMUR_UNIX_SOCKET`, or turn HTTP/3 off.",
+  },
+  HAMUR_E2086: {
+    title: "Node is older than the server supports",
+    messages: ["This server needs Node <major> or newer; this is Node <version>"],
+    cause:
+      "The server a node build wrote runs under a Node older than the minimum. The server exits before it listens.",
+    fix: "Run the server with Node 24 or newer, or build with a preset for the platform the server runs on.",
   },
   HAMUR_W3001: {
     title: "A page's transition meta is not a value Hamur reads",

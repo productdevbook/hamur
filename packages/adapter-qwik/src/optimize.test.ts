@@ -80,7 +80,7 @@ async function failure(root: string, file: string, code: string, target: "client
   )
 }
 
-test("the step sees app files, generated Markdown modules, Qwik libraries and Qwik's own dist, and no loader, declaration or segment", () => {
+test("the step sees app files, generated Markdown and SVG modules, Qwik libraries and Qwik's own dist, and no loader, declaration or segment", () => {
   const root = "/srv/app"
   const filter = optimizeFilter(context(root))
   for (const id of [
@@ -89,6 +89,7 @@ test("the step sees app files, generated Markdown modules, Qwik libraries and Qw
     "/srv/app/app/utils/format.ts",
     "/srv/app/app/utils/format.mjs",
     "/srv/app/.hamur/markdown/post-1x2y.tsx",
+    "/srv/app/.hamur/svg/logo-3c4d.jsx",
     "/srv/app/node_modules/qwik-badge/dist/badge.qwik.mjs",
     "/srv/app/node_modules/.bun/@qwik.dev+core@2.0.0-rc.6/node_modules/@qwik.dev/core/dist/core.prod.qwik.mjs",
     "/srv/app/node_modules/@qwik.dev/core/dist/serializer.prod.mjs",
@@ -99,6 +100,7 @@ test("the step sees app files, generated Markdown modules, Qwik libraries and Qw
     "/srv/app/app/types.d.ts",
     "/srv/app/app/pages/index.tsx_pages_component_d0D8azj01Iw.js",
     "/srv/app/server/routes/api.ts",
+    "/srv/app/.hamur/server-components/Card-server.js",
     "/srv/app/node_modules/some-lib/dist/index.mjs",
     "/srv/app/node_modules/@qwik.dev/router/lib/index.qwik.cjs",
   ])

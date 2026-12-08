@@ -43,4 +43,6 @@ A missing slug throws a 404 from the handler. Dark mode needs nothing more: `Roo
 
 The test `tests/browser/fumadocs.test.ts` renders a docs page with the sidebar and checks that a click on another item moves the active mark without a document request.
 
+A larger app: [the Fumadocs docs on Hamur](https://fumadocs.hamur.dev) are a copy of the official site (not the official one, and not indexed); its code is linked in the [showcase](https://showcase.hamur.dev).
+
 See also: [Styling](/styling), [Routing](/routing), [Handlers](/handlers), [`@hamur/fumadocs`](/api-reference/fumadocs).

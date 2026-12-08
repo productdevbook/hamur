@@ -164,3 +164,19 @@ test("the page carries the server's useHead inputs to the browser, a script that
   expect(inputs).toContain('"name":"layout","content":"default"')
   expect(inputs).toContain('"title":"Head page","titleTemplate":"%s · Qwik"')
 })
+
+test("a function titleTemplate throws in the render with the message that names the string form", async () => {
+  const { response, html } = await page("/title-template")
+  expect(response.status).toBe(200)
+  expect(textOf(html, "template-error")).toBe(
+    "@hamur/adapter-qwik: useHead({ titleTemplate }) got a function, which the page cannot carry to the browser; use a string with %s",
+  )
+  expect(html).not.toContain("| fn")
+})
+
+test("a string titleTemplate of a layout is in the seed and the document's title", async () => {
+  const { html } = await page("/shell/one")
+  const seed = /<script type="application\/json" data-hamur-qwik-head>([\s\S]*?)<\/script>/.exec(html)?.[1]
+  expect(JSON.stringify(Object.values(JSON.parse(seed ?? "{}")))).toContain('"titleTemplate":"%s | Shell"')
+  expect(html).toContain("<title>One | Shell</title>")
+})

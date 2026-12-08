@@ -1,5 +1,5 @@
 import { component$ } from "@qwik.dev/core"
-import { Counter } from "../components/counter.tsx"
+import { Counter } from "#app/components/counter.tsx"
 
 export default component$(() => (
   <main>

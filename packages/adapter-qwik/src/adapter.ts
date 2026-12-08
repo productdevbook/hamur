@@ -1,8 +1,12 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
+import type { ClientComponentSource } from "hamur/adapter"
+import { serverComponentModule } from "hamur/adapter/build"
+import { markdownComponent } from "./markdown-page.ts"
 import { optimizeStep } from "./optimize.ts"
 import { qwikHooks, segmentsPlugin } from "./segments.ts"
+import { svgComponent } from "./svg.ts"
 
 /** The one Qwik 2 release candidate the adapter is tested on; `^2.0.0` once 2.0.0 is released. */
 export const QWIK_RANGE = "2.0.0-rc.6"
@@ -36,6 +40,18 @@ export function assertQwik(rootDir: string): void {
     )
 }
 
+const RUNTIME = "@hamur/adapter-qwik/component"
+
+/** The server's module gives the component's name, never its file, so the server build holds none of its code; the client's loads the file. */
+function clientComponentModule({ name, target, file }: ClientComponentSource): { contents: string; extension: string } {
+  const from = `import { clientComponent } from ${JSON.stringify(`${RUNTIME}/${target}`)};\n`
+  const contents =
+    target === "client" && file !== undefined
+      ? `${from}export default clientComponent(() => import(${JSON.stringify(file)}));\n`
+      : `${from}export default clientComponent(${JSON.stringify(name)});\n`
+  return { contents, extension: ".js" }
+}
+
 export default defineAdapter({
   name: "qwik",
   contract: ADAPTER_CONTRACT,
@@ -51,4 +67,8 @@ export default defineAdapter({
   hooks: qwikHooks,
   peers: ["@qwik.dev/core"],
   resumes: true,
+  svgComponent,
+  markdownComponent,
+  serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-qwik/component") },
+  clientComponent: { module: clientComponentModule },
 })

@@ -1,6 +1,6 @@
 import { component$ } from "@qwik.dev/core"
 import { Announcer, Link, transitionName } from "@hamur/adapter-qwik"
-import { Status } from "../components/status.tsx"
+import { Status } from "#app/components/status.tsx"
 
 export default component$(() => (
   <main>

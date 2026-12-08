@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { checkDiagnostics, PAGES } from "./check-diagnostics.ts"
+import { checkDiagnostics, checkPlainErrors, PAGES, plainCounts, plainThrows } from "./check-diagnostics.ts"
 
 const roots: string[] = []
 const TABLE = "packages/hamur/src/shared/diagnostics.ts"
@@ -240,4 +240,66 @@ test("a row over several lines is read by its fields, whatever its strings hold"
 
 test("the tree passes", () => {
   expect(checkDiagnostics(join(import.meta.dir, ".."))).toEqual([])
+})
+
+const plainReport = (root: string, list: Parameters<typeof checkPlainErrors>[1]) =>
+  checkPlainErrors(root, list).map((v) => `${v.file}:${v.line} ${v.detail}`)
+
+const THROWS = `throw new Error("one")\nthrow new TypeError(\`two \${x}\`, { cause })\n// throw new Error("comment")\nconst s = "throw new Error('string')"\nthrow new RangeError(a + b)\n`
+
+test("a plain throw reads its class, line and message as written", () => {
+  const root = tree({
+    "packages/a/src/x.ts": THROWS,
+    "packages/a/src/x.test.ts": `throw new Error("test")\n`,
+    "packages/a/src/Y.svelte": `<script>\nthrow new Error("in a component")\n</script>\n`,
+  })
+  expect(plainThrows(root)).toEqual([
+    { file: "packages/a/src/Y.svelte", line: 2, class: "Error", message: "in a component" },
+    { file: "packages/a/src/x.ts", line: 1, class: "Error", message: "one" },
+    { file: "packages/a/src/x.ts", line: 2, class: "TypeError", message: "`two ${x}`" },
+    { file: "packages/a/src/x.ts", line: 5, class: "RangeError", message: "a + b" },
+  ])
+})
+
+test("listed plain throws pass, and a new one fails with its place", () => {
+  const root = tree({ "packages/a/src/x.ts": `throw new Error("one")\nthrow new Error("two")\n` })
+  const list = { "packages/a/src/x.ts": [{ message: "one", reason: "fault" as const }] }
+  expect(plainReport(root, list)).toEqual([
+    "packages/a/src/x.ts:2 a plain Error: throw a coded error, or list it in scripts/plain-errors.json with its reason",
+  ])
+})
+
+test("a listed throw that is gone fails, and one message listed once covers one throw", () => {
+  const root = tree({ "packages/a/src/x.ts": `throw new Error("one")\nthrow new Error("one")\n` })
+  const entry = { message: "one", reason: "unreviewed" as const }
+  expect(plainReport(root, { "packages/a/src/x.ts": [entry, entry], "packages/a/src/gone.ts": [entry] })).toEqual([
+    'packages/a/src/gone.ts:1 "one" is listed but not thrown',
+  ])
+  expect(plainReport(root, { "packages/a/src/x.ts": [entry] })).toEqual([
+    "packages/a/src/x.ts:2 a plain Error: throw a coded error, or list it in scripts/plain-errors.json with its reason",
+  ])
+})
+
+test("a reason outside the four fails", () => {
+  const root = tree({ "packages/a/src/x.ts": `throw new Error("one")\n` })
+  const list = { "packages/a/src/x.ts": [{ message: "one", reason: "later" as never }] }
+  expect(plainReport(root, list)).toEqual([
+    'scripts/plain-errors.json:1 packages/a/src/x.ts: "one" has reason "later"; use fault, protocol, rethrow, unreviewed',
+  ])
+})
+
+test("the counts group by package and reason", () => {
+  expect(
+    plainCounts({
+      "packages/hamur/src/a.ts": [
+        { message: "a", reason: "unreviewed" },
+        { message: "b", reason: "fault" },
+      ],
+      "packages/db/src/a.ts": [{ message: "c", reason: "unreviewed" }],
+    }),
+  ).toEqual(["db: 1 (unreviewed 1)", "hamur: 2 (fault 1, unreviewed 1)"])
+})
+
+test("the plain-error list matches the tree", () => {
+  expect(checkPlainErrors(join(import.meta.dir, ".."))).toEqual([])
 })

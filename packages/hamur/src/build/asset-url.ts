@@ -14,7 +14,8 @@ import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const RUNTIME = join(import.meta.dir, "../runtime/asset-base.ts")
 const SCRIPT = /\.[cm]?[jt]sx?$/
-const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
+const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte|mdx)$/
+const FROM_DISK = /\.(?:[cm]?[jt]sx?|mdx)$/
 // The release build rewrites the literal source text of an import.meta.url read, so it is never written whole.
 const BASE = ["import", "meta", "url"].join(".")
 const NEW_URL = /new\s+URL\s*\(/
@@ -192,7 +193,7 @@ export function assetUrlStep(
     files: SCRIPT,
     code: NEW_URL,
     sees: (path, namespace, loaded) =>
-      namespace === "file" && (loaded ? COMPILED : SCRIPT).test(path) && !serverOnly?.(path),
+      namespace === "file" && (loaded ? COMPILED : FROM_DISK).test(path) && !serverOnly?.(path),
     transform: (code, { path }) => rewriteAssetUrls(code, path, { hamur, url, warn }),
   }
 }
