@@ -775,7 +775,7 @@ function readDefinition(
     try {
       toServerRouteRecords({ route }, () => `route`)
     } catch (error) {
-      return fail(`export "${name}": ${(error as Error).message}`)
+      return fail(`export "${name}": ${(error as ScanError).text}`)
     }
   }
   if (cache && method !== "GET") return fail(`export "${name}": cache needs method "GET"`)

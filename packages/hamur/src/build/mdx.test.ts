@@ -399,7 +399,7 @@ test("frontmatter errors and MDX's own errors name the .mdx file, at the file's 
   const given = await app({})
   const file = given.file("app/pages/x.mdx")
   await expect(mdxModule(given.hamur, file, "---\n- a\n---\n", false)).rejects.toThrow(
-    new Error("app/pages/x.mdx:1: frontmatter must be a mapping (got array)"),
+    new Error(`app/pages/x.mdx:1: ${diagnostic("HAMUR_E1315", "frontmatter must be a mapping (got array)")}`),
   )
   const broken = "---\ntitle: X\n---\n\n# X\n\nText {1 +}\n"
   const error = await mdxModule(given.hamur, file, broken, false).catch((caught: Error) => caught)

@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { existsSync } from "node:fs"
 import { resolve } from "node:path"
 import { realPath } from "../build/paths.ts"

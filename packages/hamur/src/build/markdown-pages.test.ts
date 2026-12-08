@@ -240,7 +240,7 @@ test("raw HTML in the source is kept in html only with markdown.html", async () 
 test("a frontmatter error names the file", async () => {
   const { hamur, root } = await imported({ "post.md": "---\n- a\n---\n\nx\n" })
   await expect(markdownImportModule(hamur, join(root, "post.md"))).rejects.toThrow(
-    "post.md:1: frontmatter must be a mapping (got array)",
+    "post.md:1: HAMUR_E1315 frontmatter must be a mapping (got array)",
   )
 })
 
