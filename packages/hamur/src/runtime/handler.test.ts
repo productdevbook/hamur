@@ -47,6 +47,7 @@ import { requireBasicAuth } from "../server/crypto/basic-auth.ts"
 import { requireBearerToken } from "../server/crypto/bearer.ts"
 import { requireJWT } from "../server/crypto/jwt.ts"
 import { accepts } from "../server/request-guards.ts"
+import { getRequestFingerprint } from "../server/fingerprint.ts"
 import { csrf } from "../server/csrf.ts"
 import { useSession } from "../server/session.ts"
 import { parse } from "../shared/serialize.ts"
@@ -6291,6 +6292,11 @@ describe("ensureStatic", () => {
     ],
     ["getChunkedCookie", (event: HamurEvent) => getChunkedCookie(event, "big"), 'the cookie "big"'],
     ["accepts", (event: HamurEvent) => accepts(event, "language", ["en"]), 'the header "accept-language"'],
+    [
+      "getRequestFingerprint",
+      (event: HamurEvent) => getRequestFingerprint(event, { ip: false, userAgent: true }),
+      'the header "user-agent"',
+    ],
   ] as const)("%s called from an app's load counts", async (_name, check, what) => {
     const { file, loads } = await directLoads()
     const guarded = loads.guarded as unknown as (check: (event: HamurEvent) => unknown) => Mod["load"]
