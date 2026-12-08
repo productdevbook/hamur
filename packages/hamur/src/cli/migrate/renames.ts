@@ -154,6 +154,13 @@ const ATTRIBUTE = {
   prefetch: new Set(["prefetch", ":prefetch", "v-bind:prefetch"]),
 }
 
+/** Whether the `<` of a tag at `at` is code: `mask` reads the `/` of a closing tag as a regular expression and blanks the rest of its line, so a tag after `</x>` on a line is blank in `masked` too. */
+export function visible(file: SourceFile, at: number): boolean {
+  const { source, masked } = file
+  if (masked[at] === "<") return true
+  return masked[at] === " " && source.slice(source.lastIndexOf("\n", at - 1) + 1, at).includes("</")
+}
+
 /** The edits that write `to` for `href` (the same prefix) on the tags `names` in `regions`, unless the tag has `to`; `noPrefetch` writes `:prefetch="false"` when `prefetch` is not given. */
 function linkAttributes(
   file: SourceFile,
@@ -164,10 +171,11 @@ function linkAttributes(
 ): FixResult {
   const result: FixResult = { edits: [], left: [] }
   if (!names.length) return result
-  const { source, masked } = file
+  const { source } = file
   const tag = new RegExp(`(?<![\\w$.])<(?:${names.map(regExp).join("|")})(?=[\\s/>])`, "g")
   for (const region of regions) {
-    for (const found of masked.slice(region.start, region.end).matchAll(tag)) {
+    for (const found of source.slice(region.start, region.end).matchAll(tag)) {
+      if (!visible(file, region.start + found.index)) continue
       const attributes = attributesAt(source, region.start + found.index + found[0].length)
       if (!attributes) continue
       const has = (set: Set<string>) => attributes.some((attribute) => set.has(attribute.name))
@@ -213,4 +221,14 @@ export function nextLinkHref(file: SourceFile): FixResult {
       for (const binding of statement.bindings)
         if (binding.kind === "default" && !binding.typeOnly) names.add(binding.local)
   return linkAttributes(file, file.code, [...names], false, true)
+}
+
+/** `href` of the `<Link>` that `@qwik.dev/router` is imported as becomes `to`. */
+export function qwikLinkHref(file: SourceFile): FixResult {
+  const names = new Set<string>()
+  for (const statement of importsOf(file).flat())
+    if (statement.specifier === "@qwik.dev/router")
+      for (const binding of statement.bindings)
+        if (binding.kind === "named" && binding.imported === "Link" && !binding.typeOnly) names.add(binding.local)
+  return linkAttributes(file, file.code, [...names], false)
 }
