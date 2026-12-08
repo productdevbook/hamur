@@ -106,6 +106,7 @@ jobs:
       - run: bun run check:links
       - run: bun run check:paths
       - run: bun run check:names
+      - run: bun run check:preset-tiers
       - run: bun run check:modules
       - run: bun run check:module-types
       - run: bun run check:migration-names

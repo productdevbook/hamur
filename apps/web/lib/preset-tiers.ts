@@ -1,14 +1,7 @@
-import tiers from "../data/preset-tiers.json" with { type: "json" }
+import { PRESET_TIERS, type PresetTier } from "../../../packages/hamur/src/presets/tiers.ts"
 import { escapeHtml } from "./html.ts"
 
-export type PresetTier = "deployed" | "run" | "built"
-
-export interface PresetTierRow {
-  tier: PresetTier
-  jobs: string[]
-}
-
-export const PRESET_TIERS: Record<string, PresetTierRow> = tiers as Record<string, PresetTierRow>
+export { PRESET_TIERS }
 
 export const TIER_MEANING: Record<PresetTier, string> = {
   deployed:
