@@ -28,15 +28,6 @@ export default function Clock() {
 }
 `
 
-const DEV_ONLY = `import { DevOnly } from "@hamur/adapter-html";
-
-export const meta = { layout: false };
-
-export default function Tools(): string {
-  return \`<main><h1>Tools</h1>\${DevOnly(() => "<p>Dev tools</p>", { fallback: "<p>No tools</p>" })}</main>\`;
-}
-`
-
 /** One page per library whose first render differs between the server and the browser. */
 const CLOCK: Record<string, { file: string; source: string }> = {
   react: { file: "app/pages/clock.tsx", source: JSX_CLOCK },
@@ -63,6 +54,18 @@ const reportLines = (page: Page) =>
   page.console.filter((entry) => entry.text.startsWith("[hamur] hydration mismatch in ")).map((entry) => entry.text)
 const counter = (page: Page) => page.evaluate<number | undefined>("window.__hamur_hydration")
 
+/** `/client-parts` of the conformance app under `hamur dev`: the browser reads `import.meta.dev` as the server does. */
+async function devOnlyStays(page: Page): Promise<void> {
+  await page.goto("/client-parts")
+  await page.waitForText("client-children")
+  await Bun.sleep(500)
+  const text = await page.text()
+  expect(text).toContain("DEVONLY_MARKER_C610")
+  expect(text).not.toContain("dev-fallback")
+  expect(await counter(page)).toBe(0)
+  expect(reportLines(page)).toEqual([])
+}
+
 /** The six adapters whose first render differs by Date.now(); the angular adapter reports what Angular itself detects, below. */
 for (const library of LIBRARIES.filter((name) => name !== "angular")) {
   browserDescribe(`hydration mismatch report · ${library}`, () => {
@@ -71,7 +74,6 @@ for (const library of LIBRARIES.filter((name) => name !== "angular")) {
       async () =>
         void (server = await dev(library, async (root) => {
           await Bun.write(join(root, CLOCK[library]!.file), CLOCK[library]!.source)
-          if (library === "html") await Bun.write(join(root, "app/pages/tools.ts"), DEV_ONLY)
         })),
       SERVER_TIMEOUT,
     )
@@ -168,18 +170,11 @@ for (const library of LIBRARIES.filter((name) => name !== "angular")) {
       expect(await page.evaluate<unknown[]>("window.__hamur_devtools.hydration()")).toEqual([])
     })
 
-    if (library === "html")
-      browserTest(
-        "a DevOnly page renders its children on both sides in dev and gives no report",
-        target,
-        async (page) => {
-          await page.goto("/tools")
-          await page.waitForText("Dev tools")
-          await Bun.sleep(500)
-          expect(await counter(page)).toBe(0)
-          expect(reportLines(page)).toEqual([])
-        },
-      )
+    browserTest(
+      "DevOnly renders its children on both sides, keeps them after hydration and gives no report",
+      target,
+      devOnlyStays,
+    )
   })
 }
 
@@ -290,6 +285,12 @@ for (const mode of ["reported", "off"] as const)
         expect(reportLines(page)).toEqual([])
         expect(await page.evaluate<unknown[]>("window.__hamur_devtools.hydration()")).toEqual([])
       })
+
+      browserTest(
+        "*hamurDevOnly renders its template on both sides, keeps it after hydration and gives no report",
+        target,
+        devOnlyStays,
+      )
     } else
       browserTest(
         "with hydrationMismatch: false there is no report and the error overlay shows the NG0500 error",
