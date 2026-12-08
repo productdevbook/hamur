@@ -10,6 +10,7 @@ import {
   useSignal,
   useStore,
   useTask$,
+  useVisibleTask$,
 } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
 import { fetchKey, isPending, isPreviewMode, stateArguments } from "hamur/adapter"
@@ -50,7 +51,7 @@ export function useData<T = unknown>(..._unknownRoute: UseDataArgs<T>): Readonly
 
 /** The options of `useAsyncData` and `useFetch`: those of the other adapters, with `default` and `transform` as QRLs. */
 export interface QwikAsyncDataOptions<T = unknown, R = T, D = T> {
-  /** `false`: the handler never runs while server-rendering; the client runs it on `refresh()`. */
+  /** `false`: the handler never runs while server-rendering; the browser runs it once the document is ready, which loads Qwik on load. */
   server?: boolean
   /** Kept on the entry; the server still waits for it, as a resumed page has no client to receive it later. */
   lazy?: boolean
@@ -199,6 +200,13 @@ function asyncData<T, D>(
     bind(app, key, result)
     followed.value = key
   }
+  if (options.server === false && options.immediate !== false)
+    useVisibleTask$(
+      () => {
+        if (result.status === "idle") void result.refresh()
+      },
+      { strategy: "document-ready" },
+    )
   useTask$(({ track, cleanup }) => {
     const key = track(() => followed.value) ?? (track(() => started.value) ? latest.key : undefined)
     const client = startedClientContext()
