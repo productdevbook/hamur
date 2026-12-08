@@ -1,6 +1,6 @@
 # `@hamur/adapter-qwik`
 
-The Qwik 2 adapter. Pages, layouts, the app root and the error page are `component$`s in `.tsx` or `.jsx` files; Qwik's own optimizer compiles them inside Hamur's build, and the browser resumes from the server's HTML. The package is in progress: it builds an app, renders it on the server, resumes it in the browser and navigates; its routing, data, state, head, request and error components and hooks below are published; client parts are not yet.
+The Qwik 2 adapter. Pages, layouts, the app root and the error page are `component$`s in `.tsx` or `.jsx` files; Qwik's own optimizer compiles them inside Hamur's build, and the browser resumes from the server's HTML. The package is in progress: it builds an app, renders it on the server, resumes it in the browser and navigates; its routing, data, state, head, request, error, client-part and Markdown components and hooks below are published.
 
 ```sh
 bun add hamur @hamur/adapter-qwik @qwik.dev/core@2.0.0-rc.6
@@ -139,6 +139,30 @@ A `component$` that renders the bar of the navigation in flight: `color`, `error
 ### `RouteAnnouncer`, `RouteAnnouncerProps`, `Announcer`
 
 `RouteAnnouncer` renders the live region that announces each client navigation (`politeness`, `class`, `style`); the first one rendered speaks and the others render an inert element. `Announcer` renders the two regions of the page announcer. Hamur's client writes their text, with no Qwik code.
+
+### `ClientOnly`, `DevOnly`, `useHydrated`, `useId`
+
+`ClientOnly` is a `component$` that renders `fallback` on the server and until the browser ran a visible task of it, then its content (`<Slot />`). Qwik renders the content a `component$` has not placed on the server too, into a hidden `<q:template>`, so code in it still runs there; a component that cannot run on the server belongs in a `.client` file, which renders nothing on the server. `DevOnly` renders its content under `hamur dev` and `fallback` in a build; its content is in a hidden `<q:template>` in the document of a build. `useHydrated(): Readonly<Signal<boolean>>` is `false` on the server and in the markup the server wrote, and `true` once the browser ran a visible task of the component. `useId()` is Qwik's own.
+
+@include samples/qwik/docs-parts.tsx
+
+### `Await`, `AwaitProps`, `useDeferred`
+
+`Await` is a function over Qwik's `Pending` with `value` (the promise, usually a deferred value a loader returned), `fallback` and its content as children; it is not a `component$`, since Qwik renders and waits for the content of a `component$` that is not yet placed, before the first byte. The server writes `fallback`, streams on, and writes the content out of order once `value` settles; a rejected `value` throws into the nearest `ErrorBoundary`. `useDeferred(promise): Readonly<Signal<Awaited<T>>>` is an async `useComputed$` over `promise`: read its `.value` in a component rendered inside `Await`. On a page with `meta.scripts: false` `Await` writes no `Pending`: it awaits `value` in the render and writes the content in place, with no fallback and no script. Qwik's own `Pending` on such a page is refused with the message of the server entry above.
+
+### `Time`, `TimeProps`
+
+A `component$` rendering `<time>` with the `datetime` attribute, `data-locale` and `data-time-zone`, and the date formatted in the request's locale (`datetime`, `locale`, `timeZone`, the `Intl.DateTimeFormat` options, `relative` and `relativeInterval`). A `relative` text starts its timer in the browser. Any other prop is an attribute of `<time>`.
+
+### `MarkdownRenderer`, `MarkdownRendererProps`
+
+`MarkdownRenderer({ value, components?, raw? })` renders a Markdown AST (a node, a list of nodes or a document, which renders its `ast`) as Qwik elements; an app path link is a `Link`, and a component node is its component in `components`, which is keyed by the kebab-case Markdown name (`alert`, `my-card`) or by `Prose<Tag>` for a prose component. A component gets the node's props as written, its content as children and each named slot as a child with `q:slot="<name>"`, which its `<Slot name="<name>" />` shows. `raw` writes the inner HTML of `html` nodes; without it they are left out. It is a plain function you call in a `component$`: a function in `components` or `raw` cannot be a prop Qwik serializes.
+
+A Markdown page (`app/pages/**/*.md`) default-exports a `component$` that calls `useHead` with its title and description and renders its AST through `MarkdownRenderer`; the files of `app/components/content/` it names are its components, and a component that is a `component$` resumes like any other. An SVG file imported with `?component` is a `component$` of its sanitised markup that takes `title`, `class` and the other attributes of `<svg>`, and gives each copy its own ids.
+
+### `@hamur/adapter-qwik/component/server`, `@hamur/adapter-qwik/component/client`
+
+The modules a server-only component (`app/components/**/<Name>.server.tsx`) and a client-only component (`<Name>.client.tsx`) resolve to. On the server a server-only component renders inline inside `<hamur-component name uid>`; in the browser its wrapper keeps the server's HTML and requests `/_hamur/components/<Name>` for a new props text. A client-only component renders nothing on the server; in the browser it loads its file's chunk once on screen and shows the `fallback` of the `ClientOnly` above meanwhile. A client-only component the server rendered shows once a component above it renders in the browser, since the server's markup holds nothing that loads its chunk.
 
 ### `transitionName`
 

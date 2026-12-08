@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
+import { clientComponentModule, serverComponentModule } from "hamur/adapter/build"
+import { markdownComponent } from "./markdown-page.ts"
 import { optimizeStep } from "./optimize.ts"
 import { qwikHooks, segmentsPlugin } from "./segments.ts"
+import { svgComponent } from "./svg.ts"
 
 /** The one Qwik 2 release candidate the adapter is tested on; `^2.0.0` once 2.0.0 is released. */
 export const QWIK_RANGE = "2.0.0-rc.6"
@@ -51,4 +54,8 @@ export default defineAdapter({
   hooks: qwikHooks,
   peers: ["@qwik.dev/core"],
   resumes: true,
+  svgComponent,
+  markdownComponent,
+  serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-qwik/component") },
+  clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-qwik/component") },
 })
