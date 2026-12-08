@@ -1,5 +1,5 @@
 import { component$ } from "@qwik.dev/core"
-import { Caught } from "../components/caught.tsx"
+import { Caught } from "#app/components/caught.tsx"
 
 export default component$(() => (
   <main>

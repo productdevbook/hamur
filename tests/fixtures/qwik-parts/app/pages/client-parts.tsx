@@ -1,6 +1,6 @@
 import { component$ } from "@qwik.dev/core"
 import { ClientOnly, DevOnly, Time, useHydrated, useId } from "@hamur/adapter-qwik"
-import { Counter } from "../components/counter.tsx"
+import { Counter } from "#app/components/counter.tsx"
 
 export default component$(() => {
   const hydrated = useHydrated()

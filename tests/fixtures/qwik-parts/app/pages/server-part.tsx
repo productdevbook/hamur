@@ -1,5 +1,5 @@
 import { component$ } from "@qwik.dev/core"
-import Card from "../components/Card.server.tsx"
+import Card from "#app/components/Card.server.tsx"
 
 export default component$(() => (
   <main>

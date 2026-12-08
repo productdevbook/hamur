@@ -1,6 +1,6 @@
 import { $, component$ } from "@qwik.dev/core"
 import { useAsyncData } from "@hamur/adapter-qwik"
-import { Throws } from "../components/throws.tsx"
+import { Throws } from "#app/components/throws.tsx"
 
 const Slow = component$(() => {
   const slow = useAsyncData(

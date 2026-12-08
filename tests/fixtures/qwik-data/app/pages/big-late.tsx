@@ -1,6 +1,6 @@
 import { component$ } from "@qwik.dev/core"
-import { Filler } from "../components/filler.tsx"
-import { Throws } from "../components/throws.tsx"
+import { Filler } from "#app/components/filler.tsx"
+import { Throws } from "#app/components/throws.tsx"
 
 export default component$(() => (
   <main>

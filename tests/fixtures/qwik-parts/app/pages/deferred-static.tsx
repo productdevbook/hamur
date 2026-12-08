@@ -1,6 +1,6 @@
 import { component$ } from "@qwik.dev/core"
 import { Await, useData } from "@hamur/adapter-qwik"
-import { SlowValue } from "../components/slow-value.tsx"
+import { SlowValue } from "#app/components/slow-value.tsx"
 
 export const meta = { scripts: false }
 

@@ -1,5 +1,5 @@
 import { component$ } from "@qwik.dev/core"
-import Map from "../components/Map.client.tsx"
+import Map from "#app/components/Map.client.tsx"
 
 export default component$(() => (
   <main>

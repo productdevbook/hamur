@@ -92,23 +92,24 @@ test("a default export that is neither a function nor an object is an error nami
   )
 })
 
-test("two parallel plugins with 100 ms setups run at the same time, and app:created waits for both", async () => {
-  const calls: string[] = []
+test("two parallel plugins run at the same time, and app:created waits for both", async () => {
+  const events: string[] = []
   const context = app()
-  context.hooks.hook("app:created", () => void calls.push("app:created"))
+  context.hooks.hook("app:created", () => void events.push("app:created"))
   const slow = (name: string) =>
     definePlugin({
       name,
       parallel: true,
       async setup() {
-        await Bun.sleep(100)
-        calls.push(name)
+        events.push(`${name}:start`)
+        await Bun.sleep(10)
+        events.push(`${name}:end`)
       },
     })
-  const start = performance.now()
   await runAppPlugins([record("a", slow("a")), record("b", slow("b"))], context)
-  expect(performance.now() - start).toBeLessThan(150)
-  expect(calls.sort()).toEqual(["a", "app:created", "b"])
+  expect(events.slice(0, 2).sort()).toEqual(["a:start", "b:start"])
+  expect(events.slice(2, 4).sort()).toEqual(["a:end", "b:end"])
+  expect(events[4]).toBe("app:created")
 })
 
 test("dependsOn waits for a parallel plugin, wherever the dependent sits in the list", async () => {

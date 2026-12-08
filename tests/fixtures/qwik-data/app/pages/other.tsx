@@ -1,6 +1,6 @@
 import { component$ } from "@qwik.dev/core"
 import { useHead } from "@hamur/adapter-qwik"
-import { SharedCount } from "../components/shared-count.tsx"
+import { SharedCount } from "#app/components/shared-count.tsx"
 
 export default component$(() => {
   useHead({ title: "Other page" })

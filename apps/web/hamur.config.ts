@@ -64,7 +64,7 @@ export default defineConfig({
     llms: {
       title: "Hamur",
       description:
-        "Hamur is a full-stack web framework for Bun: one core for React, Vue, Preact, Svelte, Solid and plain HTML, with file routing, data loading, a server, a build and deploy presets.",
+        "Hamur is a full-stack web framework for Bun: one core for React, Vue, Preact, Svelte, Solid, Angular and plain HTML, with file routing, data loading, a server, a build and deploy presets.",
       sections: llmsSections(),
     },
   },

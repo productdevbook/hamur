@@ -16,7 +16,8 @@ import { chainPlugin, type ChainStep } from "./transform-chain.ts"
 import { withIgnoreList } from "../shared/sourcemap.ts"
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
-const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
+const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte|mdx)$/
+const FROM_DISK = /\.(?:[cm]?[jt]sx?|mdx)$/
 const CONSTRUCTOR = /new\s+(?:Shared)?Worker\s*\(/
 // The release build rewrites the literal source text of an import.meta.url read, so it is never written whole.
 const BASE = ["import", "meta", "url"].join(".")
@@ -175,7 +176,7 @@ export function workerStep(hamur: HamurContext): ChainStep {
     name: "hamur:worker",
     files: SCRIPT,
     code: CONSTRUCTOR,
-    sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : SCRIPT).test(path),
+    sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : FROM_DISK).test(path),
     transform: (code, { path }) => rewriteWorkers(code, path, hamur),
   }
 }
