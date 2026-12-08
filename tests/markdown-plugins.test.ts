@@ -58,3 +58,35 @@ test("a local remark plugin uppercases the text and a rehype plugin adds a class
     await app.cleanup()
   }
 }, 120_000)
+
+const REMARK_WRAP = `export default function remarkWrap(open, close) {
+  return (tree) => {
+    const visit = (node) => {
+      if (node.type === "text") node.value = open + node.value + close;
+      for (const child of node.children ?? []) visit(child);
+    };
+    visit(tree);
+  };
+}
+`
+
+test("a plugin entry [plugin, a, b] calls the attacher with both parameters on an .md import", async () => {
+  const app = await createApp(
+    {
+      "app/pages/index.ts": `export default () => "home";`,
+      "plugins/remark-wrap.js": REMARK_WRAP,
+      "content/post.md": "Some text.\n",
+      "GET /md": `import post from "../../content/post.md";\nexport default () => new Response(post.html, { headers: { "content-type": "text/plain; charset=utf-8" } });\n`,
+    },
+    `import remarkWrap from "./plugins/remark-wrap.js";\nexport default { framework: "fake", preset: "node", markdown: { remarkPlugins: [[remarkWrap, "<", ">"]] } };\n`,
+  )
+  let served: ServedOutput | undefined
+  try {
+    await build(await createContext({ rootDir: app.root }))
+    served = await serveOutput(app.root, "node")
+    expect(await (await fetch(`${served.origin}/md`)).text()).toBe("<p>&lt;Some text.&gt;</p>")
+  } finally {
+    await served?.stop()
+    await app.cleanup()
+  }
+}, 120_000)

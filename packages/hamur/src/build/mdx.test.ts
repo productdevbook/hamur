@@ -306,6 +306,19 @@ test("heading ids follow the Markdown rules, headingLinks adds the link and toc 
   expect(wrap.html).toContain('<h2 id="same">Same</h2>')
 })
 
+test("a plugin entry [plugin, a, b] reaches MDX as written and the plugin gets both parameters", async () => {
+  const wrap =
+    (open: string, close: string) => (tree: { children?: Array<{ children?: Array<{ value?: string }> }> }) => {
+      for (const paragraph of tree.children ?? [])
+        for (const text of paragraph.children ?? []) text.value = open + text.value + close
+    }
+  const given = await app(
+    { "x.mdx": "Some text.\n", "entry.ts": RENDER("./x.mdx", "X, { markdownPage }") },
+    { markdown: { remarkPlugins: [[wrap, "<", ">"]] } },
+  )
+  expect(((await run(given, "entry.ts")) as { html: string }).html).toBe("<p>&lt;Some text.&gt;</p>")
+})
+
 test("headings and toc are read after the app's rehype plugins, and headingLinks are added after them, as for a .md page", async () => {
   const seen: string[] = []
   function rehypePrefix() {

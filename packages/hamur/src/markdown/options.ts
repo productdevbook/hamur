@@ -30,8 +30,8 @@ export interface MarkdownOptions {
   highlight?: false | { langs?: string[]; excludeLangs?: string[]; theme?: HighlightTheme }
 }
 
-/** An imported unified attacher, or one and the options it is called with. */
-export type MarkdownPluginEntry = MarkdownAttacher | [attacher: MarkdownAttacher, options?: unknown]
+/** An imported unified attacher, or one and the parameters it is called with. */
+export type MarkdownPluginEntry = MarkdownAttacher | [attacher: MarkdownAttacher, ...settings: unknown[]]
 
 export type MarkdownAttacher = (...args: any[]) => unknown
 

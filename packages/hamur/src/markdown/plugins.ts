@@ -15,8 +15,8 @@ export type MarkdownPluginKind = "remark" | "rehype"
 /** One loaded entry of `markdown.remarkPlugins` or `markdown.rehypePlugins`. */
 export interface MarkdownPlugin {
   specifier: string
-  attacher: (this: unknown, options?: unknown) => unknown
-  options: unknown
+  attacher: (this: unknown, ...settings: any[]) => unknown
+  settings: unknown[]
 }
 
 /** The plugins the build loaded from the `markdown` key, and where `file.message` writes. */
@@ -88,11 +88,11 @@ export async function runMarkdownPlugins(
   const prefix = file.path === undefined ? "" : `${file.path}: `
   let tree = kind === "remark" ? toMdast(ast) : toHast(ast)
   let result = ast
-  for (const { specifier, attacher, options } of plugins) {
+  for (const { specifier, attacher, settings } of plugins) {
     const name = `${kind} plugin ${JSON.stringify(specifier)}`
     const processor = noProcessor(`${name} needs a unified processor, which Hamur does not provide`)
     try {
-      const transformer = attacher.call(processor, options)
+      const transformer = attacher.call(processor, ...settings)
       if (typeof transformer === "function") {
         const returned = await transform(transformer as (...args: unknown[]) => unknown, processor, tree, file)
         if (returned instanceof Error) throw returned

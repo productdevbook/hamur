@@ -30,16 +30,18 @@ test("each plugin is shown by the specifier of the config's import, else its fun
   const config = (await import(file)).default as { markdown: MarkdownOptions }
   await readImportSources(file)
   const loaded = markdownPlugins(await context(config.markdown))
-  expect(loaded?.remark.map((entry) => [entry.specifier, entry.attacher.name, entry.options])).toEqual([
-    ["./plugins/a.js", "a", undefined],
+  expect(loaded?.remark.map((entry) => [entry.specifier, entry.attacher.name, entry.settings])).toEqual([
+    ["./plugins/a.js", "a", []],
   ])
-  expect(loaded?.rehype.map((entry) => [entry.specifier, entry.attacher.name, entry.options])).toEqual([
-    ["./plugins/b.js", "b", { x: 1 }],
+  expect(loaded?.rehype.map((entry) => [entry.specifier, entry.attacher.name, entry.settings])).toEqual([
+    ["./plugins/b.js", "b", [{ x: 1 }]],
   ])
-  const inline = markdownPlugins(await context({ remarkPlugins: [function remarkInline() {}, [() => {}, { y: 2 }]] }))
-  expect(inline?.remark.map((entry) => [entry.specifier, entry.options])).toEqual([
-    ["remarkInline", undefined],
-    ["(anonymous)", { y: 2 }],
+  const inline = markdownPlugins(
+    await context({ remarkPlugins: [function remarkInline() {}, [() => {}, 1, { y: 2 }]] }),
+  )
+  expect(inline?.remark.map((entry) => [entry.specifier, entry.settings])).toEqual([
+    ["remarkInline", []],
+    ["(anonymous)", [1, { y: 2 }]],
   ])
   expect(markdownPlugins(await context({}))).toBeUndefined()
 })

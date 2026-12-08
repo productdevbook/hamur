@@ -23,9 +23,9 @@ const visit = (node: UnistNode, each: (node: UnistNode) => void): void => {
 
 const plugin = (
   specifier: string,
-  attacher: (this: unknown, options?: unknown) => unknown,
-  options?: unknown,
-): MarkdownPlugin => ({ specifier, attacher, options })
+  attacher: (this: unknown, ...settings: any[]) => unknown,
+  ...settings: unknown[]
+): MarkdownPlugin => ({ specifier, attacher, settings })
 
 function plugins(
   given: { remark?: MarkdownPlugin[]; rehype?: MarkdownPlugin[] },
@@ -166,6 +166,13 @@ describe("running plugins", () => {
     },
     { name: "section" },
   )
+
+  test("an attacher is called with every parameter of its entry, in order", async () => {
+    const calls: unknown[][] = []
+    const two = plugin("remark-two", (...settings) => (calls.push(settings), undefined), "first", { second: true })
+    await parse("# T\n", { remark: [two] })
+    expect(calls).toEqual([["first", { second: true }]])
+  })
 
   test("a remark plugin changes the text and a rehype plugin adds a class to every h2; ids and headings follow", async () => {
     const document = await parse("# Title\n\n## Part one\n\nSome *text*.\n", { remark: [upper], rehype: [h2Class] })
