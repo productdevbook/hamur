@@ -1,6 +1,4 @@
-import { diagnostic } from "./diagnostic-link.ts"
-
-export { DOCS_URL, diagnostic, diagnosticURL } from "./diagnostic-link.ts"
+export { DOCS_URL, DiagnosticError, diagnostic, diagnosticURL } from "./diagnostic-link.ts"
 
 /** One row per diagnostic code; append-only, a row nothing writes any more is retired, never removed. */
 export interface DiagnosticRow {
@@ -6064,17 +6062,3 @@ export const DIAGNOSTICS = {
 } as const satisfies Record<string, DiagnosticRow>
 
 export type DiagnosticCode = keyof typeof DIAGNOSTICS
-
-/** An error the app's config, files or command line can cause; its message is `[<at>: ]<code> <text>; see <url>`. */
-export class DiagnosticError extends Error {
-  readonly code: DiagnosticCode
-  readonly text: string
-  readonly at?: string
-  constructor(code: DiagnosticCode, text: string, options?: ErrorOptions & { at?: string }) {
-    const { at, ...rest } = options ?? {}
-    super(at ? `${at}: ${diagnostic(code, text)}` : diagnostic(code, text), rest)
-    this.code = code
-    this.text = text
-    if (at) this.at = at
-  }
-}
