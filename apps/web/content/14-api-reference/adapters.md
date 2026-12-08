@@ -140,7 +140,7 @@ Renders `children`; when they throw during SSR it renders `fallback` in the serv
 
 ### `DevOnly`
 
-Renders `children` only under `import.meta.dev` and `fallback` otherwise. A production build removes the children's code: react, preact and solid empty the children of a `<DevOnly>` imported from the adapter, vue and svelte keep only the `fallback` slot or snippet, and html turns the first argument of `DevOnly(children, { fallback })` into `undefined`. A module an element's children import stays in the build in vue and svelte; it is dropped in react, preact, solid and html when nothing else in the file uses it.
+Renders `children` only under `import.meta.dev` and `fallback` otherwise. A production build removes the children's code: react, preact and solid empty the children of a `<DevOnly>` imported from the adapter, vue and svelte keep only the `fallback` slot or snippet, and html turns the first argument of `DevOnly(children, { fallback })` into `undefined`. A module an element's children import stays in the build in vue and svelte; it is dropped in react, preact, solid and html when nothing else in the file uses it. In an `.mdx` page the build empties the children of the `<DevOnly>` before MDX compiles, for every adapter that renders MDX, and leaves a fenced code block as written.
 
 |       | React                  | Preact                 | Vue                           | Solid                  | Svelte                          | html                                                             |
 | ----- | ---------------------- | ---------------------- | ----------------------------- | ---------------------- | ------------------------------- | ---------------------------------------------------------------- |
