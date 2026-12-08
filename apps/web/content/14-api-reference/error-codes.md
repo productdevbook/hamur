@@ -528,6 +528,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1264](/errors/HAMUR_E1264) | A policy of an authorizedWhere call has no SQL form |  |
 | [HAMUR_E1265](/errors/HAMUR_E1265) | An MDX page with an adapter that cannot render it |  |
 | [HAMUR_E1266](/errors/HAMUR_E1266) | An MDX page exports meta |  |
+| [HAMUR_E1267](/errors/HAMUR_E1267) | A CSS url() names no file of public/ |  |
 
 ## Server (2001 – 2999)
 

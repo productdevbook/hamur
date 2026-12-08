@@ -364,6 +364,30 @@ test("a CSS url() without ./ over the inline limit is a served file, not a data:
   for (const url of urls) expect((await fetch(`${base}${url}`)).status).toBe(200)
 }, 30_000)
 
+test("a CSS url(/…) that names a file of public/ stays its URL and the dev server answers it", async () => {
+  await mkdir(join(root, "public/fonts"), { recursive: true })
+  await writeFile(join(root, "public/fonts/dev.woff2"), new Uint8Array(20_000).fill(7))
+  await writeFile(join(root, "app/root-url.css"), `@font-face { font-family: f; src: url(/fonts/dev.woff2); }\n`)
+  await writeFile(
+    join(root, "app/pages/root-url.ts"),
+    `import "../root-url.css";\n\nexport default (): string => "<main>root url</main>";\n`,
+  )
+  const css = await until(
+    async () => {
+      const shell = await (await fetch(`${base}/_hamur/shell`)).text()
+      const sheets = [...shell.matchAll(/<link[^>]+href="([^"]+\.css)"/g)].map((match) => match[1]!)
+      return (
+        await Promise.all(sheets.map(async (href) => (await fetch(new URL(href, `${base}/_hamur/shell`))).text()))
+      ).join("\n")
+    },
+    (text) => /url\("?\/fonts\/dev\.woff2"?\)/.test(text),
+    "the stylesheet with the public URL",
+  )
+  expect(css).not.toContain("data:font/woff2")
+  expect((await fetch(`${base}/fonts/dev.woff2`)).status).toBe(200)
+  await rm(join(root, "app/pages/root-url.ts"))
+}, 40_000)
+
 const status = (path: string) => fetch(`${base}${path}`).then((response) => response.status)
 
 test("a crashed server process is replaced: each request after a crash is served, three times in a row", async () => {

@@ -3583,6 +3583,15 @@ export const DIAGNOSTICS = {
       "An `.mdx` page has a line `export const meta`. The build writes an MDX page's `meta` from its frontmatter, as for a Markdown page.",
     fix: "Move `layout` and the keys of `meta` into the frontmatter (`layout: wide`, `meta:` with the keys under it) and remove the export.",
   },
+  HAMUR_E1267: {
+    title: "A CSS url() names no file of public/",
+    messages: [
+      "url(<path>) names no file of public/; put the file at public<path>, or write a path relative to the stylesheet",
+    ],
+    cause:
+      "A stylesheet's `url()` starts with one `/`, so it names a file served from `public/`, a layer's `public/` or a `publicAssets` entry, and no such file is at that path.",
+    fix: "Put the file at that path in `public/`, or write the path relative to the stylesheet.",
+  },
   HAMUR_E2001: {
     title: "A preset breaks the preset contract",
     messages: ['Preset "<name>" <the problem found>'],
