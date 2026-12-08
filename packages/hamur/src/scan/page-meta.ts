@@ -4,6 +4,7 @@ import type { RouteRule } from "../shared/route-rules.ts"
 import { parsePattern } from "../router/pattern.ts"
 import { SCRIPT_BLOCK, SCRIPT_FILE, SCRIPT_LOADERS, ScanError } from "./pages.ts"
 import { isMarkdownPage, isMdxPage, markdownMetaSource, mdxMetaSource, mdxStylesheets } from "./markdown-pages.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 const transpilers = new Map<string, Bun.Transpiler>()
 
@@ -506,7 +507,7 @@ export function pageRules(routes: RouteRecord[], rootDir?: string): Record<strin
   const rules: Record<string, RouteRule> = {}
   for (const route of recordsOf(routes)) {
     if (!route.redirect && !route.rules) continue
-    const shown = rootDir ? relative(rootDir, route.file) : route.file
+    const shown = slashPath(rootDir ? relative(rootDir, route.file) : route.file)
     const key = route.redirect ? "meta.redirect" : "meta.rules"
     for (const pattern of [route.path, ...(route.aliases ?? [])].map((path) => rulePattern(path, shown, key))) {
       rules[pattern] ??= {

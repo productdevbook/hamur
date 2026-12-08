@@ -5,6 +5,7 @@ import { loadFields, oldFileError } from "./page-modules.ts"
 import { NO_IGNORE, type Ignore } from "./ignore.ts"
 import { exportedNames, misplacedExport, misplacedExportError, ScanError } from "./pages.ts"
 import { pageSourceOf } from "./markdown-pages.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 const IGNORED_FILE = /\.(test|spec)\.[^/]+$|\.d\.ts$/
 const LOADER_FILE = /^(.+)\.load\.(?:ts|mts|js|mjs)$/
@@ -35,7 +36,7 @@ export async function scanLayouts({
   const byLength = [...extensions].sort((a, b) => b.length - a.length)
   const layouts = new Map<string, Layout>()
   const loaders: Array<{ name: string; file: string }> = []
-  const shownFile = (file: string) => (rootDir ? relative(rootDir, file) : file)
+  const shownFile = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
   for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     if (
       !entry.isFile() ||
@@ -102,10 +103,16 @@ export async function unknownLayouts(routes: RouteRecord[], layouts: Layout[], r
   const warnings: string[] = []
   const visit = async (records: RouteRecord[]) => {
     for (const route of records) {
-      const source = pageSourceOf(route.file, await Bun.file(route.file).text(), relative(rootDir, route.file))
+      const source = pageSourceOf(
+        route.file,
+        await Bun.file(route.file).text(),
+        slashPath(relative(rootDir, route.file)),
+      )
       for (const match of source.matchAll(LAYOUT_NAME)) {
         if (!known.has(match[2]!))
-          warnings.push(`Page ${relative(rootDir, route.file)} uses layout "${match[2]}", which is not in app/layouts`)
+          warnings.push(
+            `Page ${slashPath(relative(rootDir, route.file))} uses layout "${match[2]}", which is not in app/layouts`,
+          )
       }
       await visit(route.children)
     }
@@ -147,7 +154,7 @@ export async function unusedLayouts(
   }
   const visit = async (records: RouteRecord[]) => {
     for (const route of records) {
-      source(route.file, pageSourceOf(route.file, await read(route.file), relative(rootDir, route.file)))
+      source(route.file, pageSourceOf(route.file, await read(route.file), slashPath(relative(rootDir, route.file))))
       for (const file of route.folderConfig ?? []) source(file, await read(file))
       await visit(route.children)
       for (const slot of Object.values(route.slots ?? {})) await visit([...slot.routes, ...slot.intercepts])
@@ -157,5 +164,5 @@ export async function unusedLayouts(
   for (const file of [...middlewareFiles, ...imported]) names(await read(file))
   return layouts
     .filter((layout) => !used.has(layout.name))
-    .map((layout) => `${relative(rootDir, layout.file)} is never used`)
+    .map((layout) => `${slashPath(relative(rootDir, layout.file))} is never used`)
 }

@@ -86,6 +86,9 @@ test("firstAppFrame maps the first frame outside the dev client to a path relati
   const asked: string[] = []
   const load = async (url: string) => (asked.push(url), served[url])
   expect(await firstAppFrame(stack, load, (path) => path, dir)).toBe("page.ts:4")
+  const onWindows = (path: string) =>
+    path.startsWith(dir) ? `C:\\app\\pages\\${path.slice(dir.length + 1).replaceAll("/", "\\")}` : path
+  expect(await firstAppFrame(stack, load, onWindows, "C:\\app")).toBe("pages/page.ts:4")
   expect(
     await firstAppFrame(
       `Error\n    at x (https://evil.example/etc/passwd:1:1)`,

@@ -3,6 +3,7 @@ import { join, relative } from "node:path"
 import { NO_IGNORE, type Ignore } from "./ignore.ts"
 import { ScanError } from "./pages.ts"
 import type { AppPlugin } from "./types.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 const FILE = /^(.+?)(\.server|\.client)?\.(ts|js|mjs)$/
 const NUMBERED = /^\d+\.(.+\.(?:ts|js|mjs))$/
@@ -45,7 +46,7 @@ export async function scanPlugins({
         throw new ScanError(
           "HAMUR_E1247",
           `a plugin is ordered by order or dependsOn in definePlugin, not by a number in its file name; rename it ${numbered[1]}`,
-          { at: rootDir ? relative(rootDir, join(pluginsDir, file)) : join(pluginsDir, file) },
+          { at: slashPath(rootDir ? relative(rootDir, join(pluginsDir, file)) : join(pluginsDir, file)) },
         )
       const match = FILE.exec(file)
       if (!match) return []
@@ -62,6 +63,6 @@ export function pluginsFor(plugins: AppPlugin[], target: "client" | "server"): A
 
 /** `analytics.client.ts` → `analytics`. */
 export function pluginName(src: string): string {
-  const file = src.slice(src.lastIndexOf("/") + 1)
+  const file = src.slice(Math.max(src.lastIndexOf("/"), src.lastIndexOf("\\")) + 1)
   return FILE.exec(file)?.[1] ?? file
 }

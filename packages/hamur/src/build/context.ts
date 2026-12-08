@@ -89,6 +89,7 @@ import type { IslandEntry } from "../scan/islands.ts"
 import { typegen } from "./typegen.ts"
 import { createVfs, unlistedGenerator, type Vfs, type VirtualModule } from "./vfs.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 export interface Template {
   filename: string
@@ -291,7 +292,7 @@ export function emptyManifest(): Manifest {
 
 function shown(rootDir: string, file: string): string {
   const path = relative(rootDir, file)
-  return path.startsWith("..") || isAbsolute(path) ? file : path
+  return path.startsWith("..") || isAbsolute(path) ? file : slashPath(path)
 }
 
 /** Every server route, the app's, the layers' and the modules', parses and clashes with no other; the error names both and their doors. */

@@ -9,6 +9,7 @@ import {
   type ConsoleMode,
 } from "../shared/dev-console.ts"
 import { createSourceMapper, throughInlineMap, type OriginalPosition, type RawSourceMap } from "../shared/sourcemap.ts"
+import { slashPath } from "../shared/slash-path.ts"
 import { appFile, stackFrames, type Loader } from "./overlay.ts"
 
 const FRAMES_READ = 10
@@ -65,7 +66,7 @@ export async function firstAppFrame(
     }
     return mapper
   }
-  const prefix = `${root.replace(/\/$/, "")}/`
+  const prefix = `${slashPath(root).replace(/\/$/, "")}/`
   for (const frame of stackFrames(stack).slice(0, FRAMES_READ)) {
     if (!/^https?:/.test(frame.location)) continue
     const outer = (await mapperFor(frame.location))?.(frame.line, frame.column)
@@ -73,7 +74,8 @@ export async function firstAppFrame(
     const position = throughInlineMap(outer)
     const file = appPath(fileURLToPath(position.source))
     if (!appFile(file)) continue
-    return `${file.startsWith(prefix) ? file.slice(prefix.length) : file}:${position.line}`
+    const shown = slashPath(file)
+    return `${shown.startsWith(prefix) ? shown.slice(prefix.length) : file}:${position.line}`
   }
   return undefined
 }

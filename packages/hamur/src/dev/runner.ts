@@ -137,6 +137,7 @@ import {
 } from "./watch.ts"
 import { cssModulesPlugin } from "../build/css-modules.ts"
 import { markdownPagePlugin } from "../build/markdown-pages.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 const ROUTES_PATH = "/_hamur/routes"
 /** `createDevMiddleware`: what `fetch` answers, with 503, once a restart file changed. */
@@ -1097,7 +1098,9 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     const changed = await Promise.all(candidates.map(changedSinceStart))
     const restartFile = candidates.find((_, index) => changed[index])
     if (restartFile) {
-      const shown = watchedFiles.has(restartFile) ? shownPath(rootDir, restartFile) : relative(rootDir, restartFile)
+      const shown = watchedFiles.has(restartFile)
+        ? shownPath(rootDir, restartFile)
+        : slashPath(relative(rootDir, restartFile))
       log(embedded ? `${shown} changed` : `${shown} changed${watchedFiles.has(restartFile) ? ";" : ","} restarting`)
       await restart()
       return
@@ -1138,7 +1141,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
         return
       }
       await typegen(hamur)
-      const edited = files.filter(touchesPolicies).map((file) => relative(rootDir, file))
+      const edited = files.filter(touchesPolicies).map((file) => slashPath(relative(rootDir, file)))
       if (await rebuildServer(`${edited.join(", ")} changed`)) await virtual.reload()
       if (files.every(inPolicies)) return
     }
@@ -1174,7 +1177,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
         structural.length
           ? "Files added or removed"
           : files.includes(routeTable)
-            ? `${relative(rootDir, routeTable)} changed`
+            ? `${slashPath(relative(rootDir, routeTable))} changed`
             : files.some((file) => documentDirs.some((dir) => isInside(file, dir)))
               ? "Document changed"
               : "Page meta changed",
@@ -1224,7 +1227,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       }
       return
     }
-    if (!(await rebuildServer(server.map((file) => relative(rootDir, file)).join(", ")))) return
+    if (!(await rebuildServer(server.map((file) => slashPath(relative(rootDir, file))).join(", ")))) return
     if (server.some((file) => changesData(file))) await virtual.refreshData()
     const dataEdit = server.some((file) => DATA_FILE.test(file) && !changesData(file))
     if (

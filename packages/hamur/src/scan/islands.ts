@@ -1,6 +1,7 @@
 import { join, relative } from "node:path"
 import { NO_IGNORE, type Ignore } from "./ignore.ts"
 import { listFiles, ScanError } from "./pages.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 /** A file under `app/islands/`, its own client chunk `#hamur-chunk/<key>`. */
 export interface IslandEntry {
@@ -42,13 +43,13 @@ export async function scanIslands({
     const file = join(islandsDir, rel)
     if (!NAME.test(name))
       throw new ScanError("HAMUR_E1107", `an island's path may hold only letters, digits, "_" and "-"`, {
-        at: relative(rootDir, file),
+        at: slashPath(relative(rootDir, file)),
       })
     const existing = found.get(name)
     if (existing)
       throw new ScanError(
         "HAMUR_E1108",
-        `Island ${name} is defined twice: ${relative(rootDir, existing.file)} and ${relative(rootDir, file)}`,
+        `Island ${name} is defined twice: ${slashPath(relative(rootDir, existing.file))} and ${slashPath(relative(rootDir, file))}`,
       )
     const library = owners.get(extension)
     found.set(name, { name, key: `islands/${name}`, file, ...(library ? { library } : {}) })

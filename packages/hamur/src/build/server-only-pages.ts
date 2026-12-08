@@ -12,6 +12,7 @@ import { isIslandPage, islandPageFile } from "./islands.ts"
 import { importPath } from "./paths.ts"
 import { mdxMarkdownPage, type MdxMarkdownPage } from "./mdx.ts"
 import { isMdxPage } from "../scan/markdown-pages.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/
 const COMPONENT_FILE = /\.(?:svelte|vue|astro)$/
@@ -73,7 +74,7 @@ export function checkServerOnlyPages(
   if (page)
     throw new ScanError(
       "HAMUR_E1126",
-      `meta.serverOnly in ${relative(rootDir, page.file)} needs server-only components, which the ${adapter.name} adapter does not render yet`,
+      `meta.serverOnly in ${slashPath(relative(rootDir, page.file))} needs server-only components, which the ${adapter.name} adapter does not render yet`,
     )
 }
 
@@ -124,7 +125,7 @@ export function checkServerOnlyRules(hamur: HamurContext): void {
   const rules = createRouteRules(hamur.routeRules)
   for (const route of records(hamur.routes)) {
     if (!route.serverOnly) continue
-    const shown = relative(hamur.options.rootDir, route.file)
+    const shown = slashPath(relative(hamur.options.rootDir, route.file))
     if (hamur.options.ssr !== true)
       throw new ScanError(
         "HAMUR_E1065",

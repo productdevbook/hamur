@@ -5,6 +5,7 @@ import { buildLogger } from "../log/index.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import type { RouteRecord } from "./types.ts"
 import { blockingOf, dynamicParamsOf, ScanError, searchKeysOf } from "./pages.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 export const LOAD_EXTENSIONS = [".ts", ".mts", ".js", ".mjs"]
 const LOAD_SUFFIXES = LOAD_EXTENSIONS.map((extension) => `.load${extension}`)
@@ -58,7 +59,7 @@ export function orphanError(rel: string, shown: string): ScanError | undefined {
     : undefined
 }
 
-const shownOf = (file: string, rootDir: string | undefined) => (rootDir ? relative(rootDir, file) : file)
+const shownOf = (file: string, rootDir: string | undefined) => slashPath(rootDir ? relative(rootDir, file) : file)
 
 const escapeName = (name: string) => name.replace(/[$]/g, "\\$&")
 

@@ -12,6 +12,7 @@ import { scanPlugins } from "../scan/plugins.ts"
 import { scanTools } from "../scan/tools.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
 import type { AppPlugin, DocumentFile, Layout, ParamMatcherEntry, RouteRecord, ToolEntry } from "../scan/types.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 export interface Sources {
   routes: RouteRecord[]
@@ -82,7 +83,7 @@ export async function checkRemovedAppConfig(options: ResolvedConfig): Promise<vo
         throw new ScanError(
           "HAMUR_E1245",
           "the app config was removed; move its keys under runtimeConfig.public in hamur.config.ts",
-          { at: relative(options.rootDir, file) },
+          { at: slashPath(relative(options.rootDir, file)) },
         )
     }
 }
@@ -108,7 +109,7 @@ export async function checkRemovedMiddlewareNames(options: ResolvedConfig): Prom
       if (name.startsWith(ignore.prefix) || ignore.ignored(file)) continue
       const side = MIDDLEWARE_SIDE.exec(name)?.[1]
       const text = MIDDLEWARE_GLOBAL.test(name)
-        ? `a file name no longer makes a route middleware global; import it in ${relative(options.rootDir, resolve(srcDir, options.dir.pages[0]!, "_meta.ts"))}, whose middleware runs on every route`
+        ? `a file name no longer makes a route middleware global; import it in ${slashPath(relative(options.rootDir, resolve(srcDir, options.dir.pages[0]!, "_meta.ts")))}, whose middleware runs on every route`
         : side === "client"
           ? "a file name no longer limits a route middleware to the browser; drop .client and start the middleware with if (import.meta.server) return"
           : side === "server"
@@ -116,7 +117,7 @@ export async function checkRemovedMiddlewareNames(options: ResolvedConfig): Prom
             : MIDDLEWARE_ORDER.test(name)
               ? "a number prefix no longer orders route middleware; drop it and write the middleware in meta.middleware in the order it runs"
               : undefined
-      if (text) throw new ScanError("HAMUR_E1246", text, { at: relative(options.rootDir, file) })
+      if (text) throw new ScanError("HAMUR_E1246", text, { at: slashPath(relative(options.rootDir, file)) })
     }
   }
 }
