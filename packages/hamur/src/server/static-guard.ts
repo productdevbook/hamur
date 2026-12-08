@@ -1,6 +1,7 @@
 import { eventInternals, type HamurEvent } from "./event.ts"
 
-const INTERNAL = /(?:^|\/)(?:node_modules\/(?:hamur|@hamur\/[^/]+)|packages\/hamur\/(?:src|dist))\/|^node:|^native$|^bun:/
+const INTERNAL =
+  /(?:^|\/)(?:node_modules\/(?:hamur|@hamur\/[^/]+)|packages\/hamur\/(?:src|dist))\/|^node:|^native$|^bun:/
 
 interface Frame {
   name?: string

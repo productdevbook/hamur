@@ -6108,7 +6108,8 @@ describe("ensureStatic", () => {
   const directLoads = async () => {
     const app = await createApp({
       "app/pages/x.load.ts": LOADS,
-      "node_modules/auth-lib/index.js": 'export const user = (request) => {\n  const cookie = request.headers.get("cookie")\n  return cookie\n}',
+      "node_modules/auth-lib/index.js":
+        'export const user = (request) => {\n  const cookie = request.headers.get("cookie")\n  return cookie\n}',
     })
     apps.push(app)
     const file = join(app.root, "app/pages/x.load.ts")
@@ -6144,8 +6145,14 @@ describe("ensureStatic", () => {
     await response.text()
     return { status: response.status, list }
   }
-  const warned = async (handler: ReturnType<typeof directHandler>, lines: string[], headers: Record<string, string> = {}) => {
-    await (await handler.fetch(new Request("http://localhost/x", { headers: { accept: "text/html", ...headers } }))).text()
+  const warned = async (
+    handler: ReturnType<typeof directHandler>,
+    lines: string[],
+    headers: Record<string, string> = {},
+  ) => {
+    await (
+      await handler.fetch(new Request("http://localhost/x", { headers: { accept: "text/html", ...headers } }))
+    ).text()
     return lines.filter((text) => text.includes("a static page cannot read the request"))
   }
   const READ = (what: string, at: string) =>
@@ -6191,7 +6198,9 @@ describe("ensureStatic", () => {
   test("a slot load that reads after the page's loads ended still counts", async () => {
     const { file, loads } = await directLoads()
     const message = READ('the header "x-tenant"', "late app/pages/x.load.ts:15")
-    expect((await prerendered(directHandler(file, loads.quick, false, [], { slot: loads.late }))).list).toEqual([message])
+    expect((await prerendered(directHandler(file, loads.quick, false, [], { slot: loads.late }))).list).toEqual([
+      message,
+    ])
     const lines: string[] = []
     expect(await warned(directHandler(file, loads.quick, true, lines, { slot: loads.late }), lines)).toEqual([
       "[hamur] " + diagnostic("HAMUR_W2021", message),
@@ -6229,7 +6238,9 @@ describe("ensureStatic", () => {
       expect.stringContaining('app/pages/x.load.ts reads the header "cookie"; a static page cannot read the request'),
     ])
     expect(await forwarded("authorization", "Bearer t")).toEqual([
-      expect.stringContaining('app/pages/x.load.ts reads the header "authorization"; a static page cannot read the request'),
+      expect.stringContaining(
+        'app/pages/x.load.ts reads the header "authorization"; a static page cannot read the request',
+      ),
     ])
     expect(await forwarded("x-other", "1")).toEqual([])
   })
