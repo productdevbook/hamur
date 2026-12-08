@@ -1,6 +1,6 @@
 # hamur
 
-Hamur is a full-stack web framework for Bun: file-based pages, server loaders, a `server/` directory for APIs, deploy presets and modules. It is ESM only, has zero runtime dependencies, and runs one core for React, Vue, Preact, Svelte, Solid and plain HTML through adapters (`@hamur/adapter-<library>`). Output runs on Bun, Node, Cloudflare Workers, Vercel, Netlify and static hosts.
+Hamur is a full-stack web framework for Bun: file-based pages, server loaders, a `server/` directory for APIs, deploy presets and modules. It is ESM only, has zero runtime dependencies, and runs one core for React, Vue, Preact, Svelte, Solid, Angular and plain HTML through adapters (`@hamur/adapter-<library>`). Output runs on Bun, Node, Cloudflare Workers, Vercel, Netlify and static hosts.
 
 ## Install
 

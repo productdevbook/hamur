@@ -9,7 +9,7 @@ import { useSocial } from "../../lib/social.ts"
 import { SPONSORS } from "../../lib/sponsors-data.ts"
 
 const DESCRIPTION =
-  "A full-stack web framework for Bun: zero dependencies, one core for React, Vue, Preact, Svelte, Solid and plain HTML, built for Bun, Node, Workers and static hosts."
+  "A full-stack web framework for Bun: zero dependencies, one core for React, Vue, Preact, Svelte, Solid, Angular and plain HTML, built for Bun, Node, Workers and static hosts."
 
 const TOC: TocItem[] = [
   { id: "overview", label: "Overview", depth: 0 },
@@ -74,7 +74,7 @@ export default function Home(): string {
   const hero = `<section id="overview" aria-labelledby="hp-title">
   <p class="ds-row ds-eyebrow"><span>Bun</span><span aria-hidden="true">·</span><span>Zero dependencies</span><span aria-hidden="true">·</span><b>Six UI libraries</b></p>
   <h1 id="hp-title" class="hp-h1">A full-stack web framework for Bun.</h1>
-  <p class="hp-lead">File-based pages, layouts, loaders, a <code>server/</code> folder for APIs, deploy presets and modules. ESM only, with zero runtime dependencies, and one core under React, Vue, Preact, Svelte, Solid and plain HTML.</p>
+  <p class="hp-lead">File-based pages, layouts, loaders, a <code>server/</code> folder for APIs, deploy presets and modules. ESM only, with zero runtime dependencies, and one core under React, Vue, Preact, Svelte, Solid, Angular and plain HTML.</p>
   <div class="ds-row ds-actions">
     ${Link({ to: page, class: "ds-btn", "data-variant": "primary", children: "Get started" })}
     <a href="${GITHUB_URL}" class="ds-btn" rel="noreferrer">${ICONS.github}GitHub</a>

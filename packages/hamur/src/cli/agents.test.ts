@@ -41,7 +41,7 @@ describe("the block", () => {
     expect(vue).toContain("Check a change with `pnpm run typecheck`.")
     expect(vue).toContain("`hamur/app`, `hamur/server`, `@hamur/adapter-vue`")
     expect(vue).toEndWith(END)
-    expect(agentsBlock("html", "bun")).toContain("with HTML (")
+    expect(agentsBlock("html", "bun")).toContain("with plain HTML (")
   })
 })
 
