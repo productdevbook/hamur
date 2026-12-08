@@ -65,33 +65,33 @@ Read the figures as relative: `oha` and the server share one machine, a figure m
 
 |                                                  | Nuxt 4.6.2 (node) |   Hamur, bun preset, on Bun | Hamur, node preset, on Node |
 | ------------------------------------------------ | ----------------: | --------------------------: | --------------------------: |
-| Install size, `node_modules` (MB)                |             187.8 | 18.4 (+ 21.5 linked source) | 18.4 (+ 21.5 linked source) |
-| Production build, median of 3 (s)                |              3.17 |                        0.54 |                        0.52 |
-| Cold start to first 200 on `/`, median of 3 (ms) |               118 |                          75 |                          94 |
-| SSR `/`, req/s, median of 3                      |             2,650 |                       3,257 |                       1,788 |
-| SSR `/`, p99 latency (ms), median of 3           |              36.3 |                        23.1 |                        46.2 |
-| SSR `/posts`, req/s, median of 3                 |             1,690 |                       2,274 |                       1,191 |
-| SSR `/posts`, p99 latency (ms), median of 3      |              47.3 |                        30.6 |                        70.2 |
-| Client JS for `/`, gzip (KB)                     |    72.0 (6 files) |             150.6 (9 files) |             150.6 (9 files) |
-| Client JS for `/`, raw (KB)                      |             188.0 |                       401.9 |                       401.9 |
+| Install size, `node_modules` (MB)                |             187.8 | 18.4 (+ 21.8 linked source) | 18.4 (+ 21.8 linked source) |
+| Production build, median of 3 (s)                |              3.05 |                        0.48 |                        0.47 |
+| Cold start to first 200 on `/`, median of 3 (ms) |               110 |                          64 |                          80 |
+| SSR `/`, req/s, median of 3                      |             1,960 |                       3,947 |                       1,746 |
+| SSR `/`, p99 latency (ms), median of 3           |              53.3 |                        24.7 |                        51.4 |
+| SSR `/posts`, req/s, median of 3                 |             1,832 |                       2,667 |                       1,413 |
+| SSR `/posts`, p99 latency (ms), median of 3      |              47.5 |                        35.2 |                        63.8 |
+| Client JS for `/`, gzip (KB)                     |    72.0 (6 files) |             150.7 (9 files) |             150.7 (9 files) |
+| Client JS for `/`, raw (KB)                      |             188.0 |                       402.1 |                       402.1 |
 
 #### React: Hamur, Next.js, vinext, TanStack Start and Astro
 
 |                                                  | Next.js 16.4.3 (node) | vinext 1.3.0 (node) | TanStack Start 1.168.61 (node) | Astro 7.3.8 (node) |  Hamur, bun preset, on Bun | Hamur, node preset, on Node |
 | ------------------------------------------------ | --------------------: | ------------------: | -----------------------------: | -----------------: | -------------------------: | --------------------------: |
-| Install size, `node_modules` (MB)                |                 340.9 |               147.9 |                          115.8 |              157.8 | 8.2 (+ 21.4 linked source) |  8.2 (+ 21.4 linked source) |
-| Production build, median of 3 (s)                |                  2.10 |                2.15 |                           0.78 |               0.75 |                       0.36 |                        0.37 |
-| Cold start to first 200 on `/`, median of 3 (ms) |                   270 |                 264 |                             86 |                110 |                         68 |                          77 |
-| SSR `/`, req/s, median of 3                      |                   717 |                 398 |                          3,240 |              3,356 |                      4,356 |                       2,354 |
-| SSR `/`, p99 latency (ms), median of 3           |                  93.5 |               191.4 |                           24.2 |               20.9 |                       15.4 |                        36.6 |
-| SSR `/posts`, req/s, median of 3                 |                   572 |                 361 |                          2,714 |              3,763 |                      2,777 |                       1,572 |
-| SSR `/posts`, p99 latency (ms), median of 3      |                 108.9 |               207.2 |                           28.9 |               18.7 |                       23.3 |                        58.6 |
-| Client JS for `/`, gzip (KB)                     |       136.6 (7 files) |     146.9 (7 files) |                109.7 (2 files) |     68.2 (3 files) |            170.8 (7 files) |             170.8 (7 files) |
-| Client JS for `/`, raw (KB)                      |                 453.6 |               475.2 |                          338.5 |              215.6 |                      491.2 |                       491.2 |
+| Install size, `node_modules` (MB)                |                 340.9 |               147.9 |                          115.8 |              157.8 | 8.2 (+ 21.7 linked source) |  8.2 (+ 21.7 linked source) |
+| Production build, median of 3 (s)                |                  2.01 |                2.16 |                           0.88 |               0.86 |                       0.39 |                        0.37 |
+| Cold start to first 200 on `/`, median of 3 (ms) |                   245 |                 237 |                            101 |                127 |                         69 |                          74 |
+| SSR `/`, req/s, median of 3                      |                   922 |                 470 |                          3,433 |              3,099 |                      3,959 |                       2,292 |
+| SSR `/`, p99 latency (ms), median of 3           |                  67.8 |               168.8 |                           22.2 |               22.8 |                       17.5 |                        37.3 |
+| SSR `/posts`, req/s, median of 3                 |                   810 |                 372 |                          2,663 |              3,577 |                      2,693 |                       1,651 |
+| SSR `/posts`, p99 latency (ms), median of 3      |                  75.5 |               224.2 |                           29.8 |               19.4 |                       25.1 |                        54.3 |
+| Client JS for `/`, gzip (KB)                     |       136.6 (7 files) |     146.9 (7 files) |                109.7 (2 files) |     68.2 (3 files) |            170.9 (7 files) |             170.9 (7 files) |
+| Client JS for `/`, raw (KB)                      |                 453.6 |               475.2 |                          338.5 |              215.6 |                      491.3 |                       491.3 |
 
 ### What ran
 
-- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 0.16 0.04 0.02; at end: 1.67 1.31 0.78. Run on 2026-12-07. Bun 1.4.5, Node v22.23.4, Hamur at commit 55a1cc6 (workspace, not published).
+- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 0.00 0.00 0.00; at end: 1.43 1.50 0.90. Run on 2026-12-07. Bun 1.4.5, Node v22.23.4, Hamur at commit f4dcc26 (workspace, not published).
 - Versions: Nuxt 4.6.2, Vue 3.5.44, Next.js 16.4.3, vinext 1.3.0, TanStack Start 1.168.61 (with @tanstack/react-router 1.170.42, Nitro 3.0.260903-beta and Vite 8.3.5), Astro 7.3.8 (with @astrojs/node 11.1.7 and @astrojs/react 7.0.1), Vite 8.3.5 (vinext), React 19.3.1. Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`. Exact versions of every opponent package are pinned in `bench/package.json`.
 - Every app is installed with `bun install` into a fresh copy under `bench/.work/` (the copy gets a `package.json` built from `bench/package.json`). Nuxt depends on `nuxt` and `vue`; Next.js on `next`, `react` and `react-dom`; vinext on `vinext`, `vite`, `@vitejs/plugin-react`, `@vitejs/plugin-rsc`, `react-server-dom-webpack`, `react` and `react-dom` (the packages vinext's README lists for the App Router; `next` is not installed); TanStack Start on `@tanstack/react-start`, `@tanstack/react-router`, `nitro`, `vite`, `@vitejs/plugin-react`, `react` and `react-dom` (the packages its Vite setup and its deployment guide list for a Node server); Astro on `astro`, `@astrojs/node`, `@astrojs/react`, `react` and `react-dom`. The Hamur Vue app depends on `vue`, the Hamur React app on `react` and `react-dom`; both get `hamur` and the adapters symlinked from the workspace with `linkPackages` (`tests/utils/app.ts`), so their source size is listed next to the install size instead of inside it.
 - The Hamur React copy is installed with `react` and `react-dom` so the install size counts them, and then those two folders are replaced by the workspace's copies, so the adapter and the app share one React instance at run time.
@@ -108,60 +108,60 @@ Read the figures as relative: `oha` and the server share one machine, a figure m
 
 | Server                                  | Route    | Run | Load before (1/5/15 min) | req/s | p99 (ms) |     200 / total |
 | --------------------------------------- | -------- | --: | ------------------------ | ----: | -------: | --------------: |
-| Nuxt, node (default preset)             | `/`      |   1 | 0.94 0.27 0.10           | 2,343 |     40.7 | 23,382 / 23,382 |
-| Nuxt, node (default preset)             | `/`      |   2 | 1.16 0.35 0.13           | 2,650 |     36.3 | 26,454 / 26,454 |
-| Nuxt, node (default preset)             | `/`      |   3 | 1.14 0.37 0.14           | 2,657 |     34.4 | 26,532 / 26,532 |
-| Nuxt, node (default preset)             | `/posts` |   1 | 1.12 0.40 0.15           | 2,005 |     38.8 | 20,006 / 20,006 |
-| Nuxt, node (default preset)             | `/posts` |   2 | 1.39 0.48 0.18           | 1,690 |     49.6 | 16,856 / 16,856 |
-| Nuxt, node (default preset)             | `/posts` |   3 | 1.33 0.50 0.19           | 1,545 |     47.3 | 15,400 / 15,400 |
-| Hamur, bun preset on Bun                | `/`      |   1 | 1.41 0.56 0.21           | 3,314 |     23.1 | 33,099 / 33,099 |
-| Hamur, bun preset on Bun                | `/`      |   2 | 1.43 0.59 0.23           | 3,256 |     21.6 | 32,519 / 32,519 |
-| Hamur, bun preset on Bun                | `/`      |   3 | 1.44 0.62 0.24           | 3,257 |     28.3 | 32,527 / 32,527 |
-| Hamur, bun preset on Bun                | `/posts` |   1 | 1.34 0.64 0.25           | 2,274 |     30.6 | 22,698 / 22,698 |
-| Hamur, bun preset on Bun                | `/posts` |   2 | 1.29 0.65 0.26           | 2,230 |     38.1 | 22,251 / 22,251 |
-| Hamur, bun preset on Bun                | `/posts` |   3 | 1.24 0.66 0.27           | 2,286 |     30.2 | 22,811 / 22,811 |
-| Hamur, node preset on Node              | `/`      |   1 | 1.77 0.81 0.33           | 1,666 |     46.2 | 16,617 / 16,617 |
-| Hamur, node preset on Node              | `/`      |   2 | 1.66 0.82 0.33           | 1,793 |     45.3 | 17,884 / 17,884 |
-| Hamur, node preset on Node              | `/`      |   3 | 1.55 0.83 0.34           | 1,788 |     49.4 | 17,830 / 17,830 |
-| Hamur, node preset on Node              | `/posts` |   1 | 1.43 0.83 0.35           | 1,180 |     72.7 | 11,748 / 11,748 |
-| Hamur, node preset on Node              | `/posts` |   2 | 1.37 0.84 0.36           | 1,191 |     69.8 | 11,861 / 11,861 |
-| Hamur, node preset on Node              | `/posts` |   3 | 1.31 0.85 0.37           | 1,215 |     70.2 | 12,105 / 12,105 |
-| Next.js, next start on Node             | `/`      |   1 | 1.24 0.86 0.38           |   615 |    111.7 |   6,104 / 6,104 |
-| Next.js, next start on Node             | `/`      |   2 | 1.65 0.96 0.42           |   717 |     93.5 |   7,118 / 7,118 |
-| Next.js, next start on Node             | `/`      |   3 | 1.62 0.98 0.43           |   742 |     85.9 |   7,373 / 7,373 |
-| Next.js, next start on Node             | `/posts` |   1 | 1.64 1.01 0.45           |   527 |    119.2 |   5,220 / 5,220 |
-| Next.js, next start on Node             | `/posts` |   2 | 1.62 1.03 0.46           |   572 |    108.9 |   5,667 / 5,667 |
-| Next.js, next start on Node             | `/posts` |   3 | 1.53 1.03 0.47           |   601 |    101.5 |   5,958 / 5,958 |
-| vinext, vinext start on Node            | `/`      |   1 | 1.56 1.06 0.49           |   356 |    186.2 |   3,515 / 3,515 |
-| vinext, vinext start on Node            | `/`      |   2 | 1.47 1.06 0.49           |   398 |    191.4 |   3,928 / 3,928 |
-| vinext, vinext start on Node            | `/`      |   3 | 1.40 1.05 0.50           |   403 |    197.9 |   3,978 / 3,978 |
-| vinext, vinext start on Node            | `/posts` |   1 | 1.39 1.07 0.51           |   341 |    207.2 |   3,356 / 3,356 |
-| vinext, vinext start on Node            | `/posts` |   2 | 1.33 1.07 0.52           |   384 |    211.0 |   3,788 / 3,788 |
-| vinext, vinext start on Node            | `/posts` |   3 | 1.28 1.06 0.53           |   361 |    197.3 |   3,557 / 3,557 |
-| TanStack Start, Nitro server on Node    | `/`      |   1 | 1.56 1.14 0.56           | 3,089 |     25.1 | 30,848 / 30,848 |
-| TanStack Start, Nitro server on Node    | `/`      |   2 | 1.48 1.14 0.57           | 3,240 |     24.2 | 32,354 / 32,354 |
-| TanStack Start, Nitro server on Node    | `/`      |   3 | 1.40 1.13 0.57           | 3,435 |     22.1 | 34,303 / 34,303 |
-| TanStack Start, Nitro server on Node    | `/posts` |   1 | 1.34 1.13 0.58           | 2,714 |     29.0 | 27,091 / 27,091 |
-| TanStack Start, Nitro server on Node    | `/posts` |   2 | 1.29 1.12 0.58           | 2,712 |     28.9 | 27,080 / 27,080 |
-| TanStack Start, Nitro server on Node    | `/posts` |   3 | 1.25 1.12 0.59           | 2,763 |     28.1 | 27,591 / 27,591 |
-| Astro, @astrojs/node standalone on Node | `/`      |   1 | 1.11 1.09 0.59           | 3,335 |     20.3 | 33,311 / 33,311 |
-| Astro, @astrojs/node standalone on Node | `/`      |   2 | 1.09 1.09 0.59           | 3,356 |     20.9 | 33,518 / 33,518 |
-| Astro, @astrojs/node standalone on Node | `/`      |   3 | 1.24 1.12 0.61           | 3,363 |     21.5 | 33,581 / 33,581 |
-| Astro, @astrojs/node standalone on Node | `/posts` |   1 | 1.19 1.12 0.61           | 3,734 |     19.0 | 37,294 / 37,294 |
-| Astro, @astrojs/node standalone on Node | `/posts` |   2 | 1.16 1.11 0.62           | 3,788 |     17.4 | 37,830 / 37,830 |
-| Astro, @astrojs/node standalone on Node | `/posts` |   3 | 1.22 1.13 0.63           | 3,763 |     18.7 | 37,585 / 37,585 |
-| Hamur React, bun preset on Bun          | `/`      |   1 | 1.25 1.14 0.64           | 4,250 |     15.5 | 42,464 / 42,464 |
-| Hamur React, bun preset on Bun          | `/`      |   2 | 1.21 1.13 0.65           | 4,356 |     15.4 | 43,520 / 43,520 |
-| Hamur React, bun preset on Bun          | `/`      |   3 | 1.18 1.13 0.65           | 4,385 |     14.4 | 43,799 / 43,799 |
-| Hamur React, bun preset on Bun          | `/posts` |   1 | 1.28 1.15 0.67           | 2,777 |     23.3 | 27,723 / 27,723 |
-| Hamur React, bun preset on Bun          | `/posts` |   2 | 1.23 1.15 0.67           | 2,783 |     25.0 | 27,784 / 27,784 |
-| Hamur React, bun preset on Bun          | `/posts` |   3 | 1.20 1.14 0.67           | 2,767 |     23.2 | 27,630 / 27,630 |
-| Hamur React, node preset on Node        | `/`      |   1 | 1.15 1.13 0.68           | 2,254 |     37.7 | 22,492 / 22,492 |
-| Hamur React, node preset on Node        | `/`      |   2 | 1.75 1.26 0.73           | 2,354 |     36.5 | 23,495 / 23,495 |
-| Hamur React, node preset on Node        | `/`      |   3 | 1.63 1.25 0.73           | 2,362 |     36.6 | 23,572 / 23,572 |
-| Hamur React, node preset on Node        | `/posts` |   1 | 1.54 1.24 0.73           | 1,563 |     58.6 | 15,581 / 15,581 |
-| Hamur React, node preset on Node        | `/posts` |   2 | 1.75 1.30 0.76           | 1,579 |     58.9 | 15,738 / 15,738 |
-| Hamur React, node preset on Node        | `/posts` |   3 | 1.71 1.31 0.77           | 1,572 |     57.8 | 15,677 / 15,677 |
+| Nuxt, node (default preset)             | `/`      |   1 | 0.69 0.20 0.07           | 1,727 |     53.3 | 17,219 / 17,219 |
+| Nuxt, node (default preset)             | `/`      |   2 | 0.98 0.28 0.10           | 1,960 |     54.5 | 19,560 / 19,560 |
+| Nuxt, node (default preset)             | `/`      |   3 | 0.98 0.31 0.11           | 2,056 |     43.9 | 20,519 / 20,519 |
+| Nuxt, node (default preset)             | `/posts` |   1 | 1.28 0.39 0.14           | 1,865 |     47.5 | 18,598 / 18,598 |
+| Nuxt, node (default preset)             | `/posts` |   2 | 1.17 0.40 0.15           | 1,816 |     44.6 | 18,118 / 18,118 |
+| Nuxt, node (default preset)             | `/posts` |   3 | 1.22 0.44 0.16           | 1,832 |     49.0 | 18,269 / 18,269 |
+| Hamur, bun preset on Bun                | `/`      |   1 | 1.54 0.55 0.20           | 3,947 |     24.7 | 39,432 / 39,432 |
+| Hamur, bun preset on Bun                | `/`      |   2 | 1.45 0.56 0.21           | 4,111 |     23.8 | 41,066 / 41,066 |
+| Hamur, bun preset on Bun                | `/`      |   3 | 1.38 0.58 0.22           | 3,658 |     25.8 | 36,535 / 36,535 |
+| Hamur, bun preset on Bun                | `/posts` |   1 | 1.38 0.61 0.24           | 2,667 |     35.2 | 26,629 / 26,629 |
+| Hamur, bun preset on Bun                | `/posts` |   2 | 1.40 0.64 0.25           | 2,722 |     34.8 | 27,170 / 27,170 |
+| Hamur, bun preset on Bun                | `/posts` |   3 | 1.34 0.66 0.26           | 2,546 |     36.9 | 25,419 / 25,419 |
+| Hamur, node preset on Node              | `/`      |   1 | 1.90 0.81 0.32           | 1,746 |     50.4 | 17,417 / 17,417 |
+| Hamur, node preset on Node              | `/`      |   2 | 1.76 0.81 0.33           | 1,631 |     53.2 | 16,264 / 16,264 |
+| Hamur, node preset on Node              | `/`      |   3 | 1.88 0.87 0.35           | 1,771 |     51.4 | 17,664 / 17,664 |
+| Hamur, node preset on Node              | `/posts` |   1 | 1.69 0.88 0.36           | 1,245 |     72.4 | 12,401 / 12,401 |
+| Hamur, node preset on Node              | `/posts` |   2 | 1.66 0.90 0.37           | 1,452 |     63.8 | 14,468 / 14,468 |
+| Hamur, node preset on Node              | `/posts` |   3 | 1.63 0.92 0.39           | 1,413 |     61.5 | 14,084 / 14,084 |
+| Next.js, next start on Node             | `/`      |   1 | 1.57 0.94 0.40           |   922 |     67.8 |   9,170 / 9,170 |
+| Next.js, next start on Node             | `/`      |   2 | 1.48 0.94 0.41           | 1,033 |     58.3 | 10,286 / 10,286 |
+| Next.js, next start on Node             | `/`      |   3 | 1.71 1.01 0.44           |   873 |     81.4 |   8,679 / 8,679 |
+| Next.js, next start on Node             | `/posts` |   1 | 1.63 1.03 0.45           |   810 |     75.5 |   8,053 / 8,053 |
+| Next.js, next start on Node             | `/posts` |   2 | 1.61 1.04 0.46           |   826 |     72.7 |   8,217 / 8,217 |
+| Next.js, next start on Node             | `/posts` |   3 | 1.51 1.04 0.47           |   791 |     79.4 |   7,858 / 7,858 |
+| vinext, vinext start on Node            | `/`      |   1 | 1.33 1.02 0.47           |   465 |    152.2 |   4,598 / 4,598 |
+| vinext, vinext start on Node            | `/`      |   2 | 1.28 1.02 0.48           |   477 |    184.5 |   4,720 / 4,720 |
+| vinext, vinext start on Node            | `/`      |   3 | 1.80 1.14 0.52           |   470 |    168.8 |   4,656 / 4,656 |
+| vinext, vinext start on Node            | `/posts` |   1 | 1.90 1.19 0.55           |   371 |    224.2 |   3,661 / 3,661 |
+| vinext, vinext start on Node            | `/posts` |   2 | 1.91 1.22 0.57           |   372 |    232.1 |   3,669 / 3,669 |
+| vinext, vinext start on Node            | `/posts` |   3 | 2.31 1.33 0.61           |   387 |    213.0 |   3,823 / 3,823 |
+| TanStack Start, Nitro server on Node    | `/`      |   1 | 2.56 1.43 0.66           | 3,057 |     26.0 | 30,528 / 30,528 |
+| TanStack Start, Nitro server on Node    | `/`      |   2 | 2.40 1.43 0.66           | 3,562 |     22.2 | 35,578 / 35,578 |
+| TanStack Start, Nitro server on Node    | `/`      |   3 | 2.19 1.42 0.67           | 3,433 |     21.9 | 34,292 / 34,292 |
+| TanStack Start, Nitro server on Node    | `/posts` |   1 | 2.00 1.40 0.67           | 2,703 |     29.6 | 26,984 / 26,984 |
+| TanStack Start, Nitro server on Node    | `/posts` |   2 | 1.93 1.41 0.68           | 2,595 |     31.5 | 25,905 / 25,905 |
+| TanStack Start, Nitro server on Node    | `/posts` |   3 | 1.79 1.39 0.69           | 2,663 |     29.8 | 26,590 / 26,590 |
+| Astro, @astrojs/node standalone on Node | `/`      |   1 | 1.81 1.42 0.71           | 2,826 |     29.8 | 28,212 / 28,212 |
+| Astro, @astrojs/node standalone on Node | `/`      |   2 | 1.68 1.41 0.71           | 3,099 |     22.8 | 30,950 / 30,950 |
+| Astro, @astrojs/node standalone on Node | `/`      |   3 | 1.89 1.46 0.74           | 3,167 |     21.7 | 31,626 / 31,626 |
+| Astro, @astrojs/node standalone on Node | `/posts` |   1 | 2.32 1.58 0.79           | 3,701 |     17.8 | 36,966 / 36,966 |
+| Astro, @astrojs/node standalone on Node | `/posts` |   2 | 2.20 1.58 0.80           | 3,577 |     19.4 | 35,729 / 35,729 |
+| Astro, @astrojs/node standalone on Node | `/posts` |   3 | 2.01 1.56 0.80           | 3,523 |     20.6 | 35,191 / 35,191 |
+| Hamur React, bun preset on Bun          | `/`      |   1 | 1.86 1.55 0.81           | 3,883 |     18.5 | 38,790 / 38,790 |
+| Hamur React, bun preset on Bun          | `/`      |   2 | 1.73 1.53 0.81           | 3,959 |     17.5 | 39,543 / 39,543 |
+| Hamur React, bun preset on Bun          | `/`      |   3 | 1.62 1.51 0.82           | 4,016 |     17.4 | 40,119 / 40,119 |
+| Hamur React, bun preset on Bun          | `/posts` |   1 | 1.56 1.51 0.83           | 2,609 |     25.1 | 26,047 / 26,047 |
+| Hamur React, bun preset on Bun          | `/posts` |   2 | 1.63 1.52 0.84           | 2,719 |     23.9 | 27,142 / 27,142 |
+| Hamur React, bun preset on Bun          | `/posts` |   3 | 1.53 1.50 0.84           | 2,693 |     26.2 | 26,880 / 26,880 |
+| Hamur React, node preset on Node        | `/`      |   1 | 1.82 1.56 0.87           | 2,292 |     37.1 | 22,875 / 22,875 |
+| Hamur React, node preset on Node        | `/`      |   2 | 1.69 1.54 0.87           | 2,359 |     37.3 | 23,545 / 23,545 |
+| Hamur React, node preset on Node        | `/`      |   3 | 1.67 1.54 0.88           | 2,275 |     38.1 | 22,708 / 22,708 |
+| Hamur React, node preset on Node        | `/posts` |   1 | 1.56 1.53 0.88           | 1,623 |     56.9 | 16,182 / 16,182 |
+| Hamur React, node preset on Node        | `/posts` |   2 | 1.55 1.52 0.89           | 1,675 |     54.2 | 16,702 / 16,702 |
+| Hamur React, node preset on Node        | `/posts` |   3 | 1.51 1.52 0.90           | 1,651 |     54.3 | 16,459 / 16,459 |
 
 <!-- frameworks:end -->
 
@@ -179,40 +179,40 @@ Hamur's built-in GraphQL against its size and speed budget, and against graphql-
 | Server gzip, `documents: "trusted"`, introspection off                              |  ≤ 13 KB |                               13.2 KB | **missed** |
 | Introspection on, added to `any`                                                    |   ≤ 4 KB |                                2.6 KB | within     |
 | Introspection on, added to `trusted`                                                |   ≤ 4 KB |                                2.7 KB | within     |
-| Cached query, req/s against `/api/posts`                                            |   ≥ 85 % | 241.5 % (rounds: 244.5, 240.2, 241.5) | within     |
-| Cache miss of the 3 KB document (parse, validate, limits), median of 1000 on Bun    | ≤ 0.3 ms |                              0.087 ms | within     |
-| First GraphQL request after start, over the cold start without GraphQL, median of 7 |  ≤ 15 ms |                               -4.6 ms | within     |
+| Cached query, req/s against `/api/posts`                                            |   ≥ 85 % | 214.4 % (rounds: 188.2, 224.4, 214.4) | within     |
+| Cache miss of the 3 KB document (parse, validate, limits), median of 1000 on Bun    | ≤ 0.3 ms |                              0.307 ms | **missed** |
+| First GraphQL request after start, over the cold start without GraphQL, median of 7 |  ≤ 15 ms |                               -3.0 ms | within     |
 
 ### Cached query: Hamur and graphql-yoga
 
 |                                                             | Hamur `/api/posts` | Hamur GraphQL | graphql-yoga GraphQL |
 | ----------------------------------------------------------- | -----------------: | ------------: | -------------------: |
-| req/s, median of 3                                          |              5,876 |        14,144 |                8,604 |
-| p99 latency (ms), median of 3                               |               11.6 |           6.7 |                 11.3 |
-| req/s as % of `/api/posts` (median of the per-round ratios) |                100 |         241.5 |                146.3 |
+| req/s, median of 3                                          |              5,979 |        11,868 |                7,842 |
+| p99 latency (ms), median of 3                               |               12.2 |           9.4 |                 12.3 |
+| req/s as % of `/api/posts` (median of the per-round ratios) |                100 |         214.4 |                130.9 |
 
 ### Server size and start
 
 |                                                                                         | `.output/server` gzip, without source maps (KB) | Raw (KB) | Files | Over the app without GraphQL, gzip (KB) | Same, source maps counted (KB) |
 | --------------------------------------------------------------------------------------- | ----------------------------------------------: | -------: | ----: | --------------------------------------: | -----------------------------: |
-| Without GraphQL (`server.graphql: false`, `server/graphql/` and `app/graphql/` removed) |                                           229.9 |    743.2 |     6 |                                       - |                              - |
-| `documents: "any"`, introspection off                                                   |                                           257.1 |    853.9 |     8 |                                    27.2 |                           95.4 |
-| `documents: "any"`, introspection on                                                    |                                           259.6 |    863.3 |     8 |                                    29.8 |                          103.0 |
-| `documents: "trusted"`, introspection off                                               |                                           243.0 |    791.2 |     8 |                                    13.2 |                           57.1 |
-| `documents: "trusted"`, introspection on                                                |                                           245.7 |    800.6 |     8 |                                    15.9 |                           64.7 |
+| Without GraphQL (`server.graphql: false`, `server/graphql/` and `app/graphql/` removed) |                                           230.0 |    743.5 |     6 |                                       - |                              - |
+| `documents: "any"`, introspection off                                                   |                                           257.2 |    854.2 |     8 |                                    27.2 |                           95.3 |
+| `documents: "any"`, introspection on                                                    |                                           259.7 |    863.6 |     8 |                                    29.8 |                          103.0 |
+| `documents: "trusted"`, introspection off                                               |                                           243.1 |    791.5 |     8 |                                    13.2 |                           57.1 |
+| `documents: "trusted"`, introspection on                                                |                                           245.8 |    800.9 |     8 |                                    15.8 |                           64.6 |
 
 |                                                                       | Median of 7 (ms) | Runs (ms)                         |
 | --------------------------------------------------------------------- | ---------------: | --------------------------------- |
-| Cold start without GraphQL, spawn to first 200 on `/`                 |               62 | 53, 63, 62, 61, 64, 62, 64        |
-| Cold start with GraphQL, spawn to first 200 from the GraphQL endpoint |               57 | 45, 58, 57, 57, 62, 60, 57        |
-| First GraphQL request alone, after `/` already answered               |              6.7 | 6.0, 7.7, 6.6, 6.8, 6.7, 6.7, 6.8 |
+| Cold start without GraphQL, spawn to first 200 on `/`                 |               50 | 50, 53, 53, 49, 50, 50, 51        |
+| Cold start with GraphQL, spawn to first 200 from the GraphQL endpoint |               47 | 44, 48, 47, 48, 49, 46, 46        |
+| First GraphQL request alone, after `/` already answered               |              5.4 | 6.0, 5.3, 5.3, 5.4, 5.5, 5.4, 5.4 |
 
 ### How the GraphQL numbers were taken
 
-- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 1.67 1.31 0.78; at end: 1.54 1.37 0.86. Run on 2026-12-07. Bun 1.4.5, graphql-yoga 6.0.1, graphql 17.0.2, Hamur at commit 55a1cc6 (workspace, not published). Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`.
+- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 1.43 1.50 0.90; at end: 1.52 1.54 0.99. Run on 2026-12-07. Bun 1.4.5, graphql-yoga 6.0.1, graphql 17.0.2, Hamur at commit f4dcc26 (workspace, not published). Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`.
 - Size: each variant is a copy of `bench/hamur-graphql-app` built with `bun packages/hamur/bin/hamur.ts build . --preset bun`; the number is the sum of every file under `.output/server` except the `.map` source maps (they are not code that runs), each gzipped alone at level 6 (the rule the client JS numbers use), minus the same sum for the app built with `server.graphql: false` and `server/graphql/` and `app/graphql/` removed. The last column of the size table counts the source maps as well, for the reading of the rule that includes them. A KB is 1024 bytes. `server/api/posts.get.ts` and `server/utils/data.ts` stay in all builds.
 - Throughput: the Hamur app (bun preset, `documents: "any"`, introspection off) and graphql-yoga (`bun server.ts`, `createYoga` with `graphiql: false` and `logging: false`, endpoint `/api/graphql`) run on Bun at the same time; both are warmed for 3 s. Then, 3 rounds, each round runs `/api/posts`, the Hamur GraphQL POST and the yoga GraphQL POST one after another with the settings of the tables above (`-z 10s -c 50`; the POST adds `-m POST -T application/json -d '{"query":"query Posts {\n  posts(first: 20) {\n    id\n    title\n    author {\n      name\n    }\n  }\n}"}'`), so the three members of a round share one load window. The ratio is taken inside each round and the table shows the median of the 3 ratios. The query is sent as a `query` string, so after the first request it is served from the document cache.
-- Cache miss: in one Bun process, `parse` (with `limits.tokens`), `validate` (suggestions off, introspection off), `checkStaticLimits` (depth, aliases) and `checkCost` of the default limits, on the schema loaded with `loadSchema` from the compact schema `buildSchema` returns, for `bench/graphql-miss.graphql` (3,002 bytes, 29 aliases, 2 fragments). 200 runs warm up, then 1000 are timed one by one with `performance.now()`; the median is shown, the 95th percentile was 0.144 ms and the slowest 1.064 ms.
+- Cache miss: in one Bun process, `parse` (with `limits.tokens`), `validate` (suggestions off, introspection off), `checkStaticLimits` (depth, aliases) and `checkCost` of the default limits, on the schema loaded with `loadSchema` from the compact schema `buildSchema` returns, for `bench/graphql-miss.graphql` (3,002 bytes, 29 aliases, 2 fragments). 200 runs warm up, then 1000 are timed one by one with `performance.now()`; the median is shown, the 95th percentile was 0.568 ms and the slowest 8.213 ms.
 - First request: the cold start with GraphQL is the wall time from spawning `bun .output/server/index.mjs` until the first `POST /api/graphql` answers 200 with the posts (polled every 2 ms); the one without GraphQL is the time until the first `GET /` answers 200, as in the cold start rows above. The difference of the two medians is the budget figure. The last row is the latency of the first GraphQL POST on a server that already answered `GET /`.
 - Every figure here moves with machine load, the cache-miss time and the req/s ratio most. Read a result within 10 % of its budget as undecided until it is repeated on a quiet machine; a result far past a budget is a miss at any load.
 - graphql-yoga runs on Bun through `Bun.serve({ fetch: yoga })`, as its documentation recommends for Bun. It keeps its defaults (parser and validation caches, introspection allowed); only the GraphiQL page and its logger are off.
@@ -221,15 +221,15 @@ Hamur's built-in GraphQL against its size and speed budget, and against graphql-
 
 | Server           | Round | Load before (1/5/15 min) |  req/s | p99 (ms) |       200 / total |
 | ---------------- | ----: | ------------------------ | -----: | -------: | ----------------: |
-| hamur /api/posts |     1 | 1.56 1.31 0.79           |  5,742 |     12.4 |   57,389 / 57,389 |
-| hamur graphql    |     1 | 1.56 1.32 0.80           | 14,039 |      6.8 | 140,366 / 140,366 |
-| yoga graphql     |     1 | 1.55 1.32 0.80           |  8,637 |     11.3 |   86,326 / 86,326 |
-| hamur /api/posts |     2 | 1.46 1.31 0.81           |  5,887 |     11.6 |   58,837 / 58,837 |
-| hamur graphql    |     2 | 1.51 1.33 0.82           | 14,144 |      6.7 | 141,418 / 141,418 |
-| yoga graphql     |     2 | 1.59 1.35 0.84           |  8,604 |     11.4 |   85,996 / 85,996 |
-| hamur /api/posts |     3 | 1.58 1.36 0.84           |  5,876 |     11.5 |   58,721 / 58,721 |
-| hamur graphql    |     3 | 1.65 1.38 0.86           | 14,186 |      6.7 | 141,832 / 141,832 |
-| yoga graphql     |     3 | 1.55 1.37 0.86           |  8,593 |     11.3 |   85,899 / 85,899 |
+| hamur /api/posts |     1 | 1.49 1.51 0.91           |  6,305 |     11.2 |   63,014 / 63,014 |
+| hamur graphql    |     1 | 1.42 1.49 0.91           | 11,868 |     12.1 | 118,656 / 118,656 |
+| yoga graphql     |     1 | 1.51 1.51 0.93           |  8,252 |     11.8 |   82,491 / 82,491 |
+| hamur /api/posts |     2 | 1.51 1.51 0.93           |  5,979 |     12.2 |   59,755 / 59,755 |
+| hamur graphql    |     2 | 1.81 1.57 0.96           | 13,419 |      7.2 | 134,164 / 134,164 |
+| yoga graphql     |     2 | 1.71 1.56 0.97           |  7,842 |     12.3 |   78,382 / 78,382 |
+| hamur /api/posts |     3 | 1.68 1.56 0.97           |  4,864 |     18.8 |   48,596 / 48,596 |
+| hamur graphql    |     3 | 1.72 1.57 0.98           | 10,425 |      9.4 | 104,231 / 104,231 |
+| yoga graphql     |     3 | 1.61 1.55 0.99           |  5,278 |     18.1 |   52,812 / 52,812 |
 
 <!-- graphql:end -->
 
@@ -243,22 +243,22 @@ What the observability features cost on the React app of the tables above (`benc
 
 |                                                                   | SSR `/`, req/s, median of 5 | Lowest to highest req/s | SSR `/`, p99 latency (ms), median | req/s against the reference median |
 | ----------------------------------------------------------------- | --------------------------: | ----------------------: | --------------------------------: | ---------------------------------: |
-| Reference: the SSR `/` build of the React table                   |                       3,906 |          3,765 to 4,361 |                              17.7 |                                  - |
-| Defaults, a second build of the same app                          |                       3,856 |          3,704 to 4,246 |                              18.1 |                             -1.3 % |
-| `server.requestLog: true`                                         |                       3,677 |          3,433 to 4,018 |                              18.8 |                             -5.9 % |
-| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter |                       3,609 |          3,352 to 3,900 |                              18.2 |                             -7.6 % |
+| Reference: the SSR `/` build of the React table                   |                       4,013 |          3,594 to 4,189 |                              17.4 |                                  - |
+| Defaults, a second build of the same app                          |                       3,952 |          3,610 to 4,087 |                              19.3 |                             -1.5 % |
+| `server.requestLog: true`                                         |                       3,987 |          3,779 to 4,058 |                              17.7 |                             -0.6 % |
+| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter |                       3,782 |          3,570 to 3,934 |                              17.7 |                             -5.7 % |
 
 ### Hamur, node preset, on Node
 
 |                                                                   | SSR `/`, req/s, median of 5 | Lowest to highest req/s | SSR `/`, p99 latency (ms), median | req/s against the reference median |
 | ----------------------------------------------------------------- | --------------------------: | ----------------------: | --------------------------------: | ---------------------------------: |
-| Reference: the SSR `/` build of the React table                   |                       2,157 |          1,887 to 2,256 |                              40.0 |                                  - |
-| Defaults, a second build of the same app                          |                       2,141 |          1,996 to 2,230 |                              39.7 |                             -0.7 % |
-| `server.requestLog: true`                                         |                       2,078 |          1,802 to 2,159 |                              43.0 |                             -3.7 % |
-| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter |                       1,934 |          1,790 to 2,040 |                              42.5 |                            -10.3 % |
+| Reference: the SSR `/` build of the React table                   |                       2,071 |          1,810 to 2,250 |                              40.6 |                                  - |
+| Defaults, a second build of the same app                          |                       2,164 |          1,898 to 2,308 |                              39.5 |                             +4.5 % |
+| `server.requestLog: true`                                         |                       2,048 |          2,020 to 2,150 |                              40.3 |                             -1.1 % |
+| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter |                       2,012 |          1,774 to 2,075 |                              40.3 |                             -2.8 % |
 
-- Acceptance: the median of the defaults row sits inside the lowest to highest range of the reference row of the same run. bun preset, on Bun: defaults 3,856 req/s, reference range 3,765 to 4,361 req/s, inside; node preset, on Node: defaults 2,141 req/s, reference range 1,887 to 2,256 req/s, inside.
-- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 1.54 1.37 0.86; at end: 1.22 1.31 1.03. Run on 2026-12-07. Bun 1.4.5, Node v22.23.4, Hamur at commit 55a1cc6 (workspace, not published). Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`.
+- Acceptance: the median of the defaults row sits inside the lowest to highest range of the reference row of the same run. bun preset, on Bun: defaults 3,952 req/s, reference range 3,594 to 4,189 req/s, inside; node preset, on Node: defaults 2,164 req/s, reference range 1,810 to 2,250 req/s, inside.
+- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 1.52 1.54 0.99; at end: 1.45 1.52 1.19. Run on 2026-12-07. Bun 1.4.5, Node v22.23.4, Hamur at commit f4dcc26 (workspace, not published). Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`.
 - Variants: four builds of `bench/hamur-react-app` per preset (`bun packages/hamur/bin/hamur.ts build . --preset bun` and `--preset node`), each with its own `hamur.config.ts`: `export default { framework: "react" }` for the reference and the defaults, with `server: { requestLog: true }` for the request log, and with `server: { tracing: { sample: 1, otlp: false } }` plus a server plugin that calls `server.addSpanExporter({ export: async () => {} })` for tracing. With `sample: 1` every request makes a request span and its child spans, and each ended span goes to the exporter's queue. The request log writes one line per request to the server's standard output, which the harness sends to `/dev/null`.
 - Throughput: all 8 servers run at the same time. Each is warmed for 3 s on `/`, then 5 rounds run one after another (every server once per round, in a fixed order), `-z 10s -c 50` with the oha image above. Every round visits every variant, so a load spike of the host lands on all of them; the table shows the median of the 5 rounds and the lowest and highest values.
 - Read the figures as relative: `oha` and the server share one machine, a figure moves with its load (recorded before every run), and a difference inside a row's own range is noise.
@@ -267,46 +267,46 @@ What the observability features cost on the React app of the tables above (`benc
 
 | Server                                                                  | Round | Load before (1/5/15 min) | req/s | p99 (ms) |     200 / total |
 | ----------------------------------------------------------------------- | ----: | ------------------------ | ----: | -------: | --------------: |
-| Reference: the SSR `/` build of the React table, bun                    |     1 | 1.61 1.40 0.89           | 4,361 |     14.8 | 43,565 / 43,565 |
-| Reference: the SSR `/` build of the React table, node                   |     1 | 1.52 1.39 0.89           | 2,198 |     37.2 | 21,930 / 21,930 |
-| Defaults, a second build of the same app, bun                           |     1 | 1.51 1.39 0.90           | 4,246 |     15.8 | 42,421 / 42,421 |
-| Defaults, a second build of the same app, node                          |     1 | 1.59 1.41 0.91           | 2,193 |     37.5 | 21,883 / 21,883 |
-| `server.requestLog: true`, bun                                          |     1 | 1.50 1.40 0.92           | 4,018 |     16.9 | 40,129 / 40,129 |
-| `server.requestLog: true`, node                                         |     1 | 1.43 1.38 0.92           | 2,078 |     40.6 | 20,730 / 20,730 |
-| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, bun  |     1 | 1.36 1.37 0.92           | 3,900 |     17.3 | 38,961 / 38,961 |
-| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, node |     1 | 1.38 1.38 0.92           | 1,894 |     41.4 | 18,890 / 18,890 |
-| Reference: the SSR `/` build of the React table, bun                    |     2 | 1.32 1.36 0.92           | 3,850 |     18.2 | 38,463 / 38,463 |
-| Reference: the SSR `/` build of the React table, node                   |     2 | 1.27 1.35 0.93           | 1,887 |     45.5 | 18,824 / 18,824 |
-| Defaults, a second build of the same app, bun                           |     2 | 1.31 1.36 0.93           | 3,755 |     19.3 | 37,512 / 37,512 |
-| Defaults, a second build of the same app, node                          |     2 | 1.41 1.38 0.94           | 1,996 |     43.7 | 19,914 / 19,914 |
-| `server.requestLog: true`, bun                                          |     2 | 1.34 1.36 0.94           | 3,433 |     19.9 | 34,289 / 34,289 |
-| `server.requestLog: true`, node                                         |     2 | 1.37 1.37 0.95           | 1,802 |     48.4 | 17,975 / 17,975 |
-| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, bun  |     2 | 1.31 1.36 0.95           | 3,352 |     21.4 | 33,486 / 33,486 |
-| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, node |     2 | 1.26 1.34 0.95           | 1,790 |     50.2 | 17,852 / 17,852 |
-| Reference: the SSR `/` build of the React table, bun                    |     3 | 1.22 1.33 0.95           | 3,765 |     20.0 | 37,604 / 37,604 |
-| Reference: the SSR `/` build of the React table, node                   |     3 | 1.19 1.32 0.95           | 2,082 |     42.8 | 20,777 / 20,777 |
-| Defaults, a second build of the same app, bun                           |     3 | 1.16 1.31 0.96           | 3,856 |     18.1 | 38,523 / 38,523 |
-| Defaults, a second build of the same app, node                          |     3 | 1.14 1.30 0.96           | 2,141 |     39.7 | 21,364 / 21,364 |
-| `server.requestLog: true`, bun                                          |     3 | 1.12 1.29 0.96           | 3,677 |     18.5 | 36,729 / 36,729 |
-| `server.requestLog: true`, node                                         |     3 | 1.10 1.28 0.96           | 2,010 |     43.1 | 20,051 / 20,051 |
-| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, bun  |     3 | 1.24 1.30 0.97           | 3,609 |     18.2 | 36,049 / 36,049 |
-| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, node |     3 | 1.28 1.31 0.98           | 1,934 |     43.7 | 19,291 / 19,291 |
-| Reference: the SSR `/` build of the React table, bun                    |     4 | 1.24 1.30 0.98           | 3,906 |     17.6 | 39,019 / 39,019 |
-| Reference: the SSR `/` build of the React table, node                   |     4 | 1.20 1.29 0.98           | 2,256 |     37.2 | 22,521 / 22,521 |
-| Defaults, a second build of the same app, bun                           |     4 | 1.32 1.31 0.99           | 4,057 |     16.6 | 40,529 / 40,529 |
-| Defaults, a second build of the same app, node                          |     4 | 1.27 1.30 0.99           | 2,230 |     37.4 | 22,253 / 22,253 |
-| `server.requestLog: true`, bun                                          |     4 | 1.60 1.37 1.02           | 3,814 |     18.8 | 38,092 / 38,092 |
-| `server.requestLog: true`, node                                         |     4 | 1.60 1.39 1.03           | 2,096 |     41.0 | 20,911 / 20,911 |
-| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, bun  |     4 | 1.51 1.37 1.03           | 3,582 |     20.3 | 35,775 / 35,775 |
-| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, node |     4 | 1.43 1.36 1.03           | 2,006 |     42.5 | 20,016 / 20,016 |
-| Reference: the SSR `/` build of the React table, bun                    |     5 | 1.37 1.35 1.03           | 4,031 |     17.7 | 40,271 / 40,271 |
-| Reference: the SSR `/` build of the React table, node                   |     5 | 1.39 1.36 1.03           | 2,157 |     40.0 | 21,521 / 21,521 |
-| Defaults, a second build of the same app, bun                           |     5 | 1.33 1.34 1.03           | 3,704 |     19.9 | 37,001 / 37,001 |
-| Defaults, a second build of the same app, node                          |     5 | 1.28 1.33 1.03           | 2,054 |     42.0 | 20,496 / 20,496 |
-| `server.requestLog: true`, bun                                          |     5 | 1.24 1.32 1.03           | 3,496 |     20.5 | 34,919 / 34,919 |
-| `server.requestLog: true`, node                                         |     5 | 1.36 1.34 1.04           | 2,159 |     43.0 | 21,545 / 21,545 |
-| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, bun  |     5 | 1.30 1.33 1.04           | 3,880 |     17.6 | 38,757 / 38,757 |
-| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, node |     5 | 1.25 1.32 1.04           | 2,040 |     39.6 | 20,357 / 20,357 |
+| Reference: the SSR `/` build of the React table, bun                    |     1 | 2.01 1.65 1.04           | 3,702 |     17.9 | 36,977 / 36,977 |
+| Reference: the SSR `/` build of the React table, node                   |     1 | 1.85 1.62 1.04           | 1,810 |     46.9 | 18,055 / 18,055 |
+| Defaults, a second build of the same app, bun                           |     1 | 1.72 1.60 1.04           | 3,652 |     20.3 | 36,478 / 36,478 |
+| Defaults, a second build of the same app, node                          |     1 | 1.61 1.58 1.04           | 1,898 |     43.5 | 18,937 / 18,937 |
+| `server.requestLog: true`, bun                                          |     1 | 1.52 1.56 1.04           | 3,987 |     16.4 | 39,830 / 39,830 |
+| `server.requestLog: true`, node                                         |     1 | 1.51 1.56 1.04           | 2,070 |     38.2 | 20,658 / 20,658 |
+| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, bun  |     1 | 1.43 1.54 1.04           | 3,934 |     16.6 | 39,291 / 39,291 |
+| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, node |     1 | 1.44 1.54 1.05           | 1,987 |     40.3 | 19,818 / 19,818 |
+| Reference: the SSR `/` build of the React table, bun                    |     2 | 1.37 1.52 1.05           | 4,168 |     16.6 | 41,643 / 41,643 |
+| Reference: the SSR `/` build of the React table, node                   |     2 | 1.39 1.52 1.05           | 2,246 |     37.7 | 22,416 / 22,416 |
+| Defaults, a second build of the same app, bun                           |     2 | 1.33 1.51 1.05           | 4,087 |     16.4 | 40,836 / 40,836 |
+| Defaults, a second build of the same app, node                          |     2 | 1.36 1.50 1.05           | 2,308 |     36.0 | 23,034 / 23,034 |
+| `server.requestLog: true`, bun                                          |     2 | 1.30 1.49 1.05           | 4,058 |     16.8 | 40,542 / 40,542 |
+| `server.requestLog: true`, node                                         |     2 | 1.42 1.51 1.06           | 2,150 |     37.3 | 21,453 / 21,453 |
+| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, bun  |     2 | 1.65 1.55 1.09           | 3,881 |     17.7 | 38,775 / 38,775 |
+| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, node |     2 | 1.55 1.54 1.08           | 2,075 |     39.7 | 20,705 / 20,705 |
+| Reference: the SSR `/` build of the React table, bun                    |     3 | 1.76 1.58 1.10           | 4,189 |     17.2 | 41,846 / 41,846 |
+| Reference: the SSR `/` build of the React table, node                   |     3 | 1.86 1.61 1.12           | 2,250 |     37.3 | 22,452 / 22,452 |
+| Defaults, a second build of the same app, bun                           |     3 | 1.75 1.60 1.12           | 4,061 |     18.1 | 40,574 / 40,574 |
+| Defaults, a second build of the same app, node                          |     3 | 1.63 1.58 1.12           | 2,164 |     39.5 | 21,593 / 21,593 |
+| `server.requestLog: true`, bun                                          |     3 | 1.54 1.56 1.12           | 3,838 |     19.6 | 38,337 / 38,337 |
+| `server.requestLog: true`, node                                         |     3 | 1.60 1.57 1.13           | 2,020 |     40.3 | 20,148 / 20,148 |
+| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, bun  |     3 | 1.58 1.57 1.13           | 3,570 |     19.9 | 35,657 / 35,657 |
+| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, node |     3 | 1.57 1.57 1.14           | 1,774 |     48.1 | 17,697 / 17,697 |
+| Reference: the SSR `/` build of the React table, bun                    |     4 | 1.49 1.55 1.13           | 3,594 |     20.3 | 35,904 / 35,904 |
+| Reference: the SSR `/` build of the React table, node                   |     4 | 1.73 1.60 1.15           | 1,845 |     50.5 | 18,402 / 18,402 |
+| Defaults, a second build of the same app, bun                           |     4 | 1.62 1.58 1.15           | 3,610 |     19.4 | 36,062 / 36,062 |
+| Defaults, a second build of the same app, node                          |     4 | 1.52 1.56 1.15           | 1,939 |     43.4 | 19,348 / 19,348 |
+| `server.requestLog: true`, bun                                          |     4 | 1.44 1.54 1.15           | 3,779 |     20.9 | 37,751 / 37,751 |
+| `server.requestLog: true`, node                                         |     4 | 1.37 1.52 1.15           | 2,047 |     40.4 | 20,429 / 20,429 |
+| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, bun  |     4 | 1.61 1.57 1.17           | 3,769 |     18.9 | 37,645 / 37,645 |
+| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, node |     4 | 1.60 1.57 1.17           | 2,044 |     39.2 | 20,399 / 20,399 |
+| Reference: the SSR `/` build of the React table, bun                    |     5 | 1.51 1.55 1.17           | 4,013 |     17.4 | 40,085 / 40,085 |
+| Reference: the SSR `/` build of the React table, node                   |     5 | 1.50 1.55 1.17           | 2,071 |     40.6 | 20,663 / 20,663 |
+| Defaults, a second build of the same app, bun                           |     5 | 1.50 1.55 1.18           | 3,952 |     19.3 | 39,475 / 39,475 |
+| Defaults, a second build of the same app, node                          |     5 | 1.50 1.55 1.18           | 2,289 |     36.8 | 22,841 / 22,841 |
+| `server.requestLog: true`, bun                                          |     5 | 1.51 1.55 1.18           | 3,995 |     17.7 | 39,909 / 39,909 |
+| `server.requestLog: true`, node                                         |     5 | 1.51 1.54 1.19           | 2,048 |     42.2 | 20,433 / 20,433 |
+| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, bun  |     5 | 1.43 1.53 1.19           | 3,782 |     17.6 | 37,779 / 37,779 |
+| `server.tracing: { sample: 1, otlp: false }` and a no-op exporter, node |     5 | 1.44 1.53 1.19           | 2,012 |     40.8 | 20,074 / 20,074 |
 
 <!-- observability:end -->
 
@@ -316,20 +316,20 @@ What the observability features cost on the React app of the tables above (`benc
 
 | Server                                  | SSR `/posts`, req/s, median of 5 | Lowest req/s | Highest req/s | p99 latency (ms), median |
 | --------------------------------------- | -------------------------------: | -----------: | ------------: | -----------------------: |
-| Astro, @astrojs/node standalone on Node |                            3,629 |        3,350 |         3,781 |                     19.6 |
-| Hamur React, bun preset on Bun          |                            2,646 |        2,388 |         2,724 |                     25.2 |
-| Hamur React, node preset on Node        |                            1,454 |        1,376 |         1,493 |                     62.8 |
+| Astro, @astrojs/node standalone on Node |                            3,705 |        3,536 |         3,811 |                     19.8 |
+| Hamur React, bun preset on Bun          |                            2,584 |        1,991 |         2,713 |                     25.9 |
+| Hamur React, node preset on Node        |                            1,488 |        1,328 |         1,530 |                     56.9 |
 
 |  Round | Astro req/s | Hamur bun req/s | Hamur node req/s | Hamur bun / Astro |
 | -----: | ----------: | --------------: | ---------------: | ----------------: |
-|      1 |       3,350 |           2,388 |            1,376 |             0.713 |
-|      2 |       3,612 |           2,586 |            1,454 |             0.716 |
-|      3 |       3,781 |           2,724 |            1,493 |             0.720 |
-|      4 |       3,629 |           2,646 |            1,392 |             0.729 |
-|      5 |       3,700 |           2,683 |            1,454 |             0.725 |
-| Median |             |                 |                  |             0.720 |
+|      1 |       3,786 |           2,584 |            1,328 |             0.682 |
+|      2 |       3,536 |           2,608 |            1,453 |             0.737 |
+|      3 |       3,692 |           1,991 |            1,488 |             0.539 |
+|      4 |       3,811 |           2,713 |            1,530 |             0.712 |
+|      5 |       3,705 |           2,571 |            1,530 |             0.694 |
+| Median |             |                 |                  |             0.694 |
 
-- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 1.22 1.31 1.03; at end: 1.43 1.34 1.09. Run on 2026-12-07. Bun 1.4.5, Node v22.23.4, Astro 7.3.8, Hamur at commit 55a1cc6 (workspace, not published). Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`.
+- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 1.45 1.52 1.19; at end: 1.11 1.34 1.17. Run on 2026-12-07. Bun 1.4.5, Node v22.23.4, Astro 7.3.8, Hamur at commit f4dcc26 (workspace, not published). Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`.
 - Servers: the Astro app (`bench/astro-app`, `@astrojs/node` standalone on Node) and the Hamur React app (`bench/hamur-react-app`) built with `--preset bun` and `--preset node`, started the way the React table starts them. All 3 run at the same time.
 - Throughput: each server is warmed for 3 s on `/posts`, then 5 rounds run one after another (every server once per round, in the order of the table), `-z 10s -c 50` with the oha above. The ratio is Hamur bun preset over Astro inside one round; the table shows the median of the 5 rounds and the lowest and highest values.
 - Read the figures as relative: `oha` and the server share one machine, a figure moves with its load (recorded before every run), and a difference inside a row's own range is noise.
@@ -338,21 +338,21 @@ What the observability features cost on the React app of the tables above (`benc
 
 | Server                                  | Round | Load before (1/5/15 min) | req/s | p99 (ms) |     200 / total |
 | --------------------------------------- | ----: | ------------------------ | ----: | -------: | --------------: |
-| Astro, @astrojs/node standalone on Node |     1 | 1.18 1.30 1.03           | 3,350 |     22.7 | 33,459 / 33,459 |
-| Hamur React, bun preset on Bun          |     1 | 1.16 1.29 1.03           | 2,388 |     29.7 | 23,836 / 23,836 |
-| Hamur React, node preset on Node        |     1 | 1.21 1.30 1.04           | 1,376 |     63.8 | 13,713 / 13,713 |
-| Astro, @astrojs/node standalone on Node |     2 | 1.17 1.29 1.04           | 3,612 |     19.6 | 36,082 / 36,082 |
-| Hamur React, bun preset on Bun          |     2 | 1.15 1.28 1.04           | 2,586 |     25.8 | 25,819 / 25,819 |
-| Hamur React, node preset on Node        |     2 | 1.21 1.28 1.04           | 1,454 |     61.1 | 14,491 / 14,491 |
-| Astro, @astrojs/node standalone on Node |     3 | 1.17 1.27 1.04           | 3,781 |     18.8 | 37,765 / 37,765 |
-| Hamur React, bun preset on Bun          |     3 | 1.23 1.28 1.04           | 2,724 |     24.5 | 27,193 / 27,193 |
-| Hamur React, node preset on Node        |     3 | 1.19 1.27 1.04           | 1,493 |     60.7 | 14,879 / 14,879 |
-| Astro, @astrojs/node standalone on Node |     4 | 1.23 1.28 1.05           | 3,629 |     18.9 | 36,244 / 36,244 |
-| Hamur React, bun preset on Bun          |     4 | 1.20 1.27 1.05           | 2,646 |     25.2 | 26,409 / 26,409 |
-| Hamur React, node preset on Node        |     4 | 1.65 1.36 1.08           | 1,392 |     74.1 | 13,877 / 13,877 |
-| Astro, @astrojs/node standalone on Node |     5 | 1.62 1.36 1.08           | 3,700 |     19.8 | 36,957 / 36,957 |
-| Hamur React, bun preset on Bun          |     5 | 1.60 1.37 1.09           | 2,683 |     23.7 | 26,789 / 26,789 |
-| Hamur React, node preset on Node        |     5 | 1.51 1.35 1.09           | 1,454 |     62.8 | 14,493 / 14,493 |
+| Astro, @astrojs/node standalone on Node |     1 | 1.35 1.50 1.19           | 3,786 |     17.6 | 37,824 / 37,824 |
+| Hamur React, bun preset on Bun          |     1 | 1.30 1.48 1.18           | 2,584 |     25.9 | 25,794 / 25,794 |
+| Hamur React, node preset on Node        |     1 | 1.25 1.47 1.18           | 1,328 |     67.5 | 13,233 / 13,233 |
+| Astro, @astrojs/node standalone on Node |     2 | 1.21 1.45 1.18           | 3,536 |     20.9 | 35,314 / 35,314 |
+| Hamur React, bun preset on Bun          |     2 | 1.18 1.43 1.18           | 2,608 |     25.1 | 26,032 / 26,032 |
+| Hamur React, node preset on Node        |     2 | 1.15 1.42 1.18           | 1,453 |     63.6 | 14,482 / 14,482 |
+| Astro, @astrojs/node standalone on Node |     3 | 1.21 1.42 1.18           | 3,692 |     21.0 | 36,878 / 36,878 |
+| Hamur React, bun preset on Bun          |     3 | 1.18 1.41 1.18           | 1,991 |     43.4 | 19,860 / 19,860 |
+| Hamur React, node preset on Node        |     3 | 1.15 1.40 1.18           | 1,488 |     56.9 | 14,828 / 14,828 |
+| Astro, @astrojs/node standalone on Node |     4 | 1.20 1.40 1.18           | 3,811 |     18.4 | 38,061 / 38,061 |
+| Hamur React, bun preset on Bun          |     4 | 1.25 1.40 1.18           | 2,713 |     24.0 | 27,088 / 27,088 |
+| Hamur React, node preset on Node        |     4 | 1.21 1.39 1.18           | 1,530 |     56.4 | 15,256 / 15,256 |
+| Astro, @astrojs/node standalone on Node |     5 | 1.18 1.38 1.18           | 3,705 |     19.8 | 37,010 / 37,010 |
+| Hamur React, bun preset on Bun          |     5 | 1.15 1.36 1.18           | 2,571 |     27.6 | 25,667 / 25,667 |
+| Hamur React, node preset on Node        |     5 | 1.13 1.35 1.18           | 1,530 |     56.7 | 15,255 / 15,255 |
 
 <!-- react-rounds:end -->
 
@@ -366,27 +366,27 @@ What `@hamur/i18n` costs on the React app of the tables above (`bench/hamur-reac
 
 |                                                       | SSR, req/s, median of 5 | Lowest to highest req/s | p99 latency (ms), median | req/s against the reference median |
 | ----------------------------------------------------- | ----------------------: | ----------------------: | -----------------------: | ---------------------------------: |
-| Without the module, `/posts`                          |                   2,560 |          2,319 to 2,639 |                     25.1 |                                  - |
-| With the module, 2 locales, `/posts` (default locale) |                   1,971 |          1,801 to 2,107 |                     34.6 |                            -23.0 % |
-| With the module, 2 locales, `/fr/posts`               |                   2,128 |          1,848 to 2,188 |                     35.1 |                            -16.9 % |
+| Without the module, `/posts`                          |                   2,544 |          2,026 to 2,652 |                     27.3 |                                  - |
+| With the module, 2 locales, `/posts` (default locale) |                   1,948 |          1,647 to 2,084 |                     37.2 |                            -23.4 % |
+| With the module, 2 locales, `/fr/posts`               |                   1,938 |          1,711 to 2,125 |                     38.6 |                            -23.8 % |
 
 ### Hamur, node preset, on Node
 
 |                                                       | SSR, req/s, median of 5 | Lowest to highest req/s | p99 latency (ms), median | req/s against the reference median |
 | ----------------------------------------------------- | ----------------------: | ----------------------: | -----------------------: | ---------------------------------: |
-| Without the module, `/posts`                          |                   1,397 |          1,272 to 1,478 |                     65.9 |                                  - |
-| With the module, 2 locales, `/posts` (default locale) |                   1,180 |          1,114 to 1,284 |                     71.5 |                            -15.5 % |
-| With the module, 2 locales, `/fr/posts`               |                   1,245 |          1,137 to 1,317 |                     72.1 |                            -10.8 % |
+| Without the module, `/posts`                          |                   1,361 |            896 to 1,490 |                     62.4 |                                  - |
+| With the module, 2 locales, `/posts` (default locale) |                   1,117 |            962 to 1,264 |                     78.7 |                            -17.9 % |
+| With the module, 2 locales, `/fr/posts`               |                   1,120 |            973 to 1,266 |                     75.8 |                            -17.7 % |
 
 ### Client bytes
 
 |                                         | Client JS, gzip (KB) | Client JS, raw (KB) | Files |
 | --------------------------------------- | -------------------: | ------------------: | ----: |
-| Without the module, `/posts`            |               170.89 |              491.23 |     8 |
-| With the module, 2 locales, `/fr/posts` |               181.24 |              517.79 |    11 |
-| With the module, 6 locales, `/fr/posts` |               181.52 |              520.32 |    11 |
+| Without the module, `/posts`            |               170.93 |              491.38 |     8 |
+| With the module, 2 locales, `/fr/posts` |               181.29 |              517.94 |    11 |
+| With the module, 6 locales, `/fr/posts` |               181.58 |              520.48 |    11 |
 
-- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 1.43 1.34 1.09; at end: 1.48 1.42 1.18. Run on 2026-12-07. Bun 1.4.5, Node v22.23.4, Hamur at commit 55a1cc6 (workspace, not published). Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`.
+- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 1.11 1.34 1.17; at end: 1.33 1.35 1.22. Run on 2026-12-07. Bun 1.4.5, Node v22.23.4, Hamur at commit f4dcc26 (workspace, not published). Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`.
 - Apps: `bench/hamur-react-app` three times. The plain copy is untouched. The i18n copies add `modules: [i18n]` (imported from `@hamur/i18n`), `site: { url: "https://bench.example" }`, `i18n: { locales: [...], defaultLocale: "en" }` (the first 2 of `en, fr, de, es, ar, ja`, or all 6), a `locales/<code>.json` of 26 messages per locale (a plural, a date argument and 20 plain sentences) and a `posts.tsx` that renders its heading with `useI18n().t("posts.title")`. Built with `bun packages/hamur/bin/hamur.ts build . --preset bun` and `--preset node`; the 6-locale build is for the byte count only.
 - Throughput: the 6 servers of the table run at the same time; each is warmed for 3 s, then 5 rounds run one after another (every row once per round), `-z 10s -c 50` with the oha above. Every response was checked to contain `<h2>Post 20</h2>` before the runs. A difference between rows that lies inside the reference row's lowest to highest range is noise.
 - Client bytes: the `src` of every `<script>` and the `href` of every `modulepreload` link in the HTML of the page, each fetched once and gzipped at level 6, as in the tables above. The server writes a `modulepreload` for the page's locale chunk, so that chunk is counted; the chunks of the other locales are not fetched.
@@ -395,36 +395,36 @@ What `@hamur/i18n` costs on the React app of the tables above (`bench/hamur-reac
 
 | Server                                                      | Round | Load before (1/5/15 min) | req/s | p99 (ms) |     200 / total |
 | ----------------------------------------------------------- | ----: | ------------------------ | ----: | -------: | --------------: |
-| Without the module, `/posts`, bun                           |     1 | 1.37 1.34 1.09           | 2,600 |     25.0 | 25,952 / 25,952 |
-| With the module, 2 locales, `/posts` (default locale), bun  |     1 | 1.32 1.32 1.09           | 2,107 |     31.6 | 21,018 / 21,018 |
-| With the module, 2 locales, `/fr/posts`, bun                |     1 | 1.27 1.31 1.09           | 2,164 |     28.9 | 21,593 / 21,593 |
-| Without the module, `/posts`, node                          |     1 | 1.23 1.30 1.09           | 1,312 |     70.4 | 13,074 / 13,074 |
-| With the module, 2 locales, `/posts` (default locale), node |     1 | 1.19 1.29 1.09           | 1,180 |     71.5 | 11,754 / 11,754 |
-| With the module, 2 locales, `/fr/posts`, node               |     1 | 1.24 1.30 1.09           | 1,245 |     72.1 | 12,406 / 12,406 |
-| Without the module, `/posts`, bun                           |     2 | 1.21 1.29 1.09           | 2,639 |     24.0 | 26,345 / 26,345 |
-| With the module, 2 locales, `/posts` (default locale), bun  |     2 | 1.69 1.39 1.13           | 1,959 |     52.3 | 19,547 / 19,547 |
-| With the module, 2 locales, `/fr/posts`, bun                |     2 | 1.59 1.38 1.13           | 2,188 |     35.1 | 21,832 / 21,832 |
-| Without the module, `/posts`, node                          |     2 | 1.57 1.38 1.13           | 1,478 |     61.6 | 14,733 / 14,733 |
-| With the module, 2 locales, `/posts` (default locale), node |     2 | 1.48 1.37 1.13           | 1,250 |     71.1 | 12,450 / 12,450 |
-| With the module, 2 locales, `/fr/posts`, node               |     2 | 1.41 1.36 1.13           | 1,257 |     68.6 | 12,526 / 12,526 |
-| Without the module, `/posts`, bun                           |     3 | 1.42 1.36 1.13           | 2,560 |     25.1 | 25,553 / 25,553 |
-| With the module, 2 locales, `/posts` (default locale), bun  |     3 | 1.40 1.36 1.13           | 2,021 |     33.3 | 20,164 / 20,164 |
-| With the module, 2 locales, `/fr/posts`, bun                |     3 | 1.34 1.35 1.13           | 2,128 |     32.1 | 21,237 / 21,237 |
-| Without the module, `/posts`, node                          |     3 | 1.28 1.34 1.13           | 1,397 |     65.9 | 13,920 / 13,920 |
-| With the module, 2 locales, `/posts` (default locale), node |     3 | 1.24 1.33 1.13           | 1,159 |     76.7 | 11,546 / 11,546 |
-| With the module, 2 locales, `/fr/posts`, node               |     3 | 1.20 1.32 1.12           | 1,153 |     75.4 | 11,487 / 11,487 |
-| Without the module, `/posts`, bun                           |     4 | 1.25 1.32 1.13           | 2,319 |     30.3 | 23,146 / 23,146 |
-| With the module, 2 locales, `/posts` (default locale), bun  |     4 | 1.21 1.31 1.13           | 1,801 |     39.5 | 17,962 / 17,962 |
-| With the module, 2 locales, `/fr/posts`, bun                |     4 | 1.18 1.30 1.12           | 1,848 |     39.0 | 18,431 / 18,431 |
-| Without the module, `/posts`, node                          |     4 | 1.23 1.31 1.13           | 1,272 |     66.1 | 12,667 / 12,667 |
-| With the module, 2 locales, `/posts` (default locale), node |     4 | 1.19 1.30 1.13           | 1,114 |     74.9 | 11,091 / 11,091 |
-| With the module, 2 locales, `/fr/posts`, node               |     4 | 1.16 1.29 1.12           | 1,137 |     73.9 | 11,324 / 11,324 |
-| Without the module, `/posts`, bun                           |     5 | 1.97 1.46 1.18           | 2,431 |     28.0 | 24,274 / 24,274 |
-| With the module, 2 locales, `/posts` (default locale), bun  |     5 | 1.82 1.44 1.18           | 1,971 |     34.6 | 19,669 / 19,669 |
-| With the module, 2 locales, `/fr/posts`, bun                |     5 | 1.77 1.44 1.18           | 1,906 |     37.5 | 19,017 / 19,017 |
-| Without the module, `/posts`, node                          |     5 | 1.80 1.46 1.19           | 1,446 |     60.8 | 14,413 / 14,413 |
-| With the module, 2 locales, `/posts` (default locale), node |     5 | 1.68 1.45 1.19           | 1,284 |     68.7 | 12,790 / 12,790 |
-| With the module, 2 locales, `/fr/posts`, node               |     5 | 1.57 1.43 1.19           | 1,317 |     68.3 | 13,120 / 13,120 |
+| Without the module, `/posts`, bun                           |     1 | 1.66 1.45 1.21           | 2,599 |     25.9 | 25,943 / 25,943 |
+| With the module, 2 locales, `/posts` (default locale), bun  |     1 | 1.56 1.43 1.21           | 1,948 |     45.5 | 19,432 / 19,432 |
+| With the module, 2 locales, `/fr/posts`, bun                |     1 | 1.47 1.42 1.21           | 2,125 |     34.0 | 21,207 / 21,207 |
+| Without the module, `/posts`, node                          |     1 | 1.40 1.40 1.21           | 1,361 |     65.5 | 13,561 / 13,561 |
+| With the module, 2 locales, `/posts` (default locale), node |     1 | 1.32 1.38 1.20           | 1,093 |     82.0 | 10,888 / 10,888 |
+| With the module, 2 locales, `/fr/posts`, node               |     1 | 1.27 1.37 1.20           |   973 |     96.4 |   9,678 / 9,678 |
+| Without the module, `/posts`, bun                           |     2 | 1.23 1.36 1.20           | 2,026 |     37.5 | 20,218 / 20,218 |
+| With the module, 2 locales, `/posts` (default locale), bun  |     2 | 1.20 1.35 1.19           | 1,647 |     51.9 | 16,429 / 16,429 |
+| With the module, 2 locales, `/fr/posts`, bun                |     2 | 1.17 1.33 1.19           | 1,711 |     52.5 | 17,068 / 17,068 |
+| Without the module, `/posts`, node                          |     2 | 1.14 1.32 1.19           | 1,446 |     62.4 | 14,418 / 14,418 |
+| With the module, 2 locales, `/posts` (default locale), node |     2 | 1.19 1.33 1.19           |   962 |    121.2 |   9,568 / 9,568 |
+| With the module, 2 locales, `/fr/posts`, node               |     2 | 1.16 1.32 1.19           |   989 |     91.5 |   9,840 / 9,840 |
+| Without the module, `/posts`, bun                           |     3 | 1.14 1.31 1.18           | 2,444 |     34.1 | 24,390 / 24,390 |
+| With the module, 2 locales, `/posts` (default locale), bun  |     3 | 1.19 1.31 1.19           | 2,006 |     37.2 | 20,015 / 20,015 |
+| With the module, 2 locales, `/fr/posts`, bun                |     3 | 1.16 1.30 1.19           | 1,938 |     49.6 | 19,335 / 19,335 |
+| Without the module, `/posts`, node                          |     3 | 1.21 1.31 1.19           |   896 |    140.8 |   8,917 / 8,917 |
+| With the module, 2 locales, `/posts` (default locale), node |     3 | 1.18 1.30 1.19           | 1,132 |     72.2 | 11,270 / 11,270 |
+| With the module, 2 locales, `/fr/posts`, node               |     3 | 1.15 1.29 1.18           | 1,266 |     70.7 | 12,616 / 12,616 |
+| Without the module, `/posts`, bun                           |     4 | 1.13 1.28 1.18           | 2,652 |     24.6 | 26,472 / 26,472 |
+| With the module, 2 locales, `/posts` (default locale), bun  |     4 | 1.26 1.30 1.19           | 2,084 |     33.8 | 20,798 / 20,798 |
+| With the module, 2 locales, `/fr/posts`, bun                |     4 | 1.22 1.29 1.19           | 2,072 |     38.3 | 20,670 / 20,670 |
+| Without the module, `/posts`, node                          |     4 | 1.18 1.28 1.19           | 1,490 |     60.6 | 14,857 / 14,857 |
+| With the module, 2 locales, `/posts` (default locale), node |     4 | 1.23 1.29 1.19           | 1,264 |     70.6 | 12,596 / 12,596 |
+| With the module, 2 locales, `/fr/posts`, node               |     4 | 1.81 1.41 1.23           | 1,252 |     75.4 | 12,470 / 12,470 |
+| Without the module, `/posts`, bun                           |     5 | 1.76 1.42 1.23           | 2,544 |     27.3 | 25,398 / 25,398 |
+| With the module, 2 locales, `/posts` (default locale), bun  |     5 | 1.64 1.40 1.23           | 1,895 |     36.6 | 18,909 / 18,909 |
+| With the module, 2 locales, `/fr/posts`, bun                |     5 | 1.55 1.39 1.23           | 1,837 |     38.6 | 18,329 / 18,329 |
+| Without the module, `/posts`, node                          |     5 | 1.46 1.37 1.22           | 1,337 |     59.1 | 13,319 / 13,319 |
+| With the module, 2 locales, `/posts` (default locale), node |     5 | 1.47 1.38 1.23           | 1,117 |     78.7 | 11,122 / 11,122 |
+| With the module, 2 locales, `/fr/posts`, node               |     5 | 1.39 1.37 1.22           | 1,120 |     75.8 | 11,152 / 11,152 |
 
 <!-- i18n:end -->
 
@@ -436,31 +436,31 @@ What the request context costs: the bun preset `GET /api/hello` of `bench/hamur-
 
 |                                           | req/s, median of 7 | Lowest to highest req/s | p99 latency (ms), median | req/s against the off median |
 | ----------------------------------------- | -----------------: | ----------------------: | -----------------------: | ---------------------------: |
-| `server.asyncContext: true` (the default) |              5,586 |          5,417 to 6,035 |                     14.5 |                       +0.1 % |
-| `server.asyncContext: false`              |              5,580 |          5,460 to 5,933 |                     14.8 |                            - |
+| `server.asyncContext: true` (the default) |              6,306 |          5,970 to 6,492 |                     11.7 |                       +0.4 % |
+| `server.asyncContext: false`              |              6,281 |          6,199 to 6,420 |                     11.9 |                            - |
 
-- Verdict: the run-to-run spread is the off build's highest minus lowest run, 473 req/s; the on median is 7 req/s above the off median. The loss is inside the spread: the default stays `true`.
-- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 1.48 1.42 1.18; at end: 2.46 2.16 1.52. Run on 2026-12-07. Bun 1.4.5, Hamur at commit 55a1cc6 (workspace, not published). Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`.
+- Verdict: the run-to-run spread is the off build's highest minus lowest run, 220 req/s; the on median is 25 req/s above the off median. The loss is inside the spread: the default stays `true`.
+- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 1.33 1.35 1.22; at end: 2.12 1.85 1.45. Run on 2026-12-07. Bun 1.4.5, Hamur at commit f4dcc26 (workspace, not published). Load generator: oha image `ghcr.io/hatoo/oha@sha256:3ec3dbf549ea197793482d47a6324797411406bbf438c2fe8b91f244ec641a2f`.
 - Method: both servers run at the same time (`bun .output/server/index.mjs`, `bun packages/hamur/bin/hamur.ts build . --preset bun`). Each is warmed for 3 s, then 7 rounds run one after another, each round running both builds once, `-z 10s -c 50`; odd rounds start with the on build and even rounds with the off build, so the two alternate and a load spike lands on both.
 
 ### Every request context run
 
 | Build | Round | Load before (1/5/15 min) | req/s | p99 (ms) |     200 / total |
 | ----- | ----: | ------------------------ | ----: | -------: | --------------: |
-| on    |     1 | 2.21 1.57 1.24           | 6,035 |     12.3 | 60,303 / 60,303 |
-| off   |     1 | 2.11 1.57 1.24           | 5,933 |     12.6 | 59,288 / 59,288 |
-| on    |     2 | 2.84 1.76 1.31           | 5,622 |     13.6 | 56,189 / 56,189 |
-| off   |     2 | 2.18 1.60 1.25           | 5,810 |     13.0 | 58,063 / 58,063 |
-| on    |     3 | 2.72 1.77 1.32           | 5,586 |     15.7 | 55,833 / 55,833 |
-| off   |     3 | 3.81 2.03 1.41           | 5,460 |     14.8 | 54,561 / 54,561 |
-| on    |     4 | 4.67 2.33 1.52           | 5,609 |     14.4 | 56,057 / 56,057 |
-| off   |     4 | 3.76 2.08 1.43           | 5,592 |     14.3 | 55,889 / 55,889 |
-| on    |     5 | 4.11 2.29 1.52           | 5,417 |     16.0 | 54,139 / 54,139 |
-| off   |     5 | 3.78 2.28 1.52           | 5,580 |     15.2 | 55,764 / 55,764 |
-| on    |     6 | 3.13 2.23 1.52           | 5,495 |     14.5 | 54,911 / 54,911 |
-| off   |     6 | 3.51 2.27 1.53           | 5,461 |     15.1 | 54,574 / 54,574 |
-| on    |     7 | 2.96 2.22 1.53           | 5,554 |     15.5 | 55,498 / 55,498 |
-| off   |     7 | 2.73 2.20 1.53           | 5,520 |     14.9 | 55,174 / 55,174 |
+| on    |     1 | 1.44 1.38 1.23           | 5,970 |     14.6 | 59,664 / 59,664 |
+| off   |     1 | 2.05 1.51 1.28           | 6,211 |     13.2 | 62,080 / 62,080 |
+| on    |     2 | 2.70 1.69 1.34           | 6,492 |     11.1 | 64,889 / 64,889 |
+| off   |     2 | 2.20 1.56 1.30           | 6,281 |     11.9 | 62,771 / 62,771 |
+| on    |     3 | 3.32 1.86 1.40           | 6,306 |     10.9 | 63,020 / 63,020 |
+| off   |     3 | 3.05 1.85 1.40           | 6,420 |     11.8 | 64,155 / 64,155 |
+| on    |     4 | 2.75 1.86 1.41           | 6,371 |     11.7 | 63,673 / 63,673 |
+| off   |     4 | 2.81 1.84 1.40           | 6,410 |     11.6 | 64,057 / 64,057 |
+| on    |     5 | 2.48 1.83 1.41           | 6,444 |     11.3 | 64,409 / 64,409 |
+| off   |     5 | 2.41 1.84 1.42           | 6,290 |     11.6 | 62,867 / 62,867 |
+| on    |     6 | 2.28 1.85 1.43           | 6,214 |     11.8 | 62,105 / 62,105 |
+| off   |     6 | 2.43 1.86 1.43           | 6,250 |     13.0 | 62,468 / 62,468 |
+| on    |     7 | 2.17 1.84 1.43           | 6,269 |     11.9 | 62,651 / 62,651 |
+| off   |     7 | 2.08 1.83 1.43           | 6,199 |     13.0 | 61,961 / 61,961 |
 
 <!-- asynccontext:end -->
 
@@ -472,30 +472,30 @@ What a Hamur build costs over the build floor: the same generated tree of N Reac
 
 | Components | Build                                                                | Cold, median of 3 (runs)  | Second run | Peak RSS | Client JS files | Client JS raw / gzip |
 | ---------: | -------------------------------------------------------------------- | ------------------------- | ---------: | -------: | --------------: | -------------------- |
-|      1,000 | Floor, client                                                        | 0.03 s (0.03, 0.03, 0.03) |     0.03 s |    66 MB |               1 | 330 KB / 80 KB       |
-|      1,000 | Floor, client and server                                             | 0.05 s (0.05, 0.05, 0.04) |     0.05 s |    84 MB |               1 | 330 KB / 80 KB       |
-|      1,000 | Floor, client and server, 1 no-op `onLoad` on `.tsx`                 | 0.05 s (0.05, 0.06, 0.05) |     0.05 s |    98 MB |               1 | 330 KB / 80 KB       |
-|      1,000 | Floor, client and server, 6 no-op `onLoad` on `.tsx`                 | 0.06 s (0.07, 0.06, 0.06) |     0.07 s |   107 MB |               1 | 330 KB / 80 KB       |
-|      1,000 | Hamur, `createContext` + `buildClient` + `buildServer` (one process) | 0.37 s (0.39, 0.36, 0.37) |     0.39 s |   302 MB |               9 | 620 KB / 188 KB      |
-|      1,000 | Hamur, `hamur build --preset bun`                                    | 0.52 s (0.52, 0.51, 0.52) |     0.51 s |   308 MB |               9 | 620 KB / 188 KB      |
-|      1,000 | Vite 8, client (information only)                                    | 0.21 s (0.24, 0.20, 0.21) |     0.21 s |   307 MB |               1 | 363 KB / 82 KB       |
-|      1,000 | Vite 8, client and `--ssr` (information only)                        | 0.38 s (0.36, 0.38, 0.42) |     0.41 s |   297 MB |               1 | 363 KB / 82 KB       |
-|      5,000 | Floor, client                                                        | 0.11 s (0.11, 0.11, 0.12) |     0.11 s |   141 MB |               1 | 837 KB / 138 KB      |
-|      5,000 | Floor, client and server                                             | 0.21 s (0.20, 0.21, 0.21) |     0.18 s |   181 MB |               1 | 837 KB / 138 KB      |
-|      5,000 | Floor, client and server, 1 no-op `onLoad` on `.tsx`                 | 0.20 s (0.19, 0.20, 0.20) |     0.18 s |   209 MB |               1 | 837 KB / 138 KB      |
-|      5,000 | Floor, client and server, 6 no-op `onLoad` on `.tsx`                 | 0.32 s (0.32, 0.32, 0.27) |     0.26 s |   212 MB |               1 | 837 KB / 138 KB      |
-|      5,000 | Hamur, `createContext` + `buildClient` + `buildServer` (one process) | 0.91 s (0.89, 0.91, 0.93) |     0.90 s |   419 MB |               9 | 1,124 KB / 246 KB    |
-|      5,000 | Hamur, `hamur build --preset bun`                                    | 1.04 s (1.04, 1.01, 1.07) |     1.11 s |   420 MB |               9 | 1,124 KB / 246 KB    |
-|      5,000 | Vite 8, client (information only)                                    | 0.41 s (0.65, 0.41, 0.39) |     0.45 s |   537 MB |               1 | 967 KB / 140 KB      |
-|      5,000 | Vite 8, client and `--ssr` (information only)                        | 0.74 s (0.76, 0.74, 0.74) |     0.73 s |   551 MB |               1 | 967 KB / 140 KB      |
-|     10,000 | Floor, client                                                        | 0.20 s (0.21, 0.19, 0.20) |     0.20 s |   233 MB |               1 | 1,473 KB / 211 KB    |
-|     10,000 | Floor, client and server                                             | 0.42 s (0.42, 0.39, 0.42) |     0.38 s |   273 MB |               1 | 1,473 KB / 211 KB    |
-|     10,000 | Floor, client and server, 1 no-op `onLoad` on `.tsx`                 | 0.40 s (0.40, 0.42, 0.39) |     0.38 s |   321 MB |               1 | 1,473 KB / 211 KB    |
-|     10,000 | Floor, client and server, 6 no-op `onLoad` on `.tsx`                 | 0.56 s (0.55, 0.56, 0.59) |     0.55 s |   333 MB |               1 | 1,473 KB / 211 KB    |
-|     10,000 | Hamur, `createContext` + `buildClient` + `buildServer` (one process) | 1.60 s (1.61, 1.60, 1.55) |     1.49 s |   576 MB |               9 | 1,761 KB / 318 KB    |
-|     10,000 | Hamur, `hamur build --preset bun`                                    | 1.72 s (1.66, 1.74, 1.72) |     1.77 s |   571 MB |               9 | 1,761 KB / 318 KB    |
-|     10,000 | Vite 8, client (information only)                                    | 0.68 s (1.00, 0.68, 0.65) |     0.82 s |   856 MB |               1 | 1,729 KB / 215 KB    |
-|     10,000 | Vite 8, client and `--ssr` (information only)                        | 1.31 s (1.37, 1.31, 1.30) |     1.21 s |   865 MB |               1 | 1,729 KB / 215 KB    |
+|      1,000 | Floor, client                                                        | 0.02 s (0.03, 0.02, 0.02) |     0.02 s |    66 MB |               1 | 330 KB / 80 KB       |
+|      1,000 | Floor, client and server                                             | 0.04 s (0.04, 0.04, 0.04) |     0.04 s |    83 MB |               1 | 330 KB / 80 KB       |
+|      1,000 | Floor, client and server, 1 no-op `onLoad` on `.tsx`                 | 0.04 s (0.04, 0.04, 0.04) |     0.04 s |    98 MB |               1 | 330 KB / 80 KB       |
+|      1,000 | Floor, client and server, 6 no-op `onLoad` on `.tsx`                 | 0.06 s (0.05, 0.06, 0.06) |     0.05 s |   108 MB |               1 | 330 KB / 80 KB       |
+|      1,000 | Hamur, `createContext` + `buildClient` + `buildServer` (one process) | 0.48 s (0.42, 0.48, 0.50) |     0.42 s |   303 MB |               9 | 620 KB / 188 KB      |
+|      1,000 | Hamur, `hamur build --preset bun`                                    | 0.52 s (0.49, 0.52, 0.57) |     0.52 s |   316 MB |               9 | 620 KB / 188 KB      |
+|      1,000 | Vite 8, client (information only)                                    | 0.19 s (0.24, 0.19, 0.18) |     0.20 s |   297 MB |               1 | 363 KB / 82 KB       |
+|      1,000 | Vite 8, client and `--ssr` (information only)                        | 0.33 s (0.32, 0.33, 0.34) |     0.35 s |   297 MB |               1 | 363 KB / 82 KB       |
+|      5,000 | Floor, client                                                        | 0.08 s (0.08, 0.09, 0.07) |     0.09 s |   141 MB |               1 | 837 KB / 138 KB      |
+|      5,000 | Floor, client and server                                             | 0.14 s (0.13, 0.14, 0.15) |     0.15 s |   183 MB |               1 | 837 KB / 138 KB      |
+|      5,000 | Floor, client and server, 1 no-op `onLoad` on `.tsx`                 | 0.22 s (0.22, 0.22, 0.20) |     0.20 s |   218 MB |               1 | 837 KB / 138 KB      |
+|      5,000 | Floor, client and server, 6 no-op `onLoad` on `.tsx`                 | 0.22 s (0.22, 0.21, 0.26) |     0.25 s |   217 MB |               1 | 837 KB / 138 KB      |
+|      5,000 | Hamur, `createContext` + `buildClient` + `buildServer` (one process) | 1.02 s (1.04, 1.02, 0.97) |     1.02 s |   409 MB |               9 | 1,125 KB / 246 KB    |
+|      5,000 | Hamur, `hamur build --preset bun`                                    | 1.01 s (1.09, 1.01, 1.00) |     1.06 s |   423 MB |               9 | 1,125 KB / 246 KB    |
+|      5,000 | Vite 8, client (information only)                                    | 0.43 s (0.43, 0.46, 0.40) |     0.35 s |   547 MB |               1 | 967 KB / 140 KB      |
+|      5,000 | Vite 8, client and `--ssr` (information only)                        | 0.68 s (0.70, 0.65, 0.68) |     0.64 s |   548 MB |               1 | 967 KB / 140 KB      |
+|     10,000 | Floor, client                                                        | 0.17 s (0.16, 0.18, 0.17) |     0.17 s |   233 MB |               1 | 1,473 KB / 211 KB    |
+|     10,000 | Floor, client and server                                             | 0.34 s (0.34, 0.35, 0.34) |     0.35 s |   272 MB |               1 | 1,473 KB / 211 KB    |
+|     10,000 | Floor, client and server, 1 no-op `onLoad` on `.tsx`                 | 0.38 s (0.38, 0.38, 0.39) |     0.33 s |   339 MB |               1 | 1,473 KB / 211 KB    |
+|     10,000 | Floor, client and server, 6 no-op `onLoad` on `.tsx`                 | 0.43 s (0.48, 0.42, 0.43) |     0.46 s |   329 MB |               1 | 1,473 KB / 211 KB    |
+|     10,000 | Hamur, `createContext` + `buildClient` + `buildServer` (one process) | 1.68 s (1.74, 1.68, 1.63) |     1.57 s |   587 MB |               9 | 1,761 KB / 319 KB    |
+|     10,000 | Hamur, `hamur build --preset bun`                                    | 1.91 s (1.71, 1.91, 1.93) |     1.72 s |   584 MB |               9 | 1,761 KB / 319 KB    |
+|     10,000 | Vite 8, client (information only)                                    | 0.69 s (0.98, 0.58, 0.69) |     0.60 s |   851 MB |               1 | 1,729 KB / 215 KB    |
+|     10,000 | Vite 8, client and `--ssr` (information only)                        | 1.08 s (1.11, 1.08, 1.04) |     1.05 s |   857 MB |               1 | 1,729 KB / 215 KB    |
 
 ### Hamur phases, in one process
 
@@ -503,14 +503,14 @@ The three phases of a build, timed inside one process (no prerender, no preset o
 
 | Components | createContext, median (runs) | buildClient, median (runs) | buildServer, median (runs) |
 | ---------: | ---------------------------- | -------------------------- | -------------------------- |
-|      1,000 | 0.04 s (0.04, 0.04, 0.04)    | 0.16 s (0.18, 0.16, 0.16)  | 0.17 s (0.17, 0.17, 0.17)  |
-|      5,000 | 0.04 s (0.04, 0.04, 0.04)    | 0.47 s (0.47, 0.44, 0.48)  | 0.41 s (0.38, 0.43, 0.41)  |
-|     10,000 | 0.05 s (0.05, 0.04, 0.05)    | 0.84 s (0.88, 0.84, 0.82)  | 0.69 s (0.69, 0.72, 0.68)  |
+|      1,000 | 0.04 s (0.04, 0.04, 0.06)    | 0.20 s (0.20, 0.20, 0.24)  | 0.20 s (0.18, 0.25, 0.20)  |
+|      5,000 | 0.05 s (0.05, 0.06, 0.04)    | 0.52 s (0.52, 0.52, 0.48)  | 0.45 s (0.48, 0.44, 0.45)  |
+|     10,000 | 0.04 s (0.04, 0.04, 0.04)    | 0.91 s (0.96, 0.89, 0.91)  | 0.74 s (0.74, 0.75, 0.68)  |
 
-- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 2.46 2.16 1.52; at end: 3.73 2.51 1.68. Run on 2026-12-07. Bun 1.4.5, Node v22.23.4, React 19.3.1, Vite 8.3.5, Hamur at commit 55a1cc6 (workspace, not published).
+- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 2.12 1.85 1.45; at end: 3.27 2.19 1.58. Run on 2026-12-07. Bun 1.4.5, Node v22.23.4, React 19.3.1, Vite 8.3.5, Hamur at commit f4dcc26 (workspace, not published).
 - Method: every cold run removes the output and cache directories first; "second run" is one more run with them left. The floor with 1 no-op `onLoad` is the reference: one plugin callback per `.tsx` file that reads the file and returns `undefined`. Peak RSS is `/usr/bin/time -f %M` where it exists (the largest of the build's processes). Client JS gzip sums each file gzipped alone. The Vite rows are information only.
 
-over the floor at 10,000: 1.20 s (budget 1.0 s) over budget
+over the floor at 10,000: 1.30 s (budget 1.0 s) over budget
 
 <!-- build-scale:end -->
 
@@ -522,7 +522,7 @@ Where the written client JS of a Hamur build comes from, by input. Information o
 
 ### The scale app at N = 1,000
 
-Hamur wrote 9 client JS files (634,771 bytes raw), 4 of them in the entry closure (623,058 bytes); the floor wrote 1 (338,008 bytes), all of it its entry. The raw bytes of the rows add up to each total to the byte, for the written files and for the entry closure.
+Hamur wrote 9 client JS files (634,926 bytes raw), 4 of them in the entry closure (623,213 bytes); the floor wrote 1 (338,008 bytes), all of it its entry. The raw bytes of the rows add up to each total to the byte, for the written files and for the entry closure.
 
 | Row                                         | Hamur raw KB | Hamur gzip KB | Entry closure raw KB | Entry closure gzip KB | Floor raw KB | Floor gzip KB | Δ entry closure raw KB | Δ entry closure gzip KB |
 | ------------------------------------------- | -----------: | ------------: | -------------------: | --------------------: | -----------: | ------------: | ---------------------: | ----------------------: |
@@ -554,22 +554,22 @@ Hamur wrote 9 client JS files (634,771 bytes raw), 4 of them in the entry closur
 | Hamur runtime `src/app/announcer.ts`        |          2.4 |           1.2 |                  2.4 |                   1.2 |          0.0 |           0.0 |                    2.4 |                     1.2 |
 | Hamur runtime `src/app/intercept.ts`        |          2.3 |           0.9 |                  2.3 |                   0.9 |          0.0 |           0.0 |                    2.3 |                     0.9 |
 | Hamur runtime `src/app/link-pending.ts`     |          2.2 |           1.0 |                  2.2 |                   1.0 |          0.0 |           0.0 |                    2.2 |                     1.0 |
-| Hamur runtime `src/app/prefetch.ts`         |          2.1 |           1.0 |                  2.1 |                   1.0 |          0.0 |           0.0 |                    2.1 |                     1.0 |
+| Hamur runtime `src/app/prefetch.ts`         |          2.1 |           1.1 |                  2.1 |                   1.1 |          0.0 |           0.0 |                    2.1 |                     1.1 |
 | Hamur runtime `src/app/redirect.ts`         |          2.1 |           1.0 |                  2.1 |                   1.0 |          0.0 |           0.0 |                    2.1 |                     1.0 |
 | Hamur runtime `src/app/search-codec.ts`     |          2.1 |           1.0 |                  2.1 |                   1.0 |          0.0 |           0.0 |                    2.1 |                     1.0 |
 | Hamur runtime `src/app/url-reads.ts`        |          2.1 |           1.0 |                  2.1 |                   1.0 |          0.0 |           0.0 |                    2.1 |                     1.0 |
-| other runtime modules (82)                  |         51.4 |          20.2 |                 49.1 |                  19.3 |          0.0 |           0.0 |                   49.1 |                    19.3 |
+| other runtime modules (83)                  |         51.4 |          20.2 |                 49.2 |                  19.3 |          0.0 |           0.0 |                   49.2 |                    19.3 |
 | adapter `src/boundary.ts`                   |          0.5 |           0.3 |                  0.5 |                   0.3 |          0.0 |           0.0 |                    0.5 |                     0.3 |
 | adapter `src/client-component.ts`           |          5.7 |           2.5 |                  5.7 |                   2.5 |          0.0 |           0.0 |                    5.7 |                     2.5 |
-| adapter `src/context.ts`                    |          3.1 |           1.4 |                  3.1 |                   1.4 |          0.0 |           0.0 |                    3.1 |                     1.4 |
+| adapter `src/context.ts`                    |          3.2 |           1.4 |                  3.2 |                   1.4 |          0.0 |           0.0 |                    3.2 |                     1.4 |
 | adapter `src/error-boundary.ts`             |          1.8 |           0.7 |                  1.8 |                   0.7 |          0.0 |           0.0 |                    1.8 |                     0.7 |
 | adapter `src/index.ts`                      |          3.4 |           1.5 |                  0.0 |                   0.0 |          0.0 |           0.0 |                    0.0 |                     0.0 |
 | adapter `src/keepalive.ts`                  |          0.5 |           0.4 |                  0.0 |                   0.0 |          0.0 |           0.0 |                    0.0 |                     0.0 |
 | adapter `src/runtime/client.ts`             |          2.0 |           1.1 |                  2.0 |                   1.1 |          0.0 |           0.0 |                    2.0 |                     1.1 |
 | adapter `src/runtime/hydration.ts`          |          0.0 |           0.0 |                  0.0 |                   0.0 |          0.0 |           0.0 |                    0.0 |                     0.0 |
-| app tree                                    |        125.9 |          15.9 |                125.9 |                  15.9 |        123.2 |          14.5 |                    2.7 |                     1.5 |
+| app tree                                    |        125.9 |          16.0 |                125.9 |                  15.9 |        123.2 |          14.5 |                    2.7 |                     1.5 |
 | glue                                        |          7.7 |           3.2 |                  7.0 |                   3.0 |          1.2 |           0.4 |                    5.8 |                     2.6 |
-| **client JS, each file gzipped alone**      |    **619.9** |     **188.1** |            **608.5** |             **182.8** |    **330.1** |      **80.2** |              **278.4** |               **102.6** |
+| **client JS, each file gzipped alone**      |    **620.0** |     **188.2** |            **608.6** |             **182.9** |    **330.1** |      **80.2** |              **278.5** |               **102.7** |
 
 ### The conformance fixtures
 
@@ -577,29 +577,239 @@ One row per fixture, each cell raw / gzip KB. Entry closure is the part of the w
 
 | Fixture            | Files |       Written | Entry closure |    Libraries | Hamur runtime |     Adapter |          App |        Glue |
 | ------------------ | ----: | ------------: | ------------: | -----------: | ------------: | ----------: | -----------: | ----------: |
-| conformance-html   |   251 | 516.6 / 200.3 | 411.9 / 138.2 |    0.0 / 0.0 | 320.6 / 117.2 |  23.5 / 9.0 | 119.1 / 23.5 |  53.4 / 7.7 |
-| conformance-preact |   253 | 580.2 / 215.1 | 464.6 / 150.1 |   19.4 / 8.0 | 325.7 / 118.6 |  25.3 / 9.5 | 150.5 / 24.9 |  59.4 / 8.0 |
-| conformance-react  |   257 | 778.3 / 277.4 | 659.0 / 210.1 | 209.7 / 66.1 | 325.9 / 118.8 | 26.4 / 10.1 | 152.7 / 25.1 |  63.6 / 9.0 |
-| conformance-solid  |   254 | 665.6 / 254.5 | 530.9 / 175.2 |  87.3 / 33.0 | 325.3 / 118.7 |  26.6 / 9.9 | 159.9 / 30.9 |  66.5 / 9.7 |
-| conformance-svelte |   255 | 675.3 / 258.3 | 517.8 / 168.8 |  63.3 / 23.8 | 324.9 / 118.5 | 35.0 / 13.0 | 168.9 / 34.0 | 83.1 / 12.9 |
-| conformance-vue    |   258 | 711.0 / 279.1 | 542.1 / 181.1 |  87.6 / 34.1 | 328.5 / 119.7 | 35.8 / 12.6 | 187.1 / 34.2 | 72.0 / 10.8 |
+| conformance-html   |   254 | 521.1 / 202.0 | 413.2 / 138.4 |    0.0 / 0.0 | 320.8 / 117.1 |  23.6 / 9.0 | 122.5 / 23.8 |  54.2 / 7.8 |
+| conformance-preact |   256 | 586.1 / 216.8 | 466.7 / 150.3 |   19.4 / 8.0 | 325.8 / 118.5 |  25.5 / 9.5 | 155.1 / 26.0 |  60.3 / 8.1 |
+| conformance-react  |   260 | 784.3 / 279.4 | 661.0 / 210.4 | 209.7 / 66.3 | 326.0 / 118.7 | 26.6 / 10.1 | 157.3 / 25.9 |  64.6 / 9.1 |
+| conformance-solid  |   257 | 672.1 / 256.6 | 532.8 / 175.4 |  87.3 / 33.0 | 325.5 / 118.8 |  26.6 / 9.9 | 165.1 / 31.0 |  67.5 / 9.7 |
+| conformance-svelte |   258 | 680.8 / 260.2 | 519.6 / 169.0 |  63.3 / 23.8 | 325.0 / 118.6 | 35.1 / 13.0 | 173.0 / 35.1 | 84.3 / 13.1 |
+| conformance-vue    |   262 | 717.8 / 281.7 | 544.0 / 181.3 |  87.6 / 34.1 | 328.7 / 119.7 | 36.1 / 12.8 | 192.1 / 35.2 | 73.2 / 10.9 |
 
-- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 3.73 2.51 1.68; at end: 3.25 2.50 1.70. Run on 2026-12-07. Bun 1.4.5, Node v22.23.4, React 19.3.1, Hamur at commit 55a1cc6 (workspace, not published).
+- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 3.27 2.19 1.58; at end: 2.56 2.11 1.57. Run on 2026-12-07. Bun 1.4.5, Node v22.23.4, React 19.3.1, Hamur at commit f4dcc26 (workspace, not published).
 
 <!-- client-bytes:end -->
 
 <!-- large-app-react:start -->
 
-## Large app, React
+## Large app, React: 45,000 files
 
-_Failed in the run of 2026-12-06: the scenario threw before it had a table, so there are no figures. The error is in that run's log._
+Size 45,000, seed 1, React, plan version 1. Information only: no row is a target. Regenerate this section alone with `bun bench/run.ts large-app --framework react --readme`.
+
+- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 2.56 2.11 1.57; at end: 3.57 2.51 2.23. Run on 2026-12-07. Bun 1.4.5, react 19.3.1, Hamur at commit f4dcc26 (workspace, not published).
+- Plan: 1 config, 1 package, 1 index, 2 locale, 3 layout, 225 parent, 1,799 page, 675 load, 1,125 handler, 720 serverUtil, 180 data, 884 primitive, 11,493 feature, 14,735 section, 2,358 lazy, 675 barrel, 4,972 util, 877 composable, 675 shared, 1,574 css, 675 cssModule, 1,350 message; 207,540 import edges, fan-in median 2, p99 59, maximum 1,107, fan-out mean 5.3, maximum 1,125; 4,504 planned routes.
+- Modules in the build: 40,905 in the client, 43,078 in the server (`hamur build --analyze=json`, untimed; packages and Hamur's own included).
+- Build command: `hamur build --preset bun --format text --trace --debug` under `NODE_ENV=production` and `SOURCE_DATE_EPOCH=1767225600`, 3 runs per row; the edit rows build with `--set build.cache=true` and restore the file after each run; `cold, other directory` builds the same plan written to `bench/.work/large-app-elsewhere/react-45000-1`.
+- 3 runs per row.
+
+### Build rows
+
+| Row                   | Wall s (median) | Runs, s                | User + system s | Peak RSS MB | Build cache                                                                                                          | .output                  | Client JS                                    | Server bundle KB |
+| --------------------- | --------------: | ---------------------- | --------------: | ----------: | -------------------------------------------------------------------------------------------------------------------- | ------------------------ | -------------------------------------------- | ---------------: |
+| cold, cache off       |          129.54 | 127.73, 129.54, 137.92 |           229.9 |       9,121 | off                                                                                                                  | 2,961.3 MB, 72,870 files | 19,593 files, 344,413 KB raw, 65,623 KB gzip |          872,834 |
+| cold, other directory |          144.82 | 146.33, 144.82, 118.18 |           249.1 |       9,487 | off                                                                                                                  | 2,961.3 MB, 72,870 files | 19,593 files, 344,413 KB raw, 65,623 KB gzip |          872,834 |
+| cold, cache on        |          132.26 | 132.26, 134.95, 125.38 |           230.8 |       9,288 | miss (no archive has this key)                                                                                       | 2,961.3 MB, 72,870 files | 19,593 files, 344,413 KB raw, 65,623 KB gzip |          872,834 |
+| warm                  |           26.06 | 24.42, 26.06, 28.48    |            41.3 |       6,998 | hit                                                                                                                  | 2,961.3 MB, 72,870 files | 19,593 files, 344,413 KB raw, 65,623 KB gzip |          872,834 |
+| edit leaf             |          121.89 | 113.81, 125.60, 121.89 |           211.3 |       9,235 | miss (the input app/components/d16/g472/S0.tsx changed)                                                              | 2,961.3 MB, 72,870 files | 19,593 files, 344,413 KB raw, 65,623 KB gzip |          872,834 |
+| edit util             |          118.50 | 128.11, 118.50, 109.04 |           202.2 |       9,292 | miss (the key part config.debug differs from the newest archive's), miss (the input app/utils/d21/u1989.ts changed)  | 2,961.3 MB, 72,870 files | 19,593 files, 344,413 KB raw, 65,623 KB gzip |          872,834 |
+| edit layout           |          124.75 | 112.56, 124.75, 127.91 |           214.1 |       9,268 | miss (the key part config.debug differs from the newest archive's), miss (the input app/layouts/default.tsx changed) | 2,961.3 MB, 72,870 files | 19,593 files, 344,413 KB raw, 65,623 KB gzip |          872,834 |
+
+Phases, median seconds (`hamur build --json`, `phases` of `report.json`):
+
+| Phase     | cold, cache off | cold, other directory | cold, cache on |  warm | edit leaf | edit util | edit layout |
+| --------- | --------------: | --------------------: | -------------: | ----: | --------: | --------: | ----------: |
+| scan      |            2.48 |                  2.68 |           2.45 |  2.81 |      2.58 |      2.59 |        2.46 |
+| checks    |            0.73 |                  0.78 |           0.70 |  1.61 |      1.56 |      1.65 |        1.53 |
+| cache     |            0.00 |                  0.00 |           0.28 |  3.63 |      1.63 |      1.51 |        1.58 |
+| client    |           69.71 |                 69.70 |          64.14 |  0.00 |     54.67 |     56.62 |       54.58 |
+| server    |           34.60 |                 39.27 |          32.83 |  0.00 |     32.33 |     30.45 |       34.01 |
+| store     |            0.00 |                  0.00 |           6.41 |  0.00 |      7.18 |      6.78 |        6.78 |
+| prerender |           12.01 |                 11.19 |          11.84 | 11.81 |     12.05 |     11.40 |       11.87 |
+| output    |            1.66 |                  1.49 |           1.66 |  1.56 |      1.72 |      1.63 |        1.62 |
+| total     |          121.19 |                125.10 |         120.30 | 21.42 |    113.71 |    112.64 |      114.44 |
+
+Steps of at least 1 % of a row's median wall time, median seconds (`hamur build --trace`, `trace.json`; the plugin lines sum their callbacks):
+
+| Step                                                | cold, cache off | cold, other directory | cold, cache on |  warm | edit leaf | edit util | edit layout |
+| --------------------------------------------------- | --------------: | --------------------: | -------------: | ----: | --------: | --------: | ----------: |
+| scan/pages                                          |            0.92 |                  1.01 |           0.90 |  1.01 |      0.99 |      0.97 |        0.95 |
+| scan/types                                          |            1.03 |                  1.06 |           0.99 |  1.14 |      1.02 |      1.01 |        0.97 |
+| client/bun-build                                    |           38.46 |                 37.25 |          36.64 |     - |     40.25 |     43.61 |       39.92 |
+| client/bun-build: hamur-virtual-client onLoad       |            3.96 |                  4.20 |           4.11 |     - |      3.76 |      4.56 |        4.30 |
+| client/bun-build: hamur-transforms onLoad           |       33,448.11 |             32,671.04 |      34,714.54 |     - | 34,914.72 | 33,144.42 |   34,699.50 |
+| client/bun-build: hamur-css-modules onLoad          |          726.06 |                778.36 |         682.06 |     - |    710.81 |    741.31 |      724.85 |
+| client/bun-build: plugin callbacks                  |       34,173.20 |             33,451.76 |      35,413.07 |     - | 35,568.28 | 33,817.88 |   35,462.71 |
+| client/stable-chunks                                |           27.15 |                 27.27 |          23.25 |     - |      8.76 |      8.43 |        9.53 |
+| client/stable-chunks/minify                         |           19.01 |                 19.07 |          16.26 |     - |      0.93 |      0.92 |        0.89 |
+| client-sizes                                        |            3.01 |                  2.90 |           2.67 |  1.04 |      1.80 |      1.55 |        1.69 |
+| server/bun-build                                    |           32.30 |                 36.87 |          30.56 |     - |     30.15 |     28.32 |       31.78 |
+| server/bun-build: hamur-server-only-guard onResolve |            3.51 |                  3.64 |           3.36 |     - |      3.39 |      3.31 |        3.66 |
+| server/bun-build: hamur-virtual-server onLoad       |           15.10 |                 15.25 |          14.74 |     - |     12.40 |     11.64 |       12.51 |
+| server/bun-build: hamur-transforms onLoad           |       22,932.33 |             23,999.58 |      21,498.79 |     - | 23,696.66 | 22,717.24 |   23,819.36 |
+| server/bun-build: hamur-css-modules onLoad          |          777.97 |                800.27 |         715.03 |     - |    720.63 |    725.15 |      810.75 |
+| server/bun-build: plugin callbacks                  |       23,719.99 |             24,818.75 |      22,232.90 |     - | 24,430.53 | 23,457.13 |   24,647.15 |
+| prerender/pages                                     |           11.40 |                 10.52 |          11.21 | 11.15 |     11.36 |     10.77 |       11.21 |
+| output/version-file                                 |            0.63 |                  0.57 |           0.64 |  0.60 |      0.67 |      0.60 |        0.60 |
+| output/public-assets                                |            1.07 |                  0.95 |           1.07 |  1.00 |      1.08 |      0.98 |        1.07 |
+| report                                              |            1.50 |                  1.41 |           1.42 |  1.25 |      1.50 |      1.45 |        1.41 |
+| report-json                                         |            1.34 |                  1.93 |           1.80 |  0.80 |      0.67 |      0.69 |        0.64 |
+| size-table                                          |            1.16 |                  1.14 |           1.13 |  0.41 |      1.16 |      1.11 |        1.08 |
+| cache/inputs                                        |               - |                     - |           0.27 |  0.26 |      0.26 |      0.28 |        0.27 |
+| store/archive                                       |               - |                     - |           5.98 |     - |      6.66 |      6.27 |        6.38 |
+| cache/extract                                       |               - |                     - |              - |  1.93 |         - |         - |           - |
+
+same output in another directory: 72,870 files, identical except report.json and trace.json
+
+memo output: identical to a --force build (72,870 files)
+
+memo output: identical to a --force build (72,870 files)
+
+memo output: identical to a --force build (72,870 files)
+
+### Dev rows
+
+A fresh copy of the app and a fresh `hamur dev` per run.
+
+| Row                      | Median ms | Runs, ms               |
+| ------------------------ | --------: | ---------------------- |
+| dev cold start           |    59,875 | 66,993, 59,875, 49,899 |
+| first request, deep page |       151 | 151, 167, 123          |
+| second request           |       103 | 103, 87, 115           |
+| HMR leaf                 |       463 | 430, 534, 463          |
+| HMR util                 |        29 | 29, 27, 40             |
+| HMR layout               |    > 30 s | > 30 s, > 30 s, > 30 s |
+
+Peak RSS of the dev process and its children (`VmHWM` summed over the process group, read at the end of a run): median 7,039 MB, runs 7,039, 6,981, 7,068.
+
+### SSR rows
+
+routes: 4,504 of 4,504 answered 200 with their marker
+
+| Row                    |  Median | Runs                   |
+| ---------------------- | ------: | ---------------------- |
+| cold start, ms         |  11,403 | 10,969, 11,620, 11,403 |
+| idle RSS after 1 s, MB |     974 | 980, 974, 974          |
+| .output/server, MB     | 1,333.3 |                        |
+
+| Page | Path             | Req/s | p50 ms | p99 ms | CPU µs per request | Peak RSS MB | 200 of all         |
+| ---- | ---------------- | ----: | -----: | -----: | -----------------: | ----------: | ------------------ |
+| deep | `/s12/g2/p563`   |   140 | 353.06 | 585.71 |             23,143 |       2,608 | 4,037 of 4,037     |
+| data | `/s01/g1/q1/548` |   141 | 352.57 | 585.21 |             23,755 |       2,374 | 4,149 of 4,149     |
+| api  | `/api/s01/h3`    | 5,509 |   8.59 |  16.76 |                342 |       1,907 | 166,290 of 166,290 |
+
+`oha` at 50 connections for 10 s after 3 s of warm-up per page, 3 rounds, each round all three pages in a rotated order; medians. CPU is user plus system time of the server process (`/proc/<pid>/stat`) over the run divided by the requests answered; peak RSS is `VmHWM` after resetting it before each run.
 
 <!-- large-app-react:end -->
 
 <!-- large-app-vue:start -->
 
-## Large app, Vue
+## Large app, Vue: 45,000 files
 
-_Failed in the run of 2026-12-07: the scenario threw before it had a table, so there are no figures. The error is in that run's log._
+Size 45,000, seed 1, Vue, plan version 1. Information only: no row is a target. Regenerate this section alone with `bun bench/run.ts large-app --framework vue --readme`.
+
+- Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 3.57 2.51 2.23; at end: 1.72 1.90 1.98. Run on 2026-12-07. Bun 1.4.5, vue 3.5.44, Hamur at commit f4dcc26 (workspace, not published).
+- Plan: 1 config, 1 package, 1 index, 2 locale, 3 layout, 225 parent, 1,799 page, 675 load, 1,125 handler, 720 serverUtil, 180 data, 884 primitive, 11,493 feature, 14,735 section, 2,358 lazy, 675 barrel, 4,972 util, 877 composable, 675 shared, 1,574 css, 675 cssModule, 1,350 message; 207,540 import edges, fan-in median 2, p99 59, maximum 1,107, fan-out mean 5.3, maximum 1,125; 4,504 planned routes.
+- Modules in the build: 40,928 in the client, 43,104 in the server (`hamur build --analyze=json`, untimed; packages and Hamur's own included).
+- Build command: `hamur build --preset bun --format text --trace --debug` under `NODE_ENV=production` and `SOURCE_DATE_EPOCH=1767225600`, 3 runs per row; the edit rows build with `--set build.cache=true` and restore the file after each run; `cold, other directory` builds the same plan written to `bench/.work/large-app-elsewhere/vue-45000-1`.
+- 3 runs per row.
+
+### Build rows
+
+| Row                   | Wall s (median) | Runs, s               | User + system s | Peak RSS MB | Build cache                                                                                                          | .output                  | Client JS                                   | Server bundle KB |
+| --------------------- | --------------: | --------------------- | --------------: | ----------: | -------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------- | ---------------: |
+| cold, cache off       |           90.33 | 90.33, 91.13, 89.35   |           185.8 |       6,788 | off                                                                                                                  | 1,303.3 MB, 73,980 files | 21,439 files, 66,941 KB raw, 16,204 KB gzip |          181,640 |
+| cold, other directory |           98.61 | 99.06, 98.61, 96.91   |           202.7 |       6,684 | off                                                                                                                  | 1,303.3 MB, 73,980 files | 21,439 files, 66,941 KB raw, 16,204 KB gzip |          181,640 |
+| cold, cache on        |          138.94 | 97.42, 171.32, 138.94 |           263.5 |       6,744 | miss (no archive has this key)                                                                                       | 1,303.3 MB, 73,980 files | 21,439 files, 66,941 KB raw, 16,204 KB gzip |          181,640 |
+| warm                  |           14.16 | 14.73, 14.16, 13.97   |            23.4 |       1,953 | hit                                                                                                                  | 1,303.3 MB, 73,980 files | 21,439 files, 66,941 KB raw, 16,204 KB gzip |          181,640 |
+| edit leaf             |           94.22 | 94.22, 100.48, 86.52  |           191.1 |       7,104 | miss (the input app/components/d16/g472/S0.vue changed)                                                              | 1,303.3 MB, 73,980 files | 21,439 files, 66,941 KB raw, 16,204 KB gzip |          181,640 |
+| edit util             |           84.05 | 91.64, 84.05, 81.51   |           170.7 |       6,717 | miss (the key part config.debug differs from the newest archive's), miss (the input app/utils/d21/u1989.ts changed)  | 1,303.3 MB, 73,980 files | 21,439 files, 66,941 KB raw, 16,204 KB gzip |          181,640 |
+| edit layout           |           78.75 | 78.84, 78.12, 78.75   |           159.1 |       6,773 | miss (the key part config.debug differs from the newest archive's), miss (the input app/layouts/default.vue changed) | 1,303.3 MB, 73,980 files | 21,439 files, 66,941 KB raw, 16,204 KB gzip |          181,640 |
+
+Phases, median seconds (`hamur build --json`, `phases` of `report.json`):
+
+| Phase     | cold, cache off | cold, other directory | cold, cache on |  warm | edit leaf | edit util | edit layout |
+| --------- | --------------: | --------------------: | -------------: | ----: | --------: | --------: | ----------: |
+| scan      |            2.33 |                  2.67 |           2.98 |  2.35 |      2.58 |      2.57 |        2.31 |
+| checks    |            0.77 |                  0.78 |           0.76 |  1.20 |      1.64 |      1.62 |        1.48 |
+| cache     |            0.00 |                  0.00 |           0.27 |  2.50 |      1.62 |      1.62 |        1.44 |
+| client    |           48.75 |                 52.67 |          54.26 |  0.00 |     37.72 |     33.99 |       31.88 |
+| server    |           27.59 |                 30.81 |          31.30 |  0.00 |     33.52 |     29.33 |       27.23 |
+| store     |            0.00 |                  0.00 |           5.13 |  0.00 |      5.36 |      5.19 |        4.70 |
+| prerender |            6.90 |                  7.26 |           6.61 |  5.58 |      7.96 |      6.59 |        6.04 |
+| output    |            0.83 |                  0.95 |           0.90 |  0.77 |      0.94 |      0.84 |        0.77 |
+| total     |           87.16 |                 95.14 |         102.20 | 12.41 |     91.35 |     81.75 |       75.86 |
+
+Steps of at least 1 % of a row's median wall time, median seconds (`hamur build --trace`, `trace.json`; the plugin lines sum their callbacks):
+
+| Step                                                | cold, cache off | cold, other directory | cold, cache on | warm |  edit leaf |  edit util | edit layout |
+| --------------------------------------------------- | --------------: | --------------------: | -------------: | ---: | ---------: | ---------: | ----------: |
+| scan/config                                         |            0.15 |                  0.17 |           0.17 | 0.15 |       0.16 |       0.18 |        0.14 |
+| scan/pages                                          |            0.78 |                  0.91 |           0.92 | 0.79 |       0.86 |       0.84 |        0.78 |
+| scan/components                                     |            0.19 |                  0.22 |           0.24 | 0.18 |       0.24 |       0.22 |        0.19 |
+| scan/server                                         |            0.17 |                  0.18 |           0.30 | 0.17 |       0.19 |       0.18 |        0.17 |
+| scan/types                                          |            0.98 |                  1.10 |           1.29 | 0.99 |       1.10 |       1.08 |        0.97 |
+| client/bun-build                                    |           26.56 |                 27.64 |          28.78 |    - |      29.44 |      26.57 |       25.31 |
+| client/bun-build: hamur-virtual-client onLoad       |           12.44 |                 13.36 |          13.14 |    - |       7.97 |       7.27 |        7.23 |
+| client/bun-build: hamur-transforms onLoad           |       15,520.69 |             16,042.29 |      17,295.53 |    - |  16,833.04 |  15,971.65 |   15,418.25 |
+| client/bun-build: hamur-vue-client onLoad           |      188,839.08 |            198,008.10 |     197,950.94 |    - | 203,127.73 | 191,073.88 |  187,009.51 |
+| client/bun-build: hamur-css-modules onLoad          |          598.73 |                659.35 |         674.89 |    - |     662.26 |     609.15 |      580.46 |
+| client/bun-build: plugin callbacks                  |      205,185.95 |            215,222.39 |     214,865.53 |    - | 220,589.31 | 207,662.55 |  203,007.62 |
+| client/env-reads                                    |            1.01 |                  1.08 |           1.14 |    - |       1.17 |       1.02 |        0.99 |
+| client/stable-chunks                                |           19.80 |                 21.39 |          22.30 |    - |       5.18 |       4.64 |        4.03 |
+| client/stable-chunks/minify                         |           16.08 |                 17.55 |          18.15 |    - |       0.69 |       0.65 |        0.62 |
+| client-sizes                                        |            0.55 |                  0.57 |           0.59 | 0.34 |       0.58 |       0.52 |        0.48 |
+| server/bun-build                                    |           26.50 |                 29.71 |          30.02 |    - |      31.95 |      28.28 |       26.18 |
+| server/bun-build: hamur-server-only-guard onResolve |            3.39 |                  3.70 |           3.77 |    - |       4.00 |       3.57 |        3.31 |
+| server/bun-build: hamur-virtual-server onLoad       |           13.92 |                 14.46 |          14.94 |    - |      14.87 |      14.54 |       12.90 |
+| server/bun-build: hamur-transforms onLoad           |       14,955.25 |             15,690.84 |      16,618.63 |    - |  16,979.02 |  15,381.02 |   14,400.53 |
+| server/bun-build: hamur-vue-server onLoad           |      160,327.98 |            167,973.21 |     176,532.05 |    - | 186,944.08 | 173,701.57 |  157,208.15 |
+| server/bun-build: hamur-css-modules onLoad          |          693.67 |                748.61 |         766.71 |    - |     799.41 |     703.11 |      678.97 |
+| server/bun-build: plugin callbacks                  |      175,740.44 |            184,425.36 |     193,936.13 |    - | 205,211.13 | 189,803.94 |  172,396.96 |
+| prerender/pages                                     |            6.76 |                  7.11 |           6.45 | 5.46 |       7.78 |       6.43 |        5.89 |
+| output/public-assets                                |            0.75 |                  0.85 |           0.80 | 0.70 |       0.83 |       0.74 |        0.68 |
+| report                                              |            0.46 |                  0.50 |           0.52 | 0.41 |       0.51 |       0.47 |        0.42 |
+| size-table                                          |            1.09 |                  1.13 |           1.12 | 0.35 |       1.14 |       1.12 |        1.06 |
+| cache/inputs                                        |               - |                     - |           0.27 | 0.26 |       0.32 |       0.28 |        0.25 |
+| store/archive                                       |               - |                     - |           4.68 |    - |       4.94 |       4.75 |        4.30 |
+| cache/extract                                       |               - |                     - |              - | 1.08 |          - |          - |           - |
+
+same output in another directory: 73,980 files, identical except report.json and trace.json
+
+memo output: identical to a --force build (73,980 files)
+
+memo output: identical to a --force build (73,980 files)
+
+memo output: identical to a --force build (73,980 files)
+
+### Dev rows
+
+A fresh copy of the app and a fresh `hamur dev` per run.
+
+| Row                      | Median ms | Runs, ms               |
+| ------------------------ | --------: | ---------------------- |
+| dev cold start           |    70,204 | 70,653, 60,529, 70,204 |
+| first request, deep page |       164 | 221, 164, 148          |
+| second request           |        86 | 83, 86, 91             |
+| HMR leaf                 |       714 | 663, 732, 714          |
+| HMR util                 |       224 | 260, 224, 218          |
+| HMR layout               |     2,358 | > 30 s, 2,355, 2,358   |
+
+Peak RSS of the dev process and its children (`VmHWM` summed over the process group, read at the end of a run): median 8,282 MB, runs 8,186, 8,670, 8,282.
+
+### SSR rows
+
+routes: 4,504 of 4,504 answered 200 with their marker
+
+| Row                    | Median | Runs                   |
+| ---------------------- | -----: | ---------------------- |
+| cold start, ms         | 36,220 | 45,954, 36,220, 35,369 |
+| idle RSS after 1 s, MB |    396 | 393, 397, 396          |
+| .output/server, MB     |  421.5 |                        |
+
+| Page | Path             | Req/s | p50 ms | p99 ms | CPU µs per request | Peak RSS MB | 200 of all         |
+| ---- | ---------------- | ----: | -----: | -----: | -----------------: | ----------: | ------------------ |
+| deep | `/s12/g2/p563`   |   139 | 359.23 | 580.44 |             22,984 |       1,548 | 4,028 of 4,028     |
+| data | `/s01/g1/q1/548` |   152 | 322.24 | 557.13 |             21,289 |       1,567 | 4,461 of 4,461     |
+| api  | `/api/s01/h3`    | 5,902 |   8.24 |  14.44 |                314 |       1,251 | 177,637 of 177,637 |
+
+`oha` at 50 connections for 10 s after 3 s of warm-up per page, 3 rounds, each round all three pages in a rotated order; medians. CPU is user plus system time of the server process (`/proc/<pid>/stat`) over the run divided by the requests answered; peak RSS is `VmHWM` after resetting it before each run.
 
 <!-- large-app-vue:end -->

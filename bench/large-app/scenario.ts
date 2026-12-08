@@ -398,7 +398,7 @@ export async function largeAppScenario(args: LargeAppArgs): Promise<Section> {
     ...(modules
       ? [
           `- Modules in the build: ${fmt(modules.client)} in the client, ${fmt(modules.server)} in the server (\`hamur build --analyze=json\`, untimed; packages and Hamur's own included).`,
-          `- Build command: \`hamur build --preset bun --json --trace --debug\` under \`NODE_ENV=production\` and \`SOURCE_DATE_EPOCH=${BUILD_ENV.SOURCE_DATE_EPOCH}\`, ${args.runs} runs per row; the edit rows build with \`--set build.cache=true\` and restore the file after each run; \`cold, other directory\` builds the same plan written to \`${relative(REPO, elsewhere)}\`.`,
+          `- Build command: \`hamur build --preset bun --format text --trace --debug\` under \`NODE_ENV=production\` and \`SOURCE_DATE_EPOCH=${BUILD_ENV.SOURCE_DATE_EPOCH}\`, ${args.runs} runs per row; the edit rows build with \`--set build.cache=true\` and restore the file after each run; \`cold, other directory\` builds the same plan written to \`${relative(REPO, elsewhere)}\`.`,
         ]
       : []),
     `- ${args.runs} runs per row.`,
