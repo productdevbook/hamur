@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs"
+import { importHook, withImportHooks } from "./import-hooks.ts"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { findPreset, runtimeName } from "../presets/index.ts"
@@ -450,12 +451,13 @@ export const envOption = (hamur: HamurContext): string[] =>
 /** `defineEnv` from `hamur` in a bundled `app/env.ts` is the identity function alone, not the config loader `hamur` also exports. */
 export function envImportPlugin(hamur: HamurContext): Bun.BunPlugin {
   const files = new Set(envFiles(hamur.options).flatMap((file) => [file, realPath(file)]))
-  return {
-    name: "hamur-env",
-    setup(build) {
-      build.onResolve({ filter: /^hamur$/ }, ({ importer }) => (files.has(importer) ? { path: DEFINE_ENV } : undefined))
-    },
-  }
+  return withImportHooks({ name: "hamur-env", setup() {} }, [
+    importHook({
+      name: "hamur:env",
+      filter: { id: /^hamur$/ },
+      resolve: ({ importer }) => (files.has(importer) ? { path: DEFINE_ENV } : undefined),
+    }),
+  ])
 }
 
 /** A build error for a `static` name imported from `#hamur/env/public`, which does not export it. */

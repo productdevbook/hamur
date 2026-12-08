@@ -68,6 +68,14 @@ function pluginArgs(plugins: NonNullable<Span["plugins"]>): Record<string, unkno
   return out
 }
 
+/** The `onResolve` and `onLoad` calls of every plugin of one `Bun.build`. */
+function crossingsOf(plugins: NonNullable<Span["plugins"]>): Record<PluginKind, number> {
+  const out: Record<PluginKind, number> = { onResolve: 0, onLoad: 0 }
+  for (const kinds of plugins.values())
+    for (const kind of ["onLoad", "onResolve"] as const) out[kind] += kinds[kind]?.[0] ?? 0
+  return out
+}
+
 export function createTrace(now: () => number = () => performance.now()): BuildTrace {
   const spans: Span[] = []
   const building = new Map<TracedBuild, Span>()
@@ -124,7 +132,9 @@ export function createTrace(now: () => number = () => performance.now()): BuildT
             dur: micros(span.end ?? at) - ts,
             pid: 1,
             tid: 1,
-            args: span.plugins ? { ...span.args, plugins: pluginArgs(span.plugins) } : span.args,
+            args: span.plugins
+              ? { ...span.args, plugins: pluginArgs(span.plugins), crossings: crossingsOf(span.plugins) }
+              : span.args,
           }
         })
         .sort((a, b) => a.ts - b.ts || b.dur - a.dur)

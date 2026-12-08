@@ -45,6 +45,7 @@ test("every context function throws outside a module", () => {
     () => kit.addTemplate({ filename: "a", getContents: () => "" }),
     () => kit.addTypeTemplate({ filename: "a.d.ts", getContents: () => "" }),
     () => kit.addBunPlugin({ name: "a", setup() {} }),
+    () => kit.addImportHook({ name: "a", filter: { id: /^a$/ }, resolve: () => undefined }),
     () => kit.addServerAssets({ name: "a", dir: "/a" }),
     () => kit.addServerGraphQL({ schema: "/a.graphql", resolvers: "/a.ts" }),
     () => kit.addTransform({ name: "a", transform: () => undefined }),
@@ -513,18 +514,93 @@ test("addBunPlugin exclude and include gate onLoad by path and onResolve by impo
     },
   }
   const hamur = await withModule(() => kit.addBunPlugin(plugin, { include: /\/src\//, exclude: /node_modules/ }))
-  const registered: { load?: Function; resolve?: Function } = {}
+  const registered: { load?: Function; loadFilter?: RegExp; resolve?: Function } = {}
   const builder = {
-    onLoad: (_c: unknown, callback: Function) => void (registered.load = callback),
+    onLoad: (c: Bun.PluginConstraints, callback: Function) => {
+      registered.load = callback
+      registered.loadFilter = c.filter
+    },
     onResolve: (_c: unknown, callback: Function) => void (registered.resolve = callback),
   }
   hamur.options.build.plugins.find((p) => p.name === "gated")!.setup(builder as unknown as Bun.PluginBuilder)
   for (const path of ["/a/src/x.ts", "/a/node_modules/p/src/y.ts", "/a/lib/z.ts"]) {
-    registered.load!({ path })
+    if (registered.loadFilter!.test(path)) registered.load!({ path })
     registered.resolve!({ importer: path })
   }
   expect(loaded).toEqual(["/a/src/x.ts"])
   expect(resolved).toEqual(["/a/src/x.ts"])
+})
+
+/** The `onLoad` registrations of `plugin` as `addBunPlugin` wraps it: each filter and callback. */
+async function loadsOf(plugin: Bun.BunPlugin, options: { include?: RegExp; exclude?: RegExp }) {
+  const hamur = await withModule(() => kit.addBunPlugin(plugin, options))
+  const loads: Array<{ filter: RegExp; callback: Bun.OnLoadCallback }> = []
+  void hamur.options.build.plugins
+    .find((p) => p.name === plugin.name)!
+    .setup({
+      onLoad: (constraints: Bun.PluginConstraints, callback: Bun.OnLoadCallback) =>
+        void loads.push({ filter: constraints.filter, callback }),
+      onResolve: () => {},
+    } as unknown as Bun.PluginBuilder)
+  return loads
+}
+
+test("addBunPlugin composes onLoad include and exclude into one filter that agrees with the wrapper on 200 paths", async () => {
+  const seen: string[] = []
+  const plugin = (name: string, filter: RegExp) => ({
+    name,
+    setup(build: Bun.PluginBuilder) {
+      build.onLoad({ filter }, (args) => void seen.push(args.path))
+    },
+  })
+  const include = /\/(?:src|lib)\//
+  const exclude = /node_modules|\.test\./
+  const [composed] = await loadsOf(plugin("composed", /\.tsx?$/), { include, exclude })
+  expect(composed!.filter.source).toContain(include.source)
+  const parts = ["src", "lib", "node_modules", "app", "x.test", "y"]
+  const paths = Array.from(
+    { length: 200 },
+    (_, i) => `/r/${parts[i % 6]}/${parts[(i * 7) % 6]}/f${i}.${["ts", "tsx", "css", "js"][i % 4]}`,
+  )
+  for (const path of paths) {
+    const wrapper = /\.tsx?$/.test(path) && include.test(path) && !exclude.test(path)
+    expect(composed!.filter.test(path), path).toBe(wrapper)
+  }
+  expect(seen).toEqual([])
+})
+
+test("addBunPlugin keeps the wrapper when the flags differ or a pattern has a back reference", async () => {
+  const plugin = (name: string) => ({
+    name,
+    setup(build: Bun.PluginBuilder) {
+      build.onLoad({ filter: /\.ts$/ }, () => ({ contents: "x", loader: "js" as const }))
+    },
+  })
+  const [flags] = await loadsOf(plugin("flags"), { include: /src/i })
+  expect(flags!.filter).toEqual(/\.ts$/)
+  expect(await flags!.callback({ path: "/r/lib/a.ts" } as Bun.OnLoadArgs)).toBeUndefined()
+  const [backref] = await loadsOf(plugin("backref"), { exclude: /(a)\1/ })
+  expect(backref!.filter).toEqual(/\.ts$/)
+  expect(await backref!.callback({ path: "/r/aa/a.ts" } as Bun.OnLoadArgs)).toBeUndefined()
+})
+
+test("addImportHook adds a hook to both builds; its checks name the hook", async () => {
+  const hook = { name: "virtual-x", filter: { id: /^virtual:x$/ }, resolve: () => ({ path: "/x.ts" }) }
+  const hamur = await withModule(() => kit.addImportHook(hook))
+  expect(kitState(hamur).importHooks).toEqual([hook])
+  expect(hamur.options.build.plugins.some((plugin) => plugin.name === "hamur-import-hooks")).toBe(true)
+  await expect(withModule(() => kit.addImportHook({ ...hook, name: "hamur:x" }))).rejects.toThrow(
+    'hamur/kit: addImportHook name "hamur:x" is reserved',
+  )
+  await expect(
+    withModule(() => {
+      kit.addImportHook(hook)
+      kit.addImportHook({ ...hook })
+    }),
+  ).rejects.toThrow('hamur/kit: addImportHook "virtual-x" is added twice')
+  await expect(withModule(() => kit.addImportHook({ ...hook, filter: { id: /.*/ } }))).rejects.toThrow(
+    'hamur/kit: addImportHook "virtual-x" filter.id matches every specifier (/.*/)',
+  )
 })
 
 test("addBunPlugin rejects a non-RegExp include or exclude and a bad apply", async () => {

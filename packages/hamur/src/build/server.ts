@@ -1,8 +1,9 @@
 import { rm } from "node:fs/promises"
+import { importHook, withImportHooks } from "./import-hooks.ts"
 import { join } from "node:path"
 import { getPreset, runtimeName, serverTargetOf } from "../presets/index.ts"
 import { wasSet } from "../config/explicit.ts"
-import { importsPlugin } from "./imports.ts"
+import { removedAliasPlugin } from "./imports.ts"
 import { buildAssetPlugin, buildAssetUrl, loaderGuard, preprocessorGuard } from "./assets.ts"
 import { queryGuard, queryPlugin } from "./query.ts"
 import { relinkWasm, wasmPlugin } from "./wasm.ts"
@@ -16,12 +17,17 @@ import { SOURCE_CONDITION } from "./source-condition.ts"
 import { externalPackages, nativePackages, traceExternals } from "./trace-externals.ts"
 
 /** An app's Durable Object class imports `cloudflare:workers`, a module only workerd has. */
-const workersModules: Bun.BunPlugin = {
-  name: "hamur-workers-modules",
-  setup(build) {
-    build.onResolve({ filter: /^cloudflare:/ }, ({ path }) => ({ path, external: true }))
-  },
-}
+const workersModules: Bun.BunPlugin = withImportHooks(
+  { name: "hamur-workers-modules", setup() {} },
+  [
+    importHook({
+      name: "hamur:workers-modules",
+      filter: { id: /^cloudflare:/ },
+      resolve: ({ path }) => ({ path, external: true }),
+    }),
+  ],
+  "server",
+)
 
 export const dropCss: Bun.BunPlugin = {
   name: "hamur-server-drop-css",
@@ -87,7 +93,7 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
       dropCss,
       ...(runtimeName(options.preset) === "cloudflare" ? [workersModules] : []),
       ...plugins(hamur, "server", assetUrl),
-      importsPlugin(hamur.options.rootDir),
+      removedAliasPlugin(hamur.options.rootDir),
     ],
     external: options.build.external,
   }

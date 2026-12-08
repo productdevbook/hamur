@@ -312,3 +312,49 @@ test("a build through withChain records the files a step changed when options.in
   expect((await build()).success).toBe(true)
   expect(store.size).toBe(again)
 })
+
+test("hamur:css-imports rewrites #, bare and relative @imports, leaves url() alone and throws the ~ message with its line", async () => {
+  const { cssImportsStep } = await import("./css-rules.ts")
+  const root = realpathSync(await mkdtemp(join(tmpdir(), "css-imports-")))
+  try {
+    await Bun.write(join(root, "package.json"), JSON.stringify({ imports: { "#app/*": "./app/*" } }))
+    await Bun.write(join(root, "app/theme/base.css"), "a{}")
+    await Bun.write(join(root, "app/local.css"), "b{}")
+    await Bun.write(join(root, "node_modules/kit-css/package.json"), JSON.stringify({ name: "kit-css" }))
+    await Bun.write(join(root, "node_modules/kit-css/reset.css"), "c{}")
+    const step = cssImportsStep(root)
+    const file = join(root, "app/a.css")
+    const run = (code: string) =>
+      step.transform(code, {
+        id: file,
+        path: file,
+        namespace: "file",
+        loader: "css",
+        target: "client",
+        dev: false,
+        rootDir: root,
+      })
+    const code = [
+      `@import "#app/theme/base.css";`,
+      `@import url('kit-css/reset.css') layer(base);`,
+      `@import "local.css";`,
+      `@import "./local.css";`,
+      `.x { background: url("#app/theme/base.css"); }`,
+      `/* @import "#app/theme/base.css"; */`,
+    ].join("\n")
+    expect(await run(code)).toBe(
+      [
+        `@import "./theme/base.css";`,
+        `@import url('../node_modules/kit-css/reset.css') layer(base);`,
+        `@import "local.css";`,
+        `@import "./local.css";`,
+        `.x { background: url("#app/theme/base.css"); }`,
+        `/* @import "#app/theme/base.css"; */`,
+      ].join("\n"),
+    )
+    expect(await run(`@import "./local.css";\n`)).toBeUndefined()
+    expect(() => run(`a{}\n\n@import "~pkg/x.css";`)).toThrow('app/a.css:3: remove the ~ from "~pkg/x.css"')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

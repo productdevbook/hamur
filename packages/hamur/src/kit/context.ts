@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks"
+import type { ImportHook } from "../build/import-hooks.ts"
 import type { HamurContext, HamurHooks, Layout, MiddlewareEntry, AppPlugin } from "../build/context.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
 import type { DevHandler, DevEventHandler } from "./dev.ts"
@@ -99,6 +100,7 @@ export interface KitState {
   adapters: Array<{ name: string; from: string; by: string; base?: string }>
   /** `addTransform` calls in call order. */
   transforms: TransformOptions[]
+  importHooks: ImportHook[]
   /** The `setStylePreprocessor` call, with the `modules` entry that made it. */
   stylePreprocessor?: { preprocess: NonNullable<AdapterBuildContext["preprocessStyle"]>; by: string }
   /** `addHighlightLanguage` calls in call order. */
@@ -178,6 +180,7 @@ export function kitState(hamur: HamurContext): KitState {
         modules: [],
         adapters: [],
         transforms: [],
+        importHooks: [],
         highlightLanguages: [],
         ruleScan: { filling: 0, live: 0 },
         templates: [],

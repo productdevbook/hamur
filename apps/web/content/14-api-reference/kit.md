@@ -561,7 +561,7 @@ interface RouteRules {
 
 ### `addBunPlugin`
 
-Adds a `Bun.build` plugin to the client build, the server build, or both (the default). `include` and `exclude` gate the plugin's `onLoad` by `args.path` and its `onResolve` by `args.importer`: a call that fails them returns `undefined` before the plugin's callback runs, `exclude` wins, and `onStart`, `onEnd` and `onBeforeParse` are not filtered. `apply: "build"` keeps the plugin out of both dev bundlers, `apply: "dev"` out of `hamur build`. The call checks: `hamur/kit: addBunPlugin include must be a RegExp (got "src")` (and the same for `exclude`), `hamur/kit: addBunPlugin apply must be "dev" or "build" (got "serve")`. In `hamur dev`, the client bundler gets every plugin added for the client; the server build always drops `.css` files before a plugin can load them.
+Adds a `Bun.build` plugin to the client build, the server build, or both (the default). `include` and `exclude` gate the plugin's `onLoad` by `args.path` and its `onResolve` by `args.importer`, `exclude` winning, and `onStart`, `onEnd` and `onBeforeParse` are not filtered. On `onLoad`, when the plugin's `filter`, `include` and `exclude` share their flags and hold no back reference or named group, the three are composed into the one filter Bun tests, so a file `exclude` names never crosses into JavaScript; otherwise, and always for `onResolve`, they are tested after Bun has called the plugin, which costs that call: a call that fails them returns `undefined` before the plugin's callback runs. A module that answers a few specifiers writes `addImportHook` instead. `apply: "build"` keeps the plugin out of both dev bundlers, `apply: "dev"` out of `hamur build`. The call checks: `hamur/kit: addBunPlugin include must be a RegExp (got "src")` (and the same for `exclude`), `hamur/kit: addBunPlugin apply must be "dev" or "build" (got "serve")`. In `hamur dev`, the client bundler gets every plugin added for the client; the server build always drops `.css` files before a plugin can load them.
 
 ```ts
 function addBunPlugin(
@@ -574,6 +574,27 @@ function addBunPlugin(
     apply?: "dev" | "build"
   },
 ): void
+```
+
+### `addImportHook`, `ImportHook`, `ImportTargets`
+
+Adds one `onResolve` given as data to the client build, the server build, or both (`target`, default `"both"`; worker builds are `"client"`). `filter.id` is a `RegExp`, `{ files }` (absolute paths: the build writes every specifier that can name one of them, from the files' names and the `imports` keys of the app's and the layers' `package.json`), or an array of them; Bun tests it on the specifier before anything runs in JavaScript. `filter.kind` (Bun's import kinds) and `filter.importer` (`include`, `exclude`, `exclude` winning) are tested after Bun has called the hook, and `resolve` runs only when they pass; its result, or the next hook's when it returns `undefined`, is the answer. Consecutive hooks whose patterns share their flags and hold no back reference or named group are merged with core's into one `onResolve`, keeping their order. Each call Bun makes into JavaScript costs about 21 µs of Bun's time before any code runs, so a pattern names only the specifiers the hook may answer. With `--trace`, the `bun` steps of the build trace carry each hook's `[matched, ran, answered]` as `args.hooks` and every plugin's calls as `args.crossings`; with `--debug`, a hook that matched at least 1,000 specifiers and answered under 1 % of them prints `Import hook "<name>": 190,201 crossings, 12 answered; filter.id matches specifiers it does not answer`. The call checks: `hamur/kit: addImportHook name "Fix" must match /^[a-z0-9@][a-z0-9@/:._-]*$/`, `hamur/kit: addImportHook name "hamur:x" is reserved`, `hamur/kit: addImportHook "x" is added twice`, `hamur/kit: addImportHook "x" filter.id must be a RegExp, { files: string[] } or an array of them (got "src")`, `hamur/kit: addImportHook "x" filter.id must not have the g or y flag (got /a/g)`, `hamur/kit: addImportHook "x" filter.id.files must hold absolute paths (got "app/a.ts")`, `hamur/kit: addImportHook "x" filter.id matches every specifier (/.*/): name the specifiers it may answer; filter.importer and filter.kind are tested only after Bun has called it` (a pattern that matches each of `react`, `react/jsx-runtime`, `./a`, `../b/c.ts`, `/abs/x.js`, `C:\x.ts`, `#app/x`, `@scope/pkg`, `node:fs`, `x?raw`, `~/x` and `a.css`), `hamur/kit: addImportHook "x" filter.kind must list import kinds (…) (got "import")`, `hamur/kit: addImportHook "x" filter.importer must be { include?: RegExp; exclude?: RegExp } (got /x/)` and `hamur/kit: addImportHook "x" resolve must be a function (got undefined)`.
+
+```ts
+interface ImportHook {
+  name: string
+  target?: "client" | "server" | "both"
+  filter: {
+    id: RegExp | ImportTargets | ReadonlyArray<RegExp | ImportTargets>
+    importer?: { include?: RegExp; exclude?: RegExp }
+    kind?: readonly Bun.ImportKind[]
+  }
+  resolve(args: Bun.OnResolveArgs): Bun.OnResolveResult | undefined | Promise<Bun.OnResolveResult | undefined>
+}
+interface ImportTargets {
+  files: readonly string[]
+}
+function addImportHook(hook: ImportHook): void
 ```
 
 ### `setStylePreprocessor`

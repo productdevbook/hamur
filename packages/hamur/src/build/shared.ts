@@ -16,6 +16,16 @@ import { publicPathOf } from "../shared/public-url.ts"
 import { cssModulesPlugin } from "./css-modules.ts"
 import { markdownPagePlugin } from "./markdown-pages.ts"
 import { timedPlugins, timesPlugins, type TraceArgs } from "./trace.ts"
+import {
+  carriedHooks,
+  hookCounts,
+  idleHookLine,
+  importTargets,
+  placeImportHooks,
+  type HookCounts,
+  type ImportTargets,
+} from "./import-hooks.ts"
+import { buildLogger } from "../log/index.ts"
 
 export function assetsPath(hamur: HamurContext): string {
   const dir = hamur.options.app.buildAssetsDir.replace(/^\/*/, "").replace(/\/*$/, "")
@@ -118,11 +128,50 @@ export async function runBuild(
   hamur?: HamurContext,
   step?: string,
 ): Promise<Bun.BuildOutput> {
+  const hooks = hamur ? carriedHooks(config.plugins ?? []) : []
+  if (!hamur || !hooks.length) return traceBuild(config, label, hamur, step)
+  const side: BuildTarget = label === "server" ? "server" : "client"
+  const expand = (targets: ImportTargets) => new RegExp(importTargets(hamur, targets.files, side))
+  const before = hooks.map((hook) => [...hookCounts(hook)])
+  const counts = () =>
+    hooks.map((hook, at): HookCounts => {
+      const [matched, ran, answered] = hookCounts(hook)
+      const [m, r, a] = before[at]!
+      return [matched - m!, ran - r!, answered - a!]
+    })
+  const args: TraceArgs = {}
+  try {
+    return await traceBuild(
+      { ...config, plugins: placeImportHooks(config.plugins ?? [], side, expand) },
+      label,
+      hamur,
+      step,
+      args,
+    )
+  } finally {
+    const log = buildLogger("hamur")
+    const seen = new Map<string, HookCounts>()
+    counts().forEach((count, at) => seen.set(hooks[at]!.name, count))
+    if (step) args.hooks = Object.fromEntries(seen)
+    if (log.enabled("debug"))
+      for (const [name, count] of seen) {
+        const line = idleHookLine(name, count)
+        if (line) log.debug(line)
+      }
+  }
+}
+
+async function traceBuild(
+  config: Bun.BuildConfig,
+  label: string,
+  hamur: HamurContext | undefined,
+  step: string | undefined,
+  args: TraceArgs = {},
+): Promise<Bun.BuildOutput> {
   if (!hamur || !step) return bundle(config, label, hamur)
   const { trace } = hamur
   const traced = (label === "client" || label === "server") && timesPlugins(trace)
   const timed = traced ? { ...config, plugins: timedPlugins(trace, label, config.plugins ?? []) } : config
-  const args: TraceArgs = {}
   const name = step
   return bundle(timed, label, hamur, (build) =>
     trace.step(

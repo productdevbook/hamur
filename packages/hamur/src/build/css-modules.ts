@@ -1,4 +1,5 @@
 import { basename, dirname, relative, resolve, sep } from "node:path"
+import { importHook, withImportHooks } from "./import-hooks.ts"
 import { shownPath } from "../config/errors.ts"
 import type { CssModulesConfig } from "../config/types.ts"
 import { kitState } from "../kit/context.ts"
@@ -333,26 +334,36 @@ export function cssModulesPlugin(hamur: HamurContext, target: BuildTarget): Bun.
     }
     return scopeCss(css, { name, file: shownPath(rootDir, file) })
   }
-  return {
-    name: "hamur-css-modules",
-    setup(build) {
-      build.onLoad({ filter: /\.module\.(?:css|s[ac]ss|less|styl)$/, namespace: "file" }, async ({ path }) => {
-        const file = DEV_MAPPED.test(path) ? path.slice(0, -".module.css".length) : path
-        if (!MODULE.test(file)) return undefined
-        const sheet = await scope(file, path)
-        if (!sheet) return undefined
-        const imports = target === "client" ? [...sheet.composed, `./${basename(sheetPath(file))}`] : []
-        return { contents: moduleSource(classMap(sheet.locals, localsConvention), imports), loader: "js" }
-      })
-      if (target !== "client") return
-      build.onResolve({ filter: SHEET }, ({ path, resolveDir }) => ({
-        path: resolve(resolveDir, path),
-        namespace: "file",
-      }))
-      build.onLoad({ filter: SHEET, namespace: "file" }, async ({ path }) => {
-        const sheet = await scope(sheetSource(path), path)
-        return { contents: sheet?.css ?? "", loader: "css" }
-      })
-    },
+  const hooks =
+    target === "client"
+      ? [
+          importHook({
+            name: "hamur:css-modules",
+            target: "client",
+            filter: { id: SHEET },
+            resolve: ({ path, resolveDir }) => ({ path: resolve(resolveDir, path), namespace: "file" }),
+          }),
+        ]
+      : []
+  return withImportHooks(loads(), hooks, target)
+  function loads(): Bun.BunPlugin {
+    return {
+      name: "hamur-css-modules",
+      setup(build) {
+        build.onLoad({ filter: /\.module\.(?:css|s[ac]ss|less|styl)$/, namespace: "file" }, async ({ path }) => {
+          const file = DEV_MAPPED.test(path) ? path.slice(0, -".module.css".length) : path
+          if (!MODULE.test(file)) return undefined
+          const sheet = await scope(file, path)
+          if (!sheet) return undefined
+          const imports = target === "client" ? [...sheet.composed, `./${basename(sheetPath(file))}`] : []
+          return { contents: moduleSource(classMap(sheet.locals, localsConvention), imports), loader: "js" }
+        })
+        if (target !== "client") return
+        build.onLoad({ filter: SHEET, namespace: "file" }, async ({ path }) => {
+          const sheet = await scope(sheetSource(path), path)
+          return { contents: sheet?.css ?? "", loader: "css" }
+        })
+      },
+    }
   }
 }
