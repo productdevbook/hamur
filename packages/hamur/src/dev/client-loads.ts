@@ -79,7 +79,8 @@ export function createClientLoads(wake: () => Promise<string>): ClientLoads {
       },
     },
     async quiet(ms) {
-      for (let wait = ms; wait > 0; wait = lastLoad + ms - performance.now()) await Bun.sleep(wait)
+      for (let wait = lastLoad + ms - performance.now(); wait > 0; wait = lastLoad + ms - performance.now())
+        await Bun.sleep(wait)
     },
     expect(files) {
       for (const file of files.map(realPath)) if (loaded.has(file)) pending.set(file, wakes)
