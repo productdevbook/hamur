@@ -1,23 +1,10 @@
 import { PageError, type Driver } from "./driver.ts"
 
-const NO_CHROME = "Failed to spawn Chrome"
-
-/** Bun's error when it cannot start the Chrome binary; any other error is a view that could not start. */
-export const isChromeMissing = (error: unknown): boolean => error instanceof Error && error.message.includes(NO_CHROME)
-
-// Every view is a tab, and a tab behind another gets no animation frames to settle on.
-const ARGV = [
-  "--disable-renderer-backgrounding",
-  "--disable-background-timer-throttling",
-  "--disable-backgrounding-occluded-windows",
-  ...(process.platform === "linux" ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
-]
-
 export interface WebViewOptions {
   width: number
   height: number
-  /** The Chrome binary of the lookup; `"webkit"` takes none. */
-  path?: string
+  /** The DevTools WebSocket URL of the Chrome the test started; `"webkit"` takes none. */
+  url?: string
 }
 
 const domClick = (selector: string) => `(() => {
@@ -32,8 +19,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 /** A test page on `Bun.WebView`; the first `navigate` (to `about:blank`) starts the browser and its DevTools session. */
 export async function openWebView(kind: "chrome" | "webkit", options: WebViewOptions): Promise<Driver> {
-  const backend: Bun.WebView.Backend =
-    kind === "chrome" ? { type: "chrome", path: options.path, url: false, argv: ARGV } : "webkit"
+  const backend: Bun.WebView.Backend = kind === "chrome" ? { type: "chrome", url: options.url! } : "webkit"
   const view = new Bun.WebView({ width: options.width, height: options.height, backend })
   try {
     await view.navigate("about:blank")
@@ -75,7 +61,7 @@ export async function openWebView(kind: "chrome" | "webkit", options: WebViewOpt
   }
 }
 
-/** Kills the browser every `Bun.WebView` of this process runs in. */
+/** Kills the WebKit host of this process; a Chrome the test started is closed through its own handle. */
 export function closeWebViews(): void {
   if (typeof Bun !== "undefined" && typeof Bun.WebView === "function") Bun.WebView.closeAll()
 }

@@ -5,7 +5,7 @@ import { onInterrupt } from "../processes.ts"
 import { launchChrome, openCdpPage, type Chrome } from "./cdp.ts"
 import { PageError, type Driver, type ImageFormat, type Modifier } from "./driver.ts"
 import { checkBackend, findChrome, type Backend } from "./find.ts"
-import { closeWebViews, isChromeMissing, openWebView } from "./webview.ts"
+import { closeWebViews, openWebView } from "./webview.ts"
 
 export type PageWait = "hydration" | "load"
 
@@ -175,9 +175,8 @@ async function openDriver(
       throw new Error(`hamur/test: backend "chrome" needs Bun.WebView; use backend "cdp" outside bun`)
     usingWebViews()
     try {
-      return await openWebView("chrome", { width, height, path })
+      return await openWebView("chrome", { width, height, url: (await (chrome ?? startChrome(path))).url })
     } catch (error) {
-      if (isChromeMissing(error)) throw new Error(NO_BROWSER, { cause: error })
       if (asked) throw error
       webViewFailed = true
       buildLogger("hamur/test").warn(`Bun.WebView could not start (${message(error)}); using the CDP client`)
@@ -186,12 +185,17 @@ async function openDriver(
   return openCdpPage(await (chrome ?? startChrome(path)), width, height)
 }
 
-/** Closes the browsers `hamur/test` started; the pages in them are gone with them. */
-async function closeBrowser(): Promise<void> {
+/** Closes the Chrome launched for `"cdp"`; its pages are gone with it. */
+async function closeChrome(): Promise<void> {
   const started = chrome
   chrome = undefined
+  if (started) await (await started.catch(() => undefined))?.close()
+}
+
+/** Closes the browsers `hamur/test` started; the pages in them are gone with them. */
+async function closeBrowser(): Promise<void> {
   try {
-    if (started) await (await started.catch(() => undefined))?.close()
+    await closeChrome()
   } finally {
     if (webViews) {
       closeWebViews()
@@ -468,7 +472,7 @@ function wrap(
       try {
         await driver.close()
       } finally {
-        if (pages.size === 0 && !activeApp()) await closeBrowser()
+        if (pages.size === 0 && !activeApp()) await closeChrome()
       }
     },
   }
