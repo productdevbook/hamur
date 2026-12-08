@@ -4299,6 +4299,25 @@ export const DIAGNOSTICS = {
       "`createError` has `statusCode` or `statusMessage`. They are the names of Nuxt's and h3's options; Hamur's are `status` and `statusText`, so the key is ignored and the error answers 500.",
     fix: "Write `status` for `statusCode` and `statusText` for `statusMessage`; `hamur migrate nuxt` rewrites them.",
   },
+  HAMUR_E4001: {
+    title: "A React hook or component of Hamur is used outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "Island must be rendered inside a Hamur app",
+      "ServerIsland must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "A hook (`useRoute`, `useData`, `useHead`, \u2026) of `@hamur/adapter-react`, an `Island`, a `ServerIsland` or a `Link` to a named route runs in a React tree that Hamur did not render, such as a root the app creates itself or a component rendered alone, so the app's context is not there.",
+    fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4002: {
+    title: "A React Link to a named route is rendered in an island",
+    messages: ['Link to the route "<name>" cannot render in an island; give it a path'],
+    cause:
+      "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
   HAMUR_E4101: {
     title: "A Vue <style> block has a lang the adapter does not support",
     messages: ['<style lang="<lang>"> is not supported (<SUPPORTED_LANGS>)'],
@@ -4320,6 +4339,25 @@ export const DIAGNOSTICS = {
       'A `<style src="…">` of a Vue component names a file that does not exist. The message names the path it looked for.',
     fix: "Fix the path, or create the file.",
   },
+  HAMUR_E4104: {
+    title: "A Vue hook or component of Hamur is used outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "Island must be rendered inside a Hamur app",
+      "ServerIsland must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "A composable (`useRoute`, `useData`, `useHead`, \u2026) of `@hamur/adapter-vue`, an `Island`, a `ServerIsland` or a `Link` to a named route runs in a Vue tree that Hamur did not render, such as a root the app creates itself or a component rendered alone, so the app's context is not there.",
+    fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4105: {
+    title: "A Vue Link to a named route is rendered in an island",
+    messages: ['Link to the route "<name>" cannot render in an island; give it a path'],
+    cause:
+      "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
   HAMUR_E4201: {
     title: "A Svelte <style> block needs the @hamur/css module",
     messages: [
@@ -4328,6 +4366,26 @@ export const DIAGNOSTICS = {
     cause: 'A Svelte `<style lang="…">` needs a preprocessor, and `@hamur/css` is not in `modules`.',
     fix: 'Install `@hamur/css` and the preprocessor the message names, and add `"@hamur/css"` to `modules`.',
   },
+  HAMUR_E4202: {
+    title: "A Svelte hook or component of Hamur is used outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "Outlet must be rendered inside a Hamur app",
+      "Island must be rendered inside a Hamur app",
+      "ServerIsland must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "A function (`useRoute`, `useData`, `useId`, \u2026) or the `Outlet` of `@hamur/adapter-svelte`, an `Island`, a `ServerIsland` or a `Link` to a named route runs in a Svelte tree that Hamur did not render, such as a root the app creates itself or a component rendered alone, so the app's context is not there.",
+    fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4203: {
+    title: "A Svelte Link to a named route is rendered in an island",
+    messages: ['Link to the route "<name>" cannot render in an island; give it a path'],
+    cause:
+      "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
   HAMUR_E4301: {
     title: "The installed Solid is not Solid 2",
     messages: [
@@ -4335,6 +4393,84 @@ export const DIAGNOSTICS = {
     ],
     cause: "The app has a `solid-js` of another major than 2, and the adapter compiles only Solid 2.",
     fix: "Run the `bun add` command of the message.",
+  },
+  HAMUR_E4302: {
+    title: "A Solid hook or component of Hamur is used outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "Outlet must be rendered inside a Hamur app",
+      "Island must be rendered inside a Hamur app",
+      "ServerIsland must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "A hook (`useRoute`, `useData`, `useHead`, \u2026) or the `Outlet` of `@hamur/adapter-solid`, an `Island`, a `ServerIsland` or a `Link` to a named route runs in a Solid tree that Hamur did not render, such as a root the app creates itself or a component rendered alone, so the app's context is not there.",
+    fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4303: {
+    title: "A Solid Link to a named route is rendered in an island",
+    messages: ['Link to the route "<name>" cannot render in an island; give it a path'],
+    cause:
+      "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
+  HAMUR_E4304: {
+    title: "A Solid Portal's children wait for data on the server",
+    messages: [
+      "A Portal's children render synchronously on the server: put what they wait for in a Loading boundary inside the Portal's own component",
+    ],
+    cause:
+      "On the server a `Portal` writes its children at once, and something inside them waits for data, so the markup it would write is not complete.",
+    fix: "Wrap what they wait for in a `Loading` boundary inside the component the `Portal` renders.",
+  },
+  HAMUR_E4401: {
+    title: "A Preact hook or component of Hamur is used outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "Island must be rendered inside a Hamur app",
+      "ServerIsland must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "A hook (`useRoute`, `useData`, `useHead`, \u2026) of `@hamur/adapter-preact`, an `Island`, a `ServerIsland` or a `Link` to a named route runs in a Preact tree that Hamur did not render, such as a root the app creates itself or a component rendered alone, so the app's context is not there.",
+    fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4402: {
+    title: "A Preact Link to a named route is rendered in an island",
+    messages: ['Link to the route "<name>" cannot render in an island; give it a path'],
+    cause:
+      "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
+  HAMUR_E4501: {
+    title: "An html function of Hamur is called outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "<name>.server must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "A function of `@hamur/adapter-html` (`useRoute`, `useData`, `useState`, \u2026), a `.server` component or a `Link` to a named route runs outside the render of the app's pages, such as at a module's top level, in an event handler or in a component rendered alone, so the app's context is not there.",
+    fix: "Call it while a page, layout or component of the app renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4502: {
+    title: "An html component does not return a string",
+    messages: [
+      '"<name>" must return a string',
+      "renderComponent of the html adapter: the component must return a string",
+    ],
+    cause:
+      "A page, layout or component of an html app returned something other than a string, and the html adapter writes only strings.",
+    fix: "Return the component's markup as a string.",
+  },
+  HAMUR_E4503: {
+    title: "The html adapter is asked to render a value that is not a component",
+    messages: [
+      "renderComponent of the html adapter takes a function returning a string, or an object with a render function",
+    ],
+    cause:
+      "A component rendered alone, such as a mail template or a component of `renderComponent` in a test, is neither a function nor an object with a `render` function.",
+    fix: "Default-export a function that returns the markup as a string, or an object whose `render` is one.",
   },
   HAMUR_E4601: {
     title: "An Angular other than major 22 is installed",
@@ -4403,6 +4539,25 @@ export const DIAGNOSTICS = {
       "A `.client` or `.server` component's selector uses `:not()`, which the wrapper component the adapter generates cannot copy.",
     fix: "Write the selector as an element name, attributes and classes.",
   },
+  HAMUR_E4610: {
+    title: "An Angular inject function or component of Hamur is used outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "Island must be rendered inside a Hamur app",
+      "ServerIsland must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "An inject function of `@hamur/adapter-angular` (`injectRoute`, `injectData`, \u2026), an `Island`, a `ServerIsland` or a `Link` to a named route runs in an injector or a component tree that Hamur did not create, so the app's providers are not there.",
+    fix: "Call it in a page, layout or component that Hamur renders, in its constructor or a field initializer; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4611: {
+    title: "A Angular Link to a named route is rendered in an island",
+    messages: ['Link to the route "<name>" cannot render in an island; give it a path'],
+    cause:
+      "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
   HAMUR_E4701: {
     title: "The installed Qwik is outside the supported range",
     messages: [
@@ -4446,6 +4601,57 @@ export const DIAGNOSTICS = {
     ],
     cause: '`build.clientBundle` is `"single"` or `"inline"`, which join the chunks that Qwik loads one by one.',
     fix: 'Set `build.clientBundle` to `"split"`.',
+  },
+  HAMUR_E4707: {
+    title: "A Qwik hook of Hamur is used outside a Hamur app",
+    messages: ["<name>() must be called inside a Hamur app"],
+    cause:
+      "A hook of `@hamur/adapter-qwik` (`useRoute`, `useData`, `useHead`, \u2026) runs in a `component$` that Hamur did not render, so the app's context is not there.",
+    fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4708: {
+    title: "A Qwik Link to a named route is rendered where the app has no route table",
+    messages: ['@hamur/adapter-qwik: the route "<name>" cannot be linked to where the app has no route table'],
+    cause:
+      "A `Link` with `{ name, params }` renders in an island or in a component rendered alone, which has no route table to turn the name into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
+  HAMUR_E4709: {
+    title: "A Qwik useHead() receives a titleTemplate that is a function",
+    messages: [
+      "@hamur/adapter-qwik: useHead({ titleTemplate }) got a function, which the page cannot carry to the browser; use a string with %s",
+    ],
+    cause:
+      "Qwik resumes the page in the browser from what the server wrote into it, and a function cannot be written there, so the browser would have no `titleTemplate`.",
+    fix: 'Write `titleTemplate` as a string with `%s` where the page\'s title goes, such as `"%s \u00b7 Site"`.',
+  },
+  HAMUR_E4710: {
+    title: "@hamur/adapter-qwik/manifest is imported outside a Hamur build",
+    messages: [
+      "@hamur/adapter-qwik/manifest is written by the adapter's build plugin; import it only from code that Hamur builds",
+    ],
+    cause:
+      "The module stands in for the client build's map of Qwik symbols to chunks, which the adapter's build plugin writes; code that runs without that build, such as a script run with `bun`, gets the stand-in.",
+    fix: "Import it only from code that `hamur build` or `hamur dev` builds.",
+  },
+  HAMUR_E4711: {
+    title: "Qwik's Catch or Pending is used in a render that sends no script",
+    messages: [
+      "Qwik's Catch or Pending on the script-free page <path> needs its inline script, which the page does not send; use ErrorBoundary or Await of @hamur/adapter-qwik",
+      "Qwik's Catch or Pending in a component rendered alone needs its inline script, which such output does not send; use ErrorBoundary or Await of @hamur/adapter-qwik",
+    ],
+    cause:
+      "A page with `meta.scripts: false`, or a component rendered alone such as a mail template, sends no `<script>`, and Qwik's own `Catch` and `Pending` show what they caught or waited for only through an inline script.",
+    fix: "Use `ErrorBoundary` or `Await` of `@hamur/adapter-qwik`, which render in place.",
+  },
+  HAMUR_E4712: {
+    title: "A Qwik page's data holds a value Qwik cannot serialize",
+    messages: [
+      "@hamur/adapter-qwik: the data of <pathname> holds <kind> at <path>, which Qwik cannot serialize into the page; return plain objects, arrays, primitives, Date, URL, Map or Set from the loader",
+    ],
+    cause:
+      "Qwik writes the page's data into the HTML to resume it in the browser, and the loader returned a class instance, a function or a symbol, which Qwik cannot write.",
+    fix: "Return plain objects, arrays, primitives, `Date`, `URL`, `Map` or `Set` from the loader.",
   },
   HAMUR_E5001: {
     title: "alpine.entrypoint is not a string",

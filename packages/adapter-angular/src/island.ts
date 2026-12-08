@@ -14,7 +14,7 @@ import {
   type TemplateRef,
   type Type,
 } from "@angular/core"
-import { ISLAND_ELEMENT, renderIsland } from "hamur/adapter"
+import { DiagnosticError, ISLAND_ELEMENT, renderIsland } from "hamur/adapter"
 import type { IslandOn } from "hamur/adapter"
 import { injectId } from "./client-parts.ts"
 import { HAMUR_APP, HAMUR_FAIL, onServer } from "./context.ts"
@@ -68,7 +68,7 @@ export class Island extends HostWriter implements OnInit {
 
   constructor() {
     super()
-    if (!this.app) throw new Error("Island must be rendered inside a Hamur app")
+    if (!this.app) throw new DiagnosticError("HAMUR_E4610", "Island must be rendered inside a Hamur app")
   }
 
   ngOnInit(): void {

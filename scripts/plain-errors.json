@@ -9,268 +9,22 @@
       "reason": "fault"
     }
   ],
-  "packages/adapter-angular/src/context.ts": [
-    {
-      "message": "`${name}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" cannot render in an island; give it a path`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-angular/src/island.ts": [
-    {
-      "message": "Island must be rendered inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/adapter-angular/src/runtime/client.ts": [
     {
       "message": "update() called before hydrate() or mount()",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-angular/src/server-island.ts": [
-    {
-      "message": "ServerIsland must be rendered inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-html/src/context.ts": [
-    {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`\"${id}\" must return a string`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-html/src/index.ts": [
-    {
-      "message": "Time() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLoadingIndicator() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "RouteAnnouncer() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouteAnnouncer() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "Announcer() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useAnnouncer() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRoute() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouter() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useError() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouteData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMatches() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "Outlet() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useOutletContext() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayoutSegments() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayout() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMarkdownPage() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useApp() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useId() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useNavigation() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSearch() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useForm() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useAction() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useState() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-html/src/island.ts": [
-    {
-      "message": "`${caller}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-html/src/runtime/client.ts": [
-    {
-      "message": "`${name}.server must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-html/src/runtime/server.ts": [
-    {
-      "message": "renderComponent of the html adapter takes a function returning a string, or an object with a render function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "renderComponent of the html adapter: the component must return a string",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`\"${name}\" must return a string`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-preact/src/context.ts": [
     {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "A tree with kept pages was rendered before the keep-alive part of the Preact adapter was installed",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" cannot render in an island; give it a path`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-preact/src/index.ts": [
-    {
-      "message": "useForm() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRoute() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouter() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouteData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMatches() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayoutSegments() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayout() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMarkdownPage() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useApp() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSearch() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useHead() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useServerHead() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useState() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-preact/src/island.ts": [
-    {
-      "message": "Island must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-preact/src/runtime/client.ts": [
     {
       "message": "update() called before hydrate() or mount()",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-preact/src/server-island.ts": [
-    {
-      "message": "ServerIsland must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-preact/src/test/head-client.ts": [
@@ -288,31 +42,19 @@
   "packages/adapter-qwik/src/app.tsx": [
     {
       "message": "@hamur/adapter-qwik: HamurQwikApp renders only through the adapter's render or mount",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-qwik/src/client-context.ts": [
     {
       "message": "@hamur/adapter-qwik: the app's client has not started on this page",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-qwik/src/head.tsx": [
-    {
-      "message": "TEMPLATE_FUNCTION",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-qwik/src/library.ts": [
     {
       "message": "`@hamur/adapter-qwik: the lib compile of ${path} emitted ${output.modules.length} modules, not one`",
       "reason": "fault"
-    }
-  ],
-  "packages/adapter-qwik/src/manifest.ts": [
-    {
-      "message": "@hamur/adapter-qwik/manifest is written by the adapter's build plugin; import it only from code that Hamur builds",
-      "reason": "unreviewed"
     }
   ],
   "packages/adapter-qwik/src/optimize.ts": [
@@ -325,22 +67,6 @@
       "reason": "fault"
     }
   ],
-  "packages/adapter-qwik/src/routing.tsx": [
-    {
-      "message": "`${name}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/adapter-qwik: the route \"${to.name}\" cannot be linked to where the app has no route table`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-qwik/src/script-free.ts": [
-    {
-      "message": "refusal",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/adapter-qwik/src/segments.ts": [
     {
       "message": "missing.join(\"\\n\")",
@@ -351,100 +77,16 @@
       "reason": "fault"
     }
   ],
-  "packages/adapter-qwik/src/serializable.ts": [
-    {
-      "message": "`@hamur/adapter-qwik: the data of ${pathname} holds ${found.kind} at ${found.path}, which Qwik cannot serialize into the page; return plain objects, arrays, primitives, Date, URL, Map or Set from the loader`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/adapter-react/src/context.ts": [
     {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "A tree with kept pages was rendered before the keep-alive part of the React adapter was installed",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" cannot render in an island; give it a path`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-react/src/index.ts": [
-    {
-      "message": "useForm() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRoute() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouter() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouteData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMatches() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayoutSegments() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayout() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMarkdownPage() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useApp() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSearch() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useHead() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useServerHead() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useState() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-react/src/island.ts": [
-    {
-      "message": "Island must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-react/src/runtime/client.ts": [
     {
       "message": "update() called before hydrate() or mount()",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-react/src/server-island.ts": [
-    {
-      "message": "ServerIsland must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-react/src/test/async-client.ts": [
@@ -467,36 +109,14 @@
   ],
   "packages/adapter-solid/src/context.ts": [
     {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" cannot render in an island; give it a path`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "A tree with kept pages was rendered before the keep-alive part of the Solid adapter was installed",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "Outlet must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/index.ts": [
     {
       "message": "useState() needs the app state store",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-solid/src/island.ts": [
-    {
-      "message": "Island must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/mdx-tags.ts": [
@@ -518,19 +138,7 @@
   "packages/adapter-solid/src/runtime/client.ts": [
     {
       "message": "update() called before hydrate() or mount()",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-solid/src/runtime/portal.ts": [
-    {
-      "message": "A Portal's children render synchronously on the server: put what they wait for in a Loading boundary inside the Portal's own component.",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-solid/src/server-island.ts": [
-    {
-      "message": "ServerIsland must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/test/Boundaries.tsx": [
@@ -557,56 +165,22 @@
       "reason": "fault"
     }
   ],
-  "packages/adapter-svelte/src/Island.svelte": [
-    {
-      "message": "Island must be rendered inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-svelte/src/Outlet.svelte": [
-    {
-      "message": "Outlet must be rendered inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-svelte/src/ServerIsland.svelte": [
-    {
-      "message": "ServerIsland must be rendered inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/adapter-svelte/src/context.ts": [
     {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "A tree with kept pages was rendered before the keep-alive part of the Svelte adapter was installed",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" cannot render in an island; give it a path`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/index.ts": [
     {
-      "message": "useId() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
       "message": "useState() needs the app state store",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/runtime/client.ts": [
     {
       "message": "update() called before hydrate() or mount()",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/test/FetchPending.svelte": [
@@ -635,100 +209,14 @@
   ],
   "packages/adapter-vue/src/context.ts": [
     {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "A tree with kept pages was rendered before the keep-alive part of the Vue adapter was installed",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" cannot render in an island; give it a path`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-vue/src/index.ts": [
-    {
-      "message": "useRoute() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayoutSegments() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayout() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMarkdownPage() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouter() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouteData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMatches() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useApp() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useNavigation() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSearch() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useError() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useHead() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useServerHead() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useState() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useAsyncData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-vue/src/island.ts": [
-    {
-      "message": "Island must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-vue/src/runtime/client.ts": [
     {
       "message": "update() called before hydrate() or mount()",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-vue/src/server-island.ts": [
-    {
-      "message": "ServerIsland must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/auth/src/client/webauthn.ts": [

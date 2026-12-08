@@ -646,7 +646,7 @@ describe("the routing inject functions", () => {
   test("inside an injection context but outside a Hamur app they throw", async () => {
     const bare = Injector.create({ providers: [] })
     expect(() => runInInjectionContext(bare, () => routing.injectRoute())).toThrow(
-      "injectRoute() must be called inside a Hamur app",
+      "HAMUR_E4610 injectRoute() must be called inside a Hamur app",
     )
   })
 
@@ -1028,7 +1028,7 @@ describe("route boundaries, @boundary, not-found and pending entries", () => {
     expect(() => errorApi.injectError()).toThrow("NG0203: injectError() can only be used within an injection context")
     const bare = Injector.create({ providers: [] })
     expect(() => runInInjectionContext(bare, () => errorApi.injectError())).toThrow(
-      "injectError() must be called inside a Hamur app",
+      "HAMUR_E4610 injectError() must be called inside a Hamur app",
     )
   })
 
@@ -1665,4 +1665,12 @@ A.ɵcmp = /*@__PURE__*/ i0.ɵɵdefineComponent({ type: A, selectors: [["a-b"], [
     const { selectorOf } = await import("./definition.ts")
     expect(() => selectorOf('[["a",1,"b"]]')).toThrow("HAMUR_E4609 a selector with :not() cannot be a wrapper")
   })
+})
+
+test("a Link to a named route inside an island is HAMUR_E4611: an island ships no route table", async () => {
+  const { islandHref } = await import("./context.ts")
+  expect(islandHref("/")("/a")).toBe("/a")
+  expect(() => islandHref("/")({ name: "post" } as never)).toThrow(
+    'HAMUR_E4611 Link to the route "post" cannot render in an island; give it a path',
+  )
 })

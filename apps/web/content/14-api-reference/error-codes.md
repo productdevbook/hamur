@@ -642,6 +642,13 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W3016](/errors/HAMUR_W3016) | setPageLayout() runs after its route middleware ended |  |
 | [HAMUR_W3017](/errors/HAMUR_W3017) | createError() receives an option that was removed |  |
 
+## @hamur/adapter-react (4001 – 4100)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4001](/errors/HAMUR_E4001) | A React hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4002](/errors/HAMUR_E4002) | A React Link to a named route is rendered in an island |  |
+
 ## @hamur/adapter-vue (4101 – 4200)
 
 | Code | Title | Retired |
@@ -649,18 +656,40 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E4101](/errors/HAMUR_E4101) | A Vue `<style>` block has a lang the adapter does not support |  |
 | [HAMUR_E4102](/errors/HAMUR_E4102) | A Vue `<style>` block needs the @hamur/css module |  |
 | [HAMUR_E4103](/errors/HAMUR_E4103) | A Vue `<style src>` file is not found |  |
+| [HAMUR_E4104](/errors/HAMUR_E4104) | A Vue hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4105](/errors/HAMUR_E4105) | A Vue Link to a named route is rendered in an island |  |
 
 ## @hamur/adapter-svelte (4201 – 4300)
 
 | Code | Title | Retired |
 | --- | --- | --- |
 | [HAMUR_E4201](/errors/HAMUR_E4201) | A Svelte `<style>` block needs the @hamur/css module |  |
+| [HAMUR_E4202](/errors/HAMUR_E4202) | A Svelte hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4203](/errors/HAMUR_E4203) | A Svelte Link to a named route is rendered in an island |  |
 
 ## @hamur/adapter-solid (4301 – 4400)
 
 | Code | Title | Retired |
 | --- | --- | --- |
 | [HAMUR_E4301](/errors/HAMUR_E4301) | The installed Solid is not Solid 2 |  |
+| [HAMUR_E4302](/errors/HAMUR_E4302) | A Solid hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4303](/errors/HAMUR_E4303) | A Solid Link to a named route is rendered in an island |  |
+| [HAMUR_E4304](/errors/HAMUR_E4304) | A Solid Portal's children wait for data on the server |  |
+
+## @hamur/adapter-preact (4401 – 4500)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4401](/errors/HAMUR_E4401) | A Preact hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4402](/errors/HAMUR_E4402) | A Preact Link to a named route is rendered in an island |  |
+
+## @hamur/adapter-html (4501 – 4600)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4501](/errors/HAMUR_E4501) | An html function of Hamur is called outside a Hamur app |  |
+| [HAMUR_E4502](/errors/HAMUR_E4502) | An html component does not return a string |  |
+| [HAMUR_E4503](/errors/HAMUR_E4503) | The html adapter is asked to render a value that is not a component |  |
 
 ## @hamur/adapter-angular (4601 – 4700)
 
@@ -675,6 +704,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E4607](/errors/HAMUR_E4607) | A client or server component has no file |  |
 | [HAMUR_E4608](/errors/HAMUR_E4608) | A client or server component does not export a @Component class |  |
 | [HAMUR_E4609](/errors/HAMUR_E4609) | A component with a :not() selector cannot be a client or server wrapper |  |
+| [HAMUR_E4610](/errors/HAMUR_E4610) | An Angular inject function or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4611](/errors/HAMUR_E4611) | A Angular Link to a named route is rendered in an island |  |
 
 ## @hamur/adapter-qwik (4701 – 4800)
 
@@ -686,6 +717,12 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E4704](/errors/HAMUR_E4704) | A Qwik client file uses server$ |  |
 | [HAMUR_E4705](/errors/HAMUR_E4705) | The default export of a Qwik page, layout or error page is not a component$ |  |
 | [HAMUR_E4706](/errors/HAMUR_E4706) | A Qwik app builds with a single or inline client bundle |  |
+| [HAMUR_E4707](/errors/HAMUR_E4707) | A Qwik hook of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4708](/errors/HAMUR_E4708) | A Qwik Link to a named route is rendered where the app has no route table |  |
+| [HAMUR_E4709](/errors/HAMUR_E4709) | A Qwik useHead() receives a titleTemplate that is a function |  |
+| [HAMUR_E4710](/errors/HAMUR_E4710) | @hamur/adapter-qwik/manifest is imported outside a Hamur build |  |
+| [HAMUR_E4711](/errors/HAMUR_E4711) | Qwik's Catch or Pending is used in a render that sends no script |  |
+| [HAMUR_E4712](/errors/HAMUR_E4712) | A Qwik page's data holds a value Qwik cannot serialize |  |
 
 ## @hamur/alpine (5001 – 5100)
 

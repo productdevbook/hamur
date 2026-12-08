@@ -139,3 +139,9 @@ test("plugins(ctx) gives the segments plugin and transforms(ctx) the optimizer s
     expect(adapter.transforms!(context(root, target)).map((step) => step.name)).toEqual(["hamur-qwik-optimize"])
   }
 })
+
+test("@hamur/adapter-qwik/manifest imported outside a Hamur build is HAMUR_E4710", async () => {
+  await expect(import("./manifest.ts")).rejects.toThrow(
+    "HAMUR_E4710 @hamur/adapter-qwik/manifest is written by the adapter's build plugin; import it only from code that Hamur builds",
+  )
+})
