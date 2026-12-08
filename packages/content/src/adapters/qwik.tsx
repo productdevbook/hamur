@@ -209,7 +209,7 @@ export function useSearchCollection(
   return { status, search, init }
 }
 
-/** A read-only signal of the entry of `collection` whose `path` is the route path, `undefined` while it loads; reading it throws the 404 when there is none. */
+/** A read-only signal of the entry of `collection` whose `path` is the route path, `undefined` while it loads; calling it throws the 404 when there is none. */
 export function useContentPage<N extends CollectionName>(collection: N): Readonly<Signal<ContentPage<N> | undefined>> {
   checkPageCollection(collection)
   const route = useRoute()
@@ -219,6 +219,7 @@ export function useContentPage<N extends CollectionName>(collection: N): Readonl
     $(() => loadPage(collection, path)),
   )
   const entry = result.data
+  settledPage(path, { data: entry, error: result.error, status: result.status })
   useSeoMeta(pageSeo(entry))
   useHead(pageHead(entry) as Parameters<typeof useHead>[0])
   return useComputed$(() =>

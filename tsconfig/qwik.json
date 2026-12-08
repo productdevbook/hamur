@@ -19,6 +19,7 @@
     "../packages/adapter-qwik/src",
     "../packages/content/src/adapters/qwik*.tsx",
     "../tests/fixtures/content-pages-qwik",
-    "../apps/web/samples/qwik", "../tests/utils/any-path.d.ts"
+    "../apps/web/samples/qwik",
+    "../tests/utils/any-path.d.ts"
   ]
 }

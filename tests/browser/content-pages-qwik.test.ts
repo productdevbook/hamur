@@ -22,7 +22,11 @@ browserDescribe("qwik · @hamur/content/qwik", () => {
     target,
     async (page) => {
       await page.gotoScriptFree("/docs/intro")
-      const first = await page.waitFor(() => read(page), (value) => value.heading === "Introduction", "the intro entry")
+      const first = await page.waitFor(
+        () => read(page),
+        (value) => value.heading === "Introduction",
+        "the intro entry",
+      )
       expect(first.alert).toBe("info")
       expect(first.toc).toContain("Setup")
       expect(first.title).toBe("Introduction")
