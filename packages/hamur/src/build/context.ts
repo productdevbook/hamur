@@ -122,14 +122,20 @@ export interface Manifest {
   folderConfig?: Record<string, { js: string[]; css: string[] }>
   /** The assets of the pending component covering each route, by route name. */
   pending?: Record<string, { js: string[]; css: string[] }>
-  /** The chunks of the app plugins that run in the browser before the app mounts, with their static imports; every page preloads them. Only when a plugin has its own chunk. */
+  /** The chunks of the app plugins that run in the browser before the app mounts; every page preloads them with their static imports. Only when a plugin has its own chunk. */
   plugins?: { js: string[]; css: string[] }
   /** The chunk of each shared loader (`x.load.ts`) the browser awaits at hydration, by route name and `layout:<name>` for a layout's; no CSS. */
   loaders?: Record<string, { js: string[]; css: string[] }>
   /** Assets of `app/app.<ext>`; present only when the app has one. */
   root?: { js: string[]; css: string[] }
-  /** The islands runtime `#hamur/islands` and its static imports, and the assets of each island chunk (`islands/Counter`) and directive module (`island-directives/visible`) by key; only when an island page and an island exist. */
+  /** The islands runtime `#hamur/islands`, and the assets of each island chunk (`islands/Counter`) and directive module (`island-directives/visible`) by key; only when an island page and an island exist. */
   islands?: { runtime: string; js: string[]; chunks: Record<string, { js: string[]; css: string[] }> }
+  /**
+   * Every client JS file a record's `js` names and every file those import statically, by URL, sorted, and by position the positions
+   * of the files each one imports statically, direct imports only; the entry is not listed. A record's `js` lists its own files, and
+   * `chunkClosure` adds what they import. Absent in dev.
+   */
+  chunks?: { urls: string[]; imports: number[][] }
   /** Each chunk specifier and the URL of its file, the entry first; absent in dev. */
   importMap?: Record<string, string>
   /** The text of each stylesheet of at most `build.inlineStyles` bytes by its URL, which the document writes as `<style data-hamur-href>`; only with that key. */
@@ -250,6 +256,8 @@ export interface HamurContext {
   adapter: Adapter
   vfs: Vfs
   manifest: Manifest
+  /** `buildIdOf(manifest)` once the client build and `build:manifest` have run; absent in dev, where it is computed when read. */
+  buildId?: string
   /** Door handlers a build found no client code to reach; `undefined` in dev, where every export stays live. */
   closedHandlers?: Set<string>
   /** The `<n> prerendered, <m> on demand` line of the last build on a preset without `prerender`; `hamur build` prints it after the size table. */

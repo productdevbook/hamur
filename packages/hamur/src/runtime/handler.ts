@@ -418,6 +418,7 @@ import { isActionFailure } from "../app/action.ts"
 import { FORM_KEY, withoutFormKey } from "../app/form.ts"
 import { pathSegment } from "../app/route-manifest.ts"
 import { buildIdOf } from "./build-id.ts"
+import { chunkClosure } from "./chunk-closure.ts"
 import { BUILD_HEADER } from "../app/app-update.ts"
 import { exposedDecisions, payloadDecisions, withPrincipal } from "../server/authz/expose.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
@@ -570,6 +571,8 @@ export interface AppHandlerOptions {
   /** Config `app.keepalive`: the page entries of a route that keeps its pages carry their keep-alive key from the server render on. */
   keepalive?: KeepAliveOption
   manifest?: Manifest
+  /** `buildId` of `#hamur/manifest`, the build id the build computed from `manifest`; without it the handler computes it. */
+  buildId?: string
   head?: HeadInput
   config?: AppConfigs
   runtimeConfig?: Record<string, unknown>
@@ -1069,19 +1072,25 @@ function routeAssets(manifest: Manifest, chain: LazyRoute[], layout?: string, lo
   ]
   return {
     entry: manifest.entry,
-    js: [...(manifest.app?.js ?? []), ...(manifest.plugins?.js ?? []), ...entries.flatMap((entry) => entry?.js ?? [])],
+    js: chunkClosure(manifest, [
+      ...(manifest.app?.js ?? []),
+      ...(manifest.plugins?.js ?? []),
+      ...entries.flatMap((entry) => entry?.js ?? []),
+    ]),
     css: manifest.css,
     routeCss: entries.flatMap((entry) => entry?.css ?? []),
   }
 }
 
 /** The islands runtime and the chunks an island page rendered, by chunk key; the JS of a `lazy` key waits for its directive. */
-function islandAssets(islands: NonNullable<Manifest["islands"]>, keys: string[], lazy: string[]) {
+function islandAssets(manifest: Manifest, islands: NonNullable<Manifest["islands"]>, keys: string[], lazy: string[]) {
   const chunks = keys.flatMap((key) => islands.chunks[key] ?? [])
   const eager = keys.filter((key) => !lazy.includes(key)).flatMap((key) => islands.chunks[key] ?? [])
   return {
     entry: islands.runtime,
-    js: [...islands.js, ...eager.flatMap((chunk) => chunk.js)],
+    js: chunkClosure(manifest, [islands.runtime, ...islands.js, ...eager.flatMap((chunk) => chunk.js)]).filter(
+      (url) => url !== islands.runtime,
+    ),
     css: chunks.flatMap((chunk) => chunk.css),
   }
 }
@@ -1118,6 +1127,7 @@ export function createAppHandler({
   link,
   keepalive,
   manifest: builtManifest = EMPTY_MANIFEST,
+  buildId: builtId,
   head = {},
   config = { public: {} },
   runtimeConfig = { public: config.public },
@@ -2355,7 +2365,7 @@ export function createAppHandler({
       const usedServerIslands = app ? renderedServerIslands(app) : []
       const shipped =
         islands && (islands.keys.length > 0 || usedServerIslands.length > 0) && manifest.islands
-          ? islandAssets(manifest.islands, islands.keys, islands.lazy)
+          ? islandAssets(manifest, manifest.islands, islands.keys, islands.lazy)
           : undefined
       const devIslands =
         dev && islands && islands.keys.length > 0 && !manifest.islands
@@ -4288,7 +4298,7 @@ export function createAppHandler({
 
   const pageCaches = new Map<string, CachedHandler>()
 
-  const buildId = buildIdOf(builtManifest)
+  const buildId = builtId === undefined ? buildIdOf(builtManifest) : Promise.resolve(builtId)
   const buildIdField = async (): Promise<{ buildId?: string }> => (dev ? {} : { buildId: await buildId })
   const deploymentField = deploymentId ? { deploymentId } : {}
   /** Under an `appId` other than `"hamur"`, the app path the server rendered, where the client starts when the page's address is outside `app.baseURL`. */
@@ -6086,7 +6096,7 @@ export function createAppHandler({
       route,
     })
     const documentHead = scripted ? requestHead.render() : withoutPrehydrate(requestHead.render())
-    const assets = { entry: manifest.entry, js: manifest.app?.js ?? [], css: manifest.css }
+    const assets = { entry: manifest.entry, js: chunkClosure(manifest, manifest.app?.js ?? []), css: manifest.css }
     const policy =
       mode &&
       (await documentPolicy(event, mode, nonce, documentHead, scriptHashes ?? [], !scripted, url.pathname, assets))

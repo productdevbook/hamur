@@ -68,20 +68,12 @@ export function createManifest({
   const entry = stylesOnly ? "" : byEntry.get(CLIENT_ENTRY_INPUT)
   if (entry === undefined) throw new Error("The client build produced no output for #hamur/client-entry.")
 
+  const named = new Set<string>()
   const assets = (chunk: string) => {
-    const seen = new Set<string>()
-    const order: string[] = []
-    const visit = (path: string) => {
-      if (seen.has(path) || path === entry) return
-      seen.add(path)
-      for (const dependency of outputs[path]?.imports ?? []) {
-        if (dependency.kind === "import-statement") visit(dependency.path)
-      }
-      order.push(path)
-    }
-    visit(chunk)
+    const own = stylesOnly || chunk === entry ? [] : [chunk]
+    for (const path of own) named.add(path)
     const bundle = outputs[chunk]!.cssBundle
-    return { js: stylesOnly ? [] : order.map(url), css: bundle ? [url(bundle)] : [] }
+    return { js: own.map(url), css: bundle ? [url(bundle)] : [] }
   }
 
   const appChunk = byEntry.get(APP_MODULES_INPUT)
@@ -172,9 +164,42 @@ export function createManifest({
       if (!chunk) throw new Error(`The client build produced no chunk for the island ${island.key} (${island.file}).`)
       chunks[island.key] = assets(chunk)
     }
-    manifest.islands = { runtime: url(runtime), js: assets(runtime).js.filter((js) => js !== url(runtime)), chunks }
+    named.add(runtime)
+    manifest.islands = { runtime: url(runtime), js: [], chunks }
   }
+  if (!stylesOnly) manifest.chunks = chunkTable(outputs, named, entry, url)
   return manifest
+}
+
+/** Every file in `named` and every file they reach through static imports but `entry`, by URL, sorted, with the positions of each one's direct static imports. */
+function chunkTable(
+  outputs: Bun.BuildMetafile["outputs"],
+  named: Set<string>,
+  entry: string,
+  url: (path: string) => string,
+): NonNullable<Manifest["chunks"]> {
+  const reached = new Set<string>()
+  const queue = [...named]
+  for (const path of queue) reached.add(path)
+  for (let at = 0; at < queue.length; at++)
+    for (const dependency of outputs[queue[at]!]?.imports ?? [])
+      if (dependency.kind === "import-statement" && dependency.path !== entry && !reached.has(dependency.path)) {
+        reached.add(dependency.path)
+        queue.push(dependency.path)
+      }
+  const paths = [...reached].sort((a, b) => (url(a) < url(b) ? -1 : url(a) > url(b) ? 1 : 0))
+  const position = new Map(paths.map((path, at) => [path, at]))
+  return {
+    urls: paths.map(url),
+    imports: paths.map((path) => {
+      const edges: number[] = []
+      for (const dependency of outputs[path]?.imports ?? []) {
+        const to = dependency.kind === "import-statement" ? position.get(dependency.path) : undefined
+        if (to !== undefined && !edges.includes(to)) edges.push(to)
+      }
+      return edges
+    }),
+  }
 }
 
 /** The chunk specifier of each file the client build emitted a chunk for, by the file's real path. */

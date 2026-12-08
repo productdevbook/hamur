@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { join } from "node:path"
+import { chunkClosure } from "../../packages/hamur/src/runtime/chunk-closure.ts"
+import type { Manifest } from "../../packages/hamur/src/build/context.ts"
 import {
   browserDescribe,
   browserTest,
@@ -455,7 +457,7 @@ browserDescribe("stable client chunks through the import map", () => {
   for (const [library, files] of Object.entries(stablePages)) {
     describe(`${library} · preview`, () => {
       let server: Awaited<ReturnType<typeof previewChanged>>
-      let manifest: { routes: Record<string, { js: string[] }>; importMap: Record<string, string> }
+      let manifest: Manifest & { importMap: Record<string, string> }
       beforeAll(async () => {
         server = await previewChanged(library, "c200", async (root) => {
           await editFile(root, "hamur.config.ts", (source) =>
@@ -510,8 +512,9 @@ browserDescribe("stable client chunks through the import map", () => {
         target,
         async (page) => {
           await page.goto("/")
-          const dependencies = manifest.routes["deps-a"]!.js.slice(0, -1)
-          const unloaded = dependencies.filter((url) => !manifest.routes.index!.js.includes(url))
+          const dependencies = chunkClosure(manifest, manifest.routes["deps-a"]!.js).slice(0, -1)
+          const home = chunkClosure(manifest, manifest.routes.index!.js)
+          const unloaded = dependencies.filter((url) => !home.includes(url))
           expect(unloaded.length).toBeGreaterThan(0)
           for (const url of unloaded) expect(await links(page)).not.toContain(url)
           await navigate(page, "/deps-a")

@@ -36,6 +36,7 @@ import { SERVER_COMPONENTS_MODULE } from "./import-guard.ts"
 import { markdownComponentsModule } from "./markdown-pages.ts"
 import { assetsPath } from "./shared.ts"
 import { graphSpecifier } from "./chunks.ts"
+import { buildIdOf } from "../runtime/build-id.ts"
 import { FIXED_PARAMS_PLACEHOLDER } from "./fixed-params.ts"
 import { SHELLS_PLACEHOLDER } from "./shells.ts"
 import { hasShellRule } from "../shared/shells.ts"
@@ -1610,7 +1611,11 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
   vfs.set("#hamur/fixed-params", () => fixedParamsModule(hamur))
   vfs.set("#hamur/shells", () => shellsModule(hamur))
 
-  vfs.set("#hamur/manifest", () => `export default ${q(hamur.manifest)};\n`)
+  vfs.set(
+    "#hamur/manifest",
+    async () =>
+      `export default ${q(hamur.manifest)};\nexport const buildId = ${q(hamur.buildId ?? (await buildIdOf(hamur.manifest)))};\n`,
+  )
 
   vfs.set("#hamur/error-page", async () => {
     const file = (await errorPageFile(hamur)) ?? (adapter.errorPage && resolveFromRoot(adapter.errorPage))
@@ -1782,7 +1787,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
       ...appRootImport(hamur),
       `import middleware from "#hamur/middleware";`,
       `import plugins from "#hamur/plugins";`,
-      `import manifest from "#hamur/manifest";`,
+      `import manifest, { buildId } from "#hamur/manifest";`,
       `import "#hamur/transport";`,
       `import "#hamur/search-codec";`,
       `import "#hamur/reroute";`,
@@ -1841,6 +1846,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
         ...(options.experimental.runtimeBaseURL ? ["runtimeBaseURL: true"] : []),
         ...(options.build.minifyHtml ? [`minifyHtml: { body: ${hamur.adapter.name === "html"} }`] : []),
         "manifest",
+        "buildId",
         ...webManifestOption(hamur),
         ...appHeadOption(hamur),
         "ssr",

@@ -644,6 +644,8 @@ interface SourceMapV3 {
 
 The map of build hook names to their functions, the type behind `hamur.hooks` and behind `hooks` in the config, `TsConfigFile`, what `prepare:types` gets for each context, and `Manifest`, the client manifest (`entry`, `css`, `routes` and the other asset tables) that `build:manifest` gets to change before the server build reads it. `hamur` exports the first two; the [`hamur`](/api-reference/hamur#hamurhooks-tsconfigfile) page lists the hooks.
 
+Each asset record of `Manifest` (`app`, `plugins`, `root`, a route, layout, loader, boundary, template, not-found, pending or folder config, and an island chunk) is `{ js, css }`, where `js` lists the URLs of the record's own client JS files, not the files they import. `chunks` holds the imports once for the whole build: `urls`, every client JS file a record names and every file those import statically, sorted, and `imports`, by position in `urls`, the positions of the files each one imports statically, direct imports only. The client entry is in neither. A document preloads a record's files with their static imports, walked from `chunks`, dependencies first and each once. A URL that a `build:manifest` hook adds to a record's `js` is preloaded as it is, with no imports.
+
 ### `DevChange`
 
 The argument of the `dev:change` hook. `hamur` exports the same type; its fields and rules are on the [`hamur`](/api-reference/hamur#devchange) page.
