@@ -654,6 +654,7 @@ const usesParams = (input: HeadInput): boolean => {
 }
 const rendered = new WeakMap<HeadInput, HeadRender>()
 const writtenScripts = new WeakMap<HeadRender, string[]>()
+const writtenStyles = new WeakMap<HeadRender, string[]>()
 const writtenPrehydrate = new WeakMap<HeadRender, { tags: Set<string>; texts: Set<string> }>()
 
 /** A function `innerHTML` as the text of a script that calls it, marked as a server tag so the browser keeps the one that ran. */
@@ -681,6 +682,7 @@ export function withoutPrehydrate(render: HeadRender): HeadRender {
     out,
     (writtenScripts.get(render) ?? []).filter((text) => !written.texts.has(text)),
   )
+  writtenStyles.set(out, writtenStyles.get(render) ?? [])
   writtenDigests.set(out, writtenDigests.get(render) ?? [])
   return out
 }
@@ -737,6 +739,13 @@ export function scriptDigestsOf(render: HeadRender): readonly string[] {
 export function inlineScriptsOf(render: HeadRender): readonly string[] {
   return writtenScripts.get(render) ?? []
 }
+
+/** The text of each inline `style` entry `render()` wrote, as written, for the hash policy. */
+export function inlineStylesOf(render: HeadRender): readonly string[] {
+  return writtenStyles.get(render) ?? []
+}
+
+const styleTexts = (tags: HeadTag[]): string[] => tags.flatMap((t) => (t.tag === "style" ? [tagText(t)] : []))
 
 function executedScripts(tags: HeadTag[]): string[] {
   const texts: string[] = []
@@ -851,6 +860,7 @@ export function createHead({ document, nonce, subresource, site, baseURL = "/" }
           bodyAttrs: hit.bodyAttrs,
         }
         writtenScripts.set(copy, writtenScripts.get(hit) ?? [])
+        writtenStyles.set(copy, writtenStyles.get(hit) ?? [])
         const own = writtenPrehydrate.get(hit)
         if (own) writtenPrehydrate.set(copy, own)
         return copy
@@ -873,7 +883,9 @@ export function createHead({ document, nonce, subresource, site, baseURL = "/" }
         bodyAttrs: attrText(resolveAttrs(all, "bodyAttrs"), [], serverOnlyAttrs(all, server, "bodyAttrs")),
       }
       const scripts = executedScripts(tags)
+      const styles = styleTexts(tags)
       writtenScripts.set(result, scripts)
+      writtenStyles.set(result, styles)
       recordPrehydrate(result, final)
       writtenDigests.set(result, [
         ...new Set(
@@ -895,6 +907,7 @@ export function createHead({ document, nonce, subresource, site, baseURL = "/" }
           bodyAttrs: result.bodyAttrs,
         }
         writtenScripts.set(kept, scripts)
+        writtenStyles.set(kept, styles)
         recordPrehydrate(kept, final)
         rendered.set(only, kept)
       }

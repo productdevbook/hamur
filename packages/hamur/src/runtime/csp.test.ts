@@ -75,6 +75,16 @@ test("a nonce joins style-src and style-src-elem only where they hold no 'unsafe
   expect(cspPolicy(styles, { hashes: ["'sha256-a'"] })).toContain("; style-src 'self'; ")
 })
 
+test("a hash document lists the hashes of its inline styles in style-src and style-src-elem, only where they hold no 'unsafe-inline'", () => {
+  const styles = resolved({ directives: { "style-src": ["'self'"], "style-src-elem": ["'self'", "'unsafe-inline'"] } })
+  const policy = cspPolicy(styles, { styleHashes: ["'sha256-s'"] })
+  expect(policy).toContain("; style-src 'self' 'sha256-s';")
+  expect(policy).toContain("; style-src-elem 'self' 'unsafe-inline'")
+  expect(policy).not.toContain("'unsafe-inline' 'sha256-s'")
+  expect(cspPolicy(base, { styleHashes: ["'sha256-s'"] })).toBe(cspPolicy(base, {}))
+  expect(cspPolicy(styles, { nonce: "N", styleHashes: ["'sha256-s'"] })).not.toContain("sha256-s")
+})
+
 test("a hash document lists its hashes without 'strict-dynamic'; its meta form leaves out what a meta ignores, which the header files carry", () => {
   const csp = resolved({ directives: { sandbox: ["allow-scripts"] } })
   expect(cspPolicy(csp, { hashes: ["'sha256-a'", "'sha256-b'"] })).toContain("script-src 'self' 'sha256-a' 'sha256-b';")
@@ -199,6 +209,31 @@ test("hash: the header lists exactly the import map, the useHead script and the 
       path === "/inject" ? [await cspHash("alert(1)")] : [],
     )
   }
+})
+
+test("hash: a useHead style joins style-src by its hash when style-src has no 'unsafe-inline', and nothing joins it when it has", async () => {
+  const styled = {
+    render: async (ctx: RenderContext) => {
+      ctx.head.push({ style: [{ innerHTML: "hamur-app{display:contents}" }] })
+      return { body: "<p>styled</p>" }
+    },
+  } as never
+  const app = (directives: Record<string, string[]>) =>
+    createAppHandler({
+      routes: [page("index", "/")],
+      adapter: styled,
+      rootId: "r",
+      manifest,
+      errorPage: () => "<h1>error</h1>",
+      server: { csp: resolveCsp({ mode: "hash", directives }) },
+      writeLine: () => {},
+    })
+  const hash = await cspHash("hamur-app{display:contents}")
+  const strict = await app({ "style-src": ["'self'"] }).fetch(html("/"))
+  expect(strict.headers.get("content-security-policy")).toContain(`; style-src 'self' ${hash};`)
+  expect(await strict.text()).toContain("<style data-hamur-head>hamur-app{display:contents}</style>")
+  const open = await app({}).fetch(html("/"))
+  expect(open.headers.get("content-security-policy")).toContain("; style-src 'self' 'unsafe-inline';")
 })
 
 test("hamur dev sends Report-Only and warns once per path for an inline script it did not record; the dev tooling's scripts are known", async () => {

@@ -65,6 +65,7 @@ import {
   createHead,
   fixedHead,
   inlineScriptsOf,
+  inlineStylesOf,
   scriptDigestsOf,
   withoutPrehydrate,
   type Head,
@@ -3222,15 +3223,16 @@ export function createAppHandler({
     for (const text of inlineScriptsOf(head)) hashes.add(await cspHash(text))
     for (const hash of adapterHashes) hashes.add(hash)
     const listed = [...hashes]
+    const styleHashes = await Promise.all([...new Set(inlineStylesOf(head))].map((text) => cspHash(text)))
     if (isPrerender(event.request))
       return csp!.reportOnly
         ? { path }
-        : { meta: cspMetaTag(cspPolicy(csp!, { hashes: listed, integrity }, true)), path }
+        : { meta: cspMetaTag(cspPolicy(csp!, { hashes: listed, styleHashes, integrity }, true)), path }
     const recorded = dev
       ? new Set([...listed, ...(await (devScriptHashes ??= Promise.all(devScripts.map(cspHash))))])
       : undefined
     return {
-      header: [cspHeader!, cspPolicy(csp!, { hashes: listed, integrity })],
+      header: [cspHeader!, cspPolicy(csp!, { hashes: listed, styleHashes, integrity })],
       ...(recorded ? { recorded } : {}),
       path,
     }
