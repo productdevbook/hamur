@@ -27,7 +27,7 @@ async function appOf(framework: string, alpine: string, files: Record<string, st
 const failure = (app: FakeApp) =>
   createContext({ rootDir: app.root }).then(
     () => "",
-    (error: Error) => error.message,
+    (error: Error & { text?: string }) => error.text ?? error.message,
   )
 
 test("the module is named @hamur/alpine and supports html only", () => {
