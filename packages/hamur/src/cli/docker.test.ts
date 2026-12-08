@@ -3,7 +3,15 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createDevCertificate } from "../dev/cert.ts"
-import { DOCKERIGNORE, dockerfile, dockerRuntime, probe, writeDockerFiles, type DockerRuntime } from "./docker.ts"
+import {
+  configuresHttps,
+  DOCKERIGNORE,
+  dockerfile,
+  dockerRuntime,
+  probe,
+  writeDockerFiles,
+  type DockerRuntime,
+} from "./docker.ts"
 
 describe("dockerRuntime", () => {
   test("bun, node and the host aliases of node qualify", () => {
@@ -36,9 +44,9 @@ describe("dockerfile", () => {
   })
 
   test("server.http3 exposes the UDP port too, on bun only", () => {
-    expect(dockerfile("bun", true)).toContain("EXPOSE 3000\nEXPOSE 3000/udp\n")
+    expect(dockerfile("bun", { http3: true })).toContain("EXPOSE 3000\nEXPOSE 3000/udp\n")
     expect(dockerfile("bun")).not.toContain("/udp")
-    expect(dockerfile("node", true)).not.toContain("/udp")
+    expect(dockerfile("node", { http3: true })).not.toContain("/udp")
   })
 
   test("node runs on node:24-slim and copies no node_modules besides .output", () => {
@@ -80,7 +88,43 @@ describe("HEALTHCHECK", () => {
     expect(command("node")[2]).toContain("NODE_TLS_REJECT_UNAUTHORIZED")
   })
 
+  test("server.https makes the probe request https whatever the container's environment says", () => {
+    for (const runtime of ["bun", "node"] as const) {
+      const script = JSON.parse(probe(runtime, true))[2] as string
+      expect(script).toContain("const t=true;")
+      expect(script).not.toContain("HAMUR_SSL")
+      expect(dockerfile(runtime, { https: true })).toContain(`CMD ${probe(runtime, true)}\n`)
+      expect(dockerfile(runtime)).toContain(`CMD ${probe(runtime)}\n`)
+    }
+  })
+
+  test("configuresHttps follows what resolveHttps reads from the config", () => {
+    expect(configuresHttps(undefined)).toBe(false)
+    expect(configuresHttps({})).toBe(false)
+    expect(configuresHttps({ key: "k", cert: "c" })).toBe(true)
+    expect(configuresHttps({ key: "k" })).toBe(true)
+  })
+
   for (const [runtime, binary] of runtimes) {
+    test.skipIf(binary === null)(
+      `the ${runtime} probe of a server.https build passes over TLS with no environment`,
+      async () => {
+        const { key, cert } = await createDevCertificate(["localhost", "127.0.0.1"], new Date())
+        const tls = Bun.serve({ port: 0, hostname: "127.0.0.1", tls: { key, cert }, fetch: () => new Response("ok") })
+        try {
+          const [, ...args] = JSON.parse(probe(runtime, true)) as string[]
+          const proc = Bun.spawn([binary!, ...args], {
+            env: { ...process.env, PORT: String(tls.port), HAMUR_SSL_KEY: "", HAMUR_SSL_CERT: "" },
+            stdout: "ignore",
+            stderr: "ignore",
+          })
+          expect(await proc.exited).toBe(0)
+        } finally {
+          await tls.stop(true)
+        }
+      },
+    )
+
     test.skipIf(binary === null)(
       `the ${runtime} probe passes over plain HTTP and over a self-signed TLS server, and fails on a 500`,
       async () => {

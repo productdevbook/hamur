@@ -13,15 +13,28 @@ export function dockerRuntime(preset: string): DockerRuntime {
 
 const RUN_IMAGE: Record<DockerRuntime, string> = { bun: "oven/bun:1.4-slim", node: "node:24-slim" }
 
+export interface DockerOptions {
+  /** `server.http3` or `HAMUR_HTTP3` at build time. */
+  http3?: boolean
+  /** `server.https` is set: the server serves TLS whatever the container's environment says. */
+  https?: boolean
+}
+
+/** The server serves TLS from `server.https`, or from `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` in the container; the check follows the first. */
+export function configuresHttps(https: { key?: string; cert?: string } | undefined): boolean {
+  return Boolean(https?.key || https?.cert)
+}
+
 /**
- * The run stage has no `curl`; `fetch` answers with a status below 400 or the check exits 1. The container's environment decides
- * the scheme: both `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` set means TLS, whose certificate the check does not verify.
+ * The run stage has no `curl`; `fetch` answers with a status below 400 or the check exits 1. TLS is certain when `server.https` is
+ * set; otherwise the container's environment decides, both `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` set meaning TLS. The check does not
+ * verify the certificate.
  */
-export const probe = (runtime: DockerRuntime) =>
+export const probe = (runtime: DockerRuntime, https = false) =>
   JSON.stringify([
     runtime,
     "-e",
-    "const t=process.env.HAMUR_SSL_KEY&&process.env.HAMUR_SSL_CERT;" +
+    `const t=${https ? "true" : "process.env.HAMUR_SSL_KEY&&process.env.HAMUR_SSL_CERT"};` +
       (runtime === "node" ? "if(t)process.env.NODE_TLS_REJECT_UNAUTHORIZED='0';" : "") +
       "fetch((t?'https':'http')+'://127.0.0.1:'+(process.env.PORT||3000)+'/'" +
       (runtime === "bun" ? ",{tls:{rejectUnauthorized:false}}" : "") +
@@ -29,7 +42,7 @@ export const probe = (runtime: DockerRuntime) =>
   ])
 
 /** `http3` adds the UDP port beside the TCP one; only the bun runtime reads `server.http3`. */
-export function dockerfile(runtime: DockerRuntime, http3 = false): string {
+export function dockerfile(runtime: DockerRuntime, { http3 = false, https = false }: DockerOptions = {}): string {
   return `FROM oven/bun:1.4 AS build
 WORKDIR /app
 COPY package.json bun.lock* ./
@@ -44,7 +57,7 @@ ENV PORT=3000
 COPY --from=build --chown=${runtime}:${runtime} /app/.output ./.output
 USER ${runtime}
 EXPOSE 3000
-${http3 && runtime === "bun" ? "EXPOSE 3000/udp\n" : ""}HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ${probe(runtime)}
+${http3 && runtime === "bun" ? "EXPOSE 3000/udp\n" : ""}HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ${probe(runtime, https)}
 CMD ["${runtime}", ".output/server/index.mjs"]
 `
 }
@@ -63,10 +76,10 @@ export async function writeDockerFiles(
   root: string,
   runtime: DockerRuntime,
   out: (line: string) => void,
-  http3 = false,
+  options: DockerOptions = {},
 ): Promise<void> {
   for (const [name, content] of [
-    ["Dockerfile", dockerfile(runtime, http3)],
+    ["Dockerfile", dockerfile(runtime, options)],
     [".dockerignore", DOCKERIGNORE],
   ] as const) {
     const file = Bun.file(join(root, name))
