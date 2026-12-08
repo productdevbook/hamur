@@ -15,6 +15,7 @@ import {
 import { reportClientError, setAdapterInstance } from "hamur/adapter"
 import type { ClientContext } from "hamur/adapter"
 import type { AppContext, HamurError } from "hamur/app"
+import { pushAppHost } from "../app-host.ts"
 import { HamurApp } from "../app.ts"
 import { createState, hamurProviders, setupOf, type HamurState } from "../context.ts"
 import { boundaryKey, maskInPlace } from "../mask.ts"
@@ -126,6 +127,8 @@ export function hydrate(ctx: ClientContext): Promise<void> {
 
 /** `ssr: false`: a new `<hamur-app>` appended to the root, without hydration. */
 export function mount(ctx: ClientContext): Promise<void> {
+  pushAppHost(ctx.head, false)
+  ctx.head.apply()
   return start(ctx, false)
 }
 

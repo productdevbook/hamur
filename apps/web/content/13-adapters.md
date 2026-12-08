@@ -141,6 +141,8 @@ The Angular compiler runs on the JavaScript API of TypeScript 6.0, which TypeScr
 
 The default export of a page, layout, app root or error page must be a class with `@Component`. Anything else fails the build: `app/pages/about.ts: the default export of an Angular page must be a class with @Component (found: function)`. A page needs no `selector`. A layout, or a parent page, puts the next level in `<hamur-outlet />`; `<ng-content />` never receives one.
 
+The app's host element, `<hamur-app>`, is a custom element, which a browser lays out as an inline box. Every document of an Angular app holds `<style>hamur-app{display:contents}</style>` in its head, so the host is no box of its own and a layout's `main` is a child of the app's root element for CSS. The style is written through the head, so under `server.csp` it carries the request's nonce, and a page that is not server rendered gets it when the client mounts.
+
 @include samples/angular/app-root.ts
 
 ### Inject functions

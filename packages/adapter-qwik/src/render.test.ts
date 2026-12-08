@@ -127,6 +127,17 @@ test("the chunk importer is defined before the container, with the request's non
   expect(hashedPage.response.headers.get("content-security-policy") ?? "").toContain(await cspHash(text!))
 })
 
+test("every document holds a head style that makes hamur-app no box, with the request's nonce or none in hash mode", async () => {
+  const rule = "hamur-app{display:contents}</style>"
+  const escape = (text: string) => text.replace(/[{}]/g, "\\$&")
+  for (const path of ["/", "/static", "/crash", "/missing"]) {
+    const { html } = await page(nonced, path)
+    expect(html, path).toMatch(new RegExp(`<style nonce="[^"]+" data-hamur-head="s">${escape(rule)}`))
+    expect(container(html), path).not.toContain("style=")
+  }
+  expect((await page(hashed, "/")).html).toContain(`<style data-hamur-head="s">${rule}`)
+})
+
 test("a script-free page defines no chunk importer", async () => {
   expect((await page(nonced, "/static")).html).not.toContain("__hamur_import")
 })
