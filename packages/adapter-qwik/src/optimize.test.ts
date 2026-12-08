@@ -291,6 +291,28 @@ test("the default-export reading covers each kind of value", () => {
   expect(defaultExportFound(`export const a = 1`)).toBe("undefined")
 })
 
+test("the default-export reading skips comments, strings and template text, and takes an export after a comment", () => {
+  expect(defaultExportFound(`/** Doc */ export default /*#__PURE__*/ componentQrl(x)`)).toBeUndefined()
+  expect(defaultExportFound(`*/ export default function A() {}`)).toBe("function")
+  expect(
+    defaultExportFound(`const s = "export default 1";\nexport default /*#__PURE__*/ componentQrl(x)`),
+  ).toBeUndefined()
+  expect(
+    defaultExportFound('const s = `a ${`b` + "}"} export default 1`;\nexport default componentQrl(x)'),
+  ).toBeUndefined()
+  expect(defaultExportFound(`export const a = 1 // export default 4`)).toBe("undefined")
+  expect(defaultExportFound(`/* export default 4 */\nexport const a = 1`)).toBe("undefined")
+  expect(defaultExportFound(`const re = /"/; x = a / b;\nexport default 4`)).toBe("number")
+  expect(
+    defaultExportFound(`/** Doc */ const P = /*#__PURE__*/ componentQrl(q);\n/** Doc */ export { P as default };`),
+  ).toBeUndefined()
+  expect(defaultExportFound(`/** Doc */ const P = () => 1;\nexport { P /* x */ as default };`)).toBe("function")
+  expect(
+    defaultExportFound(`/** Doc */ export const P = /*#__PURE__*/ componentQrl(q);\nexport default P;`),
+  ).toBeUndefined()
+  expect(defaultExportFound(`const s = "export { a as default }";\nexport const a = 1`)).toBe("undefined")
+})
+
 test("the dev client registers each segment of a page under its <displayName>_<hash> symbol and reloads when the module is evaluated again", async () => {
   const root = await app()
   const code = await codeOf(root, "app/pages/index.tsx", COUNTER_PAGE, "client", true)

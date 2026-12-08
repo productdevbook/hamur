@@ -185,7 +185,7 @@ function entryKind(dirs: string[], id: string): string | undefined {
 const PURE = /^\/\*#__PURE__\*\/\s*/
 
 /** What a value written at the start of `text` is, or `undefined` when it is a `component$` or cannot be known here (an import). */
-function valueKind(text: string, code: string, follow: boolean): string | undefined {
+function valueKind(text: string, code: string, view: string, follow: boolean): string | undefined {
   const value = text.replace(PURE, "")
   if (value.startsWith("componentQrl(")) return undefined
   if (/^(?:async\s+)?function\b|^class\b/.test(value)) return "function"
@@ -197,29 +197,117 @@ function valueKind(text: string, code: string, follow: boolean): string | undefi
   if (/^(?:undefined\b|void 0\b)/.test(value)) return "undefined"
   if (/^(?:null|true|false)\b/.test(value)) return "other value"
   const name = /^([\w$]+)\s*(?:;|$)/m.exec(value)?.[1]
-  if (name && follow) return bindingKind(name, code)
+  if (name && follow) return bindingKind(name, code, view)
   return "other value"
 }
 
-function bindingKind(name: string, code: string): string | undefined {
+const REGEX_AFTER = new Set("(,=:[!&|?{};+-*%<>~^")
+const blank = (text: string): string => text.replace(/[^\n]/g, " ")
+
+/** `code` with each comment written as `;` and the text of each string, template literal and regular expression blanked, the same length. */
+function masked(code: string): string {
+  let out = ""
+  let last = ""
+  let depth = 0
+  const resumes: number[] = []
+  let i = 0
+  const text = (quote: string, from: number): number => {
+    let j = from
+    while (j < code.length && code[j] !== quote) {
+      if (code[j] === "\\") j++
+      else if (quote === "`" && code[j] === "$" && code[j + 1] === "{") break
+      else if (quote !== "`" && code[j] === "\n") break
+      j++
+    }
+    out += blank(code.slice(from, Math.min(j, code.length)))
+    if (code[j] === quote) {
+      out += quote
+      return j + 1
+    }
+    if (quote === "`" && code[j] === "$") {
+      out += "${"
+      resumes.push(depth)
+      return j + 2
+    }
+    return j
+  }
+  while (i < code.length) {
+    const c = code[i]!
+    if (c === "/" && (code[i + 1] === "/" || code[i + 1] === "*")) {
+      const line = code[i + 1] === "/"
+      const close = line ? code.indexOf("\n", i) : code.indexOf("*/", i + 2)
+      const to = close < 0 ? code.length : line ? close : close + 2
+      out += code.slice(i, to).replace(/[^\n]/g, ";")
+      i = to
+    } else if (c === "*" && code[i + 1] === "/") {
+      out += ";;"
+      i += 2
+    } else if (c === '"' || c === "'" || c === "`") {
+      out += c
+      i = text(c, i + 1)
+      last = c
+    } else if (c === "/" && (last === "" || REGEX_AFTER.has(last))) {
+      out += c
+      let j = i + 1
+      let inClass = false
+      while (j < code.length && code[j] !== "\n" && (inClass || code[j] !== "/")) {
+        if (code[j] === "\\") j++
+        else if (code[j] === "[") inClass = true
+        else if (code[j] === "]") inClass = false
+        j++
+      }
+      out += blank(code.slice(i + 1, j))
+      if (code[j] === "/") out += "/"
+      i = j + 1
+      last = "/"
+    } else {
+      if (c === "{") depth++
+      else if (c === "}") {
+        if (resumes.at(-1) === depth) {
+          resumes.pop()
+          out += c
+          i = text("`", i + 1)
+          last = "`"
+          continue
+        }
+        depth--
+      }
+      out += c
+      if (!/\s/.test(c)) last = c
+      i++
+    }
+  }
+  return out
+}
+
+/** A statement starts at the module's start, a line's, or after `;`, `}` or a comment (written `;`). */
+const STATEMENT = "(?:^|[;}\\n])[ \\t]*"
+
+function bindingKind(name: string, code: string, view: string): string | undefined {
   const id = escape(name)
-  const declared = new RegExp(`^(?:export\\s+)?(?:const|let|var)\\s+${id}\\s*=\\s*`, "m").exec(code)
-  if (declared) return valueKind(code.slice(declared.index + declared[0].length), code, false)
-  if (new RegExp(`^(?:export\\s+)?(?:async\\s+)?(?:function\\s*\\*?|class)\\s+${id}\\b`, "m").test(code))
+  const declared = new RegExp(`${STATEMENT}(?:export\\s+)?(?:const|let|var)\\s+${id}\\s*=\\s*`).exec(view)
+  if (declared) return valueKind(code.slice(declared.index + declared[0].length), code, view, false)
+  if (new RegExp(`${STATEMENT}(?:export\\s+)?(?:async\\s+)?(?:function\\s*\\*?|class)\\s+${id}\\b`).test(view))
     return "function"
-  if (new RegExp(`^\\s*import\\b[^;]*\\b${id}\\b`, "m").test(code)) return undefined
+  if (new RegExp(`${STATEMENT}import\\b[^;]*\\b${id}\\b`).test(view)) return undefined
   return "undefined"
 }
 
+const EXPORT_DEFAULT = new RegExp(`${STATEMENT}export\\s+default(?![\\w$])\\s*`)
+const EXPORT_LIST = new RegExp(`${STATEMENT}export\\s*\\{[^}]*\\}\\s*(from\\b)?`, "g")
+
 /** `undefined` when the default export of the emitted module is a `component$`, else what it is. */
 export function defaultExportFound(code: string): string | undefined {
-  const direct = /^export\s+default\s+/m.exec(code)
-  if (direct) return valueKind(code.slice(direct.index + direct[0].length), code, true)
-  for (const [, names, from] of code.matchAll(/^export\s*\{([^}]*)\}\s*(from\b)?/gm)) {
-    for (const part of names!.split(",")) {
+  const view = masked(code)
+  const direct = EXPORT_DEFAULT.exec(view)
+  if (direct) return valueKind(code.slice(direct.index + direct[0].length), code, view, true)
+  for (const found of view.matchAll(EXPORT_LIST)) {
+    const open = found.index + found[0].indexOf("{")
+    const names = code.slice(open + 1, code.indexOf("}", open)).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, "")
+    for (const part of names.split(",")) {
       const [local, exported = local] = part.trim().split(/\s+as\s+/)
       if (exported?.trim() !== "default") continue
-      return from ? undefined : bindingKind(local!.trim(), code)
+      return found[1] ? undefined : bindingKind(local!.trim(), code, view)
     }
   }
   return "undefined"

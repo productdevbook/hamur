@@ -1,6 +1,7 @@
 import { component$, useSignal } from "@qwik.dev/core"
 import Badge from "qwik-badge"
 
+/** The home page. */
 export default component$(() => {
   const count = useSignal(0)
   return (
