@@ -52,19 +52,28 @@ describe("resolveSetup", () => {
   test("defaults the server to a bun child under vitest, and refuses one in process there", () => {
     expect(resolveSetup({ runner: "vitest" }).server).toBe("bun")
     expect(() => resolveSetup({ runner: "vitest", server: "in-process" })).toThrow(
-      `hamur/test: server "in-process" needs bun test; use "node" or "bun"`,
+      `HAMUR_E1328 hamur/test: server "in-process" needs bun test; use "node" or "bun"`,
     )
   })
 
   test.each([
-    [{ server: "deno" }, `hamur/test: server must be "in-process", "bun" or "node" (got "deno")`],
-    [{ dev: true, server: "bun" }, "hamur/test: dev: true runs hamur dev in a child process; leave server unset"],
-    [{ overrides: { buildDir: "x" } }, "hamur/test: setup builds into a temp dir; remove overrides.buildDir"],
-    [{ overrides: { outputDir: "x" } }, "hamur/test: setup builds into a temp dir; remove overrides.outputDir"],
-    [{ dotenv: 1 }, "hamur/test: dotenv must be true, false or a file path (got 1)"],
+    [{ server: "deno" }, `HAMUR_E1335 hamur/test: server must be "in-process", "bun" or "node" (got "deno")`],
+    [
+      { dev: true, server: "bun" },
+      "HAMUR_E1335 hamur/test: dev: true runs hamur dev in a child process; leave server unset",
+    ],
+    [
+      { overrides: { buildDir: "x" } },
+      "HAMUR_E1335 hamur/test: setup builds into a temp dir; remove overrides.buildDir",
+    ],
+    [
+      { overrides: { outputDir: "x" } },
+      "HAMUR_E1335 hamur/test: setup builds into a temp dir; remove overrides.outputDir",
+    ],
+    [{ dotenv: 1 }, "HAMUR_E1335 hamur/test: dotenv must be true, false or a file path (got 1)"],
     [
       { dev: true, overrides: { hooks: { "build:done": () => {} } } },
-      `hamur/test: overrides must be JSON for a build in another process; overrides.hooks["build:done"] is a function`,
+      `HAMUR_E1335 hamur/test: overrides must be JSON for a build in another process; overrides.hooks["build:done"] is a function`,
     ],
   ])("refuses %p", (options, message) => {
     expect(() => resolveSetup(options as never)).toThrow(message)
@@ -93,12 +102,12 @@ describe("the test app helpers", () => {
 
   test("throw naming themselves without a setup in the file", async () => {
     expect(() => useTestContext()).toThrow(
-      "hamur/test: useTestContext() found no test app; call setup() at the top of this file",
+      "HAMUR_E1325 hamur/test: useTestContext() found no test app; call setup() at the top of this file",
     )
-    expect(() => url()).toThrow("hamur/test: url() found no test app; call setup() at the top of this file")
-    expect(() => getServerLogs()).toThrow("hamur/test: getServerLogs() found no test app")
-    expect(() => fetch("/")).toThrow("hamur/test: fetch() found no test app")
-    await expect($fetch("/")).rejects.toThrow("hamur/test: $fetch() found no test app")
+    expect(() => url()).toThrow("HAMUR_E1325 hamur/test: url() found no test app; call setup() at the top of this file")
+    expect(() => getServerLogs()).toThrow("HAMUR_E1325 hamur/test: getServerLogs() found no test app")
+    expect(() => fetch("/")).toThrow("HAMUR_E1325 hamur/test: fetch() found no test app")
+    await expect($fetch("/")).rejects.toThrow("HAMUR_E1325 hamur/test: $fetch() found no test app")
   })
 
   test("throw naming themselves before the build finished", async () => {
@@ -110,10 +119,12 @@ describe("the test app helpers", () => {
     )
     setActiveApp(app, () => undefined)
     expect(useTestContext()).toBe(app)
-    expect(() => app.fetch("/")).toThrow("hamur/test: fetch ran before setup finished; call it inside a test or a hook")
-    expect(() => app.outputDir).toThrow("hamur/test: outputDir ran before setup finished")
+    expect(() => app.fetch("/")).toThrow(
+      "HAMUR_E1325 hamur/test: fetch ran before setup finished; call it inside a test or a hook",
+    )
+    expect(() => app.outputDir).toThrow("HAMUR_E1325 hamur/test: outputDir ran before setup finished")
     await expect($fetch("/")).rejects.toThrow(
-      "hamur/test: $fetch ran before setup finished; call it inside a test or a hook",
+      "HAMUR_E1325 hamur/test: $fetch ran before setup finished; call it inside a test or a hook",
     )
   })
 
@@ -149,10 +160,10 @@ describe("the test app helpers", () => {
       async () => {},
     )
     expect(() => app.url()).toThrow(
-      `hamur/test: url() needs a port; call setup({ browser: true }) or use server "bun" or "node"`,
+      `HAMUR_E1327 hamur/test: url() needs a port; call setup({ browser: true }) or use server "bun" or "node"`,
     )
     expect(() => app.getServerLogs()).toThrow(
-      `hamur/test: getServerLogs() reads a server process; with server "in-process" the server logs to this process`,
+      `HAMUR_E1327 hamur/test: getServerLogs() reads a server process; with server "in-process" the server logs to this process`,
     )
     const child = createTestApp(
       "/app",
@@ -175,7 +186,7 @@ describe("the test app helpers", () => {
       setup({ runner: "vitest", rootDir: "/nowhere" })
       const first = useTestContext()
       expect(() => setup({ runner: "vitest", rootDir: "/nowhere" })).toThrow(
-        "hamur/test: setup was called twice in this file; use buildModuleFixture for a second app",
+        "HAMUR_E1326 hamur/test: setup was called twice in this file; use buildModuleFixture for a second app",
       )
       expect(hooks).toEqual(["beforeAll", "afterAll"])
       await new Promise((done) => setTimeout(done, 5))
@@ -261,7 +272,7 @@ describe("setup under vitest", () => {
     process.env.VITEST = "true"
     expect(resolveSetup({})).toMatchObject({ runner: "vitest", server: "bun" })
     expect(() => resolveSetup({ server: "in-process" })).toThrow(
-      `hamur/test: server "in-process" needs bun test; use "node" or "bun"`,
+      `HAMUR_E1328 hamur/test: server "in-process" needs bun test; use "node" or "bun"`,
     )
     expect(resolveSetup({ server: "node" }).server).toBe("node")
     expect(resolveSetup({ runner: "bun" })).toMatchObject({ runner: "bun", server: "in-process" })
@@ -284,13 +295,15 @@ describe("setup under vitest", () => {
     scope.beforeAll = undefined
     scope.afterAll = undefined
     expect(() => setup({ rootDir: "a" })).toThrow(
-      "hamur/test: setup under vitest needs globals: true in the vitest config",
+      "HAMUR_E1329 hamur/test: setup under vitest needs globals: true in the vitest config",
     )
   })
 
   test("registerEndpoint needs bun test", async () => {
     process.env.VITEST = "true"
     const { registerEndpoint } = await import("./endpoints.ts")
-    expect(() => registerEndpoint("/api/x", () => ({}))).toThrow("hamur/test: registerEndpoint needs bun test")
+    expect(() => registerEndpoint("/api/x", () => ({}))).toThrow(
+      "HAMUR_E1328 hamur/test: registerEndpoint needs bun test",
+    )
   })
 })

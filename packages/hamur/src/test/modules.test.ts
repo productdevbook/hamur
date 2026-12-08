@@ -17,7 +17,8 @@ describe("buildModuleFixture", () => {
       () => undefined,
       (thrown: Error) => thrown,
     )
-    expect(error?.message).toBe(`hamur/test: buildModuleFixture rootDir ${missing} does not exist`)
+    expect(error).toMatchObject({ code: "HAMUR_E1344" })
+    expect(error?.message).toContain(`HAMUR_E1344 hamur/test: buildModuleFixture rootDir ${missing} does not exist`)
   })
 
   test("the options of setup are checked first", async () => {
@@ -25,7 +26,8 @@ describe("buildModuleFixture", () => {
       () => undefined,
       (thrown: Error) => thrown,
     )
-    expect(error?.message).toBe("hamur/test: setup builds into a temp dir; remove overrides.outputDir")
+    expect(error).toMatchObject({ code: "HAMUR_E1335" })
+    expect(error?.message).toContain("HAMUR_E1335 hamur/test: setup builds into a temp dir; remove overrides.outputDir")
   })
 })
 
@@ -33,14 +35,14 @@ describe("forEachAdapter", () => {
   test("a rootDir with no library directory throws", () => {
     mkdirSync(join(dir, "empty", "other"), { recursive: true })
     expect(() => forEachAdapter(join(dir, "empty"), () => {})).toThrow(
-      `hamur/test: forEachAdapter found no library directory in ${join(dir, "empty")}; expected react, vue, preact, svelte, solid or html`,
+      `HAMUR_E1344 hamur/test: forEachAdapter found no library directory in ${join(dir, "empty")}; expected react, vue, preact, svelte, solid or html`,
     )
   })
 
   test("a bad option fails when forEachAdapter is called", () => {
     mkdirSync(join(dir, "some", "html"), { recursive: true })
     expect(() => forEachAdapter(join(dir, "some"), () => {}, { server: "deno" as never })).toThrow(
-      'hamur/test: server must be "in-process", "bun" or "node" (got "deno")',
+      'HAMUR_E1335 hamur/test: server must be "in-process", "bun" or "node" (got "deno")',
     )
   })
 })

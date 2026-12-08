@@ -49,14 +49,16 @@ const shapeOf = (path: string) => path.replace(/:[A-Za-z_][A-Za-z0-9_]*/g, ":")
 /** Upper-cases and de-duplicates a method or a method list; a name outside the ten methods and an empty list throw. */
 export function checkServerMethods(method: string | string[], field: (key: "method") => string): string[] {
   if (Array.isArray(method) && method.length === 0) {
-    throw new TypeError(
+    throw new ScanError(
+      "HAMUR_E1323",
       `${field("method")} is an empty list; give at least one method or leave it out to answer every method`,
     )
   }
   const names = (Array.isArray(method) ? method : [method]).map((name) => {
     const upper = name.toUpperCase()
     if (!METHOD_NAMES.includes(upper)) {
-      throw new TypeError(
+      throw new ScanError(
+        "HAMUR_E1323",
         `${field("method")} ${JSON.stringify(name)} is not a method; use ${METHOD_NAMES.slice(0, -1).join(", ")} or ${METHOD_NAMES.at(-1)}`,
       )
     }
@@ -73,7 +75,8 @@ function toPattern(route: string, field: (key: "route") => string): string {
     if (segment !== "*" && segment !== "**") return
     if (segment === "**" && index === segments.length - 1) segments[index] = "**:_?"
     else
-      throw new TypeError(
+      throw new ScanError(
+        "HAMUR_E1324",
         `${field("route")} ${JSON.stringify(route)} uses "${segment}"; name the segment (":id") or end the route with "/**"`,
       )
   })
@@ -87,12 +90,12 @@ export function toServerRouteRecords(
 ): Array<Omit<ServerRouteRecord, "file" | "fn">> {
   const { route, method } = input
   if (!route.startsWith("/"))
-    throw new TypeError(`${field("route")} must start with "/" (got ${JSON.stringify(route)})`)
+    throw new ScanError("HAMUR_E1324", `${field("route")} must start with "/" (got ${JSON.stringify(route)})`)
   const path = toPattern(route, field)
   try {
     parsePattern(path, { escapes: false })
   } catch (error) {
-    if (error instanceof InvalidPatternError) throw new TypeError(`${field("route")}: ${error.message}`)
+    if (error instanceof InvalidPatternError) throw new ScanError("HAMUR_E1324", `${field("route")}: ${error.message}`)
     throw error
   }
   const named = method === undefined ? [] : checkServerMethods(method, field)

@@ -26,10 +26,10 @@ test("fence meta gives language, filename, highlights and meta on the pre node",
 
 test("a line list that is not numbers and ranges fails with the fence's line", async () => {
   await expect(parseMarkdown("text\n\n```ts {1,a}\nx\n```\n", { file: "post.md" })).rejects.toThrow(
-    'post.md:3: fence {1,a}: a line list holds numbers and ranges (got "a")',
+    'post.md:3: HAMUR_E1322 fence {1,a}: a line list holds numbers and ranges (got "a")',
   )
   await expect(parseMarkdown("```ts {3-1}\nx\n```\n", { file: "post.md" })).rejects.toThrow(
-    'post.md:1: fence {3-1}: a line list holds numbers and ranges (got "3-1")',
+    'post.md:1: HAMUR_E1322 fence {3-1}: a line list holds numbers and ranges (got "3-1")',
   )
 })
 
@@ -124,7 +124,7 @@ test("a hook that throws or returns another type fails with the fence's line", a
     }),
   ).rejects.toThrow("post.md:3: markdown:highlight failed: boom")
   await expect(parseMarkdownWith(source, { file: "post.md" }, undefined, () => 42 as never)).rejects.toThrow(
-    "post.md:3: markdown:highlight returned number; return a Markdown AST node, an HTML string or undefined",
+    "post.md:3: HAMUR_E1316 markdown:highlight returned number; return a Markdown AST node, an HTML string or undefined",
   )
 })
 

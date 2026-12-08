@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { resolve } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { ConfigError, shownPath } from "../config/errors.ts"
@@ -72,7 +73,8 @@ export async function serveDevHandler(
         request.method === "GET" || request.method === "HEAD" || request.body === null ? request : request.clone(),
       )
       if (response === undefined) continue
-      if (!(response instanceof Response)) throw new TypeError("it returned neither a Response nor undefined")
+      if (!(response instanceof Response))
+        throw new DiagnosticError("HAMUR_E1309", "it returned neither a Response nor undefined")
       return response
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

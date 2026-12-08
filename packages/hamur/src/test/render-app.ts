@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import type { AppContext } from "../app/app.ts"
 import type { LoaderModule } from "../app/loader.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
@@ -54,7 +55,8 @@ export async function hasLoad(route: LazyRoute): Promise<boolean> {
 export function componentRoutes(path: string, file: string): LazyRoute[] {
   const component = async (): Promise<PageModule> => {
     const current = renders.getStore()?.component
-    if (!current) throw new Error("hamur/test: this route table renders only inside renderComponent")
+    if (!current)
+      throw new DiagnosticError("HAMUR_E1342", "hamur/test: this route table renders only inside renderComponent")
     const value = await current.load()
     return {
       default: value,

@@ -129,7 +129,7 @@ test("an adapter given by path is loaded with the same checks, and its errors na
   await pkg(installed, "lit-core", { "index.js": "export {};" }, { main: "index.js" })
   expect((await loadAdapter(installed, "lit", { from: installedFile })).extensions).toEqual([".lit"])
   await expect(loadAdapter(installed, "dom", { from: installedFile })).rejects.toThrow(
-    `${installedFile} declares name "lit" but the config selects framework "dom".`,
+    `${installedFile} declares name "lit" but the config selects framework "dom"`,
   )
   const missing = join(installed, "nowhere/adapter.js")
   await expect(loadAdapter(installed, "lit", { from: missing })).rejects.toThrow(
@@ -172,7 +172,9 @@ test("a framework no package and no module provides lists the names modules regi
   await expect(loadAdapter(root, "lit", { registered: ["dom", "wc"] })).rejects.toThrow(
     'Install it with: bun add @hamur/adapter-lit, or set framework to an adapter a module registered with addAdapter: "dom", "wc"',
   )
-  await expect(loadAdapter(root, "react", { registered: ["dom"] })).rejects.toThrow(/bun add @hamur\/adapter-react$/)
+  await expect(loadAdapter(root, "react", { registered: ["dom"] })).rejects.toThrow(
+    /bun add @hamur\/adapter-react; see /,
+  )
 })
 
 test("the adapter package and label of a first-party, a package and a path adapter", () => {
@@ -275,4 +277,53 @@ test("loadIslandLibraries refuses two libraries that compile one extension, and 
   await expect(loadIslandLibraries(root, ["plain"])).rejects.toThrow(
     "experimental.islands.libraries lists plain, whose adapter renders no islands",
   )
+})
+
+test("each load error carries its code", async () => {
+  const codeOf = (run: Promise<unknown>) =>
+    run.then(
+      () => undefined,
+      (error: { code?: string }) => error.code,
+    )
+  const root = await app([], [])
+  expect(await codeOf(loadAdapter(root, "nothing"))).toBe("HAMUR_E1300")
+  const add = (name: string, body: string) =>
+    pkg(
+      root,
+      `@hamur/adapter-${name}`,
+      { "adapter.js": `export default ${body};` },
+      { exports: { "./adapter": "./adapter.js" } },
+    )
+  await add("nocontract", `{ name: "nocontract", extensions: [], peers: [] }`)
+  expect(await codeOf(loadAdapter(root, "nocontract"))).toBe("HAMUR_E1301")
+  await add("shapeless", `42`)
+  expect(await codeOf(loadAdapter(root, "shapeless"))).toBe("HAMUR_E1302")
+  await add("hooked", `{ name: "hooked", contract: 1, extensions: [], peers: [], hooks: [] }`)
+  expect(await codeOf(loadAdapter(root, "hooked"))).toBe("HAMUR_E1302")
+  await add("renamed", `{ name: "other", contract: 1, extensions: [], peers: [] }`)
+  expect(await codeOf(loadAdapter(root, "renamed"))).toBe("HAMUR_E1303")
+  await add("needy", `{ name: "needy", contract: 1, extensions: [], peers: ["not-installed-anywhere"] }`)
+  expect(await codeOf(loadAdapter(root, "needy"))).toBe("HAMUR_E1304")
+})
+
+test("an island library the app cannot use, and two that compile one extension", async () => {
+  const codeOf = (run: Promise<unknown>) =>
+    run.then(
+      () => undefined,
+      (error: { code?: string }) => error.code,
+    )
+  const root = await app([], [])
+  expect(await codeOf(loadIslandLibraries(root, ["angular"]))).toBe("HAMUR_E1305")
+  expect(await codeOf(loadIslandLibraries(root, ["missing"]))).toBe("HAMUR_E1305")
+  expect(await codeOf(loadIslandLibraries(root, ["fake"]))).toBe("HAMUR_E1305")
+  for (const name of ["isle-a", "isle-b"])
+    await pkg(
+      root,
+      `@hamur/adapter-${name}`,
+      {
+        "adapter.js": `export default { name: "${name}", contract: 1, extensions: [".isle"], clientEntry: "c", serverEntry: "s", peers: [], islandEntry: "i" };`,
+      },
+      { exports: { "./adapter": "./adapter.js" } },
+    )
+  expect(await codeOf(loadIslandLibraries(root, ["isle-a", "isle-b"]))).toBe("HAMUR_E1306")
 })

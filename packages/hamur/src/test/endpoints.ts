@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { defineMiddleware } from "../app/server-function.ts"
 import { eventInternals, type HamurEvent } from "../server/event.ts"
 import { toResponse } from "../server/handler.ts"
@@ -47,13 +48,20 @@ export function registerEndpoint(
   path: string,
   handler: EndpointHandler | { method?: string; handler: EndpointHandler; once?: boolean },
 ): () => void {
-  if (typeof Bun === "undefined" || process.env.VITEST) throw new Error("hamur/test: registerEndpoint needs bun test")
+  if (typeof Bun === "undefined" || process.env.VITEST)
+    throw new DiagnosticError("HAMUR_E1328", "hamur/test: registerEndpoint needs bun test")
   if (typeof path !== "string" || !path.startsWith("/"))
-    throw new Error(`hamur/test: registerEndpoint needs a route pattern such as "/api/x" (got ${shown(path)})`)
+    throw new DiagnosticError(
+      "HAMUR_E1338",
+      `hamur/test: registerEndpoint needs a route pattern such as "/api/x" (got ${shown(path)})`,
+    )
   const options: { method?: string; handler: EndpointHandler; once?: boolean } =
     typeof handler === "function" ? { handler } : handler
   if (typeof options?.handler !== "function")
-    throw new Error(`hamur/test: registerEndpoint needs a function of the event or { handler } (got ${shown(handler)})`)
+    throw new DiagnosticError(
+      "HAMUR_E1338",
+      `hamur/test: registerEndpoint needs a function of the event or { handler } (got ${shown(handler)})`,
+    )
   const method = (options.method ?? "*").toUpperCase()
   const route = {
     name: path,

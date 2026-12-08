@@ -1,5 +1,6 @@
 import type { MdProps } from "./ast.ts"
-import { at } from "./frontmatter.ts"
+import { DiagnosticError } from "../shared/diagnostics.ts"
+import { at, atOf } from "./frontmatter.ts"
 import { FENCE_MARK, INLINE_CLOSE, INLINE_OPEN, MARKDOWN_TAGS, fenceMeta, type FenceMeta } from "./walk.ts"
 
 /** A Markdown segment for Bun, or a component block. */
@@ -311,7 +312,7 @@ function build(lines: Line[], options: PrepassOptions, scanner: InlineScanner): 
   const nextRule = nextWhere(lines, (line) => line.text.trimEnd() === "---")
   const nextBlock = nextWhere(lines, (line) => line.block !== undefined)
   const fail = (index: number, message: string): never => {
-    throw new Error(`${at(options.file, index + 1)}${message}`)
+    throw new DiagnosticError("HAMUR_E1320", message, atOf(at(options.file, index + 1)))
   }
   const shown = (frame: Frame): string =>
     frame.markdoc ? `{% ${frame.name} %}` : `${":".repeat(frame.colons)}${frame.name}`
@@ -474,12 +475,18 @@ function yamlProps(text: string, index: number, shown: string, options: PrepassO
   try {
     value = options.parseYaml(text)
   } catch (error) {
-    throw new Error(`${at(options.file, index + 1)}${shown} props: ${(error as Error).message}`)
+    throw new DiagnosticError(
+      "HAMUR_E1321",
+      `${shown} props: ${(error as Error).message}`,
+      atOf(at(options.file, index + 1)),
+    )
   }
   if (value === null || value === undefined) return {}
   if (typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(
-      `${at(options.file, index + 1)}${shown} props must be a mapping (got ${Array.isArray(value) ? "array" : typeof value})`,
+    throw new DiagnosticError(
+      "HAMUR_E1321",
+      `${shown} props must be a mapping (got ${Array.isArray(value) ? "array" : typeof value})`,
+      atOf(at(options.file, index + 1)),
     )
   }
   return value as MdProps
@@ -582,7 +589,7 @@ class InlineScanner {
   private scan(text: string, firstLine: number, depth: number): string {
     const source = new ScanText(text, firstLine)
     const fail = (position: number, message: string): never => {
-      throw new Error(`${at(this.options.file, source.lineAt(position))}${message}`)
+      throw new DiagnosticError("HAMUR_E1320", message, atOf(at(this.options.file, source.lineAt(position))))
     }
     if (depth > MAX_DEPTH) fail(0, TOO_DEEP)
     let out = ""

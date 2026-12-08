@@ -1,4 +1,6 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { childrenOf, type MdElement, type MdNode, type MdProps, type MdRoot } from "./ast.ts"
+import { atOf } from "./frontmatter.ts"
 import { fenceMeta, preProps } from "./walk.ts"
 
 /** A unist node as a unified plugin sees it: mdast for remark plugins, hast for rehype plugins. */
@@ -106,8 +108,10 @@ export async function runMarkdownPlugins(
       result = kind === "remark" ? fromMdast(tree) : fromHast(tree)
     } catch (error) {
       if (!(error instanceof UnknownNode)) throw error
-      throw new Error(
-        `${prefix}${name} left a ${JSON.stringify(error.nodeType)} node, which the Markdown AST has no form for`,
+      throw new DiagnosticError(
+        "HAMUR_E1319",
+        `${name} left a ${JSON.stringify(error.nodeType)} node, which the Markdown AST has no form for`,
+        atOf(prefix),
       )
     }
   }

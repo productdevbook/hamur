@@ -257,6 +257,12 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W0249](/errors/HAMUR_W0249) | A noindex page is listed in the sitemap |  |
 | [HAMUR_W0250](/errors/HAMUR_W0250) | npm search is unavailable |  |
 | [HAMUR_E0251](/errors/HAMUR_E0251) | Bun is older than Hamur supports |  |
+| [HAMUR_E0252](/errors/HAMUR_E0252) | An option of server.graphql has the wrong type |  |
+| [HAMUR_E0253](/errors/HAMUR_E0253) | server.graphql.path is not a path |  |
+| [HAMUR_E0254](/errors/HAMUR_E0254) | The GraphQL and OpenAPI endpoints share a path |  |
+| [HAMUR_E0255](/errors/HAMUR_E0255) | A value of server.graphql is out of range |  |
+| [HAMUR_E0256](/errors/HAMUR_E0256) | The GraphQL document limit is above the body limit |  |
+| [HAMUR_E0257](/errors/HAMUR_E0257) | A GraphQL cost key is not a schema coordinate |  |
 
 ## Scan, build and dev (1001 – 1999)
 
@@ -528,6 +534,52 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1264](/errors/HAMUR_E1264) | A policy of an authorizedWhere call has no SQL form |  |
 | [HAMUR_E1265](/errors/HAMUR_E1265) | An MDX page with an adapter that cannot render it |  |
 | [HAMUR_E1266](/errors/HAMUR_E1266) | An MDX page exports meta |  |
+| [HAMUR_E1300](/errors/HAMUR_E1300) | An adapter cannot be found |  |
+| [HAMUR_E1301](/errors/HAMUR_E1301) | An adapter has another contract than this Hamur |  |
+| [HAMUR_E1302](/errors/HAMUR_E1302) | An adapter does not export what defineAdapter returns |  |
+| [HAMUR_E1303](/errors/HAMUR_E1303) | An adapter is not the one the config selects |  |
+| [HAMUR_E1304](/errors/HAMUR_E1304) | The packages an adapter needs are not installed |  |
+| [HAMUR_E1305](/errors/HAMUR_E1305) | experimental.islands.libraries lists a library that cannot render islands |  |
+| [HAMUR_E1306](/errors/HAMUR_E1306) | Two island libraries compile the same file extension |  |
+| [HAMUR_E1307](/errors/HAMUR_E1307) | The wrangler binding proxy cannot start |  |
+| [HAMUR_E1308](/errors/HAMUR_E1308) | The dev certificate is being written by another process |  |
+| [HAMUR_E1309](/errors/HAMUR_E1309) | A dev handler returned something that is not a response |  |
+| [HAMUR_E1310](/errors/HAMUR_E1310) | The --qr code cannot be made |  |
+| [HAMUR_E1311](/errors/HAMUR_E1311) | The inspector port is in use |  |
+| [HAMUR_E1312](/errors/HAMUR_E1312) | createDevMiddleware did not start under the generated config |  |
+| [HAMUR_E1313](/errors/HAMUR_E1313) | devServer.https is not a certificate setting |  |
+| [HAMUR_E1314](/errors/HAMUR_E1314) | A dev event cannot be sent to the page |  |
+| [HAMUR_E1315](/errors/HAMUR_E1315) | A page's frontmatter cannot be read |  |
+| [HAMUR_E1316](/errors/HAMUR_E1316) | The markdown:highlight hook returned a value Hamur cannot place |  |
+| [HAMUR_E1317](/errors/HAMUR_E1317) | markdown.highlight.theme is not a theme |  |
+| [HAMUR_E1318](/errors/HAMUR_E1318) | parseMarkdown runs where Bun's Markdown parser is missing |  |
+| [HAMUR_E1319](/errors/HAMUR_E1319) | A Markdown plugin left a node the Markdown AST has no form for |  |
+| [HAMUR_E1320](/errors/HAMUR_E1320) | A component in a Markdown page is written wrongly |  |
+| [HAMUR_E1321](/errors/HAMUR_E1321) | The props of a component in a Markdown page are not a mapping |  |
+| [HAMUR_E1322](/errors/HAMUR_E1322) | A code fence's line list is not numbers and ranges |  |
+| [HAMUR_E1323](/errors/HAMUR_E1323) | A server file's method is not an HTTP method |  |
+| [HAMUR_E1324](/errors/HAMUR_E1324) | A server file's route is not a route |  |
+| [HAMUR_E1325](/errors/HAMUR_E1325) | A hamur/test function runs before the test app is ready |  |
+| [HAMUR_E1326](/errors/HAMUR_E1326) | setup is called twice in one test file |  |
+| [HAMUR_E1327](/errors/HAMUR_E1327) | A test app function does not fit the server mode |  |
+| [HAMUR_E1328](/errors/HAMUR_E1328) | A hamur/test function needs bun test |  |
+| [HAMUR_E1329](/errors/HAMUR_E1329) | vitest runs hamur/test without globals |  |
+| [HAMUR_E1330](/errors/HAMUR_E1330) | A browser backend cannot be used |  |
+| [HAMUR_E1331](/errors/HAMUR_E1331) | No browser is installed for the browser tests |  |
+| [HAMUR_E1332](/errors/HAMUR_E1332) | The browser did not start |  |
+| [HAMUR_E1333](/errors/HAMUR_E1333) | A step in the browser failed or timed out |  |
+| [HAMUR_E1334](/errors/HAMUR_E1334) | A page is used after it was closed |  |
+| [HAMUR_E1335](/errors/HAMUR_E1335) | A setup option of hamur/test is not valid |  |
+| [HAMUR_E1336](/errors/HAMUR_E1336) | The preset cannot serve the test app |  |
+| [HAMUR_E1337](/errors/HAMUR_E1337) | The test app's process failed |  |
+| [HAMUR_E1338](/errors/HAMUR_E1338) | An argument of registerEndpoint, mockEvent or callHandler is not valid |  |
+| [HAMUR_E1339](/errors/HAMUR_E1339) | A component or route path does not resolve |  |
+| [HAMUR_E1340](/errors/HAMUR_E1340) | A test route does not start with a slash |  |
+| [HAMUR_E1341](/errors/HAMUR_E1341) | A route stub is not valid |  |
+| [HAMUR_E1342](/errors/HAMUR_E1342) | A render helper is called with something it cannot render |  |
+| [HAMUR_E1343](/errors/HAMUR_E1343) | The test preload serves another app |  |
+| [HAMUR_E1344](/errors/HAMUR_E1344) | A module fixture cannot be built |  |
+| [HAMUR_E1345](/errors/HAMUR_E1345) | The fake clock cannot be used here |  |
 
 ## Server (2001 – 2999)
 

@@ -225,14 +225,14 @@ describe("running plugins", () => {
       () => (tree: UnistNode) => void tree.children!.push({ type: "footnoteReference", identifier: "1" }),
     )
     await expect(parse("x\n", { remark: [footnote] })).rejects.toThrow(
-      'post.md: remark plugin "remark-footnotes" left a "footnoteReference" node, which the Markdown AST has no form for',
+      'post.md: HAMUR_E1319 remark plugin "remark-footnotes" left a "footnoteReference" node, which the Markdown AST has no form for',
     )
     const comment = plugin(
       "rehype-comment",
       () => (tree: UnistNode) => void tree.children!.push({ type: "comment", value: "c" }),
     )
     await expect(parse("x\n", { rehype: [comment] })).rejects.toThrow(
-      'post.md: rehype plugin "rehype-comment" left a "comment" node, which the Markdown AST has no form for',
+      'post.md: HAMUR_E1319 rehype plugin "rehype-comment" left a "comment" node, which the Markdown AST has no form for',
     )
   })
 

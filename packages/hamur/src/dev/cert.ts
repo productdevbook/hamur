@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { createPrivateKey, X509Certificate } from "node:crypto"
 import { chmod, lstat, mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import { isIP } from "node:net"
@@ -263,7 +264,10 @@ async function lock(dir: string): Promise<() => Promise<void>> {
       continue
     }
     if (Date.now() > end)
-      throw new Error("Another hamur dev is writing the dev certificate (" + file + "); remove the file if none runs")
+      throw new DiagnosticError(
+        "HAMUR_E1308",
+        "Another hamur dev is writing the dev certificate (" + file + "); remove the file if none runs",
+      )
     await Bun.sleep(50)
   }
 }

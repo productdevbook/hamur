@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
+import { atOf } from "./frontmatter.ts"
 import { textOf, type MdElement, type MdNode, type MdProps } from "./ast.ts"
 
 /** Every tag of bun-types' `markdown.ComponentOverrides`; each gets one marker function. */
@@ -216,8 +218,10 @@ export function fenceMeta(meta: string, where = ""): FenceMeta {
     const from = Number(range?.[1])
     const to = range?.[2] === undefined ? from : Number(range[2])
     if (!range || from < 1 || to < from)
-      throw new Error(
-        `${where}fence {${list}}: a line list holds numbers and ranges (got ${JSON.stringify(part.trim())})`,
+      throw new DiagnosticError(
+        "HAMUR_E1322",
+        `fence {${list}}: a line list holds numbers and ranges (got ${JSON.stringify(part.trim())})`,
+        atOf(where),
       )
     for (let line = from; line <= to; line++) lines.add(line)
   }

@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 export interface SplitFrontmatter {
   frontmatter: Record<string, unknown>
   /** The source with the frontmatter lines blanked, so line numbers stay those of the file. */
@@ -10,6 +11,9 @@ export function at(file: string | undefined, line: number): string {
   return file ? `${file}:${line}: ` : `line ${line}: `
 }
 
+/** The `at` option of a message that starts with a location prefix ending in `: `. */
+export const atOf = (prefix: string): { at?: string } => (prefix === "" ? {} : { at: prefix.slice(0, -2) })
+
 /** A first line of exactly `---` opens frontmatter up to the next line of exactly `---`. */
 export function splitFrontmatter(
   source: string,
@@ -20,25 +24,34 @@ export function splitFrontmatter(
   const lines = text.split(/\r?\n/)
   if (lines[0] !== "---") return { frontmatter: {}, body: text }
   const close = lines.indexOf("---", 1)
-  if (close === -1) throw new Error(`${at(file, 1)}frontmatter is not closed by a --- line`)
+  if (close === -1)
+    throw new DiagnosticError("HAMUR_E1315", "frontmatter is not closed by a --- line", atOf(at(file, 1)))
   const yamlLines = lines.slice(1, close)
   const yaml = yamlLines.join("\n")
   let value: unknown
   try {
     value = parseYaml(yaml)
   } catch (error) {
-    throw new Error(`${at(file, errorLine(yamlLines, parseYaml) + 1)}frontmatter: ${(error as Error).message}`)
+    throw new DiagnosticError(
+      "HAMUR_E1315",
+      `frontmatter: ${(error as Error).message}`,
+      atOf(at(file, errorLine(yamlLines, parseYaml) + 1)),
+    )
   }
   if (value === null || value === undefined) value = {}
   if (typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(
-      `${at(file, 1)}frontmatter must be a mapping (got ${Array.isArray(value) ? "array" : typeof value})`,
+    throw new DiagnosticError(
+      "HAMUR_E1315",
+      `frontmatter must be a mapping (got ${Array.isArray(value) ? "array" : typeof value})`,
+      atOf(at(file, 1)),
     )
   }
   if (cyclic(value)) {
     const alias = cyclicAlias(yaml, parseYaml)
-    throw new Error(
-      `${at(file, 1)}frontmatter: alias ${alias ? `*${alias} ` : ""}makes a cycle; the value must be JSON`,
+    throw new DiagnosticError(
+      "HAMUR_E1315",
+      `frontmatter: alias ${alias ? `*${alias} ` : ""}makes a cycle; the value must be JSON`,
+      atOf(at(file, 1)),
     )
   }
   return {

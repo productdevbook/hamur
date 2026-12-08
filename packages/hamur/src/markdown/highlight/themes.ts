@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../../shared/diagnostics.ts"
 import type { TokenKind } from "./tokens.ts"
 
 /** `markdown.highlight.theme`: the shipped theme for light schemes and, optionally, for dark ones. */
@@ -128,7 +129,8 @@ export function highlightThemeCss(theme: HighlightTheme = DEFAULT_THEME): string
   const light = THEMES[theme.light]
   const dark = theme.dark === undefined ? undefined : THEMES[theme.dark]
   if (!light || (theme.dark !== undefined && !dark))
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E1317",
       `markdown.highlight.theme: ${!light ? theme.light : theme.dark} is not a theme (have: ${THEME_NAMES.join(", ")})`,
     )
   const rules = [
