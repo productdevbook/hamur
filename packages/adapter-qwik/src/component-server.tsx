@@ -1,6 +1,7 @@
 import { type FunctionComponent, type JSXOutput, jsx } from "@qwik.dev/core"
 import { serverComponentAttributes, serverComponentProps } from "hamur/adapter"
 import { hasChildren } from "./children.ts"
+import { ClientPart } from "./client-part.tsx"
 import { serverComponentUid } from "./server-uid.ts"
 
 /** The server side of a server-only component: `component` inline inside `<hamur-component>`, which the client keeps as the server wrote it. */
@@ -17,7 +18,14 @@ export function serverComponent(name: string, component: unknown): (props: Recor
   return ServerComponent
 }
 
-/** The server side of a client-only component renders nothing. */
-export function clientComponent(): () => JSXOutput {
-  return () => null
+/**
+ * The server side of a client-only component renders no markup of it: the page carries its `name` and props, and the browser
+ * loads the component's chunk once the document is ready. Its children are not carried.
+ */
+export function clientComponent(name: string): (props: Record<string, unknown>) => JSXOutput {
+  return function ClientComponent(props) {
+    const args = { ...props }
+    delete args.children
+    return jsx(ClientPart, { name, args })
+  }
 }

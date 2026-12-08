@@ -1,24 +1,20 @@
 import {
-  type FunctionComponent,
   type JSXOutput,
   type NoSerialize,
   component$,
   jsx,
   noSerialize,
   useConstant,
-  useContext,
   useServerData,
-  useSignal,
   useStore,
   useTask$,
-  useVisibleTask$,
 } from "@qwik.dev/core"
 import { fetchServerComponent, serverComponentAttributes, serverComponentProps, takeServerHTML } from "hamur/adapter"
 import type { ServerComponentView } from "hamur/adapter"
 import type { HeadEntry } from "hamur/app"
 import { hasChildren } from "./children.ts"
 import { clientContext, startedClientContext } from "./client-context.ts"
-import { HAMUR_CLIENT_ONLY } from "./context.ts"
+import { ClientPart, type Load } from "./client-part.tsx"
 import { type Context, contextOf } from "./routing.tsx"
 import { serverComponentUid } from "./server-uid.ts"
 
@@ -80,26 +76,7 @@ export function serverComponent(name: string): (props: Record<string, unknown>) 
   return ServerComponent
 }
 
-type Load = () => Promise<{ default: unknown }>
-
-/** The client-only component's chunk, imported once the wrapper is on screen; `ClientOnly`'s `fallback` shows meanwhile. */
-const ClientPart = component$((props: { load: NoSerialize<Load>; args: Record<string, unknown> }) => {
-  const scope = useContext(HAMUR_CLIENT_ONLY, null)
-  const loaded = useSignal<NoSerialize<{ component: unknown }>>()
-  useVisibleTask$(
-    async () => {
-      const module = await props.load!()
-      loaded.value = noSerialize({ component: module.default })
-    },
-    { strategy: "document-ready" },
-  )
-  const part = loaded.value
-  return part
-    ? jsx(part.component as FunctionComponent<Record<string, unknown>>, props.args)
-    : (scope?.fallback ?? null)
-})
-
-/** The client side of a client-only component: nothing until it is on screen, then the file's chunk. */
+/** The client side of a client-only component: nothing until the document is ready, then the file's chunk. */
 export function clientComponent(load: Load): (props: Record<string, unknown>) => JSXOutput {
   const loader = noSerialize(load)
   return function ClientComponent(props) {

@@ -180,6 +180,20 @@ browserDescribe("qwik · dev", () => {
       },
     )
   })
+
+  describe("qwik-parts · hamur dev", () => {
+    let server: Server | undefined
+    beforeAll(async () => void (server = await devFixture("qwik-parts", "qwik-parts")), SERVER_TIMEOUT)
+    afterAll(() => server?.stop())
+    const parts = { label: "qwik-parts", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+    browserTest("a client-only component far below the fold renders after load", parts, async (page) => {
+      await page.goto("/client-below")
+      await page.waitForLines(["Client below", "Map: below"])
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
+  })
 })
 
 browserDescribe("Bun still needs the Qwik self-import rewrite", () => {

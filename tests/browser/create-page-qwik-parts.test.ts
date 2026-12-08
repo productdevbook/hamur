@@ -33,3 +33,18 @@ test.skipIf(!qwikPagesEnabled())(
   },
   TEST_TIMEOUT,
 )
+
+test.skipIf(!qwikPagesEnabled())(
+  "a client-only component far below the fold renders after load, with no scroll and no event",
+  async () => {
+    const page = await createPage("/client-below", { wait: "load" })
+    try {
+      expect(await textBecomes(page, "#map", "Map: below")).toBe("Map: below")
+      expect(await page.evaluate<number>("window.scrollY")).toBe(0)
+      expect(page.problems()).toEqual([])
+    } finally {
+      await page.close()
+    }
+  },
+  TEST_TIMEOUT,
+)

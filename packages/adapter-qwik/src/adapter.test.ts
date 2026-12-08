@@ -79,7 +79,7 @@ test("the adapter writes the modules of SVG files, Markdown pages, server-only a
     `import { clientComponent } from "@hamur/adapter-qwik/component/client";\nexport default clientComponent(() => import("/app/Map.client.tsx"));\n`,
   )
   expect(adapter.clientComponent!.module({ name: "Map", target: "server" }).contents).toBe(
-    `import { clientComponent } from "@hamur/adapter-qwik/component/server";\nexport default clientComponent();\n`,
+    `import { clientComponent } from "@hamur/adapter-qwik/component/server";\nexport default clientComponent("Map");\n`,
   )
   for (const name of ["islandEntry", "keepAliveOutlet", "shells"]) expect(adapter).not.toHaveProperty(name)
 })

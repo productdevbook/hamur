@@ -8,12 +8,13 @@ import { runnerEnabled } from "./runner.ts"
 
 const FIXTURES = join(import.meta.dir, "../fixtures")
 
-/** Whether `createPage` can run: the browser runner is on and a browser is installed. */
-export const qwikPagesEnabled = (): boolean => runnerEnabled() && hasBrowser()
+/** Whether `createPage` can run: Chrome needs the browser runner on and a browser installed; WebKit only the macOS job. */
+export const qwikPagesEnabled = (backend: "chrome" | "webkit" = "chrome"): boolean =>
+  backend === "webkit" ? process.platform === "darwin" && hasBrowser("webkit") : runnerEnabled() && hasBrowser()
 
 /** `setup({ browser: true })` of a copy of `tests/fixtures/<fixture>`, which has no `node_modules` of its own. */
-export async function setupQwikFixture(fixture: string): Promise<void> {
-  if (!qwikPagesEnabled()) return
+export async function setupQwikFixture(fixture: string, backend: "chrome" | "webkit" = "chrome"): Promise<void> {
+  if (!qwikPagesEnabled(backend)) return
   const root = await mkdtemp(join(tmpdir(), `hamur-create-page-${fixture}-`))
   await cp(join(FIXTURES, fixture), root, {
     recursive: true,
