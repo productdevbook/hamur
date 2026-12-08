@@ -7,12 +7,13 @@ import { entriesOf, recordServed } from "./head-entries.ts"
 import type { Context } from "./routing.tsx"
 import { useStarted } from "./started.tsx"
 
-/**
- * Adds `input` to the page's head; a function is read again on each render of the component. On the server it joins the
- * document's head and the page carries it to the browser's head; in the browser the head follows each render and drops the
- * entry when the component leaves, a resumed component's too.
- */
-export function useHead(input: HeadInput | (() => HeadInput)): void {
+/** The input of `useHead`: the contract's, with a `titleTemplate` that is a string, which the page can carry to the browser. */
+type QwikHeadInput = Omit<HeadInput, "titleTemplate"> & { titleTemplate?: string }
+
+const TEMPLATE_FUNCTION =
+  "@hamur/adapter-qwik: useHead({ titleTemplate }) got a function, which the page cannot carry to the browser; use a string with %s"
+
+function addHead(input: HeadInput | (() => HeadInput)): void {
   const id = useId()
   const served = useServerData<Context>("hamur")
   const started = useStarted()
@@ -28,6 +29,7 @@ export function useHead(input: HeadInput | (() => HeadInput)): void {
     })
   })
   const value = typeof input === "function" ? input() : input
+  if (typeof value.titleTemplate === "function") throw new Error(TEMPLATE_FUNCTION)
   const ctx = served ?? startedClientContext()
   if (!ctx) throw clientContext()
   if (!("head" in ctx)) return
@@ -39,14 +41,23 @@ export function useHead(input: HeadInput | (() => HeadInput)): void {
   else ctx.head.apply()
 }
 
+/**
+ * Adds `input` to the page's head; a function is read again on each render of the component. On the server it joins the
+ * document's head and the page carries it to the browser's head; in the browser the head follows each render and drops the
+ * entry when the component leaves, a resumed component's too. A `titleTemplate` is a string: a function throws.
+ */
+export function useHead(input: QwikHeadInput | (() => QwikHeadInput)): void {
+  addHead(input)
+}
+
 /** `useHead` of the meta tags `input` names (`title`, `description`, `ogImage`, …). */
 export function useSeoMeta(input: SeoMetaInput | (() => SeoMetaInput)): void {
-  useHead(() => seoMetaToHead(typeof input === "function" ? input() : input))
+  addHead(() => seoMetaToHead(typeof input === "function" ? input() : input))
 }
 
 /** `useHead` with only the tags and attributes that cannot run code: no script, no event handler, no `javascript:` URL. */
 export function useHeadSafe(input: HeadSafeInput | (() => HeadSafeInput)): void {
-  useHead(() => sanitizeHead(typeof input === "function" ? input() : input))
+  addHead(() => sanitizeHead(typeof input === "function" ? input() : input))
 }
 
 type HeadProps<K extends "meta" | "link" | "script" | "style"> = NonNullable<HeadInput[K]>[number]

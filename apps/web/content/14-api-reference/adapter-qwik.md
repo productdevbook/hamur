@@ -162,7 +162,7 @@ A Markdown page (`app/pages/**/*.md`) default-exports a `component$` that calls 
 
 ### `@hamur/adapter-qwik/component/server`, `@hamur/adapter-qwik/component/client`
 
-The modules a server-only component (`app/components/**/<Name>.server.tsx`) and a client-only component (`<Name>.client.tsx`) resolve to. On the server a server-only component renders inline inside `<hamur-component name uid>`; in the browser its wrapper keeps the server's HTML and requests `/_hamur/components/<Name>` for a new props text. A client-only component renders nothing on the server; in the browser it loads its file's chunk once on screen and shows the `fallback` of the `ClientOnly` above meanwhile. A client-only component the server rendered shows once a component above it renders in the browser, since the server's markup holds nothing that loads its chunk.
+The modules a server-only component (`app/components/**/<Name>.server.tsx`) and a client-only component (`<Name>.client.tsx`) resolve to. On the server a server-only component renders inline inside `<hamur-component name uid>`; in the browser its wrapper keeps the server's HTML, also when the parent renders again with the same props, and requests `/_hamur/components/<Name>` for a new props text. A client-only component renders nothing on the server; the page carries its name and its props, which must be serializable, with no children. In the browser it loads its file's chunk once the document is ready, whatever is on screen, and shows the `fallback` of the `ClientOnly` above meanwhile; a page with one therefore loads Qwik on load, and a page without one loads nothing before its first event.
 
 ### `transitionName`
 
@@ -188,7 +188,7 @@ The modules a server-only component (`app/components/**/<Name>.server.tsx`) and 
 
 ### `useHead`, `useSeoMeta`, `useHeadSafe`
 
-`useHead(input)` adds `input`, or what a function returns, to the page's head; the function is read again on each render of the component. On the server the entry joins the document's head when the component renders before the first byte; the page carries the server's entries to the browser's head, which then follows each render and drops an entry when its component leaves. `useSeoMeta` takes the meta names of `hamur/app` (`title`, `description`, `ogImage`, …); `useHeadSafe` keeps only the tags and attributes that cannot run code.
+`useHead(input)` adds `input`, or what a function returns, to the page's head; the function is read again on each render of the component. On the server the entry joins the document's head when the component renders before the first byte; the page carries the server's entries to the browser's head, which then follows each render and drops an entry when its component leaves. `titleTemplate` is a string with `%s`, as `app.head`'s is: the page carries the head as JSON, which a function cannot be, so a function given anyway throws in the render with `@hamur/adapter-qwik: useHead({ titleTemplate }) got a function, which the page cannot carry to the browser; use a string with %s`. `useSeoMeta` takes the meta names of `hamur/app` (`title`, `description`, `ogImage`, …); `useHeadSafe` keeps only the tags and attributes that cannot run code.
 
 ### `HeadTitle`, `HeadMeta`, `HeadLink`, `HeadScript`, `HeadStyle`, `HtmlAttrs`, `BodyAttrs`
 
@@ -206,7 +206,7 @@ The request functions of `hamur/app`, read from the render: on the server the re
 
 `<ErrorBoundary fallback={Fallback}>` shows the `component$` `fallback` in place of its children when one of them throws in a render, a task or an event, on the server and in the browser, through Qwik's `Catch`. The fallback gets `error` and `reset`, a QRL that renders the children again. On the server `error` is masked as the error page masks it, and a boundary that catches before the first byte answers with its error's status (a `createError` status, else `500`); on a page with `meta.scripts: false` the fallback renders in place with no script.
 
-A page's own `_error` is its route boundary: a render error of the page, or of a level below a layout that has one, shows it in the layout with the error's status, and `clearError`, a QRL, is its `clearError` prop. An error no boundary shows answers the core's error page with its status before the first byte; after it, the error shows in place, as the status is already sent.
+A page's own `_error` is its route boundary: a render error of the page, or of a level below a layout that has one, shows it in the layout with the error's status, and `clearError`, a QRL, is its `clearError` prop: it also renders the level's page again, so Retry shows the page once it no longer throws and the `_error` again when it still does. An error no boundary shows answers the core's error page with its status before the first byte; after it, the error shows in place, as the status is already sent.
 
 ### `useError`, `clearError`
 

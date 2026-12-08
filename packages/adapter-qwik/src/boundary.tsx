@@ -135,8 +135,18 @@ export function settleCaught(ctx: RenderContext, hasCaughtError: boolean): { err
 export const levelKey = (path: readonly TreeStep[], index: number): string =>
   [...path.map((step) => `${step.index}@${step.name}`), String(index)].join(".")
 
-/** The render error a level caught, shown by the route boundary or not-found component covering it; any other is thrown on to the boundary above. */
-export const RouteBoundary = component$((props: { path: TreeStep[]; index: number; error: unknown }) => {
+interface RouteBoundaryProps {
+  path: TreeStep[]
+  index: number
+  error: unknown
+  reset?: QRL<() => void>
+}
+
+/**
+ * The render error a level caught, shown by the route boundary or not-found component covering it; any other is thrown on to the
+ * boundary above. Its `clearError` also resets the level's `Catch`, which keeps showing its fallback for the same entry otherwise.
+ */
+export const RouteBoundary = component$((props: RouteBoundaryProps) => {
   const ctx = contextOf(useServerData<Context>("hamur"))
   if (!ctx) throw clientContext()
   const app = useContext(HAMUR_QWIK)
@@ -148,7 +158,16 @@ export const RouteBoundary = component$((props: { path: TreeStep[]; index: numbe
   if (!caught) throw error
   scope.value = caught.error
   const Boundary = caught.component as Component<Record<string, unknown>>
-  return <Boundary error={caught.error} clearError={clearError} />
+  const reset = props.reset
+  const retry = reset
+    ? $(async (options?: ClearErrorOptions) => {
+        // Qwik's reset finds its container through the caller's invoke context, which the first await leaves.
+        const resetting = reset()
+        await clearError(options)
+        await resetting
+      })
+    : clearError
+  return <Boundary error={caught.error} clearError={retry} />
 })
 
 /** The props of an `ErrorBoundary`'s `fallback`: the error Qwik's `Catch` shows (masked on the server) and `reset`, a QRL. */
@@ -221,8 +240,8 @@ export function levelCatch(
         recordCaught(server, key, thrownOf(error))
         noteCaught(server, { by: "level", path, index, error: thrownOf(error) })
       })}
-      fallback$={$((error: Error) => (
-        <RouteBoundary path={path} index={index} error={error} />
+      fallback$={$((error: Error, reset: QRL<() => void>) => (
+        <RouteBoundary path={path} index={index} error={error} reset={reset} />
       ))}
     >
       {children}

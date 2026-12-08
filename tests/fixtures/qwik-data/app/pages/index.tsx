@@ -9,7 +9,7 @@ import {
   useState,
 } from "@hamur/adapter-qwik"
 import { refreshCookie, reloadApp } from "hamur/app"
-import { SharedCount } from "../components/shared-count.tsx"
+import { SharedCount } from "#app/components/shared-count.tsx"
 
 export default component$(() => {
   const data = useData<{ greeting: string }>()

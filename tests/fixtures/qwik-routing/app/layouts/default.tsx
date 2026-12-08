@@ -11,7 +11,7 @@ import {
   useRoute,
   useRouter,
 } from "@hamur/adapter-qwik"
-import { Status } from "../components/status.tsx"
+import { Status } from "#app/components/status.tsx"
 
 export default component$(() => {
   const count = useSignal(0)

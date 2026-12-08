@@ -351,6 +351,12 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/adapter-qwik/src/head.tsx": [
+    {
+      "message": "TEMPLATE_FUNCTION",
+      "reason": "unreviewed"
+    }
+  ],
   "packages/adapter-qwik/src/library.ts": [
     {
       "message": "errors.map(diagnosticLine).join(\"\\n\")",
