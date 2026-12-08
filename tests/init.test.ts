@@ -12,7 +12,7 @@ import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics.ts
 import { failureText } from "../packages/hamur/src/cli/output.ts"
 
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
-const libraries = ["react", "vue", "preact", "svelte", "solid", "html", "angular"]
+const libraries = ["react", "vue", "preact", "svelte", "solid", "html", "angular", "qwik"]
 const versions = pkg.hamur.templateVersions
 const typescript6 = new Set(["vue", "svelte", "angular"])
 const checkerDevDependencies: Record<string, Record<string, string>> = {
@@ -133,6 +133,7 @@ describe("hamur init", () => {
     svelte: "*.svelte",
     html: "*.ts",
     angular: "*.ts",
+    qwik: "*.tsx",
   }
   const extension: Record<string, string[]> = {
     vue: ["Vue.volar"],
@@ -453,7 +454,7 @@ describe("hamur init --template", () => {
         ),
       )
       expect(result.out[0]).toBe(
-        "basic  Pages, a layout, a loader and an API route  (react, vue, preact, svelte, solid, html, angular)",
+        "basic  Pages, a layout, a loader and an API route  (react, vue, preact, svelte, solid, html, angular, qwik)",
       )
       expect(spy).not.toHaveBeenCalled()
       expect(await readdir(join(parent, "listed")).catch(() => undefined)).toBeUndefined()
