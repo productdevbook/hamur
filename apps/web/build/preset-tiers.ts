@@ -1,5 +1,4 @@
 import { PRESET_TIERS, type PresetTier } from "../../../packages/hamur/src/presets/tiers.ts"
-import { escapeHtml } from "./html.ts"
 
 export { PRESET_TIERS }
 
@@ -14,21 +13,21 @@ const PRESET_PAGE = /^\/deploy\/presets\/([^/]+)$/
 
 export const presetOfPath = (path: string): string | undefined => PRESET_PAGE.exec(path)?.[1]
 
-const code = (text: string) => text.replace(/`([^`]+)`/g, (_, inner: string) => `<code>${escapeHtml(inner)}</code>`)
-
 /** The paragraph that opens a preset page: its tier, what the tier means and the jobs behind it. */
 export function tierParagraph(preset: string): string {
   const row = PRESET_TIERS[preset]
   if (!row) return ""
-  const jobs = row.jobs.map((job) => `<code>${escapeHtml(job)}</code>`).join(", ")
-  return `<p data-preset-tier="${row.tier}">Tier: <strong>${row.tier}</strong>. ${code(TIER_MEANING[row.tier])} Jobs: ${jobs}.</p>`
+  const jobs = row.jobs.map((job) => `\`${job}\``).join(", ")
+  return `Tier: **${row.tier}**. ${TIER_MEANING[row.tier]} Jobs: ${jobs}.`
 }
 
 /** Puts the tier paragraph after the page's first heading. */
-export function withPresetTier(html: string, path: string): string {
+export function withPresetTier(body: string, path: string): string {
   const preset = presetOfPath(path)
   const paragraph = preset ? tierParagraph(preset) : ""
-  if (!paragraph) return html
-  const end = html.indexOf("</h1>")
-  return end === -1 ? paragraph + html : html.slice(0, end + 5) + paragraph + html.slice(end + 5)
+  if (!paragraph) return body
+  const lines = body.split("\n")
+  const heading = lines.findIndex((line) => line.startsWith("# "))
+  lines.splice(heading + 1, 0, "", paragraph)
+  return lines.join("\n")
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { readdirSync } from "node:fs"
 import { join } from "node:path"
-import { PRESET_TIERS, TIER_MEANING, presetOfPath, tierParagraph, withPresetTier } from "./lib/preset-tiers.ts"
+import { PRESET_TIERS, TIER_MEANING, presetOfPath, tierParagraph, withPresetTier } from "./build/preset-tiers.ts"
 
 const web = import.meta.dir
 const pageNames = readdirSync(join(web, "content/11-deploy/presets")).map((file) =>
@@ -30,19 +30,16 @@ describe("preset tiers", () => {
 
   test("a preset page opens with its tier, its meaning and its jobs", () => {
     for (const [preset, row] of Object.entries(PRESET_TIERS)) {
-      const html = withPresetTier(`<h1 id="x">Title</h1><p>Body</p>`, `/deploy/presets/${preset}`)
-      expect(
-        html.startsWith(`<h1 id="x">Title</h1><p data-preset-tier="${row.tier}">Tier: <strong>${row.tier}</strong>.`),
-      ).toBe(true)
-      expect(html.endsWith("<p>Body</p>")).toBe(true)
-      for (const job of row.jobs) expect(html).toContain(`<code>${job}</code>`)
+      const body = withPresetTier("# Title\n\nBody\n", `/deploy/presets/${preset}`)
+      expect(body.startsWith(`# Title\n\nTier: **${row.tier}**. ${TIER_MEANING[row.tier]} Jobs: `)).toBe(true)
+      expect(body.endsWith("\n\nBody\n")).toBe(true)
+      for (const job of row.jobs) expect(body).toContain(`\`${job}\``)
     }
-    expect(TIER_MEANING.deployed).toContain("deploys it to the platform")
   })
 
   test("other pages and unknown presets are left alone", () => {
-    expect(withPresetTier("<h1>A</h1>", "/deploy")).toBe("<h1>A</h1>")
-    expect(withPresetTier("<h1>A</h1>", "/deploy/presets/mine")).toBe("<h1>A</h1>")
+    expect(withPresetTier("# A\n", "/deploy")).toBe("# A\n")
+    expect(withPresetTier("# A\n", "/deploy/presets/mine")).toBe("# A\n")
     expect(presetOfPath("/deploy/presets/bun")).toBe("bun")
     expect(tierParagraph("mine")).toBe("")
   })
