@@ -1,6 +1,6 @@
 import { eventInternals, type HamurEvent } from "./event.ts"
 
-const INTERNAL = /(?:^|\/)(?:packages\/hamur|node_modules\/hamur|hamur\/(?:src|dist))\/|^node:|^native$|^bun:/
+const INTERNAL = /(?:^|\/)(?:node_modules\/(?:hamur|@hamur\/[^/]+)|packages\/hamur\/(?:src|dist))\/|^node:|^native$|^bun:/
 
 interface Frame {
   name?: string
@@ -12,18 +12,18 @@ function userFrame(stack: string | undefined): Frame | undefined {
   const frames: Frame[] = []
   for (const text of (stack ?? "").split("\n").slice(1)) {
     const found = /^\s*at (?:(.+?) \()?(.+?):(\d+):\d+\)?\s*$/.exec(text)
-    if (!found || INTERNAL.test(found[2]!.replace(/^file:\/\//, "")) || found[2]!.includes("/node_modules/")) continue
+    if (!found || INTERNAL.test(found[2]!.replace(/^file:\/\//, ""))) continue
     frames.push({ ...(found[1] ? { name: found[1] } : {}), file: found[2]!.replace(/^file:\/\//, ""), line: found[3]! })
   }
   return frames.find((frame) => frame.file.includes("/app/")) ?? frames[0]
 }
 
-/** True when the code that called the function whose stack this is (its second frame, past the engine's own) is Hamur's own, which reads the request for its own work. */
+/** True when the code that called the function whose stack this is (its second frame, past the engine's own) is Hamur's own (the `hamur` package or an `@hamur/*` one), which reads the request for its own work. */
 export function calledFromInternals(stack: string | undefined): boolean {
   for (const text of (stack ?? "").split("\n").slice(2)) {
     const file = /\(?([^()\s]+):\d+:\d+\)?\s*$/.exec(text)?.[1]?.replace(/^file:\/\//, "")
     if (file === undefined || file === "native") continue
-    return INTERNAL.test(file) || file.includes("/node_modules/")
+    return INTERNAL.test(file)
   }
   return false
 }

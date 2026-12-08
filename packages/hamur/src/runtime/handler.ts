@@ -3031,30 +3031,68 @@ export function createAppHandler({
     }
 
   const warnedStatic = new Set<string>()
+  const staticWindows = new WeakMap<HamurEvent, { open: number; files: Set<string>; close: () => void }>()
 
-  /** While the loads of an `ensureStatic` page run, a read of the request throws on the prerender and warns once in dev. */
+  /**
+   * While the loads of an `ensureStatic` page run, a read of the request throws on the prerender and warns once in dev.
+   * The page chain, its slots and its `blocking = false` loads run at once on one request, so the guard stays until the last of them ends.
+   */
   function guardStatic(event: HamurEvent, chain: LoaderRoute[]): () => void {
     const state = eventInternals(event)
-    const building = isPrerender(event.request)
-    if (state.routeRule?.ensureStatic !== true || !(building || dev)) return () => {}
-    const files = chain.flatMap((route) => ((route as LazyRoute).loaderFile ? [loadFileOf(route)] : []))
-    const before = state.staticGuard
-    state.staticGuard = (what, stack) => {
-      const message = staticReadMessage(files, what, stack)
-      if (building) {
-        addStaticRead(event.request, message)
-        throw new Error(message)
+    if (state.routeRule?.ensureStatic !== true || !(isPrerender(event.request) || dev)) return () => {}
+    let shared = staticWindows.get(event)
+    if (!shared) {
+      const building = isPrerender(event.request)
+      const files = new Set<string>()
+      const before = state.staticGuard
+      const guard = (what: string, stack: string | undefined) => {
+        const message = staticReadMessage([...files], what, stack)
+        if (building) {
+          addStaticRead(event.request, message)
+          throw new Error(message)
+        }
+        if (warnedStatic.has(message)) return
+        warnedStatic.add(message)
+        log.hamur.warn(diagnostic("HAMUR_W2021", message))
       }
-      if (warnedStatic.has(message)) return
-      warnedStatic.add(message)
-      log.hamur.warn(diagnostic("HAMUR_W2021", message))
+      state.staticGuard = guard
+      const unwatch = watchRequest(event.request, guard)
+      shared = {
+        open: 0,
+        files,
+        close() {
+          staticWindows.delete(event)
+          if (state.staticGuard === guard) state.staticGuard = before
+          unwatch()
+        },
+      }
+      staticWindows.set(event, shared)
     }
-    const unwatch = watchRequest(event.request, state.staticGuard)
+    const open = shared
+    for (const route of chain) if ((route as LazyRoute).loaderFile) open.files.add(loadFileOf(route))
+    open.open++
+    let closed = false
     return () => {
-      state.staticGuard = before
-      unwatch()
+      if (closed) return
+      closed = true
+      if (--open.open === 0) open.close()
     }
   }
+
+  /** `detachedLoad`, holding the event's static guard open until the `blocking = false` load settles. */
+  const guardedDetachedLoad =
+    (event: HamurEvent) =>
+    (route: LoaderRoute): DetachedLoad => {
+      const job = detachedLoad(event)(route)
+      const release = guardStatic(event, [route])
+      return {
+        ...job,
+        end(redirected) {
+          release()
+          job.end(redirected)
+        },
+      }
+    }
 
   async function loadersOf(
     event: HamurEvent,
@@ -3062,7 +3100,7 @@ export function createAppHandler({
     ctx: BaseLoaderContext,
     extra: Pick<RunLoadersOptions, "shared"> = {},
   ) {
-    const options = { fetchDependency, detached: detachedLoad(event), ...extra }
+    const options = { fetchDependency, detached: guardedDetachedLoad(event), ...extra }
     const release = guardStatic(event, chain)
     try {
       if (!serverTiming) return await runLoaders(chain, ctx, options)
