@@ -4,7 +4,7 @@ import { eventInternals } from "../server/event.ts"
 import { getRequestURL } from "../server/utils.ts"
 import { isPrerender } from "../shared/prerender.ts"
 
-/** The base of a rewritten `new URL("<asset URL>", …)`; the asset URL starts with `/`, so only the origin matters. Bun, Node and workerd have no `location`, and the dev client bundle has no `import.meta.client` define, so `location` tells the sides apart. A prerender request's origin is a placeholder unless a public origin is set, so without one it takes `site.url` like code outside a request. */
+/** The base of a rewritten `new URL("<asset URL>", …)`; the asset URL starts with `/`, so only the origin matters. Bun, Node and workerd have no `location`, so `location` tells the sides apart. A prerender request's origin is a placeholder unless a public origin is set, so without one it takes `site.url` like code outside a request. */
 export function __hamurAssetBase(): string {
   if (typeof location === "object") return location.href
   const event = requestStore()?.event

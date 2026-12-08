@@ -66,3 +66,72 @@ browserDescribe("build error on a document request", () => {
     })
   }
 })
+
+const STYLES = `@import "./extra.css";\nbody { color: rgb(64, 52, 45); }\n`
+const BODY_COLOR = `getComputedStyle(document.body).color`
+
+browserDescribe("build error in a stylesheet a layout imports by #app/", () => {
+  let server: Awaited<ReturnType<typeof dev>>
+  beforeAll(
+    async () =>
+      void (server = await dev("react", async (root) => {
+        await Bun.write(
+          join(root, "package.json"),
+          JSON.stringify({ type: "module", imports: { "#app/*": "./app/*" } }),
+        )
+        await Bun.write(join(root, "app/styles.css"), STYLES)
+        await Bun.write(join(root, "app/extra.css"), "body { background: rgb(255, 255, 255); }\n")
+        const layout = join(root, "app/layouts/default.tsx")
+        await Bun.write(layout, `import "#app/styles.css"\n${await Bun.file(layout).text()}`)
+      })),
+    SERVER_TIMEOUT,
+  )
+  afterAll(() => server?.stop())
+  const target = {
+    label: "react-stylesheet-error",
+    origin: () => server.origin,
+    output: () => server?.output() ?? "",
+  }
+
+  browserTest(
+    "a reload while the @import comes after a rule shows Bun's overlay; moving it back styles the page again",
+    target,
+    async (page) => {
+      await page.goto("/")
+      await page.waitFor(
+        () => page.evaluate<string>(BODY_COLOR),
+        (color) => color === "rgb(64, 52, 45)",
+        "the app's stylesheet",
+      )
+
+      await editFileAtomically(server.root, "app/styles.css", (source) =>
+        source.replace(/^(@import[^\n]*\n)([^]*)$/, "$2$1"),
+      )
+      await page.waitFor(
+        () => fetch(`${server.origin}/_hamur/shell`).then((response) => response.status),
+        (status) => status === 500,
+        "the failed client build",
+      )
+      await page.session.send("Page.reload", {})
+      await page.waitFor(
+        () => page.evaluate<boolean>(`document.readyState === "complete" && document.title.includes("Build Failed")`),
+        Boolean,
+        "Bun's build-error overlay",
+      )
+
+      await page.evaluate(`history.replaceState(null, "")`)
+      await editFileAtomically(server.root, "app/styles.css", () => STYLES)
+      await page.waitFor(
+        () => page.evaluate<boolean>(`document.readyState === "complete" && Boolean(history.state?.hamurKey)`),
+        Boolean,
+        "the hydrated page after the fix",
+      )
+      await page.waitFor(
+        () => page.evaluate<string>(BODY_COLOR),
+        (color) => color === "rgb(64, 52, 45)",
+        "the app's stylesheet after the fix",
+      )
+      expect(await page.evaluate<string>("getComputedStyle(document.body).backgroundColor")).toBe("rgb(255, 255, 255)")
+    },
+  )
+})
