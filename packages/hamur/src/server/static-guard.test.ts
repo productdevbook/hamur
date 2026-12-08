@@ -31,19 +31,34 @@ test("without a usable frame the message has no frame", () => {
   )
 })
 
+const APP = "load (/srv/app/pages/x.load.ts:9:3)"
+const callerOf = (...frames: string[]) => calledFromInternals(stack(["read (/srv/guard.ts:1:1)", ...frames, APP]))
+
 test("only the hamur package and @hamur packages are Hamur's own callers", () => {
-  const from = (file: string) => calledFromInternals(stack(["read (/srv/static-guard.ts:1:1)", `load (${file}:3:1)`]))
+  const from = (file: string) => callerOf(`helper (${file}:3:1)`)
   expect(from("/srv/node_modules/hamur/src/server/utils.ts")).toBe(true)
   expect(from("/srv/node_modules/@hamur/auth/src/index.ts")).toBe(true)
   expect(from("/repo/packages/hamur/src/server/utils.ts")).toBe(true)
+  expect(from("C:\\srv\\node_modules\\hamur\\src\\server\\utils.ts")).toBe(true)
   expect(from("/srv/node_modules/auth-lib/index.js")).toBe(false)
-  expect(from("/home/me/hamur/src/app/pages/x.load.ts")).toBe(false)
+  expect(from("/home/me/hamur/src/app/lib/user.ts")).toBe(false)
   expect(from("/home/me/hamur/dist/server/index.mjs")).toBe(false)
+  expect(from("C:\\Users\\me\\app\\lib\\user.ts")).toBe(false)
 })
 
 test("the engine's own frames are skipped to find the caller", () => {
-  const through = (engine: string, file: string) =>
-    calledFromInternals(stack(["read (/srv/static-guard.ts:1:1)", engine, `load (${file}:3:1)`]))
-  expect(through("fromEntries (native:1:11)", "/srv/app/pages/x.load.ts")).toBe(false)
-  expect(through("Request (unknown)", "/srv/node_modules/hamur/src/app/request.ts")).toBe(true)
+  expect(callerOf("fromEntries (native:1:11)")).toBe(false)
+  expect(callerOf("Request (unknown)", "get (/srv/node_modules/hamur/src/app/request.ts:3:1)")).toBe(true)
+})
+
+test("a stack with no frame of the app is not Hamur's own read: Bun drops a load's tail-call frame", () => {
+  const loader = stack(["read (/srv/guard.ts:1:1)", "run (/srv/node_modules/hamur/src/app/loader.ts:280:5)"])
+  expect(calledFromInternals(loader)).toBe(false)
+})
+
+test("a Windows frame and Bun's anonymous frame after an await name the file and line", () => {
+  const frames = stack(["<anonymous> (C:\\srv\\app\\pages\\x.load.ts:4:12)", "run (C:\\srv\\node_modules\\hamur\\src\\app\\loader.ts:280:5)"])
+  expect(staticReadMessage(["app/pages/x.load.ts"], 'the cookie "x"', frames)).toBe(
+    'app/pages/x.load.ts reads the cookie "x"; a static page cannot read the request (at app/pages/x.load.ts:4)',
+  )
 })

@@ -114,6 +114,7 @@ import { MalformedPathError } from "../router/index.ts"
 import {
   currentRequestContext,
   noteNoContext,
+  requestStore,
   sharedRequestContext,
   withEvent,
   type NoContextReason,
@@ -3031,64 +3032,87 @@ export function createAppHandler({
     }
 
   const warnedStatic = new Set<string>()
-  const staticWindows = new WeakMap<HamurEvent, { open: number; files: Set<string>; close: () => void }>()
+  const staticWindows = new WeakMap<HamurEvent, StaticWindow>()
+
+  interface StaticWindow {
+    loads: number
+    views: Set<HamurEvent>
+    files: Set<string>
+    guard: (what: string, stack: string | undefined) => void
+    before: ((what: string, stack: string | undefined) => void) | undefined
+    unwatch: () => void
+  }
 
   /**
-   * While the loads of an `ensureStatic` page run, a read of the request throws on the prerender and warns once in dev.
-   * The page chain, its slots and its `blocking = false` loads run at once on one request, so the guard stays until the last of them ends.
+   * The static guard of an `ensureStatic` page's request: a read of the request throws on the prerender and warns once in dev.
+   * The page chain and its slots load at once on one request, so it guards the event until the last of them ends; a pending
+   * `blocking = false` load keeps only its own view guarded, and a direct read of the request counts only inside that load's context.
    */
-  function guardStatic(event: HamurEvent, chain: LoaderRoute[]): () => void {
+  function staticWindow(event: HamurEvent): StaticWindow | undefined {
     const state = eventInternals(event)
-    if (state.routeRule?.ensureStatic !== true || !(isPrerender(event.request) || dev)) return () => {}
-    let shared = staticWindows.get(event)
-    if (!shared) {
-      const building = isPrerender(event.request)
-      const files = new Set<string>()
-      const before = state.staticGuard
-      const guard = (what: string, stack: string | undefined) => {
-        const message = staticReadMessage([...files], what, stack)
-        if (building) {
-          addStaticRead(event.request, message)
-          throw new Error(message)
-        }
-        if (warnedStatic.has(message)) return
-        warnedStatic.add(message)
-        log.hamur.warn(diagnostic("HAMUR_W2021", message))
+    if (state.routeRule?.ensureStatic !== true || !(isPrerender(event.request) || dev)) return undefined
+    const open = staticWindows.get(event)
+    if (open) return open
+    const building = isPrerender(event.request)
+    const files = new Set<string>()
+    const guard = (what: string, stack: string | undefined) => {
+      const message = staticReadMessage([...files], what, stack)
+      if (building) {
+        addStaticRead(event.request, message)
+        throw new Error(message)
       }
-      state.staticGuard = guard
-      const unwatch = watchRequest(event.request, guard)
-      shared = {
-        open: 0,
-        files,
-        close() {
-          staticWindows.delete(event)
-          if (state.staticGuard === guard) state.staticGuard = before
-          unwatch()
-        },
-      }
-      staticWindows.set(event, shared)
+      if (warnedStatic.has(message)) return
+      warnedStatic.add(message)
+      log.hamur.warn(diagnostic("HAMUR_W2021", message))
     }
-    const open = shared
-    for (const route of chain) if ((route as LazyRoute).loaderFile) open.files.add(loadFileOf(route))
-    open.open++
+    const window: StaticWindow = { loads: 0, views: new Set(), files, guard, before: state.staticGuard, unwatch: () => {} }
+    window.unwatch = watchRequest(event.request, (what, stack) => {
+      const current = requestStore()?.event
+      if (window.loads > 0 || (current !== undefined && window.views.has(current))) guard(what, stack)
+    })
+    staticWindows.set(event, window)
+    return window
+  }
+
+  function settleStatic(event: HamurEvent, window: StaticWindow): void {
+    if (window.loads > 0) return
+    const state = eventInternals(event)
+    if (state.staticGuard === window.guard) state.staticGuard = window.before
+    if (window.views.size > 0) return
+    staticWindows.delete(event)
+    window.unwatch()
+  }
+
+  function guardStatic(event: HamurEvent, chain: LoaderRoute[]): () => void {
+    const window = staticWindow(event)
+    if (!window) return () => {}
+    for (const route of chain) if ((route as LazyRoute).loaderFile) window.files.add(loadFileOf(route))
+    if (window.loads++ === 0) eventInternals(event).staticGuard = window.guard
     let closed = false
     return () => {
       if (closed) return
       closed = true
-      if (--open.open === 0) open.close()
+      window.loads--
+      settleStatic(event, window)
     }
   }
 
-  /** `detachedLoad`, holding the event's static guard open until the `blocking = false` load settles. */
+  /** `detachedLoad`, whose view stays guarded until the `blocking = false` load settles. */
   const guardedDetachedLoad =
     (event: HamurEvent) =>
     (route: LoaderRoute): DetachedLoad => {
       const job = detachedLoad(event)(route)
-      const release = guardStatic(event, [route])
+      const window = staticWindow(event)
+      if (!window) return job
+      const view = job.context.event!
+      if ((route as LazyRoute).loaderFile) window.files.add(loadFileOf(route))
+      eventInternals(view).staticGuard = window.guard
+      window.views.add(view)
       return {
         ...job,
         end(redirected) {
-          release()
+          window.views.delete(view)
+          settleStatic(event, window)
           job.end(redirected)
         },
       }

@@ -6104,6 +6104,7 @@ describe("ensureStatic", () => {
     "export const lib = ({ event }) => keep(user(event.request))",
     'export const me = async ({ fetch }) => keep(await fetch("/api/me").catch(() => null))',
     'import { user } from "../../node_modules/auth-lib/index.js"',
+    'export const tail = ({ event }) => event.request.headers.get("x-tenant")',
   ].join("\n")
   const directLoads = async () => {
     const app = await createApp({
@@ -6130,6 +6131,7 @@ describe("ensureStatic", () => {
     if (options.slot) page.slots = { side: { routes: [{ ...route(options.slot), name: "x@side", loaderFile: file }] } }
     return createAppHandler({
       routes: [page],
+      asyncContext: () => new AsyncLocalStorage<RequestStore>(),
       adapter: options.render ? { render: options.render } : adapter,
       rootId: "r",
       manifest: ENTRY_MANIFEST,
@@ -6197,7 +6199,7 @@ describe("ensureStatic", () => {
 
   test("a slot load that reads after the page's loads ended still counts", async () => {
     const { file, loads } = await directLoads()
-    const message = READ('the header "x-tenant"', "late app/pages/x.load.ts:15")
+    const message = READ('the header "x-tenant"', "app/pages/x.load.ts:15")
     expect((await prerendered(directHandler(file, loads.quick, false, [], { slot: loads.late }))).list).toEqual([
       message,
     ])
@@ -6216,11 +6218,25 @@ describe("ensureStatic", () => {
 
   test("a blocking = false load that reads after its first await still counts", async () => {
     const { file, loads } = await directLoads()
-    const message = READ('the header "x-tenant"', "late app/pages/x.load.ts:15")
+    const message = READ('the header "x-tenant"', "app/pages/x.load.ts:15")
     expect((await prerendered(directHandler(file, loads.late, false, [], { blocking: false }))).list).toEqual([message])
     const lines: string[] = []
     expect(await warned(directHandler(file, loads.late, true, lines, { blocking: false }), lines)).toEqual([
       "[hamur] " + diagnostic("HAMUR_W2021", message),
+    ])
+  })
+
+  test("a blocking = false load still pending while the page renders leaves the render's reads alone", async () => {
+    const { file, loads } = await directLoads()
+    const render = async (ctx: RenderContext) => ({ body: `<p>${getCookie(ctx.app.event!, "theme") ?? ""}</p>` })
+    const built = await prerendered(directHandler(file, loads.slow, false, [], { blocking: false, render }))
+    expect(built).toEqual({ status: 200, list: [] })
+  })
+
+  test("a load whose read is a tail call, which Bun drops from the stack, still counts", async () => {
+    const { file, loads } = await directLoads()
+    expect((await prerendered(directHandler(file, loads.tail))).list).toEqual([
+      expect.stringContaining('app/pages/x.load.ts reads the header "x-tenant"; a static page cannot read the request'),
     ])
   })
 

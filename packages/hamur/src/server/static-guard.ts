@@ -9,22 +9,33 @@ interface Frame {
   line: string
 }
 
+const pathOf = (file: string) => file.replace(/^file:\/\//, "").replaceAll("\\", "/")
+
 function userFrame(stack: string | undefined): Frame | undefined {
   const frames: Frame[] = []
   for (const text of (stack ?? "").split("\n").slice(1)) {
     const found = /^\s*at (?:(.+?) \()?(.+?):(\d+):\d+\)?\s*$/.exec(text)
-    if (!found || INTERNAL.test(found[2]!.replace(/^file:\/\//, ""))) continue
-    frames.push({ ...(found[1] ? { name: found[1] } : {}), file: found[2]!.replace(/^file:\/\//, ""), line: found[3]! })
+    if (!found) continue
+    const file = pathOf(found[2]!)
+    if (INTERNAL.test(file)) continue
+    const name = found[1] === "<anonymous>" ? undefined : found[1]
+    frames.push({ ...(name ? { name } : {}), file, line: found[3]! })
   }
   return frames.find((frame) => frame.file.includes("/app/")) ?? frames[0]
 }
 
-/** True when the code that called the function whose stack this is (its second frame, past the engine's own) is Hamur's own (the `hamur` package or an `@hamur/*` one), which reads the request for its own work. */
+/**
+ * True when Hamur's own code (the `hamur` package or an `@hamur/*` one) reads the request for the app's code below it: a Hamur
+ * frame comes before the first frame of the app. A stack with no app frame is not Hamur's: Bun drops the frame of a load that
+ * reads in a tail call, which leaves Hamur's loader as the caller.
+ */
 export function calledFromInternals(stack: string | undefined): boolean {
+  let internal = false
   for (const text of (stack ?? "").split("\n").slice(2)) {
-    const file = /\(?([^()\s]+):\d+:\d+\)?\s*$/.exec(text)?.[1]?.replace(/^file:\/\//, "")
-    if (file === undefined || file === "native") continue
-    return INTERNAL.test(file)
+    const found = /\(?([^()\s]+):\d+:\d+\)?\s*$/.exec(text)?.[1]
+    if (found === undefined || found === "native") continue
+    if (!INTERNAL.test(pathOf(found))) return internal
+    internal = true
   }
   return false
 }
@@ -38,6 +49,13 @@ function headerRead(member: PropertyKey, args: unknown[]): string | undefined {
   if (member === "getSetCookie") return 'the header "set-cookie"'
   if (WHOLE.has(member)) return "the request headers"
   return undefined
+}
+
+const unwatched = new WeakMap<Request, Headers>()
+
+/** The request's headers without the guard: for Hamur's own reads that report themselves through `assertStaticRead`. */
+export function requestHeaders(request: Request): Headers {
+  return unwatched.get(request) ?? request.headers
 }
 
 /** Shadows `request.headers` and `request.clone` until the returned release runs: a read through them, `new Request(request)` and `fetch(request)` included, calls `read`. */
@@ -57,6 +75,7 @@ export function watchRequest(request: Request, read: (what: string, stack: strin
     },
   })
   const clone = request.clone
+  unwatched.set(request, request.headers)
   Object.defineProperty(request, "headers", { value: headers, configurable: true })
   Object.defineProperty(request, "clone", {
     value: () => {
@@ -66,6 +85,7 @@ export function watchRequest(request: Request, read: (what: string, stack: strin
     configurable: true,
   })
   return () => {
+    unwatched.delete(request)
     delete (request as { headers?: Headers }).headers
     delete (request as { clone?: Request["clone"] }).clone
   }

@@ -23,7 +23,7 @@ import {
   type FetchCacheState,
 } from "./fetch-log.ts"
 import { identityOf } from "./identity.ts"
-import { assertStaticRead } from "./static-guard.ts"
+import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import { clearMemo, memoized } from "./memo.ts"
 import { runtimePreset, useRuntimeEnv } from "./runtime-env.ts"
 import { hasHook, hookEach, type Hooks } from "../hooks/index.ts"
@@ -232,7 +232,7 @@ export function createFetch<R = HamurFetchRoutes>({
     for (const name of anonymous || binding !== undefined ? [] : FORWARDED) {
       if (name === "cookie" && cookieless()) continue
       if (forwarded.has(name)) continue
-      const value = name === "cookie" && cookies ? cookies.header() : (event?.request.headers.get(name) ?? null)
+      const value = name === "cookie" && cookies ? cookies.header() : (event ? requestHeaders(event.request).get(name) : null)
       if (value === null) continue
       if (event) assertStaticRead(event, `the header ${JSON.stringify(name)}`)
       forwarded.set(name, value)
