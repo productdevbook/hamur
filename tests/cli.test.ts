@@ -88,6 +88,42 @@ test("hamur build --cpu-prof leaves a .cpuprofile in .hamur/profiles/ and prints
   for (const name of added) expect(mdOut + mdErr).toContain("[hamur] Profile written: .hamur/profiles/" + name)
 }, 120_000)
 
+test("hamur dev --cpu-prof also profiles the runner, which runs the server build", async () => {
+  const profiles = join(fixture.root, ".hamur/profiles")
+  await rm(profiles, { recursive: true, force: true })
+  const proc = Bun.spawn(
+    [process.execPath, bin, "dev", fixture.root, "--port", "0", "--host", "127.0.0.1", "--cpu-prof"],
+    { cwd: fixture.root, env: cliEnv({ NO_COLOR: "1" }), stdin: "ignore", stdout: "pipe", stderr: "pipe" },
+  )
+  let output = ""
+  const decoder = new TextDecoder()
+  const drained = [proc.stdout, proc.stderr].map(async (stream) => {
+    for await (const chunk of stream) output += decoder.decode(chunk, { stream: true })
+  })
+  const end = Date.now() + 60_000
+  while (!output.includes("Local:")) {
+    if (Date.now() > end || proc.exitCode !== null) {
+      proc.kill("SIGKILL")
+      throw new Error(`the dev server did not start\n${output}`)
+    }
+    await Bun.sleep(100)
+  }
+  proc.kill("SIGTERM")
+  expect(await proc.exited, output).toBe(0)
+  await Promise.all(drained)
+  const written = (await readdir(profiles)).filter((name) => name.endsWith(".cpuprofile"))
+  for (const name of written) expect(output).toContain("[hamur] Profile written: .hamur/profiles/" + name)
+  const urls = await Promise.all(
+    written.map(async (name) => {
+      const profile = JSON.parse(await Bun.file(join(profiles, name)).text()) as {
+        nodes: { callFrame: { url: string } }[]
+      }
+      return profile.nodes.map((node) => node.callFrame.url)
+    }),
+  )
+  expect(urls.some((list) => list.some((url) => url.endsWith("/src/dev/runner.ts")))).toBe(true)
+}, 120_000)
+
 test("hamur preview serves the built output and /_hamur assets", async () => {
   const proc = Bun.spawn([process.execPath, bin, "preview", fixture.root, "--port", "0", "--host", "127.0.0.1"], {
     env: cliEnv(),
