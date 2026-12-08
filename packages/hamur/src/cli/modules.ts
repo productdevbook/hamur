@@ -21,7 +21,7 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
   entry("alpine", "Alpine.js for html apps", ["html"]),
   entry("auth", "Sessions, providers and guards"),
   entry("blob", "File storage with drivers"),
-  entry("content", "Markdown and data collections", [...ALL, "qwik"]),
+  entry("content", "Markdown and data collections", ["html", "preact", "qwik", "react", "solid", "svelte", "vue"]),
   entry("css", "CSS compilers and preprocessors"),
   entry("db", "SQL database and migrations"),
   entry("devtools", "Dev panel with tabs from modules"),

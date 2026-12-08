@@ -677,9 +677,9 @@ A data entry throws `renderEntry needs a page collection entry (got data collect
 
 The type `renderEntry` resolves to.
 
-## `@hamur/content/react`, `@hamur/content/vue`, `@hamur/content/preact`, `@hamur/content/svelte`, `@hamur/content/solid`, `@hamur/content/html`, `@hamur/content/qwik`
+## `@hamur/content/react`, `@hamur/content/vue`, `@hamur/content/preact`, `@hamur/content/svelte`, `@hamur/content/solid`, `@hamur/content/html`
 
-Every entry exports `useContentPage`, `useSearchCollection`, `ContentRenderer` and the default prose components `ProseA`, `ProseH1` to `ProseH6`, `ProseP`, `ProseUl`, `ProseOl`, `ProseLi`, `ProseBlockquote`, `ProsePre`, `ProseCode`, `ProseImg`, `ProseTable`, `ProseHr`, `ProseStrong` and `ProseEm`, each in its library's form (the html entry's are functions that return a string; the Qwik entry's are `component$`s, which render their children through `<Slot />`). The UI library and its `@hamur/adapter-<library>` are peer dependencies.
+Every entry, `@hamur/content/qwik` included, exports `useContentPage`, `useSearchCollection`, `ContentRenderer` and the default prose components `ProseA`, `ProseH1` to `ProseH6`, `ProseP`, `ProseUl`, `ProseOl`, `ProseLi`, `ProseBlockquote`, `ProsePre`, `ProseCode`, `ProseImg`, `ProseTable`, `ProseHr`, `ProseStrong` and `ProseEm`, each in its library's form (the html entry's are functions that return a string; the Qwik entry's are `component$`s, which render their children through `<Slot />`). The UI library and its `@hamur/adapter-<library>` are peer dependencies.
 
 ### `ContentRenderer`
 
@@ -789,3 +789,7 @@ Renders `<pre>`, with `data-filename` when the fence has a file name. A `ProsePr
 ### `ProseH1`, `ProseH2`, `ProseH3`, `ProseH4`, `ProseH5`, `ProseH6`, `ProseP`, `ProseUl`, `ProseOl`, `ProseLi`, `ProseBlockquote`, `ProseCode`, `ProseImg`, `ProseTable`, `ProseHr`, `ProseStrong`, `ProseEm`
 
 Each renders the plain element of its name with the attributes and children it is given.
+
+## `@hamur/content/qwik`
+
+The Qwik entry exports the same names as the other libraries, and its two peer dependencies are `@qwik.dev/core` and `@hamur/adapter-qwik`. `ContentRenderer` and the prose components are `component$`s, `useContentPage` returns a read-only signal and `useSearchCollection` gives `search` and `init` as QRLs; the sections above describe each in its Qwik form.

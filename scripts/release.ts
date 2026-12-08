@@ -544,8 +544,8 @@ export function declarationPasses(root: string, pkgDir: string, isCore: boolean)
   const adaptersDir = join(src, "adapters")
   const libraries = existsSync(adaptersDir)
     ? readdirSync(adaptersDir)
-        .filter((file) => /^[a-z]+\.ts$/.test(file))
-        .map((file) => file.slice(0, -3))
+        .filter((file) => /^[a-z]+\.tsx?$/.test(file))
+        .map((file) => file.replace(/\.tsx?$/, ""))
         .filter((library) => existsSync(join(root, `tsconfig/${library}.json`)))
     : []
   if (!libraries.length) return [{ base: "tsconfig/core.json", include: [src, core] }]
@@ -554,7 +554,7 @@ export function declarationPasses(root: string, pkgDir: string, isCore: boolean)
     ...libraries.map((library) => ({
       base: `tsconfig/${library}.json`,
       include: [
-        join(adaptersDir, `${library}.ts`),
+        join(adaptersDir, existsSync(join(adaptersDir, `${library}.tsx`)) ? `${library}.tsx` : `${library}.ts`),
         core,
         ...ambientFiles(src),
         ...ambientFiles(join(dirname(pkgDir), `adapter-${library}`, "src")),

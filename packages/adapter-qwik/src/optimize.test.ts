@@ -107,6 +107,14 @@ test("the step sees app files, generated Markdown and SVG modules, Qwik librarie
     expect(filter.test(id), id).toBe(false)
 })
 
+test("the step sees the component files of every package of the workspace, and not their loaders or declarations", () => {
+  const filter = optimizeFilter(context("/srv/app"))
+  const packages = join(import.meta.dir, "../..")
+  expect(filter.test(join(packages, "content/src/adapters/qwik.tsx"))).toBe(true)
+  expect(filter.test(join(packages, "adapter-qwik/src/boundary.tsx"))).toBe(true)
+  expect(filter.test(join(packages, "content/src/adapters/page.ts"))).toBe(false)
+})
+
 test("with srcDir at the root the step still skips dependencies' app-shaped files and the build directory, but not Markdown modules or .qwik.mjs", () => {
   const root = "/srv/flat"
   setSourceDirs(join(root, ".hamur"), [root])
