@@ -491,7 +491,10 @@ function cleanEnv(): Record<string, string> {
   return { ...env, NO_COLOR: "1" } as Record<string, string>
 }
 
-async function hamur(args: string[], options: { cwd?: string; env?: Record<string, string>; timeout?: number } = {}) {
+async function hamur(
+  args: string[],
+  options: { cwd?: string; env?: Record<string, string | undefined>; timeout?: number } = {},
+) {
   const proc = Bun.spawn([process.execPath, bin, ...args], {
     cwd: options.cwd,
     env: options.env ?? cleanEnv(),
@@ -539,6 +542,46 @@ test("build --docker writes Dockerfile and .dockerignore once", async () => {
   expect(second.stdout).toContain("Dockerfile exists; left as is")
   expect(second.stdout).toContain(".dockerignore exists; left as is")
   expect(await Bun.file(join(app.root, "Dockerfile")).text()).toBe("FROM scratch\n")
+}, 70_000)
+
+test("build --docker exposes the UDP port when HAMUR_HTTP3 is set at build time and not when it is 0", async () => {
+  const env = (http3: string) =>
+    cliEnv({ NODE_ENV: undefined, NO_COLOR: "1", HAMUR_HTTP3: http3, HAMUR_SSL_KEY: "key", HAMUR_SSL_CERT: "cert" })
+  const on = await fakeApp({})
+  const built = await hamur(["build", on.root, "--preset", "bun", "--docker"], {
+    cwd: on.root,
+    env: env("1"),
+    timeout: 30_000,
+  })
+  expect(built.code, built.stdout + built.stderr).toBe(0)
+  expect(await Bun.file(join(on.root, "Dockerfile")).text()).toContain("EXPOSE 3000\nEXPOSE 3000/udp\n")
+  const off = await fakeApp({})
+  const plain = await hamur(["build", off.root, "--preset", "bun", "--docker"], {
+    cwd: off.root,
+    env: env("0"),
+    timeout: 30_000,
+  })
+  expect(plain.code, plain.stdout + plain.stderr).toBe(0)
+  expect(await Bun.file(join(off.root, "Dockerfile")).text()).not.toContain("/udp")
+}, 70_000)
+
+test("build --docker probes over https when the config sets server.https, and by the container's environment when not", async () => {
+  const secure = await fakeApp(
+    {},
+    `export default { framework: "fake", server: { https: { key: "key.pem", cert: "cert.pem" } } };`,
+  )
+  const built = await hamur(["build", secure.root, "--preset", "node", "--docker"], {
+    cwd: secure.root,
+    timeout: 30_000,
+  })
+  expect(built.code, built.stdout + built.stderr).toBe(0)
+  const text = await Bun.file(join(secure.root, "Dockerfile")).text()
+  expect(text).toContain("const t=true;")
+  expect(text).not.toContain("HAMUR_SSL")
+  const plain = await fakeApp({})
+  const other = await hamur(["build", plain.root, "--preset", "node", "--docker"], { cwd: plain.root, timeout: 30_000 })
+  expect(other.code, other.stdout + other.stderr).toBe(0)
+  expect(await Bun.file(join(plain.root, "Dockerfile")).text()).toContain("const t=process.env.HAMUR_SSL_KEY&&")
 }, 70_000)
 
 test("build --docker fails before the build on another preset", async () => {

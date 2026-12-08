@@ -89,7 +89,7 @@ export interface Protocols {
   http3: boolean
 }
 
-function flag(env: Record<string, string | undefined>, name: string, config: boolean | undefined): boolean {
+export function flag(env: Record<string, string | undefined>, name: string, config: boolean | undefined): boolean {
   const value = env[name]
   if (value === undefined || value === "") return config === true
   if (value === "1" || value === "true") return true

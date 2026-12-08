@@ -1,3 +1,4 @@
+import { hash } from "node:crypto"
 import { constants, createBrotliCompress, createDeflate, createGzip } from "node:zlib"
 import * as zlib from "node:zlib"
 import type { Transform } from "node:stream"
@@ -82,6 +83,56 @@ function compressSync(bytes: Uint8Array, coding: CompressCoding): Uint8Array {
     params: { [constants.BROTLI_PARAM_QUALITY]: 4, [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length },
   })
 }
+
+export type PackedCache = {
+  /** The compressed form of `bytes` in `coding`, from the store when an equal body was compressed before. */
+  get(bytes: Uint8Array, coding: CompressCoding): Uint8Array
+  readonly size: number
+  readonly bytes: number
+}
+
+/**
+ * Compressed bodies by coding and the SHA-256 of the body: equal bytes and one coding give equal output, whoever
+ * asked. The least recently used entry goes first once either bound is passed; a body above `SYNC_COMPRESS_LIMIT`
+ * is never stored.
+ */
+export function packedCache(
+  limits: { entries: number; bytes: number },
+  compress: (bytes: Uint8Array, coding: CompressCoding) => Uint8Array = compressSync,
+): PackedCache {
+  const store = new Map<string, Uint8Array>()
+  let held = 0
+  return {
+    get(bytes, coding) {
+      if (bytes.length > SYNC_COMPRESS_LIMIT) return compress(bytes, coding)
+      const key = `${coding}:${bytes.length}:${hash("sha256", bytes, "hex")}`
+      const found = store.get(key)
+      if (found !== undefined) {
+        store.delete(key)
+        store.set(key, found)
+        return found
+      }
+      const made = compress(bytes, coding)
+      if (made.byteLength > limits.bytes) return made
+      store.set(key, made)
+      held += made.byteLength
+      for (const [oldest, old] of store) {
+        if (store.size <= limits.entries && held <= limits.bytes) break
+        store.delete(oldest)
+        held -= old.byteLength
+      }
+      return made
+    },
+    get size() {
+      return store.size
+    },
+    get bytes() {
+      return held
+    },
+  }
+}
+
+const packed = packedCache({ entries: 512, bytes: 16 * 1024 * 1024 })
 
 function compressedStream(source: ReadableStream<Uint8Array>, coding: CompressCoding): ReadableStream<Uint8Array> {
   const z = encoder(coding)
@@ -187,9 +238,9 @@ async function encodeResponse(
   headers.delete("accept-ranges")
   suffixETag(headers, coding)
   if (bytes !== undefined && bytes.length <= SYNC_COMPRESS_LIMIT) {
-    const packed = compressSync(bytes, coding)
-    headers.set("content-length", String(packed.byteLength))
-    return new Response(packed as BodyInit, { ...init, headers })
+    const body = packed.get(bytes, coding)
+    headers.set("content-length", String(body.byteLength))
+    return new Response(body as BodyInit, { ...init, headers })
   }
   return new Response(compressedStream(source, coding), { ...init, headers })
 }
