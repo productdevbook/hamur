@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
+import { EXPERIMENTAL_MOVED } from "./validate.ts"
 import {
   defineConfig,
   env,
@@ -45,6 +47,18 @@ test("build.target is not a config key any more; experimental holds only webmcp"
   expect(defineConfig({ experimental: { webmcp: true } }).experimental).toEqual({ webmcp: true })
   // @ts-expect-error experimental holds only keys with a reader
   defineConfig({ experimental: { x: 1 } })
+})
+
+test("every key of EXPERIMENTAL_MOVED stays in the config type, marked @deprecated with its new key", () => {
+  defineConfig({ experimental: { islands: true, offlineRetry: true } })
+  const types = readFileSync(new URL("./types.ts", import.meta.url), "utf8")
+  for (const [key, to] of Object.entries(EXPERIMENTAL_MOVED)) {
+    const at = types.indexOf(`    ${key}?:`, types.indexOf("  experimental?: {"))
+    expect(at).toBeGreaterThan(-1)
+    const doc = types.slice(types.lastIndexOf("/**", at), at)
+    expect(doc).toContain("@deprecated")
+    expect(doc).toContain(`\`${to}\``)
+  }
 })
 
 test("HOOK_NAMES lists every hook of HamurHooks", () => {

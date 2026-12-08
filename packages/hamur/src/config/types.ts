@@ -743,6 +743,10 @@ export interface HamurConfig extends ModuleOptionsConfig {
   /** `runtimeBaseURL`: `HAMUR_APP_BASE_URL` replaces `app.baseURL` at server start, on a preset that serves its own files. `mcp`: the `mcp` key of `defineHandler` serves an MCP endpoint. */
   experimental?: {
     webmcp?: boolean
+    /** @deprecated experimental-islands: use `islands`. */
+    islands?: boolean | IslandsConfig
+    /** @deprecated experimental-offline-retry: use `app.offlineRetry`. */
+    offlineRetry?: boolean
     svelteAsync?: boolean
     reactCompiler?: boolean
     runtimeBaseURL?: boolean
