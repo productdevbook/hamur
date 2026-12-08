@@ -169,6 +169,29 @@ test("an MDX page with frontmatter, a JSX component, an import and a remark plug
   })
 })
 
+test("an MDX page's frontmatter title and description build beside meta.head tags and links, and a repeated title or description fails", async () => {
+  const head = (extra: string) => `---\ntitle: T\ndescription: D\nmeta:\n  head:\n${extra}---\n\n# A\n`
+  const tags =
+    "    meta:\n      - property: og:type\n        content: website\n    link:\n      - rel: canonical\n        href: https://example.com/a\n"
+  const given = await app(
+    { "app/pages/a.mdx": head(tags), "entry.ts": RENDER("./app/pages/a.mdx") },
+    { routes: ["app/pages/a.mdx"] },
+  )
+  const out = await run(given, "entry.ts")
+  expect(out.pageSource).toEqual({ file: given.file("app/pages/a.mdx"), title: "T", description: "D" })
+  expect(JSON.stringify(out.meta)).toContain("og:type")
+  expect(() => mdxMetaSource(head("    title: X\n"), "app/pages/a.mdx")).toThrow(
+    "app/pages/a.mdx: " +
+      diagnostic("HAMUR_E1115", "set the title in frontmatter title or in meta.head.title, not both"),
+  )
+  expect(() =>
+    mdxMetaSource(head("    meta:\n      - name: description\n        content: X\n"), "app/pages/a.mdx"),
+  ).toThrow(
+    "app/pages/a.mdx: " +
+      diagnostic("HAMUR_E1115", "set the description in frontmatter description or in meta.head.meta, not both"),
+  )
+})
+
 test("the page module drops MDX's default export for the adapter's and writes meta as a page file would", async () => {
   const given = await app({ "app/pages/guide.mdx": GUIDE }, { routes: ["app/pages/guide.mdx"] })
   const code = await mdxModule(given.hamur, given.file("app/pages/guide.mdx"), GUIDE, false)

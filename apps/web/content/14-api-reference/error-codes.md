@@ -376,7 +376,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1112](/errors/HAMUR_E1112) | A document name is invalid |  |
 | [HAMUR_E1113](/errors/HAMUR_E1113) | A document template lacks its head or body marker |  |
 | [HAMUR_E1114](/errors/HAMUR_E1114) | A Markdown page's frontmatter meta is not a mapping |  |
-| [HAMUR_E1115](/errors/HAMUR_E1115) | A Markdown page sets its title twice |  |
+| [HAMUR_E1115](/errors/HAMUR_E1115) | A Markdown page sets its title or description twice |  |
 | [HAMUR_E1116](/errors/HAMUR_E1116) | Markdown pages need an adapter with markdownComponent |  |
 | [HAMUR_E1117](/errors/HAMUR_E1117) | A folder config has a default export |  |
 | [HAMUR_E1118](/errors/HAMUR_E1118) | A folder config exports no meta |  |

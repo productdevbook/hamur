@@ -23,8 +23,26 @@ export function markdownPageMeta(frontmatter: Record<string, unknown>, shown: st
   const { layout, meta = {} } = frontmatter
   if (meta === null || typeof meta !== "object" || Array.isArray(meta))
     throw new ScanError("HAMUR_E1114", `frontmatter meta must be a mapping (got ${kindOf(meta)})`, { at: shown })
-  if ("head" in meta && (frontmatter.title !== undefined || frontmatter.description !== undefined))
-    throw new ScanError("HAMUR_E1115", `set the title in frontmatter title or in meta.head, not both`, { at: shown })
+  const head = (meta as { head?: unknown }).head
+  if (typeof head === "object" && head !== null) {
+    const { title, meta: tags } = head as { title?: unknown; meta?: unknown }
+    if (frontmatter.title !== undefined && title !== undefined)
+      throw new ScanError("HAMUR_E1115", "set the title in frontmatter title or in meta.head.title, not both", {
+        at: shown,
+      })
+    if (
+      frontmatter.description !== undefined &&
+      Array.isArray(tags) &&
+      tags.some((tag) => typeof tag === "object" && tag !== null && (tag as { name?: unknown }).name === "description")
+    )
+      throw new ScanError(
+        "HAMUR_E1115",
+        "set the description in frontmatter description or in meta.head.meta, not both",
+        {
+          at: shown,
+        },
+      )
+  }
   return { ...meta, ...(layout === undefined ? {} : { layout }) }
 }
 
