@@ -99,7 +99,9 @@ test(`every row of ${PAGE} that is only names agrees with the table`, () => {
       const named = qwikCity.rows.filter((candidate) => nameOfRow(candidate) === name)
       for (const entry of named) {
         const none = /^none\b/i.test(row.hamur)
-        const target = (/`([^`]+)`/.exec(entry.hamur)?.[1] ?? entry.hamur).replace("{ext}", "tsx")
+        const target = (/`([^`]+)`/.exec(entry.hamur)?.[1] ?? entry.hamur)
+          .replace("{ext}", "tsx")
+          .replace("{unnumbered}", "entry.*")
         const agree = entry.hamur === "–" ? none || entry.status === "same" : row.hamur.includes(target)
         if (!agree && !(entry.status === "none" && none))
           disagreements.push(`${PAGE}:${row.line} ${name}: the page says "${row.hamur}", the table says ${entry.hamur}`)
@@ -176,7 +178,7 @@ test("a named layout, a page that names its layout, a plugin, the root component
   expect(migration.uses.map((use) => `${use.path}: ${use.source} ${use.status}`)).toEqual([
     "package.json: @qwik.dev/router same",
     "src/entry.ssr.tsx: src/entry.* same",
-    "src/root.tsx: src/root.{tsx,jsx} manual",
+    "src/root.tsx: src/root.tsx manual",
     "src/routes/blog/index@print.tsx: src/routes/**/index@*.{tsx,jsx} manual",
     "src/routes/layout-blog.tsx: src/routes/layout-*.{tsx,jsx} manual",
     "src/routes/plugin@auth.ts: src/routes/plugin*.{ts,tsx,js} manual",
@@ -308,7 +310,7 @@ test("an object head becomes meta.head with link, script and style; a function, 
   const notes = migration.uses.filter((use) => use.source === "head").map((use) => `${use.path}: ${use.note}`)
   expect(notes).toEqual([
     "src/routes/a/index.tsx: an object becomes `meta.head`; a function becomes `useHead(() => …)` in the component",
-    "src/routes/b/index.tsx: `head` is a function; write `useHead(() => …)` in the component by hand",
+    "src/routes/b/index.tsx: `head` reads `url` of its argument; write `useHead(() => …)` with `useRoute()` by hand",
     "src/routes/c/index.tsx: `frontmatter` of `head` has no counterpart; remove it by hand",
     "src/routes/d/index.tsx: the file already exports `meta`; add `head` to it by hand",
   ])
@@ -352,5 +354,61 @@ test("a .css file moves with the component that imports it, and its ?inline impo
   expect(moved["src/components/a.module.css"]).toBe("app/components/a.module.css")
   expect(changes.find((change) => change.to === "app/layouts/default.tsx")?.after).toBe(
     'import styles from "../pages/styles.css?inline";\nimport "../components/a.module.css";\n\nexport const s = styles;\n',
+  )
+})
+
+test("a function head becomes useHead in the component, resolveValue of the loader reads useData, and a head that reads params is left", async () => {
+  const dir = await tree({
+    "src/routes/a/index.tsx":
+      'import { component$ } from "@qwik.dev/core";\nimport { routeLoader$, type DocumentHead } from "@qwik.dev/router";\n\nexport const useA = routeLoader$(async () => {\n  return { title: "A" };\n});\n\nexport default component$(() => {\n  const a = useA();\n  return <p>{a.value.title}</p>;\n});\n\nexport const head: DocumentHead = ({ resolveValue }) => ({\n  title: resolveValue(useA).title,\n});\n',
+    "src/routes/b/index.tsx":
+      'import { component$ } from "@qwik.dev/core";\n\nexport default component$(() => {\n  return <p>b</p>;\n});\n\nexport const head = () => ({ title: "B" });\n',
+    "src/routes/c/index.tsx":
+      'import { component$ } from "@qwik.dev/core";\n\nexport default component$(() => <p>c</p>);\n\nexport const head = ({ params }) => ({ title: params.id });\n',
+  })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  const after = Object.fromEntries(changes.map((change) => [change.to, change.after]))
+  expect(after["app/pages/a/index.tsx"]).toBe(
+    'import { component$ } from "@qwik.dev/core";\nimport { useData, useHead } from "@hamur/adapter-qwik";\n\nexport default component$(() => {\n  const headData = useData();\n  useHead(() => ({\n  title: headData.value.title,\n}));\n  const a = useData();\n  return <p>{a.value.title}</p>;\n});\n',
+  )
+  expect(after["app/pages/b/index.tsx"]).toBe(
+    'import { component$ } from "@qwik.dev/core";\nimport { useHead } from "@hamur/adapter-qwik";\n\nexport default component$(() => {\n  useHead(() => ({ title: "B" }));\n  return <p>b</p>;\n});\n',
+  )
+  expect(migration.uses.find((use) => use.path === "src/routes/c/index.tsx" && use.source === "head")?.note).toBe(
+    "`head` reads `params` of its argument; write `useHead(() => …)` with `useRoute()` by hand",
+  )
+})
+
+test("mdx and mdxPlugins of qwikRouter() become markdown in a new hamur.config.ts, and an existing hamur.config.ts is not overwritten", async () => {
+  const vite =
+    'import { qwikRouter } from "@qwik.dev/router/vite";\nimport rehypeSlug from "rehype-slug";\n\nexport default { plugins: [qwikRouter({ mdx: { rehypePlugins: [rehypeSlug], mdxPlugins: { remarkGfm: true, rehypeAutolinkHeadings: true } } })] };\n'
+  const dir = await tree({ "vite.config.ts": vite })
+  const { changes } = await planApp(dir, qwikCity)
+  expect(changes.find((change) => change.path === "hamur.config.ts")?.after).toBe(
+    'import { defineConfig } from "hamur";\nimport remarkGfm from "remark-gfm";\nimport rehypeSlug from "rehype-slug";\n\nexport default defineConfig({\n  framework: "qwik",\n  markdown: {\n    remarkPlugins: [remarkGfm],\n    rehypePlugins: [rehypeSlug],\n    headingLinks: "prepend",\n  },\n});\n',
+  )
+  const taken = await tree({ "vite.config.ts": vite, "hamur.config.ts": "export default {};\n" })
+  const planned = await planApp(taken, qwikCity)
+  expect(planned.changes.find((change) => change.path === "hamur.config.ts")).toBeUndefined()
+  expect(planned.migration.uses.find((use) => use.source === "qwikRouter")?.note).toBe(
+    "hamur.config.ts already exists; move it by hand",
+  )
+})
+
+test("an image or a font under src/ is listed under Not read with its path under app/, and imports of it name that path", async () => {
+  const dir = await tree({
+    "src/media/logo.svg": "<svg/>",
+    "public/favicon.svg": "<svg/>",
+    "src/components/logo.tsx": 'import logo from "../media/logo.svg";\nexport const l = logo;\n',
+  })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  expect(migration.notRead).toEqual([
+    {
+      path: "src/media/logo.svg",
+      reason: "an asset; move it to app/media/logo.svg by hand, the imports of it already name that path",
+    },
+  ])
+  expect(changes.find((change) => change.to === "app/components/logo.tsx")?.after).toBe(
+    'import logo from "../media/logo.svg";\nexport const l = logo;\n',
   )
 })

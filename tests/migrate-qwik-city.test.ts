@@ -51,7 +51,8 @@ test("hamur migrate qwik-city writes hamur-migration.md and nothing else", async
     '| `routeLoader$` | `defineHandler({ method: "GET" })`, `useData` | same | `src/routes/blog/[slug]/index.tsx:2` | yes | – |',
     "| `src/routes/**/layout.{tsx,jsx}` | `app/pages/docs/_template.tsx` | same | `src/routes/docs/layout.tsx:1` | yes | – |",
     "| `src/routes/**/index.mdx` | `app/pages/docs/index.mdx` | same | `src/routes/docs/index.mdx:1` | yes | – |",
-    "| `src/root.{tsx,jsx}` | `app/app.tsx` | manual | `src/root.tsx:1` | no |",
+    "| `src/root.tsx` | `app/app.tsx` | manual | `src/root.tsx:1` | no |",
+    "| `src/entry.*` | `delete src/entry.ssr.tsx` | same | `src/entry.ssr.tsx:1` | no |",
   ]) {
     expect(report).toContain(row)
   }

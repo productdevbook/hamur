@@ -226,11 +226,12 @@ function codeRanges(path: string, source: string): SourceFile {
 
 export async function collect(
   dir: string,
-  source: Pick<MigrationSource, "config" | "dirs" | "skip" | "extensions">,
+  source: Pick<MigrationSource, "config" | "dirs" | "skip" | "extensions" | "assets">,
   whole = false,
-): Promise<{ files: string[]; notRead: Migration["notRead"]; config?: string }> {
+): Promise<{ files: string[]; notRead: Migration["notRead"]; config?: string; assets: Map<string, string> }> {
   const files: string[] = []
   const notRead: Migration["notRead"] = []
+  const assets = new Map<string, string>()
   const skip = new Set(source.skip)
   const extensions = new Set([...EXTENSIONS, ...(source.extensions ?? [])])
   const seen = new Set<string>()
@@ -247,6 +248,13 @@ export async function collect(
         if (!skip.has(name) && !name.startsWith(".") && (path !== "" || !skip.has(`/${name}`)))
           await visit(path === "" ? name : `${path}/${name}`, false)
     } else if (stats.isFile() && (named || extensions.has(extname(path))) && path !== REPORT) files.push(path)
+    else if (stats.isFile() && source.assets?.extensions.includes(extname(path))) {
+      const to = source.assets.to(path)
+      if (to !== undefined) {
+        assets.set(path, to)
+        notRead.push({ path, reason: `an asset; move it to ${to} by hand, the imports of it already name that path` })
+      }
+    }
   }
   let config: string | undefined
   for (const name of source.config) {
@@ -257,7 +265,7 @@ export async function collect(
   }
   await visit("package.json", true)
   for (const entry of source.dirs) await visit(entry, false)
-  return { files, notRead, config }
+  return { files, notRead, config, assets }
 }
 
 const transpilers = new Map<string, Bun.Transpiler>()
@@ -1365,7 +1373,7 @@ async function readAliases(dir: string): Promise<NonNullable<SourceFile["aliases
 }
 
 export async function planApp(dir: string, source: MigrationSource): Promise<Plan> {
-  const { files, notRead, config } = await collect(dir, source, source.dirs.includes(""))
+  const { files, notRead, config, assets } = await collect(dir, source, source.dirs.includes(""))
   const texts = new Map<string, string>()
   for (const path of files) texts.set(path, await readFile(join(dir, path), "utf8"))
   const autoImports = source.rows.some((row) => row.match.kind === "global")
@@ -1462,7 +1470,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     targets.add(to)
     if (to !== path) moves.set(path, to)
   }
-  const names = movedNames(moves)
+  const names = movedNames(new Map([...moves, ...assets]))
   const places = new Map<string, { path: string; line: (at: number) => number }>()
   for (const [path, { file, found, results }] of read) {
     const before = texts.get(path)!

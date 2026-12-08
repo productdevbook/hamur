@@ -1,5 +1,5 @@
 import { extname, posix } from "node:path"
-import { closing, findCalls, members, parseImports, type Edit } from "../../build/source-scan.ts"
+import { applyEdits, closing, findCalls, members, parseImports, type Edit } from "../../build/source-scan.ts"
 import { exportsOf, sourceFile, specifierQuotes } from "./engine.ts"
 import { capital, code, exported, importedFrom, imports, namesOf, used, withoutImports } from "./next.ts"
 import { qwikLinkHref, visible } from "./renames.ts"
@@ -102,7 +102,12 @@ function statementLines(source: string, start: number, end: number): { start: nu
   const eol = source.indexOf("\n", end)
   const to = eol === -1 ? source.length : eol + 1
   const blank = /^[ \t]*\r?\n/.exec(source.slice(to))
-  return { start: /^[ \t]*$/.test(source.slice(from, start)) ? from : start, end: to + (blank?.[0].length ?? 0) }
+  const stop = to + (blank?.[0].length ?? 0)
+  const first = /^[ \t]*$/.test(source.slice(from, start)) ? from : start
+  return {
+    start: stop >= source.length && first === from && source.slice(0, from).endsWith("\n\n") ? from - 1 : first,
+    end: stop,
+  }
 }
 
 /** The `routeLoader$` of a page becomes a `GET` handler of `server/pages/`, the page gets `<page>.load.ts` that calls it, and `useX()` reads `useData()`. */
@@ -147,7 +152,8 @@ function routeLoader(file: SourceFile): FixResult {
       new RegExp(`(?<![\\w$.])${regExp(name)}(?![\\w$])`, "g"),
     ),
   ]
-  if (named.length !== uses.length + 1)
+  const asked = [...masked.matchAll(new RegExp(`resolveValue\\s*\\(\\s*${regExp(name)}\\s*\\)`, "g"))].length
+  if (named.length - asked !== uses.length + 1)
     return leave(`\`${name}\` is used other than as \`${name}()\`; read the data with \`useData()\` by hand`)
   let end = call.close + 1
   if (source[end] === ";") end++
@@ -179,6 +185,75 @@ function routeLoader(file: SourceFile): FixResult {
 
 const HEAD_KEYS: Record<string, string> = { links: "link", scripts: "script", styles: "style" }
 
+/** `export const head = ({ resolveValue }) => …` becomes `useHead(() => …)` at the start of the default component, `resolveValue(useX)` read as `useData().value`. */
+function headFunction(file: SourceFile, found: RegExpExecArray, open: number): FixResult {
+  const { source, masked } = file
+  const leave = leaving(found.index)
+  const paramsClose = masked[open] === "(" ? closing(masked, open) : -1
+  const arrow = paramsClose === -1 ? undefined : /^\s*=>\s*/.exec(masked.slice(paramsClose + 1))
+  if (!arrow) return leave("`head` is not an arrow function written in place; write `useHead(() => …)` by hand")
+  const bodyAt = paramsClose + 1 + arrow[0].length
+  if (masked[bodyAt] !== "(" && masked[bodyAt] !== "{")
+    return leave("the body of `head` is an expression without parentheses; write `useHead(() => …)` by hand")
+  const bodyClose = closing(masked, bodyAt)
+  if (bodyClose === -1) return leave("`head` is not written in place; write `useHead(() => …)` by hand")
+  let end = bodyClose + 1
+  if (source[end] === ";") end++
+  const params = masked.slice(open + 1, paramsClose).trim()
+  let names: string[] = []
+  if (params) {
+    const destructured = /^\{([^{}]*)\}$/.exec(params)
+    if (!destructured) return leave("`head` takes its argument whole; write `useHead(() => …)` by hand")
+    names = destructured[1]!
+      .split(",")
+      .map((name) => name.trim())
+      .filter(Boolean)
+  }
+  const other = names.find((name) => name !== "resolveValue")
+  if (other !== undefined)
+    return leave(`\`head\` reads \`${other}\` of its argument; write \`useHead(() => …)\` with \`useRoute()\` by hand`)
+  const insert = /(?<![\w$.])export\s+default\s+component\$\s*\(\s*(?:async\s*)?\(\s*\)\s*=>\s*\{/.exec(masked)
+  if (!insert) return leave("the default export is not `component$(() => { … })`; write `useHead(() => …)` by hand")
+  const edits: Edit[] = []
+  const reads = findCalls(masked.slice(bodyAt, bodyClose + 1), ["resolveValue"])
+  if (reads.length) {
+    const loaders = binding(file, ROUTER, "routeLoader$")
+    if (!loaders || findCalls(masked, [regExp(loaders.local)]).length !== 1)
+      return leave("`resolveValue` reads a loader, and the file has not exactly one `routeLoader$`; write it by hand")
+    for (const read of reads) {
+      if (!/^\s*[A-Za-z_$][\w$]*\s*$/.test(masked.slice(bodyAt + read.open + 1, bodyAt + read.close)))
+        return leave("`resolveValue` is called with more than a loader; write `useHead(() => …)` by hand")
+      edits.push({ start: bodyAt + read.start, end: bodyAt + read.close + 1, text: "headData.value" })
+    }
+  }
+  const body = applyEdits(
+    source.slice(bodyAt, bodyClose + 1),
+    edits.map((edit) => ({ ...edit, start: edit.start - bodyAt, end: edit.end - bodyAt })),
+  )
+  const at = insert.index + insert[0].length
+  const text = `${reads.length ? "\n  const headData = useData();" : ""}\n  useHead(() => ${body});`
+  const unused: Array<{ at: number; name?: string }> = []
+  const annotation = /^\s*:\s*([A-Za-z_$][\w$]*)/.exec(masked.slice(found.index + found[0].indexOf("head") + 4))?.[1]
+  if (annotation) {
+    const rest = withoutImports(
+      masked.slice(0, found.index) + lines(masked.slice(found.index, end)) + masked.slice(end),
+      parseImports(source, masked),
+    )
+    for (const statement of parseImports(source, masked))
+      if (namesOf(source, statement).includes(annotation) && !used(rest, annotation))
+        unused.push({ at: statement.start, name: annotation })
+  }
+  return {
+    edits: [
+      { ...statementLines(source, found.index, end), text: "" },
+      { start: at, end: at, text },
+    ],
+    left: [],
+    imports: [{ from: QWIK, name: "useHead" }, ...(reads.length ? [{ from: QWIK, name: "useData" }] : [])],
+    unused,
+  }
+}
+
 /** The object `export const head` becomes `export const meta = { head: { … } }`, `links`, `scripts` and `styles` renamed. */
 function head(file: SourceFile): FixResult {
   const { source, masked, path } = file
@@ -187,7 +262,7 @@ function head(file: SourceFile): FixResult {
   if (!found) return leave("`head` is not a `const` written in place; write `meta.head` by hand")
   if (!PAGE_FILE.test(path)) return leave("a layout has no `meta`; write `useHead` in the layout by hand")
   const open = found.index + found[0].length
-  if (masked[open] !== "{") return leave("`head` is a function; write `useHead(() => …)` in the component by hand")
+  if (masked[open] !== "{") return headFunction(file, found, open)
   if (exportsOf(masked).some((entry) => entry.name === "meta"))
     return leave("the file already exports `meta`; add `head` to it by hand")
   const close = closing(masked, open)
@@ -218,6 +293,78 @@ function head(file: SourceFile): FixResult {
         unused.push({ at: statement.start, name: annotation })
   }
   return { edits, left: [], unused }
+}
+
+const BOOLEAN = /^(?:true|false)$/
+
+/** The members of the object literal at `open`, each with its key and the offset and text of its value. */
+function entriesAt(masked: string, source: string, open: number) {
+  const close = closing(masked, open)
+  return members(masked, open, close).flatMap((member) => {
+    const key = /^\s*([A-Za-z_$][\w$]*)\s*:\s*/.exec(masked.slice(member.start, member.end))
+    if (!key) return []
+    const at = member.start + key[0].length
+    return [{ key: key[1]!, at, text: source.slice(at, member.end).trim() }]
+  })
+}
+
+/** `mdx` and `mdxPlugins` of `qwikRouter({ … })` in `vite.config.*` become `markdown.remarkPlugins`, `markdown.rehypePlugins` and `markdown.headingLinks` of a new `hamur.config.ts`. */
+function mdxOptions(file: SourceFile): FixResult {
+  const { source, masked } = file
+  const found = binding(file, "@qwik.dev/router/vite", "qwikRouter")
+  if (!found) return { edits: [], left: [] }
+  const leave = leaving(found.statement.start)
+  const call = findCalls(masked, [regExp(found.local)])[0]
+  const options = call ? call.open + 1 + masked.slice(call.open + 1, call.close).search(/\S|$/) : -1
+  if (!call || masked[options] !== "{") return { edits: [], left: [] }
+  const mdx = entriesAt(masked, source, options).find((entry) => entry.key === "mdx")
+  if (!mdx) return { edits: [], left: [] }
+  if (!mdx.text.startsWith("{")) return leave("`mdx` is not an object written in place; write `markdown` by hand")
+  const lists: Record<string, string> = {}
+  const flags: Record<string, boolean> = {}
+  for (const entry of entriesAt(masked, source, mdx.at)) {
+    if (entry.key === "remarkPlugins" || entry.key === "rehypePlugins") {
+      if (!entry.text.startsWith("["))
+        return leave(`\`${entry.key}\` is not an array written in place; write \`markdown.${entry.key}\` by hand`)
+      lists[entry.key] = source.slice(entry.at + 1, closing(masked, entry.at)).trim()
+    } else if (entry.key === "mdxPlugins") {
+      if (!entry.text.startsWith("{"))
+        return leave("`mdxPlugins` is not an object written in place; write `markdown` by hand")
+      for (const flag of entriesAt(masked, source, entry.at)) {
+        if (!BOOLEAN.test(flag.text))
+          return leave(`\`${flag.key}\` is not \`true\` or \`false\`; write \`markdown\` by hand`)
+        flags[flag.key] = flag.text === "true"
+      }
+    } else if (entry.key !== "providerImportSource")
+      return leave(`\`mdx.${entry.key}\` has no counterpart; write \`markdown\` by hand`)
+  }
+  if (flags.rehypeSyntaxHighlight)
+    return leave(
+      "`rehypeSyntaxHighlight` has no counterpart; add `@shikijs/rehype` to `markdown.rehypePlugins` by hand",
+    )
+  const copied: string[] = []
+  for (const text of Object.values(lists))
+    for (const statement of parseImports(source, masked)) {
+      if (!namesOf(source, statement).some((name) => used(text, name))) continue
+      if (statement.specifier.startsWith("."))
+        return leave(`a plugin is imported from \`${statement.specifier}\`; write \`markdown\` by hand`)
+      const written = source.slice(statement.start, statement.end)
+      if (!copied.includes(written)) copied.push(written)
+    }
+  const remark = [...(flags.remarkGfm ? ["remarkGfm"] : []), ...(lists.remarkPlugins ? [lists.remarkPlugins] : [])]
+  const body = [
+    ...(remark.length ? [`    remarkPlugins: [${remark.join(", ")}],`] : []),
+    ...(lists.rehypePlugins ? [`    rehypePlugins: [${lists.rehypePlugins}],`] : []),
+    ...(flags.rehypeAutolinkHeadings ? ['    headingLinks: "prepend",'] : []),
+  ]
+  if (!body.length) return { edits: [], left: [] }
+  const imports = [
+    'import { defineConfig } from "hamur";',
+    ...(flags.remarkGfm ? ['import remarkGfm from "remark-gfm";'] : []),
+    ...copied,
+  ]
+  const text = `${imports.join("\n")}\n\nexport default defineConfig({\n  framework: "qwik",\n  markdown: {\n${body.join("\n")}\n  },\n});\n`
+  return { edits: [], left: [], files: [{ path: "hamur.config.ts", text }] }
 }
 
 /** Each exported `onGet`, `onPost`, … of an `index.ts` of `src/routes/` becomes a raw handler of `server/routes/`; `json(status, data)` is the response. */
@@ -294,6 +441,10 @@ export const qwikCity: MigrationSource = {
   dirs: ["src", "public", "adapters", "vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"],
   skip: ["node_modules", "/dist", "/server", "/tmp"],
   extensions: [".md", ".mdx", ".css"],
+  assets: {
+    extensions: [".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".mp4"],
+    to: (path) => (path.startsWith("src/") ? `app/${path.slice("src/".length)}` : undefined),
+  },
   older: {
     packages: ["@builder.io/qwik-city"],
     message: (dir) =>
@@ -341,13 +492,18 @@ export const qwikCity: MigrationSource = {
       status: "same",
       rewrite: { kind: "move", to: "app/pages/{path}" },
     },
-    {
-      match: { kind: "file", glob: "src/root.{tsx,jsx}" },
-      hamur: code("app/app.{ext}"),
+    ...["tsx", "jsx"].map((ext): MigrationRow => ({
+      match: { kind: "file", glob: `src/root.${ext}` },
+      hamur: code(`app/app.${ext}`),
       status: "manual",
-      note: ROOT_TEXT,
+      note: `${ROOT_TEXT}; then delete src/root.${ext}`,
+    })),
+    {
+      match: { kind: "file", glob: "src/entry.*" },
+      hamur: code("delete src/{unnumbered}"),
+      status: "same",
+      note: "removed: the core renders; delete the file by hand",
     },
-    { match: { kind: "file", glob: "src/entry.*" }, hamur: "–", status: "same", note: "removed: the core renders" },
     {
       match: { kind: "file", glob: "src/**" },
       hamur: code("app/{path}"),
@@ -486,7 +642,8 @@ export const qwikCity: MigrationSource = {
       match: { kind: "import", from: "@qwik.dev/router/vite", name: "qwikRouter" },
       hamur: "–",
       status: "same",
-      note: "removed: the adapter compiles",
+      note: "removed: the adapter compiles; its `mdx` plugins are written to a new `hamur.config.ts`",
+      rewrite: { kind: "transform", name: "mdxOptions" },
     },
     {
       match: { kind: "import", from: "@qwik.dev/core/optimizer", name: "qwikVite" },
@@ -519,6 +676,6 @@ export const qwikCity: MigrationSource = {
       note: "MDX runs the plugins of `markdown`; `remarkGfm` is `remark-gfm` listed there and `rehypeAutolinkHeadings` is `markdown.headingLinks`",
     })),
   ],
-  transforms: { layoutSlot, routeLoader, head, endpoint },
+  transforms: { layoutSlot, routeLoader, head, endpoint, mdxOptions },
   renames: { tilde, linkHref: qwikLinkHref },
 }

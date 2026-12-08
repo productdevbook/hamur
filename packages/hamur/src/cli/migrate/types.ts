@@ -58,6 +58,8 @@ export interface MigrationSource {
   skip: string[]
   /** File extensions besides the scripts, `.vue`, `.svelte` and `.astro` that are read: `.md` and `.mdx`, in which only `import` and `export … from` lines are code, and `.css`, which moves with the component that imports it. */
   extensions?: string[]
+  /** Files of these extensions are binary: they are never read or written, `--write` points imports of them at `to(path)` as if they had moved, and the report lists them under "Not read" with that path. */
+  assets?: { extensions: string[]; to: (path: string) => string | undefined }
   /** Packages of an older major of the source that stop the command before anything is read, and the message that names `dir` as the user typed it. */
   older?: { packages: string[]; message: (dir: string) => string }
   /** The message for a `dir` the source does not recognise, when it is not the usual one. */
