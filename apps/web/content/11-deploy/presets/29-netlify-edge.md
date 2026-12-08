@@ -41,5 +41,6 @@ None. Set `netlify.edge: true` or name it with `--preset netlify-edge`; the `net
 - Does not run: WebSockets and `server.syncedState`, `server.pubsub`, `server.metrics`, image transforms at run time, Durable Object classes.
 - Platform image service: `netlify` (what `provider: "auto"` picks).
 - `fs`, `sqlite` and `redis` storage fail the build; `scheduledTasks`, `tasks.runOnStart`, WebSockets and `build.serverBundles` are refused.
+- The server output (`.output/server/`, counted by the gzip size of each file) is at most 20 MiB compressed ([source](https://docs.netlify.com/build/edge-functions/limits/)); `hamur build` warns above it (`HAMUR_W2087`).
 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).

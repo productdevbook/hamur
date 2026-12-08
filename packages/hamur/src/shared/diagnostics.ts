@@ -4179,6 +4179,13 @@ export const DIAGNOSTICS = {
       "The server a node build wrote runs under a Node older than the minimum. The server exits before it listens.",
     fix: "Run the server with Node 24 or newer, or build with a preset for the platform the server runs on.",
   },
+  HAMUR_W2087: {
+    title: "The server output is larger than the preset's platform takes",
+    messages: ["The server output is <size>; <preset> takes at most <limit> (<source>). Largest files: <five>"],
+    cause:
+      "The files the build wrote for the server, measured as the platform measures them (the file sizes, or their gzip sizes), add up to more than the preset's platform deploys. The message names the limit, the page that states it and the five largest files.",
+    fix: "Make the largest files smaller: split or drop a dependency, leave out assets the server reads, or turn off source maps. Or deploy on a preset whose platform takes more.",
+  },
   HAMUR_W3001: {
     title: "A page's transition meta is not a value Hamur reads",
     messages: [
