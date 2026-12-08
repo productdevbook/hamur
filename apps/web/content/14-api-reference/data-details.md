@@ -153,7 +153,7 @@ The browser keeps the data of the `load` files it ran, by route and the values o
 - Every entry is dropped by `router.refresh()`, a successful `useAction` or `Form` call of a non-`GET` handler (unless it sets `refresh: false`), a non-`GET` `$fetch`, a GraphQL mutation and a cookie change. `refresh(key)` drops the entries with that key.
 - It is off on a static site, where each navigation reads the payload file.
 
-With `experimental.offlineRetry: true`, a navigation, a prefetch or a `useFetch` that failed on the network waits for the browser to be online. It tries again after 1, 2, 4 … 30 seconds, for up to 5 minutes. Only `GET` and `HEAD` calls are tried again.
+With `app.offlineRetry: true`, a navigation, a prefetch or a `useFetch` that failed on the network waits for the browser to be online. It tries again after 1, 2, 4 … 30 seconds, for up to 5 minutes. Only `GET` and `HEAD` calls are tried again.
 
 ## `entries`
 

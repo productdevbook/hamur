@@ -95,7 +95,7 @@ export const signIn = defineHandler({
   ),
 }
 
-const config = `export default { framework: "react", preset: "cloudflare", experimental: { islands: true }, routeRules: {
+const config = `export default { framework: "react", preset: "cloudflare", islands: true, routeRules: {
   "/open": { prerender: true }, "/gone": { prerender: true }, "/live": { prerender: true }, "/welcome": { prerender: true },
   "/start": { prerender: true }, "/plans": { prerender: true },
   "/admin": { prerender: true, basicAuth: { username: "a", password: "pw" } },

@@ -426,7 +426,7 @@ export default { name: "html", contract: 1, extensions: [".ts"], clientEntry: "@
         `export default { name: "vue", contract: 1, extensions: [".vue"], clientEntry: "c", serverEntry: "s", islandEntry: "i", peers: [], hooks: { "modules:done": () => { globalThis.__hookOrder.push("vue"); } } };`,
       ),
     },
-    `export default { framework: "html", experimental: { islands: { libraries: ["vue", "svelte"] } } };`,
+    `export default { framework: "html", islands: { libraries: ["vue", "svelte"] } };`,
   )
   const order: string[] = []
   const scope = globalThis as { __hookOrder?: string[] }

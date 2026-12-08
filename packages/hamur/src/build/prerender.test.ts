@@ -1878,16 +1878,13 @@ const islandFiles = {
 test("a prerendered page keeps its server island dynamic; the static preset refuses a page that renders one", async () => {
   const served = await app(
     islandFiles,
-    `export default { framework: "fake", experimental: { islands: true }, routeRules: { "/cart": { prerender: true } } };`,
+    `export default { framework: "fake", islands: true, routeRules: { "/cart": { prerender: true } } };`,
   )
   await build(await createContext({ rootDir: served.root }))
   const html = await Bun.file(join(served.root, ".output/public/cart/index.html")).text()
   expect(html).toContain('<hamur-server-island name="Cart" uid="s0"><p>loading</p></hamur-server-island>')
   expect(html).not.toContain("your cart")
-  const site = await app(
-    islandFiles,
-    `export default { framework: "fake", preset: "static", experimental: { islands: true } };`,
-  )
+  const site = await app(islandFiles, `export default { framework: "fake", preset: "static", islands: true };`)
   await expect(build(await createContext({ rootDir: site.root }))).rejects.toThrow(
     "Server islands need a server preset (page /cart uses Cart)",
   )
@@ -1900,7 +1897,7 @@ test("the static preset refuses a server island in the 404 page too", async () =
       "app/pages/cart.ts": `export default () => "<h1>cart</h1>";`,
       "app/pages/_not-found.ts": `export default () => ({ island: "Cart" });`,
     },
-    `export default { framework: "fake", preset: "static", experimental: { islands: true } };`,
+    `export default { framework: "fake", preset: "static", islands: true };`,
   )
   await expect(build(await createContext({ rootDir: site.root }))).rejects.toThrow(
     "Server islands need a server preset (page /404.html uses Cart)",

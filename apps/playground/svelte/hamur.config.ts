@@ -15,7 +15,7 @@ export default {
   modules: [devtools, icon, image, fonts, seo, ogImage, scripts, content, i18n, css, db],
   site: { url: "https://playground.example" },
   app: { head: { titleTemplate: "%s · Hamur Svelte" } },
-  experimental: { islands: true },
+  islands: true,
   icon: { customCollections: [{ prefix: "brand", dir: "./app/assets/icons" }] },
   i18n: { locales: ["en", "fr"], defaultLocale: "en" },
   db: { migrate: "start", connections: { default: { connector: "bun-sqlite", path: ".data/playground.sqlite" } } },

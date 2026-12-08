@@ -229,7 +229,7 @@ export interface ClientOptions {
   serviceWorker?: (app: AppContext, baseURL: string) => void
   /** The server-island element, imported only when the build has a server island; `ready` settles once the first page painted. */
   serverIslands?: (app: AppContext, ready: Promise<unknown>) => void
-  /** `experimental.offlineRetry`: navigations, prefetches and async data wait out a network error. */
+  /** `app.offlineRetry`: navigations, prefetches and async data wait out a network error. */
   offlineRetry?: boolean
   /** The features the entry imported because the config turns them on; the navigator loads the others when a page asks. */
   features?: ClientFeatures

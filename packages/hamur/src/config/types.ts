@@ -141,7 +141,7 @@ export type HooksInput = { [K in keyof HamurHooks]?: HamurHooks[K] }
 /** The future flags, one boolean per default the next major changes; each flag names the major that makes it the default. No flag has a reader yet. */
 export interface HamurFutureFlags {}
 
-/** `experimental.islands` as an object; `libraries` are the second UI libraries an html app's `app/islands/**` may hold. */
+/** `islands` as an object; `libraries` are the second UI libraries an html app's `app/islands/**` may hold. */
 export interface IslandsConfig {
   libraries?: Array<"react" | "preact" | "vue" | "svelte" | "solid">
 }
@@ -561,6 +561,8 @@ export interface HamurConfig extends ModuleOptionsConfig {
     update?: { pollInterval?: number | false; reloadOnNavigate?: boolean }
     /** The default of `reloadApp`'s `persistState`, so Hamur's own reloads carry the app state over in `sessionStorage`; reading it back needs no key. */
     restoreState?: boolean
+    /** A navigation, prefetch or `useFetch` that failed on the network waits for `online` and retries with backoff, up to 5 minutes; default `false`. */
+    offlineRetry?: boolean
     /** What Hamur does after a chunk error: `"reload"` retries a navigation or start and then reloads, and checks for an app update after a lazy one; `"reload-immediate"` also reloads for a lazy one; `"manual"` reloads nothing and only calls `app:chunkError`. */
     chunkErrors?: "reload" | "reload-immediate" | "manual"
     /** The route announcer region `#__hamur_announcer`; `false` creates none and announces nothing. */
@@ -736,13 +738,13 @@ export interface HamurConfig extends ModuleOptionsConfig {
     watch?: { poll?: number | false }
   }
   hooks?: HooksInput
+  /** Island pages (`meta.hydrate: "islands"`), server islands (`app/server-islands/`) and `prerender: "shell"`; `{ libraries }` lets an html app host islands of a second UI library. */
+  islands?: boolean | IslandsConfig
   /** `runtimeBaseURL`: `HAMUR_APP_BASE_URL` replaces `app.baseURL` at server start, on a preset that serves its own files. `mcp`: the `mcp` key of `defineHandler` serves an MCP endpoint. */
   experimental?: {
     webmcp?: boolean
-    offlineRetry?: boolean
     svelteAsync?: boolean
     reactCompiler?: boolean
-    islands?: boolean | IslandsConfig
     runtimeBaseURL?: boolean
     mcp?: boolean
   }
@@ -848,6 +850,7 @@ export interface ResolvedConfig {
     }
     update: { pollInterval: number | false; reloadOnNavigate: boolean }
     restoreState: boolean
+    offlineRetry: boolean
     chunkErrors: "reload" | "reload-immediate" | "manual"
     routeAnnouncer: false | { politeness: "polite" | "assertive" | "off" }
     link: LinkDefaults & {
@@ -1015,12 +1018,11 @@ export interface ResolvedConfig {
     watch: { poll: number | false }
   }
   hooks: HooksInput
+  islands: boolean | IslandsConfig
   experimental: {
     webmcp: boolean
-    offlineRetry: boolean
     svelteAsync: boolean
     reactCompiler: boolean
-    islands: boolean | IslandsConfig
     runtimeBaseURL: boolean
     mcp: boolean
   }

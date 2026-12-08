@@ -742,8 +742,7 @@ function fixedParamsModule(hamur: HamurContext): string {
 
 /** `#hamur/shells` (server): app path to the shell of a `prerender: "shell"` page; the build replaces the placeholder once the prerender has rendered them. */
 function shellsModule(hamur: HamurContext): string {
-  if (hamur.options.dev || !hamur.options.experimental.islands || !hasShellRule(hamur.routeRules))
-    return "export default {};\n"
+  if (hamur.options.dev || !hamur.options.islands || !hasShellRule(hamur.routeRules)) return "export default {};\n"
   return [
     `import { shellsFrom } from ${q(join(import.meta.dir, "../shared/shells.ts"))};`,
     `export default shellsFrom(${q(SHELLS_PLACEHOLDER)});`,
@@ -925,13 +924,13 @@ const FEATURE_FILES: Record<Exclude<keyof ClientFeatures, "routeRules" | "keepAl
 
 /** The features the config turns on, which the entry imports statically; route-rule app options only with a rule that sets one, and always in dev, where a page's `meta.rules` can add one. */
 function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
-  const { app, experimental, dev } = hamur.options
+  const { app, dev } = hamur.options
   return [
     ...(asksTransition(app, {}) ? (["transitions"] as const) : []),
     ...(asksViewTransition(app.viewTransition, undefined, undefined) ? (["viewTransitions"] as const) : []),
     ...(asksKeepAlive({}, app.keepalive) ? (["keepAlive"] as const) : []),
     ...(asksKeepAlive({}, app.keepalive) && hamur.adapter.keepAliveOutlet ? (["keepAliveOutlet"] as const) : []),
-    ...(experimental.offlineRetry ? (["offlineRetry"] as const) : []),
+    ...(app.offlineRetry ? (["offlineRetry"] as const) : []),
     ...(dev || Object.keys(appRules(hamur.routeRules)).length ? (["routeRules"] as const) : []),
   ]
 }
@@ -1001,9 +1000,9 @@ export const usesWebmcp = (hamur: HamurContext): boolean =>
 /** The client entry imports `#hamur/webmcp` only with `experimental.webmcp` on and a tool found, so any other build carries none of it. */
 export const webmcpImport = (hamur: HamurContext): string[] =>
   usesWebmcp(hamur) ? [`import webmcp from "#hamur/webmcp";`] : []
-/** `offlineRetry: true` for `start` when `experimental.offlineRetry` is on. */
+/** `offlineRetry: true` for `start` when `app.offlineRetry` is on. */
 export const offlineRetryOption = (hamur: HamurContext): string[] =>
-  hamur.options.experimental.offlineRetry ? ["offlineRetry: true"] : []
+  hamur.options.app.offlineRetry ? ["offlineRetry: true"] : []
 
 const SERVICE_WORKER_APP = join(import.meta.dir, "../app/service-worker.ts")
 
@@ -1644,7 +1643,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
     ].join("\n"),
   )
 
-  const islandEntry = options.experimental.islands ? adapter.islandEntry : undefined
+  const islandEntry = options.islands ? adapter.islandEntry : undefined
   if (islandEntry) vfs.set("#hamur/islands", () => islandsRuntimeModule(hamur, resolveFromRoot(islandEntry)))
 
   vfs.set("#hamur/client-entry", async () => {

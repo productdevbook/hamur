@@ -759,10 +759,10 @@ describe("client features reach the client only when asked for", () => {
     }
   }, 180_000)
 
-  test("with app.pageTransition, app.viewTransition, app.keepalive, experimental.offlineRetry and a rule that sets scripts on, the entry's closure holds every feature", async () => {
+  test("with app.pageTransition, app.viewTransition, app.keepalive, app.offlineRetry and a rule that sets scripts on, the entry's closure holds every feature", async () => {
     const { metafile, closure, texts } = await built(
       "on",
-      `app: { pageTransition: { name: "page" }, viewTransition: true, keepalive: true }, experimental: { offlineRetry: true }, routeRules: { "/legal": { scripts: false } }`,
+      `app: { pageTransition: { name: "page" }, viewTransition: true, keepalive: true, offlineRetry: true }, routeRules: { "/legal": { scripts: false } }`,
     )
     for (const file of [...RUN_TIME.map(({ file }) => file), "app/offline-retry.ts"]) {
       expect({ file, static: holders(metafile, file).some((path) => closure.has(path)) }).toEqual({

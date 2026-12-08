@@ -81,12 +81,12 @@ const attributesOf = (attributes: Record<string, string>): string =>
     )
     .join("")
 
-/** The default export of an `app/islands/**` file of a library in `experimental.islands.libraries`: a component of that library. */
+/** The default export of an `app/islands/**` file of a library in `islands.libraries`: a component of that library. */
 export type LibraryComponent = object
 
 /**
  * On an island page, `component` rendered as a root of its own inside `<hamur-island>` and hydrated on its own in the browser.
- * A component of a library in `experimental.islands.libraries` is rendered and hydrated by that library's adapter.
+ * A component of a library in `islands.libraries` is rendered and hydrated by that library's adapter.
  */
 export function island<P extends object>(component: HtmlIsland<P>, props?: P, options?: IslandOptions): string
 export function island(component: LibraryComponent, props?: Record<string, unknown>, options?: IslandOptions): string

@@ -34,13 +34,13 @@ const records = (routes: RouteRecord[]): RouteRecord[] =>
     ...Object.values(route.slots ?? {}).flatMap((slot) => [...records(slot.routes), ...records(slot.intercepts)]),
   ])
 
-/** The files of `app/islands/`, scanned only under `experimental.islands` with an adapter that renders islands. */
+/** The files of `app/islands/`, scanned only under `islands` with an adapter that renders islands. */
 export function scanIslandFiles(
   options: ResolvedConfig,
   adapter: Adapter,
   libraries: readonly Adapter[] = [],
 ): Promise<IslandEntry[]> {
-  if (!options.experimental.islands || !adapter.islandEntry) return Promise.resolve([])
+  if (!options.islands || !adapter.islandEntry) return Promise.resolve([])
   return scanIslands({
     islandsDir: join(options.srcDir, "islands"),
     extensions: adapter.extensions,
@@ -50,9 +50,9 @@ export function scanIslandFiles(
   })
 }
 
-/** The names `experimental.islands.libraries` lists; none for `true` or `false`. */
-export function islandLibraryNames(options: Pick<ResolvedConfig, "experimental">): string[] {
-  const { islands } = options.experimental
+/** The names `islands.libraries` lists; none for `true` or `false`. */
+export function islandLibraryNames(options: Pick<ResolvedConfig, "islands">): string[] {
+  const { islands } = options
   return typeof islands === "object" ? (islands.libraries ?? []) : []
 }
 
@@ -68,13 +68,12 @@ export function usedIslandLibraries(hamur: HamurContext): Array<{ name: string; 
   )
 }
 
-/** `meta.hydrate` needs `experimental.islands`, and an island page an adapter with `islandEntry`. */
+/** `meta.hydrate` needs `islands`, and an island page an adapter with `islandEntry`. */
 export function checkIslandPages(routes: RouteRecord[], adapter: Adapter, options: ResolvedConfig): void {
   for (const route of records(routes)) {
     if (route.hydrate === undefined) continue
     const shown = relative(options.rootDir, route.file)
-    if (!options.experimental.islands)
-      throw new ScanError("HAMUR_E1127", `meta.hydrate in ${shown} needs experimental.islands`)
+    if (!options.islands) throw new ScanError("HAMUR_E1127", `meta.hydrate in ${shown} needs islands`)
     if (route.hydrate === "islands" && !adapter.islandEntry)
       throw new ScanError(
         "HAMUR_E1128",
@@ -85,7 +84,7 @@ export function checkIslandPages(routes: RouteRecord[], adapter: Adapter, option
 
 /** An island page is its server render, so neither the config nor a route rule may turn its ssr off. */
 export function checkIslandRules(hamur: HamurContext): void {
-  if (!hamur.options.experimental.islands) return
+  if (!hamur.options.islands) return
   const rules = createRouteRules(hamur.routeRules)
   for (const route of records(hamur.routes)) {
     if (route.hydrate !== "islands") continue
@@ -106,9 +105,7 @@ export function checkIslandRules(hamur: HamurContext): void {
 
 /** Whether `route` is built as an island page. */
 export function isIslandPage(hamur: HamurContext, route: RouteRecord): boolean {
-  return (
-    route.hydrate === "islands" && !!hamur.options?.experimental?.islands && hamur.adapter?.islandEntry !== undefined
-  )
+  return route.hydrate === "islands" && !!hamur.options.islands && hamur.adapter?.islandEntry !== undefined
 }
 
 /** Whether the client build holds the islands runtime and the island chunks: an island page and an island or a server island exist. */

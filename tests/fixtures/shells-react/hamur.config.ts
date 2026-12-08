@@ -1,6 +1,6 @@
 export default {
   framework: "react",
   preset: "bun",
-  experimental: { islands: true },
+  islands: true,
   routeRules: { "/offer": { prerender: "shell" } },
 }

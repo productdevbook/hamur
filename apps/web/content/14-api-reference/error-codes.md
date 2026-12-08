@@ -257,6 +257,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W0249](/errors/HAMUR_W0249) | A noindex page is listed in the sitemap |  |
 | [HAMUR_W0250](/errors/HAMUR_W0250) | npm search is unavailable |  |
 | [HAMUR_E0251](/errors/HAMUR_E0251) | Bun is older than Hamur supports |  |
+| [HAMUR_W0252](/errors/HAMUR_W0252) | An experimental key graduated |  |
+| [HAMUR_W0253](/errors/HAMUR_W0253) | An experimental key was removed |  |
 
 ## Scan, build and dev (1001 – 1999)
 
@@ -365,7 +367,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1101](/errors/HAMUR_E1101) | A middleware alias is the name of another middleware | retired |
 | [HAMUR_E1102](/errors/HAMUR_E1102) | Two server-only components have one name |  |
 | [HAMUR_E1103](/errors/HAMUR_E1103) | Two components have one name |  |
-| [HAMUR_E1104](/errors/HAMUR_E1104) | A server island is used without experimental.islands |  |
+| [HAMUR_E1104](/errors/HAMUR_E1104) | A server island is used without islands |  |
 | [HAMUR_E1105](/errors/HAMUR_E1105) | A server island name is too long |  |
 | [HAMUR_E1106](/errors/HAMUR_E1106) | Two server islands have one name |  |
 | [HAMUR_E1107](/errors/HAMUR_E1107) | An island path holds invalid characters |  |
@@ -388,7 +390,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1124](/errors/HAMUR_E1124) | Two server routes differ only in param names |  |
 | [HAMUR_E1125](/errors/HAMUR_E1125) | Two server routes have one path and method |  |
 | [HAMUR_E1126](/errors/HAMUR_E1126) | A server-only page needs an adapter that renders server-only components |  |
-| [HAMUR_E1127](/errors/HAMUR_E1127) | meta.hydrate is set without experimental.islands |  |
+| [HAMUR_E1127](/errors/HAMUR_E1127) | meta.hydrate is set without islands |  |
 | [HAMUR_E1128](/errors/HAMUR_E1128) | An island page needs an adapter that renders islands |  |
 | [HAMUR_E1129](/errors/HAMUR_E1129) | app/routes.ts returns a malformed route record |  |
 | [HAMUR_E1130](/errors/HAMUR_E1130) | app/routes.ts fails to load |  |

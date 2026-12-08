@@ -5,8 +5,6 @@ export default defineConfig({
   experimental: {
     webmcp: true,
     mcp: true,
-    offlineRetry: true,
-    islands: { libraries: ["react"] },
     runtimeBaseURL: true,
   },
 })

@@ -362,9 +362,9 @@ describe("islands · html with react and svelte islands", () => {
     expect(holding.some((file) => reached.has(file))).toBe(false)
   })
 
-  test("K113 · in any other adapter, experimental.islands.libraries fails at load", async () => {
+  test("K113 · in any other adapter, islands.libraries fails at load", async () => {
     await expect(buildFixture("islands-html-mixed", { framework: "react" })).rejects.toThrow(
-      "experimental.islands.libraries is only for html apps",
+      "islands.libraries is only for html apps",
     )
   })
 })

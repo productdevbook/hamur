@@ -103,6 +103,7 @@ jobs:
       - run: bun run check:diagnostics
       - run: bun run check:libraries
       - run: bun run check:skips
+      - run: bun run check:experimental
       - run: bun run check:links
       - run: bun run check:paths
       - run: bun run check:names

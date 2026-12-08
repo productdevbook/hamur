@@ -79,6 +79,7 @@ export const CONFIG_KEYS = [
   "tasks",
   "devServer",
   "hooks",
+  "islands",
   "experimental",
   "future",
   "appId",
@@ -245,15 +246,16 @@ const REMOVED_KEYS = [{ path: "build.target", message: "build.target was removed
 const FUTURE_KEYS = [] as const satisfies readonly (keyof HamurFutureFlags)[]
 
 /** The keys of `HamurConfig.experimental`; a key comes in with its first reader. */
-const EXPERIMENTAL_KEYS = [
-  "webmcp",
-  "offlineRetry",
-  "svelteAsync",
-  "reactCompiler",
-  "islands",
-  "runtimeBaseURL",
-  "mcp",
-] as const
+export const EXPERIMENTAL_KEYS = ["webmcp", "svelteAsync", "reactCompiler", "runtimeBaseURL", "mcp"] as const
+
+/** Keys that graduated: the key under `experimental` and the key that took its place. The old name still loads for one minor release. */
+export const EXPERIMENTAL_MOVED: Record<string, string> = {
+  islands: "islands",
+  offlineRetry: "app.offlineRetry",
+}
+
+/** Keys that were removed: the key under `experimental` and the version that removed it, then what replaces it, as `<version>: <what>`. */
+export const EXPERIMENTAL_REMOVED: Record<string, string> = {}
 
 const SITE_KEYS = ["url", "name", "description", "env", "indexable", "canonicalQuery", "headDefaults", "tenants"]
 const TENANT_KEYS = ["hosts", "url", "name", "indexable"]
@@ -582,32 +584,30 @@ function speculationRulesProblems(value: unknown, problems: string[]): void {
 
 const ISLAND_LIBRARIES = ["react", "preact", "vue", "svelte", "solid"]
 
-/** `experimental.islands` is a boolean or `{ libraries }`, and `libraries` only for an html app. */
+/** `islands` is a boolean or `{ libraries }`, and `libraries` only for an html app. */
 function islandsProblems(value: unknown, framework: unknown, problems: string[]): void {
   if (value === undefined || typeof value === "boolean") return
   if (!isObject(value)) {
-    problems.push(`experimental.islands must be a boolean or { libraries?: string[] } (got ${show(value)})`)
+    problems.push(`islands must be a boolean or { libraries?: string[] } (got ${show(value)})`)
     return
   }
-  for (const key of Object.keys(value))
-    if (key !== "libraries") problems.push(`experimental.islands.${key} is not an option`)
+  for (const key of Object.keys(value)) if (key !== "libraries") problems.push(`islands.${key} is not an option`)
   const { libraries } = value
   if (libraries === undefined) return
   if (!Array.isArray(libraries) || libraries.some((name) => typeof name !== "string")) {
-    problems.push(`experimental.islands.libraries must be an array of library names (got ${show(libraries)})`)
+    problems.push(`islands.libraries must be an array of library names (got ${show(libraries)})`)
     return
   }
   if (framework !== "html") {
-    problems.push("experimental.islands.libraries is only for html apps")
+    problems.push("islands.libraries is only for html apps")
     return
   }
   const seen = new Set<string>()
   for (const name of libraries as string[]) {
-    if (name === "angular")
-      problems.push('experimental.islands.libraries lists angular: Angular islands need framework "angular"')
+    if (name === "angular") problems.push('islands.libraries lists angular: Angular islands need framework "angular"')
     else if (!ISLAND_LIBRARIES.includes(name))
-      problems.push(`experimental.islands.libraries lists ${show(name)}; use ${ISLAND_LIBRARIES.join(", ")}`)
-    else if (seen.has(name)) problems.push(`experimental.islands.libraries lists ${name} twice`)
+      problems.push(`islands.libraries lists ${show(name)}; use ${ISLAND_LIBRARIES.join(", ")}`)
+    else if (seen.has(name)) problems.push(`islands.libraries lists ${name} twice`)
     seen.add(name)
   }
 }
@@ -1064,6 +1064,7 @@ export function validateConfig(config: HamurConfig): string[] {
   for (const path of [
     "app.cookieStore",
     "app.restoreState",
+    "app.offlineRetry",
     "app.caseSensitive",
     "build.minify",
     "build.bytecode",
@@ -1947,9 +1948,8 @@ export function validateConfig(config: HamurConfig): string[] {
   if (experimental !== undefined && !isObject(experimental))
     problems.push(`experimental must be an object (got ${show(experimental)})`)
   else {
-    for (const key of EXPERIMENTAL_KEYS)
-      if (key !== "islands") checkBoolean(`experimental.${key}`, at(`experimental.${key}`), problems)
-    islandsProblems(at("experimental.islands"), at("framework"), problems)
+    for (const key of EXPERIMENTAL_KEYS) checkBoolean(`experimental.${key}`, at(`experimental.${key}`), problems)
+    islandsProblems(at("islands"), at("framework"), problems)
   }
   const future = at("future")
   if (future !== undefined && !isObject(future)) problems.push(`future must be an object (got ${show(future)})`)
@@ -2556,7 +2556,7 @@ function appRuleProblems(pattern: string, rule: Record<string, unknown>, pagesFo
 }
 
 /**
- * A `prerender: "shell"` rule outside `experimental.islands`, under an adapter whose `Await` cannot hold a value, or
+ * A `prerender: "shell"` rule outside `islands`, under an adapter whose `Await` cannot hold a value, or
  * with its own `cache-control`, checked at build once the pages' `meta.rules` are in the table.
  */
 export function shellRuleProblems(
@@ -2569,7 +2569,7 @@ export function shellRuleProblems(
     if (!shells.length) return []
     const at = `routeRules[${JSON.stringify(pattern)}]`
     const problems: string[] = []
-    if (!islands) problems.push(`${at}.prerender: "shell" needs experimental.islands`)
+    if (!islands) problems.push(`${at}.prerender: "shell" needs islands`)
     if (adapter.shells !== true)
       problems.push(
         `${at}.prerender: "shell" needs an adapter whose Await writes a held value as its fallback; ${adapter.name} does not, so its render would wait for the value`,
@@ -2925,6 +2925,46 @@ function trustedTypesProblems(value: unknown): string[] {
       )
   }
   return problems
+}
+
+/**
+ * Moves each graduated key of `config.experimental` to its new key, unless `given` (the config before the defaults) sets the new
+ * key, and drops each removed key; returns one warning per key found. Run before `validateConfig`, so a moved value is checked as
+ * the new key.
+ */
+export function moveExperimentalKeys(
+  config: HamurConfig,
+  given: HamurConfig,
+  moved: Record<string, string> = EXPERIMENTAL_MOVED,
+  removed: Record<string, string> = EXPERIMENTAL_REMOVED,
+): string[] {
+  const group = config.experimental as Record<string, unknown> | undefined
+  if (!isObject(group)) return []
+  const rest = { ...group }
+  const warnings: string[] = []
+  const valueAt = (source: unknown, path: string): unknown =>
+    path.split(".").reduce<unknown>((value, key) => (isObject(value) ? value[key] : undefined), source)
+  for (const [key, to] of Object.entries(moved)) {
+    if (rest[key] === undefined) continue
+    if (valueAt(given, to) === undefined) {
+      const path = to.split(".")
+      let target = config as Record<string, unknown>
+      for (const part of path.slice(0, -1)) {
+        target[part] = { ...(target[part] as object) }
+        target = target[part] as Record<string, unknown>
+      }
+      target[path.at(-1)!] = rest[key]
+    }
+    delete rest[key]
+    warnings.push(diagnostic("HAMUR_W0252", `experimental.${key} is now ${to}; rename it in hamur.config.ts`))
+  }
+  for (const [key, replacement] of Object.entries(removed)) {
+    if (rest[key] === undefined) continue
+    delete rest[key]
+    warnings.push(diagnostic("HAMUR_W0253", `experimental.${key} was removed in ${replacement}`))
+  }
+  config.experimental = rest as HamurConfig["experimental"]
+  return warnings
 }
 
 /** Lines that do not stop a load: a key that was removed, an unknown experimental key. */

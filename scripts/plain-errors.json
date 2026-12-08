@@ -2001,19 +2001,19 @@
       "reason": "unreviewed"
     },
     {
-      "message": "experimental.islands.libraries lists angular: Angular islands need framework \"angular\"",
+      "message": "islands.libraries lists angular: Angular islands need framework \"angular\"",
       "reason": "unreviewed"
     },
     {
-      "message": "`@hamur/adapter-${library} is not installed; experimental.islands.libraries lists ${library}`",
+      "message": "`@hamur/adapter-${library} is not installed; islands.libraries lists ${library}`",
       "reason": "unreviewed"
     },
     {
-      "message": "`experimental.islands.libraries lists ${library}, whose adapter renders no islands`",
+      "message": "`islands.libraries lists ${library}, whose adapter renders no islands`",
       "reason": "unreviewed"
     },
     {
-      "message": "`experimental.islands.libraries lists ${earlier.name} and ${library}, which both compile ${shared}; an island file could be either`",
+      "message": "`islands.libraries lists ${earlier.name} and ${library}, which both compile ${shared}; an island file could be either`",
       "reason": "unreviewed"
     }
   ],
@@ -2169,7 +2169,7 @@
       "reason": "unreviewed"
     },
     {
-      "message": "`Island ${name} is a ${library} island, but experimental.islands.libraries does not list ${library}`",
+      "message": "`Island ${name} is a ${library} island, but islands.libraries does not list ${library}`",
       "reason": "unreviewed"
     }
   ],

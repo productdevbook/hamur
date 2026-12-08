@@ -414,7 +414,7 @@ export interface NavigatorOptions {
   readPart?: PartReader
   /** Config `app.data`: the client loader-data cache. */
   data?: DataCacheOptions
-  /** `experimental.offlineRetry`: a data request that failed with a network error waits for `online` and is sent again. */
+  /** `app.offlineRetry`: a data request that failed with a network error waits for `online` and is sent again. */
   offlineRetry?: boolean
   /** `false` (`hamur dev` without `devServer.prefetch`) turns visible prefetch off and makes hover and focus prefetch load chunks only. */
   dataPrefetch?: boolean
@@ -1107,7 +1107,7 @@ export function createNavigator({
     return list?.then((found) => (hasPayloadFile(path, paths, found) ? payloadURL(baseURL, path) : undefined))
   }
 
-  /** `request`, waited out offline when `experimental.offlineRetry` is on. */
+  /** `request`, waited out offline when `app.offlineRetry` is on. */
   const retry = offlineRetry ? features.offlineRetry : undefined
   const sendData = (request: () => Promise<DataResult>, signal?: AbortSignal) =>
     retry ? retry.retryOffline(request, networkFailure, signal) : request()

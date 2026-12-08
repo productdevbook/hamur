@@ -415,8 +415,7 @@ test("the client entry imports a client feature and hands it to start in feature
     await createContext({
       rootDir: app.root,
       overrides: {
-        app: { pageTransition: { name: "page" }, viewTransition: true, keepalive: true },
-        experimental: { offlineRetry: true },
+        app: { pageTransition: { name: "page" }, viewTransition: true, keepalive: true, offlineRetry: true },
         routeRules: { "/legal": { scripts: false } },
       },
     })

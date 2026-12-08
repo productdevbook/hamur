@@ -1,1 +1,1 @@
-export default { framework: "react", preset: "static", experimental: { islands: true } }
+export default { framework: "react", preset: "static", islands: true }

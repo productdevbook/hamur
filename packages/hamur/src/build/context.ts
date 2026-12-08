@@ -229,9 +229,9 @@ export interface HamurContext {
   clientComponents?: ComponentEntry[]
   /** `app/server-islands/**`, the components `/_hamur/islands/<Name>` renders. */
   serverIslands?: ComponentEntry[]
-  /** `app/islands/**`; empty without `experimental.islands` or an adapter `islandEntry`. */
+  /** `app/islands/**`; empty without `islands` or an adapter `islandEntry`. */
   islands?: IslandEntry[]
-  /** The adapters of `experimental.islands.libraries`, in the order listed; empty for any other app. */
+  /** The adapters of `islands.libraries`, in the order listed; empty for any other app. */
   islandLibraries?: Adapter[]
   /** The modules' route middleware for every route (kit `addRouteMiddleware`); the app's own are imported by its pages. */
   middleware: MiddlewareEntry[]
@@ -387,7 +387,7 @@ function scanServerIslandFiles(options: ResolvedConfig, adapter: Adapter): Promi
     islandsDir: join(options.srcDir, "server-islands"),
     extensions: adapter.extensions,
     rootDir: options.rootDir,
-    enabled: !!options.experimental.islands,
+    enabled: !!options.islands,
     ignore: ignoreOf(options),
   })
 }

@@ -888,7 +888,7 @@ export const nuxt: MigrationSource = {
       ...["typescript.strict", "typescript.tsConfig"].map((key) => ({ key, status: "same" as const })),
       { key: "typescript.typeCheck", to: "build.typecheck", status: "same" },
       { key: "experimental.viewTransition", to: "app.viewTransition", status: "same" },
-      { key: "experimental.componentIslands", to: "experimental.islands", status: "same" },
+      { key: "experimental.componentIslands", to: "islands", status: "same" },
       {
         key: "experimental.envExpansion",
         status: "none",

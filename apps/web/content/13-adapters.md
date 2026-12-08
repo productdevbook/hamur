@@ -196,7 +196,7 @@ Angular's `@boundary` and `@error` blocks are `ErrorBoundary`. The `@error` bloc
 - **`ClientFallback`.** An `@error` block that came from the server cannot render its children fresh in the browser. Put a part that may fail on the server in `@defer (on immediate)`.
 - **Drop `DevOnly`'s children from a production client.** `*hamurDevOnly` renders only in a dev build, but a component named in its template is a static import of the compiled one.
 - **Keep the data of a `hydrate never` part out of the payload.** Nothing says when its component is created that it sits in `@defer (hydrate never)`, so its `injectFetch` entry is in the payload.
-- **Be a second island library.** `experimental.islands.libraries: ["angular"]` fails with `experimental.islands.libraries lists angular: Angular islands need framework "angular"`.
+- **Be a second island library.** `islands.libraries: ["angular"]` fails with `islands.libraries lists angular: Angular islands need framework "angular"`.
 - **Teleports on the server.** Angular core has no portal.
 - **A hash `Content-Security-Policy` for styles.** Angular writes its component styles inline; a nonce covers them, a hash does not.
 - **`defineLink` and the `Head*` components.** Set the defaults with `app.link`, and use `injectHead()`.

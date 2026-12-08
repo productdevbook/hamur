@@ -255,7 +255,7 @@ async function runSteps(
         hamur.routeRules,
         hamur.layouts.map((layout) => layout.name),
       ),
-      ...shellRuleProblems(hamur.routeRules, Boolean(options.experimental.islands), hamur.adapter),
+      ...shellRuleProblems(hamur.routeRules, Boolean(options.islands), hamur.adapter),
       ...isrCookieProblems(hamur.routeRules, preset.name),
     ]
     if (ruleProblems.length) throw new Error(ruleProblems.join("\n"))

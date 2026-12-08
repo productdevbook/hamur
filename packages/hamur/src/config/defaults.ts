@@ -281,6 +281,7 @@ export function createDefaults(dev: boolean): HamurConfig {
       navigation: { pendingMs: 1000, pendingMinMs: 500, focus: "heading", scrollKey: "entry", repaint: true },
       update: { pollInterval: 3600000, reloadOnNavigate: true },
       restoreState: false,
+      offlineRetry: false,
       chunkErrors: "reload",
       routeAnnouncer: { politeness: "polite" },
       link: {
@@ -419,12 +420,11 @@ export function createDefaults(dev: boolean): HamurConfig {
       watch: { poll: false },
     },
     hooks: {},
+    islands: false,
     experimental: {
       webmcp: false,
-      offlineRetry: false,
       svelteAsync: false,
       reactCompiler: false,
-      islands: false,
       runtimeBaseURL: false,
       mcp: false,
     },

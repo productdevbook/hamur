@@ -1,3 +1,3 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({ framework: "svelte", experimental: { islands: true } })
+export default defineConfig({ framework: "svelte", islands: true })
