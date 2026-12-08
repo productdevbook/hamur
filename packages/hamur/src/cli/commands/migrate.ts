@@ -15,27 +15,33 @@ import {
 } from "../migrate/engine.ts"
 import { next } from "../migrate/next.ts"
 import { nuxt } from "../migrate/nuxt.ts"
+import { qwikCity } from "../migrate/qwik-city.ts"
 import { sveltekit } from "../migrate/sveltekit.ts"
 import type { MigrationSource } from "../migrate/types.ts"
 import { CliError, type Command } from "../types.ts"
 
-const SOURCES: Record<string, MigrationSource> = { nuxt, next, sveltekit, astro }
+const SOURCES: Record<string, MigrationSource> = { nuxt, next, sveltekit, astro, "qwik-city": qwikCity }
 
 const names = Object.keys(SOURCES)
 const listed = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`
 
-/** Its config file, or one of its packages in `dependencies` or `devDependencies`. */
-async function recognised(dir: string, source: MigrationSource): Promise<boolean> {
-  for (const name of source.config) if (await lstat(join(dir, name)).catch(() => undefined)) return true
+async function packagesOf(dir: string): Promise<Set<string>> {
   const manifest: unknown = await Bun.file(join(dir, "package.json"))
     .json()
     .catch(() => undefined)
-  if (!manifest || typeof manifest !== "object") return false
+  if (!manifest || typeof manifest !== "object") return new Set()
   const { dependencies, devDependencies } = manifest as Record<string, unknown>
-  const lists = [dependencies, devDependencies].filter(
-    (list): list is object => typeof list === "object" && list !== null,
-  )
-  return source.packages.some((name) => lists.some((list) => Object.hasOwn(list, name)))
+  const names = new Set<string>()
+  for (const list of [dependencies, devDependencies])
+    if (typeof list === "object" && list !== null) for (const name of Object.keys(list)) names.add(name)
+  return names
+}
+
+/** Its config file, or one of its packages in `dependencies` or `devDependencies`. */
+async function recognised(dir: string, source: MigrationSource): Promise<boolean> {
+  for (const name of source.config) if (await lstat(join(dir, name)).catch(() => undefined)) return true
+  const names = await packagesOf(dir)
+  return source.packages.some((name) => names.has(name))
 }
 
 export const migrate: Command = {
@@ -63,7 +69,13 @@ export const migrate: Command = {
       throw new CliError("HAMUR_E0199", `Unknown source ${JSON.stringify(from)}; hamur migrate reads ${listed}`)
     const real = await realpath(dir).catch(() => undefined)
     if (!real || !(await stat(real)).isDirectory()) throw new CliError("HAMUR_E0200", `Directory not found: ${dir}`)
+    if (source.older) {
+      const names = await packagesOf(real)
+      if (source.older.packages.some((name) => names.has(name)))
+        throw new CliError("HAMUR_E0201", source.older.message(dir))
+    }
     if (!(await recognised(real, source))) {
+      if (source.missing) throw new CliError("HAMUR_E0201", source.missing(dir))
       const config = source.config[0]!.replace(/\.[^.]+$/, ".*")
       throw new CliError(
         "HAMUR_E0201",

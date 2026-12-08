@@ -45,6 +45,7 @@ export const SECTIONS: Section[] = [
           "/migrating-from-react-router": "Remix and React Router",
           "/migrating-from-sveltekit": "SvelteKit",
           "/migrating-from-astro": "Astro",
+          "/migrating-from-qwik-city": "Qwik City",
           "/migrating-from-tanstack-start": "TanStack Start",
           "/migrating-from-solidstart": "SolidStart",
           "/migrating-from-vike": "Vike",
