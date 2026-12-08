@@ -4,7 +4,7 @@ import type * as QwikOptimizer from "@qwik.dev/core/optimizer"
 import type { Diagnostic, Optimizer, TransformModulesOptions } from "@qwik.dev/core/optimizer"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
 import { useLogger } from "hamur/kit"
-import { sourceDirsOf, stateOf } from "./build-state.ts"
+import { pageFilesOf, sourceDirsOf, stateOf } from "./build-state.ts"
 
 /** The experiments the adapter renders with; every other `__EXPERIMENTAL__.<name>` reads `false`. */
 const ENABLED_EXPERIMENTS = new Set(["catchBoundary", "pendingBoundary"])
@@ -167,16 +167,19 @@ export function optimizerOf(rootDir: string): Promise<Optimizer> {
 }
 
 const ENTRY_KINDS: Array<[RegExp, string]> = [
-  [/^pages[\\/].+\.[jt]sx$/, "page"],
+  [/^pages[\\/](?:.+[\\/])?_(?:template|pending|not-found|error)\.[jt]sx$/, "page"],
   [/^layouts[\\/].+\.[jt]sx$/, "layout"],
   [/^app\.[jt]sx$/, "app root"],
   [/^error\.[jt]sx$/, "error page"],
 ]
+const PAGE_FILE = /^pages[\\/].+\.[jt]sx$/
 
-function entryKind(dirs: string[], id: string): string | undefined {
+/** What `id` is to the app: a page only when `pages` lists it (every file under `pages/` while the route table is not known). */
+function entryKind(dirs: string[], id: string, pages?: ReadonlySet<string>): string | undefined {
   for (const dir of dirs) {
     if (!id.startsWith(dir + sep)) continue
     const rel = relative(dir, id)
+    if (PAGE_FILE.test(rel) && (!pages || pages.has(id))) return "page"
     return ENTRY_KINDS.find(([pattern]) => pattern.test(rel))?.[1]
   }
   return undefined
@@ -354,7 +357,7 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
       if (!library) {
         if (client && output.modules.some((module) => SERVER_QRL.test(module.code)))
           throw new Error(`${path}: server$ is Qwik Router's; call a handler through #server instead`)
-        const kind = entryKind(sourceDirsOf(ctx), given)
+        const kind = entryKind(sourceDirsOf(ctx), given, pageFilesOf(ctx))
         const found = kind && defaultExportFound(parent.code)
         if (kind && found)
           throw new Error(`${path}: the default export of a Qwik ${kind} must be a component$ (found: ${found})`)

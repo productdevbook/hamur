@@ -4,7 +4,9 @@ import { tmpdir } from "node:os"
 import { readFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import type { AdapterBuildContext, TransformContext } from "hamur/adapter"
-import { setSourceDirs, stateOf } from "./build-state.ts"
+import type { RouteRecord } from "hamur/kit"
+import { setPageFiles, setSourceDirs, stateOf } from "./build-state.ts"
+import { routeFiles } from "./segments.ts"
 import {
   SEGMENT,
   defaultExportFound,
@@ -277,6 +279,60 @@ test("a page, layout, app root or error page whose default export is not a compo
   expect(
     await failure(root, "app/components/plain.tsx", `export default function Plain() {\n  return <p>plain</p>\n}\n`),
   ).toBe("no error")
+})
+
+test("only the route table's files and a reserved _ file under pages/ are checked as pages", async () => {
+  const root = await app()
+  const app_ = join(root, "app")
+  const plain = `export default function Plain() {\n  return <p>plain</p>\n}\n`
+  setPageFiles(
+    join(root, ".hamur"),
+    routeFiles([{ name: "about", path: "/about", file: join(app_, "pages/about.tsx"), children: [] }]),
+  )
+  expect(await failure(root, "app/pages/about.tsx", plain)).toBe(
+    "app/pages/about.tsx: the default export of a Qwik page must be a component$ (found: function)",
+  )
+  expect(await failure(root, "app/pages/_Editor.tsx", plain)).toBe("no error")
+  expect(await failure(root, "app/pages/about.test.tsx", plain)).toBe("no error")
+  expect(await failure(root, "app/pages/sub/_template.tsx", plain)).toBe(
+    "app/pages/sub/_template.tsx: the default export of a Qwik page must be a component$ (found: function)",
+  )
+  expect(await failure(root, "app/pages/_not-found.tsx", plain)).toBe(
+    "app/pages/_not-found.tsx: the default export of a Qwik page must be a component$ (found: function)",
+  )
+})
+
+test("the route table's files include children, slots, intercepts and the files a record points at", () => {
+  const record = (file: string, rest: Partial<RouteRecord> = {}): RouteRecord => ({
+    name: file,
+    path: `/${file}`,
+    file,
+    children: [],
+    ...rest,
+  })
+  const files = routeFiles([
+    record("/p/a.tsx", {
+      error: "/p/a.error.tsx",
+      children: [record("/p/a/b.tsx")],
+      slots: {
+        modal: {
+          routes: [record("/p/@modal/x.tsx")],
+          default: "/p/@modal/default.tsx",
+          intercepts: [record("/p/@modal/(.)y.tsx")],
+        },
+      },
+    }),
+  ])
+  expect([...files].sort()).toEqual(
+    [
+      "/p/@modal/(.)y.tsx",
+      "/p/@modal/default.tsx",
+      "/p/@modal/x.tsx",
+      "/p/a.error.tsx",
+      "/p/a.tsx",
+      "/p/a/b.tsx",
+    ].sort(),
+  )
 })
 
 test("the default-export reading covers each kind of value", () => {
