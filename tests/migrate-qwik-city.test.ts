@@ -52,7 +52,7 @@ test("hamur migrate qwik-city writes hamur-migration.md and nothing else", async
     "| `src/routes/**/layout.{tsx,jsx}` | `app/pages/docs/_template.tsx` | same | `src/routes/docs/layout.tsx:1` | yes | – |",
     "| `src/routes/**/index.mdx` | `app/pages/docs/index.mdx` | same | `src/routes/docs/index.mdx:1` | yes | – |",
     "| `src/root.tsx` | `app/app.tsx` | manual | `src/root.tsx:1` | no |",
-    "| `src/entry.*` | `delete src/entry.ssr.tsx` | same | `src/entry.ssr.tsx:1` | no |",
+    "| `src/entry.*` | `delete src/entry.ssr.tsx` | same | `src/entry.ssr.tsx:1` | yes | removed: the core renders |",
   ]) {
     expect(report).toContain(row)
   }
@@ -92,13 +92,15 @@ test("--write --dry-run prints a unified diff and writes nothing", async () => {
       "+++ app/layouts/default.tsx",
       '-import { Hello } from "~/components/hello";',
       '+import { Hello } from "#app/components/hello";',
+      "--- src/entry.ssr.tsx",
+      "+++ /dev/null",
       "--- /dev/null",
       "+++ server/index.ts",
       '+export { loadBlogSlug } from "./pages/blog/[slug]/index.ts";',
     ]),
   )
   expect(out.at(-2)).toMatch(/^would hamur migrate qwik-city: /)
-  expect(out.at(-1)).toMatch(/^would rewrite 9 files, move 10; \d+ uses are left to do$/)
+  expect(out.at(-1)).toMatch(/^would rewrite 9 files, move 10, delete 1; \d+ uses are left to do$/)
   expect(await contents(dir)).toEqual(before)
 })
 

@@ -26,7 +26,7 @@ reviews:
     - path: "packages/hamur/src/**"
       instructions: "The core never imports a UI library. ESM and Web standards only: no `require`, `module.exports` or `__dirname`. Bun and Node APIs only in build, dev, CLI, presets and storage drivers. A changed public interface needs its docs page and samples in `apps/web/` in the same pull request."
     - path: "packages/adapter-*/src/**"
-      instructions: "Adapters must not re-implement routing, payload, head or state; they call the core. Check the behaviour stays the same across React, Vue, Preact, Svelte, Solid, Angular and HTML."
+      instructions: "Adapters must not re-implement routing, payload, head or state; they call the core. Check the behaviour stays the same across React, Vue, Preact, Svelte, Solid, Angular and plain HTML."
     - path: "apps/web/**"
       instructions: "Docs must match what the code does: options, defaults, error codes and messages. Every code sample lives in `apps/web/samples/` and type checks."
     - path: "**/*.test.ts"

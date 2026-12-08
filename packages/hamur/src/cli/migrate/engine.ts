@@ -1,4 +1,17 @@
-import { lstat, mkdir, readdir, readFile, realpath, rename, rm, rmdir, stat, writeFile } from "node:fs/promises"
+import { constants } from "node:fs"
+import {
+  copyFile,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  writeFile,
+} from "node:fs/promises"
 import { basename, dirname, extname, isAbsolute, join, posix, relative, resolve, sep } from "node:path"
 import {
   applyEdits,
@@ -45,15 +58,18 @@ export interface Use {
 export interface Migration {
   files: number
   uses: Use[]
-  notRead: Array<{ path: string; reason: string }>
+  /** `to` is where `--write` moves an asset, as it is. */
+  notRead: Array<{ path: string; reason: string; to?: string }>
 }
 
-/** One file `--write` writes: rewritten in place, moved (`to` differs from `path`), or created (`before` is `undefined`). */
+/** One file `--write` writes: rewritten in place, moved (`to` differs from `path`), created (`before` is `undefined`), deleted (`remove`, `before` is its text), or moved as bytes (`binary`, never read as text). */
 export interface Change {
   path: string
   to: string
   before?: string
   after: string
+  remove?: true
+  binary?: true
 }
 
 export interface Plan {
@@ -76,6 +92,7 @@ type Fix =
   | { kind: "remove"; member: Span; object: Holder }
   | { kind: "module"; entry: Span; from: string; local: string }
   | { kind: "delete"; span: Span }
+  | { kind: "delete-file" }
 
 /** An object literal of the config, and the member of the object around it whose value it is. */
 interface Holder {
@@ -252,7 +269,7 @@ export async function collect(
       const to = source.assets.to(path)
       if (to !== undefined) {
         assets.set(path, to)
-        notRead.push({ path, reason: `an asset; move it to ${to} by hand, the imports of it already name that path` })
+        notRead.push({ path, reason: `an asset; \`--write\` moves it to ${to}`, to })
       }
     }
   }
@@ -867,7 +884,9 @@ function fileUses(path: string, context: Context): Found[] {
       ? { kind: "move", to }
       : rewrite?.kind === "transform"
         ? { kind: "transform", name: rewrite.name }
-        : undefined
+        : rewrite?.kind === "delete"
+          ? { kind: "delete-file" }
+          : undefined
   return [{ item: { ...itemOf(row, row.note, fix !== undefined), hamur: filled(path, glob, row.hamur) }, at: 0, fix }]
 }
 
@@ -1470,10 +1489,23 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     targets.add(to)
     if (to !== path) moves.set(path, to)
   }
+  for (const [path, to] of assets) {
+    const taken = targets.has(to) || texts.has(to) || (await lstat(join(dir, to)).catch(() => undefined)) !== undefined
+    if (taken) {
+      assets.delete(path)
+      const entry = notRead.find((each) => each.path === path)!
+      entry.reason = `${to} exists; move ${path} by hand or remove ${to}`
+      delete entry.to
+    } else targets.add(to)
+  }
   const names = movedNames(new Map([...moves, ...assets]))
   const places = new Map<string, { path: string; line: (at: number) => number }>()
   for (const [path, { file, found, results }] of read) {
     const before = texts.get(path)!
+    if (found.some((entry) => entry.fix?.kind === "delete-file")) {
+      changes.push({ path, to: path, before, after: "", remove: true })
+      continue
+    }
     const to = moves.get(path) ?? path
     let after = before
     if (file) {
@@ -1486,6 +1518,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     if (path === DOOR && door.length) after = `${after}${after.endsWith("\n") || !after ? "" : "\n"}${doorLines(door)}`
     if (to !== path || after !== before) changes.push({ path, to, before, after })
   }
+  for (const [path, to] of assets) changes.push({ path, to, after: "", binary: true })
   for (const file of created)
     changes.push({
       path: file.path,
@@ -1569,12 +1602,15 @@ function counts(migration: Migration): Record<Status | "rewrites", number> {
   return result
 }
 
-/** `Rewrote 9 files, moved 8; 8 uses are left to do`. */
+/** `Rewrote 9 files, moved 8; 8 uses are left to do`, with `, deleted 2` after the moves when a file is deleted. */
 export function writeLine(plan: Plan): string {
-  const rewritten = plan.changes.filter((change) => change.before !== change.after).length
+  const rewritten = plan.changes.filter(
+    (change) => !change.remove && !change.binary && change.before !== change.after,
+  ).length
   const moved = plan.changes.filter((change) => change.to !== change.path).length
+  const deleted = plan.changes.filter((change) => change.remove).length
   const left = plan.migration.uses.filter((use) => !use.rewrite).length
-  return `Rewrote ${counted(rewritten, "file")}, moved ${moved}; ${left === 1 ? "1 use is" : `${left} uses are`} left to do`
+  return `Rewrote ${counted(rewritten, "file")}, moved ${moved}${deleted ? `, deleted ${deleted}` : ""}; ${left === 1 ? "1 use is" : `${left} uses are`} left to do`
 }
 
 /** `hamur-migration.md`; the same tree gives the same bytes. `written` is the report `--write` writes, whose rewrites are `done`. */
@@ -1597,14 +1633,35 @@ export function reportText(source: MigrationSource, migration: Migration, writte
     ),
   ]
   if (migration.notRead.length)
-    lines.push("", "## Not read", "", ...migration.notRead.map(({ path, reason }) => `- \`${path}\`: ${reason}`))
+    lines.push(
+      "",
+      "## Not read",
+      "",
+      ...migration.notRead.map(
+        ({ path, reason, to }) => `- \`${path}\`: ${written && to ? `an asset; moved to ${to}` : reason}`,
+      ),
+    )
   return `${lines.join("\n")}\n`
 }
 
-/** A unified diff per change; a move is the header pair `--- <path>` / `+++ <to>`, a new file starts from `/dev/null`. */
+/** A unified diff per change; a move is the header pair `--- <path>` / `+++ <to>`, a new file starts from `/dev/null` and a deleted one ends at it. */
 export function planDiff(plan: Pick<Plan, "changes">): string[] {
   const out: string[] = []
   for (const change of plan.changes) {
+    if (change.binary) {
+      out.push(`--- ${change.path}`, `+++ ${change.to}`, "Binary file moved as it is")
+      continue
+    }
+    if (change.remove) {
+      const lines = change.before!.replace(/\n$/, "").split("\n")
+      out.push(
+        `--- ${change.path}`,
+        "+++ /dev/null",
+        `@@ -1,${lines.length} +0,0 @@`,
+        ...lines.map((line) => `-${line}`),
+      )
+      continue
+    }
     if (change.before === undefined) {
       const lines = change.after.replace(/\n$/, "").split("\n")
       out.push("--- /dev/null", `+++ ${change.to}`, `@@ -0,0 +1,${lines.length} @@`, ...lines.map((line) => `+${line}`))
@@ -1639,14 +1696,26 @@ export async function checkPlan(real: string, shown: string, plan: Pick<Plan, "c
       throw new CliError("HAMUR_E0204", `Refusing to write ${change.to}: it is outside ${shown}`)
   }
   for (const change of plan.changes) {
-    if (change.before === change.after) continue
+    if (change.before === change.after || change.remove || change.binary) continue
     const message = parseError(change.to, change.after)
     if (message !== undefined)
       throw new CliError("HAMUR_E0206", `${change.to}: the rewrite does not parse (${message}); nothing was written`)
   }
 }
 
-/** Each change written as `hamur upgrade` writes `package.json`; a move writes the new file, then removes the old one and the folders it leaves empty. */
+async function removeEmpty(real: string, path: string): Promise<void> {
+  for (let folder = dirname(path); folder !== "."; folder = dirname(folder)) {
+    if (
+      !(await rmdir(join(real, folder)).then(
+        () => true,
+        () => false,
+      ))
+    )
+      break
+  }
+}
+
+/** Each change written as `hamur upgrade` writes `package.json`; a move writes the new file, then removes the old one and the folders it leaves empty; a delete removes the file and those folders, a binary move copies the bytes first. */
 export async function writePlan(
   real: string,
   plan: Pick<Plan, "changes">,
@@ -1661,7 +1730,21 @@ export async function writePlan(
   for (const change of plan.changes) {
     const file = join(real, change.path)
     const target = join(real, change.to)
-    if (change.before === undefined) {
+    if (change.binary) {
+      const source = await lstat(file).catch(() => undefined)
+      if (!source?.isFile()) throw changed(change.path)
+      await mkdir(dirname(target), { recursive: true })
+      await copyFile(file, target, constants.COPYFILE_EXCL).catch(() => {
+        throw changed(change.to)
+      })
+      await rm(file)
+      await removeEmpty(real, change.path)
+    } else if (change.remove) {
+      const current = await readFile(file, "utf8").catch(() => undefined)
+      if (current !== change.before) throw changed(change.path)
+      await rm(file)
+      await removeEmpty(real, change.path)
+    } else if (change.before === undefined) {
       await mkdir(dirname(target), { recursive: true })
       await writeFile(target, change.after, { flag: "wx" }).catch(() => {
         throw changed(change.to)
@@ -1675,15 +1758,7 @@ export async function writePlan(
         throw changed(change.to)
       })
       await rm(file)
-      for (let folder = dirname(change.path); folder !== "."; folder = dirname(folder)) {
-        if (
-          !(await rmdir(join(real, folder)).then(
-            () => true,
-            () => false,
-          ))
-        )
-          break
-      }
+      await removeEmpty(real, change.path)
     } else if (!(await writeAtomically(file, change.before, change.after))) throw changed(change.path)
     written++
   }

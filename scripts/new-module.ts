@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
+// The libraries a module has an entry for: angular and qwik have none yet.
 export const LIBRARIES = ["react", "vue", "preact", "svelte", "solid", "html"] as const
 
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
