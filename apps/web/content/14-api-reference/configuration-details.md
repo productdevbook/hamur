@@ -589,21 +589,17 @@ Default: `[]`.
 - The files are served in dev and copied to `.output/public/`.
 - Two sources of one path fail the build naming both. Not an array of that shape fails the load: `publicAssets must be an array of { dir, baseURL?, maxAge? }`.
 
-## Experiments and future defaults
+## Islands
 
-### `experimental.offlineRetry`
-
-Default: `false`.
-
-A navigation, prefetch or `useFetch` that failed on the network waits for `online` and tries again.
-
-### `experimental.islands`
+### `islands`
 
 Default: `false`.
 
 - `true`, or `{ libraries? }` in an html app: turns on island pages (`meta.hydrate: "islands"`), server islands (`app/server-islands/`) and `prerender: "shell"`.
 - See [Islands and streaming](/islands-and-streaming).
-- `libraries` is a list of `"react"`, `"preact"`, `"vue"`, `"svelte"` or `"solid"` and fails at load outside the html adapter: `experimental.islands.libraries is only for html apps`.
+- `libraries` is a list of `"react"`, `"preact"`, `"vue"`, `"svelte"` or `"solid"` and fails at load outside the html adapter: `islands.libraries is only for html apps`.
+
+## Experiments and future defaults
 
 ### `experimental.svelteAsync`
 
@@ -766,6 +762,12 @@ A prefetch that ran the target page's loads also runs their `head` exports and a
 Default: `true`.
 
 The browser jar follows the `cookieStore` `change` event where the browser has it, so a cookie another tab wrote reaches `useCookie` without a call to `refreshCookie`.
+
+### `app.offlineRetry`
+
+Default: `false`.
+
+A navigation, prefetch or `useFetch` that failed on the network waits for `online` and tries again, after 1, 2, 4 … 30 seconds, for up to 5 minutes. It was `experimental.offlineRetry`, which still works for one minor release and warns `HAMUR_W0252`.
 
 ### `app.data.staleTime`
 

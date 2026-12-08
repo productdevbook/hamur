@@ -1787,6 +1787,19 @@ export const DIAGNOSTICS = {
       "`hamur` runs under a Bun older than the minimum. An older Bun lacks APIs Hamur calls, and would fail on the first of them with that API's own message.",
     fix: "Run `bun upgrade`, or install a newer Bun, then run the command again.",
   },
+  HAMUR_W0252: {
+    title: "An experimental key graduated",
+    messages: ["experimental.<key> is now <new key>; rename it in hamur.config.ts"],
+    cause:
+      "The config sets a key under `experimental` that has a key of its own now. The old name still works for one minor release.",
+    fix: "Move the value to the new key the message names.",
+  },
+  HAMUR_W0253: {
+    title: "An experimental key was removed",
+    messages: ["experimental.<key> was removed in <version>: <what replaces it>"],
+    cause: "The config sets a key under `experimental` that Hamur removed. The key has no effect.",
+    fix: "Remove the key from the config. The message says what replaces it.",
+  },
   HAMUR_E1001: {
     title: "A page file has the name of a metadata file",
     messages: [
@@ -2475,10 +2488,10 @@ export const DIAGNOSTICS = {
     fix: "Rename one.",
   },
   HAMUR_E1104: {
-    title: "A server island is used without experimental.islands",
-    messages: ["<relative> needs experimental.islands"],
-    cause: "A server island component is used and `experimental.islands` is not set.",
-    fix: "Set `experimental.islands`, or rename the file so it is not a server island.",
+    title: "A server island is used without islands",
+    messages: ["<relative> needs islands"],
+    cause: "A server island component is used and `islands` is not set.",
+    fix: "Set `islands`, or rename the file so it is not a server island.",
   },
   HAMUR_E1105: {
     title: "A server island name is too long",
@@ -2618,10 +2631,10 @@ export const DIAGNOSTICS = {
     fix: "Remove `meta.serverOnly`, or use an adapter that renders them.",
   },
   HAMUR_E1127: {
-    title: "meta.hydrate is set without experimental.islands",
-    messages: ["meta.hydrate in <shown> needs experimental.islands"],
-    cause: "A page sets `meta.hydrate` and `experimental.islands` is not set.",
-    fix: "Set `experimental.islands`, or remove `meta.hydrate`.",
+    title: "meta.hydrate is set without islands",
+    messages: ["meta.hydrate in <shown> needs islands"],
+    cause: "A page sets `meta.hydrate` and `islands` is not set.",
+    fix: "Set `islands`, or remove `meta.hydrate`.",
   },
   HAMUR_E1128: {
     title: "An island page needs an adapter that renders islands",

@@ -122,7 +122,7 @@ export function checkDeprecations(root: string, pending: readonly string[] = PEN
   }
 
   for (const row of rows) {
-    const [id, , useInstead, since, removed, optIn, warns] = row.cells as [
+    const [id, deprecated, useInstead, since, removed, optIn, warns] = row.cells as [
       string,
       string,
       string,
@@ -149,8 +149,20 @@ export function checkDeprecations(root: string, pending: readonly string[] = PEN
     if (!useInstead) add(PAGE, row.line, `"${id}" has an empty "Use instead" cell`)
     const sinceOk = /^\d+\.\d+$/.test(since)
     if (!sinceOk) add(PAGE, row.line, `"${id}": "Since" must be like 1.0, got "${since}"`)
-    const removedOk = /^\d+\.0$/.test(removed) && Number.parseInt(removed) > (sinceOk ? Number.parseInt(since) : 1)
-    if (!removedOk) add(PAGE, row.line, `"${id}": "Removed in" must be a major after Since, like 2.0, got "${removed}"`)
+    if (deprecated.replaceAll("`", "").startsWith("experimental.")) {
+      const [major, minor] = since.split(".").map(Number) as [number, number]
+      const next = `${major}.${minor + 1}`
+      if (sinceOk && removed !== next)
+        add(
+          PAGE,
+          row.line,
+          `"${id}": an experimental key is "Removed in" the minor after Since, ${next}, got "${removed}"`,
+        )
+    } else {
+      const removedOk = /^\d+\.0$/.test(removed) && Number.parseInt(removed) > (sinceOk ? Number.parseInt(since) : 1)
+      if (!removedOk)
+        add(PAGE, row.line, `"${id}": "Removed in" must be a major after Since, like 2.0, got "${removed}"`)
+    }
     if (optIn !== "–" && !/^future\.[A-Za-z][\w]*$/.test(optIn))
       add(PAGE, row.line, `"${id}": "Opt in" must be "–" or a flag like future.name, got "${optIn}"`)
     if (warns !== "yes" && warns !== "editor")

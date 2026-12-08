@@ -43,7 +43,14 @@ import { spaLoaderElement } from "../shared/spa-loader.ts"
 import { defaultRootId } from "../shared/app-id.ts"
 import { siteBase } from "../shared/site.ts"
 import { withDriverPaths } from "../storage/built-in.ts"
-import { configWarnings, normalizePath, stringModuleProblem, unknownHookWarnings, validateConfig } from "./validate.ts"
+import {
+  configWarnings,
+  moveExperimentalKeys,
+  normalizePath,
+  stringModuleProblem,
+  unknownHookWarnings,
+  validateConfig,
+} from "./validate.ts"
 import { readImportSources } from "./imports.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -264,6 +271,7 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   const aboveRc = sources.slice(0, sources.length - rcFiles.length)
   const stringModule = stringModuleProblem(merged.modules)
   if (stringModule) throw new ConfigError("HAMUR_E0220", stringModule)
+  const movedWarnings = moveExperimentalKeys(merged, merge<HamurConfig>(...sources))
   const problems = [...blockProblems, ...validateConfig(merged).map((line) => withSource(line, sets, rcFiles, aboveRc))]
   if (merged.srcDir !== undefined && (await directoryProblem(srcDir))) problems.push(`srcDir does not exist: ${srcDir}`)
   if (!problems.length) {
@@ -288,7 +296,7 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   const log = buildLogger("hamur")
   if (file) log.debug("Config loaded", { file: shownPath(rootDir, file) })
   else log.debug("No config file", { rootDir })
-  for (const warning of configWarnings(merged)) log.warn(warning)
+  for (const warning of [...movedWarnings, ...configWarnings(merged)]) log.warn(warning)
   const lowerHosts = (hosts: string[] | true) => (hosts === true ? true : hosts.map((entry) => entry.toLowerCase()))
   merged.devServer = {
     ...merged.devServer!,

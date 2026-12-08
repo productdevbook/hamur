@@ -310,7 +310,7 @@ test("a second-library island of a library the page's render does not hold fails
   function Like() {}
   markIsland(Like, "islands/Like", "svelte")
   expect(() => renderIsland(app, "a", Like, {})).toThrow(
-    "Island Like is a svelte island, but experimental.islands.libraries does not list svelte",
+    "Island Like is a svelte island, but islands.libraries does not list svelte",
   )
 })
 

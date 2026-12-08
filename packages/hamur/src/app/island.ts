@@ -288,10 +288,7 @@ export function renderIsland(
       ? keys.get(component)?.entry
       : undefined
   const render = library === page.library ? page.render : entry?.renderComponent?.bind(entry)
-  if (!render)
-    throw new Error(
-      `Island ${name} is a ${library} island, but experimental.islands.libraries does not list ${library}`,
-    )
+  if (!render) throw new Error(`Island ${name} is a ${library} island, but islands.libraries does not list ${library}`)
   const attributes: Record<string, string> = {
     uid,
     component: `${chunkPrefix()}${key}`,

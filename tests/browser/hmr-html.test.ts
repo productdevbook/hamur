@@ -116,7 +116,7 @@ browserDescribe("html script-free pages · dev", () => {
         void (server = await dev("html", async (root) => {
           await Bun.write(
             join(root, "hamur.config.ts"),
-            `export default { framework: "html", experimental: { islands: true }, app: { scripts: false } };\n`,
+            `export default { framework: "html", islands: true, app: { scripts: false } };\n`,
           )
         })),
       SERVER_TIMEOUT,

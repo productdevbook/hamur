@@ -10,7 +10,10 @@ import {
 import {
   appRuleNameProblems,
   configWarnings,
+  EXPERIMENTAL_MOVED,
+  EXPERIMENTAL_REMOVED,
   isrCookieProblems,
+  moveExperimentalKeys,
   normalizePath,
   shellRuleProblems,
   stringModuleProblem,
@@ -763,10 +766,8 @@ test("each observability key names the bad value", () => {
 test("experimental is an object whose webmcp is a boolean; unknown keys warn with a hint", () => {
   expect(createDefaults(false).experimental).toEqual({
     webmcp: false,
-    offlineRetry: false,
     svelteAsync: false,
     reactCompiler: false,
-    islands: false,
     runtimeBaseURL: false,
     mcp: false,
   })
@@ -785,32 +786,30 @@ test("experimental is an object whose webmcp is a boolean; unknown keys warn wit
     `experimental.mcp must be a boolean (got "yes")`,
   ])
   expect(validateConfig({ experimental: { mcp: true } })).toEqual([])
-  expect(validateConfig({ experimental: { islands: "yes" } } as never)).toEqual([
-    `experimental.islands must be a boolean or { libraries?: string[] } (got "yes")`,
+  expect(validateConfig({ islands: "yes" } as never)).toEqual([
+    `islands must be a boolean or { libraries?: string[] } (got "yes")`,
   ])
-  expect(validateConfig({ framework: "html", experimental: { islands: { libraries: ["react", "svelte"] } } })).toEqual(
-    [],
-  )
-  expect(validateConfig({ framework: "react", experimental: { islands: { libraries: ["svelte"] } } })).toEqual([
-    "experimental.islands.libraries is only for html apps",
+  expect(validateConfig({ framework: "html", islands: { libraries: ["react", "svelte"] } })).toEqual([])
+  expect(validateConfig({ framework: "react", islands: { libraries: ["svelte"] } })).toEqual([
+    "islands.libraries is only for html apps",
   ])
-  expect(validateConfig({ framework: "html", experimental: { islands: { libraries: "react" } } } as never)).toEqual([
-    `experimental.islands.libraries must be an array of library names (got "react")`,
+  expect(validateConfig({ framework: "html", islands: { libraries: "react" } } as never)).toEqual([
+    `islands.libraries must be an array of library names (got "react")`,
   ])
   expect(
     validateConfig({
       framework: "html",
-      experimental: { islands: { libraries: ["html", "react", "react"] } },
+      islands: { libraries: ["html", "react", "react"] },
     } as never),
   ).toEqual([
-    `experimental.islands.libraries lists "html"; use react, preact, vue, svelte, solid`,
-    "experimental.islands.libraries lists react twice",
+    `islands.libraries lists "html"; use react, preact, vue, svelte, solid`,
+    "islands.libraries lists react twice",
   ])
-  expect(validateConfig({ framework: "html", experimental: { islands: { libraries: ["angular"] } } } as never)).toEqual(
-    ['experimental.islands.libraries lists angular: Angular islands need framework "angular"'],
-  )
-  expect(validateConfig({ framework: "html", experimental: { islands: { library: [] } } } as never)).toEqual([
-    "experimental.islands.library is not an option",
+  expect(validateConfig({ framework: "html", islands: { libraries: ["angular"] } } as never)).toEqual([
+    'islands.libraries lists angular: Angular islands need framework "angular"',
+  ])
+  expect(validateConfig({ framework: "html", islands: { library: [] } } as never)).toEqual([
+    "islands.library is not an option",
   ])
   expect(unknownKeyWarnings(["experimental"], [])).toEqual([])
   expect(configWarnings({ experimental: { webmcpp: true, webmcp: true, zzzzzz: 1 } } as never)).toEqual([
@@ -1669,7 +1668,7 @@ test('appId defaults to "hamur" and is lower-case letters, digits and "-", start
   ])
 })
 
-test('routeRules[...].prerender is true, false or "shell", and "shell" needs experimental.islands', () => {
+test('routeRules[...].prerender is true, false or "shell", and "shell" needs islands', () => {
   for (const prerender of [true, false, "shell"] as const)
     expect(validateConfig({ routeRules: { "/x": { prerender } } })).toEqual([])
   expect(validateConfig({ routeRules: { "/x": { prerender: "yes" } } } as never)).toEqual([
@@ -1683,8 +1682,8 @@ test('routeRules[...].prerender is true, false or "shell", and "shell" needs exp
   const react = { name: "react", shells: true }
   expect(shellRuleProblems(rules, true, react)).toEqual([])
   expect(shellRuleProblems(rules, false, react)).toEqual([
-    'routeRules["/product/**"].prerender: "shell" needs experimental.islands',
-    'routeRules["/list"].prerender: "shell" needs experimental.islands',
+    'routeRules["/product/**"].prerender: "shell" needs islands',
+    'routeRules["/list"].prerender: "shell" needs islands',
   ])
   expect(shellRuleProblems({ "/product": { prerender: "shell" } }, true, { name: "vue" })).toEqual([
     'routeRules["/product"].prerender: "shell" needs an adapter whose Await writes a held value as its fallback; vue does not, so its render would wait for the value',
@@ -2534,4 +2533,37 @@ test("skewProtection.keep above 0 needs an app.buildAssetsDir below the root", (
   expect(validateConfig({ skewProtection: { keep: 2 }, app: { buildAssetsDir: "" } })).toEqual([
     `skewProtection.keep needs an app.buildAssetsDir below the root, such as "/_hamur/" (got "")`,
   ])
+})
+
+test("a graduated key moves to its new key unless the config already sets that one, and warns either way", () => {
+  const moved = { oldFlag: "newFlag", oldDeep: "app.deep.flag" }
+  const config = { experimental: { oldFlag: true, oldDeep: 1, webmcp: true } } as never
+  const warnings = moveExperimentalKeys(config, {} as never, moved, {})
+  expect(warnings).toEqual([
+    diagnostic("HAMUR_W0252", "experimental.oldFlag is now newFlag; rename it in hamur.config.ts"),
+    diagnostic("HAMUR_W0252", "experimental.oldDeep is now app.deep.flag; rename it in hamur.config.ts"),
+  ])
+  expect(config).toEqual({ newFlag: true, app: { deep: { flag: 1 } }, experimental: { webmcp: true } } as never)
+  expect(configWarnings(config)).toEqual([])
+
+  const both = { newFlag: false, experimental: { oldFlag: true } } as never
+  expect(moveExperimentalKeys(both, { newFlag: false } as never, moved, {})).toHaveLength(1)
+  expect(both).toEqual({ newFlag: false, experimental: {} } as never)
+
+  const untouched = { experimental: { webmcp: true } } as never
+  expect(moveExperimentalKeys(untouched, {} as never, moved, {})).toEqual([])
+  expect(moveExperimentalKeys({} as never, {} as never, moved, {})).toEqual([])
+})
+
+test("a removed experimental key warns with its version and what replaces it, and is not unknown", () => {
+  const config = { experimental: { gone: true, webmcp: true } } as never
+  expect(moveExperimentalKeys(config, {} as never, {}, { gone: "1.2.0: use server.thing" })).toEqual([
+    diagnostic("HAMUR_W0253", "experimental.gone was removed in 1.2.0: use server.thing"),
+  ])
+  expect(configWarnings(config)).toEqual([])
+})
+
+test("experimental.islands and experimental.offlineRetry are the graduated keys, and nothing is removed yet", () => {
+  expect(EXPERIMENTAL_MOVED).toEqual({ islands: "islands", offlineRetry: "app.offlineRetry" })
+  expect(EXPERIMENTAL_REMOVED).toEqual({})
 })

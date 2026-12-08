@@ -276,10 +276,8 @@ test("no config file is valid and every default applies", async () => {
   expect(c.hooks).toEqual({})
   expect(c.experimental).toEqual({
     webmcp: false,
-    offlineRetry: false,
     svelteAsync: false,
     reactCompiler: false,
-    islands: false,
     runtimeBaseURL: false,
     mcp: false,
   })
@@ -1193,6 +1191,56 @@ test("a config that sets build.target logs its removal line; an unknown experime
   }
 })
 
+test("experimental.islands and experimental.offlineRetry load as islands and app.offlineRetry, and warn once each", async () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    const old = await loadConfig({
+      rootDir: await app({
+        "hamur.config.ts": `export default { framework: "html", experimental: { islands: { libraries: ["react"] }, offlineRetry: true, webmcp: true } };`,
+      }),
+    })
+    expect(old.islands).toEqual({ libraries: ["react"] })
+    expect(old.app.offlineRetry).toBe(true)
+    expect(old.experimental).toEqual({
+      webmcp: true,
+      svelteAsync: false,
+      reactCompiler: false,
+      runtimeBaseURL: false,
+      mcp: false,
+    })
+    expect(warn.mock.calls.map((call) => call.join(" "))).toEqual([
+      "[hamur] " + diagnostic("HAMUR_W0252", "experimental.islands is now islands; rename it in hamur.config.ts"),
+      "[hamur] " +
+        diagnostic("HAMUR_W0252", "experimental.offlineRetry is now app.offlineRetry; rename it in hamur.config.ts"),
+    ])
+    warn.mockClear()
+    const both = await loadConfig({
+      rootDir: await app({
+        "hamur.config.ts": `export default { framework: "react", islands: false, app: { offlineRetry: false }, experimental: { islands: true, offlineRetry: true } };`,
+      }),
+    })
+    expect([both.islands, both.app.offlineRetry]).toEqual([false, false])
+    expect(warn).toHaveBeenCalledTimes(2)
+    warn.mockClear()
+    const current = await loadConfig({
+      rootDir: await app({
+        "hamur.config.ts": `export default { framework: "react", islands: true, app: { offlineRetry: true } };`,
+      }),
+    })
+    expect([current.islands, current.app.offlineRetry]).toEqual([true, true])
+    expect(warn).not.toHaveBeenCalled()
+    await expect(
+      loadConfig({
+        rootDir: await app({
+          "hamur.config.ts": `export default { framework: "react", experimental: { offlineRetry: 1 } };`,
+        }),
+      }),
+    ).rejects.toThrow("app.offlineRetry must be a boolean (got 1)")
+  } finally {
+    warn.mockRestore()
+  }
+})
+
 test("a hooks name that HamurHooks lacks warns with a suggestion; a known name does not", async () => {
   const warn = spyOn(console, "warn").mockImplementation(() => {})
   try {
@@ -1440,26 +1488,26 @@ test("app.data merges over its defaults and refuses a negative time or an unknow
   )
 })
 
-test("app.data.refreshOnFocus is false or a finite number of ms, refreshOnReconnect and experimental.offlineRetry booleans", async () => {
+test("app.data.refreshOnFocus is false or a finite number of ms, refreshOnReconnect and app.offlineRetry booleans", async () => {
   const root = await app({
     "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": `export default { app: { data: { refreshOnFocus: 5000, refreshOnReconnect: true } }, experimental: { offlineRetry: true } };`,
+    "hamur.config.ts": `export default { app: { data: { refreshOnFocus: 5000, refreshOnReconnect: true }, offlineRetry: true } };`,
   })
   const config = await loadConfig({ rootDir: root })
-  expect([
-    config.app.data.refreshOnFocus,
-    config.app.data.refreshOnReconnect,
-    config.experimental.offlineRetry,
-  ]).toEqual([5000, true, true])
+  expect([config.app.data.refreshOnFocus, config.app.data.refreshOnReconnect, config.app.offlineRetry]).toEqual([
+    5000,
+    true,
+    true,
+  ])
   const defaults = await loadConfig({ rootDir: await app({ "package.json": pkg({ "@hamur/adapter-react": "1" }) }) })
-  expect([
-    defaults.app.data.refreshOnFocus,
-    defaults.app.data.refreshOnReconnect,
-    defaults.experimental.offlineRetry,
-  ]).toEqual([false, false, false])
+  expect([defaults.app.data.refreshOnFocus, defaults.app.data.refreshOnReconnect, defaults.app.offlineRetry]).toEqual([
+    false,
+    false,
+    false,
+  ])
   const bad = await app({
     "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": `export default { app: { data: { refreshOnFocus: true, refreshOnReconnect: "yes" } }, experimental: { offlineRetry: 1 } };`,
+    "hamur.config.ts": `export default { app: { data: { refreshOnFocus: true, refreshOnReconnect: "yes" }, offlineRetry: 1 } };`,
   })
   await expect(loadConfig({ rootDir: bad })).rejects.toThrow(
     "app.data.refreshOnFocus must be false or a finite number of milliseconds, 0 or more (got true)",
@@ -1467,7 +1515,7 @@ test("app.data.refreshOnFocus is false or a finite number of ms, refreshOnReconn
   await expect(loadConfig({ rootDir: bad })).rejects.toThrow(
     'app.data.refreshOnReconnect must be a boolean (got "yes")',
   )
-  await expect(loadConfig({ rootDir: bad })).rejects.toThrow("experimental.offlineRetry must be a boolean (got 1)")
+  await expect(loadConfig({ rootDir: bad })).rejects.toThrow("app.offlineRetry must be a boolean (got 1)")
   const infinite = await app({
     "package.json": pkg({ "@hamur/adapter-react": "1" }),
     "hamur.config.ts": `export default { app: { data: { refreshOnFocus: Infinity } } };`,

@@ -89,7 +89,7 @@ export function startPoll(ms: number, run: () => unknown): () => void {
 
 let offlineRetry: OfflineRetry | undefined
 
-/** Set by the client entry from `experimental.offlineRetry`: the waiting part, which the entry imports only when it is on. */
+/** Set by the client entry from `app.offlineRetry`: the waiting part, which the entry imports only when it is on. */
 export function setOfflineRetry(retry: OfflineRetry | undefined): void {
   offlineRetry = retry
 }
@@ -100,7 +100,7 @@ export function offlineRetryOf(): OfflineRetry | undefined {
 
 const networkErrors = new WeakSet<object>()
 
-/** Marks `error` as a failure of the transport (`fetch` rejected), which `experimental.offlineRetry` waits out. */
+/** Marks `error` as a failure of the transport (`fetch` rejected), which `app.offlineRetry` waits out. */
 export function markNetworkError(error: unknown): void {
   if (typeof error === "object" && error !== null) networkErrors.add(error)
 }

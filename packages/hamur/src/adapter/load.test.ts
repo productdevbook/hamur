@@ -251,7 +251,7 @@ test("loadIslandLibraries names a library whose adapter is not installed", async
   const root = await mkdtemp(join(tmpdir(), "hamur-adapter-"))
   dirs.push(root)
   await expect(loadIslandLibraries(root, ["react"])).rejects.toThrow(
-    "@hamur/adapter-react is not installed; experimental.islands.libraries lists react",
+    "@hamur/adapter-react is not installed; islands.libraries lists react",
   )
 })
 
@@ -259,7 +259,7 @@ test("loadIslandLibraries refuses angular before it loads the adapter", async ()
   const root = await mkdtemp(join(tmpdir(), "hamur-adapter-"))
   dirs.push(root)
   await expect(loadIslandLibraries(root, ["angular"])).rejects.toThrow(
-    'experimental.islands.libraries lists angular: Angular islands need framework "angular"',
+    'islands.libraries lists angular: Angular islands need framework "angular"',
   )
 })
 
@@ -270,9 +270,9 @@ test("loadIslandLibraries refuses two libraries that compile one extension, and 
   await library(root, "solid", [".tsx", ".jsx"])
   await library(root, "plain", [".plain"], false)
   await expect(loadIslandLibraries(root, ["react", "solid"])).rejects.toThrow(
-    "experimental.islands.libraries lists react and solid, which both compile .tsx; an island file could be either",
+    "islands.libraries lists react and solid, which both compile .tsx; an island file could be either",
   )
   await expect(loadIslandLibraries(root, ["plain"])).rejects.toThrow(
-    "experimental.islands.libraries lists plain, whose adapter renders no islands",
+    "islands.libraries lists plain, whose adapter renders no islands",
   )
 })

@@ -105,7 +105,7 @@ const MAX_ISLAND_NAME = 115
 
 /**
  * The server islands, `<islandsDir>/**` with one of `extensions`, named as `componentName` names the path; any such file without
- * `experimental.islands` (`enabled`) and two files with one name are errors naming the files from `rootDir`.
+ * `islands` (`enabled`) and two files with one name are errors naming the files from `rootDir`.
  */
 export async function scanServerIslands({
   islandsDir,
@@ -126,7 +126,7 @@ export async function scanServerIslands({
     const extension = byLength.find((ext) => rel.endsWith(ext))
     if (!extension) continue
     const file = join(islandsDir, rel)
-    if (!enabled) throw new ScanError("HAMUR_E1104", `${relative(rootDir, file)} needs experimental.islands`)
+    if (!enabled) throw new ScanError("HAMUR_E1104", `${relative(rootDir, file)} needs islands`)
     const name = componentName(rel.slice(0, -extension.length))
     if (!/^[A-Z][A-Za-z0-9]*$/.test(name)) continue
     if (name.length > MAX_ISLAND_NAME)
