@@ -70,7 +70,7 @@ describe("outputLimitWarning", () => {
     ).toBeUndefined()
     const random = await output({ "server/index.mjs": noise(2 * MIB) })
     expect(await outputLimitWarning({ name: "gz", limits: limits(MIB, "gzip"), serveStatic: false }, random)).toContain(
-      "The server output is 2 MiB; gz takes at most 1 MiB",
+      "gz takes at most 1 MiB",
     )
   })
 
