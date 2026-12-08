@@ -243,8 +243,8 @@ insert into hamur_exec (v) values ('a; -- not a comment');
           await db.transaction(async () => 1).catch((error: Error) => seen.push(error.message))
         })
         expect(seen).toEqual([
-          "db.sql was called inside db.transaction; use the tx argument",
-          "transaction cannot be nested; use the tx argument",
+          expect.stringMatching(/^HAMUR_E5536 db\.sql was called inside db\.transaction; use the tx argument; see /),
+          expect.stringMatching(/^HAMUR_E5536 transaction cannot be nested; use the tx argument; see /),
         ])
         await other.transaction(async () => {
           expect(await db.first<{ one: number }>`select 1 as one`).toEqual({ one: 1 })
@@ -265,7 +265,7 @@ insert into hamur_exec (v) values ('a; -- not a comment');
           }),
           sleep(2000).then(() => "deadlock"),
         ])
-        expect(seen).toBe("db.run was called inside db.transaction; use the tx argument")
+        expect(seen).toStartWith("HAMUR_E5536 db.run was called inside db.transaction; use the tx argument; see ")
         expect(await values()).toEqual([])
       })
 
@@ -333,7 +333,7 @@ insert into hamur_exec (v) values ('a; -- not a comment');
       })
     } else {
       test("transaction is refused: the connector has no interactive transactions", async () => {
-        await expect(db.transaction(async () => 1)).rejects.toThrow(TRANSACTION_REFUSED)
+        await expect(db.transaction(async () => 1)).rejects.toThrow(`HAMUR_E5535 ${TRANSACTION_REFUSED}; see `)
         expect(await db.first<{ one: number }>`select 1 as one`).toEqual({ one: 1 })
       })
     }

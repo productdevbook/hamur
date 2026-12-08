@@ -4409,6 +4409,86 @@ export const DIAGNOSTICS = {
       "`auth.accessTokens` is set, and the migrations of the `default` connection do not give the app the table that access tokens are stored in.",
     fix: "Add a migration that creates `access_tokens` with the columns the `@hamur/auth` reference lists.",
   },
+  HAMUR_E5110: {
+    title: "A function of @hamur/auth got an invalid argument",
+    cause:
+      "A function or handler of `@hamur/auth` (`createAccessToken`, `createTotp`, `verifyTotp`, `createAuthToken`, `sendAuthLink`, `oauthHandler`, `webAuthnRegister` and the others) got a value it does not accept. The message names the function, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5111: {
+    title: "A function of @hamur/auth needs an option that is not set",
+    cause:
+      "A handler of `@hamur/auth` needs another option or callback, such as `onSuccess`, `getCredential`, `validateUser`, `pkce` or `clientSecret`, and the app did not give it. The message names the option.",
+    fix: "Give the option the message names.",
+  },
+  HAMUR_E5112: {
+    title: "A callback of a @hamur/auth handler returned the wrong shape",
+    cause:
+      "A callback the app gave to a WebAuthn handler (`excludeCredentials`, `allowCredentials`, `getUserHandle`) returned a value of another shape than the handler reads.",
+    fix: "Return what the message asks for from the callback.",
+  },
+  HAMUR_E5113: {
+    title: "oauthHandler with form_post runs under hamur dev without https",
+    messages: [
+      '@hamur/auth: oauthHandler with responseMode "form_post" needs https under hamur dev: its flow cookie is SameSite=None, which a browser drops without Secure; set devServer.https',
+    ],
+    cause:
+      "The `form_post` response mode sets its flow cookie with `SameSite=None`, which a browser drops without `Secure`, and `hamur dev` serves plain http.",
+    fix: "Set `devServer.https`, or use the `query` response mode.",
+  },
+  HAMUR_E5114: {
+    title: "oauthHandler with form_post has no origin check that allows the provider",
+    cause:
+      "With the `form_post` response mode the provider posts to the callback route from its own origin, and the route's `originCheck.allow` does not list it, so the post is refused.",
+    fix: "Add the provider's origin to `originCheck.allow` of the callback route in `routeRules`.",
+  },
+  HAMUR_E5115: {
+    title: "requireAccessToken is used without auth.accessTokens.user",
+    messages: ["@hamur/auth: access tokens need auth.accessTokens.user in hamur.config.ts"],
+    cause: "Access tokens belong to a user, and `auth.accessTokens.user` is not set in the config.",
+    fix: "Set `auth.accessTokens.user` to the file that reads the user, or remove the access tokens.",
+  },
+  HAMUR_E5116: {
+    title: "The session user has no id an access token can use",
+    messages: ["@hamur/auth: access tokens need the session user's id, a non-empty string or a number"],
+    cause:
+      "`createAccessToken` stores the token for the session user's `id`, and the user the app put in the session has none that is a non-empty string or a number.",
+    fix: "Put a non-empty string or a number in `id` of the session user.",
+  },
+  HAMUR_E5117: {
+    title: "requireAccessToken is used on a cached or prerendered route",
+    messages: [
+      "@hamur/auth: requireAccessToken cannot be used with cache or prerender: a stored answer is not checked",
+    ],
+    cause:
+      "A cached or prerendered answer is stored once and sent without checking the token of the request that asks for it.",
+    fix: "Remove the cache or prerender rule of the route, or do not require an access token there.",
+  },
+  HAMUR_E5118: {
+    title: "The user session is written in a request with an access token",
+    messages: ["@hamur/auth: a request with an access token has no user session to write"],
+    cause: "A request with an access token has no user session, so there is nothing to write.",
+    fix: "Write the session in a request that has one, or leave the access-token request without a write.",
+  },
+  HAMUR_E5119: {
+    title: "The user session is written in a WebSocket hook",
+    messages: ["@hamur/auth: the user session is read-only in WebSocket hooks; write it in an HTTP request"],
+    cause: "A browser cannot set a cookie from a WebSocket hook, so the session is read-only there.",
+    fix: "Write the session in an HTTP request.",
+  },
+  HAMUR_E5120: {
+    title: "WebAuthn has no rpID in production",
+    messages: ["@hamur/auth: webauthn needs auth.webauthn.rpID or server.allowedHosts in production"],
+    cause:
+      "A passkey is bound to a relying party id, and in production neither `auth.webauthn.rpID` nor `server.allowedHosts` gives one.",
+    fix: "Set `auth.webauthn.rpID`, or list the host in `server.allowedHosts`.",
+  },
+  HAMUR_E5121: {
+    title: "HAMUR_KEY is not set",
+    messages: ["@hamur/auth needs HAMUR_KEY (run hamur create-key --env, or set it in the deployment)"],
+    cause: "`@hamur/auth` seals its cookies and tokens with `HAMUR_KEY`, and the run has none.",
+    fix: "Run `hamur create-key --env` for development, or set `HAMUR_KEY` in the deployment.",
+  },
   HAMUR_E5201: {
     title: "A blob option has an invalid value",
     cause: "A `blob` option has a value the module does not accept. The message names the option.",
@@ -4449,6 +4529,43 @@ export const DIAGNOSTICS = {
     ],
     cause: "The blob driver is `cloudflare-r2` and the wrangler config has no `r2_buckets` entry for its binding.",
     fix: "Add an `r2_buckets` entry with that `binding`.",
+  },
+  HAMUR_E5207: {
+    title: "A blob function got an invalid argument",
+    cause:
+      "A call on the blob store (`put`, `list`, `presign`, `ensureBlob`, `handleMultipartUpload`) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5208: {
+    title: "The s3 blob driver has no setting",
+    cause:
+      "The `s3` driver needs a bucket, an endpoint and keys, and one of them is in neither `blob` nor the environment.",
+    fix: "Set the option the message names under `blob`, or its `S3_` or `AWS_` variable.",
+  },
+  HAMUR_E5209: {
+    title: "The R2 binding of the blob driver is not in env",
+    cause: "The `cloudflare-r2` driver found no value for its binding in the Worker's `env`.",
+    fix: "Declare the binding in `r2_buckets` of the wrangler config, and set `blob.binding` to its name.",
+  },
+  HAMUR_E5210: {
+    title: "handleMultipartUpload needs direct: true on this preset",
+    cause: "The preset limits a request body, so a part of 5 MiB or more cannot pass through the server.",
+    fix: "Set `direct: true` and use the `s3` driver, so the browser sends the parts to the bucket.",
+  },
+  HAMUR_E5211: {
+    title: "handleMultipartUpload with direct: true needs the s3 driver",
+    cause: "Direct uploads are presigned requests to the bucket, and only the `s3` driver signs them.",
+    fix: 'Set `blob.driver` to `"s3"`, or remove `direct: true`.',
+  },
+  HAMUR_E5212: {
+    title: "The preset has no blob driver and blob.driver is not set",
+    cause: "`@hamur/blob` picks a driver for the preset, and this preset has no default.",
+    fix: "Set `blob.driver`.",
+  },
+  HAMUR_E5213: {
+    title: "The cloudflare-r2 blob driver is used in the prerender",
+    cause: "The prerender runs outside Cloudflare, where the `cloudflare-r2` driver cannot run.",
+    fix: "Set `blob.dev` to a driver that runs in the prerender.",
   },
   HAMUR_E5301: {
     title: "content.config.ts is missing",
@@ -5164,6 +5281,97 @@ export const DIAGNOSTICS = {
       "A file of `server/db/factories` is named for a table that the connection's migrations do not create, sits in a folder that is not a connection, or has the same name as another file of its folder. Each line is one problem.",
     fix: "Rename the file to the table, move it to the folder of its connection, or add the migration that creates the table.",
   },
+  HAMUR_E5526: {
+    title: "A db function got an invalid argument",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5527: {
+    title: "A db connector needs an option that is not set",
+    cause: "A connector needs a `path`, a `binding` or a client file, and `db.connections.<name>` gives none.",
+    fix: "Set the option the message names under the connection.",
+  },
+  HAMUR_E5528: {
+    title: "A db connection url reads an env variable that is not set",
+    messages: ['db.connections.<name>.url reads env "<NAME>", which is not set'],
+    cause: '`db.connections.<name>.url` is `env("NAME")`, and the run has no `NAME`.',
+    fix: "Set the variable in the environment.",
+  },
+  HAMUR_E5529: {
+    title: "The app names a database that db.connections does not have",
+    messages: ['No database "<name>": set db.connections.<name> in hamur.config.ts'],
+    cause: "A call asks for a database by a name that is not a key of `db.connections`.",
+    fix: "Set `db.connections.<name>` in `hamur.config.ts`, or use a name it has.",
+  },
+  HAMUR_E5530: {
+    title: "A database client file does not fit the connector",
+    cause:
+      "The file of a `client` connection does not default-export `defineDatabaseClient(...)`, its `query()` returns no `rows` array, or it has no `reserve()` where the call needs one.",
+    fix: "Fix the client as the message says.",
+  },
+  HAMUR_E5531: {
+    title: "A db connection's dialect and url differ",
+    cause: "`db.connections.<name>.dialect` names one dialect and the url's scheme belongs to another.",
+    fix: "Set `dialect` to the one the url's scheme means, or fix the url.",
+  },
+  HAMUR_E5532: {
+    title: "A d1 connection is opened under hamur dev",
+    cause: "`hamur dev` reaches D1 only through the app's wrangler, which it does not run.",
+    fix: "Set `db.connections.<name>.dev` to a `bun-sqlite` connection.",
+  },
+  HAMUR_E5533: {
+    title: "The D1 binding of a connection is not in env",
+    cause: "The `d1` connector found no value for its binding in the Worker's `env`.",
+    fix: "Declare the binding in `d1_databases` of the wrangler config, and set `db.connections.<name>.binding` to its name.",
+  },
+  HAMUR_E5534: {
+    title: "Migrations of a d1 connection are run by the app",
+    messages: ["db.connections.<name> uses d1; run wrangler d1 migrations apply or list"],
+    cause: "D1 migrations are applied by wrangler, so the app does not run them.",
+    fix: "Run `wrangler d1 migrations apply`.",
+  },
+  HAMUR_E5535: {
+    title: "db.transaction is used on d1",
+    messages: [
+      "transaction is not available on the d1 connector: D1 has no interactive transactions; use batch([...])",
+    ],
+    cause: "D1 has no interactive transactions.",
+    fix: "Use `batch([...])`.",
+  },
+  HAMUR_E5536: {
+    title: "A db call is made where its transaction does not allow it",
+    cause:
+      "A call is made inside `db.transaction` on `db` instead of `tx`, on `tx` after the transaction ended, nested, with an un-awaited query, or after a statement aborted the transaction.",
+    fix: "Use the `tx` argument inside the transaction function, and await every query in it.",
+  },
+  HAMUR_E5537: {
+    title: "A database is used after it was closed",
+    messages: ['Database "<name>" is closed'],
+    cause: "A call reached a `Database` whose `close()` already ran.",
+    fix: "Do not use the database after `close()`.",
+  },
+  HAMUR_E5538: {
+    title: "An applied migration was renamed or a new one is numbered below it",
+    cause:
+      "The migrations table holds a file under another name, or a new file is numbered below one that was applied.",
+    fix: "Give the file its old name back, or renumber the new file above the applied ones.",
+  },
+  HAMUR_E5539: {
+    title: "A migration failed",
+    cause: "A statement of a migration was refused by the database, and the migration was rolled back.",
+    fix: "Fix the statement the message shows, then run the migrations again.",
+  },
+  HAMUR_E5540: {
+    title: "A db table has no factory",
+    cause: '`factory("<table>")` was called and its file in `server/db/factories` does not exist.',
+    fix: "Write the file the message names, `server/db/factories/<table>.ts` or `<connection>/<table>.ts`.",
+  },
+  HAMUR_E5541: {
+    title: "A db factory file does not export defineFactory",
+    cause: "The factory file has no default export made by `defineFactory(...)`.",
+    fix: "Export `defineFactory(...)` as the default.",
+  },
   HAMUR_E5601: {
     title: "devtools.enabled is not a boolean",
     messages: ["devtools.enabled must be a boolean (got <show>)"],
@@ -5868,6 +6076,39 @@ export const DIAGNOSTICS = {
     cause: "`mail.dkim` is set, and `mail.transport` is not `smtp`. The HTTP providers and Cloudflare sign themselves.",
     fix: "Remove `mail.dkim` and set up DKIM at the provider, or send through `smtp`.",
   },
+  HAMUR_E6711: {
+    title: "sendMail got an invalid message",
+    cause:
+      "`sendMail` got an address, header, attachment, subject or option it does not accept. The message names the field and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6712: {
+    title: "sendMail names a template that does not exist",
+    cause: "`template` is not the name of a file in `app/mail/`.",
+    fix: "Use a name from the list in the message, or write the template.",
+  },
+  HAMUR_E6713: {
+    title: "@hamur/mail has no transport in this run",
+    messages: ["@hamur/mail has no mail.transport in this run"],
+    cause: "The run has no `mail.transport` and is not one that falls back to `outbox`.",
+    fix: "Set `mail.transport`.",
+  },
+  HAMUR_E6714: {
+    title: "The send_email binding of the Cloudflare mail transport is not in env",
+    cause: "The `cloudflare` transport found no value for its binding in the Worker's `env`.",
+    fix: "Declare the binding in `send_email` of the wrangler config, and set `mail.transport.binding` to its name.",
+  },
+  HAMUR_E6715: {
+    title: "mail.dkim.privateKey is not a PKCS #8 RSA key",
+    messages: ["mail.dkim.privateKey must be a PKCS #8 RSA private key in PEM"],
+    cause: "The key of `mail.dkim` is not a PEM that holds a PKCS #8 RSA private key.",
+    fix: "Give a PKCS #8 RSA private key in PEM.",
+  },
+  HAMUR_E6716: {
+    title: "@hamur/mail/test has no outbox to read",
+    cause: "The test did not run `setup()` of `hamur/test`, so the outbox's folder is unknown.",
+    fix: "Call `setup()` in the file, or run the tests with `hamur/test/preload`.",
+  },
   HAMUR_E6801: {
     title: "A notifications option has an invalid value",
     cause: "A `notifications` option has a value the module does not accept. The message names the option.",
@@ -5928,6 +6169,48 @@ export const DIAGNOSTICS = {
     messages: ['@hamur/notifications: table "notifications" has no column "<column>"'],
     cause: "A notification has a `database` channel, and the migrations create its table without a column it needs.",
     fix: "Add a migration that gives the table the column, as the `@hamur/notifications` reference lists it.",
+  },
+  HAMUR_E6810: {
+    title: "A function of @hamur/notifications got an invalid argument",
+    cause:
+      "`defineNotification`, `listNotifications` or a recipient got a value it does not accept. The message names the call and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6811: {
+    title: "The input of a notification is refused by its schema",
+    cause: "`notify` got an input that the notification's `input` schema does not accept.",
+    fix: "Pass an input that fits the schema. The message names the first issue.",
+  },
+  HAMUR_E6812: {
+    title: "A notification channel gave nothing to send",
+    cause: "The function of a channel returned `undefined`.",
+    fix: "Return the message the channel sends.",
+  },
+  HAMUR_E6813: {
+    title: "A notification function needs the database channel",
+    cause:
+      "A call reads or writes the inbox of a notification, and no notification of the app has the `database` channel.",
+    fix: "Add the `database` channel to the notification that fills the inbox.",
+  },
+  HAMUR_E6814: {
+    title: "The app names a notification that does not exist",
+    cause: "A call names a notification that is no file of the `notifications` folder of `server/`.",
+    fix: "Use a name from the list in the message.",
+  },
+  HAMUR_E6815: {
+    title: "The webhook secret of a recipient is not whsec_ and base64",
+    cause: "A recipient's webhook secret does not start with `whsec_` or its key is not base64.",
+    fix: "Give `whsec_` followed by the base64 of the key.",
+  },
+  HAMUR_E6816: {
+    title: "The webhook URL of a recipient is refused",
+    cause: "The URL is not one a server may call: it is not https, or it points at a private address.",
+    fix: "Use a public https URL.",
+  },
+  HAMUR_E6817: {
+    title: "@hamur/notifications/test has no deliveries to read",
+    cause: "The test did not run `setup()` of `hamur/test`, so the deliveries' folder is unknown.",
+    fix: "Call `setup()` in the file, or run the tests with `hamur/test/preload`.",
   },
 } as const satisfies Record<string, DiagnosticRow>
 

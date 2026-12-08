@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { createSqlFragment } from "hamur/server/internal"
+import { createSqlFragment, diagnostic } from "hamur/server/internal"
 import openBunSql from "../connectors/bun-sql.ts"
 import openBunSqlite from "../connectors/bun-sqlite.ts"
 import type { Connector } from "../runtime/connector.ts"
@@ -137,12 +137,12 @@ describe("cursorQuery", () => {
 
   test("an orderBy column that is no identifier is a TypeError, and so is a bad direction", () => {
     expect(() => cursorQuery({ limit: 1 }, { orderBy: [["a b", "asc"]] })).toThrow(
-      new TypeError('cursorQuery orderBy column "a b" is not an identifier'),
+      diagnostic("HAMUR_E5526", 'cursorQuery orderBy column "a b" is not an identifier'),
     )
-    expect(() => cursorQuery({ limit: 1 }, { orderBy: [['id"; drop table t; --', "asc"]] })).toThrow(TypeError)
-    expect(() => cursorQuery({ limit: 1 }, { orderBy: [["a.b.c", "asc"]] })).toThrow(TypeError)
-    expect(() => cursorQuery({ limit: 1 }, { orderBy: [["id", "up" as "asc"]] })).toThrow(TypeError)
-    expect(() => cursorQuery({ limit: 1 }, { orderBy: [] })).toThrow(TypeError)
+    expect(() => cursorQuery({ limit: 1 }, { orderBy: [['id"; drop table t; --', "asc"]] })).toThrow("HAMUR_E5526")
+    expect(() => cursorQuery({ limit: 1 }, { orderBy: [["a.b.c", "asc"]] })).toThrow("HAMUR_E5526")
+    expect(() => cursorQuery({ limit: 1 }, { orderBy: [["id", "up" as "asc"]] })).toThrow("HAMUR_E5526")
+    expect(() => cursorQuery({ limit: 1 }, { orderBy: [] })).toThrow("HAMUR_E5526")
   })
 
   test("a row without an orderBy column throws naming it", () => {
@@ -176,13 +176,13 @@ describe("cursorQuery", () => {
 
   test("a limit, page or perPage that is not a positive integer is a TypeError", () => {
     expect(() => cursorQuery({ limit: 0 }, { orderBy: ORDER })).toThrow(
-      new TypeError("cursorQuery limit must be an integer from 1"),
+      diagnostic("HAMUR_E5526", "cursorQuery limit must be an integer from 1"),
     )
     expect(() => offsetQuery({ page: 0, perPage: 10 })).toThrow(
-      new TypeError("offsetQuery page must be an integer from 1"),
+      diagnostic("HAMUR_E5526", "offsetQuery page must be an integer from 1"),
     )
     expect(() => offsetQuery({ page: 1, perPage: 0 })).toThrow(
-      new TypeError("offsetQuery perPage must be an integer from 1"),
+      diagnostic("HAMUR_E5526", "offsetQuery perPage must be an integer from 1"),
     )
   })
 

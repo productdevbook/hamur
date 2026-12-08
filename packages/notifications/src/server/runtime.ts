@@ -1,4 +1,5 @@
 /// <reference path="../env.d.ts" />
+import { DiagnosticError } from "hamur/server/internal"
 import {
   loadBroadcast,
   loadDatabase,
@@ -15,7 +16,8 @@ import { postWebhook } from "./webhook.ts"
 
 /** The rows of the database channel, imported at the first use. */
 export async function useInbox(caller: string): Promise<Inbox> {
-  if (!loadDatabase) throw new Error(`${caller} needs a notification with the database channel`)
+  if (!loadDatabase)
+    throw new DiagnosticError("HAMUR_E6813", `${caller} needs a notification with the database channel`)
   return (await loadDatabase()).inbox
 }
 
@@ -23,13 +25,14 @@ export async function useInbox(caller: string): Promise<Inbox> {
 export const deliverDeps: DeliverDeps = {
   async load(name) {
     if (!Object.hasOwn(notifications, name))
-      throw new Error(
+      throw new DiagnosticError(
+        "HAMUR_E6814",
         `Notification ${JSON.stringify(name)} not found (notifications: ${Object.keys(notifications).join(", ") || "none"})`,
       )
     return (await notifications[name]!()).default as NotificationOptions<unknown, unknown>
   },
   async deliverMail(message, delivery, log) {
-    if (!loadMail) throw new Error("the mail channel needs @hamur/mail in modules")
+    if (!loadMail) throw new DiagnosticError("HAMUR_E6804", "the mail channel needs @hamur/mail in modules")
     return (await loadMail()).deliverMail(message, delivery, log)
   },
   storeRow: async (delivery) => (await useInbox("The delivery")).add(delivery),

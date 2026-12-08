@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test"
+import { diagnostic } from "hamur/server/internal"
 import { fakeS3 } from "../../../../tests/utils/fake-s3.ts"
 import { createBlobStore } from "../runtime/store.ts"
 import { ensureBlob } from "../server/ensure.ts"
@@ -124,10 +125,11 @@ test("presign checks expiresIn, the method, the pathname and the type before sig
     "Invalid blob content type",
   )
   await expect(blob.presign("a", { method: "GET", contentType: "text/plain" })).rejects.toThrow(
-    new TypeError("presign contentType is signed on a PUT only: a GET sends no body"),
+    diagnostic("HAMUR_E5207", "presign contentType is signed on a PUT only: a GET sends no body"),
   )
   await expect(blob.presign("a", { method: "PUT", contentType: "text/plain;charset=utf-8" })).rejects.toThrow(
-    new TypeError(
+    diagnostic(
+      "HAMUR_E5207",
       'Invalid presign content type "text/plain;charset=utf-8": pass "text/plain; charset=utf-8", the form that is signed',
     ),
   )
@@ -174,4 +176,11 @@ test("the documented check of a presigned upload: presign PUT, upload, head, ens
   }
   expect(refused).toMatchObject({ status: 400, message: "File size 2.0KB is over 1KB" })
   expect(await blob.head("avatars/big.png")).toBeUndefined()
+})
+
+test("an s3 driver without a bucket or keys throws when it first runs", async () => {
+  const driver = openS3Driver({ driver: "s3", endpoint: s3.endpoint, base: "" } as never, plain)
+  await expect(driver.head("x")).rejects.toThrow(
+    diagnostic("HAMUR_E5208", "The s3 blob driver needs blob.bucket (or S3_BUCKET / AWS_BUCKET in the environment)"),
+  )
 })

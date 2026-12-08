@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { mountStorage, unmountStorage, type HamurError } from "hamur/server"
-import { sealFor } from "hamur/server/internal"
+import { DiagnosticError, diagnostic, sealFor } from "hamur/server/internal"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { event, mockAuthTemplates } from "../../test/oauth.ts"
 import { importsAuthName, sourceFiles } from "../build/single-use.ts"
@@ -15,7 +15,7 @@ const { consumeAuthToken, createAuthToken } = await import("./token.ts")
 const SPENT = [400, "Token expired or already used"] as const
 const reason = (error: unknown) => [(error as HamurError).status, (error as Error).message] as const
 const typeError = (error: unknown) =>
-  [error instanceof TypeError ? "TypeError" : String(error), (error as Error).message] as const
+  [error instanceof DiagnosticError ? error.code : String(error), (error as DiagnosticError).text] as const
 const failure = (promise: Promise<unknown>) =>
   promise.then(
     () => undefined,
@@ -27,7 +27,10 @@ describe("the session mount is checked at the first call", () => {
     await unmountStorage("session")
     const error = await failure(consumeAuthToken(event("/verify"), "x", "verify-email"))
     expect((error as Error).message).toBe(
-      "@hamur/auth: consumeAuthToken needs the session storage mount for single-use tokens; set storage.session",
+      diagnostic(
+        "HAMUR_E5103",
+        "@hamur/auth: consumeAuthToken needs the session storage mount for single-use tokens; set storage.session",
+      ),
     )
   })
 
@@ -35,7 +38,10 @@ describe("the session mount is checked at the first call", () => {
     mountStorage("session", { ...memoryDriver() })
     const error = await failure(consumeAuthToken(event("/verify"), "x", "verify-email"))
     expect((error as Error).message).toBe(
-      '@hamur/auth: single-use tokens need an atomic increment; the "session" mount uses custom on the bun preset; mount storage.session on redis, db or sqlite',
+      diagnostic(
+        "HAMUR_E5103",
+        '@hamur/auth: single-use tokens need an atomic increment; the "session" mount uses custom on the bun preset; mount storage.session on redis, db or sqlite',
+      ),
     )
   })
 })
@@ -125,25 +131,25 @@ describe("createAuthToken and consumeAuthToken", () => {
     }
   })
 
-  test("a bad purpose or ttl is the app's error, a TypeError", async () => {
+  test("a bad purpose or ttl is the app's error, HAMUR_E5110", async () => {
     expect(typeError(await failure(createAuthToken(event("/"), { purpose: "", data: 1 })))).toEqual([
-      "TypeError",
+      "HAMUR_E5110",
       'createAuthToken purpose must be 1 to 111 visible ASCII characters (got "")',
     ])
     expect(typeError(await failure(createAuthToken(event("/"), { purpose: "x".repeat(112), data: 1 })))[0]).toBe(
-      "TypeError",
+      "HAMUR_E5110",
     )
     expect(typeError(await failure(createAuthToken(event("/"), { purpose: "magic link", data: 1 })))[0]).toBe(
-      "TypeError",
+      "HAMUR_E5110",
     )
     expect(typeError(await failure(createAuthToken(event("/"), { purpose: "magic-link", data: 1, ttl: 1.5 })))).toEqual(
-      ["TypeError", "createAuthToken ttl must be a positive integer of seconds (got 1.5)"],
+      ["HAMUR_E5110", "createAuthToken ttl must be a positive integer of seconds (got 1.5)"],
     )
     expect(typeError(await failure(createAuthToken(event("/"), { purpose: "magic-link", data: 1, ttl: 0 })))[0]).toBe(
-      "TypeError",
+      "HAMUR_E5110",
     )
     expect(typeError(await failure(consumeAuthToken(event("/"), "x", undefined as unknown as string)))).toEqual([
-      "TypeError",
+      "HAMUR_E5110",
       "consumeAuthToken purpose must be 1 to 111 visible ASCII characters (got undefined)",
     ])
   })

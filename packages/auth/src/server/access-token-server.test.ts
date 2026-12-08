@@ -86,8 +86,9 @@ export const rpcSocket = defineHandler({ route: "/rpc/ws", websocket: { origin: 
 export const who = defineHandler({ route: "/who", method: "GET", raw: true, handler: (_, { event }) => identity(event) });
 export const loaded = defineHandler({ route: "/loaded", method: "GET", raw: true, handler: () => globalThis.loaded ?? {} });
 export const act = defineHandler({ route: "/act", method: "POST", raw: true, async handler(_, { event }) {
-  const { login, create, revoke, expire } = await event.request.json();
+  const { login, idless, create, revoke, expire } = await event.request.json();
   if (login) await setUserSession(event, { user: { id: login } });
+  if (idless) await setUserSession(event, { user: { name: idless } });
   if (create) return createAccessToken(event, create);
   if (revoke) await revokeAccessToken(event, revoke);
   if (expire) await useDatabase().run\`update access_tokens set expires_at = \${new Date(Date.now() - 1).toISOString()} where id = \${expire}\`;
@@ -218,7 +219,7 @@ describe("access tokens in a built app", () => {
     const answer = await fetch(`${server.origin}/session`, { method: "POST", headers: { ...bearer, cookie } })
     expect(answer.headers.getSetCookie()).toEqual([])
     expect(await answer.json()).toEqual({
-      wrote: "@hamur/auth: a request with an access token has no user session to write",
+      wrote: diagnostic("HAMUR_E5118", "@hamur/auth: a request with an access token has no user session to write"),
       user: null,
     })
   })
@@ -307,7 +308,68 @@ describe("access tokens in a built app", () => {
   test("a cached handler whose middleware the build cannot read is refused at its first call", async () => {
     const { token } = await create(await login("u1"))
     expect((await get("/cached", token)).status).toBe(500)
-    const message = "requireAccessToken cannot be used with cache or prerender"
+    const message = diagnostic(
+      "HAMUR_E5117",
+      "@hamur/auth: requireAccessToken cannot be used with cache or prerender: a stored answer is not checked",
+    )
+    for (let i = 0; i < 100 && !server.output().includes(message); i++) await Bun.sleep(20)
+    expect(server.output()).toContain(message)
+  })
+
+  test("a session user without an id gets no token", async () => {
+    const answered = await act({ idless: "ada" })
+    const cookie = answered.headers
+      .getSetCookie()
+      .map((line) => line.split(";")[0])
+      .join("; ")
+    expect((await act({ create: { name: "script" } }, { cookie })).status).toBe(500)
+    const message = diagnostic(
+      "HAMUR_E5116",
+      "@hamur/auth: access tokens need the session user's id, a non-empty string or a number",
+    )
+    for (let i = 0; i < 100 && !server.output().includes(message); i++) await Bun.sleep(20)
+    expect(server.output()).toContain(message)
+  })
+})
+
+describe("access tokens without auth.accessTokens", () => {
+  let app: FakeApp
+  let server: ServedOutput
+  beforeAll(async () => {
+    app = await createApp(
+      {
+        "app/pages/index.ts": `export default () => "home";`,
+        "server/index.ts": `import { createAccessToken, setUserSession } from "@hamur/auth/server";
+import { defineHandler } from "hamur/server";
+export const make = defineHandler({
+  route: "/make",
+  method: "POST",
+  raw: true,
+  async handler(_, { event }) {
+    await setUserSession(event, { user: { id: "u1" } });
+    return createAccessToken(event, { name: "script" });
+  },
+});
+`,
+      },
+      `import auth from "@hamur/auth";
+export default { framework: "fake", preset: "bun", modules: [auth] };`,
+    )
+    await linkPackages(app.root)
+    await build(await createContext({ rootDir: app.root }))
+    server = await serveOutput(app.root, "bun", { HAMUR_KEY: KEY })
+  }, TIMEOUT)
+  afterAll(async () => {
+    await server?.stop()
+    await app?.cleanup()
+  })
+
+  test("createAccessToken names auth.accessTokens.user", async () => {
+    expect((await fetch(`${server.origin}/make`, { method: "POST" })).status).toBe(500)
+    const message = diagnostic(
+      "HAMUR_E5115",
+      "@hamur/auth: access tokens need auth.accessTokens.user in hamur.config.ts",
+    )
     for (let i = 0; i < 100 && !server.output().includes(message); i++) await Bun.sleep(20)
     expect(server.output()).toContain(message)
   })

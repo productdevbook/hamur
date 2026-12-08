@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import {
   insertId,
   type ClientLoader,
@@ -40,13 +41,16 @@ const asError = (value: unknown) => (value instanceof Error ? value : new Error(
 
 /** The app's file, its default export `defineDatabaseClient(() => client)` called once at the connection's first query. */
 export default async function openClient({ name, dialect, client: load }: ConnectorOptions): Promise<Connector> {
-  if (!load) throw new TypeError("The client connector needs a client file")
+  if (!load) throw new DiagnosticError("HAMUR_E5527", "The client connector needs a client file")
   const at = `db.connections.${name}`
   const known = refused.get(load)
   if (known) throw known
   const factory = ((await load()) as { default?: unknown }).default
   if (typeof factory !== "function")
-    throw new TypeError(`The database client of ${at} must export default defineDatabaseClient(() => client)`)
+    throw new DiagnosticError(
+      "HAMUR_E5530",
+      `The database client of ${at} must export default defineDatabaseClient(() => client)`,
+    )
   const client = (await factory()) as DatabaseClient
   if (typeof client !== "object" || client === null || typeof client.query !== "function") {
     const error = new TypeError(
@@ -60,7 +64,8 @@ export default async function openClient({ name, dialect, client: load }: Connec
   const call = async (query: Query, text: string, params: unknown[]) => {
     const result = await query(text, params)
     if (typeof result !== "object" || result === null || !Array.isArray(result.rows)) {
-      throw new TypeError(
+      throw new DiagnosticError(
+        "HAMUR_E5530",
         `The database client of ${at} returned no rows array from query(); return { rows, changes?, lastInsertId? }`,
       )
     }
@@ -88,7 +93,7 @@ export default async function openClient({ name, dialect, client: load }: Connec
     fn: (query: Query, broken: (error: unknown) => void) => Promise<R>,
   ): Promise<R> => {
     if (typeof client.reserve !== "function")
-      throw new Error(`${needs} a client with reserve(); the client of ${at} has none`)
+      throw new DiagnosticError("HAMUR_E5530", `${needs} a client with reserve(); the client of ${at} has none`)
     const connection: Reserved = await client.reserve()
     let bad: Error | undefined
     let result: R

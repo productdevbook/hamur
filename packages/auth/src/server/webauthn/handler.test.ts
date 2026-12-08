@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, mock, test } from "bun:test"
 import { createError, mountStorage, unmountStorage, type HamurError, type HamurEvent } from "hamur/server"
-import { fromBase64Url, sealFor, toBase64Url } from "hamur/server/internal"
+import { diagnostic, fromBase64Url, sealFor, toBase64Url } from "hamur/server/internal"
 import { createEvent } from "../../../../hamur/src/server/event.ts"
 import { memoryDriver } from "../../../../hamur/src/server/storage/drivers/memory.ts"
 import { mockAuthTemplates, run, type Body } from "../../../test/oauth.ts"
@@ -112,7 +112,10 @@ describe("the session mount is checked at the first call", () => {
     await unmountStorage("session")
     const error = await run(registerHandler(), post({ step: "options", user: { userName: "ada" } }))
     expect((error as Error).message).toBe(
-      "@hamur/auth: webAuthnRegister needs the session storage mount for single-use challenges; set storage.session",
+      diagnostic(
+        "HAMUR_E5103",
+        "@hamur/auth: webAuthnRegister needs the session storage mount for single-use challenges; set storage.session",
+      ),
     )
   })
 
@@ -120,7 +123,10 @@ describe("the session mount is checked at the first call", () => {
     mountStorage("session", { ...memoryDriver() })
     const error = await run(authenticateHandler([]), post({ step: "options" }))
     expect((error as Error).message).toBe(
-      '@hamur/auth: single-use challenges need an atomic increment; the "session" mount uses custom on the bun preset; mount storage.session on redis, db or sqlite',
+      diagnostic(
+        "HAMUR_E5103",
+        '@hamur/auth: single-use challenges need an atomic increment; the "session" mount uses custom on the bun preset; mount storage.session on redis, db or sqlite',
+      ),
     )
   })
 })
@@ -128,6 +134,40 @@ describe("the session mount is checked at the first call", () => {
 describe("webAuthnRegister and webAuthnAuthenticate", () => {
   beforeAll(() => {
     mountStorage("session", memoryDriver())
+  })
+
+  test("a handler defined without what it needs, or with a wrong option, throws a coded error", () => {
+    const onSuccess = () => undefined
+    expect(() => webAuthnRegister({} as never)).toThrow(diagnostic("HAMUR_E5111", "webAuthnRegister needs onSuccess"))
+    expect(() => webAuthnAuthenticate({ onSuccess } as never)).toThrow(
+      diagnostic("HAMUR_E5111", "webAuthnAuthenticate needs getCredential"),
+    )
+    expect(() => webAuthnRegister({ onSuccess, excludeCredentials: () => [] })).toThrow(
+      diagnostic(
+        "HAMUR_E5111",
+        "webAuthnRegister excludeCredentials needs validateUser: an account's credentials are listed only for a userName validateUser accepted",
+      ),
+    )
+    expect(() => webAuthnRegister({ onSuccess, userVerification: "x" as never })).toThrow(
+      diagnostic(
+        "HAMUR_E5110",
+        'webAuthnRegister userVerification must be "required", "preferred" or "discouraged" (got "x")',
+      ),
+    )
+  })
+
+  test("a callback that returns the wrong shape throws a coded error", async () => {
+    const handler = registerHandler({ validateUser: () => undefined, excludeCredentials: () => "x" as never })
+    await expect(optionsStep(handler, { user: { userName: "ada" } })).rejects.toThrow(
+      diagnostic("HAMUR_E5112", "webAuthnRegister excludeCredentials must return an array of { id, transports? }"),
+    )
+    const handle = registerHandler({ validateUser: () => undefined, getUserHandle: () => "!" })
+    await expect(optionsStep(handle, { user: { userName: "ada" } })).rejects.toThrow(
+      diagnostic(
+        "HAMUR_E5112",
+        "webAuthnRegister getUserHandle must return a base64url user handle of 1 to 64 bytes, or undefined",
+      ),
+    )
   })
 
   test("the options step on /auth/passkey sets the __Host- flow cookie: Max-Age=300, Path=/, HttpOnly, Secure, Strict, no Domain", async () => {

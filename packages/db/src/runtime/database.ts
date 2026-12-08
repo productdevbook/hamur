@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import { withSpan } from "hamur/server"
 import type { Database, Dialect, Query, Transaction } from "../types.ts"
 import type { Connector, ConnectorSession, ReservedSession, TransactionSession } from "./connector.ts"
@@ -15,14 +16,14 @@ const detachers = new WeakMap<Database, <R>(fn: () => Promise<R>) => Promise<R>>
  */
 export function outsideTransaction<R>(db: Database, fn: () => Promise<R>): Promise<R> {
   const detach = detachers.get(db)
-  if (!detach) throw new TypeError("outsideTransaction takes a Database of @hamur/db")
+  if (!detach) throw new DiagnosticError("HAMUR_E5526", "outsideTransaction takes a Database of @hamur/db")
   return detach(fn)
 }
 
 /** Runs `fn` on one connection of `db` for a migration run; on sqlite under the process lock, so the app's statements wait. */
 export function reserveConnection<R>(db: Database, fn: (session: ReservedSession) => Promise<R>): Promise<R> {
   const reserve = reservations.get(db)
-  if (!reserve) throw new TypeError("reserveConnection takes a Database of @hamur/db")
+  if (!reserve) throw new DiagnosticError("HAMUR_E5526", "reserveConnection takes a Database of @hamur/db")
   return reserve(fn)
 }
 
@@ -147,14 +148,15 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
   }
 
   const misuse = (method: string): void => {
-    if (inside()) throw new Error(`db.${method} was called inside db.transaction; use the tx argument`)
+    if (inside())
+      throw new DiagnosticError("HAMUR_E5536", `db.${method} was called inside db.transaction; use the tx argument`)
   }
 
   const outside = async (method: string, kind: Kind | "exec", text: string, params: unknown[]): Promise<unknown> => {
     misuse(method)
     const session = await connection()
     return serial(session, () => {
-      if (closed) throw new Error(`Database "${name}" is closed`)
+      if (closed) throw new DiagnosticError("HAMUR_E5537", `Database "${name}" is closed`)
       return perform(session, kind, text, params)
     })
   }
@@ -178,9 +180,15 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
     queryList.map((query) => {
       const info = typeof query === "object" && query !== null ? queries.get(query) : undefined
       if (!info)
-        throw new TypeError(`batch takes queries of this database ("${name}"), got a value that is not a query`)
+        throw new DiagnosticError(
+          "HAMUR_E5526",
+          `batch takes queries of this database ("${name}"), got a value that is not a query`,
+        )
       if (info.core !== core)
-        throw new Error(`batch takes queries of this database ("${name}"), got one of "${info.core.name}"`)
+        throw new DiagnosticError(
+          "HAMUR_E5526",
+          `batch takes queries of this database ("${name}"), got one of "${info.core.name}"`,
+        )
       return info
     })
 
@@ -198,7 +206,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
   const transaction = async <R>(body: (session: TransactionSession) => Promise<R>): Promise<R> => {
     const session = await connection()
     return serial(session, () => {
-      if (closed) throw new Error(`Database "${name}" is closed`)
+      if (closed) throw new DiagnosticError("HAMUR_E5537", `Database "${name}" is closed`)
       return session.transaction(body)
     })
   }
@@ -215,7 +223,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
       params: info.params,
     }))
     const results = await serial(session, () => {
-      if (closed) throw new Error(`Database "${name}" is closed`)
+      if (closed) throw new DiagnosticError("HAMUR_E5537", `Database "${name}" is closed`)
       return withSpan(`db.query ${name}`, () => session.batch(statements), {
         kind: "client",
         attributes: {
@@ -231,7 +239,10 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
   const scoped = (session: TransactionSession, state: TransactionState): Transaction => {
     const live = (method: string) => {
       if (state.ended)
-        throw new Error(`tx.${method} was called after its transaction ended; run it inside the transaction function`)
+        throw new DiagnosticError(
+          "HAMUR_E5536",
+          `tx.${method} was called after its transaction ended; run it inside the transaction function`,
+        )
     }
     // A failed statement aborts a postgres transaction, whose COMMIT then rolls back without an error.
     const watched = <T>(work: Promise<T>): Promise<T> =>
@@ -266,7 +277,8 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
   const detach = async <R>(fn: () => Promise<R>): Promise<R> => {
     if (!inside()) return fn()
     if (lock && !(await connection()).concurrent) {
-      throw new Error(
+      throw new DiagnosticError(
+        "HAMUR_E5536",
         `Database "${name}" has one connection, which db.transaction holds; a storage call on it inside the transaction would wait for the transaction. Use storage before or after the transaction, or mount it on another connection (storage.<mount>.connection)`,
       )
     }
@@ -276,7 +288,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
   const reserve: Reserve = async (fn) => {
     const session = await connection()
     return serial(session, () => {
-      if (closed) throw new Error(`Database "${name}" is closed`)
+      if (closed) throw new DiagnosticError("HAMUR_E5537", `Database "${name}" is closed`)
       return session.reserve(fn)
     })
   }
@@ -298,7 +310,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
       return transaction((inner) => runAll(inner, queryList, infos))
     }) as Database["batch"],
     async transaction(fn) {
-      if (inside()) throw new Error("transaction cannot be nested; use the tx argument")
+      if (inside()) throw new DiagnosticError("HAMUR_E5536", "transaction cannot be nested; use the tx argument")
       return transaction(async (session) => {
         const own: Store = { core, active: true }
         const state: TransactionState = { ended: false }
@@ -307,9 +319,13 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
             ? transactions.run(own, () => fn(scoped(session, state)))
             : fn(scoped(session, state)))
           if (holdsQuery(result))
-            throw new Error("transaction returned a query it did not await; await it inside the transaction function")
+            throw new DiagnosticError(
+              "HAMUR_E5536",
+              "transaction returned a query it did not await; await it inside the transaction function",
+            )
           if (state.failed) {
-            throw new Error(
+            throw new DiagnosticError(
+              "HAMUR_E5536",
               "transaction was rolled back: a statement in it failed, which aborts a postgres transaction; let the error end the transaction function, or run the statement in tx.batch",
               {
                 cause: state.failed.error,

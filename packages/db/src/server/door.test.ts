@@ -1,4 +1,5 @@
 import { expect, mock, test } from "bun:test"
+import { diagnostic } from "hamur/server/internal"
 import type { HamurServer } from "hamur/server"
 import { createHooks } from "../../../hamur/src/hooks/index.ts"
 import type { ServerHooks } from "../../../hamur/src/server/plugin.ts"
@@ -51,10 +52,10 @@ test("a failing db:migrate reaches task:error; a bad payload or connection is re
     bundled.other!.pop()
   }
   await expect(runTask("db:migrate", { connection: "analytics" })).rejects.toThrow(
-    'No database "analytics": set db.connections.analytics in hamur.config.ts',
+    diagnostic("HAMUR_E5529", 'No database "analytics": set db.connections.analytics in hamur.config.ts'),
   )
   await expect(runTask("db:migrate", "default" as never)).rejects.toThrow(
-    'db:migrate takes { connection?: string } (got "default")',
+    diagnostic("HAMUR_E5526", 'db:migrate takes { connection?: string } (got "default")'),
   )
 })
 
@@ -120,7 +121,7 @@ test("api/db/tables lists the connection's tables and every connection; api/db/r
   ])
   expect(await answered(answerTables(new Request(`${DEV}/tables?connection=analytics`)))).toEqual([
     404,
-    { error: 'No database "analytics": set db.connections.analytics in hamur.config.ts' },
+    { error: diagnostic("HAMUR_E5529", 'No database "analytics": set db.connections.analytics in hamur.config.ts') },
   ])
   expect((await answerTables(new Request(`${DEV}/tables`, { method: "POST" }))).status).toBe(405)
 })
@@ -156,7 +157,7 @@ test("api/db/query runs one statement, caps the rows at 500 and refuses a second
   expect(await answered(query({ sql: "selec 1" }))).toEqual([400, { error: 'near "selec": syntax error' }])
   expect(await answered(query({ sql: "select 1" }, "analytics"))).toEqual([
     404,
-    { error: 'No database "analytics": set db.connections.analytics in hamur.config.ts' },
+    { error: diagnostic("HAMUR_E5529", 'No database "analytics": set db.connections.analytics in hamur.config.ts') },
   ])
   expect(await answered(answerQuery(new Request(`${DEV}/query`, { method: "POST", body: "select 1" })))).toEqual([
     400,
@@ -229,5 +230,7 @@ test("the door's plugin applies the migrations before the server answers, and cl
     { id: "0002", name: "more" },
   ])
   await closers.close!()
-  await expect(Promise.resolve(useDatabase().sql`select 1`)).rejects.toThrow('Database "default" is closed')
+  await expect(Promise.resolve(useDatabase().sql`select 1`)).rejects.toThrow(
+    diagnostic("HAMUR_E5537", 'Database "default" is closed'),
+  )
 })
