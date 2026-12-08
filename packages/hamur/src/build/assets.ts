@@ -92,7 +92,7 @@ function publicCssUrl(hamur: HamurContext, path: string, importer: string, resol
   if (publicFileAt(hamur, path)) return `${hamur.options.app.baseURL.replace(/\/+$/, "")}${path}`
   if (resolveAsset(hamur, path, resolveDir)) return undefined
   throw new DiagnosticError(
-    "HAMUR_E1267",
+    "HAMUR_E1346",
     `url(${path}) names no file of public/; put the file at public${path}, or write a path relative to the stylesheet`,
     importer ? { at: shownPath(hamur.options.rootDir, importer) } : undefined,
   )
