@@ -3,7 +3,7 @@ import { join } from "node:path"
 
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/
 
-export function sourceFiles(dir: string): string[] {
+export function sourceFiles(dir: string, pattern: RegExp = SOURCE_FILE): string[] {
   let entries: string[]
   try {
     entries = readdirSync(dir)
@@ -14,8 +14,8 @@ export function sourceFiles(dir: string): string[] {
   for (const name of entries.sort()) {
     if (name === "node_modules") continue
     const path = join(dir, name)
-    if (statSync(path).isDirectory()) out.push(...sourceFiles(path))
-    else if (SOURCE_FILE.test(name)) out.push(path)
+    if (statSync(path).isDirectory()) out.push(...sourceFiles(path, pattern))
+    else if (pattern.test(name)) out.push(path)
   }
   return out
 }

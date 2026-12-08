@@ -79,6 +79,8 @@ const DIAGNOSTIC_CALL = /(?<![\w$.])diagnostic\s*\(/g
 const FIRST_LITERAL = /^\s*(["'`])(HAMUR_[^"'`\s]*)\1/
 const PLAIN_ERROR = /(?<![\w$.])throw\s+new\s+Error\s*\(/g
 const PLAIN_ERROR_DIRS = ["config/", "scan/", "cli/"]
+const PLAIN_THROW = /(?<![\w$.])throw\s+new\s+(Error|TypeError|RangeError)\s*\(/g
+const COMPONENT_OR_SOURCE = /\.(?:[cm]?[jt]s|[jt]sx|svelte|vue)$/
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/
 
 interface Row {
@@ -160,6 +162,110 @@ function readTable(text: string): Row[] {
     }
   }
   return rows
+}
+
+export const PLAIN_LIST = "scripts/plain-errors.json"
+export const REASONS = ["fault", "protocol", "rethrow", "unreviewed"] as const
+export type PlainReason = (typeof REASONS)[number]
+export type PlainList = Record<string, Array<{ message: string; reason: PlainReason }>>
+
+export interface PlainThrow {
+  file: string
+  line: number
+  class: string
+  message: string
+}
+
+/** The first argument of the call whose `(` is at `open`, as written, with a lone string literal unquoted. */
+function firstArgument(kept: string, blank: string, open: number): string {
+  let depth = 0
+  let end = open + 1
+  for (; end < blank.length; end++) {
+    const char = blank[end]
+    if (char === "(" || char === "[" || char === "{") depth++
+    else if (char === ")" || char === "]" || char === "}") {
+      if (depth-- === 0) break
+    } else if (char === "," && depth === 0) break
+  }
+  const text = kept
+    .slice(open + 1, end)
+    .replace(/\s+/g, " ")
+    .trim()
+  const lone = /^(["'`])((?:(?!\1).)*)\1$/.exec(text)
+  return lone && !(lone[1] === "`" && lone[2]!.includes("${")) ? lone[2]! : text
+}
+
+export function plainThrows(root: string): PlainThrow[] {
+  const found: PlainThrow[] = []
+  for (const dir of packageDirs(root)) {
+    for (const file of sourceFiles(join(dir, "src"), COMPONENT_OR_SOURCE)) {
+      const path = relative(root, file).split("\\").join("/")
+      if (TEST_FILE.test(path)) continue
+      const text = readFileSync(file, "utf8")
+      const kept = mask(text, true)
+      const blank = mask(text, false)
+      for (const match of blank.matchAll(PLAIN_THROW))
+        found.push({
+          file: path,
+          line: lineOf(kept, match.index!),
+          class: match[1]!,
+          message: firstArgument(kept, blank, match.index! + match[0].length - 1),
+        })
+    }
+  }
+  return found
+}
+
+export function readPlainList(root: string): PlainList {
+  const path = join(root, PLAIN_LIST)
+  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as PlainList) : {}
+}
+
+export function checkPlainErrors(root: string, list: PlainList = readPlainList(root)): Violation[] {
+  const violations: Violation[] = []
+  const add = (file: string, line: number, detail: string) => violations.push({ file, line, detail })
+  const unused = new Map<string, Map<string, number>>()
+  for (const [file, entries] of Object.entries(list)) {
+    const counts = new Map<string, number>()
+    for (const entry of entries) {
+      if (!REASONS.includes(entry.reason))
+        add(PLAIN_LIST, 1, `${file}: "${entry.message}" has reason "${entry.reason}"; use ${REASONS.join(", ")}`)
+      counts.set(entry.message, (counts.get(entry.message) ?? 0) + 1)
+    }
+    unused.set(file, counts)
+  }
+  for (const found of plainThrows(root)) {
+    const counts = unused.get(found.file)
+    const left = counts?.get(found.message) ?? 0
+    if (left > 0) counts!.set(found.message, left - 1)
+    else
+      add(
+        found.file,
+        found.line,
+        `a plain ${found.class}: throw a coded error, or list it in ${PLAIN_LIST} with its reason`,
+      )
+  }
+  for (const [file, counts] of unused)
+    for (const [message, left] of counts)
+      for (let i = 0; i < left; i++) add(file, 1, `"${message}" is listed but not thrown`)
+  return violations
+}
+
+/** Counts of the listed plain errors by package and reason, as lines of text. */
+export function plainCounts(list: PlainList): string[] {
+  const table = new Map<string, Record<string, number>>()
+  for (const [file, entries] of Object.entries(list)) {
+    const name = file.split("/")[1] ?? file
+    const row = table.get(name) ?? {}
+    for (const entry of entries) row[entry.reason] = (row[entry.reason] ?? 0) + 1
+    table.set(name, row)
+  }
+  return [...table.entries()].sort().map(([name, row]) => {
+    const total = Object.values(row).reduce((sum, n) => sum + n, 0)
+    return `${name}: ${total} (${REASONS.filter((r) => row[r])
+      .map((r) => `${r} ${row[r]}`)
+      .join(", ")})`
+  })
 }
 
 export function checkDiagnostics(root: string, pending: readonly string[] = PENDING, pages = true): Violation[] {
@@ -311,7 +417,13 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
 }
 
 if (import.meta.main) {
-  const violations = checkDiagnostics(process.cwd())
+  if (process.argv.includes("--plain")) {
+    const list = readPlainList(process.cwd())
+    for (const line of plainCounts(list)) console.log(line)
+    console.log(`total: ${Object.values(list).reduce((sum, entries) => sum + entries.length, 0)}`)
+    process.exit(0)
+  }
+  const violations = [...checkDiagnostics(process.cwd()), ...checkPlainErrors(process.cwd())]
   for (const v of violations) console.error(`${v.file}:${v.line} ${v.detail}`)
   if (violations.length > 0) process.exit(1)
 }
