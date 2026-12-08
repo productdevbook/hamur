@@ -144,9 +144,9 @@ export function getRequestURL(event: HamurEvent): URL {
   const state = eventInternals(event)
   if (state.origin) return withOrigin(url, state.origin)
   if (!state.trustProxy) return url
-  const proto = firstEntry(event.request.headers.get("x-forwarded-proto"))?.toLowerCase()
+  const proto = firstEntry(requestHeaders(event.request).get("x-forwarded-proto"))?.toLowerCase()
   if (proto === "http" || proto === "https") url.protocol = `${proto}:`
-  const host = firstEntry(event.request.headers.get("x-forwarded-host"))
+  const host = firstEntry(requestHeaders(event.request).get("x-forwarded-host"))
   if (host && HOST.test(host) && listedHost(host, state.allowedHosts)) {
     url.host = host
     if (!/:\d+$/.test(host)) url.port = ""

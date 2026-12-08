@@ -3074,11 +3074,18 @@ export function createAppHandler({
       unwatch: () => {},
     }
     window.unwatch = watchRequest(event.request, (what, stack) => {
-      const current = requestStore()?.event
-      if (window.loads > 0 || (current !== undefined && window.views.has(current))) guard(what, stack)
+      if (window.loads > 0 || pendingView(window)) guard(what, stack)
     })
     staticWindows.set(event, window)
     return window
+  }
+
+  /** Inside a pending `blocking = false` load; without an async context nothing tells it from the render, so any read while one is pending. */
+  function pendingView(window: StaticWindow): boolean {
+    if (window.views.size === 0) return false
+    if (!requestContext) return true
+    const current = requestStore()?.event
+    return current !== undefined && window.views.has(current)
   }
 
   function settleStatic(event: HamurEvent, window: StaticWindow): void {

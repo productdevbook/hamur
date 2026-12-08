@@ -27,7 +27,7 @@ import { memoryDriver } from "../server/storage/drivers/memory.ts"
 import { mountStorage } from "../server/storage/index.ts"
 import type { LogRecord } from "../log/index.ts"
 import type { HamurServer } from "../server/plugin.ts"
-import { cachedHandler, invalidateRouteCache } from "../server/cache.ts"
+import { cachedHandler, defineCachedFunction, invalidateRouteCache } from "../server/cache.ts"
 import { $fetch, createFetch } from "../server/fetch.ts"
 import { FetchError } from "../shared/fetch.ts"
 import { isStreamBody, NOOP_SPAN, withSpan } from "../server/telemetry/trace.ts"
@@ -42,6 +42,11 @@ import { getRequestHeader, getRequestIP, setHeader, setResponseStatus, useGlobal
 import { eventHandler, isBufferedBody, isReadyBody } from "../server/handler.ts"
 import { keepImports } from "../shared/memo-import.ts"
 import { getCookie, setCookie } from "../server/cookie.ts"
+import { getChunkedCookie } from "../server/chunked-cookie.ts"
+import { requireBasicAuth } from "../server/crypto/basic-auth.ts"
+import { requireBearerToken } from "../server/crypto/bearer.ts"
+import { requireJWT } from "../server/crypto/jwt.ts"
+import { accepts } from "../server/request-guards.ts"
 import { csrf } from "../server/csrf.ts"
 import { useSession } from "../server/session.ts"
 import { parse } from "../shared/serialize.ts"
@@ -6105,6 +6110,7 @@ describe("ensureStatic", () => {
     'export const me = async ({ fetch }) => keep(await fetch("/api/me").catch(() => null))',
     'import { user } from "../../node_modules/auth-lib/index.js"',
     'export const tail = ({ event }) => event.request.headers.get("x-tenant")',
+    "export const guarded = (check) => async ({ event }) => { await check(event); return { ok: true } }",
   ].join("\n")
   const directLoads = async () => {
     const app = await createApp({
@@ -6121,7 +6127,13 @@ describe("ensureStatic", () => {
     load: Mod["load"],
     dev = false,
     lines: string[] = [],
-    options: { blocking?: false; slot?: Mod["load"]; render?: (ctx: RenderContext) => Promise<{ body: string }> } = {},
+    options: {
+      blocking?: false
+      slot?: Mod["load"]
+      render?: (ctx: RenderContext) => Promise<{ body: string }>
+      trustProxy?: true
+      noContext?: true
+    } = {},
   ) => {
     const page: LazyRoute = { ...route(load), loaderFile: file }
     if (options.blocking === false) {
@@ -6131,7 +6143,8 @@ describe("ensureStatic", () => {
     if (options.slot) page.slots = { side: { routes: [{ ...route(options.slot), name: "x@side", loaderFile: file }] } }
     return createAppHandler({
       routes: [page],
-      asyncContext: () => new AsyncLocalStorage<RequestStore>(),
+      ...(options.noContext ? {} : { asyncContext: () => new AsyncLocalStorage<RequestStore>() }),
+      server: { asyncContext: !options.noContext, ...(options.trustProxy ? { trustProxy: true } : {}) },
       adapter: options.render ? { render: options.render } : adapter,
       rootId: "r",
       manifest: ENTRY_MANIFEST,
@@ -6237,6 +6250,53 @@ describe("ensureStatic", () => {
     const { file, loads } = await directLoads()
     expect((await prerendered(directHandler(file, loads.tail))).list).toEqual([
       expect.stringContaining('app/pages/x.load.ts reads the header "x-tenant"; a static page cannot read the request'),
+    ])
+  })
+
+  test("without an async context a pending blocking = false load's direct read still counts", async () => {
+    const { file, loads } = await directLoads()
+    const built = await prerendered(directHandler(file, loads.late, false, [], { blocking: false, noContext: true }))
+    expect(built.list).toEqual([READ('the header "x-tenant"', "app/pages/x.load.ts:15")])
+  })
+
+  test("a cached function a load calls reads only the headers its fork copies, which is not a read for the visitor", async () => {
+    mountStorage("static-guard-cache", memoryDriver())
+    const getPosts = defineCachedFunction(async () => ({ posts: 1 }), { maxAge: 60, base: "static-guard-cache" })
+    const { file } = await directLoads()
+    const built = await prerendered(
+      directHandler(file, () => getPosts(), false, [], { trustProxy: true }),
+      {
+        "x-forwarded-host": "a.example",
+        "x-forwarded-proto": "https",
+      },
+    )
+    expect(built).toEqual({ status: 200, list: [] })
+  })
+
+  test.each([
+    [
+      "requireBasicAuth",
+      (event: HamurEvent) => requireBasicAuth(event, { username: "u", password: "p" }),
+      'the header "authorization"',
+    ],
+    [
+      "requireBearerToken",
+      (event: HamurEvent) => requireBearerToken(event, { token: "t" }),
+      'the header "authorization"',
+    ],
+    [
+      "requireJWT",
+      (event: HamurEvent) => requireJWT(event, { key: "k".repeat(32), algorithms: ["HS256"] }),
+      'the header "authorization"',
+    ],
+    ["getChunkedCookie", (event: HamurEvent) => getChunkedCookie(event, "big"), 'the cookie "big"'],
+    ["accepts", (event: HamurEvent) => accepts(event, "language", ["en"]), 'the header "accept-language"'],
+  ] as const)("%s called from an app's load counts", async (_name, check, what) => {
+    const { file, loads } = await directLoads()
+    const guarded = loads.guarded as unknown as (check: (event: HamurEvent) => unknown) => Mod["load"]
+    const built = await prerendered(directHandler(file, guarded(check)), { authorization: "Bearer t", cookie: "big=1" })
+    expect(built.list).toEqual([
+      expect.stringContaining(`app/pages/x.load.ts reads ${what}; a static page cannot read the request`),
     ])
   })
 
