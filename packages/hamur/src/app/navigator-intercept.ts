@@ -1,0 +1,133 @@
+import type { RenderTree } from "../adapter/types.ts"
+import type { Attempt, EntryState, GoOptions, Intercepted, NavigatorHost } from "./navigator-host.ts"
+
+/**
+ * A navigation to `url` that keeps the page on screen and puts the intercepting chain in its owner's slot, with
+ * `route` the intercepted route; its `load`s run here. A pop (`pop`) writes no entry; a failure loads `url` as a document.
+ */
+export type ShowIntercept = (
+  id: number,
+  url: URL,
+  target: Intercepted,
+  record: Attempt,
+  options: GoOptions,
+  pop: EntryState | undefined,
+  current: AbortController,
+) => Promise<void>
+
+export function createIntercept(host: NavigatorHost): ShowIntercept {
+  const {
+    app,
+    entries,
+    middleware,
+    guards,
+    named,
+    baseURL,
+    base,
+    createRouteContextValues,
+    toPageError,
+    navigationError,
+    logShownError,
+    loadDocument,
+    go,
+    setState,
+    loadModules,
+    resolveSearch,
+    toResolvedRoute,
+    beforeNavigate,
+    blocked,
+    settle,
+    runMiddleware,
+    isLocation,
+    redirectTo,
+    isRewrite,
+    assertSameOrigin,
+    resolveRedirect,
+    loadBoundaries,
+    loadTemplates,
+    localData,
+    appTarget,
+    renderTree,
+    addStyles,
+    targetCss,
+    writeEntry,
+    withEntry,
+    repaint,
+    afterNavigate,
+  } = host
+
+  return async function showIntercept(id, url, target, record, options, pop, current) {
+    const stale = () => current.signal.aborted || id !== host.counter || host.destroyed
+    const { match } = target
+    const context = createRouteContextValues()
+    const leave = (error?: unknown) => {
+      if (stale()) return
+      if (error !== undefined) {
+        record.error = toPageError(error)
+        navigationError(error, "navigation", record.to)
+        logShownError(error)
+      }
+      host.unloading = true
+      return pop ? loadDocument(entries.location, "reload") : loadDocument(url.href)
+    }
+    const follow = (next: string) => {
+      record.done = true
+      if (host.attempt === record) host.attempt = undefined
+      return void go(next, { replace: pop !== undefined || options.replace, type: "goto", parent: record }, false)
+    }
+    setState({
+      state: "loading",
+      to: `${url.pathname}${url.search}${url.hash}`,
+      type: record.nav.type,
+      from: record.from,
+      complete: record.nav.complete,
+    })
+    let tree: RenderTree
+    let loaded: Record<string, unknown>
+    try {
+      const modules = await loadModules(match.chain)
+      const route = (record.to = record.nav.to = await resolveSearch(toResolvedRoute(url, match, modules), modules))
+      if (stale()) return
+      if (!pop && (beforeNavigate(record) || (await blocked(record, stale, undefined))))
+        return void (stale() || settle(record, { failure: { type: "cancelled" } }))
+      let redirect = await runMiddleware(middleware, modules, route, host.currentRoute, {
+        state: app.state,
+        app,
+        context,
+      })
+      for (const { fn } of redirect === undefined ? [...guards] : []) {
+        const answer = await fn(route, record.from)
+        if (answer === false) redirect = false
+        else if (typeof answer === "string" || isLocation(answer)) redirect = redirectTo(answer)
+        if (redirect !== undefined) break
+      }
+      if (stale()) return
+      if (redirect === false) return void settle(record, { failure: { type: "cancelled" } })
+      if (isRewrite(redirect)) return leave()
+      if (redirect) return follow(assertSameOrigin(resolveRedirect(redirect, named, baseURL), base).to)
+      const [boundaries, templates] = await Promise.all([loadBoundaries(match.chain), loadTemplates(match.chain)])
+      const data = await localData(match.chain, url, route, new Set(), () => undefined, current.signal, context)
+      if (data.type === "redirect") return stale() ? undefined : follow(appTarget(data.to, true))
+      if (data.type !== "data") return leave(data.type === "error" ? data.error : undefined)
+      loaded = data.data
+      tree = { ...renderTree(match, modules, undefined, undefined, boundaries, templates, route), route }
+      await addStyles(id, targetCss(match.chain, undefined))
+    } catch (error) {
+      return leave(error)
+    }
+    if (stale()) return
+    host.navigated = true
+    if (pop) {
+      host.key = pop.hamurKey ?? host.key
+      host.index = pop.hamurIndex ?? host.index
+      host.entryType = "pop"
+    } else writeEntry(url.href, options.replace, options.state, { hamurBackground: host.rendered })
+    host.interception = { owner: target.owner, slot: target.slot, tree, data: loaded }
+    host.currentRoute = withEntry(host.currentRoute!)
+    if (!(await repaint(stale, host.shownPayload))) return
+    record.committed = true
+    setState({ state: "idle" })
+    afterNavigate(record.nav)
+    settle(record, { commit: true })
+  }
+}

@@ -691,12 +691,16 @@ describe("client features reach the client only when asked for", () => {
     { file: "app/transition.ts", marker: "out-in" },
     { file: "app/view-transition.ts", marker: "hamurDirection" },
     { file: "app/keepalive.ts", marker: undefined },
+    { file: "app/navigator-refresh.ts", marker: undefined },
+    { file: "app/navigator-shallow.ts", marker: undefined },
   ]
+  const BUILD_ONLY = ["app/navigator-intercept.ts", "app/navigator-pending.ts"]
   const RULES_MARKER = "the method is upper case"
 
   async function built(
     label: string,
     config: string,
+    files: Record<string, string> = {},
   ): Promise<{ metafile: Bun.BuildMetafile; closure: Set<string>; texts: Map<string, string> }> {
     const root = await mkdtemp(join(tmpdir(), `hamur-features-${label}-`))
     roots.push(root)
@@ -708,6 +712,10 @@ describe("client features reach the client only when asked for", () => {
       join(root, "app/pages/asks.ts"),
       `export const meta = { pageTransition: { name: "fade" }, viewTransition: true, keepalive: true };\nexport default () => "asks";\n`,
     )
+    for (const [file, text] of Object.entries(files)) {
+      await mkdir(join(root, file, ".."), { recursive: true })
+      await writeFile(join(root, file), text)
+    }
     await linkPackages(root)
     const hamur = await createContext({ rootDir: root, dev: false })
     const outputs = await build(hamur)
@@ -720,7 +728,7 @@ describe("client features reach the client only when asked for", () => {
     return { metafile, closure: staticClosure(metafile), texts }
   }
 
-  test("with the config off and meta.pageTransition, meta.viewTransition and meta.keepalive on a page, each module is a chunk the entry's closure does not import; offline retry and the route-rule app options are not in the client", async () => {
+  test("with the config off and meta.pageTransition, meta.viewTransition and meta.keepalive on a page, each module, the navigator's refresh and its shallow navigation are chunks the entry's closure does not import; offline retry, the route-rule app options, intercepting routes and pending components are not in the client", async () => {
     const { metafile, closure, texts } = await built("off", "")
     for (const { file, marker } of RUN_TIME) {
       const held = holders(metafile, file)
@@ -735,7 +743,11 @@ describe("client features reach the client only when asked for", () => {
             found: false,
           })
     }
-    expect(Object.keys(metafile.inputs).filter((input) => input.endsWith("hamur/src/app/offline-retry.ts"))).toEqual([])
+    for (const file of ["app/offline-retry.ts", ...BUILD_ONLY])
+      expect({
+        file,
+        inputs: Object.keys(metafile.inputs).filter((input) => input.endsWith(`hamur/src/${file}`)),
+      }).toEqual({ file, inputs: [] })
     for (const [path, text] of texts)
       expect({ path, found: text.includes(RULES_MARKER) }).toEqual({ path, found: false })
   }, 180_000)
@@ -759,12 +771,16 @@ describe("client features reach the client only when asked for", () => {
     }
   }, 180_000)
 
-  test("with app.pageTransition, app.viewTransition, app.keepalive, experimental.offlineRetry and a rule that sets scripts on, the entry's closure holds every feature", async () => {
+  test("with app.pageTransition, app.viewTransition, app.keepalive, app.data.refreshOnFocus, experimental.offlineRetry and a rule that sets scripts on, the entry's closure holds every feature but shallow navigation, which only a run-time switch asks for", async () => {
     const { metafile, closure, texts } = await built(
       "on",
-      `app: { pageTransition: { name: "page" }, viewTransition: true, keepalive: true }, experimental: { offlineRetry: true }, routeRules: { "/legal": { scripts: false } }`,
+      `app: { pageTransition: { name: "page" }, viewTransition: true, keepalive: true, data: { refreshOnFocus: 1000 } }, experimental: { offlineRetry: true }, routeRules: { "/legal": { scripts: false } }`,
     )
-    for (const file of [...RUN_TIME.map(({ file }) => file), "app/offline-retry.ts"]) {
+    expect(holders(metafile, "app/navigator-shallow.ts").filter((path) => closure.has(path))).toEqual([])
+    for (const file of [
+      ...RUN_TIME.map(({ file }) => file).filter((file) => file !== "app/navigator-shallow.ts"),
+      "app/offline-retry.ts",
+    ]) {
       expect({ file, static: holders(metafile, file).some((path) => closure.has(path)) }).toEqual({
         file,
         static: true,
@@ -778,6 +794,22 @@ describe("client features reach the client only when asked for", () => {
           found: true,
         })
     expect([...closure].some((path) => texts.get(path)?.includes(RULES_MARKER))).toBe(true)
+  }, 180_000)
+
+  test("with an intercepting route and a pending component in the route tree, the entry's closure holds the navigator's parts for them", async () => {
+    const { metafile, closure } = await built("routes", "", {
+      "app/pages/feed.ts": `export default () => "feed";\n`,
+      "app/pages/feed/@modal/default.ts": `export default () => "";\n`,
+      "app/pages/feed/@modal/(..)photo/[id].ts": `export default () => "modal";\n`,
+      "app/pages/photo/[id].ts": `export default () => "photo";\n`,
+      "app/pages/slow.ts": `export default () => "slow";\n`,
+      "app/pages/slow.pending.ts": `export default () => "loading";\n`,
+    })
+    for (const file of BUILD_ONLY)
+      expect({ file, static: holders(metafile, file).some((path) => closure.has(path)) }).toEqual({
+        file,
+        static: true,
+      })
   }, 180_000)
 })
 
