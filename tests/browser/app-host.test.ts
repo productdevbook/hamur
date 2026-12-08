@@ -18,9 +18,10 @@ async function installBadge(root: string): Promise<void> {
   await writeFile(join(dist, "badge.qwik.mjs"), compiled.get(join(root, "qwik-badge/src/badge.tsx"))!)
 }
 
+/** Qwik's client starts on the first event, so its page is settled by the load event alone. */
 const APPS = [
-  { fixture: "qwik-build", prepare: installBadge },
-  { fixture: "layout-angular", prepare: async () => {} },
+  { fixture: "qwik-build", prepare: installBadge, settles: false },
+  { fixture: "layout-angular", prepare: async () => {}, settles: true },
 ]
 
 /** Records every `securitypolicyviolation` of the page, from before its first script runs. */
@@ -32,7 +33,7 @@ async function watchViolations(page: Page): Promise<() => Promise<string[]>> {
 }
 
 browserDescribe("<hamur-app> is no box of its own", () => {
-  for (const { fixture, prepare } of APPS) {
+  for (const { fixture, prepare, settles } of APPS) {
     describe(`${fixture} · server.csp with nonces`, () => {
       let server: Awaited<ReturnType<typeof previewFixture>> | undefined
       const target = {
@@ -56,7 +57,7 @@ browserDescribe("<hamur-app> is no box of its own", () => {
         target,
         async (page) => {
           const violations = await watchViolations(page)
-          await page.goto("/column")
+          await (settles ? page.goto("/column") : page.gotoScriptFree("/column"))
           expect(await page.evaluate<string>(`getComputedStyle(document.querySelector("hamur-app")).display`)).toBe(
             "contents",
           )
