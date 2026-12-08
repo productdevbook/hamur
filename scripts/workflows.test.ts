@@ -365,6 +365,13 @@ describe("the benchmark README", () => {
     expect(run.steps[formatted]!.if).toBe("always()")
   })
 
+  test("prints the compare URL when the repository refuses a pull request from Actions", () => {
+    const script = pr.steps.find(({ run }) => run?.includes("gh pr create"))!.run!
+    expect(script).toContain("if ! gh pr create")
+    expect(script).toContain("/compare/$GITHUB_REF_NAME...$branch")
+    expect(script).toContain("::notice")
+  })
+
   test("uses the actions that check.yml pins, and the runner label names the machine line", () => {
     const pinned = (name: string) =>
       check.jobs.browser!.steps.flatMap(({ uses }) => (uses?.startsWith(`${name}@`) ? uses : []))[0]

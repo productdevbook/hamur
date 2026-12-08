@@ -111,4 +111,8 @@ jobs:
 
           Close and reopen to run \`check\`.
           BODY
-          gh pr create --base "$GITHUB_REF_NAME" --head "$branch" --title "docs: refresh the benchmark tables" --body-file body.md
+          if ! gh pr create --base "$GITHUB_REF_NAME" --head "$branch" --title "docs: refresh the benchmark tables" --body-file body.md; then
+            compare="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$GITHUB_REF_NAME...$branch?expand=1"
+            echo "::notice title=Open the pull request by hand::The branch $branch is pushed; the repository does not let Actions create pull requests. Open $compare"
+            echo "The branch \`$branch\` is pushed. Open the pull request: $compare" >> "$GITHUB_STEP_SUMMARY"
+          fi
