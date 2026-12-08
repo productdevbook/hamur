@@ -6,7 +6,7 @@ import type { MdHeading } from "../markdown/ast.ts"
 import { splitFrontmatter } from "../markdown/frontmatter.ts"
 import { HEADING_LINK_DEPTH, TOC_DEFAULTS, type MarkdownAttacher, type MarkdownOptions } from "../markdown/options.ts"
 import { createSlugger } from "../markdown/slug.ts"
-import { toc } from "../markdown/toc.ts"
+import { toc, type TocLink } from "../markdown/toc.ts"
 import { isMdxPage, markdownPageMeta, metaExport } from "../scan/markdown-pages.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { DiagnosticError } from "../shared/diagnostics.ts"
@@ -178,8 +178,24 @@ function isPage(hamur: HamurContext, file: string): boolean {
   return files.has(file)
 }
 
+/** What `useMarkdownPage()` reads of a Markdown or MDX page. */
+export interface MdxMarkdownPage {
+  frontmatter: Record<string, unknown>
+  headings: MdHeading[]
+  toc: TocLink[]
+}
+
+interface Compiled {
+  module: string
+  markdownPage: MdxMarkdownPage
+}
+
 /** The module of one `.mdx` file: MDX's output with `frontmatter` and `markdownPage`, and for a page `meta` and the adapter's page wrapper. */
 export async function mdxModule(hamur: HamurContext, file: string, source: string, dev: boolean): Promise<string> {
+  return (await compileMdx(hamur, file, source, dev)).module
+}
+
+async function compileMdx(hamur: HamurContext, file: string, source: string, dev: boolean): Promise<Compiled> {
   const { rootDir, markdown } = hamur.options
   const shown = shownPath(rootDir, file)
   const mdx = hamur.adapter.mdx
@@ -226,11 +242,12 @@ export async function mdxModule(hamur: HamurContext, file: string, source: strin
   }
   const json = (value: unknown) => JSON.stringify(value)
   const contents = markdown.toc === false ? [] : toc(headings, { depth: markdown.toc?.depth ?? TOC_DEFAULTS.depth })
+  const markdownPage: MdxMarkdownPage = { frontmatter, headings, toc: contents }
   const exports = [
     `export const frontmatter = ${json(frontmatter)};`,
     `export const markdownPage = { frontmatter, headings: ${json(headings)}, toc: ${json(contents)} };`,
   ]
-  if (!page) return `${code}\n${exports.join("\n")}\n`
+  if (!page) return { module: `${code}\n${exports.join("\n")}\n`, markdownPage }
   if (!found.content) throw new Error(`${shown}: MDX's output has no "export default function ${CONTENT}"`)
   const head = (frontmatter.meta as { head?: { title?: unknown } } | undefined)?.head
   const title =
@@ -242,7 +259,7 @@ export async function mdxModule(hamur: HamurContext, file: string, source: strin
           ? undefined
           : headings.find((heading) => heading.depth === 1)?.text
   const description = typeof frontmatter.description === "string" ? frontmatter.description : undefined
-  return [
+  const module = [
     code,
     ...exports,
     metaExport(meta!).trimEnd(),
@@ -253,6 +270,7 @@ export async function mdxModule(hamur: HamurContext, file: string, source: strin
     }),
     "",
   ].join("\n")
+  return { module, markdownPage }
 }
 
 const onTarget = (target: TransformOptions["target"], side: BuildTarget): boolean =>
@@ -278,13 +296,30 @@ async function compiledByTransform(hamur: HamurContext, code: string, ctx: StepC
   return false
 }
 
-const outputs = new WeakMap<HamurContext, Map<string, { key: string; out: Promise<string> }>>()
+const outputs = new WeakMap<HamurContext, Map<string, { key: string; out: Promise<Compiled> }>>()
+
+/** The compile of `path` for `code`, once per `HamurContext` for both build sides and for whoever asks for its `markdownPage`. */
+function compiled(hamur: HamurContext, path: string, code: string, dev: boolean): Promise<Compiled> {
+  const memo = outputs.get(hamur) ?? new Map<string, { key: string; out: Promise<Compiled> }>()
+  outputs.set(hamur, memo)
+  const key = `${Bun.hash(code).toString(36)}:${dev}:${isPage(hamur, path)}:${mdxProvider(hamur) ?? ""}`
+  let entry = memo.get(path)
+  if (entry?.key !== key) {
+    const added = (entry = { key, out: compileMdx(hamur, path, code, dev) })
+    added.out.catch(() => memo.get(path) === added && memo.delete(path))
+    memo.set(path, added)
+  }
+  return entry.out
+}
+
+/** The `markdownPage` of the `.mdx` file `path`, from the compile `hamur:mdx` keeps for the build. */
+export async function mdxMarkdownPage(hamur: HamurContext, path: string): Promise<MdxMarkdownPage> {
+  const code = await Bun.file(path).text()
+  return (await compiled(hamur, path, code, hamur.options.dev)).markdownPage
+}
 
 /** The loader step `hamur:mdx`, after `hamur:functions` and before the adapters' steps: compiles each `.mdx` file that no plugin loaded, no `addTransform` filter names by its extension and no catch-all transform compiles, once for both build sides. */
 export function mdxStep(hamur: HamurContext, target: BuildTarget): ChainStep {
-  let cache = outputs.get(hamur)
-  if (!cache) outputs.set(hamur, (cache = new Map()))
-  const memo = cache
   return {
     name: "hamur:mdx",
     files: MDX,
@@ -300,15 +335,8 @@ export function mdxStep(hamur: HamurContext, target: BuildTarget): ChainStep {
     async transform(code, ctx) {
       const { path, dev } = ctx
       if (await compiledByTransform(hamur, code, ctx)) return undefined
-      const key = `${Bun.hash(code).toString(36)}:${dev}:${isPage(hamur, path)}:${mdxProvider(hamur) ?? ""}`
-      let entry = memo.get(path)
-      if (entry?.key !== key) {
-        entry = { key, out: mdxModule(hamur, path, code, dev) }
-        const added = entry
-        added.out.catch(() => memo.get(path) === added && memo.delete(path))
-        memo.set(path, added)
-      }
-      return { code: await entry.out, loader: hamur.adapter.mdx?.jsx ? "jsx" : "js" }
+      const { module } = await compiled(hamur, path, code, dev)
+      return { code: module, loader: hamur.adapter.mdx?.jsx ? "jsx" : "js" }
     },
   }
 }

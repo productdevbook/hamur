@@ -16,6 +16,9 @@ import { callSiteStep } from "./call-sites.ts"
 import { assetUrlStep } from "./asset-url.ts"
 import { dynamicImportStep } from "./dynamic-import.ts"
 import { globStep } from "./glob.ts"
+import { pageComponentFile } from "./server-only-pages.ts"
+import { createRouteTable, loadModules, renderTree } from "../app/routes.ts"
+import { markdownPageOf } from "../app/markdown-page.ts"
 import { workerStep } from "./workers.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
@@ -597,4 +600,44 @@ test("hamur:asset-url rewrites new URL(..., import.meta.url) in an .mdx file", a
   )
   expect(out.names).toEqual(["hamur:mdx", "hamur:asset-url"])
   expect(out.code).toContain('new URL("/_hamur/a.png", __hamurAssetBase())')
+})
+
+test("a server-only MDX page's browser module carries its markdownPage and none of its code, and its client render tree gives it", async () => {
+  const fake = await createApp({
+    "app/pages/index.ts": `export default () => "home";`,
+    "app/pages/guide.mdx":
+      '---\ntitle: Guide\nmeta:\n  serverOnly: true\n---\n\nimport { Box } from "../components/Box.js"\n\n# Guide\n\n<Box>MDX_PAGE_CODE_MARKER</Box>\n\n## Install it\n',
+    "app/pages/plain.ts": `export const meta = { serverOnly: true };\nexport default () => "plain";`,
+  })
+  fakes.push(fake)
+  await fake.write(
+    "node_modules/@hamur/adapter-fake/adapter.js",
+    FAKE_ADAPTER(
+      `, mdx: { jsxImportSource: "react", page: () => "export default MDXContent;" }, serverComponent: { module: () => ({ contents: "export default 1;\\n", extension: ".js" }) }`,
+    ),
+  )
+  await mkdir(join(fake.root, "node_modules/@mdx-js"), { recursive: true })
+  for (const name of PACKAGES)
+    await symlink(dirname(Bun.resolveSync(name, FIXTURE)), join(fake.root, "node_modules", name))
+  const hamur = await createContext({ rootDir: fake.root })
+  const route = hamur.routes.find((candidate) => candidate.path === "/guide")!
+  const text = await Bun.file(pageComponentFile(hamur, route, "client")).text()
+  expect(text).not.toContain("MDX_PAGE_CODE_MARKER")
+  expect(text).not.toContain("Box")
+  const headings = [
+    { depth: 1, id: "guide", text: "Guide" },
+    { depth: 2, id: "install-it", text: "Install it" },
+  ]
+  const file = pageComponentFile(hamur, route, "client")
+  const loaded = (await import(file)) as { markdownPage: unknown }
+  expect(loaded.markdownPage).toEqual({
+    frontmatter: { title: "Guide", meta: { serverOnly: true } },
+    headings,
+    toc: [{ id: "install-it", text: "Install it", depth: 2, children: [] }],
+  })
+  const table = createRouteTable([{ name: "guide", path: "/guide", children: [], component: async () => loaded }])
+  const match = table.match("/guide")!
+  expect(markdownPageOf(renderTree(match, await loadModules(match.chain)))).toEqual(loaded.markdownPage as never)
+  const plain = hamur.routes.find((candidate) => candidate.path === "/plain")!
+  expect(await Bun.file(pageComponentFile(hamur, plain, "client")).text()).not.toContain("markdownPage")
 })

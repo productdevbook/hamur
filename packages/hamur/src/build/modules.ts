@@ -58,7 +58,7 @@ import { templateLoader, type BuildTarget } from "./vfs.ts"
 import { realPath } from "./paths.ts"
 import { discoversLazily, partitionRoutes } from "./route-manifest.ts"
 import { serverBundles, type ServerBundles } from "./server-bundles.ts"
-import { pageComponentFile, wrapsServerPage, writeGenerated } from "./server-only-pages.ts"
+import { pageComponentFile, prepareServerOnlyPages, wrapsServerPage, writeGenerated } from "./server-only-pages.ts"
 import { highlightThemeCss } from "../markdown/highlight/themes.ts"
 import {
   isIslandPage,
@@ -1465,6 +1465,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
   const { vfs, options, adapter } = hamur
   const resolveFromRoot = (specifier: string) => Bun.resolveSync(specifier, options.rootDir)
 
+  await prepareServerOnlyPages(hamur)
   vfs.set("#hamur/server-assets", () => serverAssetsModule(hamur))
   vfs.set("#hamur/asset-reader", () => assetReaderModule(hamur))
   vfs.set("#hamur/routes", (target) => {

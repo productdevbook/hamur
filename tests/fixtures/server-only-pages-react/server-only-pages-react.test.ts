@@ -74,3 +74,13 @@ test("a server-only page is not a server-only component: the components endpoint
   expect(response.status).toBe(404)
   expect(await response.text()).not.toContain("Members only")
 })
+
+test("a server-only MDX page's browser chunk holds its headings and toc and none of its code", async () => {
+  expect(await app.html("/guide")).toContain("HAMUR_MDX_CODE_MARKER_2267")
+  expect(await filesHolding(join(app.root, ".output/public"), "HAMUR_MDX_CODE_MARKER_2267")).toEqual([])
+  const chunks = await filesHolding(join(app.root, ".output/public"), "Install it")
+  expect(chunks.length).toBeGreaterThan(0)
+  const text = await readFile(chunks[0]!, "utf8")
+  expect(text).toContain("Run it")
+  expect(text).toContain("install-it")
+})
