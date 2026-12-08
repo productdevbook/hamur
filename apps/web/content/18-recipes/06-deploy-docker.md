@@ -7,7 +7,7 @@ Goal: an image of the app that runs anywhere Docker does.
 
 @include samples/recipes/deploy-docker.sh
 
-3. The image has a `HEALTHCHECK` that requests `/`, so an orchestrator can tell a running container from a healthy one.
+3. The image has a `HEALTHCHECK` that requests `/` (over TLS when the container holds `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT`), so an orchestrator can tell a running container from a healthy one.
 
 A `Dockerfile` that exists is never overwritten, so edit the generated one freely: the build prints `Dockerfile exists; left as is`. To run on Node instead of Bun, build with `--preset node`.
 

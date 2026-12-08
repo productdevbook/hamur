@@ -25,6 +25,7 @@ import { ignoreOf } from "../../scan/ignore.ts"
 import { archiveOutput } from "../archive.ts"
 import { rebuilds } from "../rebuild.ts"
 import { dockerRuntime, writeDockerFiles, type DockerRuntime } from "../docker.ts"
+import { flag } from "../../presets/listen.ts"
 import { report, typecheck } from "../typecheck.ts"
 import { CliError, type Command, type CommandContext } from "../types.ts"
 
@@ -230,7 +231,13 @@ async function buildOnce(
     }
     for (const file of outputs.analyzed ?? []) out.line(`Wrote ${relative(process.cwd(), file) || file}`)
     if (hamur.prerenderSummary) out.line(hamur.prerenderSummary)
-    if (docker) await writeDockerFiles(hamur.options.rootDir, docker, out.line, hamur.options.server.http3 === true)
+    if (docker)
+      await writeDockerFiles(
+        hamur.options.rootDir,
+        docker,
+        out.line,
+        flag(process.env, "HAMUR_HTTP3", hamur.options.server.http3),
+      )
     if (values.archive) {
       const { file, size } = await archiveOutput(hamur.options.outputDir)
       const shown = (path: string) => relative(hamur.options.rootDir, path) || path

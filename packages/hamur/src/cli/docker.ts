@@ -13,12 +13,19 @@ export function dockerRuntime(preset: string): DockerRuntime {
 
 const RUN_IMAGE: Record<DockerRuntime, string> = { bun: "oven/bun:1.4-slim", node: "node:24-slim" }
 
-/** The run stage has no `curl`; `fetch` answers with a status below 400 or the check exits 1. */
-const probe = (runtime: DockerRuntime) =>
+/**
+ * The run stage has no `curl`; `fetch` answers with a status below 400 or the check exits 1. The container's environment decides
+ * the scheme: both `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` set means TLS, whose certificate the check does not verify.
+ */
+export const probe = (runtime: DockerRuntime) =>
   JSON.stringify([
     runtime,
     "-e",
-    "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/').then(r=>process.exit(r.status<400?0:1),()=>process.exit(1))",
+    "const t=process.env.HAMUR_SSL_KEY&&process.env.HAMUR_SSL_CERT;" +
+      (runtime === "node" ? "if(t)process.env.NODE_TLS_REJECT_UNAUTHORIZED='0';" : "") +
+      "fetch((t?'https':'http')+'://127.0.0.1:'+(process.env.PORT||3000)+'/'" +
+      (runtime === "bun" ? ",{tls:{rejectUnauthorized:false}}" : "") +
+      ").then(r=>process.exit(r.status<400?0:1),()=>process.exit(1))",
   ])
 
 /** `http3` adds the UDP port beside the TCP one; only the bun runtime reads `server.http3`. */
