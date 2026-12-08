@@ -1,7 +1,8 @@
 import { realpathSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
 import { dirname, isAbsolute, join, resolve } from "node:path"
-import { envDefines, loadEnv, reactDefines } from "../build/env.ts"
+import { targetDefines } from "../build/defines.ts"
+import { loadEnv } from "../build/env.ts"
 import type { ResolvedConfig } from "../config/types.ts"
 
 const BRIDGE = join(import.meta.dir, "bridge.ts")
@@ -87,14 +88,7 @@ export async function devBunfigDefines(
   config: ResolvedConfig,
   source: Record<string, string | undefined>,
 ): Promise<Record<string, string>> {
-  return {
-    "import.meta.worker": "false",
-    "import.meta.deprecations": "true",
-    "import.meta.appId": JSON.stringify(config.appId),
-    ...envDefines(config, await loadEnv(config, source), "client"),
-    ...reactDefines(config),
-    ...config.build.define,
-  }
+  return targetDefines(config, await loadEnv(config, source), "client")
 }
 
 /** Writes `<devDir>/bunfig.toml`; `changed` is false when the file already held the same text. */

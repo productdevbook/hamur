@@ -132,7 +132,7 @@ test("--write on migrate-qwik-city-in gives migrate-qwik-city-out byte for byte"
   })
   expect([code, err]).toEqual([0, []])
   expect(out[0]).toMatch(/^hamur migrate qwik-city: \d+ uses in 15 files: \d+ same, \d+ manual, \d+ none$/)
-  expect(out[1]).toMatch(/^Rewrote 9 files, moved 10; \d+ uses are left to do \(hamur-migration\.md\)$/)
+  expect(out[1]).toMatch(/^Rewrote 9 files, moved 10, deleted 1; \d+ uses are left to do \(hamur-migration\.md\)$/)
   const written = await files(dir)
   expect(written["hamur-migration.md"]).toContain("| done |")
   delete written["hamur-migration.md"]
@@ -165,19 +165,17 @@ test("a route moves under app/pages with its folders, a layout becomes a layout 
   })
 })
 
-test("a named layout, a page that names its layout, a plugin, the root component and an entry file are reported and not moved", async () => {
+test("a named layout, a page that names its layout, a plugin and the root component are reported and not moved", async () => {
   const dir = await tree({
     "src/routes/layout-blog.tsx": "",
     "src/routes/blog/index@print.tsx": "",
     "src/routes/plugin@auth.ts": "",
     "src/root.tsx": "",
-    "src/entry.ssr.tsx": "",
   })
   const { changes, migration } = await planApp(dir, qwikCity)
   expect(changes).toEqual([])
   expect(migration.uses.map((use) => `${use.path}: ${use.source} ${use.status}`)).toEqual([
     "package.json: @qwik.dev/router same",
-    "src/entry.ssr.tsx: src/entry.* same",
     "src/root.tsx: src/root.tsx manual",
     "src/routes/blog/index@print.tsx: src/routes/**/index@*.{tsx,jsx} manual",
     "src/routes/layout-blog.tsx: src/routes/layout-*.{tsx,jsx} manual",
@@ -395,6 +393,48 @@ test("mdx and mdxPlugins of qwikRouter() become markdown in a new hamur.config.t
   )
 })
 
+test("an entry file is deleted, with its text in the plan and the folders it leaves empty removed on --write", async () => {
+  const dir = await tree({ "src/entry.ssr.tsx": "export default 1;\n", "src/entry.dev.tsx": "" })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  expect(changes).toEqual([
+    { path: "src/entry.dev.tsx", to: "src/entry.dev.tsx", before: "", after: "", remove: true },
+    { path: "src/entry.ssr.tsx", to: "src/entry.ssr.tsx", before: "export default 1;\n", after: "", remove: true },
+  ])
+  expect(migration.uses.filter((use) => use.source === "src/entry.*").every((use) => use.rewrite)).toBe(true)
+  const out: string[] = []
+  expect(
+    await run(["migrate", "qwik-city", dir, "--write", "--dry-run"], { out: (line) => out.push(line), err: () => {} }),
+  ).toBe(0)
+  expect(out).toContain("+++ /dev/null")
+  expect(out.at(-1)).toMatch(/^would rewrite 0 files, move 0, delete 2; /)
+  expect(Object.keys(await files(dir))).toContain("src/entry.ssr.tsx")
+  expect(await run(["migrate", "qwik-city", dir, "--write", "--force"], { out: () => {}, err: () => {} })).toBe(0)
+  expect(Object.keys(await files(dir)).filter((path) => path.startsWith("src/"))).toEqual([])
+})
+
+test("a PNG moves byte for byte on --write, and a taken target keeps it where it is", async () => {
+  const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff, 0xfe, 0x80])
+  const dir = await tree({ "src/media/a.png": "", "src/media/b.png": "", "app/media/b.png": "taken" })
+  await writeFile(join(dir, "src/media/a.png"), bytes)
+  const { changes, migration } = await planApp(dir, qwikCity)
+  expect(changes).toEqual([{ path: "src/media/a.png", to: "app/media/a.png", after: "", binary: true }])
+  expect(migration.notRead).toEqual([
+    { path: "src/media/a.png", reason: "an asset; `--write` moves it to app/media/a.png", to: "app/media/a.png" },
+    {
+      path: "src/media/b.png",
+      reason: "app/media/b.png exists; move src/media/b.png by hand or remove app/media/b.png",
+    },
+  ])
+  const err: string[] = []
+  expect(
+    await run(["migrate", "qwik-city", dir, "--write", "--force"], { out: () => {}, err: (line) => err.push(line) }),
+  ).toBe(0)
+  expect(new Uint8Array(await readFile(join(dir, "app/media/a.png")))).toEqual(bytes)
+  expect(Object.keys(await files(dir))).toContain("src/media/b.png")
+  expect(Object.keys(await files(dir))).not.toContain("src/media/a.png")
+  expect(await readFile(join(dir, "app/media/b.png"), "utf8")).toBe("taken")
+})
+
 test("an image or a font under src/ is listed under Not read with its path under app/, and imports of it name that path", async () => {
   const dir = await tree({
     "src/media/logo.svg": "<svg/>",
@@ -405,7 +445,8 @@ test("an image or a font under src/ is listed under Not read with its path under
   expect(migration.notRead).toEqual([
     {
       path: "src/media/logo.svg",
-      reason: "an asset; move it to app/media/logo.svg by hand, the imports of it already name that path",
+      reason: "an asset; `--write` moves it to app/media/logo.svg",
+      to: "app/media/logo.svg",
     },
   ])
   expect(changes.find((change) => change.to === "app/components/logo.tsx")?.after).toBe(
