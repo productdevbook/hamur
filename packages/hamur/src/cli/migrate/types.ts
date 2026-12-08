@@ -25,6 +25,8 @@ export type Rewrite =
   | { kind: "add-import"; from: string }
   | { kind: "key"; to: string }
   | { kind: "move"; to: string }
+  /** A `file` row's file: `--write` deletes it. */
+  | { kind: "delete" }
   | { kind: "transform"; name: string }
   /** A config key, or an entry of `modules`, that the config no longer holds. */
   | { kind: "remove" }
@@ -58,7 +60,7 @@ export interface MigrationSource {
   skip: string[]
   /** File extensions besides the scripts, `.vue`, `.svelte` and `.astro` that are read: `.md` and `.mdx`, in which only `import` and `export … from` lines are code, and `.css`, which moves with the component that imports it. */
   extensions?: string[]
-  /** Files of these extensions are binary: they are never read or written, `--write` points imports of them at `to(path)` as if they had moved, and the report lists them under "Not read" with that path. */
+  /** Files of these extensions are binary: they are never read, `--write` moves them to `to(path)` byte for byte and points imports of them there, and the report lists them under "Not read" with that path. */
   assets?: { extensions: string[]; to: (path: string) => string | undefined }
   /** Packages of an older major of the source that stop the command before anything is read, and the message that names `dir` as the user typed it. */
   older?: { packages: string[]; message: (dir: string) => string }
