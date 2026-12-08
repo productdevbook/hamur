@@ -25,6 +25,7 @@ ignorePatterns = [
   "**/fixtures/**/*.json",
   "**/fixtures/**/*.md",
   "packages/hamur/src/authz/corpus/",
+  "tests/fuzz/corpus/",
   "tests/fixtures/typegen-graphql/app/graphql/selections.graphql",
   "tests/fixtures/migrate-*/",
   "tests/fixtures/migrate-*.md",
