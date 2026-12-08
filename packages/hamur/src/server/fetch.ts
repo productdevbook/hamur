@@ -232,7 +232,8 @@ export function createFetch<R = HamurFetchRoutes>({
     for (const name of anonymous || binding !== undefined ? [] : FORWARDED) {
       if (name === "cookie" && cookieless()) continue
       if (forwarded.has(name)) continue
-      const value = name === "cookie" && cookies ? cookies.header() : (event ? requestHeaders(event.request).get(name) : null)
+      const value =
+        name === "cookie" && cookies ? cookies.header() : event ? requestHeaders(event.request).get(name) : null
       if (value === null) continue
       if (event) assertStaticRead(event, `the header ${JSON.stringify(name)}`)
       forwarded.set(name, value)

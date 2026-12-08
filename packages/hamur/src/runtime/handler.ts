@@ -3065,7 +3065,14 @@ export function createAppHandler({
       warnedStatic.add(message)
       log.hamur.warn(diagnostic("HAMUR_W2021", message))
     }
-    const window: StaticWindow = { loads: 0, views: new Set(), files, guard, before: state.staticGuard, unwatch: () => {} }
+    const window: StaticWindow = {
+      loads: 0,
+      views: new Set(),
+      files,
+      guard,
+      before: state.staticGuard,
+      unwatch: () => {},
+    }
     window.unwatch = watchRequest(event.request, (what, stack) => {
       const current = requestStore()?.event
       if (window.loads > 0 || (current !== undefined && window.views.has(current))) guard(what, stack)

@@ -57,7 +57,10 @@ test("a stack with no frame of the app is not Hamur's own read: Bun drops a load
 })
 
 test("a Windows frame and Bun's anonymous frame after an await name the file and line", () => {
-  const frames = stack(["<anonymous> (C:\\srv\\app\\pages\\x.load.ts:4:12)", "run (C:\\srv\\node_modules\\hamur\\src\\app\\loader.ts:280:5)"])
+  const frames = stack([
+    "<anonymous> (C:\\srv\\app\\pages\\x.load.ts:4:12)",
+    "run (C:\\srv\\node_modules\\hamur\\src\\app\\loader.ts:280:5)",
+  ])
   expect(staticReadMessage(["app/pages/x.load.ts"], 'the cookie "x"', frames)).toBe(
     'app/pages/x.load.ts reads the cookie "x"; a static page cannot read the request (at app/pages/x.load.ts:4)',
   )
