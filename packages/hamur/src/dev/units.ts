@@ -21,7 +21,7 @@ export type UnitKind = "unit" | "runtime" | "inline"
 const VIRTUAL = `${VIRTUAL_NAMESPACE}:`
 const NAMESPACED = /^[a-z][\w-]*:/i
 const DRIVE = /^[a-z]:[\\/]/i
-const BATCH = 1024
+const BATCH = 256
 const WRITES = 32
 /** The file of the whole build's entry, the one a generation's process imports. */
 export const ENTRY_UNIT = "index.mjs"
@@ -361,8 +361,16 @@ export function createUnitStore(
 
   async function sync(graph: Inputs, at: number): Promise<boolean> {
     const units = Object.keys(graph).filter((key) => unitKind(key, graph[key]) === "unit")
-    const fresh = await Promise.all(units.map((key) => current(graph, key)))
-    const stale = units.filter((_, index) => !fresh[index])
+    const stale: string[] = []
+    for (let start = 0; start < units.length; start += BATCH) {
+      await quiet()
+      if (at !== version) return false
+      const batch = units.slice(start, start + BATCH)
+      const fresh = await Promise.all(batch.map((key) => current(graph, key)))
+      stale.push(...batch.filter((_, index) => !fresh[index]))
+    }
+    // The entry goes last, so the store's index.mjs exists only once every unit it imports does.
+    stale.sort((a, b) => Number(a === entry) - Number(b === entry))
     for (let start = 0; start < stale.length; start += BATCH) {
       await quiet()
       if (at !== version) return false

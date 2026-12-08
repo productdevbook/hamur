@@ -166,7 +166,7 @@ const WATCH_ARM_MS = 3_000
 /** How long a server rebuild waits for Bun's dev bundler to send an open page the update of the same save. */
 const CLIENT_FIRST_MS = 5_000
 /** The unit store builds in the background once Bun's dev bundler has loaded nothing for this long. */
-const CLIENT_QUIET_MS = 1_000
+const CLIENT_QUIET_MS = 2_000
 
 const log = (line: string) => buildLogger("hamur").info(line)
 

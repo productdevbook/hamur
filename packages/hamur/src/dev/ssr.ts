@@ -61,6 +61,7 @@ import { diagnostic } from "../shared/diagnostic-link.ts"
 import { createUnitStore } from "./units.ts"
 
 const ENTRY = "#hamur/dev-server-entry"
+const QUIET_CHECK_MS = 100
 const LISTEN = join(import.meta.dir, "worker.ts")
 const APP_SIDE = join(import.meta.dir, "../server/app-side.ts")
 const LOADER = join(import.meta.dir, "ssr-process.ts")
@@ -411,14 +412,23 @@ export function createSsrWorkers(
   const servingWaiters: Array<{ resolve: () => void; reject: (error: Error) => void }> = []
   const inputs = new Set<string>()
   const appPath = fromRealPath([hamur.options.rootDir, ...hamur.options.layers.map((layer) => layer.rootDir)])
-  const units = processOptions.units
+  /** Server builds running: the unit store's background build waits for none. */
+  let building = 0
+  const unitsOption = processOptions.units
+  const units = unitsOption
     ? createUnitStore(
         hamur,
         join(serverDir, "units"),
         ENTRY,
         () => ssrBuildConfig(hamur, serverDir, first, assetUrl),
         appPath,
-        processOptions.units.quiet,
+        async () => {
+          for (;;) {
+            await unitsOption.quiet()
+            if (!building) return
+            await Bun.sleep(QUIET_CHECK_MS)
+          }
+        },
       )
     : undefined
   const live = new Set<Generation>()
@@ -480,6 +490,7 @@ export function createSsrWorkers(
     /** Where the process's source maps are: a unit generation's are in the store. */
     let mapDir = outdir
     let whole = false
+    building++
     try {
       const store = files && (await units?.patch(files))
       if (store) {
@@ -505,6 +516,8 @@ export function createSsrWorkers(
         )
       }
       throw error
+    } finally {
+      building--
     }
 
     const patches = publicPatches()
