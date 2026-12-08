@@ -78,7 +78,9 @@ interface Generation {
   number: number
   outdir: string
   process: Bun.Subprocess
-  pending: Map<number, (response: WorkerResponse) => void>
+  pending: Map<number, (response: WorkerResponse, body: BodyInit | null) => void>
+  /** Bodies that follow their answer, fed by the worker's `{ id, chunk }` messages until its `{ id, end }`. */
+  bodies: Map<number, ReadableStreamDefaultController<Uint8Array>>
   /** Relayed WebSockets: they keep a retired generation alive until they close. */
   sockets: Map<number, DevSocket>
   retired: boolean
@@ -413,7 +415,11 @@ export function createSsrWorkers(
   const profile = cpuProfArgs(processOptions.cpuProf)
 
   const idle = (generation: Generation) =>
-    generation.pending.size === 0 && generation.sockets.size === 0 && !generation.starting && !generation.enqueued
+    generation.pending.size === 0 &&
+    generation.bodies.size === 0 &&
+    generation.sockets.size === 0 &&
+    !generation.starting &&
+    !generation.enqueued
 
   async function end(generation: Generation): Promise<void> {
     for (const socket of generation.sockets.values()) socket.close(1012, "Server restarting")
@@ -534,6 +540,7 @@ export function createSsrWorkers(
       outdir,
       process: child,
       pending: new Map(),
+      bodies: new Map(),
       sockets: new Map(),
       retired: false,
       exited: false,
@@ -553,6 +560,16 @@ export function createSsrWorkers(
     const started = new Promise<void>((ready, fail) => {
       onExit = (code) => fail(new Error(`The server process exited with code ${code} before it was ready`))
       onMessage = (data) => {
+        if ("chunk" in data) return generation.bodies.get(data.id)?.enqueue(data.chunk)
+        if ("end" in data) {
+          const body = generation.bodies.get(data.id)
+          if (!body) return
+          generation.bodies.delete(data.id)
+          if (data.failed === undefined) body.close()
+          else body.error(new Error(data.failed))
+          if (generation.retired && idle(generation)) void end(generation)
+          return
+        }
         if ("log" in data) {
           // each SSR process warns at its first seal; this `hamur dev` prints it once
           if (data.log.msg === diagnostic("HAMUR_W2008", APP_KEY_PROCESS_WARNING)) {
@@ -615,7 +632,7 @@ export function createSsrWorkers(
         if (!resolveResponse) return
         generation.answered = true
         generation.pending.delete(data.id)
-        resolveResponse(data)
+        resolveResponse(data, data.body === undefined ? followingBody(generation, data.id) : data.body)
         if (generation.retired && idle(generation)) void end(generation)
       }
     })
@@ -636,10 +653,11 @@ export function createSsrWorkers(
 
   function crashed(generation: Generation, code: number | null): void {
     const message = `The server process exited with code ${code}`
-    const body = new TextEncoder().encode(message).buffer as ArrayBuffer
     for (const [id, done] of generation.pending)
-      done({ id, status: 500, headers: [["content-type", "text/plain; charset=utf-8"]], body })
+      done({ id, status: 500, headers: [["content-type", "text/plain; charset=utf-8"]] }, message)
     generation.pending.clear()
+    for (const stream of generation.bodies.values()) stream.error(new Error(message))
+    generation.bodies.clear()
     if (generation.retired) return
     if (generation !== current) return void log().error(message)
     current = undefined
@@ -653,6 +671,20 @@ export function createSsrWorkers(
     }
     log().error(`${message}; restarting it`)
     rebuild(quick).catch((error) => buildLogger().error(toError(error).message))
+  }
+
+  /** The body of answer `id`, fed by the worker; a client that goes away cancels it in the worker. */
+  function followingBody(generation: Generation, id: number): ReadableStream<Uint8Array> {
+    return new ReadableStream<Uint8Array>({
+      start(controller) {
+        generation.bodies.set(id, controller)
+      },
+      cancel() {
+        if (!generation.bodies.delete(id)) return
+        if (!generation.exited) generation.process.send({ cancelResponse: id } satisfies RunnerMessage)
+        if (generation.retired && idle(generation)) void end(generation)
+      },
+    })
   }
 
   /** Marks `generation` retired and resolves once its schedules stopped (its `{ retired: true }`) or it exited. */
@@ -809,8 +841,8 @@ export function createSsrWorkers(
         build: [...buildWarnings()],
         ...(address === undefined ? {} : { address }),
       }
-      const response = await new Promise<WorkerResponse>((done) => {
-        generation.pending.set(id, done)
+      const [response, answer] = await new Promise<[WorkerResponse, BodyInit | null]>((done) => {
+        generation.pending.set(id, (...answered) => done(answered))
         generation.process.send(message)
       })
       if (response.upgrade) {
@@ -820,7 +852,7 @@ export function createSsrWorkers(
         return new Response("WebSocket upgrade failed", { status: 400 })
       }
       processOptions.onRender?.(request.url, response.error)
-      return new Response(request.method === "HEAD" ? null : response.body, {
+      return new Response(request.method === "HEAD" ? null : answer, {
         status: response.status,
         headers: response.headers,
       })

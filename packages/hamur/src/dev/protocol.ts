@@ -20,11 +20,30 @@ export interface WorkerResponse {
   id: number
   status: number
   headers: [string, string][]
-  body: ArrayBuffer
+  /** `null` for no body; `undefined` when the body follows as `{ id, chunk }` messages, as the handler writes it, and `{ id, end }`. */
+  body?: ArrayBuffer | null
   /** Set when a WebSocket route asked to upgrade: the runner upgrades with these headers and relays the socket. */
   upgrade?: { socket: number; headers: [string, string][] }
   /** The render's error, mapped as the overlay maps it, for the dev MCP endpoint's `get_errors`. */
   error?: { message: string; file?: string; line?: number; column?: number; frame?: string }
+}
+
+/** Worker → runner: the next bytes of a body that follows its answer. */
+export interface ResponseChunk {
+  id: number
+  chunk: Uint8Array
+}
+
+/** Worker → runner: the body that followed its answer ended; `failed` when reading it threw. */
+export interface ResponseEnd {
+  id: number
+  end: true
+  failed?: string
+}
+
+/** Runner → worker: the client of a body that follows its answer went away; the worker cancels it. */
+export interface CancelResponse {
+  cancelResponse: number
 }
 
 /** Runner → worker: what happens on a relayed WebSocket. */
@@ -120,6 +139,8 @@ export type WorkerMessage =
   | WorkerFailure
   | LogMessage
   | WorkerResponse
+  | ResponseChunk
+  | ResponseEnd
   | SocketCommand
   | RetiredMessage
   | StartedMessage
@@ -157,6 +178,7 @@ export interface CancelTaskRunRequest {
 }
 
 export type RunnerMessage =
+  | CancelResponse
   | CancelTaskRunRequest
   | HooksRequest
   | RuntimeConfigRequest
