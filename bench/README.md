@@ -597,7 +597,7 @@ Size 45,000, seed 1, React, plan version 1. Information only: no row is a target
 - Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 2.56 2.11 1.57; at end: 3.57 2.51 2.23. Run on 2026-12-07. Bun 1.4.5, react 19.3.1, Hamur at commit f4dcc26 (workspace, not published).
 - Plan: 1 config, 1 package, 1 index, 2 locale, 3 layout, 225 parent, 1,799 page, 675 load, 1,125 handler, 720 serverUtil, 180 data, 884 primitive, 11,493 feature, 14,735 section, 2,358 lazy, 675 barrel, 4,972 util, 877 composable, 675 shared, 1,574 css, 675 cssModule, 1,350 message; 207,540 import edges, fan-in median 2, p99 59, maximum 1,107, fan-out mean 5.3, maximum 1,125; 4,504 planned routes.
 - Modules in the build: 40,905 in the client, 43,078 in the server (`hamur build --analyze=json`, untimed; packages and Hamur's own included).
-- Build command: `hamur build --preset bun --json --trace --debug` under `NODE_ENV=production` and `SOURCE_DATE_EPOCH=1767225600`, 3 runs per row; the edit rows build with `--set build.cache=true` and restore the file after each run; `cold, other directory` builds the same plan written to `bench/.work/large-app-elsewhere/react-45000-1`.
+- Build command: `hamur build --preset bun --format text --trace --debug` under `NODE_ENV=production` and `SOURCE_DATE_EPOCH=1767225600`, 3 runs per row; the edit rows build with `--set build.cache=true` and restore the file after each run; `cold, other directory` builds the same plan written to `bench/.work/large-app-elsewhere/react-45000-1`.
 - 3 runs per row.
 
 ### Build rows
@@ -708,7 +708,7 @@ Size 45,000, seed 1, Vue, plan version 1. Information only: no row is a target. 
 - Machine: Namespace 16 vCPU / 32 GB, Linux x64. Load average (1, 5, 15 min) at start of this scenario: 3.57 2.51 2.23; at end: 1.72 1.90 1.98. Run on 2026-12-07. Bun 1.4.5, vue 3.5.44, Hamur at commit f4dcc26 (workspace, not published).
 - Plan: 1 config, 1 package, 1 index, 2 locale, 3 layout, 225 parent, 1,799 page, 675 load, 1,125 handler, 720 serverUtil, 180 data, 884 primitive, 11,493 feature, 14,735 section, 2,358 lazy, 675 barrel, 4,972 util, 877 composable, 675 shared, 1,574 css, 675 cssModule, 1,350 message; 207,540 import edges, fan-in median 2, p99 59, maximum 1,107, fan-out mean 5.3, maximum 1,125; 4,504 planned routes.
 - Modules in the build: 40,928 in the client, 43,104 in the server (`hamur build --analyze=json`, untimed; packages and Hamur's own included).
-- Build command: `hamur build --preset bun --json --trace --debug` under `NODE_ENV=production` and `SOURCE_DATE_EPOCH=1767225600`, 3 runs per row; the edit rows build with `--set build.cache=true` and restore the file after each run; `cold, other directory` builds the same plan written to `bench/.work/large-app-elsewhere/vue-45000-1`.
+- Build command: `hamur build --preset bun --format text --trace --debug` under `NODE_ENV=production` and `SOURCE_DATE_EPOCH=1767225600`, 3 runs per row; the edit rows build with `--set build.cache=true` and restore the file after each run; `cold, other directory` builds the same plan written to `bench/.work/large-app-elsewhere/vue-45000-1`.
 - 3 runs per row.
 
 ### Build rows
