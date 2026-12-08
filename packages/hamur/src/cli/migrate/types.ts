@@ -45,8 +45,8 @@ export interface MigrationRow {
 }
 
 export interface MigrationSource {
-  id: "nuxt" | "next" | "sveltekit" | "astro"
-  /** The report's heading: "Nuxt", "Next.js", "SvelteKit", "Astro". */
+  id: "nuxt" | "next" | "sveltekit" | "astro" | "qwik-city"
+  /** The report's heading: "Nuxt", "Next.js", "SvelteKit", "Astro", "Qwik City". */
   name: string
   /** Config file names; the first that exists wins. */
   config: string[]
@@ -56,6 +56,14 @@ export interface MigrationSource {
   dirs: string[]
   /** Names that are never read; `/name` is one only at the root. */
   skip: string[]
+  /** File extensions besides the scripts, `.vue`, `.svelte` and `.astro` that are read: `.md` and `.mdx`, in which only `import` and `export … from` lines are code, and `.css`, which moves with the component that imports it. */
+  extensions?: string[]
+  /** Files of these extensions are binary: they are never read or written, `--write` points imports of them at `to(path)` as if they had moved, and the report lists them under "Not read" with that path. */
+  assets?: { extensions: string[]; to: (path: string) => string | undefined }
+  /** Packages of an older major of the source that stop the command before anything is read, and the message that names `dir` as the user typed it. */
+  older?: { packages: string[]; message: (dir: string) => string }
+  /** The message for a `dir` the source does not recognise, when it is not the usual one. */
+  missing?: (dir: string) => string
   /** The import specifiers, and the package names, the source owns. */
   specifiers: RegExp
   rows: MigrationRow[]
@@ -64,6 +72,7 @@ export interface MigrationSource {
     path: string,
     to: string | undefined,
     paths: ReadonlySet<string>,
+    texts: ReadonlyMap<string, string>,
   ) => { to: string; left?: string } | false | undefined
   /** Globs of files that `--write` reports and never rewrites. */
   leave?: string[]

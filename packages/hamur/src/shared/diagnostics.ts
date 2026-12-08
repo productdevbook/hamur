@@ -1394,7 +1394,7 @@ export const DIAGNOSTICS = {
     usage: true,
     cause:
       "`hamur migrate` takes the framework the app comes from as its first argument, and it was missing or is not one the command reads.",
-    fix: "Run `hamur migrate nuxt [dir]` or `hamur migrate next [dir]`.",
+    fix: "Run `hamur migrate nuxt [dir]`, `hamur migrate next [dir]`, `hamur migrate sveltekit [dir]`, `hamur migrate astro [dir]` or `hamur migrate qwik-city [dir]`.",
   },
   HAMUR_E0200: {
     title: "The directory given to hamur migrate does not exist",
@@ -1404,10 +1404,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0201: {
     title: "hamur migrate does not recognise the app",
-    messages: ['<dir> has no <config>.* and no "<package>" in package.json; is it a <name> app?'],
+    messages: [
+      '<dir> has no <config>.* and no "<package>" in package.json; is it a <name> app?',
+      '<dir> has no "@qwik.dev/router" in package.json; is it a Qwik Router app?',
+      "<dir> is a Qwik 1 app (@builder.io/qwik-city); move it to Qwik 2 first with bunx @qwik.dev/core@2.0.0-rc.6 migrate-v2, then run hamur migrate qwik-city again",
+    ],
     cause:
-      "The folder has neither the source framework's config file nor its package in `dependencies` or `devDependencies`, so it is not taken for an app of that framework.",
-    fix: "Point `dir` at the app's root, the folder that holds `nuxt.config.ts` or `next.config.ts`, or `package.json`.",
+      "The folder has neither the source framework's config file nor its package in `dependencies` or `devDependencies`, so it is not taken for an app of that framework; for `qwik-city` it has no `@qwik.dev/router`, or it has `@builder.io/qwik-city`, which is Qwik 1.",
+    fix: "Point `dir` at the app's root, the folder that holds `nuxt.config.ts`, `next.config.ts` or `package.json`; a Qwik 1 app runs `bunx @qwik.dev/core@2.0.0-rc.6 migrate-v2` first.",
   },
   HAMUR_E0202: {
     title: "vue-tsc or svelte-check meets TypeScript 7",

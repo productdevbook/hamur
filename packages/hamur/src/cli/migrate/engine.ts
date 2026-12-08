@@ -145,7 +145,44 @@ export function sourceFile(path: string, source: string, aliases?: SourceFile["a
   return aliases ? { ...file, aliases } : file
 }
 
+const MARKDOWN_FILE = /\.mdx?$/
+
+/** The `import` and `export` blocks of a Markdown or MDX file, each from its first line to the blank line after it; a fenced code block holds none. */
+function markdownCode(source: string): SourceFile["code"] {
+  const ranges: SourceFile["code"] = []
+  let fence: string | undefined
+  let start: number | undefined
+  let at = 0
+  for (const line of source.split("\n")) {
+    const end = at + line.length
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1]
+    if (start === undefined && marker) {
+      if (!fence) fence = marker[0]!
+      else if (marker[0] === fence) fence = undefined
+    } else if (!fence) {
+      if (start === undefined && /^(?:import|export)\s/.test(line)) start = at
+      else if (start !== undefined && line.trim() === "") {
+        ranges.push({ start, end: at, lang: "ts" })
+        start = undefined
+      }
+    }
+    at = end + 1
+  }
+  if (start !== undefined) ranges.push({ start, end: source.length, lang: "ts" })
+  return ranges
+}
+
 function codeRanges(path: string, source: string): SourceFile {
+  if (MARKDOWN_FILE.test(path)) {
+    const code = markdownCode(source)
+    let masked = ""
+    let from = 0
+    for (const range of code) {
+      masked += blank(source.slice(from, range.start)) + mask(source.slice(range.start, range.end))
+      from = range.end
+    }
+    return { path, source, masked: masked + blank(source.slice(from)), code, template: [] }
+  }
   const script = SCRIPT_FILE.exec(path)
   if (script)
     return {
@@ -189,12 +226,14 @@ function codeRanges(path: string, source: string): SourceFile {
 
 export async function collect(
   dir: string,
-  source: Pick<MigrationSource, "config" | "dirs" | "skip">,
+  source: Pick<MigrationSource, "config" | "dirs" | "skip" | "extensions" | "assets">,
   whole = false,
-): Promise<{ files: string[]; notRead: Migration["notRead"]; config?: string }> {
+): Promise<{ files: string[]; notRead: Migration["notRead"]; config?: string; assets: Map<string, string> }> {
   const files: string[] = []
   const notRead: Migration["notRead"] = []
+  const assets = new Map<string, string>()
   const skip = new Set(source.skip)
+  const extensions = new Set([...EXTENSIONS, ...(source.extensions ?? [])])
   const seen = new Set<string>()
   const visit = async (path: string, named: boolean): Promise<void> => {
     if (seen.has(path)) return
@@ -208,7 +247,14 @@ export async function collect(
       for (const name of names)
         if (!skip.has(name) && !name.startsWith(".") && (path !== "" || !skip.has(`/${name}`)))
           await visit(path === "" ? name : `${path}/${name}`, false)
-    } else if (stats.isFile() && (named || EXTENSIONS.has(extname(path))) && path !== REPORT) files.push(path)
+    } else if (stats.isFile() && (named || extensions.has(extname(path))) && path !== REPORT) files.push(path)
+    else if (stats.isFile() && source.assets?.extensions.includes(extname(path))) {
+      const to = source.assets.to(path)
+      if (to !== undefined) {
+        assets.set(path, to)
+        notRead.push({ path, reason: `an asset; move it to ${to} by hand, the imports of it already name that path` })
+      }
+    }
   }
   let config: string | undefined
   for (const name of source.config) {
@@ -219,7 +265,7 @@ export async function collect(
   }
   await visit("package.json", true)
   for (const entry of source.dirs) await visit(entry, false)
-  return { files, notRead, config }
+  return { files, notRead, config, assets }
 }
 
 const transpilers = new Map<string, Bun.Transpiler>()
@@ -321,6 +367,7 @@ interface Context {
   components: Map<string, Entry>
   globs: Array<[Bun.Glob, MigrationRow]>
   paths: Set<string>
+  texts: ReadonlyMap<string, string>
   /** The `dependencies` and `devDependencies` of `package.json`. */
   dependencies: Set<string>
 }
@@ -449,7 +496,13 @@ function codeUses(file: SourceFile, context: Context): Found[] {
       const owned = specifiers.test(statement.specifier)
       if (!statement.bindings.length) {
         const row = rowOf()
-        if (row || owned) found.push({ item: row ? itemOf(row, row.note, false) : unknown(statement.specifier), at })
+        const transform = row?.rewrite?.kind === "transform" ? row.rewrite.name : undefined
+        if (row || owned)
+          found.push({
+            item: row ? itemOf(row, row.note, transform !== undefined) : unknown(statement.specifier),
+            at,
+            fix: transform === undefined ? undefined : { kind: "transform", name: transform },
+          })
         continue
       }
       for (const binding of statement.bindings) {
@@ -801,7 +854,7 @@ function fileUses(path: string, context: Context): Found[] {
     }
   }
   const to = rewrite?.kind === "move" ? filled(path, glob, rewrite.to) : undefined
-  const placed = context.source.place?.(path, to, context.paths)
+  const placed = context.source.place?.(path, to, context.paths, context.texts)
   if (placed === false) return []
   if (placed) {
     const hamur = `\`${placed.to}\``
@@ -1178,6 +1231,24 @@ function fileEdits(
       edits.push(...importEdits(source, file.code[range]!.start, statements, leaving, new Map()))
   }
   edits.sort((a, b) => a.start - b.start || a.end - b.end)
+  const deleted = edits.filter((edit) => edit.text === "" && edit.end > edit.start)
+  if (deleted.length)
+    edits.splice(
+      0,
+      edits.length,
+      ...edits.filter(
+        (edit) =>
+          !deleted.some(
+            (span) =>
+              span !== edit &&
+              edit.start >= span.start &&
+              edit.end <= span.end &&
+              (edit.end > edit.start
+                ? edit.start > span.start || edit.end < span.end
+                : edit.start > span.start && edit.end < span.end),
+          ),
+      ),
+    )
   for (let i = 1; i < edits.length; i++) {
     if (edits[i]!.start < edits[i - 1]!.end)
       throw new CliError(
@@ -1228,14 +1299,18 @@ function withRelativeImports(text: string, path: string, to: string, names: Map<
   const edits: Edit[] = []
   for (const quote of specifierQuotes(file)) {
     const end = masked.indexOf(masked[quote]!, quote + 1)
-    const specifier = text.slice(quote + 1, end)
+    const written = text.slice(quote + 1, end)
+    const query = written.indexOf("?")
+    const specifier = query === -1 ? written : written.slice(0, query)
+    const suffix = query === -1 ? "" : written.slice(query)
     if (!/^\.\.?(?:\/|$)/.test(specifier) || GENERATED.test(specifier)) continue
     const target = posix.join(posix.dirname(path), specifier)
     const moved = names.get(target)
     if (moved === undefined && posix.dirname(path) === posix.dirname(to)) continue
     const relativeTo = posix.relative(posix.dirname(to), moved ?? target) || "."
-    const written = relativeTo.startsWith(".") ? relativeTo : `./${relativeTo}`
-    if (posix.normalize(specifier) !== posix.normalize(written)) edits.push({ start: quote + 1, end, text: written })
+    const next = relativeTo.startsWith(".") ? relativeTo : `./${relativeTo}`
+    if (posix.normalize(specifier) !== posix.normalize(next))
+      edits.push({ start: quote + 1, end, text: `${next}${suffix}` })
   }
   return applyEdits(text, edits)
 }
@@ -1298,7 +1373,7 @@ async function readAliases(dir: string): Promise<NonNullable<SourceFile["aliases
 }
 
 export async function planApp(dir: string, source: MigrationSource): Promise<Plan> {
-  const { files, notRead, config } = await collect(dir, source, source.dirs.includes(""))
+  const { files, notRead, config, assets } = await collect(dir, source, source.dirs.includes(""))
   const texts = new Map<string, string>()
   for (const path of files) texts.set(path, await readFile(join(dir, path), "utf8"))
   const autoImports = source.rows.some((row) => row.match.kind === "global")
@@ -1307,6 +1382,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     config,
     ...(autoImports ? ownNames(texts) : { exports: new Map<string, Entry>(), components: new Map<string, Entry>() }),
     paths: new Set(files),
+    texts,
     dependencies: dependencyNames(texts.get("package.json")),
     globs: source.rows.flatMap((row): Array<[Bun.Glob, MigrationRow]> =>
       row.match.kind === "file" ? [[new Bun.Glob(row.match.glob), row]] : [],
@@ -1394,7 +1470,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     targets.add(to)
     if (to !== path) moves.set(path, to)
   }
-  const names = movedNames(moves)
+  const names = movedNames(new Map([...moves, ...assets]))
   const places = new Map<string, { path: string; line: (at: number) => number }>()
   for (const [path, { file, found, results }] of read) {
     const before = texts.get(path)!
@@ -1418,7 +1494,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     })
   const manifest = texts.get("package.json")
   const imported = manifest === undefined ? undefined : withAppImports(manifest)
-  if (imported !== undefined && changes.some((change) => change.after.includes('"#app/')))
+  if (imported !== undefined && changes.some((change) => /["']#app\//.test(change.after)))
     changes.push({ path: "package.json", to: "package.json", before: manifest, after: imported })
   if (door.length && !texts.has(DOOR)) changes.push({ path: DOOR, to: DOOR, after: doorLines(door) })
   const grouped = new Map<string, Use>()

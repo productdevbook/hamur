@@ -1,0 +1,12 @@
+{
+  "name": "migrate-qwik-city-in",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "dependencies": {
+    "@qwik.dev/core": "2.0.0-rc.6",
+    "@qwik.dev/router": "2.0.0-rc.6"
+  }
+}

@@ -172,15 +172,8 @@ function pageLoad(file: SourceFile): FixResult {
   }
 }
 
-const ENDPOINT_FILE = /^src\/routes\/(?:(.+)\/)?\+server\.[cm]?[jt]s$/
-
-/** Each exported method of `+server.ts` becomes a raw handler with its `route`, in `server/routes/`, exported from `server/index.ts`. */
-function endpoint(file: SourceFile): FixResult {
-  const leave = (reason: string): FixResult => ({ edits: [], left: [{ at: 0, reason }] })
-  const found = ENDPOINT_FILE.exec(file.path)
-  if (!found)
-    return leave("not the endpoint of a folder of `src/routes/`; write `defineHandler({ route, raw: true })` by hand")
-  const folder = found[1] ?? ""
+/** The route of a folder of `src/routes/` with its words for a handler name, or why Hamur cannot write it. */
+export function routeOf(folder: string): { route: string[]; words: string[] } | string {
   const route: string[] = []
   const words: string[] = []
   for (const segment of folder ? folder.split("/") : []) {
@@ -193,12 +186,25 @@ function endpoint(file: SourceFile): FixResult {
     }
     const written = segment.replace(/\[([A-Za-z_$][\w$]*)\]/g, ":$1")
     if (/[[\]=]/.test(segment) && !/^:[A-Za-z_$][\w$]*$/.test(written))
-      return leave(
-        "the folder name is not a route Hamur can write; write `defineHandler({ route, raw: true })` by hand",
-      )
+      return "the folder name is not a route Hamur can write; write `defineHandler({ route, raw: true })` by hand"
     route.push(written)
     words.push(...segment.split(/[^A-Za-z0-9]+/).filter(Boolean))
   }
+  return { route, words }
+}
+
+const ENDPOINT_FILE = /^src\/routes\/(?:(.+)\/)?\+server\.[cm]?[jt]s$/
+
+/** Each exported method of `+server.ts` becomes a raw handler with its `route`, in `server/routes/`, exported from `server/index.ts`. */
+function endpoint(file: SourceFile): FixResult {
+  const leave = (reason: string): FixResult => ({ edits: [], left: [{ at: 0, reason }] })
+  const found = ENDPOINT_FILE.exec(file.path)
+  if (!found)
+    return leave("not the endpoint of a folder of `src/routes/`; write `defineHandler({ route, raw: true })` by hand")
+  const folder = found[1] ?? ""
+  const read = routeOf(folder)
+  if (typeof read === "string") return leave(read)
+  const { route, words } = read
   const names = exportsOf(file.masked).map((entry) => entry.name)
   if (names.includes("fallback")) return leave('exports `fallback`; write a handler with `method: "*"` by hand')
   const methods = ENDPOINT_METHODS.filter((method) => names.includes(method))

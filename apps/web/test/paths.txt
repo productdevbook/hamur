@@ -1018,6 +1018,7 @@
 /migrating-from-laravel-and-casl
 /migrating-from-next
 /migrating-from-nuxt
+/migrating-from-qwik-city
 /migrating-from-react-router
 /migrating-from-solidstart
 /migrating-from-sveltekit
