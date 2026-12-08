@@ -206,7 +206,7 @@ The request functions of `hamur/app`, read from the render: on the server the re
 
 `<ErrorBoundary fallback={Fallback}>` shows the `component$` `fallback` in place of its children when one of them throws in a render, a task or an event, on the server and in the browser, through Qwik's `Catch`. The fallback gets `error` and `reset`, a QRL that renders the children again. On the server `error` is masked as the error page masks it, and a boundary that catches before the first byte answers with its error's status (a `createError` status, else `500`); on a page with `meta.scripts: false` the fallback renders in place with no script.
 
-A page's own `_error` is its route boundary: a render error of the page, or of a level below a layout that has one, shows it in the layout with the error's status, and `clearError`, a QRL, is its `clearError` prop. An error no boundary shows answers the core's error page with its status before the first byte; after it, the error shows in place, as the status is already sent.
+A page's own `_error` is its route boundary: a render error of the page, or of a level below a layout that has one, shows it in the layout with the error's status, and `clearError`, a QRL, is its `clearError` prop: it also renders the level's page again, so Retry shows the page once it no longer throws and the `_error` again when it still does. An error no boundary shows answers the core's error page with its status before the first byte; after it, the error shows in place, as the status is already sent.
 
 ### `useError`, `clearError`
 
