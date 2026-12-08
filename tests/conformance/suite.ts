@@ -151,6 +151,8 @@ const EXCLUDED: Partial<Record<PresetName, Record<string, string>>> = {
     "K25 ·": `${NOT_PRERENDERED}; ${NO_SERVER_ROUTES}`,
     "K31 ·": PER_REQUEST,
     "K6 ·": "/boom throws at build, so no file is written",
+    "K16 · qwik:": "/boundary answers 500, so the build does not write it",
+    "K47 · qwik:": "/lay-throw answers 500, so the build does not write it",
     "K7 ·": "a middleware redirect depends on the request; the build skips /admin",
     "K50 · a page with meta.middleware": "a middleware redirect depends on the request; the build skips /guarded",
     "K30 ·": PER_REQUEST,
@@ -252,18 +254,70 @@ const ANGULAR_READINGS: Record<string, string> = {
     "angular: a component cannot tell it sits in @defer (hydrate never), so its fixture has no /lazy-data-never or /lazy-data-visible",
 }
 
-/** A named reading, `K68 · (2) angular: …`, is the test that replaces the generic one. */
-const NAMED_READING = /^[^·]+· (?:\(\d\) )?angular:/
+const NOT_EXPORTED = "qwik: @hamur/adapter-qwik exports no "
 
-const angularReading = (library: string, name: string): string | undefined =>
-  library === "angular" && !NAMED_READING.test(name)
-    ? Object.entries(ANGULAR_READINGS).find(([prefix]) => name.startsWith(prefix))?.[1]
-    : undefined
+/** The clauses qwik reads differently or does not have, by test-name prefix, each with its reason. */
+const QWIK_READINGS: Record<string, string> = {
+  "K13 · /app-info shows the runtime config": `${NOT_EXPORTED}useRuntimeConfig or useApp, so its /app-info shows the navigation state alone`,
+  "mdx · /docs-intro": `${NOT_EXPORTED}useMarkdownPage, so its fixture has no /docs-intro`,
+  "K55 · a native post of createTodo with no title": `${NOT_EXPORTED}useForm, so /todos cannot show the failure of a post`,
+  "K55 · a native post of removeTodo": `${NOT_EXPORTED}useForm, so /todos cannot show the value of a post`,
+  "K56 · /fetcher and /submit": `${NOT_EXPORTED}useForm or useAction, so /fetcher and /submit show no run state`,
+  "K57 ·": `${NOT_EXPORTED}useAction or useFormStatus`,
+  "K87 ·": `${NOT_EXPORTED}useForm, so its fixture has no /signup`,
+  "K88 ·": `${NOT_EXPORTED}useForm, so its fixture has no /signup or /todoforms`,
+  "K89 ·": `${NOT_EXPORTED}useForm, so /fetcher's forms have no instance state to show`,
+  "K71 ·": `${NOT_EXPORTED}useAsyncData(handler) form for a server function or useAction, so its fixture has no /k71`,
+  "K72 ·": `${NOT_EXPORTED}useAsyncData(handler) form for a server function, so its fixture has no /k72`,
+  "K73 ·": `${NOT_EXPORTED}useAsyncData(handler) form for a server function, so its fixture has no /k73`,
+  "K74 ·": `${NOT_EXPORTED}useAsyncData(handler) form for a server function, so its fixture has no /k74`,
+  "K75 ·": `${NOT_EXPORTED}useAsyncData(handler) form for a server function, so its fixture has no /k75`,
+  "K76 ·": `${NOT_EXPORTED}useAction, so its fixture has no /k76`,
+  "K79 ·": `${NOT_EXPORTED}useAction, so its fixture has no /k79`,
+  "K81 ·": `${NOT_EXPORTED}useAction or useAsyncData(handler) form, so its fixture has no /k81`,
+  "K69 ·": "qwik: resumable, no hydration, so there is no lazy hydration to defer and its fixture has no /k69-lazy",
+  "K70 ·":
+    "qwik: resumable, no hydration, so islands have nothing to save and its fixture has no /islands or /server-island",
+  "K99 · a production build holds no marker of a DevOnly's children":
+    "qwik: Qwik writes the content a component$ did not place into a hidden <q:template>, so DevOnly's children are in the server build; its K99 /client-parts check asserts the template",
+  "K16 ·/boundary":
+    "qwik: ErrorBoundary is Qwik's Catch, which sets the status when it catches before the first byte; its own K16 asserts 500",
+  "K47 · /lay-throw answers 200":
+    "qwik: keep's ErrorBoundary is Qwik's Catch, which sets the status when it catches before the first byte; its own K47 asserts 500",
+}
+
+const NOT_WRITTEN =
+  "qwik: ErrorBoundary is Qwik's Catch, which answers 500 when it catches before the first byte, so a static build does not write "
+
+/** The qwik clauses a static build reads differently. */
+const QWIK_STATIC_READINGS: Record<string, string> = {
+  "K32 · /head-leak": `${NOT_WRITTEN}/head-boundary`,
+  "K35 · the production server HTML": `${NOT_WRITTEN}/boundary or /head-boundary`,
+}
+
+/** By library, and by `<library>/<preset>` for what one preset reads differently. */
+const READINGS: Record<string, Record<string, string>> = {
+  angular: ANGULAR_READINGS,
+  qwik: QWIK_READINGS,
+  "qwik/static": QWIK_STATIC_READINGS,
+}
+
+/** A named reading, `K68 · (2) angular: …`, is the test that replaces the generic one. */
+const NAMED_READING = /^[^·]+· (?:\(\d\) )?(?:angular|qwik):/
+
+const libraryReading = (library: string, name: string): string | undefined => {
+  if (NAMED_READING.test(name)) return undefined
+  for (const table of [library, `${library}/${selected}`]) {
+    const reading = Object.entries(READINGS[table] ?? {}).find(([prefix]) => name.startsWith(prefix))?.[1]
+    if (reading) return reading
+  }
+  return undefined
+}
 
 type CaseBody = () => Promise<void>
 const kCase = (skip: boolean, library?: string) => (name: string, body: CaseBody, timeout?: number) => {
   if (thirdParty && !THIRD_PARTY_CHECKS.some((prefix) => name.startsWith(prefix))) return
-  const reading = library ? angularReading(library, name) : undefined
+  const reading = library ? libraryReading(library, name) : undefined
   if (reading) return void test.skip(`${name} [${reading}]`, body)
   const reason = exclusion(name)
   if (reason) test.skip(`${name} [excluded on ${selected}: ${reason}]`, body)
@@ -339,10 +393,16 @@ function pages(library: string) {
           const html = await app.html("/md-components")
           const body = visible(html)
           expect(body).toMatch(/<div\b[^>]*\bdata-type="info"[^>]*>/)
-          expect(body).toMatch(/<div\b[^>]*\bclass="alert-title ?"[^>]*>\s*<p\b[^>]*>Heads up<\/p>/)
+          if (library === "qwik")
+            expect(body).toMatch(
+              /<div\b[^>]*\bclass="alert-title ?"[^>]*>\s*<hamur-slot\b[^>]*\bq:slot="title"[^>]*>\s*<p\b[^>]*>Heads up<\/p>/,
+            )
+          else expect(body).toMatch(/<div\b[^>]*\bclass="alert-title ?"[^>]*>\s*<p\b[^>]*>Heads up<\/p>/)
           expect(body).toMatch(/<span\b[^>]*\bdata-color="green"[^>]*>New<\/span>/)
           expect(body).toMatch(/Heads up[\s\S]*Alert body with[\s\S]*>New<[\s\S]*inside\./)
-          expect(body).not.toMatch(/<(alert|badge|template)\b/)
+          expect(body).not.toMatch(
+            library === "qwik" ? /<(alert|badge)\b|<template\b(?![^>]*\sq:r=)/ : /<(alert|badge|template)\b/,
+          )
           expect(anchor(html, "Markdown about")).toContain('href="/about"')
           expect(anchor(html, "Markdown about")).toContain("data-hamur-prefetch")
         },
@@ -1641,14 +1701,20 @@ function pages(library: string) {
       })
 
       kTest.skipIf(!hasPage(library, "client-parts"))(
-        "K99 · /client-parts answers the fallbacks; html also carries the ClientOnly children in a template, the others never write them",
+        "K99 · /client-parts answers the fallbacks; html also carries the ClientOnly children in a template, qwik both parts' children in a hidden <q:template>, the others never write them",
         async () => {
           const html = await app.html("/client-parts")
           expect(visible(html)).toContain("client-fallback")
           expect(visible(html)).toContain("dev-fallback")
           if (library === "html")
             expect(html).toContain("<template data-hamur-client><p>client-children</p></template>")
-          else expect(html).not.toContain("client-children")
+          else if (library === "qwik") {
+            expect(html).toMatch(/<q:template\b[^>]*\bhidden\b[^>]*>\s*<p\b[^>]*>client-children<\/p>\s*<\/q:template>/)
+            expect(html).toMatch(
+              /<q:template\b[^>]*\bhidden\b[^>]*>\s*<p\b[^>]*>DEVONLY_MARKER_C610<\/p>\s*<\/q:template>/,
+            )
+            return
+          } else expect(html).not.toContain("client-children")
           expect(html).not.toContain("DEVONLY_MARKER_C610")
         },
       )
@@ -1833,7 +1899,7 @@ function pages(library: string) {
         async () => {
           const response = await app.fetch("/await-page")
           expect(response.status).toBe(200)
-          expect(visible(await response.text())).toContain("<h1>Await ok</h1>")
+          expect(visible(await response.text())).toMatch(/<h1\b[^>]*>Await ok<\/h1>/)
         },
       )
 
@@ -1869,6 +1935,18 @@ function pages(library: string) {
         },
       )
 
+      kTest.skipIf(library !== "qwik")(
+        "K47 · qwik: keep's ErrorBoundary is Qwik's Catch, which catches the page's throw before the first byte, so /lay-throw answers 500 with the layout's header and the fallback",
+        async () => {
+          const response = await app.fetch("/lay-throw", { headers: { accept: "text/html" } })
+          expect(response.status, `${library} /lay-throw: status`).toBe(500)
+          const html = visible(await response.text())
+          expect(html).toMatch(/<header[^>]*>Keep layout<\/header>/)
+          expect(html).toContain("Layout caught: lay kaboom")
+          expect(html.includes("Conformance error page"), `${library} /lay-throw: the app error page`).toBe(false)
+        },
+      )
+
       kTest.skipIf(!hasPage(library, "boundary"))(
         "K16 ·/boundary renders the ErrorBoundary fallback for a child that throws",
         async () => {
@@ -1879,6 +1957,19 @@ function pages(library: string) {
           expect(html).toContain("Caught: Internal Server Error")
           expect(html).not.toContain("kaboom")
           expect(html).not.toContain("Thrower")
+        },
+      )
+
+      kTest.skipIf(library !== "qwik")(
+        "K16 · qwik: /boundary's ErrorBoundary is Qwik's Catch, which catches before the first byte, so the answer is 500 with the masked fallback",
+        async () => {
+          const response = await app.fetch("/boundary", { headers: { accept: "text/html" } })
+          expect(response.status).toBe(500)
+          const html = visible(await response.text())
+          expect(html).toMatch(/<h1\b[^>]*>Boundary<\/h1>/)
+          expect(html).toContain("Caught: Internal Server Error")
+          expect(html).not.toContain("kaboom")
+          expect(html).not.toContain("Conformance error page")
         },
       )
 
@@ -2950,15 +3041,18 @@ function generated(library: string) {
       expect(visible(html)).toContain("Route status: 200 mode: prerendered error: none")
     })
 
-    test("K75 · static · a GET handler the page called has its file, the stub's URL serves it, and its route is dropped", async () => {
-      const id = new Bun.CryptoHasher("sha256").update("#server#k75Hello").digest("hex").slice(0, 16)
-      const path = `_hamur/fn/${id}/${functionInputHash({ name: "world" })}.json`
-      expect(parse(await Bun.file(join(root, ".output/public", path)).text())).toEqual({ value: { hello: "world" } })
-      const answer = await serve(new Request(`http://localhost/${path}`))
-      expect(answer.status).toBe(200)
-      expect(parse(await answer.text())).toEqual({ value: { hello: "world" } })
-      expect((await serve(new Request("http://localhost/v1/k75/world"))).status).toBe(404)
-    })
+    kTestOf(library)(
+      "K75 · static · a GET handler the page called has its file, the stub's URL serves it, and its route is dropped",
+      async () => {
+        const id = new Bun.CryptoHasher("sha256").update("#server#k75Hello").digest("hex").slice(0, 16)
+        const path = `_hamur/fn/${id}/${functionInputHash({ name: "world" })}.json`
+        expect(parse(await Bun.file(join(root, ".output/public", path)).text())).toEqual({ value: { hello: "world" } })
+        const answer = await serve(new Request(`http://localhost/${path}`))
+        expect(answer.status).toBe(200)
+        expect(parse(await answer.text())).toEqual({ value: { hello: "world" } })
+        expect((await serve(new Request("http://localhost/v1/k75/world"))).status).toBe(404)
+      },
+    )
 
     test("K48 · /static-fetch has a payload file with its useFetch data and state and /api/n is a 404", async () => {
       const file = parse(await Bun.file(join(root, ".output/public/static-fetch/_payload.json")).text()) as {
