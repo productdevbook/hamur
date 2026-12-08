@@ -283,6 +283,7 @@ function foldersManifest(pkg: Json, repository: Json): Json {
     name: pkg.name,
     version: pkg.version,
     type: "module",
+    engines: { bun: `>=${MIN_BUN}` },
     license: pkg.license,
     repository,
     ...(pkg.bin ? { bin: pkg.bin } : {}),
