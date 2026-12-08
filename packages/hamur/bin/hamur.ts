@@ -1,6 +1,14 @@
 #!/usr/bin/env bun
-import { reexec } from "../src/cli/production.ts"
-import { drainAndExit } from "../src/cli/exit.ts"
+import { bunRefusal } from "../src/shared/runtimes.ts"
+
+const refusal = bunRefusal(Bun.version)
+if (refusal) {
+  process.stderr.write(`${refusal.message}\n`)
+  process.exit(1)
+}
+
+const { reexec } = await import("../src/cli/production.ts")
+const { drainAndExit } = await import("../src/cli/exit.ts")
 
 const argv = process.argv.slice(2)
 let code = await reexec(argv, import.meta.path)
