@@ -456,7 +456,7 @@ jq -r "$4" "${dir}/$file.json"
     }
     const tested = check.jobs.tested!
     expect(tested.if).toBe("${{ always() && github.event_name == 'pull_request' }}")
-    const others = ["tested", "metrics", "metrics-comment", "check-macos", "check-windows", "check-node-latest"]
+    const others = ["tested", "metrics", "metrics-comment", "check-windows", "check-node-latest"]
     const required = Object.keys(check.jobs).filter((name) => !others.includes(name))
     expect([tested.needs!].flat().sort()).toEqual(required.sort())
   })

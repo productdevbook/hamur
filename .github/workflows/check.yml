@@ -182,7 +182,7 @@ jobs:
 
   check-macos:
     needs: gate
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'check-macos') }}
+    if: ${{ !cancelled() && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'check-macos') }}
     runs-on:
       - nscloud-macos-tahoe-arm64-6x14
     timeout-minutes: 30
@@ -498,7 +498,7 @@ jobs:
         run: bun scripts/packed-apps.ts "$RUNNER_TEMP/tarballs"
 
   tested:
-    needs: [gate, static, check, packed, workerd, wrangler-dev, conformance, browser, webkit]
+    needs: [gate, static, check, check-macos, packed, workerd, wrangler-dev, conformance, browser, webkit]
     if: ${{ always() && github.event_name == 'pull_request' }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-2x4
