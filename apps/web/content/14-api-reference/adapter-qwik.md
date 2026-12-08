@@ -142,7 +142,7 @@ A `component$` that renders the bar of the navigation in flight: `color`, `error
 
 ### `ClientOnly`, `DevOnly`, `useHydrated`, `useId`
 
-`ClientOnly` is a `component$` that renders `fallback` on the server and until the browser ran a visible task of it, then its content (`<Slot />`). Qwik renders the content a `component$` has not placed on the server too, into a hidden `<q:template>`, so code in it still runs there; a component that cannot run on the server belongs in a `.client` file, which renders nothing on the server. `DevOnly` renders its content under `hamur dev` and `fallback` in a build; its content is in a hidden `<q:template>` in the document of a build. `useHydrated(): Readonly<Signal<boolean>>` is `false` on the server and in the markup the server wrote, and `true` once the browser ran a visible task of the component. `useId()` is Qwik's own.
+`ClientOnly` is a `component$` that renders `fallback` on the server and until the browser ran a visible task of it, then its content (`<Slot />`). Qwik renders the content a `component$` has not placed on the server too, into a hidden `<q:template>`, so code in it still runs there; a component that cannot run on the server belongs in a `.client` file, which renders nothing on the server. `DevOnly` renders its content under `hamur dev` and `fallback` in a build; a build removes the content of each `<DevOnly>` imported from `@hamur/adapter-qwik` before it compiles the file, so neither the document nor any output file holds it. `useHydrated(): Readonly<Signal<boolean>>` is `false` on the server and in the markup the server wrote, and `true` once the browser ran a visible task of the component. `useId()` is Qwik's own.
 
 @include samples/qwik/docs-parts.tsx
 

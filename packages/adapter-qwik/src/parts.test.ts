@@ -97,7 +97,16 @@ test("ClientOnly writes its fallback, not its content; useHydrated is false and 
   expect(textOf(html, "dev-fallback")).toBe("Not dev")
   const shown = html.replace(/<q:template\b[^>]*>[\s\S]*?<\/q:template>/g, "")
   expect(shown).not.toContain("Client content")
-  expect(shown).not.toContain("Dev content")
+})
+
+test("a build leaves DevOnly's content out of the page, its unprojected template and every output file", async () => {
+  const { html } = await page("/client-parts")
+  expect(textOf(html, "dev-fallback")).toBe("Not dev")
+  expect(html).not.toContain("Dev content")
+  expect(html).not.toContain('id="dev-content"')
+  const code = (files: string[]) => files.filter((file) => !file.endsWith(".map"))
+  expect(code(await filesHolding(join(fixture.root, ".output/public"), "Dev content"))).toEqual([])
+  expect(code(await filesHolding(join(fixture.root, ".output/server"), "Dev content"))).toEqual([])
 })
 
 test("Time writes a time element with the ISO datetime, the locale, the zone and the formatted text", async () => {
