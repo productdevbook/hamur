@@ -21,7 +21,7 @@ export type UnitKind = "unit" | "runtime" | "inline"
 const VIRTUAL = `${VIRTUAL_NAMESPACE}:`
 const NAMESPACED = /^[a-z][\w-]*:/i
 const DRIVE = /^[a-z]:[\\/]/i
-const BATCH = 4096
+const BATCH = 1024
 const WRITES = 32
 /** The file of the whole build's entry, the one a generation's process imports. */
 export const ENTRY_UNIT = "index.mjs"
@@ -191,6 +191,7 @@ const stampOf = (file: string) =>
 /**
  * `hamur dev`'s unit store in `dir`: a file per module of the server graph, built with the whole build's plugins, each
  * import resolved from that build's graph. `config` gives the whole build's config; its output options are replaced.
+ * Each background batch waits for `quiet`, since the plugins run on the thread that also serves the client bundler.
  */
 export function createUnitStore(
   hamur: HamurContext,
@@ -198,6 +199,7 @@ export function createUnitStore(
   entrySpecifier: string,
   config: () => Bun.BuildConfig,
   appPath: (file: string) => string,
+  quiet: () => Promise<void> = async () => {},
 ): UnitStore {
   const root = realPath(hamur.options.rootDir)
   const entry = `${VIRTUAL}${entrySpecifier}`
@@ -208,7 +210,8 @@ export function createUnitStore(
   let modulesOf = new Map<string, string[]>()
   const records = new Map<string, UnitRecord>()
   let version = 0
-  let complete: Promise<boolean> = Promise.resolve(false)
+  /** The store holds every unit of the graph: the background build of this graph has ended. */
+  let ready = false
   let disabled = false
   /** Units of a patch that failed, so a later one never serves them as they were before it. */
   const failed = new Set<string>()
@@ -361,6 +364,7 @@ export function createUnitStore(
     const fresh = await Promise.all(units.map((key) => current(graph, key)))
     const stale = units.filter((_, index) => !fresh[index])
     for (let start = 0; start < stale.length; start += BATCH) {
+      await quiet()
       if (at !== version) return false
       await store(graph, stale.slice(start, start + BATCH))
     }
@@ -369,7 +373,7 @@ export function createUnitStore(
 
   async function patch(files: string[]): Promise<string | undefined> {
     const graph = inputs
-    if (!graph || disabled || !(await complete) || graph !== inputs) return undefined
+    if (!graph || disabled || !ready) return undefined
     const keys: string[] = [...failed]
     for (const file of files) {
       const modules = modulesOf.get(file)
@@ -412,6 +416,7 @@ export function createUnitStore(
   return {
     drop() {
       inputs = undefined
+      ready = false
       version++
     },
     adopt(relativeInputs) {
@@ -431,14 +436,17 @@ export function createUnitStore(
         else modulesOf.set(file, [key])
       }
       const at = ++version
+      ready = false
       if (disabled) return
-      complete = sync(graph, at).catch((error: unknown) => {
-        disabled = true
-        buildLogger("hamur").debug(
-          `Each edit rebuilds the whole server bundle: the unit store failed (${error instanceof Error ? error.message : String(error)})`,
-        )
-        return false
-      })
+      void sync(graph, at).then(
+        (done) => (ready = done && at === version),
+        (error: unknown) => {
+          disabled = true
+          buildLogger("hamur").debug(
+            `Each edit rebuilds the whole server bundle: the unit store failed (${error instanceof Error ? error.message : String(error)})`,
+          )
+        },
+      )
     },
     lazyRoots(files) {
       const graph = inputs

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { PAGE } from "../bench/large-app/util.ts"
@@ -129,6 +129,12 @@ for (const framework of ["react", "vue"] as const) {
       )
       return want
     }
+    /** Whether the generation that serves runs the unit store, which holds a file per module, or a build of the whole server. */
+    const fromUnits = async () => {
+      const dir = join(root, ".hamur/dev/server")
+      const newest = Math.max(...(await readdir(dir)).filter((name) => /^\d+$/.test(name)).map(Number))
+      return (await readFile(join(dir, String(newest), "index.mjs"), "utf8")).includes("/units/index.mjs")
+    }
 
     beforeAll(async () => {
       root = await mkdtemp(join(tmpdir(), `hamur-dev-rebuild-${framework}-`))
@@ -139,6 +145,12 @@ for (const framework of ["react", "vue"] as const) {
         await symlink(join(REPO, "node_modules/graphql"), join(dir, "node_modules/graphql"))
       }
       served = await dev(root, home)
+      await until(
+        () => Bun.file(join(root, ".hamur/dev/server/units/index.mjs")).exists(),
+        "the unit store",
+        START_MS,
+        served.output,
+      )
     }, TIMEOUT)
 
     afterAll(async () => {
@@ -157,6 +169,7 @@ for (const framework of ["react", "vue"] as const) {
           await edit(plan.edits[kind].file, (text) => text.replace("LA-EDIT:0", token))
           before = await answersAsFresh(before)
           expect(before[paths.indexOf(plan.edits[kind].route)]).toContain(token)
+          expect(await fromUnits()).toBe(true)
         }
 
         const util = plan.edits.util.file
@@ -169,8 +182,10 @@ for (const framework of ["react", "vue"] as const) {
           `import { ${name} } from "#${other}"\n${text}`.replace(/(\$\{x \+ )/, `\${${name}(1)}$1`),
         )
         before = await answersAsFresh(before)
+        expect(await fromUnits()).toBe(false)
         await edit(util, () => original)
         before = await answersAsFresh(before)
+        expect(await fromUnits()).toBe(false)
 
         const load = [...plan.files.keys()].find((file) => file.endsWith(".load.ts"))!
         await edit(load, (text) => text.replace("v: ", "v: 1000 + "))

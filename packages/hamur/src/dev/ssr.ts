@@ -121,8 +121,11 @@ export interface SsrProcessOptions {
   cpuProf?: CpuProf
   /** Called with each answer's URL and its render error, `undefined` for one without (`get_errors`). */
   onRender?: (url: string, error: WorkerResponse["error"]) => void
-  /** Keeps a unit store beside each whole build, from which an edit's generation builds only what the edit reaches. */
-  units?: boolean
+  /**
+   * Keeps a unit store beside each whole build, from which an edit's generation builds only what the edit reaches;
+   * `quiet` resolves when its background build may take the thread.
+   */
+  units?: { quiet: () => Promise<void> }
 }
 
 const text = (body: string, status: number) =>
@@ -415,6 +418,7 @@ export function createSsrWorkers(
         ENTRY,
         () => ssrBuildConfig(hamur, serverDir, first, assetUrl),
         appPath,
+        processOptions.units.quiet,
       )
     : undefined
   const live = new Set<Generation>()

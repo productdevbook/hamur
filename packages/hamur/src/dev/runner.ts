@@ -165,6 +165,8 @@ const DATA_FILE = /\.(?:json5?|jsonc|toml|ya?ml|xml|txt|text|md|markdown)$/
 const WATCH_ARM_MS = 3_000
 /** How long a server rebuild waits for Bun's dev bundler to send an open page the update of the same save. */
 const CLIENT_FIRST_MS = 5_000
+/** The unit store builds in the background once Bun's dev bundler has loaded nothing for this long. */
+const CLIENT_QUIET_MS = 1_000
 
 const log = (line: string) => buildLogger("hamur").info(line)
 
@@ -446,7 +448,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       cpuProf: options.cpuProf,
       onBrkSpawned: () => void tellSupervisor({ brkSpawned: true }),
       onRender: devErrors.ssr,
-      units: true,
+      units: { quiet: () => clientLoads.quiet(CLIENT_QUIET_MS) },
     },
   )
   kitState(hamur).devServerConfig = {

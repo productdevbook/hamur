@@ -8,6 +8,8 @@ export interface ClientLoads {
   plugin: BunPlugin
   /** Makes sure that Bun loads the files it knows among `files` as they are now; resolves once Bun sent the update they are in, or gave up on them. */
   expect(files: string[]): Promise<void>
+  /** Resolves once Bun's dev bundler has loaded no file for `ms`. */
+  quiet(ms: number): Promise<void>
 }
 
 const CHECK_MS = 100
@@ -26,6 +28,7 @@ const stampOf = (info: BigIntStats) => `${info.ino}:${info.mtimeNs}:${info.size}
 export function createClientLoads(wake: () => Promise<string>): ClientLoads {
   const loaded = new Map<string, string>()
   const pending = new Map<string, number>()
+  let lastLoad = 0
   let wakes = 0
   let running: Promise<void> | undefined
 
@@ -68,11 +71,15 @@ export function createClientLoads(wake: () => Promise<string>): ClientLoads {
       name: "hamur-client-loads",
       setup(build) {
         build.onLoad({ filter: /^(?!.*[\\/]node_modules[\\/])/, namespace: "file" }, ({ path }) => {
+          lastLoad = performance.now()
           const info = statSync(path, { bigint: true, throwIfNoEntry: false })
           if (info) loaded.set(realPath(path), stampOf(info))
           return undefined
         })
       },
+    },
+    async quiet(ms) {
+      for (let wait = ms; wait > 0; wait = lastLoad + ms - performance.now()) await Bun.sleep(wait)
     },
     expect(files) {
       for (const file of files.map(realPath)) if (loaded.has(file)) pending.set(file, wakes)
