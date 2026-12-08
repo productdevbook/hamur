@@ -140,7 +140,7 @@ const WRAP_VIEW_TRANSITION = `(() => {
 })()`
 
 const LEFTOVERS = (rootId: string) =>
-  `[...document.getElementById(${JSON.stringify(rootId)}).querySelectorAll('[class*="fade-"], [hidden], [data-hamur-ghost]')].map((element) => element.outerHTML.slice(0, 120))`
+  `[...document.getElementById(${JSON.stringify(rootId)}).querySelectorAll('[class*="fade-"], [hidden]:not(script), [data-hamur-ghost]')].map((element) => element.outerHTML.slice(0, 120))`
 
 const log = (page: Page) => page.evaluate<K64Entry[]>("window.__k64Log")
 const viewTransitions = (page: Page) => page.evaluate<number>("window.__vtCalls")

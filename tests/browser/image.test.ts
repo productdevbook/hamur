@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect } from "bun:test"
+import { beforeAll, expect } from "bun:test"
 import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import {
@@ -6,9 +6,10 @@ import {
   browserTest,
   editFile,
   LIBRARIES,
+  libraryDescribe,
+  type Page,
   previewChanged,
   SERVER_TIMEOUT,
-  type Page,
 } from "./runner.ts"
 import { angularPage } from "./angular-page.ts"
 
@@ -66,7 +67,7 @@ const pageSource = (
 
 browserDescribe("Img events", () => {
   for (const library of LIBRARIES) {
-    describe(`conformance-${library} · preview with @hamur/image`, () => {
+    libraryDescribe(library, `conformance-${library} · preview with @hamur/image`, () => {
       let server: Awaited<ReturnType<typeof previewChanged>> | undefined
       beforeAll(async () => {
         const pages = [
