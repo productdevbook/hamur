@@ -140,7 +140,12 @@ function outsideCodeBlocks(body: string, change: (text: string) => string): stri
     const marker = FENCE.exec(line.replace(/\r$/, ""))
     if (!open) {
       if (marker) open = { marker: marker[1]!, start: index }
-    } else if (marker && marker[1]![0] === open.marker[0] && marker[1]!.length >= open.marker.length && marker[2]!.trim() === "")
+    } else if (
+      marker &&
+      marker[1]![0] === open.marker[0] &&
+      marker[1]!.length >= open.marker.length &&
+      marker[2]!.trim() === ""
+    )
       close(index)
   }
   if (open) close(lines.length - 1)

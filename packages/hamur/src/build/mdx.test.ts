@@ -532,7 +532,11 @@ test("a server-only MDX page gives the client build its frontmatter meta and the
 async function throughSteps(
   files: Record<string, string>,
   file: string,
-  { dev = false, target = "client", make }: { dev?: boolean; target?: "client" | "server"; make: (hamur: HamurContext) => ChainStep[] },
+  {
+    dev = false,
+    target = "client",
+    make,
+  }: { dev?: boolean; target?: "client" | "server"; make: (hamur: HamurContext) => ChainStep[] },
 ): Promise<{ code: string; names: string[]; root: string; hamur: HamurContext }> {
   const fake = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files })
   fakes.push(fake)

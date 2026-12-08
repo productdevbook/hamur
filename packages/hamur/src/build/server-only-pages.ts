@@ -106,7 +106,9 @@ export function pageComponentFile(hamur: HamurContext, route: RouteRecord, targe
   else {
     const markdownPage = prepared.get(hamur)?.get(route.file)
     if (isMdxPage(route.file) && !markdownPage)
-      throw new Error(`${relative(hamur.options.rootDir, route.file)}: its headings were not read before its browser module was written`)
+      throw new Error(
+        `${relative(hamur.options.rootDir, route.file)}: its headings were not read before its browser module was written`,
+      )
     const { meta, css } = serverPageOf(
       route.file,
       readFileSync(route.file, "utf8"),

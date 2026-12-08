@@ -1,8 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { buildFixture, type Fixture } from "./utils/app.ts"
 
-const postOf = (html: string) =>
-  /<p[^>]*data-post="yes"[^>]*>(.*?)<\/p>/s.exec(html)?.[1]?.replace(/<!--.*?-->/gs, "")
+const postOf = (html: string) => /<p[^>]*data-post="yes"[^>]*>(.*?)<\/p>/s.exec(html)?.[1]?.replace(/<!--.*?-->/gs, "")
 
 for (const framework of ["react", "preact", "vue", "solid"]) {
   let app: Fixture
