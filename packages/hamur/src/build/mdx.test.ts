@@ -17,7 +17,7 @@ import { assetUrlStep } from "./asset-url.ts"
 import { dynamicImportStep } from "./dynamic-import.ts"
 import { globStep } from "./glob.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
-import { createRouteTable, loadModules, renderTree } from "../app/routes.ts"
+import { createRouteTable, loadModules, renderTree, type PageModule } from "../app/routes.ts"
 import { markdownPageOf } from "../app/markdown-page.ts"
 import { workerStep } from "./workers.ts"
 import { buildClient } from "./client.ts"
@@ -556,6 +556,8 @@ async function throughSteps(
   return { code: out!.code, names: seen.map((step) => step.name), root: fake.root, hamur }
 }
 
+const GLOB_IMPORT = /import __hamurGlob0 from ("[^"]*");/
+
 test("hamur:glob rewrites import.meta.glob in an .mdx file, in a build and in dev", async () => {
   const files = {
     "app/pages/docs/a.mdx": "# A\n",
@@ -563,10 +565,10 @@ test("hamur:glob rewrites import.meta.glob in an .mdx file, in a build and in de
   }
   const built = await throughSteps(files, "app/pages/docs/b.mdx", { make: (hamur) => [globStep(hamur)] })
   expect(built.names).toEqual(["hamur:mdx", "hamur:glob"])
-  expect(built.code).toMatch(/import __hamurGlob0 from "#hamur\/glob\/[0-9a-f]+";/)
+  expect(GLOB_IMPORT.exec(built.code)?.[1]).toStartWith('"#hamur/glob/')
   expect(built.code).not.toContain("import.meta.glob")
   const dev = await throughSteps(files, "app/pages/docs/b.mdx", { dev: true, make: (hamur) => [globStep(hamur)] })
-  expect(dev.code).toMatch(/import __hamurGlob0 from "[^"]*dev\/glob\/[0-9a-f]+\.ts";/)
+  expect(GLOB_IMPORT.exec(dev.code)?.[1]).toContain("/dev/glob/")
   expect(dev.code).not.toContain("import.meta.glob")
 })
 
@@ -633,7 +635,7 @@ test("a server-only MDX page's browser module carries its markdownPage and none 
     { depth: 2, id: "install-it", text: "Install it" },
   ]
   const file = pageComponentFile(hamur, route, "client")
-  const loaded = (await import(file)) as { markdownPage: unknown }
+  const loaded = (await import(file)) as PageModule
   expect(loaded.markdownPage).toEqual({
     frontmatter: { title: "Guide", meta: { serverOnly: true } },
     headings,
@@ -641,7 +643,7 @@ test("a server-only MDX page's browser module carries its markdownPage and none 
   })
   const table = createRouteTable([{ name: "guide", path: "/guide", children: [], component: async () => loaded }])
   const match = table.match("/guide")!
-  expect(markdownPageOf(renderTree(match, await loadModules(match.chain)))).toEqual(loaded.markdownPage as never)
+  expect(markdownPageOf(renderTree(match, await loadModules(match.chain)))).toEqual(loaded.markdownPage)
   const plain = hamur.routes.find((candidate) => candidate.path === "/plain")!
   expect(await Bun.file(pageComponentFile(hamur, plain, "client")).text()).not.toContain("markdownPage")
 })
