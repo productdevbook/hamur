@@ -13,14 +13,16 @@ async function get(path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(base + path, { redirect: "manual", ...init })
 }
 
-/** A fresh deployment answers 404 or 5xx for a few seconds while it propagates. */
+/** A fresh deployment answers 404, 5xx, or 200 with Vercel's own preview page for a few seconds while it propagates. */
+const placeholder = (response: Response) =>
+  response.headers.get("content-security-policy")?.includes("instant-preview-site") === true
 async function warm(path: string, accept: (response: Response) => boolean): Promise<Response> {
   let last: Response | undefined
   let error: unknown
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     try {
       last = await get(path)
-      if (accept(last)) return last
+      if (accept(last) && !placeholder(last)) return last
       await last.body?.cancel()
     } catch (cause) {
       error = cause

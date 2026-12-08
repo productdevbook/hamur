@@ -9,7 +9,9 @@ if (!base) {
 const ATTEMPTS = 30
 const DELAY = 4_000
 
-/** A fresh deployment answers 404 or 5xx for a few seconds while it propagates. */
+/** A fresh deployment answers 404, 5xx, or 200 with Vercel's own preview page for a few seconds while it propagates. */
+const placeholder = (response: Response) =>
+  response.headers.get("content-security-policy")?.includes("instant-preview-site") === true
 let last: { status: number; url: string; headers: string; body: string } | undefined
 async function record(response: Response): Promise<void> {
   last = {
@@ -25,7 +27,7 @@ async function warm(path: string): Promise<Response> {
     try {
       const response = await fetch(base + path)
       await record(response)
-      if (response.status === 200) return response
+      if (response.status === 200 && !placeholder(response)) return response
     } catch {}
     await Bun.sleep(DELAY)
   }
