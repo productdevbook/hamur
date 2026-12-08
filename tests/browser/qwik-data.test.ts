@@ -230,4 +230,19 @@ browserDescribe("qwik · data, state, head and boundaries", () => {
       expect(thrown(page)).toEqual([])
     },
   )
+
+  browserTest(
+    "a string titleTemplate of a parent route stays in the browser's head across a navigation",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/shell/one")
+      await page.waitForLines(["Shell one"])
+      expect(await page.title()).toBe("One | Shell")
+      await page.click("Go to two")
+      await page.waitForLines(["Shell two"], ["Shell one"])
+      await page.waitFor(page.title, (title) => title === "Two | Shell", "the title through the parent's template")
+      expect(page.documents.length).toBe(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
 })

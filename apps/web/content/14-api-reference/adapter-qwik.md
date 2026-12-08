@@ -188,7 +188,7 @@ The modules a server-only component (`app/components/**/<Name>.server.tsx`) and 
 
 ### `useHead`, `useSeoMeta`, `useHeadSafe`
 
-`useHead(input)` adds `input`, or what a function returns, to the page's head; the function is read again on each render of the component. On the server the entry joins the document's head when the component renders before the first byte; the page carries the server's entries to the browser's head, which then follows each render and drops an entry when its component leaves. `useSeoMeta` takes the meta names of `hamur/app` (`title`, `description`, `ogImage`, …); `useHeadSafe` keeps only the tags and attributes that cannot run code.
+`useHead(input)` adds `input`, or what a function returns, to the page's head; the function is read again on each render of the component. On the server the entry joins the document's head when the component renders before the first byte; the page carries the server's entries to the browser's head, which then follows each render and drops an entry when its component leaves. `titleTemplate` is a string with `%s`, as `app.head`'s is: the page carries the head as JSON, which a function cannot be, so a function given anyway throws in the render with `@hamur/adapter-qwik: useHead({ titleTemplate }) got a function, which the page cannot carry to the browser; use a string with %s`. `useSeoMeta` takes the meta names of `hamur/app` (`title`, `description`, `ogImage`, …); `useHeadSafe` keeps only the tags and attributes that cannot run code.
 
 ### `HeadTitle`, `HeadMeta`, `HeadLink`, `HeadScript`, `HeadStyle`, `HtmlAttrs`, `BodyAttrs`
 
