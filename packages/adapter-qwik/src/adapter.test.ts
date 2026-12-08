@@ -96,6 +96,7 @@ test("the root exports the client parts and Markdown renderer and none of the na
     "useId",
     "useHydrated",
     "MarkdownRenderer",
+    "useMarkdownPage",
   ])
     expect(names).toContain(name)
   for (const name of [
