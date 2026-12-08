@@ -656,6 +656,9 @@ test("a value JSON cannot hold is tagged, as before the fast path", () => {
   for (const [value, tree] of cases) expect(JSON.parse(stringify(value))).toEqual(tree as object)
   expect(() => stringify(new Point())).toThrow("Cannot serialize an instance of Point at data")
   expect(() => stringify({ p: Promise.resolve(1) })).toThrow("Cannot serialize a Promise at data.p")
+  expect(() => stringify({ a: Object.setPrototypeOf(new Uint8Array([1, 2]), Object.prototype) })).toThrow(
+    "Cannot serialize a view at data.a",
+  )
   const cycle: Record<string, unknown> = { a: 1 }
   cycle.self = cycle
   expect(JSON.parse(stringify(cycle))).toEqual({ a: 1, self: ["$R", 0] })

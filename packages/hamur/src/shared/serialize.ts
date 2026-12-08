@@ -259,6 +259,7 @@ function isPlainTree(value: unknown): boolean {
       for (let i = 0; i < obj.length; i++) if (!walk(obj[i])) return false
       return true
     }
+    if (ArrayBuffer.isView(obj)) return false
     const proto = Object.getPrototypeOf(obj)
     if (proto !== Object.prototype && proto !== null) return false
     if (Object.getOwnPropertySymbols(obj).length) return false
