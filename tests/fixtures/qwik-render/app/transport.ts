@@ -1,5 +1,5 @@
 import type { Transport } from "hamur/app"
-import { Money } from "../shared/money.ts"
+import { Money } from "#shared/money.ts"
 
 export const transport = {
   Money: {

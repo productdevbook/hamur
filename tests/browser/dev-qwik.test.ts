@@ -160,6 +160,26 @@ browserDescribe("qwik · dev", () => {
       },
     )
   })
+
+  describe("qwik-imports · hamur dev", () => {
+    let server: Server | undefined
+    beforeAll(async () => void (server = await devFixture("qwik-imports", "qwik-imports")), SERVER_TIMEOUT)
+    afterAll(() => server?.stop())
+    const imports = { label: "qwik-imports", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+    browserTest(
+      "a #app/ and a #shared/ import work in the body and in the handler and task split out of it",
+      imports,
+      async (page) => {
+        await page.goto("/")
+        await page.waitForLines(["Body: app body, shared body", "Click: none", "Task: none"])
+        await page.click("Click: none")
+        await page.waitForLines(["Click: app click, shared click", "Task: app task shared task"])
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+  })
 })
 
 browserDescribe("Bun still needs the Qwik self-import rewrite", () => {
