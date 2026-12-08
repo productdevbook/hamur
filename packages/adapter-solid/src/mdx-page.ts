@@ -8,8 +8,8 @@ function page({ title, description }: MdxPageSource): string {
   return `import { createComponent as hamurCreateComponent } from "solid-js";
 import { useHead as hamurUseHead } from "@hamur/adapter-solid";
 
-export default function MdxPage() {
-${Object.keys(head).length ? `  hamurUseHead(${JSON.stringify(head)});\n` : ""}  return hamurCreateComponent(MDXContent, {});
+export default function MdxPage(props) {
+${Object.keys(head).length ? `  hamurUseHead(${JSON.stringify(head)});\n` : ""}  return hamurCreateComponent(MDXContent, props);
 }
 `
 }

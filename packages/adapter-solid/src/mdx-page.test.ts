@@ -19,3 +19,7 @@ test("an MDX page writes its title and description with useHead around MDXConten
 test("an MDX page with neither title nor description writes no head", () => {
   expect(adapter.mdx!.page(source)).not.toContain("hamurUseHead(")
 })
+
+test("an MDX page passes its props to MDXContent", () => {
+  expect(adapter.mdx!.page(source)).toContain("MDXContent, props)")
+})
