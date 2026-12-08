@@ -21,5 +21,5 @@ test("an MDX page with neither title nor description writes no head", () => {
 })
 
 test("an MDX page passes its props to MDXContent", () => {
-  expect(adapter.mdx!.page(source)).toContain("MDXContent, props)")
+  expect(adapter.mdx!.page(source)).toContain('hamurOmit(props, "components")')
 })
