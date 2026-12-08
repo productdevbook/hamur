@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { installPreload } from "./preload.ts"
+import { installPreload, type ChunkGraph } from "./preload.ts"
 
 const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
 
@@ -9,6 +9,34 @@ afterEach(() => {
   delete globalThis.__hamur_preload
   delete globalThis.__hamur_prefetch
 })
+
+const GRAPH = "#hamur-chunk/graph"
+
+/** A `ChunkGraph` from each key's direct imports and dynamic imports, by key. */
+function graphOf(imports: Record<string, string[]>, dynamic: Record<string, string[]> = {}): ChunkGraph {
+  const keys = [
+    ...new Set([
+      ...Object.keys(imports),
+      ...Object.values(imports).flat(),
+      ...Object.keys(dynamic),
+      ...Object.values(dynamic).flat(),
+    ]),
+  ].sort()
+  const at = (key: string) => keys.indexOf(key)
+  return {
+    keys,
+    imports: keys.map((key) => (imports[key] ?? []).map(at)),
+    dynamic: Object.fromEntries(Object.entries(dynamic).map(([key, targets]) => [String(at(key)), targets.map(at)])),
+  }
+}
+
+/** A loader that resolves with `graph` and counts its calls. */
+function loader(graph: ChunkGraph): { load: (specifier: string) => Promise<{ default: ChunkGraph }>; calls: string[] } {
+  const calls: string[] = []
+  return { calls, load: async (specifier) => (calls.push(specifier), { default: graph }) }
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 interface FakeLink {
   rel: string
@@ -47,12 +75,13 @@ function fakeDocument(nonce?: string): { added: FakeLink[]; metaReads: () => num
   return { added, metaReads: () => reads }
 }
 
-const graph = { "#hamur-chunk/page": ["#hamur-chunk/a", "#hamur-chunk/b"], "#hamur-chunk/other": ["#hamur-chunk/a"] }
+const graph = graphOf({ page: ["a", "b"], other: ["a"] })
 
-test("__hamur_preload sets link.nonce from the csp-nonce meta's .nonce property, which a browser hides from getAttribute, read once", () => {
+test("__hamur_preload sets link.nonce from the csp-nonce meta's .nonce property, which a browser hides from getAttribute, read once", async () => {
   const { added, metaReads } = fakeDocument("bWV0YS1ub25jZS0xMjM0NTY3OA==")
-  installPreload(graph)
+  installPreload(GRAPH, false, loader(graph).load)
   globalThis.__hamur_preload!("#hamur-chunk/page")
+  await settle()
   globalThis.__hamur_preload!("#hamur-chunk/other")
   expect(added.map(({ rel, href, nonce }) => ({ rel, href, nonce }))).toEqual([
     { rel: "modulepreload", href: "/_hamur/a.js", nonce: "bWV0YS1ub25jZS0xMjM0NTY3OA==" },
@@ -61,15 +90,16 @@ test("__hamur_preload sets link.nonce from the csp-nonce meta's .nonce property,
   expect(metaReads()).toBe(1)
 })
 
-test("without the meta, __hamur_preload sets no nonce", () => {
+test("without the meta, __hamur_preload sets no nonce", async () => {
   const { added } = fakeDocument()
-  installPreload(graph)
+  installPreload(GRAPH, false, loader(graph).load)
   globalThis.__hamur_preload!("#hamur-chunk/page")
+  await settle()
   expect(added).toHaveLength(2)
   for (const link of added) expect("nonce" in link).toBe(false)
 })
 
-test("__hamur_preload writes the import map's integrity for each URL and the build's crossorigin", () => {
+test("__hamur_preload writes the import map's integrity for each URL and the build's crossorigin", async () => {
   const added: Array<{ rel: string; href: string; attributes: Record<string, string> }> = []
   const map = {
     imports: { "#hamur-chunk/a": "/_hamur/a.js", "#hamur-chunk/b": "/_hamur/b.js" },
@@ -93,12 +123,96 @@ test("__hamur_preload writes the import map's integrity for each URL and the bui
       head: { append: (link: (typeof added)[number]) => added.push(link) },
     },
   })
-  installPreload(graph, "anonymous")
+  installPreload(GRAPH, "anonymous", loader(graph).load)
   globalThis.__hamur_preload!("#hamur-chunk/page")
+  await settle()
   expect(added.map(({ href, attributes }) => ({ href, attributes }))).toEqual([
     { href: "/_hamur/a.js", attributes: { integrity: "sha384-YQ==", crossorigin: "anonymous" } },
     { href: "/_hamur/b.js", attributes: { crossorigin: "anonymous" } },
   ])
+})
+
+describe("loading the chunk graph", () => {
+  /** A document whose import map lists `keys`, and the hrefs of the `modulepreload` links added to it. */
+  const page = (keys: string[]) => {
+    const { added } = fakeDocument()
+    const imports = Object.fromEntries(keys.map((key) => [`#hamur-chunk/${key}`, `/_hamur/${key}.js`]))
+    const map = { textContent: JSON.stringify({ imports }) }
+    const base = globalThis.document as unknown as { querySelector(selector: string): unknown }
+    const querySelector = base.querySelector.bind(base)
+    base.querySelector = (selector: string) => (selector === 'script[type="importmap"]' ? map : querySelector(selector))
+    return () => added.filter((link) => link.rel === "modulepreload").map((link) => link.href)
+  }
+
+  test("nothing is imported until the first call, which imports the graph once by its specifier", async () => {
+    page(["a", "b"])
+    const { load, calls } = loader(graph)
+    installPreload(GRAPH, false, load)
+    await settle()
+    expect(calls).toEqual([])
+    globalThis.__hamur_preload!("#hamur-chunk/page")
+    globalThis.__hamur_preload!("#hamur-chunk/other")
+    await settle()
+    globalThis.__hamur_preload!("#hamur-chunk/page")
+    expect(calls).toEqual([GRAPH])
+  })
+
+  test("the specifiers asked before the graph is there are kept and walked in order when it is", async () => {
+    const links = page(["a", "b", "c", "x"])
+    installPreload(GRAPH, false, loader(graphOf({ one: ["b", "a"], two: ["c", "a"], x: [] })).load)
+    globalThis.__hamur_preload!("#hamur-chunk/one")
+    globalThis.__hamur_preload!("#hamur-chunk/two")
+    expect(links()).toEqual([])
+    await settle()
+    expect(links()).toEqual(["/_hamur/b.js", "/_hamur/a.js", "/_hamur/c.js"])
+  })
+
+  test("a chunk's links come after those of its own imports, each chunk once per document", async () => {
+    const links = page(["x", "y", "z", "w"])
+    installPreload(GRAPH, false, loader(graphOf({ page: ["x", "y"], x: ["z"], y: ["z", "w"], other: ["y", "w"] })).load)
+    globalThis.__hamur_preload!("#hamur-chunk/page")
+    await settle()
+    expect(links()).toEqual(["/_hamur/z.js", "/_hamur/x.js", "/_hamur/w.js", "/_hamur/y.js"])
+    globalThis.__hamur_preload!("#hamur-chunk/other")
+    globalThis.__hamur_preload!("#hamur-chunk/page")
+    expect(links()).toHaveLength(4)
+  })
+
+  test("a key the import map lacks is skipped, and so is a specifier the graph lacks", async () => {
+    const links = page(["a", "c"])
+    installPreload(GRAPH, false, loader(graphOf({ page: ["a", "b"], b: ["c"] })).load)
+    globalThis.__hamur_preload!("#hamur-chunk/page")
+    globalThis.__hamur_preload!("#hamur-chunk/unknown")
+    globalThis.__hamur_preload!("/_hamur/a.js")
+    await settle()
+    expect(links()).toEqual(["/_hamur/a.js", "/_hamur/c.js"])
+  })
+
+  test("a failed import of the graph throws nothing, and the next call imports it again and walks what was asked", async () => {
+    const links = page(["a", "b"])
+    const calls: string[] = []
+    const rejections: unknown[] = []
+    const onRejection = (reason: unknown) => void rejections.push(reason)
+    process.on("unhandledRejection", onRejection)
+    try {
+      installPreload(GRAPH, false, async (specifier) => {
+        calls.push(specifier)
+        if (calls.length === 1) throw new TypeError("Failed to fetch dynamically imported module")
+        return { default: graph }
+      })
+      expect(() => globalThis.__hamur_preload!("#hamur-chunk/other")).not.toThrow()
+      await settle()
+      expect(links()).toEqual([])
+      expect(calls).toHaveLength(1)
+      globalThis.__hamur_preload!("#hamur-chunk/page")
+      await settle()
+      expect(calls).toEqual([GRAPH, GRAPH])
+      expect(links()).toEqual(["/_hamur/a.js", "/_hamur/b.js"])
+      expect(rejections).toEqual([])
+    } finally {
+      process.off("unhandledRejection", onRejection)
+    }
+  })
 })
 
 describe("__hamur_prefetch", () => {
@@ -138,14 +252,17 @@ describe("__hamur_prefetch", () => {
     })
     return added
   }
-  const graph = { "#hamur-chunk/lazy": ["#hamur-chunk/dep"], "#hamur-chunk/page": ["#hamur-chunk/shared"] }
-  const dynamic = { "#hamur-chunk/page": ["#hamur-chunk/lazy"], "#hamur-chunk/lazy": ["#hamur-chunk/deep"] }
+  const imports = { lazy: ["dep"], page: ["shared"] }
+  const dynamic = { page: ["lazy"], lazy: ["deep"] }
+  const install = (crossOrigin: "anonymous" | false, lazy: Record<string, string[]>) =>
+    installPreload(GRAPH, crossOrigin, loader(graphOf(imports, lazy)).load)
 
-  test("prefetches the static closure of the dynamic imports of a requested chunk, with crossorigin and no integrity, once per URL", () => {
+  test("prefetches the static closure of the dynamic imports of a requested chunk, with crossorigin and no integrity, once per URL", async () => {
     const added = fakePage({ "/_hamur/lazy.js": "sha384-YQ==" })
-    installPreload(graph, "anonymous", dynamic)
+    install("anonymous", dynamic)
     globalThis.__hamur_preload!("#hamur-chunk/page")
     globalThis.__hamur_prefetch!()
+    await settle()
     globalThis.__hamur_prefetch!()
     globalThis.__hamur_preload!("#hamur-chunk/page")
     globalThis.__hamur_prefetch!()
@@ -156,10 +273,20 @@ describe("__hamur_prefetch", () => {
     ])
   })
 
-  test("a chunk requested later is scanned by the next call, and the dynamic imports of a chunk only in its static closure are not", () => {
+  test("a first call of __hamur_prefetch imports the graph too", async () => {
+    fakePage()
+    const { load, calls } = loader(graphOf(imports, dynamic))
+    installPreload(GRAPH, false, load)
+    globalThis.__hamur_prefetch!()
+    await settle()
+    expect(calls).toEqual([GRAPH])
+  })
+
+  test("a chunk requested later is scanned by the next call, and the dynamic imports of a chunk only in its static closure are not", async () => {
     const added = fakePage()
-    installPreload(graph, false, dynamic)
+    install(false, dynamic)
     globalThis.__hamur_preload!("#hamur-chunk/page")
+    await settle()
     globalThis.__hamur_prefetch!()
     globalThis.__hamur_preload!("#hamur-chunk/lazy")
     globalThis.__hamur_prefetch!()
@@ -168,22 +295,25 @@ describe("__hamur_prefetch", () => {
       "/_hamur/dep.js",
       "/_hamur/deep.js",
     ])
-    installPreload(graph, false, { ...dynamic, "#hamur-chunk/shared": ["#hamur-chunk/page"] })
+    install(false, { ...dynamic, shared: ["page"] })
     globalThis.__hamur_preload!("#hamur-chunk/page")
+    await settle()
     globalThis.__hamur_prefetch!()
     expect(added.filter((link) => link.rel === "prefetch")).toHaveLength(3)
     for (const link of added.filter((entry) => entry.rel === "prefetch"))
       expect("crossorigin" in link.attributes).toBe(false)
   })
 
-  test("a chunk with a link already in the document gets none, and nothing is requested without a dynamic import", () => {
+  test("a chunk with a link already in the document gets none, and nothing is requested without a dynamic import", async () => {
     const added = fakePage({}, [{ href: "/_hamur/lazy.js" }])
-    installPreload(graph, false, dynamic)
+    install(false, dynamic)
     globalThis.__hamur_preload!("#hamur-chunk/page")
+    await settle()
     globalThis.__hamur_prefetch!()
     expect(added.filter((link) => link.rel === "prefetch").map((link) => link.href)).toEqual(["/_hamur/dep.js"])
-    installPreload(graph, false, {})
+    install(false, {})
     globalThis.__hamur_preload!("#hamur-chunk/page")
+    await settle()
     globalThis.__hamur_prefetch!()
     expect(added.filter((link) => link.rel === "prefetch")).toHaveLength(1)
   })

@@ -35,7 +35,7 @@ import type { McpMetadataRecord } from "../server/mcp/metadata.ts"
 import { SERVER_COMPONENTS_MODULE } from "./import-guard.ts"
 import { markdownComponentsModule } from "./markdown-pages.ts"
 import { assetsPath } from "./shared.ts"
-import { CHUNK_GRAPH_PLACEHOLDER, DYNAMIC_IMPORTS_PLACEHOLDER } from "./chunks.ts"
+import { graphSpecifier } from "./chunks.ts"
 import { FIXED_PARAMS_PLACEHOLDER } from "./fixed-params.ts"
 import { SHELLS_PLACEHOLDER } from "./shells.ts"
 import { hasShellRule } from "../shared/shells.ts"
@@ -1625,7 +1625,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
   vfs.set("#hamur/chunk-graph", () =>
     [
       `import { installPreload } from ${q(join(RUNTIME, "preload.ts"))};`,
-      `installPreload(${q(CHUNK_GRAPH_PLACEHOLDER)}, ${q(options.app.crossOrigin ?? false)}, ${q(DYNAMIC_IMPORTS_PLACEHOLDER)});`,
+      `installPreload(${q(graphSpecifier(options.appId))}, ${q(options.app.crossOrigin ?? false)});`,
       "",
     ].join("\n"),
   )

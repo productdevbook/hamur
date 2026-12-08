@@ -7,6 +7,7 @@ import { createSourceMapper, shiftMappings, type RawSourceMap } from "../shared/
 import { createVfs, virtualMetafile } from "./vfs.ts"
 import {
   applyEdits,
+  chunkGraph,
   chunkKey,
   dynamicImportURLs,
   dynamicImports,
@@ -22,6 +23,7 @@ import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { CLIENT_ENTRY_INPUT } from "./manifest.ts"
 import { createContentMemo } from "./memo.ts"
+import { installPreload, type ChunkGraph } from "../runtime/preload.ts"
 
 const apps: FakeApp[] = []
 const dirs: string[] = []
@@ -30,7 +32,7 @@ afterEach(async () => {
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 })
 
-const SPECIFIER = /^#hamur-chunk\/(entry|[0-9a-f]{8})$/
+const SPECIFIER = /^#hamur-chunk\/(entry|graph|[0-9a-f]{8})$/
 
 const PAGES = {
   "app/utils/shared.ts": `export function shout(text: string): string { return text.toUpperCase() + "!".repeat(text.length % 3 + 1); }\nexport const greeting = (name: string) => shout("hello " + name);\n`,
@@ -211,6 +213,198 @@ describe("withoutTrailer", () => {
   })
 })
 
+describe("chunkGraph", () => {
+  const output = (imports: Array<[string, Bun.ImportKind]>) => ({
+    bytes: 1,
+    inputs: {},
+    exports: [],
+    imports: imports.map(([path, kind]) => ({ path, kind })),
+  })
+
+  test("a diamond holds its four direct edges by position and no closure; the entry is not listed and an edge to it is dropped", () => {
+    const outputs: Bun.BuildMetafile["outputs"] = {
+      "./entry.js": output([["./a.js", "import-statement"]]),
+      "./a.js": output([
+        ["./c.js", "import-statement"],
+        ["./b.js", "import-statement"],
+        ["./entry.js", "import-statement"],
+        ["./b.js", "import-statement"],
+        ["./e.js", "dynamic-import"],
+      ]),
+      "./b.js": output([["./d.js", "import-statement"]]),
+      "./c.js": output([["./d.js", "import-statement"]]),
+      "./d.js": output([]),
+      "./e.js": output([["./d.js", "import-statement"]]),
+    }
+    const specifiers = new Map([
+      ["./entry.js", "#hamur-chunk/entry"],
+      ["./d.js", "#hamur-chunk/0000000d"],
+      ["./a.js", "#hamur-chunk/0000000a"],
+      ["./c.js", "#hamur-chunk/0000000c"],
+      ["./e.js", "#hamur-chunk/0000000e"],
+      ["./b.js", "#hamur-chunk/0000000b"],
+    ])
+    expect(
+      chunkGraph(outputs, specifiers, "./entry.js", { "#hamur-chunk/0000000a": ["#hamur-chunk/0000000e"] }),
+    ).toEqual({
+      keys: ["0000000a", "0000000b", "0000000c", "0000000d", "0000000e"],
+      imports: [[2, 1], [3], [3], [], [3]],
+      dynamic: { "0": [4] },
+    })
+  })
+
+  test("the keys of an app id's specifiers are the part after its prefix", () => {
+    const outputs: Bun.BuildMetafile["outputs"] = {
+      "./entry.js": output([]),
+      "./a.js": output([["./island.js", "import-statement"]]),
+      "./island.js": output([]),
+    }
+    const specifiers = new Map([
+      ["./entry.js", "#my-chunk-app-chunk/entry"],
+      ["./a.js", "#my-chunk-app-chunk/0000000a"],
+      ["./island.js", "#my-chunk-app-chunk/islands/Counter"],
+    ])
+    expect(chunkGraph(outputs, specifiers, "./entry.js")).toEqual({
+      keys: ["0000000a", "islands/Counter"],
+      imports: [[1], []],
+      dynamic: {},
+    })
+  })
+})
+
+describe("the walked chunk graph against each chunk's closure", () => {
+  /** The closure lists the entry used to carry: each specifier and its static closure, dependencies first, without the entry and itself. */
+  function closures(outputs: Bun.BuildMetafile["outputs"], specifiers: Map<string, string>, entry: string) {
+    const graph: Record<string, string[]> = {}
+    for (const path of [...specifiers.keys()].sort((a, b) => (specifiers.get(a)! < specifiers.get(b)! ? -1 : 1))) {
+      const seen = new Set<string>([path, entry])
+      const order: string[] = []
+      const visit = (from: string) => {
+        for (const dependency of outputs[from]?.imports ?? []) {
+          if (dependency.kind !== "import-statement" || seen.has(dependency.path) || !specifiers.has(dependency.path))
+            continue
+          seen.add(dependency.path)
+          visit(dependency.path)
+          order.push(specifiers.get(dependency.path)!)
+        }
+      }
+      visit(path)
+      if (order.length) graph[specifiers.get(path)!] = order
+    }
+    return graph
+  }
+
+  type Call = { preload: string } | { prefetch: true }
+
+  /** The links the preload made from those lists, by the rules it followed with them. */
+  function listedLinks(graph: Record<string, string[]>, dynamic: Record<string, string[]>, calls: Call[]) {
+    const links: string[] = []
+    const has = (rels: string[], specifier: string) => rels.some((rel) => links.includes(`${rel} ${specifier}`))
+    const handled = new Set<string>()
+    const requested = new Set<string>()
+    const scanned = new Set<string>()
+    const prefetched = new Set<string>()
+    for (const call of calls) {
+      if ("preload" in call) {
+        const specifier = call.preload
+        if (specifier in dynamic && !scanned.has(specifier)) requested.add(specifier)
+        for (const dependency of graph[specifier] ?? []) {
+          if (handled.has(dependency)) continue
+          handled.add(dependency)
+          if (!has(["modulepreload"], dependency)) links.push(`modulepreload ${dependency}`)
+        }
+        continue
+      }
+      const roots = [...requested]
+      requested.clear()
+      for (const root of roots) {
+        scanned.add(root)
+        for (const target of dynamic[root] ?? [])
+          for (const dependency of [target, ...(graph[target] ?? [])]) {
+            if (prefetched.has(dependency)) continue
+            prefetched.add(dependency)
+            if (!has(["modulepreload", "prefetch"], dependency)) links.push(`prefetch ${dependency}`)
+          }
+      }
+    }
+    return links
+  }
+
+  /** The links `installPreload` makes walking `graph`, in a document whose import map names every chunk. */
+  async function walkedLinks(graph: ChunkGraph, calls: Call[]) {
+    const added: Array<{ rel: string; href: string }> = []
+    const imports = Object.fromEntries(graph.keys.map((key) => [`#hamur-chunk/${key}`, key]))
+    const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: {
+        querySelector: (selector: string) =>
+          selector === 'script[type="importmap"]' ? { textContent: JSON.stringify({ imports }) } : null,
+        querySelectorAll: (selector: string) =>
+          added.filter((link) => selector.includes(`"${link.rel}"`)).map((link) => ({ getAttribute: () => link.href })),
+        createElement: () => ({ rel: "", href: "", setAttribute() {} }),
+        head: { append: (link: { rel: string; href: string }) => void added.push(link) },
+      },
+    })
+    try {
+      installPreload("#hamur-chunk/graph", false, async () => ({ default: graph }))
+      for (const call of calls) {
+        if ("preload" in call) globalThis.__hamur_preload!(call.preload)
+        else globalThis.__hamur_prefetch!()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      }
+    } finally {
+      if (saved) Object.defineProperty(globalThis, "document", saved)
+      else delete (globalThis as Record<string, unknown>).document
+      delete globalThis.__hamur_preload
+      delete globalThis.__hamur_prefetch
+    }
+    return added.map((link) => `${link.rel} #hamur-chunk/${link.href}`)
+  }
+
+  /** A seeded app graph of `size` chunks: static imports only toward later chunks, so it has no cycle; some import the entry. */
+  function generated(seed: number, size: number) {
+    let state = seed
+    const random = () => (state = (state * 1103515245 + 12345) % 2147483648) / 2147483648
+    const pick = (count: number) => Math.floor(random() * count)
+    const paths = Array.from({ length: size }, (_, at) => `./c${at}.js`)
+    const outputs: Bun.BuildMetafile["outputs"] = {
+      "./entry.js": { bytes: 1, inputs: {}, exports: [], imports: [{ path: paths[0]!, kind: "import-statement" }] },
+    }
+    const specifiers = new Map([["./entry.js", "#hamur-chunk/entry"]])
+    for (const [at, path] of paths.entries()) {
+      const imports: Bun.BuildMetafile["outputs"][string]["imports"] = []
+      const later = size - at - 1
+      for (let count = later ? pick(Math.min(later, 5) + 1) : 0; count > 0; count--)
+        imports.push({ path: paths[at + 1 + pick(later)]!, kind: "import-statement" })
+      if (random() < 0.1) imports.push({ path: "./entry.js", kind: "import-statement" })
+      if (random() < 0.2) imports.push({ path: paths[pick(size)]!, kind: "dynamic-import" })
+      outputs[path] = { bytes: 1, inputs: {}, exports: [], imports }
+      specifiers.set(path, `#hamur-chunk/${(0x10000000 + pick(0x70000000)).toString(16)}`)
+    }
+    const dynamic: Record<string, string[]> = {}
+    for (const path of paths) {
+      const targets = outputs[path]!.imports.flatMap((dependency) =>
+        dependency.kind === "dynamic-import" && dependency.path !== path ? [specifiers.get(dependency.path)!] : [],
+      )
+      if (targets.length) dynamic[specifiers.get(path)!] = [...new Set(targets)].sort()
+    }
+    const all = paths.map((path) => specifiers.get(path)!)
+    const calls: Call[] = Array.from({ length: 30 }, () =>
+      random() < 0.25 ? { prefetch: true as const } : { preload: all[pick(all.length)]! },
+    )
+    return { outputs, specifiers, dynamic, calls }
+  }
+
+  for (const seed of [1, 2, 3, 5, 8, 13, 21, 34, 55, 89])
+    test(`generated graph ${seed}: the same links in the same order as the closure lists made`, async () => {
+      const { outputs, specifiers, dynamic, calls } = generated(seed, 20 + seed * 3)
+      const listed = listedLinks(closures(outputs, specifiers, "./entry.js"), dynamic, calls)
+      expect(listed.length).toBeGreaterThan(0)
+      expect(await walkedLinks(chunkGraph(outputs, specifiers, "./entry.js", dynamic), calls)).toEqual(listed)
+    })
+})
+
 describe("dynamicImports", () => {
   const meta = (extra: { inputs?: string[]; entryPoint?: string } = {}) =>
     ({
@@ -288,6 +482,27 @@ describe("dynamicImports", () => {
     ])
   })
 
+  test("chunkGraph lists each chunk but the entry once, sorted by key, with the positions of what dynamicImports keeps", () => {
+    const graph = chunkGraph(
+      outputs,
+      specifiers,
+      "./entry.js",
+      dynamicImports(outputs, written, specifiers, "./entry.js", root),
+    )
+    expect(graph.keys).toEqual([
+      "0000000a",
+      "0000000b",
+      "0000000c",
+      "0000000d",
+      "0000000e",
+      "0000000f",
+      "00000010",
+      "00000011",
+      "00000012",
+    ])
+    expect(graph.dynamic).toEqual({ "0": [1], "1": [3] })
+  })
+
   test("dynamicImportURLs reads the string literals of import() only", () => {
     const code = `import a from "/_hamur/a.js";import "/_hamur/b.js";export { c } from "/_hamur/c.js";const d = import("/_hamur/d.js"), e = import ( '/_hamur/e.js' ), f = import(\`/_hamur/f.js\`), g = import("/_hamur/" + name);`
     expect(dynamicImportURLs(code)).toEqual(["/_hamur/d.js", "/_hamur/e.js", "/_hamur/f.js"])
@@ -330,42 +545,45 @@ describe("stableChunks", () => {
     expect(new Set(Object.keys(manifest.importMap!)).size).toBe(urls.length)
   }, 60_000)
 
-  test("the chunk graph holds specifiers only, and import() of a page with dependencies preloads", async () => {
-    const { manifest, read } = await build()
+  test("the chunk graph is a file of its own in the import map, the entry holds none of it, and import() of a page preloads", async () => {
+    const { manifest, read, hamur } = await build({
+      ...PAGES,
+      "app/utils/lazy.ts": `import { shout } from "./shared.ts";\nexport const lazy = () => shout("lazy");\n`,
+      "app/pages/lazy.ts": `export default async () => (await import("../utils/lazy.ts")).lazy();`,
+    })
     const entry = await read(manifest.entry)
+    const url = manifest.importMap!["#hamur-chunk/graph"]!
+    const text = await read(url)
+    const graph = (await import(join(hamur.options.outputDir, "public", url))).default as ChunkGraph
+    expect(text).toBe(`export default JSON.parse(${JSON.stringify(JSON.stringify(graph))});\n`)
+    const chunks = Object.keys(manifest.importMap!).filter(
+      (specifier) => specifier !== "#hamur-chunk/entry" && specifier !== "#hamur-chunk/graph",
+    )
+    expect(graph.keys).toEqual(chunks.map((specifier) => specifier.slice("#hamur-chunk/".length)).sort())
+    expect(graph.imports).toHaveLength(graph.keys.length)
+    for (const edges of graph.imports) for (const to of edges) expect(graph.keys[to]).toBeDefined()
     expect(entry).not.toContain("__HAMUR_CHUNK_GRAPH__")
-    const graph = JSON.parse(entry.match(/\{"#hamur-chunk\/[^}]*\}/)![0]) as Record<string, string[]>
-    expect(Object.keys(graph).length).toBeGreaterThan(0)
-    for (const [specifier, closure] of Object.entries(graph)) {
-      expect(specifier).toMatch(SPECIFIER)
-      expect(closure.length).toBeGreaterThan(0)
-      for (const dependency of closure) expect(dependency).toMatch(SPECIFIER)
-      expect(closure).not.toContain("#hamur-chunk/entry")
-    }
-    const about = Object.entries(manifest.importMap!).find(([, url]) => url === manifest.routes.about!.js.at(-1))![0]
-    const plain = Object.entries(manifest.importMap!).find(([, url]) => url === manifest.routes.plain!.js.at(-1))![0]
+    expect(entry).not.toContain("__HAMUR_DYNAMIC_IMPORTS__")
+    expect(entry).toContain('"#hamur-chunk/graph"')
+    for (const key of graph.keys) expect(entry).not.toContain(`"${key}"`)
+    const specifierOf = (url: string) => Object.entries(manifest.importMap!).find(([, value]) => value === url)![0]
+    const page = specifierOf(manifest.routes.lazy!.js.at(-1)!)
+    const lazy = graph.dynamic[String(graph.keys.indexOf(page.slice("#hamur-chunk/".length)))]!
+    expect(lazy).toHaveLength(1)
+    expect(`#hamur-chunk/${graph.keys[lazy[0]!]}`).not.toBe(page)
+    const about = specifierOf(manifest.routes.about!.js.at(-1)!)
+    const plain = specifierOf(manifest.routes.plain!.js.at(-1)!)
     expect(entry).toContain(`__hamur_import(import("${about}"),"${about}")`)
     expect(entry).toContain(`__hamur_import(import("${plain}"),"${plain}")`)
     for (const url of Object.values(manifest.importMap!))
       expect(await read(url)).not.toMatch(/(from|import)\s*\(?\s*"\/_hamur\//)
   }, 60_000)
 
-  test("the chunk holding a page's import() is recorded in the dynamic imports the entry carries after the chunk graph", async () => {
-    const { manifest, read } = await build({
-      ...PAGES,
-      "app/utils/lazy.ts": `import { shout } from "./shared.ts";\nexport const lazy = () => shout("lazy");\n`,
-      "app/pages/lazy.ts": `export default async () => (await import("../utils/lazy.ts")).lazy();`,
-    })
-    const entry = await read(manifest.entry)
-    expect(entry).not.toContain("__HAMUR_DYNAMIC_IMPORTS__")
-    const page = Object.entries(manifest.importMap!).find(([, url]) => url === manifest.routes.lazy!.js.at(-1))![0]
-    const objects = [...entry.matchAll(/\{"#hamur-chunk\/[^}]*\}/g)].map(
-      (found) => JSON.parse(found[0]) as Record<string, string[]>,
-    )
-    const dynamic = objects[1]!
-    expect(dynamic[page]).toHaveLength(1)
-    expect(dynamic[page]![0]).toMatch(SPECIFIER)
-    expect(dynamic[page]![0]).not.toBe(page)
+  test("build.sri lists the chunk graph's file in integrity", async () => {
+    const { manifest, read } = await build(PAGES, `export default { framework: "fake", build: { sri: "sha384" } };`)
+    const url = manifest.importMap!["#hamur-chunk/graph"]!
+    const digest = new Bun.CryptoHasher("sha384").update(await read(url)).digest("base64")
+    expect(manifest.integrity![url]).toBe(`sha384-${digest}`)
   }, 60_000)
 
   test("a linked source map follows the new name and maps through the rewrite to the source", async () => {
@@ -520,7 +738,7 @@ test("a chunk's key is the same for a file that is not on disk, whether its path
 
 describe("stableChunks with a content memo", () => {
   const CHUNKS: Record<string, string> = {
-    "entry.js": `import{s as shout}from"/_hamur/chunk-a.js";const graph="__HAMUR_CHUNK_GRAPH__",lazy="__HAMUR_DYNAMIC_IMPORTS__";export const open=()=>import("/_hamur/chunk-b.js");console.log(shout("entry"),graph,lazy);\n`,
+    "entry.js": `import{s as shout}from"/_hamur/chunk-a.js";export const open=()=>import("/_hamur/chunk-b.js");console.log(shout("entry"));\n`,
     "chunk-a.js": `function shout(text){const loud=text.toUpperCase();return loud+"!"}export{shout as s};\n`,
     "chunk-b.js": `import{s as shout}from"/_hamur/chunk-a.js";function about(){const said=shout("about");return said}export{about as default};\n`,
   }
