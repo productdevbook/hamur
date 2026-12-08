@@ -1,6 +1,6 @@
 import { existsSync, writeFileSync } from "node:fs"
-import { rm } from "node:fs/promises"
-import { join, resolve } from "node:path"
+import { mkdir, rm } from "node:fs/promises"
+import { dirname, join, resolve } from "node:path"
 import { authzEntry } from "../build/authz.ts"
 import { importsPlugin } from "../build/imports.ts"
 import type { HamurContext } from "../build/context.ts"
@@ -58,6 +58,7 @@ import {
   type WorkerResponse,
 } from "./protocol.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { createUnitStore } from "./units.ts"
 
 const ENTRY = "#hamur/dev-server-entry"
 const LISTEN = join(import.meta.dir, "worker.ts")
@@ -120,6 +121,8 @@ export interface SsrProcessOptions {
   cpuProf?: CpuProf
   /** Called with each answer's URL and its render error, `undefined` for one without (`get_errors`). */
   onRender?: (url: string, error: WorkerResponse["error"]) => void
+  /** Keeps a unit store beside each whole build, from which an edit's generation builds only what the edit reaches. */
+  units?: boolean
 }
 
 const text = (body: string, status: number) =>
@@ -144,11 +147,14 @@ export type DevUpgrade = (data: DevSocketData, headers: [string, string][]) => b
 export interface SsrWorkers {
   /** Files in the last server bundle's graph. */
   inputs: Set<string>
+  /** See `UnitStore.lazyRoots`. */
+  lazyRoots(files: string[]): Set<string> | undefined
   /**
    * Builds a new generation and swaps it in; the previous one ends after its in-flight requests. False when the
-   * generation was not ready after 10 s (it is swapped in when it gets ready) or a newer one replaced it first.
+   * generation was not ready after 10 s (it is swapped in when it gets ready) or a newer one replaced it first. With the
+   * saved `files`, the generation runs the unit store with the units they reach built again, when the store can serve them.
    */
-  rebuild(): Promise<boolean>
+  rebuild(files?: string[]): Promise<boolean>
   /** The resolved runtime config, public and private, of the generation that serves; `undefined` when none does or it exited first; rejects after `RUNTIME_CONFIG_TIMEOUT_MS` without an answer. */
   runtimeConfig(): Promise<Record<string, unknown> | undefined>
   /** Each server hook's calls and total time in the generation that serves; `undefined` when none does or it exited first. */
@@ -402,6 +408,15 @@ export function createSsrWorkers(
   const servingWaiters: Array<{ resolve: () => void; reject: (error: Error) => void }> = []
   const inputs = new Set<string>()
   const appPath = fromRealPath([hamur.options.rootDir, ...hamur.options.layers.map((layer) => layer.rootDir)])
+  const units = processOptions.units
+    ? createUnitStore(
+        hamur,
+        join(serverDir, "units"),
+        ENTRY,
+        () => ssrBuildConfig(hamur, serverDir, first, assetUrl),
+        appPath,
+      )
+    : undefined
   const live = new Set<Generation>()
   /** Settles when the last process started under the inspector is spawned: two processes cannot hold its port. */
   let handover: Promise<void> = Promise.resolve()
@@ -454,14 +469,29 @@ export function createSsrWorkers(
   }
 
   /** `undefined` when the generation is dropped before its process starts: `close()` ran, or a newer one took or wants the inspector port. */
-  async function spawn(afterQuickCrash = false): Promise<Starting | undefined> {
+  async function spawn(afterQuickCrash = false, files?: string[]): Promise<Starting | undefined> {
     const number = ++count
     const outdir = join(serverDir, String(number))
-    const config = ssrBuildConfig(hamur, outdir, first, assetUrl)
-    let output: Bun.BuildOutput
+    const entryFile = join(outdir, "index.mjs")
+    /** Where the process's source maps are: a unit generation's are in the store. */
+    let mapDir = outdir
+    let whole = false
     try {
-      output = await runBuild(config, "server", hamur)
+      const store = files && (await units?.patch(files))
+      if (store) {
+        await mkdir(outdir, { recursive: true })
+        await Bun.write(entryFile, `import ${q(store)}\n`)
+        mapDir = dirname(store)
+      } else {
+        whole = true
+        const output = await runBuild(ssrBuildConfig(hamur, outdir, first, assetUrl), "server", hamur)
+        const graph = output.metafile?.inputs ?? {}
+        inputs.clear()
+        for (const file of Object.keys(graph)) inputs.add(appPath(resolve(file)))
+        units?.adopt(graph)
+      }
     } catch (error) {
+      if (whole) units?.drop()
       await rm(outdir, { recursive: true, force: true })
       try {
         await hamur.hooks.callHook("build:error", error)
@@ -473,8 +503,6 @@ export function createSsrWorkers(
       throw error
     }
 
-    inputs.clear()
-    for (const file of Object.keys(output.metafile?.inputs ?? {})) inputs.add(appPath(resolve(file)))
     const patches = publicPatches()
     if (patches.entries.length) await Bun.write(join(outdir, PUBLIC_PATCH_FILE), JSON.stringify(patches.entries))
 
@@ -497,7 +525,8 @@ export function createSsrWorkers(
             ...inspect,
             `--config=${join(devDir, "bunfig.toml")}`,
             LOADER,
-            join(outdir, "index.mjs"),
+            entryFile,
+            mapDir,
           ],
           {
             cwd: hamur.options.rootDir,
@@ -720,8 +749,8 @@ export function createSsrWorkers(
     return false
   }
 
-  async function rebuild(afterQuickCrash = false): Promise<boolean> {
-    const attempt = spawn(afterQuickCrash).then(
+  async function rebuild(afterQuickCrash = false, files?: string[]): Promise<boolean> {
+    const attempt = spawn(afterQuickCrash, files).then(
       (starting) => (starting ? settle(starting) : false),
       (error) => {
         failure = toError(error)
@@ -741,7 +770,8 @@ export function createSsrWorkers(
 
   return {
     inputs,
-    rebuild: () => rebuild(),
+    lazyRoots: (files) => units?.lazyRoots(files),
+    rebuild: (files) => rebuild(false, files),
     hooks() {
       const generation = current
       if (!generation || generation.exited) return Promise.resolve(undefined)
@@ -843,6 +873,7 @@ export function createSsrWorkers(
     },
     async close() {
       closed = true
+      units?.drop()
       await Promise.all([...live].map(end))
       current = undefined
       await rm(serverDir, { recursive: true, force: true })

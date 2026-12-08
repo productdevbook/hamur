@@ -74,7 +74,7 @@ import { qrLines } from "../cli/qr.ts"
 import { welcomePage } from "./welcome.ts"
 import { stripBase } from "../shared/url.ts"
 import { inspectResponse } from "./inspect.ts"
-import { devRouteTable, routesResponse } from "./routes.ts"
+import { devRouteTable, rendersNone, routesResponse } from "./routes.ts"
 import { openInEditorResponse } from "./editor.ts"
 import { TASKS_PATH } from "../server/task-endpoint.ts"
 import { createNonce } from "../server/csp.ts"
@@ -446,6 +446,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       cpuProf: options.cpuProf,
       onBrkSpawned: () => void tellSupervisor({ brkSpawned: true }),
       onRender: devErrors.ssr,
+      units: true,
     },
   )
   kitState(hamur).devServerConfig = {
@@ -497,6 +498,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   let seen = 0
   let handled = 0
   const waiting: { upTo: number; done: () => void }[] = []
+  /** The file of each counted save not handled yet. */
+  const unhandled: { at: number; file: string }[] = []
   /** Waits for the saves seen so far, not for the ones after: a file saved again and again would hold the caller forever. */
   const settled = () => {
     const upTo = seen
@@ -525,8 +528,31 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   let watcher: Watcher | undefined
   const noticed = new Map<string, number>()
 
+  /**
+   * A page that none of the saves not handled yet reaches answers from the generation that serves: each save is a file of
+   * the server graph that only other pages load, and no door, config, module or env file. A definition a door names is
+   * left to the graph: the page that renders it imports it.
+   */
+  function spared(path: string): boolean {
+    const files = unhandled.map(({ file }) => file)
+    if (
+      !files.length ||
+      files.some(
+        (file) =>
+          doorRoots(hamur).some(({ door }) => door === file) ||
+          watchedFiles.has(file) ||
+          modules.has(file) ||
+          envFiles.has(file),
+      )
+    )
+      return false
+    const roots = ssr.lazyRoots(files)
+    return roots !== undefined && rendersNone(hamur, path, roots)
+  }
+
   /** macOS FSEvents reports a save tens of ms late, after Bun's dev bundler (its own watcher) may already have pushed the client update. */
-  async function catchUp(): Promise<void> {
+  async function catchUp(page?: string): Promise<void> {
+    if (page !== undefined && spared(page)) return
     await settled()
     const files = [...ssr.inputs].filter((file) => !file.includes("/node_modules/"))
     const times = await Promise.all(
@@ -758,7 +784,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     // Bun's HMR can reload the page before the server rebuild for the same edit is done; answer from the new worker.
     // The wait can outlast Bun's idle timeout, which would close the connection instead of answering.
     server.timeout(incoming, 0)
-    await catchUp()
+    const page = request.method === "GET" || request.method === "HEAD" ? stripBase(pathname, app.baseURL) : undefined
+    await catchUp(page)
     if (!owned && (doorFailure || ssr.startupError())) return null
     if (doorFailure && request.headers.get("accept")?.includes("text/html"))
       return withOverlay(
@@ -946,13 +973,14 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   }
 
   let rebuilds = 0
-  async function rebuildServer(reason: string): Promise<boolean> {
+  /** With the saved `files`, the generation builds only what they reach when it can; see `SsrWorkers.rebuild`. */
+  async function rebuildServer(reason: string, files?: string[]): Promise<boolean> {
     rebuilds++
     const time = performance.now()
     builtAt = Date.now()
     virtual.status("building")
     try {
-      if (!(await ssr.rebuild())) {
+      if (!(await ssr.rebuild(doorFailure || ssr.startupError() ? undefined : files))) {
         virtual.status("failed")
         return false
       }
@@ -998,9 +1026,9 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     const before = rebuilds
     const reloadsBefore = virtual.reloadCount()
     const changes = await callChangeHooks(written)
-    await decide(written, await listedDependents(changes))
-    if (rebuilds === before && (changes.some((change) => change.rebuildServer) || templateWritten()))
-      await rebuildServer("dev:change")
+    const whole = changes.some((change) => change.rebuildServer) || templateWritten()
+    await decide(written, await listedDependents(changes), whole)
+    if (rebuilds === before && whole) await rebuildServer("dev:change")
     if (
       changes.some((change) => change.reload) ||
       (!hmr && virtual.reloadCount() === reloadsBefore && written.some((file) => !serverOnly(file)))
@@ -1079,7 +1107,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     )
   }
 
-  async function decide(written: string[], dependents: string[] = []): Promise<void> {
+  /** `whole`: a hook asked for a server rebuild or rewrote a template, which only a whole build reads again. */
+  async function decide(written: string[], dependents: string[] = [], whole = false): Promise<void> {
     for (const file of dependents) dropCachedTransforms(hamur, file)
     const importers = [...new Set([...dependents, ...queryDependents(hamur, written)])].filter(
       (file) => !written.includes(file),
@@ -1189,7 +1218,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     if (files.some((file) => pages.has(file))) await writePageTypes(hamur)
 
     let namesChanged = false
-    if (files.some(isDoorSource)) {
+    const doorEdit = files.some(isDoorSource)
+    if (doorEdit) {
       await rescan()
       await typegen(hamur)
       const names = doorNames()
@@ -1224,7 +1254,10 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       }
       return
     }
-    if (!(await rebuildServer(server.map((file) => relative(rootDir, file)).join(", ")))) return
+    // What a door or a glob reaches, a GraphQL schema and a worker are read when the whole graph is built.
+    const unitEdit = !whole && !doorEdit && !operations && !graphqlIn("serverDir") && !workerEdit && !globs.length
+    if (!(await rebuildServer(server.map((file) => relative(rootDir, file)).join(", "), unitEdit ? server : undefined)))
+      return
     if (server.some((file) => changesData(file))) await virtual.refreshData()
     const dataEdit = server.some((file) => DATA_FILE.test(file) && !changesData(file))
     if (
@@ -1326,6 +1359,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
         .catch(report)
         .finally(() => {
           handled = upTo
+          unhandled.splice(0, unhandled.filter(({ at }) => at <= handled).length)
           for (const wait of waiting.filter((wait) => wait.upTo <= handled)) {
             waiting.splice(waiting.indexOf(wait), 1)
             wait.done()
@@ -1334,7 +1368,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     },
     (file) => {
       guard.changed(file)
-      if (feedsServer(file)) seen++
+      if (feedsServer(file)) unhandled.push({ at: ++seen, file })
     },
     ignored,
     poll === false ? undefined : poll,
