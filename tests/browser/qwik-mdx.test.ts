@@ -16,7 +16,7 @@ browserDescribe("qwik · MDX", () => {
     "an MDX page renders its component$ with the spread props, resumes it and the provider's pre, and its layout reads useMarkdownPage()",
     target,
     async (page) => {
-      await page.goto("/")
+      await page.gotoScriptFree("/")
       await page.waitForLines([
         "Qwik MDX",
         "Frontmatter title: Qwik MDX",
@@ -45,7 +45,7 @@ browserDescribe("qwik · MDX", () => {
     "the layout's table of contents follows a client navigation to the other MDX page",
     target,
     async (page) => {
-      await page.goto("/")
+      await page.gotoScriptFree("/")
       await page.waitForLines(["Toc: First section|Second section"])
       await page.click("Other")
       await page.waitForLines(
