@@ -6082,6 +6082,75 @@ describe("ensureStatic", () => {
         diagnostic("HAMUR_W2021", 'app/pages/x.load.ts reads the cookie "x"; a static page cannot read the request'),
     ])
   })
+
+  const LOADS = [
+    "const keep = (value) => ({ value: String(value) })",
+    'export const get = ({ event }) => keep(event.request.headers.get("X-Tenant"))',
+    'export const has = ({ event }) => keep(event.request.headers.has("x-tenant"))',
+    "export const entries = ({ event }) => keep([...event.request.headers.entries()])",
+    "export const keys = ({ event }) => keep([...event.request.headers.keys()])",
+    "export const values = ({ event }) => keep([...event.request.headers.values()])",
+    "export const forEach = ({ event }) => keep(event.request.headers.forEach(() => {}))",
+    "export const iteration = ({ event }) => keep(Object.fromEntries(event.request.headers))",
+    "export const getSetCookie = ({ event }) => keep(event.request.headers.getSetCookie())",
+    "export const clone = ({ event }) => keep(event.request.clone().url)",
+    "export const copy = ({ event }) => keep(new Request(event.request).url)",
+    "export const url = ({ event }) => keep(new URL(event.request.url).pathname + event.request.method)",
+    "export const nothing = () => ({ ok: true })",
+  ].join("\n")
+  const directLoads = async () => {
+    const app = await createApp({ "app/pages/x.load.ts": LOADS })
+    apps.push(app)
+    const file = join(app.root, "app/pages/x.load.ts")
+    return { file, loads: (await import(file)) as Record<string, Mod["load"]> }
+  }
+  const directHandler = (file: string, load: Mod["load"], dev = false, lines: string[] = []) =>
+    createAppHandler({
+      routes: [{ ...route(load), loaderFile: file }],
+      adapter,
+      rootId: "r",
+      manifest: ENTRY_MANIFEST,
+      routeRules: { "/x": { ensureStatic: true } },
+      dev,
+      writeLine: (_level, line) => void lines.push(line),
+    })
+
+  test.each([
+    ["get", 2, 'the header "x-tenant"'],
+    ["has", 3, 'the header "x-tenant"'],
+    ["entries", 4, "the request headers"],
+    ["keys", 5, "the request headers"],
+    ["values", 6, "the request headers"],
+    ["forEach", 7, "the request headers"],
+    ["iteration", 8, "the request headers"],
+    ["getSetCookie", 9, 'the header "set-cookie"'],
+    ["clone", 10, "the request"],
+    ["copy", 11, "the request headers"],
+  ] as const)("a load's own %s of event.request fails the prerender and warns in dev", async (name, line, what) => {
+    const { file, loads } = await directLoads()
+    const message = `app/pages/x.load.ts reads ${what}; a static page cannot read the request (at ${name} app/pages/x.load.ts:${line})`
+    const asked = markPrerender(request())
+    const list = collectStaticReads(asked)
+    const response = await directHandler(file, loads[name]).fetch(asked)
+    await response.text()
+    expect(response.status).toBe(500)
+    expect(list).toEqual([message])
+    const lines: string[] = []
+    expect((await directHandler(file, loads[name], true, lines).fetch(request())).status).toBe(200)
+    expect(lines.filter((text) => text.includes("a static page cannot read the request"))).toEqual([
+      "[hamur] " + diagnostic("HAMUR_W2021", message),
+    ])
+  })
+
+  test("a load that reads only the url and the method, or nothing, prerenders", async () => {
+    const { file, loads } = await directLoads()
+    for (const name of ["url", "nothing"]) {
+      const asked = markPrerender(request())
+      const list = collectStaticReads(asked)
+      expect((await directHandler(file, loads[name]).fetch(asked)).status).toBe(200)
+      expect(list).toEqual([])
+    }
+  })
 })
 
 describe("server.etag and validators", () => {

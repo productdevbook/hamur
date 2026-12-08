@@ -310,7 +310,7 @@ import {
   withinDeadline,
 } from "../server/deadline.ts"
 import { getRequestIP, getRequestURL } from "../server/utils.ts"
-import { staticReadMessage, watchHeaders } from "../server/static-guard.ts"
+import { staticReadMessage, watchRequest } from "../server/static-guard.ts"
 import {
   queryProps,
   recordingHead,
@@ -3049,14 +3049,10 @@ export function createAppHandler({
       warnedStatic.add(message)
       log.hamur.warn(diagnostic("HAMUR_W2021", message))
     }
-    const { request } = event
-    Object.defineProperty(request, "headers", {
-      value: watchHeaders(request.headers, state.staticGuard),
-      configurable: true,
-    })
+    const unwatch = watchRequest(event.request, state.staticGuard)
     return () => {
       state.staticGuard = before
-      delete (request as { headers?: Headers }).headers
+      unwatch()
     }
   }
 

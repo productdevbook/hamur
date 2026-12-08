@@ -18,31 +18,56 @@ function userFrame(stack: string | undefined): Frame | undefined {
   return frames.find((frame) => frame.file.includes("/app/")) ?? frames[0]
 }
 
-/** True when the code that called the function whose stack this is (its second frame) is Hamur's own, which reads the request for its own work. */
+/** True when the code that called the function whose stack this is (its second frame, past the engine's own) is Hamur's own, which reads the request for its own work. */
 export function calledFromInternals(stack: string | undefined): boolean {
-  const text = (stack ?? "").split("\n")[2] ?? ""
-  const file = /\(?([^()\s]+):\d+:\d+\)?\s*$/.exec(text)?.[1]?.replace(/^file:\/\//, "")
-  return file !== undefined && (INTERNAL.test(file) || file.includes("/node_modules/"))
+  for (const text of (stack ?? "").split("\n").slice(2)) {
+    const file = /\(?([^()\s]+):\d+:\d+\)?\s*$/.exec(text)?.[1]?.replace(/^file:\/\//, "")
+    if (file === undefined || file === "native") continue
+    return INTERNAL.test(file) || file.includes("/node_modules/")
+  }
+  return false
 }
 
-const WATCHED = new Set(["cookie", "authorization"])
+const WHOLE = new Set<PropertyKey>(["entries", "keys", "values", "forEach", "toJSON", Symbol.iterator])
 
-/** `headers` as the loads see it: a `get` or `has` of the cookie or the authorization header reports a read of the request. */
-export function watchHeaders(headers: Headers, read: (what: string, stack: string | undefined) => void): Headers {
-  return new Proxy(headers, {
+/** What a call of `member` on the request's headers reads, or `undefined` for a write. */
+function headerRead(member: PropertyKey, args: unknown[]): string | undefined {
+  if (member === "get" || member === "has")
+    return `the header ${JSON.stringify(typeof args[0] === "string" ? args[0].toLowerCase() : String(args[0]))}`
+  if (member === "getSetCookie") return 'the header "set-cookie"'
+  if (WHOLE.has(member)) return "the request headers"
+  return undefined
+}
+
+/** Shadows `request.headers` and `request.clone` until the returned release runs: a read through them, `new Request(request)` and `fetch(request)` included, calls `read`. */
+export function watchRequest(request: Request, read: (what: string, stack: string | undefined) => void): () => void {
+  const report = (what: string, stack: string | undefined) => {
+    if (!calledFromInternals(stack)) read(what, stack)
+  }
+  const headers = new Proxy(request.headers, {
     get(target, property) {
       const value = Reflect.get(target, property, target)
       if (typeof value !== "function") return value
       return (...args: unknown[]) => {
-        const name = typeof args[0] === "string" ? args[0].toLowerCase() : ""
-        if ((property === "get" || property === "has") && WATCHED.has(name)) {
-          const stack = new Error().stack
-          if (!calledFromInternals(stack)) read(`the header ${JSON.stringify(name)}`, stack)
-        }
+        const what = headerRead(property, args)
+        if (what) report(what, new Error().stack)
         return value.apply(target, args)
       }
     },
   })
+  const clone = request.clone
+  Object.defineProperty(request, "headers", { value: headers, configurable: true })
+  Object.defineProperty(request, "clone", {
+    value: () => {
+      report("the request", new Error().stack)
+      return clone.call(request)
+    },
+    configurable: true,
+  })
+  return () => {
+    delete (request as { headers?: Headers }).headers
+    delete (request as { clone?: Request["clone"] }).clone
+  }
 }
 
 const fromApp = (file: string) => (file.includes("/app/") ? file.slice(file.lastIndexOf("/app/") + 1) : file)
