@@ -26,15 +26,15 @@ The default. `bun .output/server/index.mjs` starts the server itself and listens
 
 ### Config keys
 
-| Key                         | Default               | What it does                                                                                                    |
-| --------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `server.https`              | unset                 | `{ key, cert, ca?, passphrase? }` makes the server serve TLS; env `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` win      |
-| `server.unix`               | unset                 | listen on this Unix socket instead of `PORT` and `HOST`; env `HAMUR_UNIX_SOCKET` wins                           |
-| `server.http2`              | `false`               | also serve HTTP/2 on the same port; env `HAMUR_HTTP2` wins; experimental in Bun                                 |
-| `server.http3`              | `false`               | also listen for HTTP/3 over UDP on the same port number; needs TLS; env `HAMUR_HTTP3` wins; experimental in Bun |
-| `server.maxRequestBodySize` | `134217728` (128 MiB) | the largest request body the server accepts                                                                     |
-| `server.staticRoutesMax`    | 50 MiB                | bytes of hashed `/_hamur/` files registered as `Bun.serve` `routes` (`bun` only)                                |
-| `build.compressPublic`      | `false`               | write `.br`, `.zst` and `.gz` copies of text, JSON, SVG, font and WASM files of 1 KiB or more                   |
+| Key                         | Default               | What it does                                                                                                     |
+| --------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `server.https`              | unset                 | `{ key, cert, ca?, passphrase? }` makes the server serve TLS; env `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` win       |
+| `server.unix`               | unset                 | listen on this Unix socket instead of `PORT` and `HOST`; env `HAMUR_UNIX_SOCKET` wins                            |
+| `server.http2`              | `false`               | also serve HTTP/2 on the same port; env `HAMUR_HTTP2` wins; experimental in Bun                                  |
+| `server.http3`              | `false`               | also listen for HTTP/3 over UDP on the same port number; needs TLS; env `HAMUR_HTTP3` wins; experimental in Bun  |
+| `server.maxRequestBodySize` | `134217728` (128 MiB) | the largest request body the server accepts                                                                      |
+| `server.staticRoutesMax`    | 50 MiB                | bytes of the shared `/_hamur/` files, the ones every page loads, registered as `Bun.serve` `routes` (`bun` only) |
+| `build.compressPublic`      | `false`               | write `.br`, `.zst` and `.gz` copies of text, JSON, SVG, font and WASM files of 1 KiB or more                    |
 
 ### Detection
 
@@ -75,7 +75,7 @@ Try it with `curl --http3 -k -I https://localhost:3000/` (a curl built with HTTP
 
 ## Hashed assets as routes
 
-At start the `bun` server registers the hashed files below `/_hamur/` as `Bun.serve` `routes` with prebuilt responses, so Bun answers them from memory before the handler runs. The answer is the handler's: the same status, headers (the strong `ETag`, the immutable `Cache-Control`, the security headers) and body, a `304` on a matching `If-None-Match`, and `HEAD`. `server.staticRoutesMax` is the most bytes registered in total (default `52428800`, 50 MiB; `0` registers none); a file that would pass it stays on the handler. Files with precompressed variants, files a route rule can match (so a `headers` rule on `/_hamur/**` still applies), and every method but `GET` and `HEAD` stay on the handler too. A route is answered before hooks, server middleware, the request log and `Range` are looked at, so the build leaves the routes out when `server.csp`, `server.requestLog`, `server.tracing`, `server.metrics` or `server.serverTiming` is on. The [Bun executable](/deploy/presets/bun-compile) serves these files through the handler.
+At start the `bun` server registers the shared client files as `Bun.serve` `routes` with prebuilt responses, so Bun answers them from memory before the handler runs: the client entry, then the JavaScript and CSS of the app modules, the browser plugins and `app/app`, then the global CSS, the files every page loads. Every other hashed file below `/_hamur/`, such as a page's own chunk, is served by the handler, so the number of routes does not grow with the app. The answer is the same through either path: the same status, headers (the strong `ETag`, the immutable `Cache-Control`, the security headers) and body, a `304` on a matching `If-None-Match`, and `HEAD`. `server.staticRoutesMax` is the most bytes registered in total (default `52428800`, 50 MiB; `0` registers none); a shared file that would pass it stays on the handler. Files with precompressed variants, files a route rule can match (so a `headers` rule on `/_hamur/**` still applies), and every method but `GET` and `HEAD` stay on the handler too. A route is answered before hooks, server middleware, the request log and `Range` are looked at, so the build leaves the routes out when `server.csp`, `server.requestLog`, `server.tracing`, `server.metrics` or `server.serverTiming` is on. The [Bun executable](/deploy/presets/bun-compile) serves these files through the handler.
 
 ## Shutdown
 
