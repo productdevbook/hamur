@@ -119,7 +119,7 @@ test("adapter.ts imports nothing from Qwik", async () => {
 test("an @qwik.dev/core other than the pinned candidate is one error before the optimizer loads", async () => {
   const root = await app("2.0.0-rc.5")
   expect(() => adapter.plugins!(context(root))).toThrow(
-    `@hamur/adapter-qwik supports @qwik.dev/core 2.0.0-rc.6: 2.0.0-rc.5 is installed in ${root}. Install it with: bun add @qwik.dev/core@2.0.0-rc.6`,
+    `HAMUR_E4701 @hamur/adapter-qwik supports @qwik.dev/core 2.0.0-rc.6: 2.0.0-rc.5 is installed in ${root}. Install it with: bun add @qwik.dev/core@2.0.0-rc.6`,
   )
 })
 
@@ -127,7 +127,7 @@ test("@builder.io/qwik in the app's dependencies or devDependencies is refused a
   for (const field of ["dependencies", "devDependencies"]) {
     const root = await app("2.0.0-rc.6", { [field]: { "@builder.io/qwik": "1.19.2" } })
     expect(() => adapter.plugins!(context(root, "server"))).toThrow(
-      "@hamur/adapter-qwik supports Qwik 2 (@qwik.dev/core); @builder.io/qwik is Qwik 1. Move the components with bunx @qwik.dev/core@2.0.0-rc.6 migrate-v2 and remove @builder.io/qwik",
+      "HAMUR_E4702 @hamur/adapter-qwik supports Qwik 2 (@qwik.dev/core); @builder.io/qwik is Qwik 1. Move the components with bunx @qwik.dev/core@2.0.0-rc.6 migrate-v2 and remove @builder.io/qwik",
     )
   }
 })

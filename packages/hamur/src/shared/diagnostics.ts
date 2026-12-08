@@ -4330,6 +4330,125 @@ export const DIAGNOSTICS = {
     cause: 'A Svelte `<style lang="…">` needs a preprocessor, and `@hamur/css` is not in `modules`.',
     fix: 'Install `@hamur/css` and the preprocessor the message names, and add `"@hamur/css"` to `modules`.',
   },
+  HAMUR_E4301: {
+    title: "The installed Solid is not Solid 2",
+    messages: [
+      "@hamur/adapter-solid supports Solid 2 only: solid-js <version> is installed in <rootDir>. Install it with: bun add solid-js@latest @solidjs/web@latest @solidjs/babel-plugin@latest",
+    ],
+    cause: "The app has a `solid-js` of another major than 2, and the adapter compiles only Solid 2.",
+    fix: "Run the `bun add` command of the message.",
+  },
+  HAMUR_E4601: {
+    title: "An Angular other than major 22 is installed",
+    messages: [
+      "@hamur/adapter-angular supports Angular 22: @angular/core <version> is installed in <rootDir>. Install it with: bun add <packages>",
+    ],
+    cause: "The app has an `@angular/core` of another major than 22, and the adapter compiles only Angular 22.",
+    fix: "Install the packages the message lists with `bun add`.",
+  },
+  HAMUR_E4602: {
+    title: "The @angular packages are at different versions",
+    messages: [
+      "@hamur/adapter-angular needs every @angular package at one version; found @angular/core <version> and <name> <version> in <rootDir>",
+    ],
+    cause: "One of the `@angular/*` packages the adapter lists is installed at another version than `@angular/core`.",
+    fix: "Install every `@angular/*` package at the version of `@angular/core`.",
+  },
+  HAMUR_E4603: {
+    title: "The installed typescript is outside the Angular compiler's range",
+    messages: [
+      '@hamur/adapter-angular needs typescript 6.0 for the Angular compiler (its range is "<range>"); typescript <version> is installed in <rootDir>. Install it with: bun add -d typescript@~6.0.3',
+    ],
+    cause:
+      "The `typescript` the Angular compiler resolves does not satisfy the range that `@angular/compiler-cli` declares as its peer.",
+    fix: "Run `bun add -d typescript@~6.0.3`.",
+  },
+  HAMUR_E4604: {
+    title: "An Angular styleUrl needs the @hamur/css module",
+    messages: [
+      '<file>: styleUrl "<styleUrl>" needs the @hamur/css module: install @hamur/css and <preprocessor> and add "@hamur/css" to modules',
+    ],
+    cause:
+      "A component's `styleUrl` is a Sass, Less or Stylus file, which needs a preprocessor, and `@hamur/css` is not in `modules`.",
+    fix: 'Install `@hamur/css` and the preprocessor the message names, and add `"@hamur/css"` to `modules`.',
+  },
+  HAMUR_E4605: {
+    title: "The Angular compiler reports problems in the app's components",
+    messages: ["<file>(<line>,<column>): error <code>: <text>"],
+    cause:
+      "The Angular compiler found an error in a component, a template or a program file, and the message lists each problem with its file and line.",
+    fix: "Fix each problem the message lists.",
+  },
+  HAMUR_E4606: {
+    title: "A tsconfig file cannot be read",
+    messages: ["<file>: <text>"],
+    cause: "A `tsconfig.json` the Angular compiler reads has a syntax error or an unreadable `extends`.",
+    fix: "Fix the file the message names.",
+  },
+  HAMUR_E4607: {
+    title: "A client or server component has no file",
+    messages: ["<name>.<kind>: there is no app/components/**/<name>.<kind>.ts file"],
+    cause:
+      "A `.client` or `.server` component is used, and `app/components/` has no file of that name with that suffix.",
+    fix: "Create `app/components/<name>.<kind>.ts`, or fix the name.",
+  },
+  HAMUR_E4608: {
+    title: "A client or server component does not export a @Component class",
+    messages: ["<file>: a .<kind> component must default-export a class with @Component"],
+    cause: "The file of a `.client` or `.server` component has no default export that is a class with `@Component`.",
+    fix: "Default-export the component class from the file.",
+  },
+  HAMUR_E4609: {
+    title: "A component with a :not() selector cannot be a client or server wrapper",
+    messages: ["a selector with :not() cannot be a wrapper: <selectors>"],
+    cause:
+      "A `.client` or `.server` component's selector uses `:not()`, which the wrapper component the adapter generates cannot copy.",
+    fix: "Write the selector as an element name, attributes and classes.",
+  },
+  HAMUR_E4701: {
+    title: "The installed Qwik is outside the supported range",
+    messages: [
+      "@hamur/adapter-qwik supports @qwik.dev/core <range>: <version> is installed in <rootDir>. Install it with: bun add @qwik.dev/core@<range>",
+    ],
+    cause: "The `@qwik.dev/core` in the app is of a version the adapter does not support.",
+    fix: "Run the `bun add` command of the message.",
+  },
+  HAMUR_E4702: {
+    title: "The app lists @builder.io/qwik, which is Qwik 1",
+    messages: [
+      "@hamur/adapter-qwik supports Qwik 2 (@qwik.dev/core); @builder.io/qwik is Qwik 1. Move the components with bunx @qwik.dev/core@<range> migrate-v2 and remove @builder.io/qwik",
+    ],
+    cause: "The app's `dependencies` or `devDependencies` hold `@builder.io/qwik`, the package of Qwik 1.",
+    fix: "Run `bunx @qwik.dev/core@<range> migrate-v2` as the message says, then remove `@builder.io/qwik`.",
+  },
+  HAMUR_E4703: {
+    title: "The Qwik optimizer reports errors in a file",
+    messages: ["<file>:<line>:<column>: <message>"],
+    cause: "The Qwik optimizer found an error in a component file, as a value a `$` function cannot capture.",
+    fix: "Fix each error the message lists.",
+  },
+  HAMUR_E4704: {
+    title: "A Qwik client file uses server$",
+    messages: ["<file>: server$ is Qwik Router's; call a handler through #server instead"],
+    cause:
+      "A file that goes to the browser calls `server$`, which belongs to Qwik Router and which Hamur does not provide.",
+    fix: "Move the work into a handler under `server/` and call it through `#server`.",
+  },
+  HAMUR_E4705: {
+    title: "The default export of a Qwik page, layout or error page is not a component$",
+    messages: ["<file>: the default export of a Qwik <kind> must be a component$ (found: <found>)"],
+    cause:
+      "A page, layout or error page of a Qwik app default-exports something other than the result of `component$`.",
+    fix: "Wrap the default export in `component$`.",
+  },
+  HAMUR_E4706: {
+    title: "A Qwik app builds with a single or inline client bundle",
+    messages: [
+      '@hamur/adapter-qwik: build.clientBundle <value> cannot build a Qwik app: each segment is a chunk of its own, loaded on its first event. Set build.clientBundle to "split"',
+    ],
+    cause: '`build.clientBundle` is `"single"` or `"inline"`, which join the chunks that Qwik loads one by one.',
+    fix: 'Set `build.clientBundle` to `"split"`.',
+  },
   HAMUR_E5001: {
     title: "alpine.entrypoint is not a string",
     messages: ["alpine.entrypoint must be a string (got <show>)"],
@@ -5928,6 +6047,19 @@ export const DIAGNOSTICS = {
     messages: ['@hamur/notifications: table "notifications" has no column "<column>"'],
     cause: "A notification has a `database` channel, and the migrations create its table without a column it needs.",
     fix: "Add a migration that gives the table the column, as the `@hamur/notifications` reference lists it.",
+  },
+  HAMUR_E7001: {
+    title: "A package Tailwind needs is not installed",
+    messages: ['@hamur/tailwind needs "<name>" installed in the app'],
+    cause:
+      "The app lists `@hamur/tailwind`, and `tailwindcss`, `@tailwindcss/node` or `@tailwindcss/oxide` does not resolve from its root.",
+    fix: "Run `bun add tailwindcss @tailwindcss/node @tailwindcss/oxide`.",
+  },
+  HAMUR_E7002: {
+    title: "The installed tailwindcss is not version 4",
+    messages: ["@hamur/tailwind needs tailwindcss 4; found <version>"],
+    cause: "The `tailwindcss` that resolves from the app's root is of another major than 4.",
+    fix: "Run `bun add tailwindcss@4`.",
   },
 } as const satisfies Record<string, DiagnosticRow>
 

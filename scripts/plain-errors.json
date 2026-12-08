@@ -1,50 +1,12 @@
 {
-  "packages/adapter-angular/src/adapter.ts": [
-    {
-      "message": "`@hamur/adapter-angular supports Angular 22: @angular/core ${core} is installed in ${rootDir}. Install it with: bun add ${ANGULAR.map((name) => `${name}@^22.3.0`).join(\" \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/adapter-angular needs every @angular package at one version; found @angular/core ${core} and ${name} ${version} in ${rootDir}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/adapter-angular needs typescript 6.0 for the Angular compiler (its range is \"${range}\"); typescript ${typescript} is installed in ${rootDir}. Install it with: bun add -d typescript@~6.0.3`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/adapter-angular/src/compile.ts": [
     {
       "message": "`${shown(setup.rootDir, file)}: cannot be read`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown(setup.rootDir, context.containingFile)}: styleUrl \"${asWritten(context.containingFile, file)}\" needs the @hamur/css module: install @hamur/css and ${PREPROCESSED[lang]} and add \"@hamur/css\" to modules`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "problems.map((problem) => problem.line).join(\"\\n\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${file}: ${typescript.flattenDiagnosticMessageText(read.error.messageText, \"\\n\")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "problems.map((problem) => problem.line).join(\"\\n\")",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`${shown(ctx.rootDir, id)}: the Angular program emitted nothing for the generated module`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${spec.name}.${spec.kind}: there is no app/components/**/${spec.name}.${spec.kind}.ts file`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown(ctx.rootDir, file)}: a .${spec.kind} component must default-export a class with @Component`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-angular/src/context.ts": [
@@ -62,12 +24,6 @@
     },
     {
       "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-angular/src/definition.ts": [
-    {
-      "message": "`a selector with :not() cannot be a wrapper: ${selectors}`",
       "reason": "unreviewed"
     }
   ],
@@ -320,23 +276,13 @@
   "packages/adapter-preact/src/test/head-client.ts": [
     {
       "message": "boom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-preact/src/test/runtime-hook-client.ts": [
     {
       "message": "boom",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-qwik/src/adapter.ts": [
-    {
-      "message": "`@hamur/adapter-qwik supports @qwik.dev/core ${QWIK_RANGE}: ${version} is installed in ${rootDir}. Install it with: bun add @qwik.dev/core@${QWIK_RANGE}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/adapter-qwik supports Qwik 2 (@qwik.dev/core); @builder.io/qwik is Qwik 1. Move the components with bunx @qwik.dev/core@${QWIK_RANGE} migrate-v2 and remove @builder.io/qwik`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-qwik/src/app.tsx": [
@@ -359,12 +305,8 @@
   ],
   "packages/adapter-qwik/src/library.ts": [
     {
-      "message": "errors.map(diagnosticLine).join(\"\\n\")",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`@hamur/adapter-qwik: the lib compile of ${path} emitted ${output.modules.length} modules, not one`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-qwik/src/manifest.ts": [
@@ -376,23 +318,11 @@
   "packages/adapter-qwik/src/optimize.ts": [
     {
       "message": "`@hamur/adapter-qwik: ${path} imports ${name} from itself and does not export it`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "errors.map(diagnosticLine).join(\"\\n\")",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`@hamur/adapter-qwik: the optimizer emitted no module for ${path}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${path}: server$ is Qwik Router's; call a handler through #server instead`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${path}: the default export of a Qwik ${kind} must be a component$ (found: ${found})`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-qwik/src/routing.tsx": [
@@ -414,15 +344,11 @@
   "packages/adapter-qwik/src/segments.ts": [
     {
       "message": "missing.join(\"\\n\")",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "@hamur/adapter-qwik: the server build needs the symbol mapping of the client build, which has not run",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/adapter-qwik: build.clientBundle ${JSON.stringify(build.clientBundle)} cannot build a Qwik app: each segment is a chunk of its own, loaded on its first event. Set build.clientBundle to \"split\"`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-qwik/src/serializable.ts": [
@@ -524,25 +450,19 @@
   "packages/adapter-react/src/test/async-client.ts": [
     {
       "message": "`timed out waiting for ${what}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-react/src/test/head-client.ts": [
     {
       "message": "boom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-react/src/test/runtime-hook-client.ts": [
     {
       "message": "boom",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-solid/src/adapter.ts": [
-    {
-      "message": "`@hamur/adapter-solid supports Solid 2 only: solid-js ${version} is installed in ${rootDir}. Install it with: bun add solid-js@latest @solidjs/web@latest @solidjs/babel-plugin@latest`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/context.ts": [
@@ -582,17 +502,17 @@
   "packages/adapter-solid/src/mdx-tags.ts": [
     {
       "message": "`Babel produced no output for ${path}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/plugin.ts": [
     {
       "message": "`Babel produced no output for ${path}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`${name} has no development build for ${specifier}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/runtime/client.ts": [
@@ -616,25 +536,25 @@
   "packages/adapter-solid/src/test/Boundaries.tsx": [
     {
       "message": "kaboom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/test/FetchCases.tsx": [
     {
       "message": "no",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/test/head-client.ts": [
     {
       "message": "boom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/test/runtime-hook-client.ts": [
     {
       "message": "boom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/Island.svelte": [
@@ -692,25 +612,25 @@
   "packages/adapter-svelte/src/test/FetchPending.svelte": [
     {
       "message": "no",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/test/HeadFail.svelte": [
     {
       "message": "boom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/test/RuntimeHook.svelte": [
     {
       "message": "boom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/test/Thrower.svelte": [
     {
       "message": "kaboom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-vue/src/context.ts": [
@@ -7636,20 +7556,6 @@
   "packages/seo/src/sitemap/entries.ts": [
     {
       "message": "`sitemap source ${path} answered a value that is not an array of entries`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/tailwind/src/module.ts": [
-    {
-      "message": "missing(\"tailwindcss\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/tailwind needs tailwindcss 4; found ${found}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "missing(name)",
       "reason": "unreviewed"
     }
   ],

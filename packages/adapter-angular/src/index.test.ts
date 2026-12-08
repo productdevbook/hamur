@@ -1660,4 +1660,9 @@ A.ɵcmp = /*@__PURE__*/ i0.ɵɵdefineComponent({ type: A, selectors: [["a-b"], [
     })
     expect(readDefinition("export const x = 1")).toBeUndefined()
   })
+
+  test("a wrapper whose selector holds :not() is HAMUR_E4609", async () => {
+    const { selectorOf } = await import("./definition.ts")
+    expect(() => selectorOf('[["a",1,"b"]]')).toThrow("HAMUR_E4609 a selector with :not() cannot be a wrapper")
+  })
 })

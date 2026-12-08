@@ -656,6 +656,37 @@ Every error and warning that Hamur writes for the app's config, files or command
 | --- | --- | --- |
 | [HAMUR_E4201](/errors/HAMUR_E4201) | A Svelte `<style>` block needs the @hamur/css module |  |
 
+## @hamur/adapter-solid (4301 – 4400)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4301](/errors/HAMUR_E4301) | The installed Solid is not Solid 2 |  |
+
+## @hamur/adapter-angular (4601 – 4700)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4601](/errors/HAMUR_E4601) | An Angular other than major 22 is installed |  |
+| [HAMUR_E4602](/errors/HAMUR_E4602) | The @angular packages are at different versions |  |
+| [HAMUR_E4603](/errors/HAMUR_E4603) | The installed typescript is outside the Angular compiler's range |  |
+| [HAMUR_E4604](/errors/HAMUR_E4604) | An Angular styleUrl needs the @hamur/css module |  |
+| [HAMUR_E4605](/errors/HAMUR_E4605) | The Angular compiler reports problems in the app's components |  |
+| [HAMUR_E4606](/errors/HAMUR_E4606) | A tsconfig file cannot be read |  |
+| [HAMUR_E4607](/errors/HAMUR_E4607) | A client or server component has no file |  |
+| [HAMUR_E4608](/errors/HAMUR_E4608) | A client or server component does not export a @Component class |  |
+| [HAMUR_E4609](/errors/HAMUR_E4609) | A component with a :not() selector cannot be a client or server wrapper |  |
+
+## @hamur/adapter-qwik (4701 – 4800)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4701](/errors/HAMUR_E4701) | The installed Qwik is outside the supported range |  |
+| [HAMUR_E4702](/errors/HAMUR_E4702) | The app lists @builder.io/qwik, which is Qwik 1 |  |
+| [HAMUR_E4703](/errors/HAMUR_E4703) | The Qwik optimizer reports errors in a file |  |
+| [HAMUR_E4704](/errors/HAMUR_E4704) | A Qwik client file uses server$ |  |
+| [HAMUR_E4705](/errors/HAMUR_E4705) | The default export of a Qwik page, layout or error page is not a component$ |  |
+| [HAMUR_E4706](/errors/HAMUR_E4706) | A Qwik app builds with a single or inline client bundle |  |
+
 ## @hamur/alpine (5001 – 5100)
 
 | Code | Title | Retired |
@@ -989,3 +1020,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6807](/errors/HAMUR_E6807) | A notification name with other characters |  |
 | [HAMUR_E6808](/errors/HAMUR_E6808) | Notification options the build cannot read |  |
 | [HAMUR_E6809](/errors/HAMUR_E6809) | The notifications table lacks a column |  |
+
+## @hamur/tailwind (7001 – 7100)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E7001](/errors/HAMUR_E7001) | A package Tailwind needs is not installed |  |
+| [HAMUR_E7002](/errors/HAMUR_E7002) | The installed tailwindcss is not version 4 |  |

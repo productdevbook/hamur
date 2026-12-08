@@ -67,6 +67,6 @@ test("hamur inspect of a Qwik file with target server builds, with the client bu
 
 test('build.clientBundle "single" is refused before any build', async () => {
   await expect(built({ config: { build: { clientBundle: "single" } } })).rejects.toThrow(
-    '@hamur/adapter-qwik: build.clientBundle "single" cannot build a Qwik app',
+    'HAMUR_E4706 @hamur/adapter-qwik: build.clientBundle "single" cannot build a Qwik app',
   )
 }, 180_000)
