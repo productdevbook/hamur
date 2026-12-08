@@ -95,6 +95,13 @@ test("invalid frontmatter YAML fails with the file and the line in the file", as
   await expect(parseMarkdown(source, { file: "post.md" })).rejects.toThrow(/^post\.md:3: frontmatter: \S/)
 })
 
+test("invalid YAML in a long frontmatter names its line without parsing a prefix per line", async () => {
+  const source = `---\ntitle: x\ntags: [a\n${"k: 1\n".repeat(20_000)}---\nBody\n`
+  const start = performance.now()
+  await expect(parseMarkdown(source, { file: "post.md" })).rejects.toThrow(/^post\.md:3: frontmatter: \S/)
+  expect(performance.now() - start).toBeLessThan(1000)
+})
+
 test("frontmatter that is not a mapping, not closed, or cyclic fails", async () => {
   await expect(parseMarkdown("---\n- a\n---\n", { file: "post.md" })).rejects.toThrow(
     "post.md:1: frontmatter must be a mapping (got array)",
@@ -157,4 +164,12 @@ test("externalLinks false leaves links as written", async () => {
   expect((ast[2] as [string, unknown, [string, Record<string, unknown>]])[2][1]).toEqual({
     href: "https://example.com/y",
   })
+})
+
+test("Markdown nested deeper than the AST can be read is an error that names the file, not a stack overflow", async () => {
+  await expect(parseMarkdown(`${"- ".repeat(3000)}a`, { file: "post.md" })).rejects.toThrow(
+    "post.md: Markdown nests more than 1000 elements deep",
+  )
+  await expect(parseMarkdown(`${"> ".repeat(1001)}a`)).rejects.toThrow("Markdown nests more than 1000 elements deep")
+  expect((await parseMarkdown(`${"> ".repeat(400)}a`)).ast.length).toBe(3)
 })

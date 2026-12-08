@@ -142,3 +142,18 @@ test("a highlighted line beyond the block is a warning and is ignored", async ()
     ["code", {}, ["span", { class: "line line-highlight" }, "a"], "\n"],
   ])
 })
+
+test("a line range holds at most one line more than the block, so a short list never grows into thousands of lines", async () => {
+  const warnings: string[] = []
+  const { ast } = await parseMarkdownWith(
+    "```ts {2-99999}\na\nb\n```\n",
+    { file: "post.md" },
+    { remark: [], rehype: [], warn: (message) => warnings.push(message) },
+  )
+  expect(warnings).toEqual(["post.md:1: fence {2-99999}: the block has 2 lines"])
+  expect((ast[2] as [string, Record<string, unknown>])[1]).toEqual({
+    language: "ts",
+    highlights: [2, 3, 4],
+    meta: "{2-99999}",
+  })
+})

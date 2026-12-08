@@ -47,15 +47,34 @@ export function splitFrontmatter(
   }
 }
 
-/** Bun.YAML's errors carry no position: the failing line is the one after the longest prefix that parses. */
+/** Past this many lines a binary search finds the failing line, so an error in a long frontmatter costs no parse per line. */
+const SCANNED_LINES = 200
+
+/**
+ * Bun.YAML's errors carry no position: the failing line is the one after the longest prefix that parses. The binary
+ * search takes a prefix that fails to have no longer one that parses, which holds unless a later line closes a bracket.
+ */
 function errorLine(lines: string[], parseYaml: (text: string) => unknown): number {
-  let parsed = 0
-  for (let count = 1; count < lines.length; count++) {
+  const parses = (count: number): boolean => {
     try {
       parseYaml(lines.slice(0, count).join("\n"))
-      parsed = count
-    } catch {}
+      return true
+    } catch {
+      return false
+    }
   }
+  if (lines.length > SCANNED_LINES) {
+    let low = 0
+    let high = lines.length
+    while (high - low > 1) {
+      const middle = (low + high) >> 1
+      if (parses(middle)) low = middle
+      else high = middle
+    }
+    return low + 1
+  }
+  let parsed = 0
+  for (let count = 1; count < lines.length; count++) if (parses(count)) parsed = count
   return parsed + 1
 }
 

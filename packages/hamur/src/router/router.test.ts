@@ -257,6 +257,16 @@ describe("escapes and optional groups", () => {
   test("two optional params in a segment are invalid", () => {
     expect(() => parsePattern("/:a?-:b?")).toThrow(InvalidPatternError)
   })
+
+  test("an optional group that takes all the text of its segment is invalid", () => {
+    expect(() => parsePattern("/:a?-")).toThrow('an optional param in ":a?-" needs text that stays when it is left out')
+    expect(() => parsePattern("/~:a?/b")).toThrow(InvalidPatternError)
+  })
+
+  test("a param of a mixed segment takes any decoded character, a line break too", () => {
+    expect(routerOf("/:a-:b").match("/x%0A-y%0D%E2%80%A8")?.params).toEqual({ a: "x\n", b: "y\r\u2028" })
+    expect(routerOf("/v:n?").match("/v%0A")?.params).toEqual({ n: "\n" })
+  })
 })
 
 describe("server route syntax, escapes: false", () => {
@@ -308,6 +318,16 @@ describe("performance", () => {
     }
     console.log(`router: 10000 matches over 500 routes took ${best.toFixed(2)} ms (best of 5)`)
     expect(best).toBeLessThan(50)
+  })
+
+  test("a mixed segment of three params takes time linear in a long segment that does not match", () => {
+    const router = routerOf("/:a-:b-:c.html", "/:a-:b-:c")
+    const segment = "a-".repeat(10_000)
+    const start = performance.now()
+    expect(router.match(`/${segment}x.htm`)?.data).toBe("/:a-:b-:c")
+    expect(router.match(`/${segment}x.html`)?.params).toEqual({ a: "a", b: "a", c: `${"a-".repeat(9_998)}x` })
+    expect(router.match(`/${segment}%0A`)?.params).toEqual({ a: "a", b: "a", c: `${"a-".repeat(9_998)}\n` })
+    expect(performance.now() - start).toBeLessThan(500)
   })
 })
 
