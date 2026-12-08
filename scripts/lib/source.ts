@@ -57,7 +57,16 @@ export function lineOfKey(text: string, key: string): number {
   return index === -1 ? 1 : lineOf(text, index)
 }
 
-// Blanks comments (and string contents unless keepStrings) so offsets and line numbers stay intact.
+const REGEX_AFTER_WORD = /(?:^|[^\w$])(?:return|typeof|instanceof|in|of|case|do|else|void|delete|throw|yield|await)$/
+
+function regexMayStart(before: string): boolean {
+  const trimmed = before.trimEnd()
+  if (trimmed === "") return true
+  if (/[\w$)\]]!$/.test(trimmed)) return false
+  return "([{,;:=!&|?+-*%<>~^".includes(trimmed.at(-1)!) || REGEX_AFTER_WORD.test(trimmed)
+}
+
+// Blanks comments (and string and regex contents unless keepStrings) so offsets and line numbers stay intact.
 export function mask(text: string, keepStrings: boolean): string {
   let out = ""
   let i = 0
@@ -95,6 +104,22 @@ export function mask(text: string, keepStrings: boolean): string {
       const end = text.indexOf("*/", i + 2)
       const stop = end === -1 ? text.length : end + 2
       for (; i < stop; i++) out += blank(text[i]!)
+    } else if (ch === "/" && regexMayStart(out)) {
+      out += ch
+      i++
+      let inClass = false
+      while (i < text.length && text[i] !== "\n" && (inClass || text[i] !== "/")) {
+        if (text[i] === "\\") {
+          out += keepStrings ? text[i]! + (text[i + 1] ?? "") : blank(text[i]!) + blank(text[i + 1] ?? "")
+          i += 2
+          continue
+        }
+        if (text[i] === "[") inClass = true
+        else if (text[i] === "]") inClass = false
+        out += keepStrings ? text[i]! : blank(text[i]!)
+        i++
+      }
+      if (i < text.length && text[i] === "/") ((out += "/"), i++)
     } else if (ch === '"' || ch === "'") {
       out += ch
       i++
