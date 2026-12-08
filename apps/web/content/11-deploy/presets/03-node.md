@@ -1,6 +1,6 @@
 # Node
 
-Needs Node 24 (LTS) or newer. The entry uses `node:http` and serves `public/` itself. `node .output/server/index.mjs` listens on `PORT` (default 3000) and `HOST`, and drains as described under [Bun](/deploy/presets/bun#shutdown). It runs [WebSockets](/server#websockets) on `node:http`'s `upgrade` event with framing Hamur writes itself, so no package is added; at shutdown each open socket gets a close frame with code 1001.
+Needs Node 24 (LTS) or newer; an older Node prints [HAMUR_E2086](/errors/HAMUR_E2086) and exits with 1 before the server listens. The entry uses `node:http` and serves `public/` itself. `node .output/server/index.mjs` listens on `PORT` (default 3000) and `HOST`, and drains as described under [Bun](/deploy/presets/bun#shutdown). It runs [WebSockets](/server#websockets) on `node:http`'s `upgrade` event with framing Hamur writes itself, so no package is added; at shutdown each open socket gets a close frame with code 1001.
 
 ## Reference
 
