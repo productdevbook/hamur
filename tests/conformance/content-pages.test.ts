@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { buildFixture, type Fixture } from "../utils/app.ts"
 
-const LIBRARIES = ["react", "vue", "preact", "svelte", "solid", "html"]
+const LIBRARIES = ["react", "vue", "preact", "svelte", "solid", "html", "qwik"]
 const PAGES = [
   { path: "/docs/intro", title: "Introduction", description: "First steps.", text: "Welcome to the docs." },
   { path: "/docs/guide/install", title: "Install Hamur", description: "Install it.", text: "Run the installer." },
