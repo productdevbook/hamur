@@ -15,6 +15,7 @@ import { basename, dirname, join, relative, resolve } from "node:path"
 import { tokenize, type Token } from "../packages/hamur/src/scan/tokens.ts"
 import { commitsBetween, changelog, prependSection, previousTag, releasedAt, type Commit } from "./changelog.ts"
 import { compatibleRange, isFrameworkPackage } from "../packages/hamur/src/shared/packages.ts"
+import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 import { registryURL, type Registry } from "../packages/hamur/src/cli/upgrade.ts"
 import { SOURCE_CONDITION } from "../packages/hamur/src/build/source-condition.ts"
 import { packageDirs, readPackageJson } from "./lib/source.ts"
@@ -282,6 +283,7 @@ function foldersManifest(pkg: Json, repository: Json): Json {
     name: pkg.name,
     version: pkg.version,
     type: "module",
+    engines: { bun: `>=${MIN_BUN}` },
     license: pkg.license,
     repository,
     ...(pkg.bin ? { bin: pkg.bin } : {}),
@@ -735,7 +737,14 @@ function publishManifest(
     }
   }
   exportsMap["./package.json"] = "./package.json"
-  const out: Json = { name: pkg.name, version: pkg.version, type: "module", license: pkg.license, repository }
+  const out: Json = {
+    name: pkg.name,
+    version: pkg.version,
+    type: "module",
+    engines: { bun: `>=${MIN_BUN}` },
+    license: pkg.license,
+    repository,
+  }
   if (pkg.bin) out.bin = pkg.bin
   out.exports = exportsMap
   if (pkg.imports) out.imports = pkg.imports

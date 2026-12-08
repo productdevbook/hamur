@@ -502,7 +502,8 @@ export const qwikCity: MigrationSource = {
       match: { kind: "file", glob: "src/entry.*" },
       hamur: code("delete src/{unnumbered}"),
       status: "same",
-      note: "removed: the core renders; delete the file by hand",
+      note: "removed: the core renders",
+      rewrite: { kind: "delete" },
     },
     {
       match: { kind: "file", glob: "src/**" },

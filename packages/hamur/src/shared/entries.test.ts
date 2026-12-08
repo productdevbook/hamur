@@ -1,14 +1,39 @@
 import { expect, test } from "bun:test"
 import { toRecord } from "./entries.ts"
 
-const fastest = (run: () => void) => {
-  let best = Infinity
-  for (let i = 0; i < 7; i++) {
-    const start = performance.now()
-    run()
-    best = Math.min(best, performance.now() - start)
+const stepsOf = (run: () => void) => {
+  const proto = Array.prototype as unknown as Record<PropertyKey, (...args: unknown[]) => unknown>
+  const { push, [Symbol.iterator]: values } = proto
+  const { defineProperty } = Object
+  let steps = 0
+  proto.push = function (this: unknown[], ...items: unknown[]) {
+    steps += items.length
+    return push!.apply(this, items)
   }
-  return best
+  proto[Symbol.iterator] = function (this: unknown[]) {
+    const inner = values!.call(this) as Iterator<unknown>
+    return {
+      next: () => {
+        steps++
+        return inner.next()
+      },
+      [Symbol.iterator]() {
+        return this
+      },
+    }
+  }
+  Object.defineProperty = ((...args: Parameters<typeof defineProperty>) => {
+    steps++
+    return defineProperty(...args)
+  }) as typeof defineProperty
+  try {
+    run()
+  } finally {
+    proto.push = push!
+    proto[Symbol.iterator] = values!
+    Object.defineProperty = defineProperty
+  }
+  return steps
 }
 
 test("a name seen once is a value, twice an array, in entry order", () => {
@@ -69,11 +94,6 @@ test("one name repeated 200 000 times is linear", () => {
   const small = entries(20_000)
   const large = entries(200_000)
   expect((toRecord(large).a as string[]).length).toBe(200_000)
-  // Ten small runs do the work of one large run, so the ratio is about 1 when linear and about 10 when quadratic, and the timer noise on a sub-millisecond run cancels.
-  const ratio =
-    fastest(() => toRecord(large)) /
-    fastest(() => {
-      for (let i = 0; i < 10; i++) toRecord(small)
-    })
-  expect(ratio).toBeLessThan(4)
+  const ratio = stepsOf(() => toRecord(large)) / stepsOf(() => toRecord(small))
+  expect(ratio).toBeLessThan(11)
 })
