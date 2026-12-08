@@ -20,7 +20,7 @@ export interface WorkerResponse {
   id: number
   status: number
   headers: [string, string][]
-  /** `null` for no body; `undefined` when the body follows as `{ id, chunk }` messages, as the handler writes it, and `{ id, end }`. */
+  /** `null` for no body; `undefined` when the body follows as one `{ id, chunk }` or `{ id, end }` per `{ pullResponse: id }` of the runner. */
   body?: ArrayBuffer | null
   /** Set when a WebSocket route asked to upgrade: the runner upgrades with these headers and relays the socket. */
   upgrade?: { socket: number; headers: [string, string][] }
@@ -28,7 +28,7 @@ export interface WorkerResponse {
   error?: { message: string; file?: string; line?: number; column?: number; frame?: string }
 }
 
-/** Worker → runner: the next bytes of a body that follows its answer. */
+/** Worker → runner: the next bytes of a body that follows its answer, sent for one `{ pullResponse }`. */
 export interface ResponseChunk {
   id: number
   chunk: Uint8Array
@@ -44,6 +44,11 @@ export interface ResponseEnd {
 /** Runner → worker: the client of a body that follows its answer went away; the worker cancels it. */
 export interface CancelResponse {
   cancelResponse: number
+}
+
+/** Runner → worker: the client of a body that follows its answer wants more; the worker reads it once. */
+export interface PullResponse {
+  pullResponse: number
 }
 
 /** Runner → worker: what happens on a relayed WebSocket. */
@@ -179,6 +184,7 @@ export interface CancelTaskRunRequest {
 
 export type RunnerMessage =
   | CancelResponse
+  | PullResponse
   | CancelTaskRunRequest
   | HooksRequest
   | RuntimeConfigRequest

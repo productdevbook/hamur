@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
+import { connect } from "node:net"
 import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
@@ -7,7 +8,7 @@ import { cliEnv } from "./utils/cli-env.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FILES = {
-  "server/state.ts": `export const state = { gone: false };\n`,
+  "server/state.ts": `export const state = { gone: false, flooded: 0, aborted: false, cancelled: false };\n`,
   "server/ticker.ts": `import { defineHandler } from "hamur/server";
 import { state } from "./state.ts";
 
@@ -25,8 +26,39 @@ export const ticker = defineHandler({
 
 export const tickerGone = defineHandler({ handler: () => (state.gone ? "TICKER_GONE" : "TICKER_OPEN") });
 `,
-  "server/index.ts": `export { ticker, tickerGone } from "./ticker.ts";\n`,
-  "app/pages/index.ts": `import { ticker, tickerGone } from "#server";\n\nexport default () => "<p>" + ticker.url + " " + tickerGone.url + "</p>";\n`,
+  "server/slow.ts": `import { defineHandler } from "hamur/server";
+import { state } from "./state.ts";
+
+export const flood = defineHandler({
+  live: true,
+  async *handler() {
+    const chunk = "x".repeat(16_384);
+    while (state.flooded < 10_000) {
+      state.flooded++;
+      yield chunk;
+    }
+  },
+});
+
+export const slow = defineHandler({
+  route: "/api/slow",
+  method: "GET",
+  raw: true,
+  handler: async (_input, { event }) => {
+    event.request.signal.addEventListener("abort", () => (state.aborted = true), { once: true });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const body = new ReadableStream({
+      pull: (controller) => new Promise((resolve) => setTimeout(() => resolve(controller.enqueue(new TextEncoder().encode("data: tick\\n\\n"))), 100)),
+      cancel: () => void (state.cancelled = true),
+    });
+    return new Response(body, { headers: { "content-type": "text/event-stream" } });
+  },
+});
+
+export const slowState = defineHandler({ route: "/api/state", method: "GET", raw: true, handler: () => ({ ...state }) });
+`,
+  "server/index.ts": `export { ticker, tickerGone } from "./ticker.ts";\nexport { flood, slow, slowState } from "./slow.ts";\n`,
+  "app/pages/index.ts": `import { flood, ticker, tickerGone } from "#server";\n\nexport default () => "<p>" + ticker.url + " " + tickerGone.url + " " + flood.url + "</p>";\n`,
 }
 
 const apps: FakeApp[] = []
@@ -69,9 +101,7 @@ async function until<T>(read: () => Promise<T> | T, done: (value: T) => boolean,
 
 /** Reads the live handler's stream as it is written, leaves it, and asks whether its `ctx.signal` aborted. */
 async function readLive(origin: string, log: () => string): Promise<void> {
-  const page = await (await fetch(`${origin}/`, { headers: { accept: "text/html" } })).text()
-  const [ticker, gone] = page.match(/\/_hamur\/fn\/\w+/g) ?? []
-  expect([ticker, gone]).toEqual([expect.any(String), expect.any(String)])
+  const [ticker, gone] = await functionUrls(origin)
   const leave = new AbortController()
   const silent = setTimeout(() => leave.abort(new Error(`no answer to GET ${ticker}\n${log()}`)), 15_000)
   const response = await fetch(`${origin}${ticker}?input=${encodeURIComponent('["$u"]')}`, { signal: leave.signal })
@@ -97,7 +127,14 @@ async function readLive(origin: string, log: () => string): Promise<void> {
   )
 }
 
-test("hamur dev answers a live handler's event stream as it is written and aborts the handler when the client leaves", async () => {
+async function functionUrls(origin: string): Promise<string[]> {
+  const page = await (await fetch(`${origin}/`, { headers: { accept: "text/html" } })).text()
+  const urls = page.match(/\/_hamur\/fn\/\w+/g) ?? []
+  expect(urls).toEqual([expect.any(String), expect.any(String), expect.any(String)])
+  return urls
+}
+
+async function dev(): Promise<{ origin: string; log: () => string }> {
   const app = await createApp(FILES, `export default { framework: "fake", preset: "bun" };`)
   apps.push(app)
   const log = run(["dev", app.root, "--port", "0"], app.root)
@@ -106,7 +143,47 @@ test("hamur dev answers a live handler's event stream as it is written and abort
     (found) => found !== undefined,
     () => `hamur dev did not start:\n${log()}`,
   ))!
+  return { origin, log }
+}
+
+const state = async (origin: string) =>
+  (await (await fetch(`${origin}/api/state`)).json()) as { flooded: number; aborted: boolean; cancelled: boolean }
+
+test("hamur dev answers a live handler's event stream as it is written and aborts the handler when the client leaves", async () => {
+  const { origin, log } = await dev()
   await readLive(origin, log)
+}, 120_000)
+
+test("hamur dev reads a streamed answer only as fast as its client does", async () => {
+  const { origin } = await dev()
+  const [, , flood] = await functionUrls(origin)
+  const { hostname, port } = new URL(origin)
+  const socket = connect({ host: hostname, port: Number(port) })
+  try {
+    await new Promise<void>((connected, failed) => socket.once("connect", connected).once("error", failed))
+    socket.pause()
+    socket.write(`GET ${flood}?input=${encodeURIComponent('["$u"]')} HTTP/1.1\r\nhost: ${hostname}:${port}\r\n\r\n`)
+    await Bun.sleep(3000)
+    const { flooded } = await state(origin)
+    expect(flooded).toBeGreaterThan(0)
+    expect(flooded).toBeLessThan(2000)
+  } finally {
+    socket.destroy()
+  }
+}, 120_000)
+
+test("hamur dev cancels the body and aborts the request of a client that left before the status and headers", async () => {
+  const { origin, log } = await dev()
+  const leave = new AbortController()
+  const asked = fetch(`${origin}/api/slow`, { signal: leave.signal }).catch(() => undefined)
+  await Bun.sleep(300)
+  leave.abort()
+  await asked
+  await until(
+    () => state(origin),
+    ({ aborted, cancelled }) => aborted && cancelled,
+    () => `the handler's body or request was not let go after the client left\n${log()}`,
+  )
 }, 120_000)
 
 test("hamur preview answers the same live handler's event stream as it is written and aborts the handler when the client leaves", async () => {

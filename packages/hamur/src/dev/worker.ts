@@ -227,8 +227,8 @@ export function listen(
     void Promise.race([stopped, Bun.sleep(3000)]).finally(() => process.exit(0))
   })
   const sockets = new Map<number, PlatformSocket>()
-  /** Cancels the body of each answer still being relayed, by request id. */
-  const bodies = new Map<number, () => void>()
+  /** The body of each answer still being relayed, by request id: `pull` reads it once, `cancel` drops it. */
+  const bodies = new Map<number, { pull(): Promise<void>; cancel(): void }>()
   const command = (message: SocketCommand) => post(message)
 
   function relayed(socket: number, data: SocketBinding): PlatformSocket {
@@ -296,30 +296,33 @@ export function listen(
       post({ ...message, body: null })
       return
     }
-    post(message)
     const reader = body.getReader()
-    bodies.set(data.id, () => {
-      gone.abort()
-      void reader.cancel().catch(() => {})
+    bodies.set(data.id, {
+      async pull() {
+        try {
+          const { done, value } = await reader.read()
+          if (!done) return void post({ id: data.id, chunk: value })
+          bodies.delete(data.id)
+          post({ id: data.id, end: true })
+        } catch (thrown) {
+          bodies.delete(data.id)
+          post({ id: data.id, end: true, failed: thrown instanceof Error ? thrown.message : String(thrown) })
+        }
+      },
+      cancel() {
+        bodies.delete(data.id)
+        gone.abort()
+        void reader.cancel().catch(() => {})
+      },
     })
-    try {
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        post({ id: data.id, chunk: value })
-      }
-      post({ id: data.id, end: true })
-    } catch (thrown) {
-      post({ id: data.id, end: true, failed: thrown instanceof Error ? thrown.message : String(thrown) })
-    } finally {
-      bodies.delete(data.id)
-    }
+    post(message)
   }
 
   watchEnqueued((enqueued) => post({ enqueued }))
   const scheduler = devSchedules(schedules)
   process.on("message", async (data: RunnerMessage) => {
-    if ("cancelResponse" in data) return bodies.get(data.cancelResponse)?.()
+    if ("pullResponse" in data) return bodies.get(data.pullResponse)?.pull()
+    if ("cancelResponse" in data) return bodies.get(data.cancelResponse)?.cancel()
     if ("cancelTaskRun" in data) {
       const cancelled = cancelTaskRun(data.cancelTaskRun)
       taskRuns.flush()
