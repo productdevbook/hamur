@@ -1,9 +1,21 @@
 import { afterAll, describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { componentName, planApp, planFixes, readApp, reportText, type Migration } from "./engine.ts"
+import {
+  checkPlan,
+  componentName,
+  planApp,
+  planDiff,
+  planFixes,
+  readApp,
+  reportText,
+  writeLine,
+  writePlan,
+  type Migration,
+} from "./engine.ts"
 import { next } from "./next.ts"
+import type { MigrationSource } from "./types.ts"
 import { nuxt } from "./nuxt.ts"
 
 const made: string[] = []
@@ -480,4 +492,69 @@ test("planFixes runs each fix over the files below the roots, counts a use per e
   ])
   expect(plan.fixed).toEqual([{ id: "one-to-two", uses: 2, files: 1 }])
   expect(plan.left).toEqual([{ path: "app/a.ts", line: 1, id: "one-to-two", reason: "left" }])
+})
+
+describe("delete and binary move", () => {
+  const source: MigrationSource = {
+    id: "nuxt",
+    name: "Old",
+    config: ["old.config.js"],
+    packages: [],
+    dirs: ["src"],
+    skip: [],
+    assets: {
+      extensions: [".png"],
+      to: (path) => (path.startsWith("assets/") ? `public/${path.slice(7)}` : undefined),
+    },
+    specifiers: /^$/,
+    rows: [
+      {
+        match: { kind: "file", glob: "old.config.js" },
+        hamur: "–",
+        status: "same",
+        rewrite: { kind: "delete" },
+      },
+    ],
+  }
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff, 0xfe, 0x80, 0x0a, 0x0d])
+
+  test("a config file is deleted and a PNG moves byte for byte, the empty folder going with it", async () => {
+    const dir = await tree({ "old.config.js": "export default {};\n", "package.json": "{}\n" })
+    await mkdir(join(dir, "src/assets"), { recursive: true })
+    await writeFile(join(dir, "src/assets/logo.png"), PNG)
+    const noted = { ...source, dirs: ["src", "assets"] }
+    await mkdir(join(dir, "assets/icons"), { recursive: true })
+    await writeFile(join(dir, "assets/icons/a.png"), PNG)
+    const plan = await planApp(dir, noted)
+    expect(plan.changes).toEqual([
+      { path: "assets/icons/a.png", to: "public/icons/a.png", after: "", binary: true },
+      { path: "old.config.js", to: "old.config.js", before: "export default {};\n", after: "", remove: true },
+    ])
+    expect(writeLine(plan)).toBe("Rewrote 0 files, moved 1, deleted 1; 0 uses are left to do")
+    expect(planDiff(plan)).toEqual([
+      "--- assets/icons/a.png",
+      "+++ public/icons/a.png",
+      "Binary file moved as it is",
+      "--- old.config.js",
+      "+++ /dev/null",
+      "@@ -1,1 +0,0 @@",
+      "-export default {};",
+    ])
+    await checkPlan(dir, dir, plan)
+    expect(await readFile(join(dir, "old.config.js"), "utf8")).toBe("export default {};\n")
+    await writePlan(dir, plan)
+    expect(new Uint8Array(await readFile(join(dir, "public/icons/a.png")))).toEqual(PNG)
+    expect((await readdir(dir)).sort()).toEqual(["package.json", "public", "src"])
+  })
+
+  test("a move whose target exists is not made and the report names both paths", async () => {
+    const dir = await tree({ "old.config.js": "", "public/a.png": "mine" })
+    await mkdir(join(dir, "assets"), { recursive: true })
+    await writeFile(join(dir, "assets/a.png"), PNG)
+    const plan = await planApp(dir, { ...source, dirs: ["assets"] })
+    expect(plan.changes.map((change) => change.path)).toEqual(["old.config.js"])
+    expect(plan.migration.notRead).toEqual([
+      { path: "assets/a.png", reason: "public/a.png exists; move assets/a.png by hand or remove public/a.png" },
+    ])
+  })
 })
