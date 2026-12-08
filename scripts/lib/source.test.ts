@@ -14,7 +14,7 @@ test("a slash after a value is division, not a regex", () => {
 
 test("a slash inside a regex character class does not end it", () => {
   const text = 'const r = /[/`]/g; const s = "x"\n'
-  expect(mask(text, false)).toBe('const r = /     /g; const s = " "\n')
+  expect(mask(text, false)).toBe('const r = /    /g; const s = " "\n')
 })
 
 test("a regex after return is masked", () => {
