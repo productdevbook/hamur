@@ -9,7 +9,8 @@ import { applyEdits, findCalls, mask, members, type Edit } from "./source-scan.t
 import type { ChainStep } from "./transform-chain.ts"
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
-const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
+const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte|mdx)$/
+const FROM_DISK = /\.(?:[cm]?[jt]sx?|mdx)$/
 const CALL = /import\.meta\.glob\b/
 const OPTIONS = ["eager", "import", "query", "base", "exhaustive"]
 export const GLOB_CHARS = /[*?[\]{}]/
@@ -274,7 +275,7 @@ export function globStep(hamur: HamurContext): ChainStep {
     files: SCRIPT,
     code: CALL,
     version: () => state.version,
-    sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : SCRIPT).test(path),
+    sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : FROM_DISK).test(path),
     transform: (code, { path }) => rewriteGlobs(code, path, hamur, register),
   }
 }
