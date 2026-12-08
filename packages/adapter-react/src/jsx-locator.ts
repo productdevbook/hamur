@@ -40,6 +40,54 @@ function skip(source: string, i: number): number {
   return i
 }
 
+/** Pairs of indexes (start, end) of the strings, comments and template text in `source[from, to)`; the code in a `${}` is left out. */
+function inertRanges(source: string, from: number, to: number, out: number[]): number[] {
+  for (let i = from; i < to;) {
+    if (source[i] === "`") {
+      i = templateRanges(source, i, out)
+      continue
+    }
+    const next = skip(source, i)
+    if (next !== i) {
+      out.push(i, next)
+      i = next
+    } else i++
+  }
+  return out
+}
+
+/** Adds the text parts of the template that starts at `at`, scans its `${}` as code, and returns the index after it. */
+function templateRanges(source: string, at: number, out: number[]): number {
+  let start = at
+  let j = at + 1
+  while (j < source.length && source[j] !== "`") {
+    if (source[j] === "\\") j += 2
+    else if (source[j] === "$" && source[j + 1] === "{") {
+      out.push(start, j + 2)
+      const end = matching(source, j + 1)
+      if (end === -1) return source.length
+      inertRanges(source, j + 2, end, out)
+      start = end
+      j = end + 1
+    } else j++
+  }
+  out.push(start, Math.min(j + 1, source.length))
+  return j + 1
+}
+
+/** Whether `index` lies in a string, comment or template text of the sorted `ranges`. */
+function isInert(ranges: number[], index: number): boolean {
+  let low = 0
+  let high = ranges.length / 2 - 1
+  while (low <= high) {
+    const mid = (low + high) >> 1
+    if (ranges[mid * 2]! > index) high = mid - 1
+    else if (ranges[mid * 2 + 1]! <= index) low = mid + 1
+    else return true
+  }
+  return false
+}
+
 /** The index of the bracket that closes the one at `open`, or -1. */
 function matching(source: string, open: number): number {
   const up = source[open]!
@@ -159,13 +207,16 @@ function afterParams(source: string, open: number, next: RegExp): number | undef
 export function locateJsx(source: string, file: string): string {
   if (!source.includes("<")) return source
   const starts: number[] = []
+  const inert = inertRanges(source, 0, source.length, [])
   for (const match of source.matchAll(FUNCTION)) {
+    if (isInert(inert, match.index)) continue
     if (match[1] === undefined && !/^[A-Z]/.test(match[2] ?? "")) continue
     const body = afterParams(source, match.index + match[0].length - 1, BLOCK_AFTER_PARAMS)
     if (body !== undefined) starts.push(body)
   }
   for (const pattern of [ARROW_DECLARATION, DEFAULT_ARROW]) {
     for (const match of source.matchAll(pattern)) {
+      if (isInert(inert, match.index)) continue
       const body = bodyAt(source, match.index + match[0].length)
       if (body !== undefined) starts.push(body)
     }
