@@ -735,6 +735,9 @@ const ALIASES: Record<string, Pick<Preset, "finalize"> & Partial<Pick<Preset, "f
   "cloud-run": { finalize: finalizeCloudRun, features: row("S - S - - S -") },
 }
 
+/** The names of the host aliases of `node`. */
+export const HOST_ALIASES: string[] = Object.keys(ALIASES)
+
 /** The target the server is built for; `vercel.runtime: "bun"` builds the vercel preset for `bun`, `"edge"` for `browser`. */
 export function serverTargetOf(options: Pick<ResolvedConfig, "preset" | "vercel">): Preset["serverTarget"] {
   if (options.preset !== "vercel") return getPreset(options.preset).serverTarget
