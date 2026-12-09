@@ -35,6 +35,7 @@ function setup(
   } = {},
 ) {
   const renders: RenderContext[] = []
+  const lines: string[] = []
   const handler = createAppHandler({
     routes: options.routes ?? [
       page("index", "/"),
@@ -55,10 +56,11 @@ function setup(
     ...(options.baseURL ? { baseURL: options.baseURL } : {}),
     ...(options.trailingSlash ? { trailingSlash: options.trailingSlash } : {}),
     ...(options.caseSensitive !== undefined ? { caseSensitive: options.caseSensitive } : {}),
+    writeLine: (_level, line) => void lines.push(line),
   })
   const prefix = (options.baseURL ?? "/").replace(/\/+$/, "")
   const get = (path: string, init?: RequestInit) => handler.fetch(new Request(`http://localhost${prefix}${path}`, init))
-  return { get, renders }
+  return { get, renders, lines }
 }
 
 const html = { headers: { accept: "text/html" } }
@@ -212,7 +214,7 @@ test("a rewrite() target that resolves outside app.baseURL is refused, not run w
   const outside = defineMiddleware(({ event }) => {
     if (getRequestURL(event).pathname === "/docs/out") return rewrite("/../admin")
   })
-  const { get, renders } = setup({
+  const { get, renders, lines } = setup({
     baseURL: "/docs/",
     routes: [page("index", "/"), page("out", "/out"), page("admin", "/admin")],
     serverRoot: [{ door: "server/index.ts", server: { middleware: [outside] } }],
@@ -220,6 +222,7 @@ test("a rewrite() target that resolves outside app.baseURL is refused, not run w
   const answer = await get("/out", { headers: { accept: "application/json" } })
   expect(answer.status).toBe(500)
   expect(renders.map((ctx) => ctx.route.name)).not.toContain("admin")
+  expect(lines.some((line) => line.includes("HAMUR_E2109 rewrite target"))).toBe(true)
 })
 
 test("a cached target page keys by its source path too: the rewritten copy keeps its mask and payload.rewrite, the target's own copy has none", async () => {
