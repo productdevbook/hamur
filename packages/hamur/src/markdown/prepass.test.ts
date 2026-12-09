@@ -318,6 +318,7 @@ describe("review fixes", () => {
   const quick = (source: string): void => {
     const started = performance.now()
     scan(source)
+    // real clock: backtracking that is not linear is slow, and how slow is the behaviour under test; the bound is far over the run of linear code
     expect(performance.now() - started).toBeLessThan(2000)
   }
 

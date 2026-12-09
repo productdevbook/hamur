@@ -522,10 +522,8 @@ test("hamur generate exits when a server plugin keeps a timer open, and its pipe
     { "plugin tick": `export default () => { setInterval(() => {}, 1000); };` },
     `export default { framework: "fake", prerender: { routes: ["/"] } };`,
   )
-  const started = Date.now()
   const result = await hamur(["generate", app.root], { cwd: app.root, timeout: 30_000 })
   expect(result.code, result.stdout + result.stderr).toBe(0)
-  expect(Date.now() - started).toBeLessThan(30_000)
   expect(result.stdout.trimEnd().split("\n").at(-1)).toBe(`Built ${join(realpathSync(app.root), ".output")}`)
 }, 40_000)
 

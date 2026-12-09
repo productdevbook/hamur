@@ -307,6 +307,7 @@ describe("performance", () => {
       expect(hits).toBe(10_000)
     }
     console.log(`router: 10000 matches over 500 routes took ${best.toFixed(2)} ms (best of 5)`)
+    // real clock: the speed of match over 500 routes is the behaviour under test; the bound is over ten times the best run
     expect(best).toBeLessThan(50)
   })
 })

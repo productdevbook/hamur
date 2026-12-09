@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "bun:test"
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test"
 import type { StandardSchemaV1 } from "hamur/server"
 import type { DeliveryRecord, MailMessage, NotificationOptions, Recipient, WebhookTarget } from "../types.ts"
 import { createNotify, runDelivery, type NotifyDeps } from "./notify.ts"
@@ -38,6 +38,8 @@ let published: Array<[topic: string, message: unknown]>
 let queued: QueuedDelivery[]
 let warnings: string[]
 let errors: unknown[][]
+afterEach(() => setSystemTime())
+
 beforeEach(() => {
   mails = []
   posts = []
@@ -259,10 +261,12 @@ test("every run of a mail delivery has one id and the site notify was called for
 
 test("every run of a database delivery gives the row the same id, a UUID v7; a test build stores it too", async () => {
   const definition = { input, database: ({ invoiceId }: Input) => ({ title: `Invoice ${invoiceId}` }) }
+  const now = new Date("2026-11-04T12:00:00Z")
+  setSystemTime(now)
   await createNotify(depsOf(definition))(ada, "invoice-paid", { invoiceId: "1" })
   const [run] = queued
   expect(run!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
-  expect(Math.abs(Date.now() - parseInt(run!.id.replace("-", "").slice(0, 12), 16))).toBeLessThan(60_000)
+  expect(parseInt(run!.id.replace("-", "").slice(0, 12), 16)).toBe(now.getTime())
   const { webhook: _, ...again } = run!
   await runDelivery(depsOf(definition), again, log)
   await runDelivery(depsOf(definition), again, log)

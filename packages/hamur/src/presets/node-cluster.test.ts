@@ -12,7 +12,7 @@ import { diagnostic } from "../shared/diagnostics.ts"
 const FILES = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "/api/pid": `export default () => ({ pid: process.pid });`,
-  "/api/slow": `export default async () => { await new Promise((resolve) => setTimeout(resolve, 1000)); return { pid: process.pid, slow: true }; };`,
+  "/api/slow": `export default async () => { await new Promise((resolve) => setTimeout(resolve, 500)); return { pid: process.pid, slow: true }; };`,
 }
 
 const apps: FakeApp[] = []
@@ -153,6 +153,7 @@ describe("HAMUR_CLUSTER_WORKERS=2 node .output/server/index.mjs", () => {
     expect(response.status).toBe(200)
     expect(((await response.json()) as { slow: boolean }).slow).toBe(true)
     expect(await server.exited).toBe(0)
+    // real clock: exiting once the request is answered, not when the drain timeout (10 s) ends, is the behaviour under test; the request takes 0.5 s
     expect(performance.now() - start).toBeLessThan(SHUTDOWN_TIMEOUT)
     for (const pid of workers) expect([pid, alive(pid)]).toEqual([pid, false])
     expect(server.output().slice(logged)).not.toContain("a new worker starts")

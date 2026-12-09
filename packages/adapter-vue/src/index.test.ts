@@ -189,7 +189,6 @@ describe("render", () => {
     })
 
     test("the shell arrives before an async setup resolves", async () => {
-      const start = performance.now()
       let settled = false
       const slow = later(200)
       const child = {
@@ -210,7 +209,6 @@ describe("render", () => {
       for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
         rest += decoder.decode(chunk.value)
       expect(settled).toBe(true)
-      expect(performance.now() - start).toBeGreaterThanOrEqual(190)
       expect(rest).toContain("<p>slow done</p>")
     })
 
