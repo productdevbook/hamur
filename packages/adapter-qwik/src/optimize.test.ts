@@ -111,6 +111,14 @@ test("the step sees app files, generated Markdown and SVG modules, Qwik librarie
     expect(filter.test(id), id).toBe(false)
 })
 
+test("the step sees the component files of every package of the workspace, and not their loaders or declarations", () => {
+  const filter = optimizeFilter(context("/srv/app"))
+  const packages = join(import.meta.dir, "../..")
+  expect(filter.test(join(packages, "content/src/adapters/qwik.tsx"))).toBe(true)
+  expect(filter.test(join(packages, "adapter-qwik/src/boundary.tsx"))).toBe(true)
+  expect(filter.test(join(packages, "content/src/adapters/page.ts"))).toBe(false)
+})
+
 const MDX_PAGE = `import { component$ as hamurComponent$ } from "@qwik.dev/core";
 import { useHead as hamurUseHead } from "@hamur/adapter-qwik";
 import { Counter } from "#app/components/counter";

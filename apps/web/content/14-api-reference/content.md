@@ -679,7 +679,7 @@ The type `renderEntry` resolves to.
 
 ## `@hamur/content/react`, `@hamur/content/vue`, `@hamur/content/preact`, `@hamur/content/svelte`, `@hamur/content/solid`, `@hamur/content/html`
 
-Every entry exports `useContentPage`, `useSearchCollection`, `ContentRenderer` and the default prose components `ProseA`, `ProseH1` to `ProseH6`, `ProseP`, `ProseUl`, `ProseOl`, `ProseLi`, `ProseBlockquote`, `ProsePre`, `ProseCode`, `ProseImg`, `ProseTable`, `ProseHr`, `ProseStrong` and `ProseEm`, each in its library's form (the html entry's are functions that return a string). The UI library and its `@hamur/adapter-<library>` are peer dependencies.
+Every entry, `@hamur/content/qwik` included, exports `useContentPage`, `useSearchCollection`, `ContentRenderer` and the default prose components `ProseA`, `ProseH1` to `ProseH6`, `ProseP`, `ProseUl`, `ProseOl`, `ProseLi`, `ProseBlockquote`, `ProsePre`, `ProseCode`, `ProseImg`, `ProseTable`, `ProseHr`, `ProseStrong` and `ProseEm`, each in its library's form (the html entry's are functions that return a string; the Qwik entry's are `component$`s, which render their children through `<Slot />`). The UI library and its `@hamur/adapter-<library>` are peer dependencies.
 
 ### `ContentRenderer`
 
@@ -697,7 +697,7 @@ import { ContentRenderer } from "@hamur/content/react"
 | `excerpt`    | `boolean`                            | `false` | renders the entry's `excerpt` instead of its `body`; an entry without one, or an AST, renders nothing     |
 | `unwrap`     | `string`                             | none    | space-separated tags whose element is dropped and whose children are kept (`"p"`)                         |
 
-It renders through the adapter's `MarkdownRenderer`. Heading anchors are in the AST (`markdown.headingLinks`); there is no option for them. A missing `value` throws `ContentRenderer: value is required` under `hamur dev` and renders nothing in a production build. `html` nodes are left out: `ContentRenderer` gives `MarkdownRenderer` no `raw` writer.
+It renders through the adapter's `MarkdownRenderer`. In Qwik `ContentRenderer` is a `component$`, so a function in `components` must be a `component$` too, and a prose component renders its children with `<Slot />`. Heading anchors are in the AST (`markdown.headingLinks`); there is no option for them. A missing `value` throws `ContentRenderer: value is required` under `hamur dev` and renders nothing in a production build. `html` nodes are left out: `ContentRenderer` gives `MarkdownRenderer` no `raw` writer.
 
 A prose component renders one Markdown element in place of the plain element: `Prose<Tag>`, the tag in PascalCase. It is given the element's attributes as `MarkdownRenderer` writes them (URL values already checked) and its rendered children; a task-list item (`li` with `checked`) always renders as the plain element. The component under `components` wins, then the app's file `app/components/content/Prose<Tag>.<ext>` (also with `components: false`, and in every `MarkdownRenderer` and Markdown page); a tag with neither renders through the default prose component, which writes the plain element. A file `ProseFoo.<ext>` for a name that is not a Markdown element fails the build with `app/components/content/ProseFoo.tsx: "foo" is not a Markdown element; a Markdown component is named in kebab case in Markdown and in PascalCase here (Foo.tsx)`.
 
@@ -715,13 +715,18 @@ export default function Page() {
 }
 ```
 
-| Library      | Returns                                                                                                                             |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| React        | the entry; the component suspends until it loads                                                                                    |
-| Vue          | `Promise<ComputedRef<entry>>`: `const page = await useContentPage("docs")` in `<script setup>`, which a page's `Suspense` waits for |
-| Solid        | `Accessor<entry \| undefined>`; reading it throws the 404                                                                           |
-| Preact, html | `entry \| undefined`, `undefined` while it loads                                                                                    |
-| Svelte       | `{ readonly page }`, a getter that is `undefined` while the entry loads and throws the 404 when read                                |
+In Qwik, call it in a `component$` and read `.value`:
+
+@include samples/qwik/content-page.tsx
+
+| Library      | Returns                                                                                                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React        | the entry; the component suspends until it loads                                                                                                                                                              |
+| Vue          | `Promise<ComputedRef<entry>>`: `const page = await useContentPage("docs")` in `<script setup>`, which a page's `Suspense` waits for                                                                           |
+| Solid        | `Accessor<entry \| undefined>`; reading it throws the 404                                                                                                                                                     |
+| Qwik         | `Readonly<Signal<entry \| undefined>>`; calling it throws the 404, and a catch-all page answers that status only with `routeRules: { "/**": { stream: false } }`, since Qwik has sent its first flush by then |
+| Preact, html | `entry \| undefined`, `undefined` while it loads                                                                                                                                                              |
+| Svelte       | `{ readonly page }`, a getter that is `undefined` while the entry loads and throws the 404 when read                                                                                                          |
 
 The entry is typed from `HamurContentCollections`; before typegen has run it is a `PageEntry`. On a server render the entry reaches the browser through the payload, so hydration makes no query. With `content.prerender` on (the default on the `static` preset), `hamur generate` writes every page path with its `<title>`, and a path no entry has answers the 404 page.
 
@@ -744,14 +749,14 @@ const { status, search } = useSearchCollection("docs")
 const hits = await search("compo", { limit: 10 })
 ```
 
-| Member                      | Meaning                                                                                                                                                                                                                                                                      |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `status`                    | `"idle"`, `"loading"`, `"ready"` or `"error"`, reactive in the library's form: a value of the hook's state in React and Preact, a read-only ref (`ComputedRef`) in Vue, an `Accessor` in Solid, a getter that a component reads reactively in Svelte, a plain getter in html |
-| `search(query, { limit? })` | `Promise<SearchHit[]>`, at most `limit` hits (default `20`), best first; loads the index first when it is not loaded                                                                                                                                                         |
-| `init()`                    | `Promise<void>` that loads the index; a load in flight is shared and a loaded index answers at once                                                                                                                                                                          |
-| `onStatus(listener)`        | html only: calls `listener(status)` on each change and returns the function that stops it                                                                                                                                                                                    |
+| Member                      | Meaning                                                                                                                                                                                                                                                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`                    | `"idle"`, `"loading"`, `"ready"` or `"error"`, reactive in the library's form: a value of the hook's state in React and Preact, a read-only ref (`ComputedRef`) in Vue, an `Accessor` in Solid, a read-only `Signal` in Qwik, a getter that a component reads reactively in Svelte, a plain getter in html |
+| `search(query, { limit? })` | `Promise<SearchHit[]>`, at most `limit` hits (default `20`), best first; loads the index first when it is not loaded                                                                                                                                                                                       |
+| `init()`                    | `Promise<void>` that loads the index; a load in flight is shared and a loaded index answers at once                                                                                                                                                                                                        |
+| `onStatus(listener)`        | html only: calls `listener(status)` on each change and returns the function that stops it                                                                                                                                                                                                                  |
 
-The index is one JSON chunk per collection that the bundler hashes and loads on the first `search()` or `init()`, or at mount with `immediate: true` (never on the server). Every hook for one name shares one index and one `status`. A failed load sets `status` to `"error"`, rejects that call and is tried again by the next. Terms are folded to lower case without diacritics (`normalize("NFD")` with the combining marks removed), the last term of a query also matches by prefix, and hits are ranked by BM25 with a title weight. `search` rejects with `search: limit must be a non-negative integer` for a bad `limit`.
+In Qwik `search` and `init` are QRLs, so an `onInput$` handler can call them, and `immediate` loads the index once the document is ready. The index is one JSON chunk per collection that the bundler hashes and loads on the first `search()` or `init()`, or at mount with `immediate: true` (never on the server). Every hook for one name shares one index and one `status`. A failed load sets `status` to `"error"`, rejects that call and is tried again by the next. Terms are folded to lower case without diacritics (`normalize("NFD")` with the combining marks removed), the last term of a query also matches by prefix, and hits are ranked by BM25 with a title weight. `search` rejects with `search: limit must be a non-negative integer` for a bad `limit`.
 
 ### `UseSearchCollectionOptions`
 
@@ -784,3 +789,7 @@ Renders `<pre>`, with `data-filename` when the fence has a file name. A `ProsePr
 ### `ProseH1`, `ProseH2`, `ProseH3`, `ProseH4`, `ProseH5`, `ProseH6`, `ProseP`, `ProseUl`, `ProseOl`, `ProseLi`, `ProseBlockquote`, `ProseCode`, `ProseImg`, `ProseTable`, `ProseHr`, `ProseStrong`, `ProseEm`
 
 Each renders the plain element of its name with the attributes and children it is given.
+
+## `@hamur/content/qwik`
+
+The Qwik entry exports the same names as the other libraries, and its two peer dependencies are `@qwik.dev/core` and `@hamur/adapter-qwik`. `ContentRenderer` and the prose components are `component$`s, `useContentPage` returns a read-only signal and `useSearchCollection` gives `search` and `init` as QRLs; the sections above describe each in its Qwik form.

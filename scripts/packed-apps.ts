@@ -15,6 +15,7 @@ import { basename, dirname, join, resolve, sep } from "node:path"
 const NPM = "https://registry.npmjs.org"
 const REPO = resolve(import.meta.dir, "..")
 const LIBRARIES = ["angular", "react", "vue", "svelte", "solid", "preact", "html"]
+const ENTRY_LIBRARIES = [...LIBRARIES, "qwik"]
 const AT_ONCE = 4
 const STEP_MS = 180_000
 const CHANGE_MS = 60_000
@@ -269,7 +270,9 @@ class App {
     }
     const entries = packages.flatMap(({ name, exports }) =>
       Object.entries(exports as Json)
-        .filter(([key, value]) => value.types && (key === `./${this.library}` || !LIBRARIES.includes(key.slice(2))))
+        .filter(
+          ([key, value]) => value.types && (key === `./${this.library}` || !ENTRY_LIBRARIES.includes(key.slice(2))),
+        )
         .map(([key]) => name + key.slice(1)),
     )
     writeFileSync(

@@ -50,7 +50,7 @@ const RULES: Rule[] = [
     skip: allBut("preview", "packed"),
     tests: [],
   },
-  { paths: ["scripts/packed-apps.ts"], skip: allBut("packed"), tests: [] },
+  { paths: ["scripts/packed-apps.ts", "scripts/packed-content-qwik.ts"], skip: allBut("packed"), tests: [] },
   {
     paths: ["scripts/measure.ts", "scripts/lib/measurements.ts", "bench/lib.ts"],
     skip: allBut("metrics"),

@@ -31,7 +31,7 @@
     "npm": "@hamur/content",
     "description": "Markdown and data collections",
     "category": "Content",
-    "frameworks": "all",
+    "frameworks": ["html", "preact", "qwik", "react", "solid", "svelte", "vue"],
     "repo": "https://github.com/productdevbook/hamur",
     "firstParty": true
   },

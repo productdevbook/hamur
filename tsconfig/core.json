@@ -113,6 +113,7 @@
     "../packages/content/src/adapters/vue*.ts",
     "../packages/content/src/adapters/solid*.ts",
     "../packages/content/src/adapters/svelte*",
+    "../packages/content/src/adapters/qwik*.tsx",
     "../packages/image/src/adapters/angular*.ts",
     "../packages/image/src/adapters/react*.ts",
     "../packages/image/src/adapters/preact*.ts",
