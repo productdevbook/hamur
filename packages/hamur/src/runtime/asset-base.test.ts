@@ -6,6 +6,7 @@ import { setServerRuntimeConfig } from "../server/config.ts"
 import { createEvent } from "../server/event.ts"
 import { markPrerender } from "../shared/prerender.ts"
 import { __hamurAssetBase, __hamurAssetPick } from "./asset-base.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const context = sharedRequestContext(() => new AsyncLocalStorage<RequestStore>())!
 
@@ -43,6 +44,10 @@ test("outside a request the base is site.url, else http://localhost/", () => {
 test("__hamurAssetPick returns the URL of a known key and throws for an unknown one", () => {
   const files = { "./img/a.png": "/_hamur/a-1.png", "./img/b.png": "/_hamur/b-2.png" }
   expect(__hamurAssetPick(files, "./img/b.png")).toBe("/_hamur/b-2.png")
-  expect(() => __hamurAssetPick(files, "./img/zz.png")).toThrow("Unknown asset for new URL(): ./img/zz.png")
-  expect(() => __hamurAssetPick(files, "toString")).toThrow("Unknown asset for new URL(): toString")
+  expect(() => __hamurAssetPick(files, "./img/zz.png")).toThrow(
+    diagnostic("HAMUR_E2115", "Unknown asset for new URL(): ./img/zz.png"),
+  )
+  expect(() => __hamurAssetPick(files, "toString")).toThrow(
+    diagnostic("HAMUR_E2115", "Unknown asset for new URL(): toString"),
+  )
 })

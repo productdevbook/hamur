@@ -163,7 +163,7 @@ export function tokenizeYaml(code: string, out: Tokens = new Tokens()): Tokens {
           !(depth > 0 && code[next] === ":" && (code[next + 1] === " " || next + 1 === end))
         )
           next++
-        const word = code.slice(at, next).trimEnd()
+        const word = code.slice(at, next).replace(/[ \t]+$/, "")
         next = at + word.length
         if (depth > 0 && code[next] === ":") out.push("property", word)
         else if (CONSTANTS.has(word)) out.push("constant", word)

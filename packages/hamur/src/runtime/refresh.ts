@@ -1,5 +1,6 @@
 import { asyncDataKey } from "../app/async-data.ts"
 import type { Handler } from "../app/server-function.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import type { HamurEvent } from "../server/event.ts"
 import { clearMemo } from "../server/memo.ts"
 
@@ -13,7 +14,8 @@ const reads = new WeakMap<HamurEvent, Map<string, PrimedRead>>()
 
 /** Primes a read: the answer of this call carries the value of `fn(input)`, so the client's next such read sends nothing. */
 export async function refresh<I>(event: HamurEvent, fn: Handler<I, unknown>, input?: I): Promise<void> {
-  if (fn.method !== "GET") throw new TypeError(`refresh() takes a GET handler; ${fn.label ?? fn.id} is ${fn.method}`)
+  if (fn.method !== "GET")
+    throw new DiagnosticError("HAMUR_E2117", `refresh() takes a GET handler; ${fn.label ?? fn.id} is ${fn.method}`)
   clearMemo(event)
   let primed = reads.get(event)
   if (!primed) reads.set(event, (primed = new Map()))
