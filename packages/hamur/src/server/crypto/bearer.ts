@@ -1,5 +1,6 @@
 import { createError } from "../../app/error.ts"
 import type { HamurEvent } from "../event.ts"
+import { assertStaticRead, requestHeaders } from "../static-guard.ts"
 import { readSecret, type Secret } from "../storage/secrets.ts"
 import { digestEqual } from "./digest-equal.ts"
 
@@ -31,7 +32,8 @@ export async function requireBearerToken(event: HamurEvent, options: BearerToken
           .map((secret, index) => readSecret(secret, `requireBearerToken token[${index}]`))
       : undefined
   if (expected?.some((token) => token === "")) throw new TypeError("requireBearerToken token must not be empty")
-  const header = event.request.headers.get("authorization")
+  assertStaticRead(event, 'the header "authorization"')
+  const header = requestHeaders(event.request).get("authorization")
   if (header === null || !SCHEME.test(header)) return fail(event, 401, "Bearer")
   const token = CREDENTIALS.exec(header)?.[1]
   if (token === undefined) return fail(event, 400, 'Bearer error="invalid_request"')

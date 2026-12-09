@@ -5,6 +5,7 @@
     "jsxImportSource": "@qwik.dev/core",
     "tsBuildInfoFile": "../node_modules/.cache/tsc/qwik.tsbuildinfo",
     "paths": {
+      "#server": ["../tests/fixtures/conformance-qwik/server/index.ts"],
       "@qwik.dev/core": ["../packages/adapter-qwik/node_modules/@qwik.dev/core"],
       "@qwik.dev/core/*": ["../packages/adapter-qwik/node_modules/@qwik.dev/core/*"],
       "hamur": ["../packages/hamur/src/index.ts"],
@@ -20,6 +21,8 @@
     "../packages/content/src/adapters/qwik*.tsx",
     "../tests/fixtures/content-pages-qwik",
     "../apps/web/samples/qwik",
+    "../tests/fixtures/conformance-qwik",
+    "../tests/fixtures/typegen-solid/generated/types/assets.d.ts",
     "../tests/utils/any-path.d.ts"
   ]
 }

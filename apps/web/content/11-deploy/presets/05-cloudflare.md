@@ -49,6 +49,7 @@ The build selects it when `WORKERS_CI` is set, unless `--preset`, `preset` or `H
 - Does not run: `server.pubsub`, `server.metrics`, image transforms at run time.
 - `scheduledTasks` become `triggers.crons`; `tasks.queue` uses Cloudflare Queues; `tasks.runOnStart` does not run. The request body limit is Cloudflare's: 100 MB (Free, Pro) to 5 GB (Enterprise).
 - `fs`, `sqlite`, `netlify-blobs`, `vercel-blob` and `vercel-runtime-cache` storage fail the build.
+- The server output (`.output/server/`) is at most 64 MiB uncompressed ([source](https://developers.cloudflare.com/workers/platform/limits/)); `hamur build` warns above it (`HAMUR_W2087`).
 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).
 

@@ -11,7 +11,8 @@ import { isDev, isServer } from "@qwik.dev/core/build"
 import { noteOutlet } from "hamur/adapter"
 import type { ClientContext, RenderContext } from "hamur/adapter"
 import { RouteBoundary, clearError, levelCatch, levelKey } from "./boundary.tsx"
-import { HAMUR_BOUNDARY, HAMUR_LEVEL, HAMUR_OUTLET_CONTEXT, HAMUR_QWIK } from "./context.ts"
+import type { ErrorPageProps } from "hamur/app"
+import { HAMUR_BOUNDARY, HAMUR_ERROR, HAMUR_LEVEL, HAMUR_OUTLET_CONTEXT, HAMUR_QWIK } from "./context.ts"
 import { caughtBefore } from "./script-free.ts"
 import { type TreeStep, slotOf, treeAt } from "./store.ts"
 
@@ -34,7 +35,10 @@ export const Level = component$((props: { index: number; path: TreeStep[] }) => 
     HAMUR_BOUNDARY,
     useConstant(() => ({ key, next: 0 })),
   )
+  const shown = useStore<{ value?: ErrorPageProps }>({}, { deep: false })
+  useContextProvider(HAMUR_ERROR, shown)
   const entry = treeAt(app, props.path)?.components[props.index]
+  shown.value = entry?.caught ? (entry.props?.error as ErrorPageProps | undefined) : undefined
   if (!entry) return null
   const Entry = entry.component as Component<Record<string, unknown>>
   const entryProps = entry.clears ? { ...entry.props, clearError } : entry.props

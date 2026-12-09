@@ -51,11 +51,11 @@ test("Qwik's swap form left in the HTML is refused, for a page and for a compone
   const caught =
     '<div q:cc="1" style="display:contents"></div><div q:cf="1" style="display:none"><p>x</p></div><script type="text/javascript">qErr(1)</script>'
   await expect(renderScriptFree({}, async () => caught, pageRefusal("/static"))).rejects.toThrow(
-    "Qwik's Catch or Pending on the script-free page /static needs its inline script, which the page does not send; use ErrorBoundary or Await of @hamur/adapter-qwik",
+    "HAMUR_E4711 Qwik's Catch or Pending on the script-free page /static needs its inline script, which the page does not send; use ErrorBoundary or Await of @hamur/adapter-qwik",
   )
   const pending = '<div q:rp="2"><template q:r="2"></template></div><template q:r="2"><p>value</p></template>'
   await expect(renderScriptFree({}, async () => pending, COMPONENT_REFUSAL)).rejects.toThrow(
-    "Qwik's Catch or Pending in a component rendered alone needs its inline script, which such output does not send; use ErrorBoundary or Await of @hamur/adapter-qwik",
+    "HAMUR_E4711 Qwik's Catch or Pending in a component rendered alone needs its inline script, which such output does not send; use ErrorBoundary or Await of @hamur/adapter-qwik",
   )
 })
 

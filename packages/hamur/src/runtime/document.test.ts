@@ -9,6 +9,7 @@ import {
   documentStart,
   entryScript,
   importMapTag,
+  importMapText,
   nonceMeta,
   payloadScript,
   replaceDeferred,
@@ -32,7 +33,7 @@ const assets = {
 }
 
 test("with a nonce, the import map, the payload, the entry script, each modulepreload and each stylesheet carry it", () => {
-  expect(importMapTag(imports, N)).toBe(
+  expect(importMapTag(importMapText(imports), N)).toBe(
     `<script type="importmap" nonce="${N}">{"imports":{"#hamur-chunk/entry":"/_hamur/entry-1.js"}}</script>`,
   )
   expect(payloadScript({ route: "index" }, N)).toStartWith(
@@ -52,7 +53,7 @@ test("with a nonce, the import map, the payload, the entry script, each modulepr
 })
 
 test("without a nonce every tag is what it was", () => {
-  expect(importMapTag(imports)).toBe(
+  expect(importMapTag(importMapText(imports))).toBe(
     `<script type="importmap">{"imports":{"#hamur-chunk/entry":"/_hamur/entry-1.js"}}</script>`,
   )
   expect(payloadScript({ route: "index" })).toStartWith(`<script type="application/json" id="__hamur_payload">`)
@@ -62,7 +63,7 @@ test("without a nonce every tag is what it was", () => {
     `<link rel="stylesheet" href="/_hamur/app.css">`,
     `<link rel="stylesheet" href="/_hamur/route.css" data-hamur-css>`,
   ])
-  expect(importMapTag(undefined, N)).toBe("")
+  expect(importMapTag(importMapText(undefined), N)).toBe("")
   expect(entryScript("", N)).toBe("")
 })
 
@@ -86,10 +87,10 @@ test("integrity and crossorigin go on the entry script, each modulepreload and e
   expect(assetTags(assets, undefined, false, { crossOrigin: "use-credentials" })[0]).toBe(
     `<link rel="modulepreload" href="/_hamur/entry-1.js" crossorigin="use-credentials">`,
   )
-  expect(importMapTag(imports, undefined, integrity)).toBe(
+  expect(importMapTag(importMapText(imports, integrity))).toBe(
     `<script type="importmap">{"imports":{"#hamur-chunk/entry":"/_hamur/entry-1.js"},"integrity":{"/_hamur/entry-1.js":"sha384-ZW50cnk="}}</script>`,
   )
-  expect(importMapTag(imports, undefined, {})).toBe(importMapTag(imports))
+  expect(importMapTag(importMapText(imports, {}))).toBe(importMapTag(importMapText(imports)))
 })
 
 test("stylePreloads lists each linked stylesheet once, with what its link carries, and none written in the document", () => {
@@ -111,11 +112,11 @@ test("stylePreloads lists each linked stylesheet once, with what its link carrie
 
 test("the csp-nonce meta goes after the charset and viewport metas and before the import map", () => {
   const head = ['<meta charset="utf-8">', '<meta name="viewport" content="x">', "<title>t</title>"]
-  expect(withImportMap(head, nonceMeta(N), importMapTag(imports, N))).toEqual([
+  expect(withImportMap(head, nonceMeta(N), importMapTag(importMapText(imports), N))).toEqual([
     head[0],
     head[1],
     nonceMeta(N),
-    importMapTag(imports, N),
+    importMapTag(importMapText(imports), N),
     head[2],
   ])
   expect(withImportMap(head, "", "")).toBe(head)
@@ -172,7 +173,7 @@ test("a mixed head renders by the Capo weights and the import map is third, afte
     ],
     script: [{ src: "/defer.js", defer: "" }, { src: "/sync.js" }, { src: "/async.js", async: "" }],
   })
-  const tags = withImportMap(head.render().head, importMapTag(imports))
+  const tags = withImportMap(head.render().head, importMapTag(importMapText(imports)))
   expect(tags.map((tag) => tag.match(/(?:href|src|name)="([^"]+)"/)?.[1] ?? tag)).toEqual([
     '<meta charset="utf-8" data-hamur-head>',
     "viewport",

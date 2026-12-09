@@ -6,6 +6,7 @@ import { formatLinkFindings } from "../shared/link-report.ts"
 import { PROBE_FILE } from "../dev/watch.ts"
 import { buildLogger } from "../log/index.ts"
 import { compressPublic } from "../presets/compress.ts"
+import { warnOutputLimit } from "../presets/output-limit.ts"
 import { writePublicAssets } from "../presets/public-assets.ts"
 import { hasRewriter, rewriteHTMLProblems } from "./rewrite-html.ts"
 import {
@@ -442,6 +443,7 @@ async function runSteps(
     const finalize = preset.finalize
     if (finalize)
       await trace.step("output/finalize", async () => finalize(await presetContext(hamur, prerendered.pages)))
+    if (preset.limits) await trace.step("output/limit", () => warnOutputLimit(preset, options.outputDir))
     if (checkPass) await checkLinksPass(hamur, preset, debug)
     if (preset.prerender) await rm(serverOutDir(hamur), { recursive: true, force: true })
   })
