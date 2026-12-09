@@ -3831,6 +3831,20 @@ export const DIAGNOSTICS = {
     cause: "A module calls `addServer` and its `defineModule` has no `meta.name`, which names the door.",
     fix: "Set `meta.name` in `defineModule`.",
   },
+  HAMUR_E1300: {
+    title: "Markdown nests too deep",
+    messages: ["Markdown nests more than 1000 elements deep"],
+    cause:
+      "A Markdown document nests lists, quotes or other elements more than 1000 deep, which `parseMarkdown` refuses so the tree it reads stays within the stack.",
+    fix: "Nest the document less deep. Markdown from users can be cut or refused before it is parsed.",
+  },
+  HAMUR_E1301: {
+    title: "A Markdown frontmatter is not valid YAML",
+    messages: ["frontmatter: <message>"],
+    cause:
+      "The block between the two `---` lines at the top of a Markdown document does not parse as YAML. The message names the line after the longest part of it that parses; a frontmatter too long to search that way names the file alone.",
+    fix: "Fix the YAML on the line the message names, or the line just before it.",
+  },
   HAMUR_E2001: {
     title: "A preset breaks the preset contract",
     messages: ['Preset "<name>" <the problem found>'],

@@ -2143,10 +2143,6 @@
       "reason": "unreviewed"
     },
     {
-      "message": "`${at(file, errorLine(yamlLines, parseYaml) + 1)}frontmatter: ${(error as Error).message}`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`${at(file, 1)}frontmatter must be a mapping (got ${Array.isArray(value) ? \"array\" : typeof value})`",
       "reason": "unreviewed"
     },
