@@ -239,7 +239,7 @@ export async function startMountServer(rootDir: string): Promise<MountServer> {
   const stubFile = (path: string): string => {
     const file = resolve(rootDir, path)
     if (!existsSync(file))
-      throw new DiagnosticError("HAMUR_E1339", `hamur/test: mountSuspended ${q(path)} does not resolve from ${rootDir}`)
+      throw new DiagnosticError("HAMUR_E1341", `hamur/test: mountSuspended ${q(path)} does not resolve from ${rootDir}`)
     return file
   }
 
@@ -279,7 +279,7 @@ export async function startMountServer(rootDir: string): Promise<MountServer> {
     async document(mount) {
       if (typeof mount.route !== "string" || !mount.route.startsWith("/"))
         throw new DiagnosticError(
-          "HAMUR_E1340",
+          "HAMUR_E1342",
           `hamur/test: mountSuspended route must be a path starting with "/" (got ${q(mount.route)})`,
         )
       const stub = typeof mount.component === "string" ? undefined : mount.component

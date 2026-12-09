@@ -31,7 +31,7 @@ export function testTarget(): LoaderTarget {
   if (target === undefined || target === "" || target === "server") return "server"
   if (target === "client") return "client"
   throw new DiagnosticError(
-    "HAMUR_E1335",
+    "HAMUR_E1337",
     `hamur/test: HAMUR_TEST_TARGET must be "server" or "client" (got ${JSON.stringify(target)})`,
   )
 }

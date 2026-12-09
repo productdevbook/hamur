@@ -279,7 +279,9 @@ describe("render", () => {
 
   test("useRoute outside a Hamur app throws", async () => {
     const Bare = { setup: () => () => h("p", useRoute().path) }
-    await expect(renderToString(createSSRApp(Bare))).rejects.toThrow("useRoute() must be called inside a Hamur app")
+    await expect(renderToString(createSSRApp(Bare))).rejects.toThrow(
+      "HAMUR_E4104 useRoute() must be called inside a Hamur app",
+    )
   })
 })
 
@@ -3699,6 +3701,13 @@ describe("renderComponent", () => {
     const { html } = await renderComponent(Counter, { start: 2 }, islandContext())
     expect(html).toContain("count 2")
     expect(html).toMatch(/id="i0-/)
+  })
+
+  test("a Link to a named route inside an island is HAMUR_E4105: an island ships no route table", async () => {
+    const Island = { setup: () => () => h(Link, { to: { name: "post" } }, () => "Post") }
+    await expect(renderComponent(Island, {}, islandContext())).rejects.toThrow(
+      'HAMUR_E4105 Link to the route "post" cannot render in an island; give it a path',
+    )
   })
 
   test("a plugin's errorHandler hears an island's error, and app.adapter is the page's app again after the island", async () => {

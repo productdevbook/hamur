@@ -40,7 +40,7 @@ function readyOf(served: () => Served | undefined, name: string): Served {
   const found = served()
   if (!found)
     throw new DiagnosticError(
-      "HAMUR_E1325",
+      "HAMUR_E1327",
       `hamur/test: ${name} ran before setup finished; call it inside a test or a hook`,
     )
   return found
@@ -92,7 +92,7 @@ export function createTestApp(
       const { origin, baseURL } = readyOf(served, "url")
       if (origin === undefined)
         throw new DiagnosticError(
-          "HAMUR_E1327",
+          "HAMUR_E1329",
           `hamur/test: url() needs a port; call setup({ browser: true }) or use server "bun" or "node"`,
         )
       return new URL(underBase(baseURL, path), origin).href
@@ -111,7 +111,7 @@ export function createTestApp(
       const { logs } = readyOf(served, "getServerLogs")
       if (!logs)
         throw new DiagnosticError(
-          "HAMUR_E1327",
+          "HAMUR_E1329",
           `hamur/test: getServerLogs() reads a server process; with server "in-process" the server logs to this process`,
         )
       return logs()
@@ -147,7 +147,7 @@ export function clearActiveApp(app: TestApp): void {
 function contextOf(name: string): NonNullable<typeof active> {
   if (!active)
     throw new DiagnosticError(
-      "HAMUR_E1325",
+      "HAMUR_E1327",
       `hamur/test: ${name}() found no test app; call setup() at the top of this file`,
     )
   return active

@@ -179,19 +179,19 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
       const host = options.host ?? initial.devServer.host
       if (!isWildcardHost(host))
         throw new DiagnosticError(
-          "HAMUR_E1310",
+          "HAMUR_E1312",
           `--qr needs a wildcard host; pass --host or set devServer.host to "0.0.0.0"`,
         )
       const [network] = networkUrls(
         options.https || initial.devServer.https ? "https:" : "http:",
         options.port ?? initial.devServer.port,
       )
-      if (network === undefined) throw new DiagnosticError("HAMUR_E1310", "--qr found no network address to encode")
+      if (network === undefined) throw new DiagnosticError("HAMUR_E1312", "--qr found no network address to encode")
       qrMatrix(network)
     }
     if (options.inspect && inUse(options.inspect.port))
       throw new DiagnosticError(
-        "HAMUR_E1311",
+        "HAMUR_E1313",
         "Inspector port " + options.inspect.port + " is in use; pass --inspect=<port>",
       )
     const devDir = join(initial.buildDir, "dev")

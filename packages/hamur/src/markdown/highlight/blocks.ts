@@ -94,7 +94,7 @@ async function highlightBlock(pre: MdElement, context: HighlightContext): Promis
       return void code.splice(2, code.length, ...(result[0] === "root" ? childrenOf(result) : [result]))
     if (result !== undefined)
       throw new DiagnosticError(
-        "HAMUR_E1316",
+        "HAMUR_E1318",
         `markdown:highlight returned ${result === null ? "null" : Array.isArray(result) ? "array" : typeof result}; return a Markdown AST node, an HTML string or undefined`,
         atOf(where),
       )

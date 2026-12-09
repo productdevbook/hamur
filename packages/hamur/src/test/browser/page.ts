@@ -165,23 +165,23 @@ async function openDriver(
 ): Promise<Driver> {
   if (backend === "webkit") {
     if (process.platform !== "darwin" || typeof Bun === "undefined")
-      throw new DiagnosticError("HAMUR_E1330", `hamur/test: backend "webkit" runs on macOS only`)
+      throw new DiagnosticError("HAMUR_E1332", `hamur/test: backend "webkit" runs on macOS only`)
     usingWebViews()
     return openWebView("webkit", { width, height })
   }
   const path = findChrome()
-  if (!path) throw new DiagnosticError("HAMUR_E1331", NO_BROWSER)
+  if (!path) throw new DiagnosticError("HAMUR_E1333", NO_BROWSER)
   if (backend === "chrome") {
     if (typeof Bun === "undefined" || typeof Bun.WebView !== "function")
       throw new DiagnosticError(
-        "HAMUR_E1330",
+        "HAMUR_E1332",
         `hamur/test: backend "chrome" needs Bun.WebView; use backend "cdp" outside bun`,
       )
     usingWebViews()
     try {
       return await openWebView("chrome", { width, height, path })
     } catch (error) {
-      if (isChromeMissing(error)) throw new DiagnosticError("HAMUR_E1331", NO_BROWSER, { cause: error })
+      if (isChromeMissing(error)) throw new DiagnosticError("HAMUR_E1333", NO_BROWSER, { cause: error })
       if (asked) throw error
       webViewFailed = true
       buildLogger("hamur/test").warn(`Bun.WebView could not start (${message(error)}); using the CDP client`)
@@ -225,7 +225,7 @@ function appURL(name: string, path: string): string {
   const served = activeServed()
   if (!served)
     throw new DiagnosticError(
-      "HAMUR_E1325",
+      "HAMUR_E1327",
       `hamur/test: ${name} ran before setup finished; call it inside a test or a hook`,
     )
   if (served.origin === undefined) throw relativeError(name, path)
@@ -287,7 +287,7 @@ export function wrap(
   let closed = false
   let cleared = false
   const open = () => {
-    if (closed) throw new DiagnosticError("HAMUR_E1334", CLOSED)
+    if (closed) throw new DiagnosticError("HAMUR_E1336", CLOSED)
   }
   const rootId = () => activeServed()?.rootId ?? ROOT_ID
   const resolve = (name: string, path: string) =>
@@ -313,7 +313,7 @@ export function wrap(
     }, WAIT)
     if (!done)
       throw new DiagnosticError(
-        "HAMUR_E1333",
+        "HAMUR_E1335",
         `hamur/test: ${label} did not hydrate within ${WAIT} ms (readyState ${JSON.stringify(seen.state ?? "loading")}, history.state has no hamurKey)`,
       )
   }
@@ -322,7 +322,7 @@ export function wrap(
     if (
       !(await poll(async () => ((await read<string>("document.readyState")) === "complete" ? true : undefined), WAIT))
     )
-      throw new DiagnosticError("HAMUR_E1333", `hamur/test: ${label} did not load within ${WAIT} ms`)
+      throw new DiagnosticError("HAMUR_E1335", `hamur/test: ${label} did not load within ${WAIT} ms`)
   }
 
   const collect = async () => {
@@ -348,7 +348,7 @@ export function wrap(
     const changed = `window.${MARK} !== ${JSON.stringify(token)}${from === undefined ? "" : ` || location.href !== ${JSON.stringify(from)}`}`
     if (!(await poll(async () => ((await read<boolean>(changed)) ? true : undefined), WAIT)))
       throw new DiagnosticError(
-        "HAMUR_E1333",
+        "HAMUR_E1335",
         `hamur/test: ${name}() did not leave ${from ?? state.current} within ${WAIT} ms`,
       )
   }
@@ -370,7 +370,7 @@ export function wrap(
     )
     if (!found)
       throw new DiagnosticError(
-        "HAMUR_E1333",
+        "HAMUR_E1335",
         `hamur/test: ${name}(${JSON.stringify(selector)}) found no element within ${timeout} ms`,
       )
   }
@@ -385,7 +385,7 @@ export function wrap(
     )
     if (value === undefined)
       throw new DiagnosticError(
-        "HAMUR_E1333",
+        "HAMUR_E1335",
         `hamur/test: ${name}(${JSON.stringify(selector)}) found no element within ${WAIT} ms`,
       )
     return value
@@ -406,7 +406,7 @@ export function wrap(
     },
     get requests() {
       if (!driver.on)
-        throw new DiagnosticError("HAMUR_E1330", `hamur/test: page.requests needs backend "chrome" or "cdp"`)
+        throw new DiagnosticError("HAMUR_E1332", `hamur/test: page.requests needs backend "chrome" or "cdp"`)
       return state.requests
     },
     async goto(path, options = {}) {
@@ -417,7 +417,7 @@ export function wrap(
         await within(driver.navigate(url), WAIT, () => `hamur/test: ${path} did not load within ${WAIT} ms`)
       } catch (error) {
         if (error instanceof Error && error.message.startsWith("hamur/test: ")) throw error
-        throw new DiagnosticError("HAMUR_E1333", `hamur/test: ${path} did not load: ${message(error)}`, {
+        throw new DiagnosticError("HAMUR_E1335", `hamur/test: ${path} did not load: ${message(error)}`, {
           cause: error,
         })
       }
@@ -453,7 +453,7 @@ export function wrap(
       } catch (error) {
         if (!(error instanceof PageError)) throw error
         throw new DiagnosticError(
-          "HAMUR_E1333",
+          "HAMUR_E1335",
           `hamur/test: evaluate(${expression.slice(0, 80)}) threw: ${error.message}`,
           { cause: error },
         )

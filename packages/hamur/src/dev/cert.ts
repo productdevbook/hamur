@@ -265,7 +265,7 @@ async function lock(dir: string): Promise<() => Promise<void>> {
     }
     if (Date.now() > end)
       throw new DiagnosticError(
-        "HAMUR_E1308",
+        "HAMUR_E1310",
         "Another hamur dev is writing the dev certificate (" + file + "); remove the file if none runs",
       )
     await Bun.sleep(50)

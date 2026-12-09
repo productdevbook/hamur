@@ -17,6 +17,8 @@ export type Match =
   /** `name` is an exported name, or `async default`, an `async` default export; `files` limits it to the paths it matches. */
   | { kind: "export"; name: string; files?: RegExp }
   | { kind: "directive"; name: string }
+  /** An import whose specifier ends in the query `?name`: `./photo.jpg?jsx`. */
+  | { kind: "query"; name: string }
 
 export type Rewrite =
   | { kind: "rename"; to: string }
@@ -25,6 +27,8 @@ export type Rewrite =
   | { kind: "add-import"; from: string }
   | { kind: "key"; to: string }
   | { kind: "move"; to: string }
+  /** A `file` row's file: `--write` deletes it. */
+  | { kind: "delete" }
   | { kind: "transform"; name: string }
   /** A config key, or an entry of `modules`, that the config no longer holds. */
   | { kind: "remove" }
@@ -58,7 +62,7 @@ export interface MigrationSource {
   skip: string[]
   /** File extensions besides the scripts, `.vue`, `.svelte` and `.astro` that are read: `.md` and `.mdx`, in which only `import` and `export … from` lines are code, and `.css`, which moves with the component that imports it. */
   extensions?: string[]
-  /** Files of these extensions are binary: they are never read or written, `--write` points imports of them at `to(path)` as if they had moved, and the report lists them under "Not read" with that path. */
+  /** Files of these extensions are binary: they are never read, `--write` moves them to `to(path)` byte for byte and points imports of them there, and the report lists them under "Not read" with that path. `*` is every extension that is not read as text. */
   assets?: { extensions: string[]; to: (path: string) => string | undefined }
   /** Packages of an older major of the source that stop the command before anything is read, and the message that names `dir` as the user typed it. */
   older?: { packages: string[]; message: (dir: string) => string }
@@ -67,13 +71,15 @@ export interface MigrationSource {
   /** The import specifiers, and the package names, the source owns. */
   specifiers: RegExp
   rows: MigrationRow[]
-  /** Corrects the file row of `path`, whose rewrite moves it to `to`: another target, the reason it stays (`left`), or `false` when the file only looks like the convention. */
+  /** Corrects the file row of `path`, whose rewrite moves it to `to`: another target (with the status and note the move has, when they are not the row's), the reason it stays (`left`), or `false` when the file only looks like the convention. */
   place?: (
     path: string,
     to: string | undefined,
     paths: ReadonlySet<string>,
     texts: ReadonlyMap<string, string>,
-  ) => { to: string; left?: string } | false | undefined
+  ) => { to: string; left?: string; status?: Status; note?: string } | false | undefined
+  /** The specifier prefix the rewrite writes for the files of `dir` (`#app/` for `src/`), which become the files of `to` (`app`): after the moves such a specifier names the file's new path, and one that names a folder names the folder's `index` file. */
+  alias?: { prefix: string; dir: string; to: string }
   /** Globs of files that `--write` reports and never rewrites. */
   leave?: string[]
   /** Reads `paths` of `tsconfig.json` or `jsconfig.json` into the `aliases` of each `SourceFile`. */

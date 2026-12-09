@@ -78,7 +78,7 @@ export async function createDevMiddleware(options: DevMiddlewareOptions = {}): P
   const { file, changed } = await writeDevBunfig(rootDir, devDir, define)
   if (!(await startedWithDevConfig(file, changed, cwd, define))) {
     throw new DiagnosticError(
-      "HAMUR_E1312",
+      "HAMUR_E1314",
       "createDevMiddleware needs Bun to start with the generated config: run bun --config=" +
         relative(cwd, file).split(sep).join("/") +
         " <file>",

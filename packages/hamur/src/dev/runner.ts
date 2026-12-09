@@ -31,6 +31,7 @@ import { TRANSPORT_FILES } from "../build/transport.ts"
 import { typegen } from "../build/typegen.ts"
 import { compileAuthz, PolicyError } from "../build/authz.ts"
 import { writePageTypes } from "../build/typegen-pages.ts"
+import { refreshServerOnlyPages, serverPageFiles } from "../build/server-only-pages.ts"
 import { CONFIG_FILE_NAMES } from "../config/load.ts"
 import {
   DEPENDENCY_FILES,
@@ -1187,6 +1188,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     // A page's text gives its route types file `Errors` and, for the pages below it, the layout.
     const pages = pageFiles(hamur.routes)
     if (files.some((file) => pages.has(file))) await writePageTypes(hamur)
+    await refreshServerOnlyPages(hamur, files)
 
     let namesChanged = false
     if (files.some(isDoorSource)) {
@@ -1233,7 +1235,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       !hamur.options.app.scripts ||
       operations ||
       namesChanged ||
-      files.some((file) => reloadConfigFiles.has(file))
+      files.some((file) => reloadConfigFiles.has(file) || serverPageFiles(hamur).has(file))
     ) {
       await virtual.reload()
       log("Reloading the browser")

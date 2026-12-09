@@ -74,7 +74,7 @@ export async function serveDevHandler(
       )
       if (response === undefined) continue
       if (!(response instanceof Response))
-        throw new DiagnosticError("HAMUR_E1309", "it returned neither a Response nor undefined")
+        throw new DiagnosticError("HAMUR_E1311", "it returned neither a Response nor undefined")
       return response
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

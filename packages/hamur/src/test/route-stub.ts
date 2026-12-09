@@ -38,18 +38,18 @@ function check(records: readonly RouteStubRecord[], seen: Set<string>): void {
   for (const record of records) {
     if (typeof record?.path !== "string" || !record.path.startsWith("/"))
       throw new DiagnosticError(
-        "HAMUR_E1340",
+        "HAMUR_E1342",
         `hamur/test: createRouteStub route path must start with "/" (got ${shown(record?.path)})`,
       )
     if (seen.has(record.path))
       throw new DiagnosticError(
-        "HAMUR_E1341",
+        "HAMUR_E1343",
         `hamur/test: createRouteStub has the path ${JSON.stringify(record.path)} twice`,
       )
     seen.add(record.path)
     if (record.component === undefined || record.component === null)
       throw new DiagnosticError(
-        "HAMUR_E1341",
+        "HAMUR_E1343",
         `hamur/test: createRouteStub route ${JSON.stringify(record.path)} needs a component`,
       )
     check(record.children ?? [], seen)
@@ -63,7 +63,7 @@ export function createRouteStub(routes: RouteStubRecord[], options: { initialURL
   const table = createRouteTable(lazyRoutes(routes, () => async () => ({}), undefined))
   if (!table.match(new URL(initialURL, ORIGIN).pathname))
     throw new DiagnosticError(
-      "HAMUR_E1341",
+      "HAMUR_E1343",
       `hamur/test: createRouteStub initialURL ${JSON.stringify(initialURL)} matches no route`,
     )
   const stub: RouteStub = { id: `stub-${++count}`, routes, initialURL }
@@ -89,7 +89,7 @@ function lazyRoutes(
 /** The stub's route table as the server entry reads it; the component of a module path is imported from `rootDir` when the page renders. */
 export function stubRoutes(id: string, file: string): LazyRoute[] {
   const stub = stubs.get(id)
-  if (!stub) throw new DiagnosticError("HAMUR_E1341", `hamur/test: createRouteStub ${id} is not known to this process`)
+  if (!stub) throw new DiagnosticError("HAMUR_E1343", `hamur/test: createRouteStub ${id} is not known to this process`)
   return lazyRoutes(
     stub.routes,
     (record) => async () => {

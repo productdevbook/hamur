@@ -42,27 +42,27 @@ async function app(): Promise<FakeApp> {
 }
 
 test("devServer.https that is neither a boolean nor key and cert", () => {
-  expect(codeOf(() => devTls("yes" as never, "/app", "/app/cert"))).toBe("HAMUR_E1313")
-  expect(codeOf(() => devTls({ key: "", cert: "cert.pem" }, "/app", "/app/cert"))).toBe("HAMUR_E1313")
+  expect(codeOf(() => devTls("yes" as never, "/app", "/app/cert"))).toBe("HAMUR_E1315")
+  expect(codeOf(() => devTls({ key: "", cert: "cert.pem" }, "/app", "/app/cert"))).toBe("HAMUR_E1315")
 })
 
 test("a dev handler that returns something other than a response answers with the coded message", async () => {
   const entries = [{ route: "/__mock/", source: "test", handler: () => "text" as never }]
   const response = await serveDevHandler(entries, new Request("http://localhost:3000/__mock/"), "/")
   expect(response?.status).toBe(500)
-  expect(await response?.text()).toContain("HAMUR_E1309")
+  expect(await response?.text()).toContain("HAMUR_E1311")
 })
 
 test("a dev event with a bad name or data that is not JSON", () => {
-  expect(codeOf(() => devClientMessage("Bad Name", {}))).toBe("HAMUR_E1314")
-  expect(codeOf(() => devClientMessage("content:answer", 1n))).toBe("HAMUR_E1314")
+  expect(codeOf(() => devClientMessage("Bad Name", {}))).toBe("HAMUR_E1316")
+  expect(codeOf(() => devClientMessage("content:answer", 1n))).toBe("HAMUR_E1316")
   expect(devClientMessage("content:answer", { ok: true })).toContain("content:answer")
 })
 
 test("--qr without a wildcard host, and an inspector port that is taken", async () => {
   const made = await app()
   const qr = devSession({ rootDir: made.root, host: "127.0.0.1", qr: true })
-  expect(await codeOfAsync(qr.ready)).toBe("HAMUR_E1310")
+  expect(await codeOfAsync(qr.ready)).toBe("HAMUR_E1312")
   await qr.exited.catch(() => {})
   const taken = Bun.serve({ port: 0, fetch: () => new Response("") })
   try {
@@ -70,7 +70,7 @@ test("--qr without a wildcard host, and an inspector port that is taken", async 
       rootDir: made.root,
       inspect: { host: "127.0.0.1", port: taken.port!, brk: false },
     })
-    expect(await codeOfAsync(inspect.ready)).toBe("HAMUR_E1311")
+    expect(await codeOfAsync(inspect.ready)).toBe("HAMUR_E1313")
     await inspect.exited.catch(() => {})
   } finally {
     await taken.stop(true)
@@ -79,7 +79,7 @@ test("--qr without a wildcard host, and an inspector port that is taken", async 
 
 test("createDevMiddleware in a process that Bun did not start with the generated config", async () => {
   const made = await app()
-  expect(await codeOfAsync(createDevMiddleware({ rootDir: made.root }))).toBe("HAMUR_E1312")
+  expect(await codeOfAsync(createDevMiddleware({ rootDir: made.root }))).toBe("HAMUR_E1314")
 })
 
 test("a dev certificate lock held by a live process", async () => {
@@ -87,5 +87,5 @@ test("a dev certificate lock held by a live process", async () => {
   dirs.push(dir)
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, ".lock"), String(process.pid))
-  expect(await codeOfAsync(ensureDevCertificate({ dir, names: ["localhost"] }))).toBe("HAMUR_E1308")
+  expect(await codeOfAsync(ensureDevCertificate({ dir, names: ["localhost"] }))).toBe("HAMUR_E1310")
 }, 20_000)

@@ -25,7 +25,7 @@ export function splitFrontmatter(
   if (lines[0] !== "---") return { frontmatter: {}, body: text }
   const close = lines.indexOf("---", 1)
   if (close === -1)
-    throw new DiagnosticError("HAMUR_E1315", "frontmatter is not closed by a --- line", atOf(at(file, 1)))
+    throw new DiagnosticError("HAMUR_E1317", "frontmatter is not closed by a --- line", atOf(at(file, 1)))
   const yamlLines = lines.slice(1, close)
   const yaml = yamlLines.join("\n")
   let value: unknown
@@ -33,7 +33,7 @@ export function splitFrontmatter(
     value = parseYaml(yaml)
   } catch (error) {
     throw new DiagnosticError(
-      "HAMUR_E1315",
+      "HAMUR_E1317",
       `frontmatter: ${(error as Error).message}`,
       atOf(at(file, errorLine(yamlLines, parseYaml) + 1)),
     )
@@ -41,7 +41,7 @@ export function splitFrontmatter(
   if (value === null || value === undefined) value = {}
   if (typeof value !== "object" || Array.isArray(value)) {
     throw new DiagnosticError(
-      "HAMUR_E1315",
+      "HAMUR_E1317",
       `frontmatter must be a mapping (got ${Array.isArray(value) ? "array" : typeof value})`,
       atOf(at(file, 1)),
     )
@@ -49,7 +49,7 @@ export function splitFrontmatter(
   if (cyclic(value)) {
     const alias = cyclicAlias(yaml, parseYaml)
     throw new DiagnosticError(
-      "HAMUR_E1315",
+      "HAMUR_E1317",
       `frontmatter: alias ${alias ? `*${alias} ` : ""}makes a cycle; the value must be JSON`,
       atOf(at(file, 1)),
     )

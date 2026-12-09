@@ -41,7 +41,16 @@ jobs:
     steps:
       - name: Skip without Netlify secrets
         if: env.HAS_NETLIFY != 'true'
-        run: echo "::notice::NETLIFY_AUTH_TOKEN or NETLIFY_SITE_ID is empty; the Netlify smoke test is skipped"
+        env:
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$EVENT" = push ] && [ "$REPO" = productdevbook/hamur ] && [ "$REF" = refs/heads/main ]; then
+            echo "::error::NETLIFY_AUTH_TOKEN or NETLIFY_SITE_ID is empty; the netlify deploy of a push to main cannot be skipped"
+            exit 1
+          fi
+          echo "::notice::NETLIFY_AUTH_TOKEN or NETLIFY_SITE_ID is empty; the Netlify smoke test is skipped"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.HAS_NETLIFY == 'true'
         with:

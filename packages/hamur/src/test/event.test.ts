@@ -67,10 +67,10 @@ describe("mockEvent", () => {
 
   test("refuses a path without a slash and a body with GET", () => {
     expect(() => mockEvent("api/x")).toThrow(
-      `HAMUR_E1338 hamur/test: mockEvent needs a path such as "/api/x" or a Request (got "api/x")`,
+      `HAMUR_E1340 hamur/test: mockEvent needs a path such as "/api/x" or a Request (got "api/x")`,
     )
     expect(() => mockEvent("/x", { method: "GET", body: { a: 1 } })).toThrow(
-      "HAMUR_E1338 hamur/test: mockEvent cannot send a body with GET",
+      "HAMUR_E1340 hamur/test: mockEvent cannot send a body with GET",
     )
   })
 })
@@ -165,11 +165,11 @@ describe("callHandler", () => {
 
   test("refuses what is not a handler, and a websocket handler", async () => {
     await expect(callHandler({} as never, mockEvent("/x"))).rejects.toThrow(
-      "HAMUR_E1338 hamur/test: callHandler needs a handler of defineHandler or a function of the event (got object)",
+      "HAMUR_E1340 hamur/test: callHandler needs a handler of defineHandler or a function of the event (got object)",
     )
     const socket = defineHandler({ route: "/ws", websocket: { message() {} } })
     await expect(callHandler(socket, mockEvent("/ws"))).rejects.toThrow(
-      "HAMUR_E1338 hamur/test: callHandler cannot call the websocket handler /ws; test it against setup with a WebSocket",
+      "HAMUR_E1340 hamur/test: callHandler cannot call the websocket handler /ws; test it against setup with a WebSocket",
     )
   })
 
@@ -192,7 +192,7 @@ describe("callHandler", () => {
   test("refuses a server function stub that has no definition here", async () => {
     const stub = Object.defineProperty(async () => 1, Symbol.for("hamur.function"), { value: true })
     await expect(callHandler(stub as never, mockEvent("/x"))).rejects.toThrow(
-      "HAMUR_E1338 hamur/test: callHandler needs a handler made by defineHandler (got a server function stub with no definition here)",
+      "HAMUR_E1340 hamur/test: callHandler needs a handler made by defineHandler (got a server function stub with no definition here)",
     )
   })
 })

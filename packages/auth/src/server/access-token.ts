@@ -1,7 +1,16 @@
 /// <reference path="../env.d.ts" />
 import { accessTokens } from "#hamur/auth/access-tokens"
 import { createError, noStore, type FunctionMiddleware, type HamurEvent } from "hamur/server"
-import { isCacheFork, perCaller, sha256Hex, timingSafeEqual, toBase64Url, withIdentity } from "hamur/server/internal"
+import {
+  assertStaticRead,
+  isCacheFork,
+  perCaller,
+  requestHeaders,
+  sha256Hex,
+  timingSafeEqual,
+  toBase64Url,
+  withIdentity,
+} from "hamur/server/internal"
 import type { AccessToken, User } from "../index.ts"
 import { requireUserSession } from "./session.ts"
 import { noteTokenRequest } from "./token-requests.ts"
@@ -90,7 +99,8 @@ function refuse(event: HamurEvent, challenge: string): never {
 /** Every refused token takes one hash, one lookup by id and one comparison, so its time does not say why it was refused. */
 async function authenticate(event: HamurEvent): Promise<RequiredAccessToken> {
   noStore(event)
-  const bearer = /^bearer(?: +(.*))?$/i.exec(event.request.headers.get("authorization")?.trim() ?? "")
+  assertStaticRead(event, 'the header "authorization"')
+  const bearer = /^bearer(?: +(.*))?$/i.exec(requestHeaders(event.request).get("authorization")?.trim() ?? "")
   if (!bearer) return refuse(event, "Bearer")
   const [, id = NO_ID, secret = ""] = TOKEN.exec(bearer[1] ?? "") ?? []
   const db = await database()

@@ -1,6 +1,7 @@
 import { createError } from "../../app/error.ts"
 import type { ServerStep } from "../../app/server-function.ts"
 import type { HamurEvent } from "../event.ts"
+import { assertStaticRead, requestHeaders } from "../static-guard.ts"
 import { readSecret, type Secret } from "../storage/secrets.ts"
 import { fromBase64Url, toBase64Url } from "./base64url.ts"
 import { digestEqual } from "./digest-equal.ts"
@@ -69,7 +70,8 @@ export async function requireBasicAuth(event: HamurEvent, options: BasicAuthOpti
     "verify" in options
       ? undefined
       : { username: options.username, password: readSecret(options.password, "requireBasicAuth password") }
-  const given = credentialsOf(event.request.headers.get("authorization"))
+  assertStaticRead(event, 'the header "authorization"')
+  const given = credentialsOf(requestHeaders(event.request).get("authorization"))
   if (!given) return challenge(event, realm)
   let accepted: boolean
   if (expected) {

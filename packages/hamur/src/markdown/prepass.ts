@@ -107,8 +107,10 @@ export function prepass(source: string, options: PrepassOptions): Prepass {
   const reserved = RESERVED.exec(body)
   if (reserved) {
     const line = body.slice(0, reserved.index).split("\n").length
-    throw new Error(
-      `${at(options.file, line)}U+${reserved[0].codePointAt(0)!.toString(16).toUpperCase()} is reserved by Hamur's Markdown pre-pass`,
+    throw new DiagnosticError(
+      "HAMUR_E1348",
+      `U+${reserved[0].codePointAt(0)!.toString(16).toUpperCase()} is reserved by Hamur's Markdown pre-pass`,
+      atOf(at(options.file, line)),
     )
   }
   const fences: FenceMeta[] = []
@@ -312,7 +314,7 @@ function build(lines: Line[], options: PrepassOptions, scanner: InlineScanner): 
   const nextRule = nextWhere(lines, (line) => line.text.trimEnd() === "---")
   const nextBlock = nextWhere(lines, (line) => line.block !== undefined)
   const fail = (index: number, message: string): never => {
-    throw new DiagnosticError("HAMUR_E1320", message, atOf(at(options.file, index + 1)))
+    throw new DiagnosticError("HAMUR_E1322", message, atOf(at(options.file, index + 1)))
   }
   const shown = (frame: Frame): string =>
     frame.markdoc ? `{% ${frame.name} %}` : `${":".repeat(frame.colons)}${frame.name}`
@@ -476,7 +478,7 @@ function yamlProps(text: string, index: number, shown: string, options: PrepassO
     value = options.parseYaml(text)
   } catch (error) {
     throw new DiagnosticError(
-      "HAMUR_E1321",
+      "HAMUR_E1323",
       `${shown} props: ${(error as Error).message}`,
       atOf(at(options.file, index + 1)),
     )
@@ -484,7 +486,7 @@ function yamlProps(text: string, index: number, shown: string, options: PrepassO
   if (value === null || value === undefined) return {}
   if (typeof value !== "object" || Array.isArray(value)) {
     throw new DiagnosticError(
-      "HAMUR_E1321",
+      "HAMUR_E1323",
       `${shown} props must be a mapping (got ${Array.isArray(value) ? "array" : typeof value})`,
       atOf(at(options.file, index + 1)),
     )
@@ -589,7 +591,7 @@ class InlineScanner {
   private scan(text: string, firstLine: number, depth: number): string {
     const source = new ScanText(text, firstLine)
     const fail = (position: number, message: string): never => {
-      throw new DiagnosticError("HAMUR_E1320", message, atOf(at(this.options.file, source.lineAt(position))))
+      throw new DiagnosticError("HAMUR_E1322", message, atOf(at(this.options.file, source.lineAt(position))))
     }
     if (depth > MAX_DEPTH) fail(0, TOO_DEEP)
     let out = ""

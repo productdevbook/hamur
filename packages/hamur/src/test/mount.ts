@@ -29,13 +29,13 @@ const registry = globalThis as typeof globalThis & { [KEY]?: Registration }
 
 export async function mountServer(): Promise<MountServer> {
   if (typeof Bun === "undefined" || process.env.VITEST)
-    throw new DiagnosticError("HAMUR_E1328", "hamur/test: mountSuspended needs bun test")
+    throw new DiagnosticError("HAMUR_E1330", "hamur/test: mountSuspended needs bun test")
   const rootDir = testRoot()
   const registered = registry[KEY]
   if (registered) {
     if (registered.rootDir !== rootDir)
       throw new DiagnosticError(
-        "HAMUR_E1343",
+        "HAMUR_E1345",
         `hamur/test: the test preload serves ${registered.rootDir}; run the tests of ${rootDir} in their own bun test run`,
       )
     return registered.server

@@ -81,6 +81,8 @@ function nameOfRow(row: MigrationRow): string {
       return match.key
     case "file":
       return match.glob
+    case "query":
+      return `?${match.name}`
     default:
       return match.name
   }
@@ -132,14 +134,14 @@ test("--write on migrate-qwik-city-in gives migrate-qwik-city-out byte for byte"
   })
   expect([code, err]).toEqual([0, []])
   expect(out[0]).toMatch(/^hamur migrate qwik-city: \d+ uses in 15 files: \d+ same, \d+ manual, \d+ none$/)
-  expect(out[1]).toMatch(/^Rewrote 9 files, moved 10; \d+ uses are left to do \(hamur-migration\.md\)$/)
+  expect(out[1]).toMatch(/^Rewrote 10 files, moved 10, deleted 1; \d+ uses are left to do \(hamur-migration\.md\)$/)
   const written = await files(dir)
   expect(written["hamur-migration.md"]).toContain("| done |")
   delete written["hamur-migration.md"]
   expect(written).toEqual(await files(join(ROOT, "tests/fixtures/migrate-qwik-city-out")))
 })
 
-test("a route moves under app/pages with its folders, a layout becomes a layout or a route template, and the files beside a route follow", async () => {
+test("a route moves under app/pages with its folders, a layout becomes the default layout or the folder's parent page, and the files beside a route follow", async () => {
   const dir = await tree({
     "src/routes/index.tsx": "",
     "src/routes/docs/[...rest]/index.tsx": "",
@@ -157,7 +159,7 @@ test("a route moves under app/pages with its folders, a layout becomes a layout 
     "src/routes/(app)/dash/index.jsx": "app/pages/(app)/dash/index.jsx",
     "src/routes/docs/[...rest]/index.tsx": "app/pages/docs/[...rest]/index.tsx",
     "src/routes/docs/helpers.ts": "app/pages/docs/helpers.ts",
-    "src/routes/docs/layout.tsx": "app/pages/docs/_template.tsx",
+    "src/routes/docs/layout.tsx": "app/pages/docs.tsx",
     "src/routes/docs/menu.md": "app/content/menus/docs.md",
     "src/routes/index.tsx": "app/pages/index.tsx",
     "src/routes/layout.tsx": "app/layouts/default.tsx",
@@ -165,19 +167,17 @@ test("a route moves under app/pages with its folders, a layout becomes a layout 
   })
 })
 
-test("a named layout, a page that names its layout, a plugin, the root component and an entry file are reported and not moved", async () => {
+test("a named layout, a page that names its layout, a plugin and the root component are reported and not moved", async () => {
   const dir = await tree({
     "src/routes/layout-blog.tsx": "",
     "src/routes/blog/index@print.tsx": "",
-    "src/routes/plugin@auth.ts": "",
+    "src/routes/plugin@auth.ts": "export const onRequest = async ({ next }) => {\n  await next();\n};\n",
     "src/root.tsx": "",
-    "src/entry.ssr.tsx": "",
   })
   const { changes, migration } = await planApp(dir, qwikCity)
   expect(changes).toEqual([])
   expect(migration.uses.map((use) => `${use.path}: ${use.source} ${use.status}`)).toEqual([
     "package.json: @qwik.dev/router same",
-    "src/entry.ssr.tsx: src/entry.* same",
     "src/root.tsx: src/root.tsx manual",
     "src/routes/blog/index@print.tsx: src/routes/**/index@*.{tsx,jsx} manual",
     "src/routes/layout-blog.tsx: src/routes/layout-*.{tsx,jsx} manual",
@@ -248,7 +248,7 @@ test("<Slot /> of a layout is <Outlet />, a named Slot and the Slot of a compone
   expect(after["app/layouts/default.tsx"]).toBe(
     'import { component$, Slot } from "@qwik.dev/core";\nimport { Link, Outlet } from "@hamur/adapter-qwik";\n\nexport default component$(() => (\n  <div>\n    <p><b>a</b></p><Link to="/a">A</Link> <Link to="/b" prefetch>B</Link>\n    <Outlet />\n    <Slot name="aside" />\n  </div>\n));\n',
   )
-  expect(after["app/pages/solo/_template.tsx"]).toBe(
+  expect(after["app/pages/solo.tsx"]).toBe(
     'import { component$ } from "@qwik.dev/core";\nimport { Outlet } from "@hamur/adapter-qwik";\n\nexport default component$(() => <Outlet />);\n',
   )
   expect(after["app/components/card.tsx"]).toBe(
@@ -381,11 +381,11 @@ test("a function head becomes useHead in the component, resolveValue of the load
 
 test("mdx and mdxPlugins of qwikRouter() become markdown in a new hamur.config.ts, and an existing hamur.config.ts is not overwritten", async () => {
   const vite =
-    'import { qwikRouter } from "@qwik.dev/router/vite";\nimport rehypeSlug from "rehype-slug";\n\nexport default { plugins: [qwikRouter({ mdx: { rehypePlugins: [rehypeSlug], mdxPlugins: { remarkGfm: true, rehypeAutolinkHeadings: true } } })] };\n'
+    'import { qwikRouter } from "@qwik.dev/router/vite";\nimport rehypeSlug from "rehype-slug";\n\nexport default { plugins: [qwikRouter({ mdxPlugins: { remarkGfm: true, rehypeAutolinkHeadings: true }, mdx: { rehypePlugins: [rehypeSlug] } })] };\n'
   const dir = await tree({ "vite.config.ts": vite })
   const { changes } = await planApp(dir, qwikCity)
   expect(changes.find((change) => change.path === "hamur.config.ts")?.after).toBe(
-    'import { defineConfig } from "hamur";\nimport remarkGfm from "remark-gfm";\nimport rehypeSlug from "rehype-slug";\n\nexport default defineConfig({\n  framework: "qwik",\n  markdown: {\n    remarkPlugins: [remarkGfm],\n    rehypePlugins: [rehypeSlug],\n    headingLinks: "prepend",\n  },\n});\n',
+    'import { defineConfig } from "hamur";\nimport remarkGfm from "remark-gfm";\nimport rehypeSlug from "rehype-slug";\n\nexport default defineConfig({\n  framework: "qwik",\n  app: {\n    trailingSlash: "always",\n  },\n  markdown: {\n    remarkPlugins: [remarkGfm],\n    rehypePlugins: [rehypeSlug],\n    headingLinks: "prepend",\n  },\n});\n',
   )
   const taken = await tree({ "vite.config.ts": vite, "hamur.config.ts": "export default {};\n" })
   const planned = await planApp(taken, qwikCity)
@@ -393,6 +393,48 @@ test("mdx and mdxPlugins of qwikRouter() become markdown in a new hamur.config.t
   expect(planned.migration.uses.find((use) => use.source === "qwikRouter")?.note).toBe(
     "hamur.config.ts already exists; move it by hand",
   )
+})
+
+test("an entry file is deleted, with its text in the plan and the folders it leaves empty removed on --write", async () => {
+  const dir = await tree({ "src/entry.ssr.tsx": "export default 1;\n", "src/entry.dev.tsx": "" })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  expect(changes).toEqual([
+    { path: "src/entry.dev.tsx", to: "src/entry.dev.tsx", before: "", after: "", remove: true },
+    { path: "src/entry.ssr.tsx", to: "src/entry.ssr.tsx", before: "export default 1;\n", after: "", remove: true },
+  ])
+  expect(migration.uses.filter((use) => use.source === "src/entry.*").every((use) => use.rewrite)).toBe(true)
+  const out: string[] = []
+  expect(
+    await run(["migrate", "qwik-city", dir, "--write", "--dry-run"], { out: (line) => out.push(line), err: () => {} }),
+  ).toBe(0)
+  expect(out).toContain("+++ /dev/null")
+  expect(out.at(-1)).toMatch(/^would rewrite 0 files, move 0, delete 2; /)
+  expect(Object.keys(await files(dir))).toContain("src/entry.ssr.tsx")
+  expect(await run(["migrate", "qwik-city", dir, "--write", "--force"], { out: () => {}, err: () => {} })).toBe(0)
+  expect(Object.keys(await files(dir)).filter((path) => path.startsWith("src/"))).toEqual([])
+})
+
+test("a PNG moves byte for byte on --write, and a taken target keeps it where it is", async () => {
+  const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff, 0xfe, 0x80])
+  const dir = await tree({ "src/media/a.png": "", "src/media/b.png": "", "app/media/b.png": "taken" })
+  await writeFile(join(dir, "src/media/a.png"), bytes)
+  const { changes, migration } = await planApp(dir, qwikCity)
+  expect(changes).toEqual([{ path: "src/media/a.png", to: "app/media/a.png", after: "", binary: true }])
+  expect(migration.notRead).toEqual([
+    { path: "src/media/a.png", reason: "an asset; `--write` moves it to app/media/a.png", to: "app/media/a.png" },
+    {
+      path: "src/media/b.png",
+      reason: "app/media/b.png exists; move src/media/b.png by hand or remove app/media/b.png",
+    },
+  ])
+  const err: string[] = []
+  expect(
+    await run(["migrate", "qwik-city", dir, "--write", "--force"], { out: () => {}, err: (line) => err.push(line) }),
+  ).toBe(0)
+  expect(new Uint8Array(await readFile(join(dir, "app/media/a.png")))).toEqual(bytes)
+  expect(Object.keys(await files(dir))).toContain("src/media/b.png")
+  expect(Object.keys(await files(dir))).not.toContain("src/media/a.png")
+  expect(await readFile(join(dir, "app/media/b.png"), "utf8")).toBe("taken")
 })
 
 test("an image or a font under src/ is listed under Not read with its path under app/, and imports of it name that path", async () => {
@@ -405,10 +447,263 @@ test("an image or a font under src/ is listed under Not read with its path under
   expect(migration.notRead).toEqual([
     {
       path: "src/media/logo.svg",
-      reason: "an asset; move it to app/media/logo.svg by hand, the imports of it already name that path",
+      reason: "an asset; `--write` moves it to app/media/logo.svg",
+      to: "app/media/logo.svg",
     },
   ])
   expect(changes.find((change) => change.to === "app/components/logo.tsx")?.after).toBe(
     'import logo from "../media/logo.svg";\nexport const l = logo;\n',
+  )
+})
+
+test("a folder's layout.tsx becomes its parent page, a group's its (group).tsx, migrate-v2's loader goes, and a taken parent page leaves the layout with its reason", async () => {
+  const dir = await tree({
+    "src/routes/layout.tsx":
+      'import { component$, Slot } from "@qwik.dev/core";\nimport { routeLoader$ } from "@qwik.dev/router";\n\nexport default component$(() => <Slot />);\nexport const useV1NavigationProbe = routeLoader$(() => null);\n',
+    "src/routes/api/layout.tsx":
+      'import { component$, Slot } from "@qwik.dev/core";\n\nexport default component$(() => <aside><Slot /></aside>);\n',
+    "src/routes/api/index.mdx": "# API\n",
+    "src/routes/api/pipe/index.mdx": "# pipe\n",
+    "src/routes/(legal)/layout.tsx": "export default 1;\n",
+    "src/routes/(legal)/contact/index.mdx": "# Contact\n",
+    "src/routes/docs/layout.tsx": "export default 2;\n",
+    "app/pages/docs.tsx": "taken\n",
+  })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  expect(Object.fromEntries(changes.map((change) => [change.path, change.to]))).toEqual({
+    "src/routes/(legal)/contact/index.mdx": "app/pages/(legal)/contact/index.mdx",
+    "src/routes/(legal)/layout.tsx": "app/pages/(legal).tsx",
+    "src/routes/api/index.mdx": "app/pages/api/index.mdx",
+    "src/routes/api/layout.tsx": "app/pages/api.tsx",
+    "src/routes/api/pipe/index.mdx": "app/pages/api/pipe/index.mdx",
+    "src/routes/layout.tsx": "app/layouts/default.tsx",
+  })
+  const after = Object.fromEntries(changes.map((change) => [change.to, change.after]))
+  expect(after["app/pages/api.tsx"]).toBe(
+    'import { component$ } from "@qwik.dev/core";\nimport { Outlet } from "@hamur/adapter-qwik";\n\nexport default component$(() => <aside><Outlet /></aside>);\n',
+  )
+  expect(after["app/layouts/default.tsx"]).toBe(
+    'import { component$ } from "@qwik.dev/core";\nimport { Outlet } from "@hamur/adapter-qwik";\n\nexport default component$(() => <Outlet />);\n',
+  )
+  expect(migration.uses.find((use) => use.path === "src/routes/docs/layout.tsx")).toMatchObject({
+    rewrite: false,
+    note: "app/pages/docs.tsx already exists; move it by hand",
+  })
+})
+
+test("404.tsx becomes the not-found component of its folder, its head a useHead in the component", async () => {
+  const dir = await tree({
+    "src/routes/404.tsx":
+      'import { component$ } from "@qwik.dev/core";\nimport { type DocumentHead } from "@qwik.dev/router";\n\nexport const head: DocumentHead = () => ({\n  title: "Not found",\n  links: [{ rel: "canonical", href: "/" }],\n});\n\nexport default component$(() => (\n  <main>gone</main>\n));\n',
+    "src/routes/docs/404.tsx": "export default 1;\n",
+  })
+  const { changes } = await planApp(dir, qwikCity)
+  const after = Object.fromEntries(changes.map((change) => [change.to, change.after]))
+  expect(Object.keys(after).sort()).toEqual(["app/pages/_not-found.tsx", "app/pages/docs/_not-found.tsx"])
+  expect(after["app/pages/_not-found.tsx"]).toBe(
+    'import { component$ } from "@qwik.dev/core";\nimport { useHead } from "@hamur/adapter-qwik";\n\nexport default component$(() => {\n  useHead(() => ({\n  title: "Not found",\n  link: [{ rel: "canonical", href: "/" }],\n}));\n  return (\n  <main>gone</main>\n);\n});\n',
+  )
+})
+
+test("migrate-v2's error plugin is deleted, a plugin with no request handler moves to app/ with its importers, and a middleware plugin stays", async () => {
+  const dir = await tree({
+    "src/routes/plugin@000-v1-errors.ts": "export const onRequest = async (ev) => {\n  await ev.next();\n};\n",
+    "src/routes/plugin@theme.ts": 'export const theme = "dark";\n',
+    "src/routes/plugin@auth.ts": "export const onRequest = async ({ next }) => {\n  await next();\n};\n",
+    "src/components/header.tsx": 'import { theme } from "~/routes/plugin@theme";\n\nexport const t = theme;\n',
+  })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  const moved = Object.fromEntries(changes.map((change) => [change.path, change.remove ? "deleted" : change.to]))
+  expect(moved["src/routes/plugin@000-v1-errors.ts"]).toBe("deleted")
+  expect(moved["src/routes/plugin@theme.ts"]).toBe("app/plugin@theme.ts")
+  expect(moved["src/routes/plugin@auth.ts"]).toBeUndefined()
+  expect(changes.find((change) => change.to === "app/components/header.tsx")?.after).toBe(
+    'import { theme } from "#app/plugin@theme";\n\nexport const t = theme;\n',
+  )
+  expect(migration.uses.find((use) => use.path === "src/routes/plugin@auth.ts")?.status).toBe("manual")
+})
+
+test("a .tsx or .mdx beside a route moves as _<name> with its importers, and one whose _ name is a convention file is left", async () => {
+  const dir = await tree({
+    "src/routes/guides/CodemodEditor.tsx": "export const CodemodEditor = 1;\n",
+    "src/routes/guides/Error.tsx": "export const E = 1;\n",
+    "src/routes/guides/snippet.mdx": "Hello\n",
+    "src/routes/guides/_Own.tsx": "export const O = 1;\n",
+    "src/routes/guides/intro/index.mdx":
+      'import { CodemodEditor } from "../CodemodEditor";\nimport { O } from "../_Own";\n\n<CodemodEditor />\n',
+  })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  expect(Object.fromEntries(changes.map((change) => [change.path, change.to]))).toEqual({
+    "src/routes/guides/CodemodEditor.tsx": "app/pages/guides/_CodemodEditor.tsx",
+    "src/routes/guides/_Own.tsx": "app/pages/guides/_Own.tsx",
+    "src/routes/guides/intro/index.mdx": "app/pages/guides/intro/index.mdx",
+    "src/routes/guides/snippet.mdx": "app/pages/guides/_snippet.mdx",
+  })
+  expect(changes.find((change) => change.to === "app/pages/guides/intro/index.mdx")?.after).toBe(
+    'import { CodemodEditor } from "../_CodemodEditor";\nimport { O } from "../_Own";\n\n<CodemodEditor />\n',
+  )
+  expect(migration.uses.find((use) => use.path === "src/routes/guides/Error.tsx")?.note).toBe(
+    "`_Error.tsx` would read as the `_error` file of the folder; move it out of `app/pages/` by hand",
+  )
+})
+
+test("an image of src/routes/ moves beside its page under app/pages, a .json of src/ moves to app/, imports of both follow, and ?jsx is reported", async () => {
+  const dir = await tree({
+    "src/routes/blog/post/cover.jpg": "JPEG",
+    "src/routes/blog/post/index.mdx": 'import Cover from "./cover.jpg?jsx";\n\n<Cover />\n',
+    "src/json/grammar.json": "{}\n",
+    "src/components/editor.ts":
+      'import grammar from "../json/grammar.json";\nimport raw from "~/json/grammar.json?raw";\n\nexport const g = [grammar, raw];\n',
+  })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  expect(changes.filter((change) => change.binary).map((change) => [change.path, change.to])).toEqual([
+    ["src/json/grammar.json", "app/json/grammar.json"],
+    ["src/routes/blog/post/cover.jpg", "app/pages/blog/post/cover.jpg"],
+  ])
+  expect(changes.find((change) => change.to === "app/components/editor.ts")?.after).toBe(
+    'import grammar from "../json/grammar.json";\nimport raw from "#app/json/grammar.json?raw";\n\nexport const g = [grammar, raw];\n',
+  )
+  expect(migration.uses.find((use) => use.source === "?jsx")).toMatchObject({
+    path: "src/routes/blog/post/index.mdx",
+    hamur: "`?meta`",
+    status: "manual",
+  })
+})
+
+test("~/ of a folder names the folder's index file, and ~/ of a file keeps its form", async () => {
+  const dir = await tree({
+    "src/components/index.ts": 'export * from "./button";\n',
+    "src/components/button.tsx": "export const Button = 1;\n",
+    "src/utils/format.ts": "export const format = 1;\n",
+    "src/hooks/index.tsx": "export const useX = 1;\n",
+    "src/routes/index.tsx":
+      'import { Button } from "~/components";\nimport { format } from "~/utils/format";\nimport { useX } from "~/hooks";\nimport { Button as B } from "~/components/button";\n\nexport const all = [Button, format, useX, B];\n',
+  })
+  const { changes } = await planApp(dir, qwikCity)
+  expect(changes.find((change) => change.to === "app/pages/index.tsx")?.after).toBe(
+    'import { Button } from "#app/components/index.ts";\nimport { format } from "#app/utils/format";\nimport { useX } from "#app/hooks/index.tsx";\nimport { Button as B } from "#app/components/button";\n\nexport const all = [Button, format, useX, B];\n',
+  )
+})
+
+test("hamur.config.ts gets the trailing slash, tailwind, mdxPlugins beside mdx, the statements a plugin uses, and [plugin, a, b] as a function", async () => {
+  const dir = await tree({
+    "vite.config.ts":
+      "import { qwikRouter } from '@qwik.dev/router/vite';\nimport rehypeShiki from '@shikijs/rehype/core';\nimport tailwindcss from '@tailwindcss/vite';\nimport { readFileSync } from 'node:fs';\nimport { getSingletonHighlighter } from 'shiki';\nimport { defineConfig } from 'vite';\n\nconst highlighter = await getSingletonHighlighter();\nawait highlighter.loadTheme(JSON.parse(readFileSync('./theme.json', 'utf8')));\nconst unused = 1;\n\nexport default defineConfig(() => {\n  return {\n    plugins: [\n      qwikRouter({\n        mdxPlugins: {\n          remarkGfm: true,\n          rehypeSyntaxHighlight: false,\n        },\n        mdx: {\n          rehypePlugins: [\n            [\n              rehypeShiki,\n              highlighter,\n              {\n                themes: {\n                  light: 'Light',\n                },\n              },\n            ],\n          ],\n        },\n      }),\n      tailwindcss(),\n    ],\n  };\n});\n",
+  })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  expect(changes.find((change) => change.path === "hamur.config.ts")?.after).toBe(
+    "import { defineConfig } from 'hamur';\nimport tailwind from '@hamur/tailwind';\nimport remarkGfm from 'remark-gfm';\nimport rehypeShiki from '@shikijs/rehype/core';\nimport { readFileSync } from 'node:fs';\nimport { getSingletonHighlighter } from 'shiki';\n\nconst highlighter = await getSingletonHighlighter();\nawait highlighter.loadTheme(JSON.parse(readFileSync('./theme.json', 'utf8')));\n\nexport default defineConfig({\n  framework: 'qwik',\n  modules: [tailwind],\n  app: {\n    trailingSlash: 'always',\n  },\n  markdown: {\n    remarkPlugins: [remarkGfm],\n    rehypePlugins: [\n      () => rehypeShiki(highlighter, {\n        themes: {\n          light: 'Light',\n        },\n      }),\n    ],\n  },\n});\n",
+  )
+  expect(migration.uses.find((use) => use.source === "@tailwindcss/vite")).toMatchObject({
+    status: "same",
+    rewrite: true,
+  })
+  const left = await tree({
+    "vite.config.ts":
+      'import { qwikRouter } from "@qwik.dev/router/vite";\nimport tailwindcss from "@tailwindcss/vite";\n\nexport default () => {\n  const plugin = () => {};\n  return { plugins: [qwikRouter({ trailingSlash: false, mdx: { rehypePlugins: [plugin] } }), tailwindcss()] };\n};\n',
+  })
+  const planned = await planApp(left, qwikCity)
+  expect(planned.changes.find((change) => change.path === "hamur.config.ts")).toBeUndefined()
+  expect(
+    planned.migration.uses.filter((use) => use.note?.startsWith("a plugin uses `plugin`")).map((use) => use.source),
+  ).toEqual(["qwikRouter", "@tailwindcss/vite"])
+})
+
+test("a frontmatter meta list becomes meta.head.meta with title and description beside it, and a meta mapping stays", async () => {
+  const dir = await tree({
+    "src/routes/contact/index.mdx":
+      '---\ntitle: Contact\ndescription: "Write to us"\nmeta:\n  - name: robots\n    content: noindex, nofollow\n---\n\n# Contact\n',
+    "src/routes/plain/index.md": "---\ntitle: Plain\nmeta:\n  layout: wide\n---\n\n# Plain\n",
+  })
+  const { changes } = await planApp(dir, qwikCity)
+  const after = Object.fromEntries(changes.map((change) => [change.to, change.after]))
+  expect(after["app/pages/contact/index.mdx"]).toBe(
+    '---\nmeta:\n  head:\n    title: Contact\n    meta:\n      - name: description\n        content: "Write to us"\n      - name: robots\n        content: noindex, nofollow\n---\n\n# Contact\n',
+  )
+  expect(after["app/pages/plain/index.md"]).toBe("---\ntitle: Plain\nmeta:\n  layout: wide\n---\n\n# Plain\n")
+})
+
+test("LinkProps moves to the adapter, and a component$<LinkProps> that spreads its props into Link takes href and passes to", async () => {
+  const dir = await tree({
+    "src/components/link.tsx":
+      "import { component$, Slot } from '@qwik.dev/core';\nimport type { LinkProps } from '@qwik.dev/router';\nimport { Link as RouterLink } from '@qwik.dev/router';\n\nexport const Link = component$<LinkProps>((props) => {\n  return (\n    <RouterLink {...props} title={props.href} prefetch={props.prefetch ?? false}>\n      <Slot />\n    </RouterLink>\n  );\n});\n",
+    "src/components/card.tsx":
+      "import { Link, type LinkProps } from '@qwik.dev/router';\n\nexport const Card = (props: { to: string }) => <Link {...props} />;\nexport type P = LinkProps;\n",
+  })
+  const { changes } = await planApp(dir, qwikCity)
+  const after = Object.fromEntries(changes.map((change) => [change.to, change.after]))
+  expect(after["app/components/link.tsx"]).toBe(
+    "import { component$, Slot } from '@qwik.dev/core';\nimport { Link as RouterLink, type LinkProps } from '@hamur/adapter-qwik';\n\nexport const Link = component$<Omit<LinkProps, 'to' | 'href'> & { href: string }>(({ href, ...props }) => {\n  return (\n    <RouterLink {...props} to={href} title={href} prefetch={props.prefetch ?? false}>\n      <Slot />\n    </RouterLink>\n  );\n});\n",
+  )
+  expect(after["app/components/card.tsx"]).toBe(
+    "import { Link, type LinkProps } from '@hamur/adapter-qwik';\n\nexport const Card = (props: { to: string }) => <Link {...props} />;\nexport type P = LinkProps;\n",
+  )
+})
+
+test("tsconfig.json extends .hamur/tsconfig.json, without the options Hamur sets, and its paths follow the move", async () => {
+  const dir = await tree({
+    "tsconfig.json":
+      '{\n  // the app\n  "compilerOptions": {\n    "target": "ES2017",\n    "lib": ["es2022", "DOM"],\n    "jsxImportSource": "@qwik.dev/core",\n    "resolveJsonModule": true,\n    "types": ["node", "vite/client"],\n    "paths": { "~/*": ["./src/*"] }\n  },\n  "include": ["scripts", "src", "./*.config.ts"],\n  "exclude": ["src/routes/guides/zod"]\n}\n',
+  })
+  const { changes } = await planApp(dir, qwikCity)
+  expect(JSON.parse(changes.find((change) => change.path === "tsconfig.json")!.after)).toEqual({
+    extends: "./.hamur/tsconfig.json",
+    compilerOptions: { lib: ["es2022", "DOM"], resolveJsonModule: true },
+    include: ["app", "server", ".hamur/types", "hamur.config.ts", "scripts"],
+    exclude: ["app/pages/guides/zod"],
+  })
+})
+
+test("_redirects, _headers and import.meta.env are reported with their Hamur equivalent", async () => {
+  const dir = await tree({
+    "public/_redirects": "/guides/ /guides/intro/ 302\n",
+    "public/_headers": "/*\n  X-Frame-Options: DENY\n",
+    "public/robots.txt": "User-agent: *\n",
+    "src/components/search.tsx":
+      "export const appId = import.meta.env.PUBLIC_APP_ID;\nexport const dev = import.meta.env.DEV;\n",
+  })
+  const { migration } = await planApp(dir, qwikCity)
+  expect(
+    migration.uses
+      .filter((use) => use.status === "manual")
+      .map((use) => `${use.path}:${use.lines.join(",")} ${use.source} ${use.hamur}`),
+  ).toEqual([
+    "public/_headers:1 public/_headers `routeRules`",
+    "public/_redirects:1 public/_redirects `routeRules`",
+    "src/components/search.tsx:1,2 import.meta.env `app/env.ts`",
+  ])
+})
+
+test("a function head renames links, scripts and styles, and one with frontmatter is left", async () => {
+  const dir = await tree({
+    "src/routes/api/index.tsx":
+      'import { component$ } from "@qwik.dev/core";\n\nexport default component$(() => {\n  return <p>api</p>;\n});\n\nexport const head = () => ({\n  title: "API",\n  frontmatter: { contributors: ["a"] },\n});\n',
+    "src/routes/b/index.tsx":
+      'import { component$ } from "@qwik.dev/core";\n\nexport default component$(() => {\n  return <p>b</p>;\n});\n\nexport const head = () => ({\n  title: "B",\n  scripts: [{ src: "/b.js" }],\n});\n',
+  })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  expect(changes.find((change) => change.to === "app/pages/b/index.tsx")?.after).toBe(
+    'import { component$ } from "@qwik.dev/core";\nimport { useHead } from "@hamur/adapter-qwik";\n\nexport default component$(() => {\n  useHead(() => ({\n  title: "B",\n  script: [{ src: "/b.js" }],\n}));\n  return <p>b</p>;\n});\n',
+  )
+  expect(migration.uses.find((use) => use.path === "src/routes/api/index.tsx" && use.source === "head")?.note).toBe(
+    "`frontmatter` of `head` has no counterpart; remove it by hand",
+  )
+})
+
+test("a loader takes the type declarations it uses into its handler, and one that reads import.meta.glob is left", async () => {
+  const dir = await tree({
+    "src/routes/blog/[slug]/index.tsx":
+      'import { component$ } from "@qwik.dev/core";\nimport { routeLoader$ } from "@qwik.dev/router";\n\ntype Post = {\n  title: string;\n};\n\ninterface Page {\n  posts: Post[];\n}\n\nexport const usePosts = routeLoader$(async ({ params }): Promise<Page> => {\n  return { posts: [{ title: params.slug }] };\n});\n\nexport default component$(() => {\n  const page = usePosts();\n  return <p>{page.value.posts.length}</p>;\n});\n',
+    "src/routes/blog/index.tsx":
+      'import { component$ } from "@qwik.dev/core";\nimport { routeLoader$ } from "@qwik.dev/router";\n\nexport const usePosts = routeLoader$(async () => {\n  return Object.keys(import.meta.glob("./**/index.mdx"));\n});\n\nexport default component$(() => {\n  const posts = usePosts();\n  return <p>{posts.value.length}</p>;\n});\n',
+  })
+  const { changes, migration } = await planApp(dir, qwikCity)
+  expect(changes.find((change) => change.path === "server/pages/blog/[slug]/index.ts")?.after).toBe(
+    'import { defineHandler } from "hamur/server";\n\ntype Post = {\n  title: string;\n};\n\ninterface Page {\n  posts: Post[];\n}\n\nconst usePosts = async ({ params }): Promise<Page> => {\n  return { posts: [{ title: params.slug }] };\n};\n\nexport const loadBlogSlug = defineHandler({ method: "GET", handler: usePosts });\n',
+  )
+  expect(
+    migration.uses.find((use) => use.path === "src/routes/blog/index.tsx" && use.source === "routeLoader$")?.note,
+  ).toBe(
+    "the loader reads `import.meta.glob`, whose paths are relative to the page and which, for `.mdx` files, pulls every page into the handler; write the handler by hand",
   )
 })

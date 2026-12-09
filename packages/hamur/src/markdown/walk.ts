@@ -219,7 +219,7 @@ export function fenceMeta(meta: string, where = ""): FenceMeta {
     const to = range?.[2] === undefined ? from : Number(range[2])
     if (!range || from < 1 || to < from)
       throw new DiagnosticError(
-        "HAMUR_E1322",
+        "HAMUR_E1324",
         `fence {${list}}: a line list holds numbers and ranges (got ${JSON.stringify(part.trim())})`,
         atOf(where),
       )

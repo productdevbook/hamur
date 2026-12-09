@@ -63,12 +63,12 @@ export function mockEvent(input: string | Request, options: MockEventOptions = {
   if (typeof input === "string") {
     if (!input.startsWith("/") || input.startsWith("//"))
       throw new DiagnosticError(
-        "HAMUR_E1338",
+        "HAMUR_E1340",
         `hamur/test: mockEvent needs a path such as "/api/x" or a Request (got ${shown(input)})`,
       )
   } else if (!(input instanceof Request)) {
     throw new DiagnosticError(
-      "HAMUR_E1338",
+      "HAMUR_E1340",
       `hamur/test: mockEvent needs a path such as "/api/x" or a Request (got ${shown(input)})`,
     )
   }
@@ -76,7 +76,7 @@ export function mockEvent(input: string | Request, options: MockEventOptions = {
     options.method ?? (body === undefined ? (typeof input === "string" ? "GET" : input.method) : "POST")
   ).toUpperCase()
   if (body !== undefined && BODILESS.has(method))
-    throw new DiagnosticError("HAMUR_E1338", "hamur/test: mockEvent cannot send a body with GET")
+    throw new DiagnosticError("HAMUR_E1340", "hamur/test: mockEvent cannot send a body with GET")
   const sent = new Headers(typeof input === "string" ? undefined : input.headers)
   for (const [name, value] of new Headers(headers)) sent.set(name, value)
   let payload: BodyInit | undefined
@@ -132,13 +132,13 @@ function functionOptions(fn: Handler<unknown, unknown>): HandlerOptions<unknown,
   const state = functionInternals(fn) as ReturnType<typeof functionInternals> | undefined
   if (!state)
     throw new DiagnosticError(
-      "HAMUR_E1338",
+      "HAMUR_E1340",
       "hamur/test: callHandler needs a handler made by defineHandler (got a server function stub with no definition here)",
     )
   const options = state.options as HandlerOptions<unknown, unknown> & { websocket?: unknown }
   if (options.websocket)
     throw new DiagnosticError(
-      "HAMUR_E1338",
+      "HAMUR_E1340",
       `hamur/test: callHandler cannot call the websocket handler ${options.route ?? "of this file"}; test it against setup with a WebSocket`,
     )
   return options
@@ -180,7 +180,7 @@ export async function callHandler(
   const object = isEventHandler(given) ? given : undefined
   if (!object && typeof given !== "function")
     throw new DiagnosticError(
-      "HAMUR_E1338",
+      "HAMUR_E1340",
       `hamur/test: callHandler needs a handler of defineHandler or a function of the event (got ${shown(given)})`,
     )
   const target = isServerFunction(given) ? await loadedFunction(given) : undefined

@@ -54,7 +54,7 @@ export async function keepBuilds(hamur: HamurContext, time: number): Promise<voi
   if (!keep || !hamur.manifest || hamur.options.dev || !assetsPath(hamur)) return
   const dir = skewDir(hamur.options.cacheDir)
   const output = clientOutDir(hamur)
-  const buildId = await buildIdOf(hamur.manifest)
+  const buildId = hamur.buildId ?? (await buildIdOf(hamur.manifest))
   const own = join(dir, buildId)
   await rm(own, { recursive: true, force: true })
   await mkdir(own, { recursive: true })

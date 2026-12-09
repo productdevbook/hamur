@@ -68,10 +68,10 @@ describe("the Chrome lookup", () => {
       expect(hasBrowser()).toBe(false)
       expect(hasBrowser("cdp")).toBe(false)
       await expect(createPage()).rejects.toThrow(
-        "HAMUR_E1331 hamur/test: no browser found; set BUN_CHROME_PATH or install Chrome",
+        "HAMUR_E1333 hamur/test: no browser found; set BUN_CHROME_PATH or install Chrome",
       )
       await expect(createPage(undefined, { backend: "cdp" })).rejects.toThrow(
-        "HAMUR_E1331 hamur/test: no browser found; set BUN_CHROME_PATH or install Chrome",
+        "HAMUR_E1333 hamur/test: no browser found; set BUN_CHROME_PATH or install Chrome",
       )
     })
   })
@@ -84,16 +84,16 @@ describe("the Chrome lookup", () => {
 describe("createPage", () => {
   test("a backend other than chrome, webkit or cdp throws before any browser starts", async () => {
     await expect(createPage(undefined, { backend: "firefox" as "cdp" })).rejects.toThrow(
-      'HAMUR_E1330 hamur/test: backend must be "chrome", "webkit" or "cdp" (got "firefox")',
+      'HAMUR_E1332 hamur/test: backend must be "chrome", "webkit" or "cdp" (got "firefox")',
     )
     expect(() => hasBrowser("firefox" as "cdp")).toThrow(
-      'HAMUR_E1330 hamur/test: backend must be "chrome", "webkit" or "cdp" (got "firefox")',
+      'HAMUR_E1332 hamur/test: backend must be "chrome", "webkit" or "cdp" (got "firefox")',
     )
   })
 
   test.skipIf(process.platform === "darwin")("webkit off macOS throws", async () => {
     await expect(createPage(undefined, { backend: "webkit" })).rejects.toThrow(
-      'HAMUR_E1330 hamur/test: backend "webkit" runs on macOS only',
+      'HAMUR_E1332 hamur/test: backend "webkit" runs on macOS only',
     )
   })
 

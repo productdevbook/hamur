@@ -286,7 +286,7 @@ test("each load error carries its code", async () => {
       (error: { code?: string }) => error.code,
     )
   const root = await app([], [])
-  expect(await codeOf(loadAdapter(root, "nothing"))).toBe("HAMUR_E1300")
+  expect(await codeOf(loadAdapter(root, "nothing"))).toBe("HAMUR_E1302")
   const add = (name: string, body: string) =>
     pkg(
       root,
@@ -295,15 +295,15 @@ test("each load error carries its code", async () => {
       { exports: { "./adapter": "./adapter.js" } },
     )
   await add("nocontract", `{ name: "nocontract", extensions: [], peers: [] }`)
-  expect(await codeOf(loadAdapter(root, "nocontract"))).toBe("HAMUR_E1301")
+  expect(await codeOf(loadAdapter(root, "nocontract"))).toBe("HAMUR_E1303")
   await add("shapeless", `42`)
-  expect(await codeOf(loadAdapter(root, "shapeless"))).toBe("HAMUR_E1302")
+  expect(await codeOf(loadAdapter(root, "shapeless"))).toBe("HAMUR_E1304")
   await add("hooked", `{ name: "hooked", contract: 1, extensions: [], peers: [], hooks: [] }`)
-  expect(await codeOf(loadAdapter(root, "hooked"))).toBe("HAMUR_E1302")
+  expect(await codeOf(loadAdapter(root, "hooked"))).toBe("HAMUR_E1304")
   await add("renamed", `{ name: "other", contract: 1, extensions: [], peers: [] }`)
-  expect(await codeOf(loadAdapter(root, "renamed"))).toBe("HAMUR_E1303")
+  expect(await codeOf(loadAdapter(root, "renamed"))).toBe("HAMUR_E1305")
   await add("needy", `{ name: "needy", contract: 1, extensions: [], peers: ["not-installed-anywhere"] }`)
-  expect(await codeOf(loadAdapter(root, "needy"))).toBe("HAMUR_E1304")
+  expect(await codeOf(loadAdapter(root, "needy"))).toBe("HAMUR_E1306")
 })
 
 test("an island library the app cannot use, and two that compile one extension", async () => {
@@ -313,9 +313,9 @@ test("an island library the app cannot use, and two that compile one extension",
       (error: { code?: string }) => error.code,
     )
   const root = await app([], [])
-  expect(await codeOf(loadIslandLibraries(root, ["angular"]))).toBe("HAMUR_E1305")
-  expect(await codeOf(loadIslandLibraries(root, ["missing"]))).toBe("HAMUR_E1305")
-  expect(await codeOf(loadIslandLibraries(root, ["fake"]))).toBe("HAMUR_E1305")
+  expect(await codeOf(loadIslandLibraries(root, ["angular"]))).toBe("HAMUR_E1307")
+  expect(await codeOf(loadIslandLibraries(root, ["missing"]))).toBe("HAMUR_E1307")
+  expect(await codeOf(loadIslandLibraries(root, ["fake"]))).toBe("HAMUR_E1307")
   for (const name of ["isle-a", "isle-b"])
     await pkg(
       root,
@@ -325,5 +325,5 @@ test("an island library the app cannot use, and two that compile one extension",
       },
       { exports: { "./adapter": "./adapter.js" } },
     )
-  expect(await codeOf(loadIslandLibraries(root, ["isle-a", "isle-b"]))).toBe("HAMUR_E1306")
+  expect(await codeOf(loadIslandLibraries(root, ["isle-a", "isle-b"]))).toBe("HAMUR_E1308")
 })

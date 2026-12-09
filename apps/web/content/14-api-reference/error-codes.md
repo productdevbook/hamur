@@ -534,52 +534,86 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1264](/errors/HAMUR_E1264) | A policy of an authorizedWhere call has no SQL form |  |
 | [HAMUR_E1265](/errors/HAMUR_E1265) | An MDX page with an adapter that cannot render it |  |
 | [HAMUR_E1266](/errors/HAMUR_E1266) | An MDX page exports meta |  |
-| [HAMUR_E1300](/errors/HAMUR_E1300) | An adapter cannot be found |  |
-| [HAMUR_E1301](/errors/HAMUR_E1301) | An adapter has another contract than this Hamur |  |
-| [HAMUR_E1302](/errors/HAMUR_E1302) | An adapter does not export what defineAdapter returns |  |
-| [HAMUR_E1303](/errors/HAMUR_E1303) | An adapter is not the one the config selects |  |
-| [HAMUR_E1304](/errors/HAMUR_E1304) | The packages an adapter needs are not installed |  |
-| [HAMUR_E1305](/errors/HAMUR_E1305) | experimental.islands.libraries lists a library that cannot render islands |  |
-| [HAMUR_E1306](/errors/HAMUR_E1306) | Two island libraries compile the same file extension |  |
-| [HAMUR_E1307](/errors/HAMUR_E1307) | The wrangler binding proxy cannot start |  |
-| [HAMUR_E1308](/errors/HAMUR_E1308) | The dev certificate is being written by another process |  |
-| [HAMUR_E1309](/errors/HAMUR_E1309) | A dev handler returned something that is not a response |  |
-| [HAMUR_E1310](/errors/HAMUR_E1310) | The --qr code cannot be made |  |
-| [HAMUR_E1311](/errors/HAMUR_E1311) | The inspector port is in use |  |
-| [HAMUR_E1312](/errors/HAMUR_E1312) | createDevMiddleware did not start under the generated config |  |
-| [HAMUR_E1313](/errors/HAMUR_E1313) | devServer.https is not a certificate setting |  |
-| [HAMUR_E1314](/errors/HAMUR_E1314) | A dev event cannot be sent to the page |  |
-| [HAMUR_E1315](/errors/HAMUR_E1315) | A page's frontmatter cannot be read |  |
-| [HAMUR_E1316](/errors/HAMUR_E1316) | The markdown:highlight hook returned a value Hamur cannot place |  |
-| [HAMUR_E1317](/errors/HAMUR_E1317) | markdown.highlight.theme is not a theme |  |
-| [HAMUR_E1318](/errors/HAMUR_E1318) | parseMarkdown runs where Bun's Markdown parser is missing |  |
-| [HAMUR_E1319](/errors/HAMUR_E1319) | A Markdown plugin left a node the Markdown AST has no form for |  |
-| [HAMUR_E1320](/errors/HAMUR_E1320) | A component in a Markdown page is written wrongly |  |
-| [HAMUR_E1321](/errors/HAMUR_E1321) | The props of a component in a Markdown page are not a mapping |  |
-| [HAMUR_E1322](/errors/HAMUR_E1322) | A code fence's line list is not numbers and ranges |  |
-| [HAMUR_E1323](/errors/HAMUR_E1323) | A server file's method is not an HTTP method |  |
-| [HAMUR_E1324](/errors/HAMUR_E1324) | A server file's route is not a route |  |
-| [HAMUR_E1325](/errors/HAMUR_E1325) | A hamur/test function runs before the test app is ready |  |
-| [HAMUR_E1326](/errors/HAMUR_E1326) | setup is called twice in one test file |  |
-| [HAMUR_E1327](/errors/HAMUR_E1327) | A test app function does not fit the server mode |  |
-| [HAMUR_E1328](/errors/HAMUR_E1328) | A hamur/test function needs bun test |  |
-| [HAMUR_E1329](/errors/HAMUR_E1329) | vitest runs hamur/test without globals |  |
-| [HAMUR_E1330](/errors/HAMUR_E1330) | A browser backend cannot be used |  |
-| [HAMUR_E1331](/errors/HAMUR_E1331) | No browser is installed for the browser tests |  |
-| [HAMUR_E1332](/errors/HAMUR_E1332) | The browser did not start |  |
-| [HAMUR_E1333](/errors/HAMUR_E1333) | A step in the browser failed or timed out |  |
-| [HAMUR_E1334](/errors/HAMUR_E1334) | A page is used after it was closed |  |
-| [HAMUR_E1335](/errors/HAMUR_E1335) | A setup option of hamur/test is not valid |  |
-| [HAMUR_E1336](/errors/HAMUR_E1336) | The preset cannot serve the test app |  |
-| [HAMUR_E1337](/errors/HAMUR_E1337) | The test app's process failed |  |
-| [HAMUR_E1338](/errors/HAMUR_E1338) | An argument of registerEndpoint, mockEvent or callHandler is not valid |  |
-| [HAMUR_E1339](/errors/HAMUR_E1339) | A component or route path does not resolve |  |
-| [HAMUR_E1340](/errors/HAMUR_E1340) | A test route does not start with a slash |  |
-| [HAMUR_E1341](/errors/HAMUR_E1341) | A route stub is not valid |  |
-| [HAMUR_E1342](/errors/HAMUR_E1342) | A render helper is called with something it cannot render |  |
-| [HAMUR_E1343](/errors/HAMUR_E1343) | The test preload serves another app |  |
-| [HAMUR_E1344](/errors/HAMUR_E1344) | A module fixture cannot be built |  |
-| [HAMUR_E1345](/errors/HAMUR_E1345) | The fake clock cannot be used here |  |
+| [HAMUR_E1267](/errors/HAMUR_E1267) | A kit function is called outside a module |  |
+| [HAMUR_E1268](/errors/HAMUR_E1268) | A kit function is called after the server routes were read |  |
+| [HAMUR_E1269](/errors/HAMUR_E1269) | A kit function is called after the public files were written |  |
+| [HAMUR_E1270](/errors/HAMUR_E1270) | A kit function is called after the config is frozen |  |
+| [HAMUR_E1271](/errors/HAMUR_E1271) | A dev-only kit function is called outside hamur dev |  |
+| [HAMUR_E1272](/errors/HAMUR_E1272) | A kit function is given a name of the wrong form |  |
+| [HAMUR_E1273](/errors/HAMUR_E1273) | A kit function is given a name the core reserves |  |
+| [HAMUR_E1274](/errors/HAMUR_E1274) | A kit name is registered twice |  |
+| [HAMUR_E1275](/errors/HAMUR_E1275) | A kit function is given a path of the wrong kind |  |
+| [HAMUR_E1276](/errors/HAMUR_E1276) | A kit function is given an entry that is neither an absolute path nor a package specifier |  |
+| [HAMUR_E1277](/errors/HAMUR_E1277) | A kit entry cannot be resolved |  |
+| [HAMUR_E1278](/errors/HAMUR_E1278) | A directory a kit function names does not exist |  |
+| [HAMUR_E1279](/errors/HAMUR_E1279) | A kit function is given an option of the wrong type or value |  |
+| [HAMUR_E1280](/errors/HAMUR_E1280) | addAdapter names a first-party adapter |  |
+| [HAMUR_E1281](/errors/HAMUR_E1281) | addRouteMiddleware is given an entry it does not take |  |
+| [HAMUR_E1282](/errors/HAMUR_E1282) | A setting that holds one value is set twice |  |
+| [HAMUR_E1283](/errors/HAMUR_E1283) | A public file is emitted twice with different bytes |  |
+| [HAMUR_E1284](/errors/HAMUR_E1284) | A public file comes from two sources |  |
+| [HAMUR_E1285](/errors/HAMUR_E1285) | setGlobalHead is given a titleTemplate function |  |
+| [HAMUR_E1286](/errors/HAMUR_E1286) | A route rule a module or a page sets is not valid |  |
+| [HAMUR_E1287](/errors/HAMUR_E1287) | A route key holds an entry list that replaces another rule |  |
+| [HAMUR_E1288](/errors/HAMUR_E1288) | A dev event has a bad name or data that is not JSON |  |
+| [HAMUR_E1289](/errors/HAMUR_E1289) | A dev runtime config edit holds an unsafe key |  |
+| [HAMUR_E1290](/errors/HAMUR_E1290) | A modules entry is not a module |  |
+| [HAMUR_E1291](/errors/HAMUR_E1291) | A module is exported by no file |  |
+| [HAMUR_E1292](/errors/HAMUR_E1292) | A module needs a module that is not listed |  |
+| [HAMUR_E1293](/errors/HAMUR_E1293) | Modules depend on each other |  |
+| [HAMUR_E1294](/errors/HAMUR_E1294) | A module does not support the app's framework or preset |  |
+| [HAMUR_E1295](/errors/HAMUR_E1295) | A module's onInstall or onUpgrade fails |  |
+| [HAMUR_E1296](/errors/HAMUR_E1296) | A module's options do not pass its schema |  |
+| [HAMUR_E1297](/errors/HAMUR_E1297) | A log sink file does not default-export defineLogSink |  |
+| [HAMUR_E1298](/errors/HAMUR_E1298) | A highlight language's tokens do not join to the code |  |
+| [HAMUR_E1299](/errors/HAMUR_E1299) | addServer is called by a module without a name |  |
+| [HAMUR_E1302](/errors/HAMUR_E1302) | An adapter cannot be found |  |
+| [HAMUR_E1303](/errors/HAMUR_E1303) | An adapter has another contract than this Hamur |  |
+| [HAMUR_E1304](/errors/HAMUR_E1304) | An adapter does not export what defineAdapter returns |  |
+| [HAMUR_E1305](/errors/HAMUR_E1305) | An adapter is not the one the config selects |  |
+| [HAMUR_E1306](/errors/HAMUR_E1306) | The packages an adapter needs are not installed |  |
+| [HAMUR_E1307](/errors/HAMUR_E1307) | experimental.islands.libraries lists a library that cannot render islands |  |
+| [HAMUR_E1308](/errors/HAMUR_E1308) | Two island libraries compile the same file extension |  |
+| [HAMUR_E1309](/errors/HAMUR_E1309) | The wrangler binding proxy cannot start |  |
+| [HAMUR_E1310](/errors/HAMUR_E1310) | The dev certificate is being written by another process |  |
+| [HAMUR_E1311](/errors/HAMUR_E1311) | A dev handler returned something that is not a response |  |
+| [HAMUR_E1312](/errors/HAMUR_E1312) | The --qr code cannot be made |  |
+| [HAMUR_E1313](/errors/HAMUR_E1313) | The inspector port is in use |  |
+| [HAMUR_E1314](/errors/HAMUR_E1314) | createDevMiddleware did not start under the generated config |  |
+| [HAMUR_E1315](/errors/HAMUR_E1315) | devServer.https is not a certificate setting |  |
+| [HAMUR_E1316](/errors/HAMUR_E1316) | A dev event cannot be sent to the page |  |
+| [HAMUR_E1317](/errors/HAMUR_E1317) | A page's frontmatter cannot be read |  |
+| [HAMUR_E1318](/errors/HAMUR_E1318) | The markdown:highlight hook returned a value Hamur cannot place |  |
+| [HAMUR_E1319](/errors/HAMUR_E1319) | markdown.highlight.theme is not a theme |  |
+| [HAMUR_E1320](/errors/HAMUR_E1320) | parseMarkdown runs where Bun's Markdown parser is missing |  |
+| [HAMUR_E1321](/errors/HAMUR_E1321) | A Markdown plugin left a node the Markdown AST has no form for |  |
+| [HAMUR_E1322](/errors/HAMUR_E1322) | A component in a Markdown page is written wrongly |  |
+| [HAMUR_E1323](/errors/HAMUR_E1323) | The props of a component in a Markdown page are not a mapping |  |
+| [HAMUR_E1324](/errors/HAMUR_E1324) | A code fence's line list is not numbers and ranges |  |
+| [HAMUR_E1325](/errors/HAMUR_E1325) | A server file's method is not an HTTP method |  |
+| [HAMUR_E1326](/errors/HAMUR_E1326) | A server file's route is not a route |  |
+| [HAMUR_E1327](/errors/HAMUR_E1327) | A hamur/test function runs before the test app is ready |  |
+| [HAMUR_E1328](/errors/HAMUR_E1328) | setup is called twice in one test file |  |
+| [HAMUR_E1329](/errors/HAMUR_E1329) | A test app function does not fit the server mode |  |
+| [HAMUR_E1330](/errors/HAMUR_E1330) | A hamur/test function needs bun test |  |
+| [HAMUR_E1331](/errors/HAMUR_E1331) | vitest runs hamur/test without globals |  |
+| [HAMUR_E1332](/errors/HAMUR_E1332) | A browser backend cannot be used |  |
+| [HAMUR_E1333](/errors/HAMUR_E1333) | No browser is installed for the browser tests |  |
+| [HAMUR_E1334](/errors/HAMUR_E1334) | The browser did not start |  |
+| [HAMUR_E1335](/errors/HAMUR_E1335) | A step in the browser failed or timed out |  |
+| [HAMUR_E1336](/errors/HAMUR_E1336) | A page is used after it was closed |  |
+| [HAMUR_E1337](/errors/HAMUR_E1337) | A setup option of hamur/test is not valid |  |
+| [HAMUR_E1338](/errors/HAMUR_E1338) | The preset cannot serve the test app |  |
+| [HAMUR_E1339](/errors/HAMUR_E1339) | The test app's process failed |  |
+| [HAMUR_E1340](/errors/HAMUR_E1340) | An argument of registerEndpoint, mockEvent or callHandler is not valid |  |
+| [HAMUR_E1341](/errors/HAMUR_E1341) | A component or route path does not resolve |  |
+| [HAMUR_E1342](/errors/HAMUR_E1342) | A test route does not start with a slash |  |
+| [HAMUR_E1343](/errors/HAMUR_E1343) | A route stub is not valid |  |
+| [HAMUR_E1344](/errors/HAMUR_E1344) | A render helper is called with something it cannot render |  |
+| [HAMUR_E1345](/errors/HAMUR_E1345) | The test preload serves another app |  |
+| [HAMUR_E1346](/errors/HAMUR_E1346) | A module fixture cannot be built |  |
+| [HAMUR_E1347](/errors/HAMUR_E1347) | The fake clock cannot be used here |  |
+| [HAMUR_E1348](/errors/HAMUR_E1348) | A Markdown page holds a character Hamur reserves |  |
 
 ## Server (2001 – 2999)
 
@@ -671,6 +705,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2084](/errors/HAMUR_E2084) | HTTP/3 is on and the server has no TLS |  |
 | [HAMUR_E2085](/errors/HAMUR_E2085) | HTTP/3 is on and the server listens on a Unix socket |  |
 | [HAMUR_E2086](/errors/HAMUR_E2086) | Node is older than the server supports |  |
+| [HAMUR_W2087](/errors/HAMUR_W2087) | The server output is larger than the preset's platform takes |  |
+| [HAMUR_W2088](/errors/HAMUR_W2088) | A cached render reads what the cache fork drops |  |
 
 ## Client and shared app code (3001 – 3999)
 
@@ -694,6 +730,13 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W3016](/errors/HAMUR_W3016) | setPageLayout() runs after its route middleware ended |  |
 | [HAMUR_W3017](/errors/HAMUR_W3017) | createError() receives an option that was removed |  |
 
+## @hamur/adapter-react (4001 – 4100)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4001](/errors/HAMUR_E4001) | A React hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4002](/errors/HAMUR_E4002) | A React Link to a named route is rendered in an island |  |
+
 ## @hamur/adapter-vue (4101 – 4200)
 
 | Code | Title | Retired |
@@ -701,12 +744,73 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E4101](/errors/HAMUR_E4101) | A Vue `<style>` block has a lang the adapter does not support |  |
 | [HAMUR_E4102](/errors/HAMUR_E4102) | A Vue `<style>` block needs the @hamur/css module |  |
 | [HAMUR_E4103](/errors/HAMUR_E4103) | A Vue `<style src>` file is not found |  |
+| [HAMUR_E4104](/errors/HAMUR_E4104) | A Vue hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4105](/errors/HAMUR_E4105) | A Vue Link to a named route is rendered in an island |  |
 
 ## @hamur/adapter-svelte (4201 – 4300)
 
 | Code | Title | Retired |
 | --- | --- | --- |
 | [HAMUR_E4201](/errors/HAMUR_E4201) | A Svelte `<style>` block needs the @hamur/css module |  |
+| [HAMUR_E4202](/errors/HAMUR_E4202) | A Svelte hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4203](/errors/HAMUR_E4203) | A Svelte Link to a named route is rendered in an island |  |
+
+## @hamur/adapter-solid (4301 – 4400)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4301](/errors/HAMUR_E4301) | The installed Solid is not Solid 2 |  |
+| [HAMUR_E4302](/errors/HAMUR_E4302) | A Solid hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4303](/errors/HAMUR_E4303) | A Solid Link to a named route is rendered in an island |  |
+| [HAMUR_E4304](/errors/HAMUR_E4304) | A Solid Portal's children wait for data on the server |  |
+
+## @hamur/adapter-preact (4401 – 4500)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4401](/errors/HAMUR_E4401) | A Preact hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4402](/errors/HAMUR_E4402) | A Preact Link to a named route is rendered in an island |  |
+
+## @hamur/adapter-html (4501 – 4600)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4501](/errors/HAMUR_E4501) | An html function of Hamur is called outside a Hamur app |  |
+| [HAMUR_E4502](/errors/HAMUR_E4502) | An html component does not return a string |  |
+| [HAMUR_E4503](/errors/HAMUR_E4503) | The html adapter is asked to render a value that is not a component |  |
+
+## @hamur/adapter-angular (4601 – 4700)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4601](/errors/HAMUR_E4601) | An Angular other than major 22 is installed |  |
+| [HAMUR_E4602](/errors/HAMUR_E4602) | The @angular packages are at different versions |  |
+| [HAMUR_E4603](/errors/HAMUR_E4603) | The installed typescript is outside the Angular compiler's range |  |
+| [HAMUR_E4604](/errors/HAMUR_E4604) | An Angular styleUrl needs the @hamur/css module |  |
+| [HAMUR_E4605](/errors/HAMUR_E4605) | The Angular compiler reports problems in the app's components |  |
+| [HAMUR_E4606](/errors/HAMUR_E4606) | A tsconfig file cannot be read |  |
+| [HAMUR_E4607](/errors/HAMUR_E4607) | A client or server component has no file |  |
+| [HAMUR_E4608](/errors/HAMUR_E4608) | A client or server component does not export a @Component class |  |
+| [HAMUR_E4609](/errors/HAMUR_E4609) | A component with a :not() selector cannot be a client or server wrapper |  |
+| [HAMUR_E4610](/errors/HAMUR_E4610) | An Angular inject function or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4611](/errors/HAMUR_E4611) | A Angular Link to a named route is rendered in an island |  |
+
+## @hamur/adapter-qwik (4701 – 4800)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4701](/errors/HAMUR_E4701) | The installed Qwik is outside the supported range |  |
+| [HAMUR_E4702](/errors/HAMUR_E4702) | The app lists @builder.io/qwik, which is Qwik 1 |  |
+| [HAMUR_E4703](/errors/HAMUR_E4703) | The Qwik optimizer reports errors in a file |  |
+| [HAMUR_E4704](/errors/HAMUR_E4704) | A Qwik client file uses server$ |  |
+| [HAMUR_E4705](/errors/HAMUR_E4705) | The default export of a Qwik page, layout or error page is not a component$ |  |
+| [HAMUR_E4706](/errors/HAMUR_E4706) | A Qwik app builds with a single or inline client bundle |  |
+| [HAMUR_E4707](/errors/HAMUR_E4707) | A Qwik hook of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4708](/errors/HAMUR_E4708) | A Qwik Link to a named route is rendered where the app has no route table |  |
+| [HAMUR_E4709](/errors/HAMUR_E4709) | A Qwik useHead() receives a titleTemplate that is a function |  |
+| [HAMUR_E4710](/errors/HAMUR_E4710) | @hamur/adapter-qwik/manifest is imported outside a Hamur build |  |
+| [HAMUR_E4711](/errors/HAMUR_E4711) | Qwik's Catch or Pending is used in a render that sends no script |  |
+| [HAMUR_E4712](/errors/HAMUR_E4712) | A Qwik page's data holds a value Qwik cannot serialize |  |
 
 ## @hamur/alpine (5001 – 5100)
 
@@ -1041,3 +1145,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6807](/errors/HAMUR_E6807) | A notification name with other characters |  |
 | [HAMUR_E6808](/errors/HAMUR_E6808) | Notification options the build cannot read |  |
 | [HAMUR_E6809](/errors/HAMUR_E6809) | The notifications table lacks a column |  |
+
+## @hamur/tailwind (7001 – 7100)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E7001](/errors/HAMUR_E7001) | A package Tailwind needs is not installed |  |
+| [HAMUR_E7002](/errors/HAMUR_E7002) | The installed tailwindcss is not version 4 |  |

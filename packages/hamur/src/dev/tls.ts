@@ -4,7 +4,7 @@ import type { DevServerHttps } from "../config/types.ts"
 
 const pem = (value: unknown, rootDir: string, name: string): string | Bun.BunFile => {
   if (typeof value !== "string" || !value)
-    throw new ConfigError("HAMUR_E1313", `devServer.https.${name} must be PEM text or a file path`)
+    throw new ConfigError("HAMUR_E1315", `devServer.https.${name} must be PEM text or a file path`)
   return value.includes("-----BEGIN") ? value : Bun.file(resolve(rootDir, value))
 }
 
@@ -17,7 +17,7 @@ export function devTls(
   if (https === undefined || https === false) return undefined
   if (https === true) return { key: Bun.file(join(certDir, "key.pem")), cert: Bun.file(join(certDir, "cert.pem")) }
   if (https === null || typeof https !== "object")
-    throw new ConfigError("HAMUR_E1313", "devServer.https must be a boolean or { key, cert, ca?, passphrase? }")
+    throw new ConfigError("HAMUR_E1315", "devServer.https must be a boolean or { key, cert, ca?, passphrase? }")
   return {
     key: pem(https.key, rootDir, "key"),
     cert: pem(https.cert, rootDir, "cert"),

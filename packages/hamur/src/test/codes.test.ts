@@ -28,7 +28,7 @@ test("a Chrome that exits before it prints its DevTools URL", async () => {
   const file = join(dir, "chrome")
   writeFileSync(file, "#!/bin/sh\nexit 3\n")
   chmodSync(file, 0o755)
-  expect(await codeOf(() => launchChrome(file, 5_000))).toBe("HAMUR_E1332")
+  expect(await codeOf(() => launchChrome(file, 5_000))).toBe("HAMUR_E1334")
 })
 
 function driver(over: Partial<Driver> = {}): Driver {
@@ -58,16 +58,16 @@ test("a page step that finds nothing, a script that throws, a backend without ev
     undefined,
     "load",
   )
-  expect(await codeOf(() => page.waitFor("#nothing", { timeout: 100 }))).toBe("HAMUR_E1333")
-  expect(await codeOf(() => page.evaluate("throw new Error('x')"))).toBe("HAMUR_E1333")
-  expect(await codeOf(() => page.requests)).toBe("HAMUR_E1330")
+  expect(await codeOf(() => page.waitFor("#nothing", { timeout: 100 }))).toBe("HAMUR_E1335")
+  expect(await codeOf(() => page.evaluate("throw new Error('x')"))).toBe("HAMUR_E1335")
+  expect(await codeOf(() => page.requests)).toBe("HAMUR_E1332")
   await page.close()
-  expect(await codeOf(() => page.waitFor("#nothing"))).toBe("HAMUR_E1334")
+  expect(await codeOf(() => page.waitFor("#nothing"))).toBe("HAMUR_E1336")
 })
 
 test("a preset that builds no server for the server asked for", async () => {
-  expect(await codeOf(() => checkPreset("static", "bun"))).toBe("HAMUR_E1336")
-  expect(await codeOf(() => checkPreset("bun", "node"))).toBe("HAMUR_E1336")
+  expect(await codeOf(() => checkPreset("static", "bun"))).toBe("HAMUR_E1338")
+  expect(await codeOf(() => checkPreset("bun", "node"))).toBe("HAMUR_E1338")
 })
 
 test("a test app process that exits before it answers", async () => {
@@ -79,13 +79,13 @@ test("a test app process that exits before it answers", async () => {
     stop: async () => {},
   }
   expect(await codeOf(() => waitForAnswer(child, "hamur dev", () => undefined, Date.now() + 1_000, 1_000))).toBe(
-    "HAMUR_E1337",
+    "HAMUR_E1339",
   )
 })
 
 test("registerEndpoint and createRouteStub refuse what they cannot answer or render", async () => {
-  expect(await codeOf(() => registerEndpoint("api/x", () => ({})))).toBe("HAMUR_E1338")
-  expect(await codeOf(() => registerEndpoint("/api/x", 3 as never))).toBe("HAMUR_E1338")
+  expect(await codeOf(() => registerEndpoint("api/x", () => ({})))).toBe("HAMUR_E1340")
+  expect(await codeOf(() => registerEndpoint("/api/x", 3 as never))).toBe("HAMUR_E1340")
   const component = () => null
   expect(
     await codeOf(() =>
@@ -94,12 +94,12 @@ test("registerEndpoint and createRouteStub refuse what they cannot answer or ren
         { path: "/a", component },
       ] as never),
     ),
-  ).toBe("HAMUR_E1341")
-  expect(await codeOf(() => createRouteStub([{ path: "/a" }] as never))).toBe("HAMUR_E1341")
+  ).toBe("HAMUR_E1343")
+  expect(await codeOf(() => createRouteStub([{ path: "/a" }] as never))).toBe("HAMUR_E1343")
   expect(await codeOf(() => createRouteStub([{ path: "/a", component }], { initialURL: "/zzz" } as never))).toBe(
-    "HAMUR_E1341",
+    "HAMUR_E1343",
   )
-  expect(await codeOf(() => createRouteStub([{ path: "a", component }] as never))).toBe("HAMUR_E1340")
+  expect(await codeOf(() => createRouteStub([{ path: "a", component }] as never))).toBe("HAMUR_E1342")
 })
 
 test("a preload that serves another app", async () => {
@@ -110,8 +110,8 @@ test("a preload that serves another app", async () => {
   registry[mount] = { rootDir: "/elsewhere", server: new Promise(() => {}) }
   registry[loader] = { rootDir: "/elsewhere", loader: new Promise(() => {}) }
   try {
-    expect(await codeOf(() => mountServer())).toBe("HAMUR_E1343")
-    expect(await codeOf(() => useTestLoader())).toBe("HAMUR_E1343")
+    expect(await codeOf(() => mountServer())).toBe("HAMUR_E1345")
+    expect(await codeOf(() => useTestLoader())).toBe("HAMUR_E1345")
   } finally {
     registry[mount] = saved[0]
     registry[loader] = saved[1]
@@ -121,8 +121,8 @@ test("a preload that serves another app", async () => {
 test("the fake clock started twice, and advanced by a negative number", async () => {
   const clock = useFakeTime(0)
   try {
-    expect(await codeOf(() => useFakeTime())).toBe("HAMUR_E1345")
-    expect(await codeOf(() => clock.advance(-1))).toBe("HAMUR_E1345")
+    expect(await codeOf(() => useFakeTime())).toBe("HAMUR_E1347")
+    expect(await codeOf(() => clock.advance(-1))).toBe("HAMUR_E1347")
   } finally {
     clock.restore()
   }

@@ -89,7 +89,7 @@ export async function loadAdapter(
         ? ""
         : `, or set framework to an adapter a module registered with addAdapter: ${registered.map((name) => JSON.stringify(name)).join(", ")}`
     throw new ConfigError(
-      "HAMUR_E1300",
+      "HAMUR_E1302",
       from
         ? `Cannot find the adapter "${specifier}" from ${base ?? rootDir}, which addAdapter registered for framework "${framework}"`
         : `Cannot find the adapter "${specifier}" from ${rootDir}. Install it with: bun add @hamur/adapter-${framework}${others}`,
@@ -102,12 +102,12 @@ export async function loadAdapter(
     const shown = typeof adapter.name === "string" ? JSON.stringify(adapter.name) : JSON.stringify(specifier)
     if (adapter.contract === undefined)
       throw new ConfigError(
-        "HAMUR_E1301",
+        "HAMUR_E1303",
         `${specifier} (${file}) sets no contract; this hamur supports adapter contract ${ADAPTER_CONTRACT}`,
       )
     if (adapter.contract !== ADAPTER_CONTRACT)
       throw new ConfigError(
-        "HAMUR_E1301",
+        "HAMUR_E1303",
         `Adapter ${shown} (${file}) implements contract ${shownContract(adapter.contract)}; this hamur supports ${ADAPTER_CONTRACT}`,
       )
   }
@@ -118,15 +118,15 @@ export async function loadAdapter(
     !Array.isArray(adapter.extensions)
   ) {
     throw new ConfigError(
-      "HAMUR_E1302",
+      "HAMUR_E1304",
       `${specifier} (${file}) must default-export the object returned by defineAdapter()`,
     )
   }
   const hooksProblem = hooksShapeProblem(adapter.hooks)
-  if (hooksProblem) throw new ConfigError("HAMUR_E1302", `${specifier} (${file}) ${hooksProblem}`)
+  if (hooksProblem) throw new ConfigError("HAMUR_E1304", `${specifier} (${file}) ${hooksProblem}`)
   if (adapter.name !== framework) {
     throw new ConfigError(
-      "HAMUR_E1303",
+      "HAMUR_E1305",
       `${specifier} declares name "${adapter.name}" but the config selects framework "${framework}"`,
     )
   }
@@ -136,7 +136,7 @@ export async function loadAdapter(
   )
   if (missing.length > 0) {
     throw new ConfigError(
-      "HAMUR_E1304",
+      "HAMUR_E1306",
       `${label} needs packages that are not installed in ${rootDir}: ${missing.join(", ")}. Install them with: bun add ${missing.join(" ")}`,
     )
   }
@@ -152,25 +152,25 @@ export async function loadIslandLibraries(rootDir: string, libraries: readonly s
   for (const library of libraries) {
     if (library === "angular")
       throw new ConfigError(
-        "HAMUR_E1305",
+        "HAMUR_E1307",
         'experimental.islands.libraries lists angular: Angular islands need framework "angular"',
       )
     if (!canResolve(`@hamur/adapter-${library}/adapter`, rootDir))
       throw new ConfigError(
-        "HAMUR_E1305",
+        "HAMUR_E1307",
         `@hamur/adapter-${library} is not installed; experimental.islands.libraries lists ${library}`,
       )
     const adapter = await loadAdapter(rootDir, library)
     if (!adapter.islandEntry)
       throw new ConfigError(
-        "HAMUR_E1305",
+        "HAMUR_E1307",
         `experimental.islands.libraries lists ${library}, whose adapter renders no islands`,
       )
     for (const earlier of adapters) {
       const shared = earlier.extensions.find((extension) => adapter.extensions.includes(extension))
       if (shared)
         throw new ConfigError(
-          "HAMUR_E1306",
+          "HAMUR_E1308",
           `experimental.islands.libraries lists ${earlier.name} and ${library}, which both compile ${shared}; an island file could be either`,
         )
     }

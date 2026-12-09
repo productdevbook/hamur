@@ -109,7 +109,7 @@ export async function runMarkdownPlugins(
     } catch (error) {
       if (!(error instanceof UnknownNode)) throw error
       throw new DiagnosticError(
-        "HAMUR_E1319",
+        "HAMUR_E1321",
         `${name} left a ${JSON.stringify(error.nodeType)} node, which the Markdown AST has no form for`,
         atOf(prefix),
       )

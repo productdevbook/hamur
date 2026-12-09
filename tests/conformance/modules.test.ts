@@ -21,8 +21,9 @@ const FIXTURES = join(import.meta.dir, "../fixtures")
 const MODULES = join(import.meta.dir, "modules")
 
 const ANGULAR_MODULES = new Set(["@hamur/image", "@hamur/icon", "@hamur/auth"])
+/** No module has a qwik entry, so conformance-qwik runs no module check. */
 const libraries = readdirSync(FIXTURES)
-  .filter((name) => name.startsWith("conformance-"))
+  .filter((name) => name.startsWith("conformance-") && name !== "conformance-qwik")
   .map((name) => name.slice("conformance-".length) as ModuleLibrary)
   .sort()
 

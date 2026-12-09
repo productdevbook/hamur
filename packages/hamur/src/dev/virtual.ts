@@ -30,6 +30,7 @@ import { serverIslandsImport, serverIslandsOption } from "../build/islands.ts"
 import { kitState } from "../kit/context.ts"
 import { modulePackages } from "../kit/module.ts"
 import { devModes } from "./modes.ts"
+import { cssImportsPlugin } from "./css-imports.ts"
 import { buildLogger } from "../log/index.ts"
 import { openInEditorEndpoint } from "../runtime/overlay.ts"
 import { CONSOLE_MAX_BYTES } from "../shared/dev-console.ts"
@@ -110,11 +111,11 @@ const RELOAD_DELAY = 200
 /** The text `client.send(name, value)` sends to the page; a name or data the dev channel does not take throws. */
 export function devClientMessage(name: string, value: unknown): string {
   const problem = devEventNameProblem(name)
-  if (problem) throw new DiagnosticError("HAMUR_E1314", `hamur/kit: ${problem}`)
+  if (problem) throw new DiagnosticError("HAMUR_E1316", `hamur/kit: ${problem}`)
   const answer = devEventMessage(name, value)
   if ("problem" in answer)
     throw new DiagnosticError(
-      "HAMUR_E1314",
+      "HAMUR_E1316",
       `hamur/kit: client.send(${JSON.stringify(name)}): data is not JSON (${answer.problem})`,
     )
   return answer.text
@@ -134,6 +135,7 @@ export function createDevVirtual(
 ): DevVirtual {
   const dir = join(devDir, "virtual")
   const staging = join(devDir, "staging")
+  const cssImports = cssImportsPlugin(join(dir, "css"))
   const { appId } = hamur.options
   const NAVIGATOR_KEY = appGlobal("DevNavigator", appId)
   const RELOADING_KEY = appGlobal("DevReloading", appId)
@@ -576,6 +578,7 @@ export function createDevVirtual(
           // Bun keys a module by the path it resolves to and hot-updates it by the real path: under a symlinked tmp dir (macOS /var) an update then reaches no module.
           return { path: realpathSync(resolved) }
         })
+        cssImports.setup(build)
       },
     },
   }

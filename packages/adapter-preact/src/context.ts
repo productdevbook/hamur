@@ -12,7 +12,14 @@ import type {
   RouteValue,
   RouterApi,
 } from "hamur/adapter"
-import { createRouterApi, layoutOf, reportClientError, routeBoundary, type RouterSource } from "hamur/adapter"
+import {
+  DiagnosticError,
+  createRouterApi,
+  layoutOf,
+  reportClientError,
+  routeBoundary,
+  type RouterSource,
+} from "hamur/adapter"
 import type { RenderEntry } from "hamur/adapter"
 import type { KeptOutlet } from "./keepalive.ts"
 import { activation, detach, setHidden, type Activation } from "./activation.ts"
@@ -65,7 +72,8 @@ function searchStoreOf(app: object, search: RouteValue["search"], router: Router
 }
 export const BaseURLContext = createContext("/")
 export const HrefContext = createContext<RenderContext["href"]>((to) => {
-  if (typeof to !== "string") throw new Error(`Link to the route "${to.name}" must be rendered inside a Hamur app`)
+  if (typeof to !== "string")
+    throw new DiagnosticError("HAMUR_E4401", `Link to the route "${to.name}" must be rendered inside a Hamur app`)
   return withBase(to, "/")
 })
 export const DataContext = createContext<Record<string, unknown>>({})
@@ -359,7 +367,10 @@ export function islandElement(
 ): VNode {
   const href = (to: string | RouteLocation) => {
     if (typeof to !== "string")
-      throw new Error(`Link to the route "${to.name}" cannot render in an island; give it a path`)
+      throw new DiagnosticError(
+        "HAMUR_E4402",
+        `Link to the route "${to.name}" cannot render in an island; give it a path`,
+      )
     return withBase(to, ctx.baseURL)
   }
   const slot = ctx.slots?.default

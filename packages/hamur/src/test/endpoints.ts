@@ -49,17 +49,17 @@ export function registerEndpoint(
   handler: EndpointHandler | { method?: string; handler: EndpointHandler; once?: boolean },
 ): () => void {
   if (typeof Bun === "undefined" || process.env.VITEST)
-    throw new DiagnosticError("HAMUR_E1328", "hamur/test: registerEndpoint needs bun test")
+    throw new DiagnosticError("HAMUR_E1330", "hamur/test: registerEndpoint needs bun test")
   if (typeof path !== "string" || !path.startsWith("/"))
     throw new DiagnosticError(
-      "HAMUR_E1338",
+      "HAMUR_E1340",
       `hamur/test: registerEndpoint needs a route pattern such as "/api/x" (got ${shown(path)})`,
     )
   const options: { method?: string; handler: EndpointHandler; once?: boolean } =
     typeof handler === "function" ? { handler } : handler
   if (typeof options?.handler !== "function")
     throw new DiagnosticError(
-      "HAMUR_E1338",
+      "HAMUR_E1340",
       `hamur/test: registerEndpoint needs a function of the event or { handler } (got ${shown(handler)})`,
     )
   const method = (options.method ?? "*").toUpperCase()

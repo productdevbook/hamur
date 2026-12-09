@@ -56,7 +56,7 @@ export function componentRoutes(path: string, file: string): LazyRoute[] {
   const component = async (): Promise<PageModule> => {
     const current = renders.getStore()?.component
     if (!current)
-      throw new DiagnosticError("HAMUR_E1342", "hamur/test: this route table renders only inside renderComponent")
+      throw new DiagnosticError("HAMUR_E1344", "hamur/test: this route table renders only inside renderComponent")
     const value = await current.load()
     return {
       default: value,

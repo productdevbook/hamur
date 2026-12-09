@@ -29,57 +29,57 @@ async function withEnv(vars: Record<string, string | undefined>, run: () => Prom
 describe("renderPage and renderComponent check their place and arguments first", () => {
   test("both need bun test", () =>
     withEnv({ VITEST: "true" }, async () => {
-      await expect(renderPage("/")).rejects.toThrow("HAMUR_E1328 hamur/test: renderPage needs bun test")
+      await expect(renderPage("/")).rejects.toThrow("HAMUR_E1330 hamur/test: renderPage needs bun test")
       await expect(renderComponent("app/components/X.vue")).rejects.toThrow(
-        "HAMUR_E1328 hamur/test: renderComponent needs bun test",
+        "HAMUR_E1330 hamur/test: renderComponent needs bun test",
       )
     }))
 
   test("the client target cannot render on the server", () =>
     withEnv({ VITEST: undefined, HAMUR_TEST_TARGET: "client" }, async () => {
       await expect(renderPage("/")).rejects.toThrow(
-        `HAMUR_E1342 hamur/test: renderPage renders on the server; unset HAMUR_TEST_TARGET or set it to "server"`,
+        `HAMUR_E1344 hamur/test: renderPage renders on the server; unset HAMUR_TEST_TARGET or set it to "server"`,
       )
       await expect(renderComponent("app/components/X.vue")).rejects.toThrow(
-        `HAMUR_E1342 hamur/test: renderComponent renders on the server; unset HAMUR_TEST_TARGET or set it to "server"`,
+        `HAMUR_E1344 hamur/test: renderComponent renders on the server; unset HAMUR_TEST_TARGET or set it to "server"`,
       )
     }))
 
   test("an unknown target is refused", () =>
     withEnv({ VITEST: undefined, HAMUR_TEST_TARGET: "browser" }, async () => {
       await expect(renderPage("/")).rejects.toThrow(
-        `HAMUR_E1335 hamur/test: HAMUR_TEST_TARGET must be "server" or "client" (got "browser")`,
+        `HAMUR_E1337 hamur/test: HAMUR_TEST_TARGET must be "server" or "client" (got "browser")`,
       )
     }))
 
   test("component must be a module path or a component", () =>
     withEnv({ VITEST: undefined, HAMUR_TEST_TARGET: undefined }, async () => {
       await expect(renderComponent(42)).rejects.toThrow(
-        "HAMUR_E1342 hamur/test: renderComponent component must be a module path, a component or a route stub (got number)",
+        "HAMUR_E1344 hamur/test: renderComponent component must be a module path, a component or a route stub (got number)",
       )
       await expect(renderComponent(null)).rejects.toThrow(
-        "HAMUR_E1342 hamur/test: renderComponent component must be a module path, a component or a route stub (got null)",
+        "HAMUR_E1344 hamur/test: renderComponent component must be a module path, a component or a route stub (got null)",
       )
     }))
 
   test("a module path resolves from the test root", () =>
     withEnv({ VITEST: undefined, HAMUR_TEST_TARGET: undefined, HAMUR_TEST_ROOT: root }, async () => {
       await expect(renderComponent("app/components/X.vue")).rejects.toThrow(
-        `HAMUR_E1339 hamur/test: renderComponent "app/components/X.vue" does not resolve from ${root}`,
+        `HAMUR_E1341 hamur/test: renderComponent "app/components/X.vue" does not resolve from ${root}`,
       )
     }))
 
   test("route is a path starting with /", () =>
     withEnv({ VITEST: undefined, HAMUR_TEST_TARGET: undefined }, async () => {
       await expect(renderComponent(() => "", { route: "x" })).rejects.toThrow(
-        `HAMUR_E1340 hamur/test: renderComponent route must be a path starting with "/" (got "x")`,
+        `HAMUR_E1342 hamur/test: renderComponent route must be a path starting with "/" (got "x")`,
       )
     }))
 
   test("params name segments of the route", () =>
     withEnv({ VITEST: undefined, HAMUR_TEST_TARGET: undefined }, async () => {
       await expect(renderComponent(() => "", { route: "/posts/1", params: { id: "2" } })).rejects.toThrow(
-        `HAMUR_E1342 hamur/test: renderComponent params.id is not a segment of route "/posts/1"`,
+        `HAMUR_E1344 hamur/test: renderComponent params.id is not a segment of route "/posts/1"`,
       )
     }))
 })

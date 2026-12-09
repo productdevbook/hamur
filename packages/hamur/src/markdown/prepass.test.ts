@@ -224,39 +224,39 @@ describe("errors", () => {
     expect(parseMarkdown(source, { file: "post.md" })).rejects.toThrow(message)
 
   test("a block not closed", () =>
-    fails("text\n\n::alert\nbody\n", "post.md:3: HAMUR_E1320 ::alert is not closed; add a line :: after its body"))
+    fails("text\n\n::alert\nbody\n", "post.md:3: HAMUR_E1322 ::alert is not closed; add a line :: after its body"))
   test("a Markdoc block not closed", () =>
     fails(
       "{% alert %}\nbody\n",
-      "post.md:1: HAMUR_E1320 {% alert %} is not closed; add a line {% /alert %} after its body",
+      "post.md:1: HAMUR_E1322 {% alert %} is not closed; add a line {% /alert %} after its body",
     ))
   test("a closing line with no open block of its colons", () =>
-    fails("::card\nx\n:::\n::\n", "post.md:3: HAMUR_E1320 ::: closes no component"))
+    fails("::card\nx\n:::\n::\n", "post.md:3: HAMUR_E1322 ::: closes no component"))
   test("a component named like a Markdown element", async () => {
     await fails(
       "::table\nx\n::\n",
-      `post.md:1: HAMUR_E1320 ::table: "table" is a Markdown element; give the component another name`,
+      `post.md:1: HAMUR_E1322 ::table: "table" is a Markdown element; give the component another name`,
     )
-    await fails("a :em[x]\n", `post.md:1: HAMUR_E1320 :em: "em" is a Markdown element; give the component another name`)
+    await fails("a :em[x]\n", `post.md:1: HAMUR_E1322 :em: "em" is a Markdown element; give the component another name`)
     await fails(
       "{% template %}\nx\n{% /template %}\n",
-      `post.md:1: HAMUR_E1320 {% template %}: "template" is a Markdown element; give the component another name`,
+      `post.md:1: HAMUR_E1322 {% template %}: "template" is a Markdown element; give the component another name`,
     )
   })
   test("bad JSON in a :key attribute", () =>
-    fails(`x\n:c{:count="3,"}\n`, `post.md:2: HAMUR_E1320 :count="3,": not JSON`))
+    fails(`x\n:c{:count="3,"}\n`, `post.md:2: HAMUR_E1322 :count="3,": not JSON`))
   test("an unterminated attribute list", async () => {
-    await fails(`::alert{type="info"\nx\n::\n`, `post.md:1: HAMUR_E1320 {type="info" is not closed by }`)
-    await fails(`a :badge{type="info"\n`, `post.md:1: HAMUR_E1320 {type="info" is not closed by }`)
+    await fails(`::alert{type="info"\nx\n::\n`, `post.md:1: HAMUR_E1322 {type="info" is not closed by }`)
+    await fails(`a :badge{type="info"\n`, `post.md:1: HAMUR_E1322 {type="info" is not closed by }`)
   })
   test("YAML props that are not a mapping", () =>
-    fails("::alert\n---\n- a\n---\nx\n::\n", "post.md:2: HAMUR_E1321 ::alert props must be a mapping (got array)"))
+    fails("::alert\n---\n- a\n---\nx\n::\n", "post.md:2: HAMUR_E1323 ::alert props must be a mapping (got array)"))
   test("a slot line outside a block", () =>
-    fails("#title\n", "post.md:1: HAMUR_E1320 #title is a slot and needs an enclosing component"))
+    fails("#title\n", "post.md:1: HAMUR_E1322 #title is a slot and needs an enclosing component"))
   test("a Markdoc close that does not match", () =>
-    fails("{% alert %}\nx\n{% /card %}\n", "post.md:3: HAMUR_E1320 {% /card %} closes {% alert %}"))
+    fails("{% alert %}\nx\n{% /card %}\n", "post.md:3: HAMUR_E1322 {% /card %} closes {% alert %}"))
   test("a reserved character in the source", () =>
-    fails("a\n\uFDD0\n", "post.md:2: U+FDD0 is reserved by Hamur's Markdown pre-pass"))
+    fails("a\n\uFDD0\n", "post.md:2: HAMUR_E1348 U+FDD0 is reserved by Hamur's Markdown pre-pass"))
 
   test("a binding path the frontmatter lacks renders as nothing and warns once", async () => {
     const warn = mock((_message: string) => {})
@@ -279,7 +279,7 @@ describe("review fixes", () => {
     ])
     expect((await parseMarkdown("::alert\r\nx\r\n::\r\n")).ast).toEqual(["root", {}, ["alert", {}, ["p", {}, "x"]]])
     await expect(parseMarkdown("a\r\n\r\n::alert\r\nx\r\n", { file: "post.md" })).rejects.toThrow(
-      "post.md:3: HAMUR_E1320 ::alert is not closed; add a line :: after its body",
+      "post.md:3: HAMUR_E1322 ::alert is not closed; add a line :: after its body",
     )
   })
 
@@ -338,7 +338,7 @@ describe("review fixes", () => {
   test("blocks and spans nest at most 64 levels", () => {
     const blocks = Array.from({ length: 65 }, (_, i) => `${":".repeat(i + 2)}x`).join("\n")
     expect(() => scan(`${blocks}\ny\n`)).toThrow(
-      "post.md:65: HAMUR_E1320 components and spans nest more than 64 levels deep",
+      "post.md:65: HAMUR_E1322 components and spans nest more than 64 levels deep",
     )
     expect(() =>
       scan(
@@ -346,7 +346,7 @@ describe("review fixes", () => {
       ),
     ).not.toThrow()
     expect(() => scan(`${"[".repeat(70)}x${"]{.a}".repeat(70)}\n`)).toThrow(
-      "post.md:1: HAMUR_E1320 components and spans nest more than 64 levels deep",
+      "post.md:1: HAMUR_E1322 components and spans nest more than 64 levels deep",
     )
   })
 })

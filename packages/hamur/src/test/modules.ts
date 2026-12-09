@@ -59,7 +59,7 @@ export async function buildModuleFixture(
   const resolved = resolveModule(rootDir, options)
   if (!existsSync(resolved.rootDir) || !statSync(resolved.rootDir).isDirectory())
     throw new DiagnosticError(
-      "HAMUR_E1344",
+      "HAMUR_E1346",
       `hamur/test: buildModuleFixture rootDir ${resolved.rootDir} does not exist`,
     )
   const state: Running = {}
@@ -80,7 +80,7 @@ export function forEachAdapter(
   )
   if (found.length === 0)
     throw new DiagnosticError(
-      "HAMUR_E1344",
+      "HAMUR_E1346",
       `hamur/test: forEachAdapter found no library directory in ${base}; expected react, vue, preact, svelte, solid or html`,
     )
   const planned = found.map((library) => ({ library, resolved: resolveModule(join(base, library), options) }))

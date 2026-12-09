@@ -130,7 +130,7 @@ export function highlightThemeCss(theme: HighlightTheme = DEFAULT_THEME): string
   const dark = theme.dark === undefined ? undefined : THEMES[theme.dark]
   if (!light || (theme.dark !== undefined && !dark))
     throw new DiagnosticError(
-      "HAMUR_E1317",
+      "HAMUR_E1319",
       `markdown.highlight.theme: ${!light ? theme.light : theme.dark} is not a theme (have: ${THEME_NAMES.join(", ")})`,
     )
   const rules = [

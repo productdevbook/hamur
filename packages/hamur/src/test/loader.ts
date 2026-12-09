@@ -69,7 +69,7 @@ export function useTestLoader(): Promise<TestLoader> {
   if (registered) {
     if (registered.rootDir !== rootDir)
       throw new DiagnosticError(
-        "HAMUR_E1343",
+        "HAMUR_E1345",
         `hamur/test: the test preload serves ${registered.rootDir}; run the tests of ${rootDir} in their own bun test run`,
       )
     return registered.loader

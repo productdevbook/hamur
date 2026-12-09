@@ -1,814 +1,222 @@
 {
-  "packages/adapter-angular/src/adapter.ts": [
-    {
-      "message": "`@hamur/adapter-angular supports Angular 22: @angular/core ${core} is installed in ${rootDir}. Install it with: bun add ${ANGULAR.map((name) => `${name}@^22.3.0`).join(\" \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/adapter-angular needs every @angular package at one version; found @angular/core ${core} and ${name} ${version} in ${rootDir}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/adapter-angular needs typescript 6.0 for the Angular compiler (its range is \"${range}\"); typescript ${typescript} is installed in ${rootDir}. Install it with: bun add -d typescript@~6.0.3`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/adapter-angular/src/compile.ts": [
     {
       "message": "`${shown(setup.rootDir, file)}: cannot be read`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown(setup.rootDir, context.containingFile)}: styleUrl \"${asWritten(context.containingFile, file)}\" needs the @hamur/css module: install @hamur/css and ${PREPROCESSED[lang]} and add \"@hamur/css\" to modules`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "problems.map((problem) => problem.line).join(\"\\n\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${file}: ${typescript.flattenDiagnosticMessageText(read.error.messageText, \"\\n\")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "problems.map((problem) => problem.line).join(\"\\n\")",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`${shown(ctx.rootDir, id)}: the Angular program emitted nothing for the generated module`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${spec.name}.${spec.kind}: there is no app/components/**/${spec.name}.${spec.kind}.ts file`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown(ctx.rootDir, file)}: a .${spec.kind} component must default-export a class with @Component`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-angular/src/context.ts": [
-    {
-      "message": "`${name}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" cannot render in an island; give it a path`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-angular/src/definition.ts": [
-    {
-      "message": "`a selector with :not() cannot be a wrapper: ${selectors}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-angular/src/island.ts": [
-    {
-      "message": "Island must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-angular/src/runtime/client.ts": [
     {
       "message": "update() called before hydrate() or mount()",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-angular/src/server-island.ts": [
-    {
-      "message": "ServerIsland must be rendered inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-html/src/context.ts": [
-    {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`\"${id}\" must return a string`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-html/src/index.ts": [
-    {
-      "message": "Time() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLoadingIndicator() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "RouteAnnouncer() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouteAnnouncer() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "Announcer() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useAnnouncer() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRoute() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouter() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useError() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouteData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMatches() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "Outlet() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useOutletContext() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayoutSegments() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayout() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMarkdownPage() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useApp() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useId() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useNavigation() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSearch() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useForm() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useAction() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useState() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-html/src/island.ts": [
-    {
-      "message": "`${caller}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-html/src/runtime/client.ts": [
-    {
-      "message": "`${name}.server must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-html/src/runtime/server.ts": [
-    {
-      "message": "renderComponent of the html adapter takes a function returning a string, or an object with a render function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "renderComponent of the html adapter: the component must return a string",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`\"${name}\" must return a string`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-preact/src/context.ts": [
     {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "A tree with kept pages was rendered before the keep-alive part of the Preact adapter was installed",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" cannot render in an island; give it a path`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-preact/src/index.ts": [
-    {
-      "message": "useForm() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRoute() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouter() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouteData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMatches() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayoutSegments() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayout() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMarkdownPage() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useApp() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSearch() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useHead() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useServerHead() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useState() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-preact/src/island.ts": [
-    {
-      "message": "Island must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-preact/src/runtime/client.ts": [
     {
       "message": "update() called before hydrate() or mount()",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-preact/src/server-island.ts": [
-    {
-      "message": "ServerIsland must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-preact/src/test/head-client.ts": [
     {
       "message": "boom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-preact/src/test/runtime-hook-client.ts": [
     {
       "message": "boom",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-qwik/src/adapter.ts": [
-    {
-      "message": "`@hamur/adapter-qwik supports @qwik.dev/core ${QWIK_RANGE}: ${version} is installed in ${rootDir}. Install it with: bun add @qwik.dev/core@${QWIK_RANGE}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/adapter-qwik supports Qwik 2 (@qwik.dev/core); @builder.io/qwik is Qwik 1. Move the components with bunx @qwik.dev/core@${QWIK_RANGE} migrate-v2 and remove @builder.io/qwik`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-qwik/src/app.tsx": [
     {
       "message": "@hamur/adapter-qwik: HamurQwikApp renders only through the adapter's render or mount",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-qwik/src/client-context.ts": [
     {
       "message": "@hamur/adapter-qwik: the app's client has not started on this page",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-qwik/src/head.tsx": [
-    {
-      "message": "TEMPLATE_FUNCTION",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-qwik/src/library.ts": [
     {
-      "message": "errors.map(diagnosticLine).join(\"\\n\")",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`@hamur/adapter-qwik: the lib compile of ${path} emitted ${output.modules.length} modules, not one`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-qwik/src/manifest.ts": [
-    {
-      "message": "@hamur/adapter-qwik/manifest is written by the adapter's build plugin; import it only from code that Hamur builds",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-qwik/src/optimize.ts": [
     {
       "message": "`@hamur/adapter-qwik: ${path} imports ${name} from itself and does not export it`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "errors.map(diagnosticLine).join(\"\\n\")",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`@hamur/adapter-qwik: the optimizer emitted no module for ${path}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${path}: server$ is Qwik Router's; call a handler through #server instead`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${path}: the default export of a Qwik ${kind} must be a component$ (found: ${found})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-qwik/src/routing.tsx": [
-    {
-      "message": "`${name}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/adapter-qwik: the route \"${to.name}\" cannot be linked to where the app has no route table`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-qwik/src/script-free.ts": [
-    {
-      "message": "refusal",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-qwik/src/segments.ts": [
     {
       "message": "missing.join(\"\\n\")",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "@hamur/adapter-qwik: the server build needs the symbol mapping of the client build, which has not run",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/adapter-qwik: build.clientBundle ${JSON.stringify(build.clientBundle)} cannot build a Qwik app: each segment is a chunk of its own, loaded on its first event. Set build.clientBundle to \"split\"`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-qwik/src/serializable.ts": [
-    {
-      "message": "`@hamur/adapter-qwik: the data of ${pathname} holds ${found.kind} at ${found.path}, which Qwik cannot serialize into the page; return plain objects, arrays, primitives, Date, URL, Map or Set from the loader`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-react/src/context.ts": [
     {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "A tree with kept pages was rendered before the keep-alive part of the React adapter was installed",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" cannot render in an island; give it a path`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-react/src/index.ts": [
-    {
-      "message": "useForm() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRoute() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouter() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouteData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMatches() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayoutSegments() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayout() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMarkdownPage() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useApp() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSearch() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useHead() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useServerHead() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useState() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-react/src/island.ts": [
-    {
-      "message": "Island must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-react/src/runtime/client.ts": [
     {
       "message": "update() called before hydrate() or mount()",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-react/src/server-island.ts": [
-    {
-      "message": "ServerIsland must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-react/src/test/async-client.ts": [
     {
       "message": "`timed out waiting for ${what}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-react/src/test/head-client.ts": [
     {
       "message": "boom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-react/src/test/runtime-hook-client.ts": [
     {
       "message": "boom",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-solid/src/adapter.ts": [
-    {
-      "message": "`@hamur/adapter-solid supports Solid 2 only: solid-js ${version} is installed in ${rootDir}. Install it with: bun add solid-js@latest @solidjs/web@latest @solidjs/babel-plugin@latest`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/context.ts": [
     {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" cannot render in an island; give it a path`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "A tree with kept pages was rendered before the keep-alive part of the Solid adapter was installed",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "Outlet must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/index.ts": [
     {
       "message": "useState() needs the app state store",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-solid/src/island.ts": [
-    {
-      "message": "Island must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/mdx-tags.ts": [
     {
       "message": "`Babel produced no output for ${path}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/plugin.ts": [
     {
       "message": "`Babel produced no output for ${path}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`${name} has no development build for ${specifier}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/runtime/client.ts": [
     {
       "message": "update() called before hydrate() or mount()",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-solid/src/runtime/portal.ts": [
-    {
-      "message": "A Portal's children render synchronously on the server: put what they wait for in a Loading boundary inside the Portal's own component.",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-solid/src/server-island.ts": [
-    {
-      "message": "ServerIsland must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/test/Boundaries.tsx": [
     {
       "message": "kaboom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/test/FetchCases.tsx": [
     {
       "message": "no",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/test/head-client.ts": [
     {
       "message": "boom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-solid/src/test/runtime-hook-client.ts": [
     {
       "message": "boom",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-svelte/src/Island.svelte": [
-    {
-      "message": "Island must be rendered inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-svelte/src/Outlet.svelte": [
-    {
-      "message": "Outlet must be rendered inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-svelte/src/ServerIsland.svelte": [
-    {
-      "message": "ServerIsland must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/context.ts": [
     {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "A tree with kept pages was rendered before the keep-alive part of the Svelte adapter was installed",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" cannot render in an island; give it a path`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name}() must be called inside a Hamur app`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/index.ts": [
     {
-      "message": "useId() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
       "message": "useState() needs the app state store",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/runtime/client.ts": [
     {
       "message": "update() called before hydrate() or mount()",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/test/FetchPending.svelte": [
     {
       "message": "no",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/test/HeadFail.svelte": [
     {
       "message": "boom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/test/RuntimeHook.svelte": [
     {
       "message": "boom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-svelte/src/test/Thrower.svelte": [
     {
       "message": "kaboom",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-vue/src/context.ts": [
     {
-      "message": "`Link to the route \"${to.name}\" must be rendered inside a Hamur app`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "A tree with kept pages was rendered before the keep-alive part of the Vue adapter was installed",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Link to the route \"${to.name}\" cannot render in an island; give it a path`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-vue/src/index.ts": [
-    {
-      "message": "useRoute() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayoutSegments() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useLayout() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMarkdownPage() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouter() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useRouteData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useMatches() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useApp() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useNavigation() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSearch() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useError() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useHead() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useServerHead() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useState() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useAsyncData() must be called inside a Hamur app",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-vue/src/island.ts": [
-    {
-      "message": "Island must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/adapter-vue/src/runtime/client.ts": [
     {
       "message": "update() called before hydrate() or mount()",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/adapter-vue/src/server-island.ts": [
-    {
-      "message": "ServerIsland must be rendered inside a Hamur app",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/auth/src/client/webauthn.ts": [
@@ -1327,6 +735,12 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/content/src/server-config.ts": [
+    {
+      "message": "`fromComponent: ${path} is read only through content.config.ts at build`",
+      "reason": "unreviewed"
+    }
+  ],
   "packages/content/src/server/search.ts": [
     {
       "message": "`searchCollection(${JSON.stringify(name)}): add ${JSON.stringify(name)} to content.search.collections`",
@@ -1338,12 +752,6 @@
     },
     {
       "message": "search: limit must be a non-negative integer",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/content/src/server-config.ts": [
-    {
-      "message": "`fromComponent: ${path} is read only through content.config.ts at build`",
       "reason": "unreviewed"
     }
   ],
@@ -1368,6 +776,12 @@
   "packages/db/src/connectors/bun-sqlite.ts": [
     {
       "message": "The bun-sqlite connector needs a path",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/db/src/connectors/client-fakes.ts": [
+    {
+      "message": "Bind parameters must not contain undefined. To pass SQL NULL specify JS null",
       "reason": "unreviewed"
     }
   ],
@@ -2523,10 +1937,6 @@
       "reason": "unreviewed"
     },
     {
-      "message": "The client build lost the chunk graph placeholder.",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`Two client chunks share the name ${file.renamed}: ${name(other)}, ${name(file.path)}`",
       "reason": "unreviewed"
     }
@@ -2542,6 +1952,10 @@
     },
     {
       "message": "`The client chunk ${name} holds the placeholder of a worker that was not built (${found[2]}).`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`build.clientBundle \"inline\" left files under ${hamur.options.app.buildAssetsDir} that no document inlines: ${shown.join(\", \")}`",
       "reason": "unreviewed"
     }
   ],
@@ -2949,6 +2363,12 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/hamur/src/build/server-only-pages.ts": [
+    {
+      "message": "`${relative(hamur.options.rootDir, route.file)}: its headings were not read before its browser module was written`",
+      "reason": "unreviewed"
+    }
+  ],
   "packages/hamur/src/build/service-worker.ts": [
     {
       "message": "serviceWorker.generate and app/sw.ts both define the service worker; keep one",
@@ -3129,458 +2549,6 @@
     {
       "message": "the registry answer has no version",
       "reason": "protocol"
-    }
-  ],
-  "packages/hamur/src/kit/assets.ts": [
-    {
-      "message": "`hamur/kit: ${fn}() was called in the \"${hook}\" hook, after the public files were written; call it by prerender:done`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addPublicAssets baseURL ${JSON.stringify(baseURL)} must start and end with \"/\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addPublicAssets maxAge must be a non-negative integer (got ${String(maxAge)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addPublicAssets dir ${JSON.stringify(dir)} does not exist`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: ${fn} ${JSON.stringify(path)} was emitted twice with different bytes`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: emitPublicAsset path ${JSON.stringify(path)} must start with \"/\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: emitPublicAsset path ${JSON.stringify(path)} is not a publishable file path`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: emitFile name ${JSON.stringify(name)} needs an extension`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`public file ${path} comes from ${other.label} and from ${source.label}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/kit/context.ts": [
-    {
-      "message": "hamur/kit used outside a module",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: ${fn}() was called in the \"${hook}\" hook, after server routes were read; call it in setup or in modules:done`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/kit/dev.ts": [
-    {
-      "message": "`hamur/kit: addDevServerHandler route ${JSON.stringify(route)} must start with \"/\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addDevServerHandler handler for route ${JSON.stringify(route)} must be a function`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addWatchFile path must be a non-empty string (got ${JSON.stringify(path)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: ${problem}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: useDevChannel().send(${JSON.stringify(event)}): to must be \"pages\" or \"devtools\" (got ${JSON.stringify(to)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: useDevChannel().send(${JSON.stringify(event)}): data is not JSON (${message.problem})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: startDevProcess name ${JSON.stringify(name)} must match ${PROCESS_NAME}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: startDevProcess name ${JSON.stringify(name)} is already registered by ${other.module}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: startDevProcess ${shown} needs a command`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: startDevProcess ${shown} args must be an array of strings`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: startDevProcess ${shown} cwd must be a non-empty string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: startDevProcess ${shown} env must be an object of strings`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/kit/devtools.ts": [
-    {
-      "message": "`hamur/kit: ${fn} name ${JSON.stringify(name)} must match ${NAME}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: ${fn} name ${JSON.stringify(name)} is already registered by ${other.module}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: ${fn} ${JSON.stringify(name)} needs a title`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: ${fn} icon of ${JSON.stringify(name)} must be SVG markup or at most 2 characters`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: ${fn} entry ${JSON.stringify(entry)} of ${JSON.stringify(name)} cannot be resolved from ${rootDir}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: extendDevtoolsRpc name ${JSON.stringify(name)} is reserved`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: extendDevtoolsRpc name ${JSON.stringify(name)} must be named \"<module>:<function>\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: extendDevtoolsRpc name ${JSON.stringify(name)} is already registered by ${other.module}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: extendDevtoolsRpc ${JSON.stringify(name)} needs a function`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: setDevRuntimeConfig path ${JSON.stringify(path)} must name a key of runtimeConfig.public, as \"public.<key>\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: setDevRuntimeConfig path ${JSON.stringify(path)} may not hold the key \"${unsafe}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: setDevRuntimeConfig(${JSON.stringify(path)}): value is not JSON (${json.problem})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: setDevRuntimeConfig(${JSON.stringify(path)}): value may not hold the key \"${unsafeInValue}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "hamur/kit: setDevRuntimeConfig works in hamur dev only",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "hamur/kit: resetDevRuntimeConfig works in hamur dev only",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/kit/kit.ts": [
-    {
-      "message": "`hamur/kit: resolvePath(${JSON.stringify(id)}) from ${dir}: ${error instanceof Error ? error.message : String(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "hamur/kit: addRouteMiddleware takes { path, global: true }; export a middleware for some pages from the module's package and import it in the page",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTool src ${show(src)} must be an absolute .ts, .js or .mjs path`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTool name ${show(name)} must be 1 to 128 characters of A-Z, a-z, 0-9, \"_\", \"-\", \".\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTypeTemplate context must list \"app\", \"server\", \"shared\" or \"node\" (got ${JSON.stringify(bad)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addBunPlugin ${key} must be a RegExp (got ${show(value)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addBunPlugin apply must be \"dev\" or \"build\" (got ${show(apply)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: a style preprocessor is already set by ${JSON.stringify(state.stylePreprocessor.by)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: setLogSink src ${show(src)} must be an absolute path or a package specifier`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: setLogSink: the log sink is set twice, by module ${JSON.stringify(state.logSink.by)} (${state.logSink.shown}) and module ${JSON.stringify(by)} (${shown(src)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "hamur/kit: addAdapter() needs the config unfrozen; call it in setup",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addAdapter name ${show(name)} must be a non-empty string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addAdapter from ${show(from)} must be an absolute path or a package specifier`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addAdapter name ${JSON.stringify(name)} is a first-party adapter; install @hamur/adapter-${name}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addAdapter ${JSON.stringify(name)} is added twice by module ${JSON.stringify(by)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addAdapter ${JSON.stringify(name)} is added by two modules (${earlier.by}, ${by})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTransform name ${show(name)} must match /${TRANSFORM_PATTERN}/`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTransform name ${JSON.stringify(name)} is reserved`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTransform ${JSON.stringify(name)} is added twice`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTransform filter must be { id?: RegExp; code?: RegExp } (got ${show(filter)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTransform filter.${key} must be a RegExp (got ${show(value)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTransform target must be \"client\", \"server\" or \"both\" (got ${show(target)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTransform enforce must be \"pre\" or \"post\" (got ${show(enforce)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTransform transform must be a function (got ${show(transform)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTransform version must be a function (got ${show(version)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`addServer(${JSON.stringify(file)}): a door is a .ts, .js or .mjs file`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "addServer(file) needs meta.name in defineModule",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Module ${JSON.stringify(name)} has one door; list its handlers in ${other.file}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTask name ${JSON.stringify(name)}: a task name segment holds A-Z, a-z, 0-9, _ and - (got ${JSON.stringify(bad)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addTask file ${JSON.stringify(file)} must be an absolute .ts path`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addServerGraphQL schema ${show(schema)} must be an absolute .graphql path`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addServerGraphQL resolvers ${show(resolvers)} must be an absolute .ts path`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addServerGraphQL schema ${JSON.stringify(schema)} is added twice`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addServerAssets name ${JSON.stringify(name)} must match ${ASSET_NAME}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "hamur/kit: addServerAssets name \"server\" is the app's server/assets",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addServerAssets name ${JSON.stringify(name)} is added twice`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: addServerAssets dir ${JSON.stringify(dir)} does not exist`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Island directive ${JSON.stringify(name)} must match ${DIRECTIVE_NAME}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Island directive ${JSON.stringify(name)} is built in`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Island directive ${JSON.stringify(name)}: entry must be an absolute path or a package specifier`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Island directive ${JSON.stringify(name)} is added by ${other.module} and ${module}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Island directive ${JSON.stringify(name)}: entry ${JSON.stringify(entry)} does not resolve from ${hamur.options.rootDir}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "hamur/kit: updateRuntimeConfig() needs the config unfrozen; call it in setup",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "hamur/kit: setGlobalHead() needs the config unfrozen; call it in setup",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${prefix}head must be an object (got ${show(input)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${prefix}app.head.titleTemplate must be a string in hamur.config.ts; use useHead({ titleTemplate }) for a function`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${prefix}rules must be an object of patterns to rules (got ${show(rules)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${prefix}${problem}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`routeRules[${JSON.stringify(pattern)}] is an entry list in ${kept.from()}, which replaces the ${access} that ${other.from()} sets on the same key; a list does not merge, so put the conditional entries under a method key such as ${JSON.stringify(`GET ${pattern}`)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${problem} (from meta.rules of ${shown})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/kit/markdown.ts": [
-    {
-      "message": "`addHighlightLanguage: name must be a non-empty string (got ${JSON.stringify(name)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`addHighlightLanguage: aliases of \"${name}\" must be an array of non-empty strings`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`addHighlightLanguage: \"${name}\" needs a tokenize function`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`addHighlightLanguage: \"${taken}\" is already a language`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`addHighlightLanguage: the tokens of \"${name}\" must join, with a newline between lines, to the code of the block`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/kit/module.ts": [
-    {
-      "message": "`${path}[${index}] is a module no file exports; export it from a file of its own for a build in another process`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Module ${label} must be defineModule({ ... }) or a setup function`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Module ${JSON.stringify(value)} is a string; import the module and pass it`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "module name \"authz\" is reserved by the core",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Module \"${loaded.label}\" needs \"${key}\"; add it to modules in hamur.config.ts`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Modules depend on each other: ${[...stack.slice(at), loaded].map((m) => m.label).join(\" → \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Module \"${loaded.label}\" supports ${wants.frameworks.join(\", \")}; this app uses ${framework}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Module \"${loaded.label}\" supports the ${wants.presets.join(\", \")} preset${wants.presets.length > 1 ? \"s\" : \"\"}; this build uses ${preset}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Module \"${loaded.label}\" ${kind} failed: ${error instanceof Error ? error.message : String(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "result.issues .map( (issue) => `Invalid options for module \"${loaded.label}\": ${[root, ...issuePath(issue.path)].join(\".\")}: ${issue.message}`, ) .join(\"\\n\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: setLogSink: cannot load ${added.shown}: ${error instanceof Error ? error.message : String(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${added.shown} must default-export defineLogSink(…)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "hamur/kit: installModule() needs the config unfrozen; call it in setup",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/kit/programmatic.ts": [
-    {
-      "message": "`hamur/kit: ${fn}() port must be an integer from 0 to 65535 (got ${port})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`hamur/kit: buildHamur() analyze must be \"text\", \"html\" or \"json\" (got ${JSON.stringify(analyze)})`",
-      "reason": "unreviewed"
     }
   ],
   "packages/hamur/src/log/logger.ts": [
@@ -4579,6 +3547,32 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/hamur/src/server/cors.ts": [
+    {
+      "message": "handleCors: credentials cannot be used with origin \"*\"; list the allowed origins",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`handleCors: ${problem}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`handleCors: ${JSON.stringify(entry)} is not an origin like \"https://example.com\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`handleCors: invalid ${what} ${JSON.stringify(value)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "handleCors: maxAge must be a non-negative integer of seconds",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "handleCors: preflight.status must be 200 or 204",
+      "reason": "unreviewed"
+    }
+  ],
   "packages/hamur/src/server/crypto/app-key.ts": [
     {
       "message": "HAMUR_KEY must be 32 bytes of base64",
@@ -4854,6 +3848,12 @@
     },
     {
       "message": "`The schema has no ${kind} root type.`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/graphql/printer.ts": [
+    {
+      "message": "`print: ${definition.kind} is not an executable definition`",
       "reason": "unreviewed"
     }
   ],
@@ -5850,6 +4850,16 @@
   "packages/hamur/src/server/telemetry/otlp.ts": [
     {
       "message": "`OTLP export dropped ${count} ${signal.noun}: ${result.reason}`",
+      "reason": "unreviewed"
+    }
+  ],
+  "packages/hamur/src/server/telemetry/server-timing.ts": [
+    {
+      "message": "`setServerTiming: name must match ${NAME} (got ${JSON.stringify(name)})`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`setServerTiming: duration must be a finite number of ms (got ${String(duration)})`",
       "reason": "unreviewed"
     }
   ],
@@ -7044,20 +6054,6 @@
   "packages/seo/src/sitemap/entries.ts": [
     {
       "message": "`sitemap source ${path} answered a value that is not an array of entries`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/tailwind/src/module.ts": [
-    {
-      "message": "missing(\"tailwindcss\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/tailwind needs tailwindcss 4; found ${found}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "missing(name)",
       "reason": "unreviewed"
     }
   ],

@@ -83,6 +83,19 @@ export function presetProblem(value: unknown): string | undefined {
     return `publicDir must be a non-empty string (got ${q(preset.publicDir)})`
   if (preset.serveStatic !== undefined && typeof preset.serveStatic !== "boolean")
     return `serveStatic must be a boolean (got ${q(preset.serveStatic)})`
+  if (preset.limits !== undefined) {
+    const { limits } = preset as { limits: Record<string, unknown> | null }
+    if (
+      typeof limits !== "object" ||
+      limits === null ||
+      typeof limits.serverBytes !== "number" ||
+      !(limits.serverBytes > 0) ||
+      (limits.measure !== "raw" && limits.measure !== "gzip") ||
+      typeof limits.source !== "string" ||
+      !limits.source
+    )
+      return 'limits must be { serverBytes, measure, source }: a positive number of bytes, "raw" or "gzip", and the platform page that states it'
+  }
   if (preset.finalize !== undefined && typeof preset.finalize !== "function") return "finalize must be a function"
   if (preset.deploy !== undefined) {
     const { deploy } = preset as { deploy: Record<string, unknown> | null }

@@ -26,7 +26,14 @@ import type {
   RouterApi,
 } from "hamur/adapter"
 import { createError, isRedirect, isHamurError, withBase } from "hamur/app"
-import { createRouterApi, noteOutlet, publicError, routeBoundary, type RouterSource } from "hamur/adapter"
+import {
+  DiagnosticError,
+  createRouterApi,
+  noteOutlet,
+  publicError,
+  routeBoundary,
+  type RouterSource,
+} from "hamur/adapter"
 import { routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import type { RouteLocation } from "hamur/app"
 import { activation, detach, setHidden, type Activation } from "./activation.ts"
@@ -114,7 +121,8 @@ export const LinkHrefContext = createContext<Accessor<string> | null>(null)
 export const FormStatusContext = createContext<FormStatusStore | null>(null)
 
 export function detachedHref(to: string | RouteLocation): string {
-  if (typeof to !== "string") throw new Error(`Link to the route "${to.name}" must be rendered inside a Hamur app`)
+  if (typeof to !== "string")
+    throw new DiagnosticError("HAMUR_E4302", `Link to the route "${to.name}" must be rendered inside a Hamur app`)
   return withBase(to, "/")
 }
 export const LevelContext = createContext<Level | null>(null)
@@ -194,7 +202,7 @@ export function errorOf(state: AppState): ErrorPageProps | undefined {
 
 export function useAppState(name: string): Accessor<AppState> {
   const state = useContext(AppContext)
-  if (!state) throw new Error(`${name}() must be called inside a Hamur app`)
+  if (!state) throw new DiagnosticError("HAMUR_E4302", `${name}() must be called inside a Hamur app`)
   return state
 }
 
@@ -351,7 +359,10 @@ export function islandState(
 ): AppState {
   const href = (to: string | RouteLocation) => {
     if (typeof to !== "string")
-      throw new Error(`Link to the route "${to.name}" cannot render in an island; give it a path`)
+      throw new DiagnosticError(
+        "HAMUR_E4303",
+        `Link to the route "${to.name}" cannot render in an island; give it a path`,
+      )
     return withBase(to, ctx.baseURL)
   }
   const slot = ctx.slots?.default
@@ -440,10 +451,10 @@ const warnedSlots = new Set<string>()
 
 export function Outlet(props: { context?: unknown; name?: string } = {}): unknown {
   const level = useContext(LevelContext)
-  if (!level) throw new Error("Outlet must be rendered inside a Hamur app")
+  if (!level) throw new DiagnosticError("HAMUR_E4302", "Outlet must be rendered inside a Hamur app")
   const above = useContext(OutletValueContext)
   const owner = () => level.state().components[level.index]
-  if (isDev && props.name === undefined) noteOutlet(owner()?.id)
+  if (isDev && props.name === undefined) noteOutlet(untrack(owner)?.id)
   const last = createMemo(() => level.index >= level.state().components.length - 1)
   const slot = createMemo(() => {
     const name = props.name

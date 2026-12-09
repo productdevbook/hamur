@@ -42,7 +42,7 @@ export async function startDevBindings(options: DevBindingsOptions): Promise<Dev
     getPlatformProxy?: (options: Record<string, unknown>) => Promise<DevBindings>
   }
   if (typeof loaded.getPlatformProxy !== "function")
-    throw new DiagnosticError("HAMUR_E1307", `${options.wrangler} does not export getPlatformProxy`)
+    throw new DiagnosticError("HAMUR_E1309", `${options.wrangler} does not export getPlatformProxy`)
   try {
     return await loaded.getPlatformProxy({
       configPath: options.configPath,
@@ -51,7 +51,7 @@ export async function startDevBindings(options: DevBindingsOptions): Promise<Dev
     })
   } catch (error) {
     throw new DiagnosticError(
-      "HAMUR_E1307",
+      "HAMUR_E1309",
       `wrangler's getPlatformProxy failed under Bun: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     )
