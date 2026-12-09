@@ -1,6 +1,6 @@
 {
   "name": "hamur",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Move an app to Hamur, ask about Hamur, and clean up an app that runs on it",
   "author": {
     "name": "productdevbook",
