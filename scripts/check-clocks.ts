@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs"
 import { relative } from "node:path"
 import { exitOnRootProblems, rootProblems } from "./lib/roots.ts"
-import { lineOf, mask, sourceFiles } from "./lib/source.ts"
+import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
+import { lineOf, sourceFiles } from "./lib/source.ts"
 
 export interface Violation {
   file: string
@@ -86,7 +87,7 @@ function assignments(code: string): Assignment[] {
 }
 
 export function clockViolations(file: string, text: string): Violation[] {
-  const code = mask(text, false)
+  const code = mask(text, { jsx: jsxOf(file) })
   const all = assignments(code)
   const lines = text.split("\n")
   const found: Violation[] = []
