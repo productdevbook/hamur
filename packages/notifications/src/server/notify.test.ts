@@ -1,4 +1,5 @@
-import { beforeEach, expect, test } from "bun:test"
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test"
+import { diagnostic } from "hamur/server/internal"
 import type { StandardSchemaV1 } from "hamur/server"
 import type { DeliveryRecord, MailMessage, NotificationOptions, Recipient, WebhookTarget } from "../types.ts"
 import { createNotify, runDelivery, type NotifyDeps } from "./notify.ts"
@@ -38,6 +39,8 @@ let published: Array<[topic: string, message: unknown]>
 let queued: QueuedDelivery[]
 let warnings: string[]
 let errors: unknown[][]
+afterEach(() => setSystemTime())
+
 beforeEach(() => {
   mails = []
   posts = []
@@ -129,7 +132,10 @@ test("without the queue every delivery runs, then the call rejects word for word
 test("input that its schema refuses rejects the call before any delivery", async () => {
   const call = createNotify(depsOf())(ada, "invoice-paid", {})
   expect(await messageOf(call)).toBe(
-    'notify("invoice-paid"): the input is refused by its schema: Expected string at invoiceId',
+    diagnostic(
+      "HAMUR_E6811",
+      'notify("invoice-paid"): the input is refused by its schema: Expected string at invoiceId',
+    ),
   )
   expect(queued).toEqual([])
 })
@@ -177,7 +183,9 @@ test("a recipient that can have no topic rejects the call before any delivery", 
   const call = createNotify(depsOf(definition))([ada, { ...acme, id: "9".repeat(300) }], "invoice-paid", {
     invoiceId: "1",
   })
-  expect(await messageOf(call)).toStartWith("The topic of a notification recipient is well-formed text of at most 256")
+  expect(await messageOf(call)).toStartWith(
+    "HAMUR_E6810 The topic of a notification recipient is well-formed text of at most 256",
+  )
   expect(queued).toEqual([])
 })
 
@@ -259,10 +267,12 @@ test("every run of a mail delivery has one id and the site notify was called for
 
 test("every run of a database delivery gives the row the same id, a UUID v7; a test build stores it too", async () => {
   const definition = { input, database: ({ invoiceId }: Input) => ({ title: `Invoice ${invoiceId}` }) }
+  const now = new Date("2026-11-04T12:00:00Z")
+  setSystemTime(now)
   await createNotify(depsOf(definition))(ada, "invoice-paid", { invoiceId: "1" })
   const [run] = queued
   expect(run!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
-  expect(Math.abs(Date.now() - parseInt(run!.id.replace("-", "").slice(0, 12), 16))).toBeLessThan(60_000)
+  expect(parseInt(run!.id.replace("-", "").slice(0, 12), 16)).toBe(now.getTime())
   const { webhook: _, ...again } = run!
   await runDelivery(depsOf(definition), again, log)
   await runDelivery(depsOf(definition), again, log)

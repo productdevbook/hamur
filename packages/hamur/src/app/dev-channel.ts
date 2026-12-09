@@ -1,5 +1,6 @@
 import { devEventMessage, devEventNameProblem, type DevEventData } from "../shared/dev-channel.ts"
 import { appGlobal } from "../shared/app-id.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 declare global {
   interface ImportMeta {
@@ -20,7 +21,7 @@ const pageChannel = (): PageChannel | undefined =>
 export function onDevEvent<K extends string>(event: K, handler: (data: DevEventData<K>) => void): () => void {
   if (import.meta.dev === false) return () => {}
   const problem = devEventNameProblem(event)
-  if (problem) throw new TypeError(problem)
+  if (problem) throw new DiagnosticError("HAMUR_E3022", problem)
   const listeners = pageChannel()?.listeners
   if (!listeners) return () => {}
   const set = listeners.get(event) ?? new Set()
@@ -34,9 +35,12 @@ export function onDevEvent<K extends string>(event: K, handler: (data: DevEventD
 export function sendDevEvent<K extends string>(event: K, data: DevEventData<K>): void {
   if (import.meta.dev === false) return
   const problem = devEventNameProblem(event)
-  if (problem) throw new TypeError(problem)
+  if (problem) throw new DiagnosticError("HAMUR_E3022", problem)
   const message = devEventMessage(event, data)
   if ("problem" in message)
-    throw new TypeError(`sendDevEvent(${JSON.stringify(event)}): data is not JSON (${message.problem})`)
+    throw new DiagnosticError(
+      "HAMUR_E3022",
+      `sendDevEvent(${JSON.stringify(event)}): data is not JSON (${message.problem})`,
+    )
   pageChannel()?.send(message.text)
 }

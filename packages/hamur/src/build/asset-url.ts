@@ -65,10 +65,15 @@ export function position(code: string, offset: number): { line: number; column: 
  * a script becomes `new URL("<asset URL>", __hamurAssetBase())`; a template literal with a variable part becomes a lookup over every
  * file of its glob. `new URL` inside `new Worker(…)` or `new SharedWorker(…)` is left alone. `undefined` when nothing changes.
  */
-export async function rewriteAssetUrls(code: string, file: string, scope: AssetUrlScope): Promise<string | undefined> {
+export async function rewriteAssetUrls(
+  code: string,
+  file: string,
+  jsx: boolean,
+  scope: AssetUrlScope,
+): Promise<string | undefined> {
   const { hamur, url, warn } = scope
   const { rootDir } = hamur.options
-  const masked = mask(code)
+  const masked = mask(code, { jsx })
   const workers = findCalls(masked, ["new\\s+(?:Shared)?Worker"])
   const inPackage = file.split(/[\\/]/).includes("node_modules")
   const shown = fromRealPath([rootDir])
@@ -194,6 +199,6 @@ export function assetUrlStep(
     code: NEW_URL,
     sees: (path, namespace, loaded) =>
       namespace === "file" && (loaded ? COMPILED : FROM_DISK).test(path) && !serverOnly?.(path),
-    transform: (code, { path }) => rewriteAssetUrls(code, path, { hamur, url, warn }),
+    transform: (code, { path, loader }) => rewriteAssetUrls(code, path, loader !== "ts", { hamur, url, warn }),
   }
 }

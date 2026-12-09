@@ -471,7 +471,7 @@ function oracleGuard(
       const reason = file ? fileReason(file, path) : SERVER_ONLY.test(path) ? ".server file" : undefined
       if (file?.endsWith(".ts") && (doors().listed.has(file) || (reason && real && doors().files.has(real)))) {
         const text = readFileSync(file, "utf8")
-        const middleware = middlewareFileCheck(text)
+        const middleware = middlewareFileCheck(text, false)
         if (middleware === true) return undefined
         if (typeof middleware === "number") {
           const line = text.slice(0, middleware).split("\n").length

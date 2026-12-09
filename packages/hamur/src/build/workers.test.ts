@@ -41,6 +41,7 @@ test("new Worker and new SharedWorker of a literal new URL get the worker's plac
   const out = rewriteWorkers(
     `const a = new Worker(new URL("../workers/w.ts", import.meta.url));\nconst b = new SharedWorker(new URL(\`../workers/w.ts\`, import.meta.url), { name: "w" });`,
     page,
+    false,
     hamur,
   )!
   const placeholder = /"__HAMUR_WORKER_([0-9a-f]{8})__"/.exec(out)?.[0]
@@ -52,7 +53,12 @@ test("new Worker and new SharedWorker of a literal new URL get the worker's plac
 
 test("in dev the constructor gets /_hamur/worker/<8 hex of the path below rootDir>.js, which names the file to build", async () => {
   const { hamur, page, root } = await rewriting(true)
-  const out = rewriteWorkers(`new Worker(new URL("../workers/w.ts", import.meta.url), { type: "module" })`, page, hamur)
+  const out = rewriteWorkers(
+    `new Worker(new URL("../workers/w.ts", import.meta.url), { type: "module" })`,
+    page,
+    false,
+    hamur,
+  )
   const hash = createHash("sha256").update("app/workers/w.ts").digest("hex").slice(0, 8)
   expect(out).toBe(`new Worker("/_hamur/worker/${hash}.js", { type: "module", ...{ type: "module" } })`)
   expect(devWorkerFile(hamur, hash)).toBe(join(root, "app/workers/w.ts"))
@@ -71,14 +77,14 @@ test("other forms are left as written: a variable, a template with a part, optio
     `new Worker(new URL("../workers/w.ts", location.href))`,
     `const s = 'new Worker(new URL("../workers/w.ts", import.meta.url))'; // new Worker(new URL("../workers/w.ts", import.meta.url))`,
   ]) {
-    expect(rewriteWorkers(code, page, hamur)).toBeUndefined()
+    expect(rewriteWorkers(code, page, false, hamur)).toBeUndefined()
   }
 })
 
 test('type: "classic" fails at its value with the module-worker message', async () => {
   const { hamur, page } = await rewriting()
   const code = `const w = new Worker(new URL("../workers/w.ts", import.meta.url), {\n  name: "w",\n  type: "classic",\n});`
-  expect(() => rewriteWorkers(code, page, hamur)).toThrow(`app/pages/x.ts:3:9: ${CLASSIC}`)
+  expect(() => rewriteWorkers(code, page, false, hamur)).toThrow(`app/pages/x.ts:3:9: ${CLASSIC}`)
 })
 
 const HELPER = `(globalThis as Record<string, unknown>).helperMarker = "helper-marker";\nexport const double = (n: number) => n * 2;\n`

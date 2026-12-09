@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import type { CookieOptions } from "hamur/server"
 
 export interface FlowCookie {
@@ -20,7 +21,8 @@ export async function flowCookie(options: {
   const flow = options.flow ?? "oauth"
   const plainDev = options.dev && options.protocol === "http:"
   if (options.formPost && plainDev) {
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E5113",
       '@hamur/auth: oauthHandler with responseMode "form_post" needs https under hamur dev: its flow cookie is SameSite=None, which a browser drops without Secure; set devServer.https',
     )
   }

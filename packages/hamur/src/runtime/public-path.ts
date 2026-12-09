@@ -3,6 +3,7 @@ import { CSP_BASE_POLICY } from "../config/defaults.ts"
 import type { ResolvedCsp } from "../config/types.ts"
 import { MANIFEST_FILE } from "../shared/manifest.ts"
 import { basePathError, basePathOf, cdnURLError, cdnURLOf, originError, publicPathOf } from "../shared/public-url.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { siteOrigin } from "../shared/site.ts"
 
 /** `app.baseURL` at server start, `HAMUR_APP_BASE_URL` when `experimental.runtimeBaseURL` lets it replace the build's. */
@@ -10,7 +11,7 @@ export function startBaseURL(built: string, env: Record<string, string | undefin
   const value = runtimeBaseURL ? env.HAMUR_APP_BASE_URL : undefined
   if (value === undefined || value === "") return built
   const base = basePathOf(value)
-  if (base === undefined) throw new Error(basePathError("HAMUR_APP_BASE_URL", value))
+  if (base === undefined) throw new DiagnosticError("HAMUR_E2119", basePathError("HAMUR_APP_BASE_URL", value))
   return base
 }
 
@@ -22,7 +23,7 @@ export function startOrigin(
   const value = env.HAMUR_ORIGIN
   if (value === undefined || value === "") return siteOrigin(configured)
   const origin = siteOrigin(value)
-  if (origin === undefined) throw new Error(originError("HAMUR_ORIGIN", value))
+  if (origin === undefined) throw new DiagnosticError("HAMUR_E2120", originError("HAMUR_ORIGIN", value))
   return origin
 }
 
@@ -44,7 +45,7 @@ export function startPublicPath(
   else if (value === "") prefix = publicPathOf(baseURL, buildAssetsDir)
   else {
     const cdn = cdnURLOf(value)
-    if (cdn === undefined) throw new Error(cdnURLError("HAMUR_APP_CDN_URL", value))
+    if (cdn === undefined) throw new DiagnosticError("HAMUR_E2121", cdnURLError("HAMUR_APP_CDN_URL", value))
     prefix = publicPathOf(cdn, buildAssetsDir)
   }
   return prefix === built ? undefined : prefix

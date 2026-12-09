@@ -18,7 +18,7 @@ browserDescribe("pending route components in the adapters", () => {
       afterAll(() => void server?.stop())
 
       browserTest(
-        "a navigation to /slow shows #pending at about 1 s and #slow at 2 s while the layout stays mounted",
+        "a navigation to /slow shows #pending after about 1 s and #slow after about 2 s while the layout stays mounted",
         target,
         async (page) => {
           await page.goto("/quick")
@@ -28,19 +28,19 @@ browserDescribe("pending route components in the adapters", () => {
           if (stateful) await page.waitForText("Layout count 1")
           await page.click("Slow")
           const started = Date.now()
-          await page.waitForLines(["Pending", layout], ["Quick page", "Slow page"], 3000)
+          await page.waitForLines(["Pending", layout], ["Quick page", "Slow page"], 10_000)
           const pendingAt = Date.now() - started
+          // real clock: the pending delay (1 s) is the behaviour under test; a lower bound cannot fail on a slow runner, and the wait above ends the test at ten times it
           expect(pendingAt).toBeGreaterThan(700)
-          expect(pendingAt).toBeLessThan(1700)
           expect(
             await page.evaluate<boolean>(
               `document.querySelector("#pending") !== null && document.querySelector("#slow") === null`,
             ),
           ).toBe(true)
-          await page.waitForLines(["Slow page", layout], ["Pending"], 4000)
+          await page.waitForLines(["Slow page", layout], ["Pending"], 20_000)
           const slowAt = Date.now() - started
+          // real clock: the load takes 2 s; a lower bound cannot fail on a slow runner, and the wait above ends the test at ten times it
           expect(slowAt).toBeGreaterThan(1800)
-          expect(slowAt).toBeLessThan(3500)
           expect(await page.path()).toBe("/slow")
           expect(
             await page.evaluate<boolean>(

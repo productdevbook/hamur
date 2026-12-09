@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { parseMarkdown } from "hamur/markdown"
+import { jsxOf } from "../../packages/hamur/src/build/source-scan.ts"
 import { documentedNames, entryPoints, exportNames } from "../../scripts/check-api-docs.ts"
 import { docsEntries } from "./build/docs-loader.ts"
 import { publishedId } from "./lib/heading-id.ts"
@@ -159,7 +160,7 @@ describe("the agent page", () => {
     const adapters = entryPoints(repo).find((entry) => entry.name === "@hamur/adapter-*")!
     const listed = new Set(
       await Promise.all(
-        adapters.indexes.map(async (index) => exportNames(await Bun.file(join(repo, index)).text())),
+        adapters.indexes.map(async (index) => exportNames(await Bun.file(join(repo, index)).text(), jsxOf(index))),
       ).then((lists) => lists.flat()),
     )
     for (const name of documentedNames(await Bun.file(join(repo, adapters.page)).text())) listed.add(name)

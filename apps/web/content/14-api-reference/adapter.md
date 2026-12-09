@@ -111,7 +111,7 @@ function clientComponentModule(
 
 ### `serverComponentProps`, `serverComponentAttributes`, `takeServerHTML`, `setServerHTML`, `emptyServerHTML`, `fetchServerComponent`, `ServerComponentView`
 
-For the wrappers of server-only components. `serverComponentProps(name, props, children?)` is the props as the payload serializer writes them, the text the endpoint reads; `children` true throws `<Name>.server takes no children; pass data as props`, and a prop the serializer refuses, or one the endpoint's reader would refuse (a shared or cyclic object, a RegExp, a BigInt, an Error, a promise, a transport type), throws `Prop "onClick" of <Name>.server cannot be serialized`. The endpoint reads props with `parseServerComponentProps`: plain JSON plus `undefined`, `NaN`, `±Infinity`, `-0`, `Date`, `URL`, `Map` and `Set`, at most 64 deep, no back-reference and no app reviver. Call it on the server render too, so a prop that would fail in the browser fails the first SSR. At start the core reads the HTML of each `hamur-component[uid]` under the root; `takeServerHTML(app, uid, name?)` returns it once, through the core's Trusted Types policy, or `undefined`. Pass the wrapper's `name`: for a server-only page (`page:<route name>`) it returns the markup the navigator took from the page's document on every mount, so a page wrapper never fetches. `serverComponentAttributes(name)` is the attributes the wrapper's element carries beside `name` and `uid`, on the server and in the browser: `{ "data-hamur-page": "" }` for a page, by which the navigator finds the page's markup in its document, else `{}`. `setServerHTML(node, html)` writes server HTML into a wrapper element through the same policy, for a client wrapper that sets `innerHTML` itself; `emptyServerHTML()` returns empty HTML through the policy, for a library that assigns `dangerouslySetInnerHTML` to a new element itself, or `""` where Trusted Types are off. `fetchServerComponent(app, name, props, signal?)` requests `GET <baseURL>_hamur/components/<Name>?props=<props>`, or `POST` with the props as the body when that URL passes 2048 bytes, adds each stylesheet of the answer once, and resolves with the HTML (through the policy) and the head input the component pushed; a failed answer rejects with a `HamurError` of its status.
+For the wrappers of server-only components. `serverComponentProps(name, props, children?)` is the props as the payload serializer writes them, the text the endpoint reads; `children` true throws `<Name>.server takes no children; pass data as props`, and a prop the serializer refuses, or one the endpoint's reader would refuse (a shared or cyclic object, a RegExp, a BigInt, an Error, a promise, a transport type), throws `Prop "onClick" of <Name>.server cannot be serialized`. The endpoint reads props with `parseServerComponentProps`: plain JSON plus `undefined`, `NaN`, `±Infinity`, `-0`, `Date`, `URL`, `Map` and `Set`, at most 64 deep, no back-reference and no app reviver. Call it on the server render too, so a prop that would fail in the browser fails the first SSR. At start the core reads the HTML of each `hamur-component[uid]` under the root; `takeServerHTML(app, uid, name?)` returns it once per element of that `uid`, in document order, through the core's Trusted Types policy, or `undefined`. Pass the wrapper's `name`: for a server-only page (`page:<route name>`) it returns the markup the navigator took from the page's document on every mount, so a page wrapper never fetches. `serverComponentAttributes(name)` is the attributes the wrapper's element carries beside `name` and `uid`, on the server and in the browser: `{ "data-hamur-page": "" }` for a page, by which the navigator finds the page's markup in its document, else `{}`. `setServerHTML(node, html)` writes server HTML into a wrapper element through the same policy, for a client wrapper that sets `innerHTML` itself; `emptyServerHTML()` returns empty HTML through the policy, for a library that assigns `dangerouslySetInnerHTML` to a new element itself, or `""` where Trusted Types are off. `fetchServerComponent(app, name, props, signal?)` requests `GET <baseURL>_hamur/components/<Name>?props=<props>`, or `POST` with the props as the body when that URL passes 2048 bytes, adds each stylesheet of the answer once, and resolves with the HTML (through the policy) and the head input the component pushed; a failed answer rejects with a `HamurError` of its status.
 
 ```ts
 function serverComponentProps(name: string, props: Record<string, unknown>, children?: boolean): string
@@ -165,15 +165,18 @@ sanitizeSvg('<path d="M0 0h24" onclick="x()"/><script>x()</script>')
 // [{ tag: "path", attrs: { d: "M0 0h24" }, children: [] }]
 ```
 
-### `diagnosticURL`, `DiagnosticCode`
+### `diagnosticURL`, `DiagnosticCode`, `DiagnosticError`
 
 `diagnosticURL(code)` is the docs page of a diagnostic code, `https://server.hamur.dev/errors/<code>`; `DiagnosticCode` is the union of every code. An adapter's built-in error page links it under the message when the error has a `code`, behind `import.meta.dev`, so a production client holds neither the link nor the URL.
 
+`DiagnosticError` is the class of `hamur/kit`, for an error an adapter's hook or component throws because of the app's code, on the server and in the browser. Its message is `[<at>: ]<code> <text>; see <url>`, and `[<at>: ]<code> <text>` in a production client, which holds no docs URL; `code`, `text` and `at` are the same everywhere. A client bundle that imports it holds none of Hamur's table of codes.
+
 ```ts
-import { diagnosticURL } from "hamur/adapter"
+import { DiagnosticError, diagnosticURL } from "hamur/adapter"
 
 diagnosticURL("HAMUR_E3015")
 // "https://server.hamur.dev/errors/HAMUR_E3015"
+throw new DiagnosticError("HAMUR_E4001", "useRoute() must be called inside a Hamur app")
 ```
 
 ### `svgCode`, `SvgCode`

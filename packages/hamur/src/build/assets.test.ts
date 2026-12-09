@@ -212,7 +212,7 @@ test("a CSS url(/…) that names no file of public/ fails the build and says whe
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
   await expect(buildClient(hamur)).rejects.toThrow(
-    "app/pages/styles/root.css: HAMUR_E1346 url(/fonts/x.woff2) names no file of public/; put the file at public/fonts/x.woff2, or write a path relative to the stylesheet",
+    "app/pages/styles/root.css: HAMUR_E1349 url(/fonts/x.woff2) names no file of public/; put the file at public/fonts/x.woff2, or write a path relative to the stylesheet",
   )
 })
 

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { createHead } from "../app/head.ts"
 import { createEvent } from "../server/event.ts"
 import { stringify } from "../shared/serialize.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import {
   mergeHeadInputs,
   recordingHead,
@@ -132,7 +133,7 @@ test("propsSchema answers 400 on invalid props, with the issues in dev only", as
     data: { issues: [{ path: ["code"], message: "code must be a string" }] },
   })
   await expect(serverComponentInput(get("{}"), "Highlight", { default: null, propsSchema: {} }, false)).rejects.toThrow(
-    "propsSchema of server-only component Highlight must be a Standard Schema",
+    diagnostic("HAMUR_E2090", "propsSchema of server-only component Highlight must be a Standard Schema"),
   )
 })
 

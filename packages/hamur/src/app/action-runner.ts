@@ -1,6 +1,7 @@
 import { isActionFailure, fail, type ActionFailure } from "./action.ts"
 import { logClient } from "./client-log.ts"
 import { toHamurError, type HamurError } from "./error.ts"
+import { getFunctionPage } from "./function-page.ts"
 import { reportRun, startRun, storeKey, type PendingRun } from "./optimistic.ts"
 import { isRedirect } from "./redirect.ts"
 import type { Handler } from "./server-function.ts"
@@ -134,6 +135,7 @@ export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunner
       signal.throwIfAborted()
       if (snapshot.error || snapshot.failure) set({ error: undefined, failure: undefined })
       report()
+      if (config.options().refresh ?? fn.method !== "GET") getFunctionPage()?.loadRefresh?.()
       let value: O
       try {
         value = await (fn as unknown as (input: I, init: { signal: AbortSignal }) => Promise<O>)(input, { signal })

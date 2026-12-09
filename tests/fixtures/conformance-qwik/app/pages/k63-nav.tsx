@@ -1,0 +1,26 @@
+import { component$ } from "@qwik.dev/core"
+import { Link } from "@hamur/adapter-qwik"
+
+export default component$(() => (
+  <main>
+    <h1>K63 nav</h1>
+    <p>
+      <Link to="/items/12">K63 integer</Link>
+    </p>
+    <p>
+      <Link to="/items/abc">K63 slug</Link>
+    </p>
+    <p>
+      <Link to="/k63-validate/12">K63 validate ok</Link>
+    </p>
+    <p>
+      <Link to="/k63-validate/abc">K63 validate refused</Link>
+    </p>
+    <p>
+      <Link to="/k63-params/12">K63 params ok</Link>
+    </p>
+    <p>
+      <Link to="/k63-params/abc">K63 params refused</Link>
+    </p>
+  </main>
+))

@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import type { ResolvedBlobDriver } from "../types.ts"
 
 /** The driver of this run: `prerender` (`blob.dev`, else the build's driver) while prerendering, else `config`. */
@@ -7,10 +8,11 @@ export function chooseDriver(
   prerender: ResolvedBlobDriver | null,
 ): ResolvedBlobDriver {
   const chosen = prerendering ? prerender : config
-  if (!chosen) throw new Error("@hamur/blob has no driver for this preset; set blob.driver")
+  if (!chosen) throw new DiagnosticError("HAMUR_E5212", "@hamur/blob has no driver for this preset; set blob.driver")
   // the prerender runs the server in the build's Bun process, where no R2 binding exists
   if (prerendering && chosen.driver === "cloudflare-r2") {
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E5213",
       '@hamur/blob: the "cloudflare-r2" driver cannot run in the prerender (it runs on: cloudflare); set blob.dev',
     )
   }

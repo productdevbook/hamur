@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { existsSync } from "node:fs"
 import { dirname, isAbsolute, join, resolve, sep } from "node:path"
 import type {
@@ -67,7 +68,8 @@ export function useTestLoader(): Promise<TestLoader> {
   const registered = registry[KEY]
   if (registered) {
     if (registered.rootDir !== rootDir)
-      throw new Error(
+      throw new DiagnosticError(
+        "HAMUR_E1345",
         `hamur/test: the test preload serves ${registered.rootDir}; run the tests of ${rootDir} in their own bun test run`,
       )
     return registered.loader

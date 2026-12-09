@@ -6,12 +6,14 @@ import { formatLinkFindings } from "../shared/link-report.ts"
 import { PROBE_FILE } from "../dev/watch.ts"
 import { buildLogger } from "../log/index.ts"
 import { compressPublic } from "../presets/compress.ts"
+import { warnOutputLimit } from "../presets/output-limit.ts"
 import { writePublicAssets } from "../presets/public-assets.ts"
 import { hasRewriter, rewriteHTMLProblems } from "./rewrite-html.ts"
 import {
   checkPreset,
   getPreset,
   hasEdgeRule,
+  outputLimitOf,
   presetContext,
   presetSource,
   runtimeName,
@@ -48,6 +50,7 @@ import { keepBuilds } from "./skew.ts"
 import { routeManifest } from "./modules.ts"
 import { scriptsWarnings } from "./scripts.ts"
 import type { BuildOutputs, HamurContext, Manifest } from "./context.ts"
+import { buildIdOf } from "../runtime/build-id.ts"
 import { copyServerAssets, serverAssetsWarning } from "./server-assets.ts"
 import { writeAnalyze, type RouteInsight } from "./analyze.ts"
 import { writeLicenses } from "./license.ts"
@@ -122,6 +125,7 @@ async function compile(
   if (deploymentId) hamur.manifest.deploymentId = deploymentId
   if (client.specifiers) hamur.manifest.routeManifest = routeManifest(hamur, client.specifiers)
   await hamur.hooks.callHook("build:manifest", hamur.manifest, { metafile: client.output.metafile! })
+  hamur.buildId = await buildIdOf(hamur.manifest)
   emitIcons(hamur)
   emitMetadataImages(hamur)
   await trace.step("close-unreached", () => closeUnreachedHandlers(hamur, clientOutDir(hamur)))
@@ -314,6 +318,7 @@ async function runSteps(
   if (lookup && !lookup.restored) log.debug(`Build cache: miss, ${lookup.reason}`)
   if (cache && lookup?.restored) {
     hamur.manifest = (await Bun.file(join(serverOutDir(hamur), "manifest.json")).json()) as Manifest
+    hamur.buildId = await buildIdOf(hamur.manifest)
     await trace.step("close-unreached", () => closeUnreachedHandlers(hamur, clientOutDir(hamur)))
     const sizesArgs: TraceArgs = {}
     sizes = await trace.step("client-sizes", () => clientSizes(hamur, sizesArgs), sizesArgs)
@@ -442,6 +447,10 @@ async function runSteps(
     const finalize = preset.finalize
     if (finalize)
       await trace.step("output/finalize", async () => finalize(await presetContext(hamur, prerendered.pages)))
+    if (preset.limits)
+      await trace.step("output/limit", () =>
+        warnOutputLimit({ ...preset, ...outputLimitOf(options) }, options.outputDir),
+      )
     if (checkPass) await checkLinksPass(hamur, preset, debug)
     if (preset.prerender) await rm(serverOutDir(hamur), { recursive: true, force: true })
   })

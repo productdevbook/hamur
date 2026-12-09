@@ -3,7 +3,8 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import type * as QwikOptimizer from "@qwik.dev/core/optimizer"
 import type { Diagnostic, Optimizer, TransformModulesOptions } from "@qwik.dev/core/optimizer"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
-import { useLogger } from "hamur/kit"
+import { dropDevOnly } from "hamur/adapter/build"
+import { DiagnosticError, useLogger } from "hamur/kit"
 import { sourceDirsOf, stateOf } from "./build-state.ts"
 
 /** The experiments the adapter renders with; every other `__EXPERIMENTAL__.<name>` reads `false`. */
@@ -14,7 +15,7 @@ export const SEGMENT = /\.(?:tsx|jsx|ts|mts|js|mjs|mdx)_\w+\.js$/
 const RELATIVE_IMPORT = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)(["'])(\.\.?\/[^"'\n]*)\2/g
 const CORE_DIST = /[\\/]node_modules[\\/]@qwik\.dev[\\/]core[\\/]dist[\\/][^\\/]+\.mjs$/
 const QWIK_LIBRARY = /[\\/]node_modules[\\/].+\.qwik\.mjs$/
-const JSX_FILE = /\.[jt]sx$/
+const JSX_FILE = /\.(?:[jt]sx|mdx)$/
 const QWIK_CALL = /\$[(<]/
 const SERVER_QRL = /\bserverQrl\(/
 const DEV_QRL = /\bconst (\w+) = \/\*#__PURE__\*\/ _noopQrlDEV\("(\w+)"/g
@@ -84,7 +85,7 @@ export function optimizeFilter(ctx: Pick<AdapterBuildContext, "rootDir" | "build
   const inApp = "(?!(?:.*[\\\\/])?node_modules[\\\\/])"
   const skipped = `(?!.*(?:\\.load\\.[cm]?ts|\\.d\\.[cm]?ts|${SEGMENT.source.slice(0, -1)})$)`
   return new RegExp(
-    `^${generated}${skipped}(?:(?:${dirs})[\\\\/]${inApp}.+\\.(?:tsx|jsx|ts|mts|js|mjs)${own}|.*${QWIK_LIBRARY.source.slice(0, -1)}|.*${CORE_DIST.source.slice(0, -1)})$`,
+    `^${generated}${skipped}(?:(?:${dirs})[\\\\/]${inApp}.+\\.(?:tsx|jsx|ts|mts|js|mjs|mdx)${own}|.*${QWIK_LIBRARY.source.slice(0, -1)}|.*${CORE_DIST.source.slice(0, -1)})$`,
   )
 }
 
@@ -167,7 +168,7 @@ export function optimizerOf(rootDir: string): Promise<Optimizer> {
 }
 
 const ENTRY_KINDS: Array<[RegExp, string]> = [
-  [/^pages[\\/].+\.[jt]sx$/, "page"],
+  [/^pages[\\/].+\.(?:[jt]sx|mdx)$/, "page"],
   [/^layouts[\\/].+\.[jt]sx$/, "layout"],
   [/^app\.[jt]sx$/, "app root"],
   [/^error\.[jt]sx$/, "error page"],
@@ -237,7 +238,8 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
     filter: { id: optimizeFilter(ctx) },
     async transform(code, { id }) {
       const library = QWIK_LIBRARY.test(id)
-      const replaced = withExperiments(code)
+      const source = ctx.dev || library ? code : dropDevOnly(code, "@hamur/adapter-qwik", "markup")
+      const replaced = withExperiments(source)
       if (!library && (CORE_DIST.test(id) || (!JSX_FILE.test(id) && !QWIK_CALL.test(replaced))))
         return replaced === code ? null : replaced
       const given = asGiven([ctx.rootDir, ...sourceDirsOf(ctx)], id)
@@ -258,18 +260,24 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
         ...options,
       })
       const errors = output.diagnostics.filter((diagnostic) => diagnostic.category !== "warning")
-      if (errors.length) throw new Error(errors.map(diagnosticLine).join("\n"))
+      if (errors.length) throw new DiagnosticError("HAMUR_E4703", errors.map(diagnosticLine).join("\n"))
       for (const warning of output.diagnostics.filter((diagnostic) => diagnostic.category === "warning"))
         useLogger("qwik").warn(diagnosticLine(warning))
       const parent = output.modules.find((module) => module.segment === null)
       if (!parent) throw new Error(`@hamur/adapter-qwik: the optimizer emitted no module for ${path}`)
       if (!library) {
         if (client && output.modules.some((module) => SERVER_QRL.test(module.code)))
-          throw new Error(`${path}: server$ is Qwik Router's; call a handler through #server instead`)
+          throw new DiagnosticError(
+            "HAMUR_E4704",
+            `${path}: server$ is Qwik Router's; call a handler through #server instead`,
+          )
         const kind = entryKind(sourceDirsOf(ctx), given)
         const found = kind && defaultExportFound(parent.code)
         if (kind && found)
-          throw new Error(`${path}: the default export of a Qwik ${kind} must be a component$ (found: ${found})`)
+          throw new DiagnosticError(
+            "HAMUR_E4705",
+            `${path}: the default export of a Qwik ${kind} must be a component$ (found: ${found})`,
+          )
       }
       if (segments)
         for (const module of output.modules) {

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
-import { lineOf, mask, sourceFiles } from "./lib/source.ts"
+import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
+import { lineOf, sourceFiles } from "./lib/source.ts"
 
 export interface Violation {
   file: string
@@ -38,7 +39,7 @@ export function checkConsole(root: string, pending: readonly string[] = PENDING)
       ALLOWED.some((entry) => (entry.endsWith("/") ? name.startsWith(entry) : name === entry))
     )
       continue
-    const masked = mask(readFileSync(file, "utf8"), false)
+    const masked = mask(readFileSync(file, "utf8"), { jsx: jsxOf(file) })
     const matches = [...masked.matchAll(CONSOLE)]
     if (!matches.length) continue
     if (pending.includes(name)) {

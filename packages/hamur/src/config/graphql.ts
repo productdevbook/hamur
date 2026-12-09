@@ -1,3 +1,4 @@
+import { ConfigError } from "./errors.ts"
 /** `server.graphql`. */
 export interface GraphQLConfig {
   path?: string
@@ -56,34 +57,43 @@ export function resolveGraphQL(
   { dev, maxBodySize, openapiPath }: ResolveGraphQLOptions,
 ): false | ResolvedGraphQLConfig {
   if (value === false || value === undefined) return false
-  if (value !== true && !isObject(value)) throw new TypeError("server.graphql must be true, false or an object")
+  if (value !== true && !isObject(value))
+    throw new ConfigError("HAMUR_E0252", "server.graphql must be true, false or an object")
   const config: GraphQLConfig = value === true ? {} : (value as GraphQLConfig)
 
   const path = config.path ?? DEFAULT_GRAPHQL_PATH
   if (typeof path !== "string" || !path.startsWith("/") || /[?#]/.test(path)) {
-    throw new TypeError(`server.graphql.path must start with "/", hold no "?" or "#"; got ${JSON.stringify(path)}`)
+    throw new ConfigError(
+      "HAMUR_E0253",
+      `server.graphql.path must start with "/", hold no "?" or "#"; got ${JSON.stringify(path)}`,
+    )
   }
   if (path === openapiPath)
-    throw new TypeError(
+    throw new ConfigError(
+      "HAMUR_E0254",
       `server.graphql.path and server.openapi.path are both ${JSON.stringify(path)}; they must differ`,
     )
 
   const documents = config.documents ?? "any"
   if (documents !== "any" && documents !== "trusted")
-    throw new TypeError(`server.graphql.documents must be "any" or "trusted"; got ${JSON.stringify(documents)}`)
+    throw new ConfigError(
+      "HAMUR_E0255",
+      `server.graphql.documents must be "any" or "trusted"; got ${JSON.stringify(documents)}`,
+    )
 
   for (const key of ["introspection", "suggestions", "maskErrors"] as const) {
     if (config[key] !== undefined && typeof config[key] !== "boolean")
-      throw new TypeError(`server.graphql.${key} must be a boolean`)
+      throw new ConfigError("HAMUR_E0252", `server.graphql.${key} must be a boolean`)
   }
 
   const given = config.limits ?? {}
-  if (!isObject(given)) throw new TypeError("server.graphql.limits must be an object")
+  if (!isObject(given)) throw new ConfigError("HAMUR_E0252", "server.graphql.limits must be an object")
   const limit = (key: "depth" | "cost" | "aliases" | "tokens", fallback: number): number | false => {
     const entry = given[key]
     if (entry === undefined) return fallback
     if (entry !== false && !isPositiveInteger(entry))
-      throw new TypeError(
+      throw new ConfigError(
+        "HAMUR_E0255",
         `server.graphql.limits.${key} must be a positive integer or false; got ${JSON.stringify(entry)}`,
       )
     return entry
@@ -92,7 +102,10 @@ export function resolveGraphQL(
     const entry = given[key]
     if (entry === undefined) return fallback
     if (!isPositiveInteger(entry))
-      throw new TypeError(`server.graphql.limits.${key} must be a positive integer; got ${JSON.stringify(entry)}`)
+      throw new ConfigError(
+        "HAMUR_E0255",
+        `server.graphql.limits.${key} must be a positive integer; got ${JSON.stringify(entry)}`,
+      )
     return entry
   }
   const limits = {
@@ -104,29 +117,34 @@ export function resolveGraphQL(
     listSize: size("listSize", 10),
   }
   if (limits.documentBytes > maxBodySize) {
-    throw new TypeError(
+    throw new ConfigError(
+      "HAMUR_E0256",
       `server.graphql.limits.documentBytes (${limits.documentBytes}) is above server.maxBodySize (${maxBodySize})`,
     )
   }
 
   const cost = config.cost ?? {}
-  if (!isObject(cost)) throw new TypeError("server.graphql.cost must be an object of schema coordinate to cost")
+  if (!isObject(cost))
+    throw new ConfigError("HAMUR_E0252", "server.graphql.cost must be an object of schema coordinate to cost")
   for (const [key, entry] of Object.entries(cost)) {
     if (!COORDINATE.test(key))
-      throw new TypeError(
+      throw new ConfigError(
+        "HAMUR_E0257",
         `server.graphql.cost key ${JSON.stringify(key)} is not a schema coordinate; use "Type" or "Type.field"`,
       )
     if (typeof entry !== "number" || !Number.isFinite(entry) || entry < 0)
-      throw new TypeError(
+      throw new ConfigError(
+        "HAMUR_E0255",
         `server.graphql.cost[${JSON.stringify(key)}] must be a number of 0 or more; got ${JSON.stringify(entry)}`,
       )
   }
 
   const cache = config.cache ?? {}
-  if (!isObject(cache)) throw new TypeError("server.graphql.cache must be an object")
+  if (!isObject(cache)) throw new ConfigError("HAMUR_E0252", "server.graphql.cache must be an object")
   const documentsCache = cache.documents ?? 1000
   if (typeof documentsCache !== "number" || !Number.isInteger(documentsCache) || documentsCache < 0) {
-    throw new TypeError(
+    throw new ConfigError(
+      "HAMUR_E0255",
       `server.graphql.cache.documents must be an integer of 0 or more; got ${JSON.stringify(documentsCache)}`,
     )
   }
@@ -136,7 +154,8 @@ export function resolveGraphQL(
     heartbeat !== false &&
     (typeof heartbeat !== "number" || !Number.isInteger(heartbeat) || heartbeat < 0 || heartbeat > 2147483647)
   ) {
-    throw new TypeError(
+    throw new ConfigError(
+      "HAMUR_E0255",
       `server.graphql.heartbeat must be false or an integer from 0 to 2147483647 milliseconds; got ${JSON.stringify(heartbeat)}`,
     )
   }

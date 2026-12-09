@@ -5,6 +5,7 @@ import { createError, forbidden, isHamurError, notFound, type HamurError } from 
 import { serverFunctionStub, type Handler } from "../app/server-function.ts"
 import { createEvent } from "../server/event.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { defineHandler, nameServerFunction } from "./function.ts"
 import { createAppHandler } from "./handler.ts"
 
@@ -233,9 +234,19 @@ test("useAction's error is the stub's, so the guard narrows it", async () => {
 test("errors maps a status from 400 to 599 to a Standard Schema, else the definition throws", () => {
   const define = (errors: unknown) => () => defineHandler({ errors, handler: () => 1 } as never)
   expect(define({ 404: schema<{ id: string }>(), 599: schema<null>() })).not.toThrow()
-  expect(define([schema()])).toThrow(new TypeError("errors must be an object of statuses to Standard Schemas"))
-  expect(define({ 200: schema() })).toThrow(new TypeError('errors key "200" must be a status from 400 to 599'))
-  expect(define({ "4e2": schema() })).toThrow(new TypeError('errors key "4e2" must be a status from 400 to 599'))
-  expect(define({ "0409": schema() })).toThrow(new TypeError('errors key "0409" must be a status from 400 to 599'))
-  expect(define({ 404: { id: "string" } })).toThrow(new TypeError("errors[404] must be a Standard Schema"))
+  expect(define([schema()])).toThrow(
+    new DiagnosticError("HAMUR_E2096", "errors must be an object of statuses to Standard Schemas"),
+  )
+  expect(define({ 200: schema() })).toThrow(
+    new DiagnosticError("HAMUR_E2096", 'errors key "200" must be a status from 400 to 599'),
+  )
+  expect(define({ "4e2": schema() })).toThrow(
+    new DiagnosticError("HAMUR_E2096", 'errors key "4e2" must be a status from 400 to 599'),
+  )
+  expect(define({ "0409": schema() })).toThrow(
+    new DiagnosticError("HAMUR_E2096", 'errors key "0409" must be a status from 400 to 599'),
+  )
+  expect(define({ 404: { id: "string" } })).toThrow(
+    new DiagnosticError("HAMUR_E2090", "errors[404] must be a Standard Schema"),
+  )
 })

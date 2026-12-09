@@ -1,5 +1,5 @@
 import { createElement, use, useContext, useId, type ComponentType, type ReactNode } from "react"
-import { ISLAND_ELEMENT, renderIsland, type IslandOn } from "hamur/adapter"
+import { DiagnosticError, ISLAND_ELEMENT, renderIsland, type IslandOn } from "hamur/adapter"
 import { AppContextContext } from "./context.ts"
 
 const isServer = typeof window === "undefined"
@@ -32,7 +32,7 @@ export function Island<P extends object>({
   persistProps,
 }: IslandProps<P>): ReactNode {
   const app = useContext(AppContextContext)
-  if (!app) throw new Error("Island must be rendered inside a Hamur app")
+  if (!app) throw new DiagnosticError("HAMUR_E4001", "Island must be rendered inside a Hamur app")
   const id = useId()
   // In the browser an Island only runs inside an island that hydrates: the server HTML stays and the inner element hydrates it as its own root.
   if (!isServer) return createElement(ISLAND_ELEMENT, { suppressHydrationWarning: true, dangerouslySetInnerHTML: KEPT })

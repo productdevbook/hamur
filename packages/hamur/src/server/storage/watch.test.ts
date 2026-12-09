@@ -378,19 +378,29 @@ test("an overlay reports a change another process made in one of its layers", as
   )
   const storage = createStorage(driver)
   const { events, unwatch } = recorder(storage)
-  await createStorage(fsDriver({ base: lower })).setItem("a", 1)
-  await sleep(150)
-  expect(events).toEqual([["update", "a"]])
+  const other = (base: string) => createStorage(fsDriver({ base }))
+  const reported = () => events.filter(([, key]) => key === "a")
+  const seen = (key: string) => events.some(([, name]) => name === key)
+  for (let n = 0; !seen("probe"); n++) {
+    await other(lower).setItem("probe", n)
+    await sleep(50)
+    if (n >= 100) throw new Error("Timed out waiting for the overlay to report a probe write")
+  }
+  await other(lower).setItem("a", 1)
+  await until(() => reported().length === 1, "the update of a from the lower layer", 5_000)
+  expect(reported()).toEqual([["update", "a"]])
   await storage.setItem("a", 2)
-  await createStorage(fsDriver({ base: lower })).setItem("a", 3)
-  await sleep(150)
-  expect(events).toEqual([
+  await other(lower).setItem("a", 3)
+  await other(lower).setItem("fence", 1)
+  await until(() => seen("fence"), "the event after the shadowed write", 5_000)
+  expect(reported()).toEqual([
     ["update", "a"],
     ["update", "a"],
   ])
   await storage.removeItem("a")
-  await sleep(150)
-  expect(events.at(-1)).toEqual(["remove", "a"])
+  await other(top).setItem("fence-top", 1)
+  await until(() => seen("fence-top"), "the event after the removal", 5_000)
+  expect(reported().at(-1)).toEqual(["remove", "a"])
   unwatch()
   await driver.dispose?.()
 })

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { relative, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { DEFINE } from "../build/door.ts"
-import { closing, findCalls, mask, members } from "../build/source-scan.ts"
+import { closing, findCalls, jsxOf, mask, members } from "../build/source-scan.ts"
 import { buildLogger } from "../log/index.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -43,7 +43,7 @@ export function readSocketKeys(file: string, name: string): Map<string, string> 
   } catch {
     return undefined
   }
-  return socketKeys(source, name)
+  return socketKeys(source, name, jsxOf(file))
 }
 
 /**
@@ -70,8 +70,8 @@ export function logUnreadSockets(routes: SocketRoute[]): void {
 }
 
 /** The keys of the `websocket` object literal of the definition `name` in `source`, each with its value's source text. */
-export function socketKeys(source: string, name: string): Map<string, string> | undefined {
-  const masked = mask(source)
+export function socketKeys(source: string, name: string, jsx: boolean): Map<string, string> | undefined {
+  const masked = mask(source, { jsx })
   const declared = new RegExp(
     name === "default"
       ? `(?<![\\w$.])export\\s+default\\s+(?=${DEFINE}(?![\\w$]))`

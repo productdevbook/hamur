@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { diagnostic } from "hamur/server/internal"
 import { createHash } from "node:crypto"
 import { createBlobStore } from "../runtime/store.ts"
 import { createR2Driver, type R2Bucket, type R2Object } from "./cloudflare-r2.ts"
@@ -212,4 +213,14 @@ test("the multipart steps use R2's native upload: create, uploadPart and complet
     status: 400,
     message: "Invalid upload request",
   })
+})
+
+test("a binding that is not in env throws when the driver first runs", async () => {
+  const driver = createR2Driver({ driver: "cloudflare-r2", binding: "BLOB", base: "" }, async () => ({}))
+  await expect(driver.head("x")).rejects.toThrow(
+    diagnostic(
+      "HAMUR_E5209",
+      'The cloudflare-r2 blob driver found no R2 binding "BLOB" in env (blob.binding; declare it in r2_buckets of the wrangler config)',
+    ),
+  )
 })

@@ -68,72 +68,75 @@ async function devOnlyStays(page: Page): Promise<void> {
 
 /** The six adapters whose first render differs by Date.now(); the angular adapter reports what Angular itself detects, below. */
 for (const library of LIBRARIES.filter((name) => name !== "angular")) {
-  browserDescribe(`hydration mismatch report · ${library}`, () => {
-    let server: Awaited<ReturnType<typeof dev>> | undefined
-    beforeAll(
-      async () =>
-        void (server = await dev(library, async (root) => {
-          await Bun.write(join(root, CLOCK[library]!.file), CLOCK[library]!.source)
-        })),
-      SERVER_TIMEOUT,
-    )
-    afterAll(() => server?.stop())
-    const target = {
-      label: `${library}-hydration-mismatch`,
-      origin: () => server!.origin,
-      output: () => server?.output() ?? "",
-    }
+  browserDescribe(
+    `hydration mismatch report · ${library}`,
+    () => {
+      let server: Awaited<ReturnType<typeof dev>> | undefined
+      beforeAll(
+        async () =>
+          void (server = await dev(library, async (root) => {
+            await Bun.write(join(root, CLOCK[library]!.file), CLOCK[library]!.source)
+          })),
+        SERVER_TIMEOUT,
+      )
+      afterAll(() => server?.stop())
+      const target = {
+        label: `${library}-hydration-mismatch`,
+        origin: () => server!.origin,
+        output: () => server?.output() ?? "",
+      }
 
-    browserTest(
-      "a page that renders Date.now() gives exactly one report, in the console, the terminal, the counter, the page hook and the overlay",
-      target,
-      async (page) => {
-        await page.goto("/clock")
-        await page.waitFor(
-          () => counter(page),
-          (count) => count === 1,
-          "window.__hamur_hydration to reach 1",
-        )
-        await page.waitFor(
-          async () => server!.output(),
-          (text) =>
-            /\[hamur\] HAMUR_W1241 hydration mismatch in \S+ at #__hamur.* \(clock\); see \S+\/errors\/HAMUR_W1241/.test(
-              text,
-            ),
-          "the terminal line",
-        )
-        await Bun.sleep(500)
-        expect(await counter(page)).toBe(1)
+      browserTest(
+        "a page that renders Date.now() gives exactly one report, in the console, the terminal, the counter, the page hook and the overlay",
+        target,
+        async (page) => {
+          await page.goto("/clock")
+          await page.waitFor(
+            () => counter(page),
+            (count) => count === 1,
+            "window.__hamur_hydration to reach 1",
+          )
+          await page.waitFor(
+            async () => server!.output(),
+            (text) =>
+              /\[hamur\] HAMUR_W1241 hydration mismatch in \S+ at #__hamur.* \(clock\); see \S+\/errors\/HAMUR_W1241/.test(
+                text,
+              ),
+            "the terminal line",
+          )
+          await Bun.sleep(500)
+          expect(await counter(page)).toBe(1)
 
-        const lines = reportLines(page)
-        expect(lines).toHaveLength(1)
-        const [, component, path] = lines[0]!.match(LINE) ?? []
-        expect(component).toBeDefined()
-        if (library !== "solid") expect(path!.endsWith(" > main > p")).toBe(true)
+          const lines = reportLines(page)
+          expect(lines).toHaveLength(1)
+          const [, component, path] = lines[0]!.match(LINE) ?? []
+          expect(component).toBeDefined()
+          if (library !== "solid") expect(path!.endsWith(" > main > p")).toBe(true)
 
-        const printed = server!.output()
-        expect(printed.match(/\[hamur\] HAMUR_W1241 hydration mismatch in /g)).toHaveLength(1)
-        expect(printed).toContain(
-          "[hamur] " + diagnostic("HAMUR_W1241", `hydration mismatch in ${component} at ${path} (clock)`),
-        )
-        expect(printed).not.toContain("[browser] warn [hamur] hydration mismatch")
+          const printed = server!.output()
+          expect(printed.match(/\[hamur\] HAMUR_W1241 hydration mismatch in /g)).toHaveLength(1)
+          expect(printed).toContain(
+            "[hamur] " + diagnostic("HAMUR_W1241", `hydration mismatch in ${component} at ${path} (clock)`),
+          )
+          expect(printed).not.toContain("[browser] warn [hamur] hydration mismatch")
 
-        const reports = await page.evaluate<
-          Array<{ component: string; path: string; route?: string; server: string; client: string }>
-        >("window.__hamur_devtools.hydration()")
-        expect(reports.map(({ component, path, route }) => ({ component, path, route }))).toEqual([
-          { component: component!, path: path!, route: "clock" },
-        ])
-        if (library !== "solid")
-          for (const side of [reports[0]!.server, reports[0]!.client]) expect(side).toMatch(/^<p[^>]*>.*\d{13}.*<\/p>$/)
-        expect(reports[0]!.server).not.toBe(reports[0]!.client)
+          const reports = await page.evaluate<
+            Array<{ component: string; path: string; route?: string; server: string; client: string }>
+          >("window.__hamur_devtools.hydration()")
+          expect(reports.map(({ component, path, route }) => ({ component, path, route }))).toEqual([
+            { component: component!, path: path!, route: "clock" },
+          ])
+          if (library !== "solid")
+            for (const side of [reports[0]!.server, reports[0]!.client])
+              expect(side).toMatch(/^<p[^>]*>.*\d{13}.*<\/p>$/)
+          expect(reports[0]!.server).not.toBe(reports[0]!.client)
 
-        const panel = await page.evaluate<{
-          server: string
-          client: string
-          marked: number
-          title: string
-        } | null>(`(() => {
+          const panel = await page.evaluate<{
+            server: string
+            client: string
+            marked: number
+            title: string
+          } | null>(`(() => {
         const panel = document.getElementById("__hamur_hydration_panel");
         if (!panel) return null;
         return {
@@ -143,39 +146,41 @@ for (const library of LIBRARIES.filter((name) => name !== "angular")) {
           title: panel.querySelector("h2").textContent,
         };
       })()`)
-        expect(panel).toEqual({
-          server: reports[0]!.server,
-          client: reports[0]!.client,
-          marked: 2,
-          title: `Hydration mismatch in ${component}`,
-        })
-        // One report, one panel: React's recoverable mismatch error no longer opens the error overlay as well.
-        if (library === "react")
-          expect(await page.evaluate<boolean>(`!document.getElementById("__hamur_overlay")`)).toBe(true)
-        await page.evaluate(`document.querySelector("#__hamur_hydration_panel [data-hamur-hydration-close]").click()`)
-        await page.waitFor(
-          () => page.evaluate<boolean>(`!document.getElementById("__hamur_hydration_panel")`),
-          Boolean,
-          "the panel to close",
-        )
-      },
-    )
+          expect(panel).toEqual({
+            server: reports[0]!.server,
+            client: reports[0]!.client,
+            marked: 2,
+            title: `Hydration mismatch in ${component}`,
+          })
+          // One report, one panel: React's recoverable mismatch error no longer opens the error overlay as well.
+          if (library === "react")
+            expect(await page.evaluate<boolean>(`!document.getElementById("__hamur_overlay")`)).toBe(true)
+          await page.evaluate(`document.querySelector("#__hamur_hydration_panel [data-hamur-hydration-close]").click()`)
+          await page.waitFor(
+            () => page.evaluate<boolean>(`!document.getElementById("__hamur_hydration_panel")`),
+            Boolean,
+            "the panel to close",
+          )
+        },
+      )
 
-    browserTest("a page without a mismatch gives no report", target, async (page) => {
-      await page.goto("/bare")
-      await Bun.sleep(500)
-      expect(await counter(page)).toBe(0)
-      expect(reportLines(page)).toEqual([])
-      expect(await page.evaluate<boolean>(`!document.getElementById("__hamur_hydration_panel")`)).toBe(true)
-      expect(await page.evaluate<unknown[]>("window.__hamur_devtools.hydration()")).toEqual([])
-    })
+      browserTest("a page without a mismatch gives no report", target, async (page) => {
+        await page.goto("/bare")
+        await Bun.sleep(500)
+        expect(await counter(page)).toBe(0)
+        expect(reportLines(page)).toEqual([])
+        expect(await page.evaluate<boolean>(`!document.getElementById("__hamur_hydration_panel")`)).toBe(true)
+        expect(await page.evaluate<unknown[]>("window.__hamur_devtools.hydration()")).toEqual([])
+      })
 
-    browserTest(
-      "DevOnly renders its children on both sides, keeps them after hydration and gives no report",
-      target,
-      devOnlyStays,
-    )
-  })
+      browserTest(
+        "DevOnly renders its children on both sides, keeps them after hydration and gives no report",
+        target,
+        devOnlyStays,
+      )
+    },
+    library,
+  )
 }
 
 /**

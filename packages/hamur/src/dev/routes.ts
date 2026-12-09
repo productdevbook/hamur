@@ -1,5 +1,5 @@
 import { relative, sep } from "node:path"
-import { createRouteTable, setRouteMatching } from "../app/routes.ts"
+import { createRouteTable, type RouteTable, setRouteMatching } from "../app/routes.ts"
 import type { HamurContext } from "../build/context.ts"
 import { lazyRoutes, probeOf, registerParamMatchers } from "../build/prerender.ts"
 import { createRouter } from "../router/index.ts"
@@ -151,6 +151,45 @@ export async function matchDevRoute(hamur: HamurContext, path: string): Promise<
     })),
     params: match.params,
   }
+}
+
+const pageTables = new WeakMap<
+  RouteRecord[],
+  { table: RouteTable; records: Map<string, RouteRecord>; files: Set<string> }
+>()
+
+const ownFiles = (record: RouteRecord) => [record.file, ...(record.loader ? [record.loader] : [])]
+
+/**
+ * True when the page `path` (without the base URL) renders loads none of `files`: each is a page or load file, which a
+ * request loads only for the pages it renders, and the router matches `path` to a chain without them. False as well
+ * when a param matcher of `app/params` would have to run.
+ */
+export function rendersNone(hamur: HamurContext, path: string, files: Set<string>): boolean {
+  if (hamur.params.length) return false
+  let found = pageTables.get(hamur.routes)
+  if (!found) {
+    const records = new Map<string, RouteRecord>()
+    const collect = (list: RouteRecord[]) =>
+      list.forEach((route) => (records.set(route.name, route), collect(route.children)))
+    collect(hamur.routes)
+    const { app } = hamur.options
+    setRouteMatching({ caseSensitive: app.caseSensitive, trailingSlash: app.trailingSlash })
+    const table = createRouteTable(lazyRoutes(hamur.routes))
+    found = { table, records, files: new Set([...records.values()].flatMap(ownFiles)) }
+    pageTables.set(hamur.routes, found)
+  }
+  for (const file of files) if (!found.files.has(file)) return false
+  const { app } = hamur.options
+  setRouteMatching({ caseSensitive: app.caseSensitive, trailingSlash: app.trailingSlash })
+  const match = found.table.match(path.split(/[?#]/, 1)[0]!)
+  return (
+    match !== undefined &&
+    match.chain.every((route) => {
+      const record = found.records.get(route.name)
+      return record !== undefined && !ownFiles(record).some((file) => files.has(file))
+    })
+  )
 }
 
 /** `hamur routes`: `Server routes:` then `Pages:`, one padded line per route. */

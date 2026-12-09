@@ -88,6 +88,42 @@ test("hamur build --cpu-prof leaves a .cpuprofile in .hamur/profiles/ and prints
   for (const name of added) expect(mdOut + mdErr).toContain("[hamur] Profile written: .hamur/profiles/" + name)
 }, 120_000)
 
+test("hamur dev --cpu-prof also profiles the runner, which runs the server build", async () => {
+  const profiles = join(fixture.root, ".hamur/profiles")
+  await rm(profiles, { recursive: true, force: true })
+  const proc = Bun.spawn(
+    [process.execPath, bin, "dev", fixture.root, "--port", "0", "--host", "127.0.0.1", "--cpu-prof"],
+    { cwd: fixture.root, env: cliEnv({ NO_COLOR: "1" }), stdin: "ignore", stdout: "pipe", stderr: "pipe" },
+  )
+  let output = ""
+  const decoder = new TextDecoder()
+  const drained = [proc.stdout, proc.stderr].map(async (stream) => {
+    for await (const chunk of stream) output += decoder.decode(chunk, { stream: true })
+  })
+  const end = Date.now() + 60_000
+  while (!output.includes("Local:")) {
+    if (Date.now() > end || proc.exitCode !== null) {
+      proc.kill("SIGKILL")
+      throw new Error(`the dev server did not start\n${output}`)
+    }
+    await Bun.sleep(100)
+  }
+  proc.kill("SIGTERM")
+  expect(await proc.exited, output).toBe(0)
+  await Promise.all(drained)
+  const written = (await readdir(profiles)).filter((name) => name.endsWith(".cpuprofile"))
+  for (const name of written) expect(output).toContain("[hamur] Profile written: .hamur/profiles/" + name)
+  const urls = await Promise.all(
+    written.map(async (name) => {
+      const profile = JSON.parse(await Bun.file(join(profiles, name)).text()) as {
+        nodes: { callFrame: { url: string } }[]
+      }
+      return profile.nodes.map((node) => node.callFrame.url)
+    }),
+  )
+  expect(urls.some((list) => list.some((url) => url.endsWith("/src/dev/runner.ts")))).toBe(true)
+}, 120_000)
+
 test("hamur preview serves the built output and /_hamur assets", async () => {
   const proc = Bun.spawn([process.execPath, bin, "preview", fixture.root, "--port", "0", "--host", "127.0.0.1"], {
     env: cliEnv(),
@@ -522,10 +558,8 @@ test("hamur generate exits when a server plugin keeps a timer open, and its pipe
     { "plugin tick": `export default () => { setInterval(() => {}, 1000); };` },
     `export default { framework: "fake", prerender: { routes: ["/"] } };`,
   )
-  const started = Date.now()
   const result = await hamur(["generate", app.root], { cwd: app.root, timeout: 30_000 })
   expect(result.code, result.stdout + result.stderr).toBe(0)
-  expect(Date.now() - started).toBeLessThan(30_000)
   expect(result.stdout.trimEnd().split("\n").at(-1)).toBe(`Built ${join(realpathSync(app.root), ".output")}`)
 }, 40_000)
 
@@ -701,12 +735,8 @@ test("a build with thousands of public files prints a grouped table; --debug pri
 
   const grouped = await hamur(["build", app.root], { cwd: app.root })
   expect(grouped.code, grouped.stderr).toBe(0)
-  expect(
-    grouped.stdout
-      .slice(0, grouped.stdout.indexOf("Routes:") < 0 ? undefined : grouped.stdout.indexOf("Routes:"))
-      .trimEnd()
-      .split("\n").length,
-  ).toBeLessThan(20)
+  expect(grouped.stdout.split("\n").filter((line) => line.startsWith("public/downloads/"))).toHaveLength(1)
+  expect(grouped.stdout).not.toContain("report-number-")
   expect(grouped.stdout).toMatch(/^public\/downloads\/ \(2500 files\)\s/m)
   expect(grouped.stdout).toMatch(/^public\/robots\.txt\s/m)
 

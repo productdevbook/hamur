@@ -4,6 +4,7 @@ import type { ContentLoader } from "@hamur/content"
 import { parseMarkdown } from "hamur/markdown"
 import type { DiagnosticCode } from "../../../packages/hamur/src/shared/diagnostics.ts"
 import { DIAGNOSTICS, errorPage } from "./error-pages.ts"
+import { withPresetTier } from "./preset-tiers.ts"
 
 export interface DocsEntry {
   stem: string
@@ -163,9 +164,11 @@ export function docsLoader(): ContentLoader {
           stem,
           path,
           ...(file ? { file } : {}),
-          body,
+          body: withPresetTier(body, path),
           data,
-          digest: ctx.digest(`${file ? relative(ctx.rootDir, file) : path}\0${description ?? ""}\0${body}`),
+          digest: ctx.digest(
+            `${file ? relative(ctx.rootDir, file) : path}\0${description ?? ""}\0${withPresetTier(body, path)}`,
+          ),
         })
       }
     },

@@ -646,7 +646,7 @@ describe("the routing inject functions", () => {
   test("inside an injection context but outside a Hamur app they throw", async () => {
     const bare = Injector.create({ providers: [] })
     expect(() => runInInjectionContext(bare, () => routing.injectRoute())).toThrow(
-      "injectRoute() must be called inside a Hamur app",
+      "HAMUR_E4610 injectRoute() must be called inside a Hamur app",
     )
   })
 
@@ -1028,7 +1028,7 @@ describe("route boundaries, @boundary, not-found and pending entries", () => {
     expect(() => errorApi.injectError()).toThrow("NG0203: injectError() can only be used within an injection context")
     const bare = Injector.create({ providers: [] })
     expect(() => runInInjectionContext(bare, () => errorApi.injectError())).toThrow(
-      "injectError() must be called inside a Hamur app",
+      "HAMUR_E4610 injectError() must be called inside a Hamur app",
     )
   })
 
@@ -1187,10 +1187,10 @@ describe("forms and handler calls", () => {
     expect(probe.calls).toEqual(["update"])
   })
 
-  test("a string action with method post throws the core's TypeError", async () => {
+  test("a string action with method post throws the core's coded error", async () => {
     const error = await failure("form-post")
-    expect(error).toBeInstanceOf(TypeError)
-    expect((error as Error).message).toBe(
+    expect(error).toMatchObject({ code: "HAMUR_E3067" })
+    expect((error as Error).message).toContain(
       "Form posts through a handler: Form action={fn}; use a plain <form> for another URL",
     )
   })
@@ -1270,9 +1270,7 @@ describe("forms and handler calls", () => {
   test("injectFormStatus is idle outside a Form; injectPoll below 1000 ms throws the core's RangeError", () => {
     const { run } = setup()
     expect(run(() => formApi.injectFormStatus())()).toEqual({ pending: false, data: null, action: null })
-    expect(() => run(() => requestApi.injectPoll(200))).toThrow(
-      new RangeError("usePoll() needs at least 1000 ms (got 200)"),
-    )
+    expect(() => run(() => requestApi.injectPoll(200))).toThrow(expect.objectContaining({ code: "HAMUR_E3044" }))
   })
 
   test("outside an injection context each one throws NG0203 naming it", () => {
@@ -1353,10 +1351,8 @@ describe("client parts", () => {
   test("transitionName is the style of a view transition name, and refuses what is no CSS identifier", async () => {
     const { transitionName } = await import("./client-parts.ts")
     expect(transitionName("fade")).toEqual({ "view-transition-name": "fade" })
-    expect(() => transitionName("not valid")).toThrow(
-      new TypeError('transitionName("not valid") is not a CSS identifier'),
-    )
-    expect(() => transitionName("none")).toThrow(TypeError)
+    expect(() => transitionName("not valid")).toThrow(expect.objectContaining({ code: "HAMUR_E3073" }))
+    expect(() => transitionName("none")).toThrow(expect.objectContaining({ code: "HAMUR_E3073" }))
   })
 
   test("outside an injection context each one throws NG0203 naming it", async () => {
@@ -1660,4 +1656,17 @@ A.ɵcmp = /*@__PURE__*/ i0.ɵɵdefineComponent({ type: A, selectors: [["a-b"], [
     })
     expect(readDefinition("export const x = 1")).toBeUndefined()
   })
+
+  test("a wrapper whose selector holds :not() is HAMUR_E4609", async () => {
+    const { selectorOf } = await import("./definition.ts")
+    expect(() => selectorOf('[["a",1,"b"]]')).toThrow("HAMUR_E4609 a selector with :not() cannot be a wrapper")
+  })
+})
+
+test("a Link to a named route inside an island is HAMUR_E4611: an island ships no route table", async () => {
+  const { islandHref } = await import("./context.ts")
+  expect(islandHref("/")("/a")).toBe("/a")
+  expect(() => islandHref("/")({ name: "post" } as never)).toThrow(
+    'HAMUR_E4611 Link to the route "post" cannot render in an island; give it a path',
+  )
 })

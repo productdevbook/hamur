@@ -18,6 +18,7 @@ import { isRewrite, redirect, rewrite } from "./redirect.ts"
 import { boundaryCatch, loadModules, type LazyRoute, type PageModule } from "./routes.ts"
 import { createState } from "./state.ts"
 import { createRouteContextValues } from "./route-context.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const to = {
   name: "x",
@@ -281,7 +282,7 @@ test("any other meta.middleware is a 500 naming the page before anything runs", 
 test("a module middleware without a default function fails with its file", async () => {
   const records: MiddlewareRecord[] = [{ name: "@acme/mod/src/guard.ts", load: async () => ({}) }]
   await expect(runMiddleware(records, [], to, undefined, context())).rejects.toThrow(
-    "Middleware @acme/mod/src/guard.ts does not export a default function",
+    diagnostic("HAMUR_E3041", "Middleware @acme/mod/src/guard.ts does not export a default function"),
   )
 })
 
@@ -412,10 +413,10 @@ test("a request's additions never reach another request's app, and one may be a 
 test("the errors of addRouteMiddleware", () => {
   const ctx = context()
   expect(() => addRouteMiddleware(() => {})).toThrow(
-    "addRouteMiddleware() needs { app } on the server; pass the plugin's app",
+    diagnostic("HAMUR_E3019", "addRouteMiddleware() needs { app } on the server; pass the plugin's app"),
   )
   expect(() => addRouteMiddleware("track" as never, { app: ctx.app })).toThrow(
-    new TypeError("addRouteMiddleware() takes the middleware function"),
+    diagnostic("HAMUR_E3041", "addRouteMiddleware() takes the middleware function"),
   )
 })
 

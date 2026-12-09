@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import type { Logger } from "hamur/server"
 import { CHANNELS, type Delivery, type Recipient } from "../types.ts"
 import type { QueuedDelivery } from "./queue.ts"
@@ -60,7 +61,10 @@ export function createNotify(deps: NotifyDeps) {
     if (result.issues) {
       const { message, path = [] } = result.issues[0]!
       const at = path.map((segment) => String(typeof segment === "object" ? segment.key : segment)).join(".")
-      throw new Error(`${label}: the input is refused by its schema: ${message}${at ? ` at ${at}` : ""}`)
+      throw new DiagnosticError(
+        "HAMUR_E6811",
+        `${label}: the input is refused by its schema: ${message}${at ? ` at ${at}` : ""}`,
+      )
     }
     const log = deps.log()
     const defined = CHANNELS.filter((channel) => definition[channel])

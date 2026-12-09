@@ -80,10 +80,36 @@ function otherField(masked: string, declaration: Declaration, allowed: string[])
   return undefined
 }
 
+export const CONTINUES_AFTER = /[=|&,<(:?.]$/
+export const CONTINUES_BEFORE = /^[|&=.?:<>,)\]}]/
+
+/** The offsets of the top-level `type` or `interface` declaration of `name`, with an `export` before it and its `;`. */
+function typeDeclaration(masked: string, name: string): { start: number; end: number } | undefined {
+  const found = new RegExp(
+    `(?<![\\w$.])(?:export\\s+)?(?:declare\\s+)?(type|interface)\\s+${name.replace(/\$/g, "\\$")}(?![\\w$])`,
+  ).exec(masked)
+  if (!found) return undefined
+  let depth = 0
+  for (let i = found.index + found[0].length; i < masked.length; i++) {
+    const c = masked[i]!
+    if (c === "(" || c === "[" || c === "{" || (c === "<" && found[1] === "type")) depth++
+    else if (c === ")" || c === "]" || c === "}" || (c === ">" && masked[i - 1] !== "=" && found[1] === "type")) {
+      depth--
+      if (depth === 0 && c === "}" && found[1] === "interface") return { start: found.index, end: i + 1 }
+    } else if (depth === 0 && c === ";") return { start: found.index, end: i + 1 }
+    else if (depth === 0 && c === "\n" && found[1] === "type") {
+      const before = masked.slice(found.index, i).trimEnd()
+      const after = masked.slice(i).trimStart()
+      if (!CONTINUES_AFTER.test(before) && !CONTINUES_BEFORE.test(after)) return { start: found.index, end: i }
+    }
+  }
+  return depth === 0 ? { start: found.index, end: masked.length } : undefined
+}
+
 export interface Lifted {
   /** The exported function as a declaration of the new module. */
   text: string
-  /** The import statements it needs, written for the new module. */
+  /** The import statements it needs, written for the new module, and then the type declarations of the file it uses. */
   copied: string[]
 }
 
@@ -106,12 +132,24 @@ export function lift(
   let text = masked.slice(at, declaration.end)
   for (const edit of declaration.edits)
     text = text.slice(0, edit.start - at) + " ".repeat(edit.end - edit.start) + text.slice(edit.end - at)
-  const own = [...topLevel(outside)].find((other) => other !== name && used(text, other))
-  if (own) return `uses \`${own}\`, declared in the file; move it to a handler by hand`
+  const declared = [...topLevel(outside)].filter((other) => other !== name)
+  const types = new Map<string, { start: number; end: number }>()
+  let reads = text
+  for (let more = true; more;) {
+    more = false
+    for (const other of declared) {
+      if (types.has(other) || !used(reads, other)) continue
+      const range = typeDeclaration(outside, other)
+      if (!range) return `uses \`${other}\`, declared in the file; move it to a handler by hand`
+      types.set(other, range)
+      reads += `\n${masked.slice(range.start, range.end)}`
+      more = true
+    }
+  }
   const edits: Edit[] = [...declaration.edits]
   const copied: string[] = []
   for (const statement of statements) {
-    const names = namesOf(source, statement).filter((local) => used(text, local))
+    const names = namesOf(source, statement).filter((local) => used(reads, local))
     if (!names.length) continue
     if (
       statement.specifier === "@sveltejs/kit" &&
@@ -137,7 +175,10 @@ export function lift(
     copied.push(written.slice(0, quoted) + specifier + written.slice(quoted + statement.specifier.length))
   }
   const shifted = edits.map((edit) => ({ start: edit.start - at, end: edit.end - at, text: edit.text }))
-  return { text: applyEdits(source.slice(at, declaration.end), shifted), copied }
+  const declarations = [...types.values()]
+    .sort((a, b) => a.start - b.start)
+    .map((range) => `\n${source.slice(range.start, range.end)}`)
+  return { text: applyEdits(source.slice(at, declaration.end), shifted), copied: [...copied, ...declarations] }
 }
 
 const PAGE_FILE = /^src\/routes\/(?:(.+)\/)?\+page(?:\.server)?\.[cm]?[jt]s$/

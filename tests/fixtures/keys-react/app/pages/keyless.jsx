@@ -5,7 +5,7 @@ const thrown = (call) => {
     call()
     return ""
   } catch (error) {
-    return error.message
+    return `${error.code} ${error.text}`
   }
 }
 

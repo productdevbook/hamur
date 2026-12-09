@@ -120,7 +120,7 @@ test("import and query pick the export and decorate every specifier; eager uses 
 
 const records: GlobRecord[] = []
 const rewrite = (code: string) =>
-  rewriteGlobs(code, page(), hamur(), async (record) => (records.push(record), record.id))
+  rewriteGlobs(code, page(), false, hamur(), async (record) => (records.push(record), record.id))
 afterEach(() => void (records.length = 0))
 
 test("a call becomes the default import of its glob module, and strings and comments never match", async () => {

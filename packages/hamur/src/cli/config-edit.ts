@@ -44,9 +44,10 @@ function configLiteral(masked: string, key: ListKey, entry: string): { open: num
  * Appends the string `entry` to the array `key` of the config object literal in `source` and returns the new source; the source
  * itself when `entry` is listed. A missing `key` is added as the first key. A config that is not in that form throws a `CliError`.
  */
-export function addToList(source: string, key: ListKey, entry: string): string {
+export function addToList(source: string, key: ListKey, entry: string, jsx: boolean): string {
   return addItem(
     source,
+    jsx,
     key,
     JSON.stringify(entry),
     (quote) => `${quote}${entry}${quote}`,
@@ -75,14 +76,15 @@ function declares(masked: string, name: string): boolean {
  * `source` with `import <name> from "<specifier>"` after its last import, with a `;` when that import (or, without one, any line) has one, and `<name>` listed in `modules`; a
  * module the config already imports keeps its name, and one already listed leaves the source as it is.
  */
-export function addModule(source: string, specifier: string): string {
+export function addModule(source: string, specifier: string, jsx: boolean): string {
   const imported = importedAs(source, specifier)
-  const masked = mask(source)
+  const masked = mask(source, { jsx })
   let name = imported ?? importName(specifier)
   if (!imported) for (let n = 2, base = name; declares(masked, name); n++) name = `${base}${n}`
   const shown = `${name} (import ${name} from ${JSON.stringify(specifier)})`
   const listed = addItem(
     source,
+    jsx,
     "modules",
     shown,
     () => name,
@@ -91,7 +93,7 @@ export function addModule(source: string, specifier: string): string {
   if (imported) return listed
   let end = 0
   let semi = /;[ \t]*$/m.test(masked)
-  for (const match of mask(listed).matchAll(IMPORT_STATEMENT))
+  for (const match of mask(listed, { jsx }).matchAll(IMPORT_STATEMENT))
     if (match.index + match[0].length > end) {
       end = match.index + match[0].length
       semi = match[0].endsWith(";")
@@ -105,12 +107,13 @@ export function addModule(source: string, specifier: string): string {
 
 function addItem(
   source: string,
+  jsx: boolean,
   key: ListKey,
   entry: string,
   write: (quote: string) => string,
   isListed: (text: string) => boolean,
 ): string {
-  const masked = mask(source)
+  const masked = mask(source, { jsx })
   const { open, close } = configLiteral(masked, key, entry)
   const properties = members(masked, open, close)
   for (const property of properties)

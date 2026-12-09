@@ -6,6 +6,7 @@ import {
   closing,
   findCalls,
   identifiers,
+  jsxOf,
   mask,
   members,
   parseImports,
@@ -158,7 +159,7 @@ function typeEnd(masked: string, start: number): number {
 
 function parseModule(file: string): ParsedModule {
   const code = readFileSync(file, "utf8")
-  const masked = mask(code)
+  const masked = mask(code, { jsx: jsxOf(file) })
   const level = topLevel(masked)
   const parsed: ParsedModule = {
     code,
@@ -558,7 +559,7 @@ function readRoute(
     try {
       toServerRouteRecords({ route }, () => `${name}.route`)
     } catch (error) {
-      throw new ScanError("HAMUR_E1161", (error as Error).message, { at: shown })
+      throw new ScanError("HAMUR_E1161", (error as ScanError).text, { at: shown })
     }
     return route
   }
@@ -652,7 +653,7 @@ export function readRoot(door: string, reader: DoorReader): ServerRoot | undefin
         .map((part) => code.slice(part.start, part.end))
         .join(",")} }`
     : code.slice(open, close + 1)
-  const used = identifiers(mask(object))
+  const used = identifiers(mask(object, { jsx: jsxOf(door) }))
   used.add("defineServer")
   const lines = imports.flatMap((statement) =>
     statement.bindings

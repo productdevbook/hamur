@@ -8,6 +8,7 @@ import { encodeSearch, retainTarget, uncoveredQuery, withRetained } from "./sear
 import { createRouteTable, queryOf, type LazyRoute, type TableMatch } from "./routes.ts"
 import { MalformedPathError } from "../router/index.ts"
 import { assertLinkProtocol, rejectBlockedTarget, stripBase } from "../shared/url.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 /** What `resolve(to)` returns: `href` carries `app.baseURL`, `path` does not. */
 export interface ResolvedLocation {
@@ -175,7 +176,7 @@ export function createRouterApi({ navigator, baseURL = "/", href, route, url, un
   const target = async (to: string | RouteLocation | SearchUpdate): Promise<string | RouteLocation | undefined> => {
     if (!isUpdate(to)) return to
     const current = source.currentRoute ?? route
-    if (!current) throw new Error("navigate({ query }) needs a page on screen")
+    if (!current) throw new DiagnosticError("HAMUR_E3059", "navigate({ query }) needs a page on screen")
     const mine = ++writes
     const started = source.navigationId?.()
     const requested = to.query((pending ?? current.search) as never) as Record<string, unknown>

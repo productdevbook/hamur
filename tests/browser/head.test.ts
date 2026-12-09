@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect } from "bun:test"
+import { afterAll, beforeAll, expect } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import {
@@ -6,10 +6,11 @@ import {
   browserTest,
   eachPreview,
   LIBRARIES,
+  libraryDescribe,
+  type Page,
   pageFile,
   previewFixture,
   SERVER_TIMEOUT,
-  type Page,
 } from "./runner.ts"
 
 const count = (page: Page, selector: string) =>
@@ -84,8 +85,8 @@ browserDescribe("head", () => {
         await page.goto("/head")
         await page.waitForText("Head")
         expect(await page.evaluate("document.documentElement.getAttribute('lang')")).toBe("tr")
-        // html's hydrate pushes the page's entries but applies nothing, so the head manager's first apply() is the navigation's.
-        if (library !== "html")
+        // html's hydrate and qwik's resumed start push the page's entries but apply nothing, so the head manager's first apply() is the navigation's.
+        if (library !== "html" && library !== "qwik")
           expect(await page.evaluate("document.documentElement.hasAttribute('data-hamur-head-attrs')")).toBe(false)
         await page.click("Root home")
         await page.waitForPage("Home", "/")
@@ -135,7 +136,7 @@ browserDescribe("head", () => {
 
 browserDescribe("head of a load file", () => {
   for (const library of LIBRARIES) {
-    describe(`head-loader-${library} · preview`, () => {
+    libraryDescribe(library, `head-loader-${library} · preview`, () => {
       let server: Awaited<ReturnType<typeof previewFixture>> | undefined
       beforeAll(
         async () => void (server = await previewFixture(`head-loader-${library}`, `head-loader-${library}`)),

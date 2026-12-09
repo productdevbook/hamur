@@ -123,9 +123,9 @@ function literalObject(
  * an object literal of literal values, become `new Worker("<worker URL>", { type: "module", ...<options> })`. A literal that names
  * no script, and every other form, is left as written. `type: "classic"` fails. `undefined` when nothing changes.
  */
-export function rewriteWorkers(code: string, file: string, hamur: HamurContext): string | undefined {
+export function rewriteWorkers(code: string, file: string, jsx: boolean, hamur: HamurContext): string | undefined {
   const { rootDir } = hamur.options
-  const masked = mask(code)
+  const masked = mask(code, { jsx })
   const shown = fromRealPath([rootDir])(file)
   const edits: Edit[] = []
   for (const call of findCalls(masked, ["new\\s+(?:Shared)?Worker"])) {
@@ -177,7 +177,7 @@ export function workerStep(hamur: HamurContext): ChainStep {
     files: SCRIPT,
     code: CONSTRUCTOR,
     sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : FROM_DISK).test(path),
-    transform: (code, { path }) => rewriteWorkers(code, path, hamur),
+    transform: (code, { path, loader }) => rewriteWorkers(code, path, loader !== "ts", hamur),
   }
 }
 

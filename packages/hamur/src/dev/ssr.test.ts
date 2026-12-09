@@ -4,7 +4,7 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createContext } from "../build/context.ts"
 import { taskRootId } from "../build/tasks.ts"
 import { cloudflareKV } from "../storage/index.ts"
-import { createSsrWorkers, devtoolsPush } from "./ssr.ts"
+import { createGenerationWork, createSsrWorkers, devtoolsPush } from "./ssr.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -68,4 +68,35 @@ test("a devtools push is sent once by the serving generation; a retired one, a b
   expect(devtoolsPush(push, true)).toBeUndefined()
   expect(devtoolsPush({ devtools: { event: "Bad Name", data: {} } }, false)).toBeUndefined()
   expect(devtoolsPush({ devtools: { event: "devtools:storage", data: 1n } }, false)).toBeUndefined()
+})
+
+test("a generation folder that cannot be removed is a debug line, and settled() waits for work tracked while it waits", async () => {
+  const flush = async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve()
+  }
+  const lines: string[] = []
+  const removal = Promise.withResolvers<void>()
+  const work = createGenerationWork(
+    () => removal.promise,
+    (line) => lines.push(line),
+  )
+  const removed = work.remove("/app/.hamur/dev/server/1")
+  const build = Promise.withResolvers<void>()
+  void work.track(build.promise)
+  let settled = false
+  const all = work.settled().then(() => (settled = true))
+
+  removal.reject(Object.assign(new Error("EPERM: operation not permitted"), { code: "EPERM" }))
+  expect(await removed).toBeUndefined()
+  expect(lines).toEqual(["Could not remove /app/.hamur/dev/server/1: EPERM: operation not permitted"])
+
+  const late = Promise.withResolvers<void>()
+  void work.track(late.promise)
+  build.resolve()
+  await flush()
+  expect(settled).toBe(false)
+
+  late.reject(new Error("build failed"))
+  await all
+  expect(settled).toBe(true)
 })

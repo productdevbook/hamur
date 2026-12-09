@@ -706,8 +706,8 @@ describe("useCookie signed on the client", () => {
     const { document, writes } = doc("")
     setCookieJar(createDocumentCookieJar(document, undefined, { sid: "ada" }))
     const ref = useCookie("sid", { signed: true })
-    expect(() => ref.set("x")).toThrow(new TypeError("signed cookies are written on the server only"))
-    expect(() => ref.set(undefined)).toThrow(new TypeError("signed cookies are written on the server only"))
+    expect(() => ref.set("x")).toThrow(expect.objectContaining({ code: "HAMUR_E3021" }))
+    expect(() => ref.set(undefined)).toThrow(expect.objectContaining({ code: "HAMUR_E3021" }))
     expect(writes).toEqual([])
   })
 

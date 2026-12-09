@@ -14,7 +14,7 @@ import { publicFileAt } from "../kit/assets.ts"
 import { publicPath } from "./shared.ts"
 import { parseSvg } from "./svg.ts"
 import type { ChainStep } from "./transform-chain.ts"
-import { relativeImports } from "./vfs.ts"
+import { relativeFileImports } from "./vfs.ts"
 
 export const ASSET_EXTENSIONS = [
   "png",
@@ -92,7 +92,7 @@ function publicCssUrl(hamur: HamurContext, path: string, importer: string, resol
   if (publicFileAt(hamur, path)) return `${hamur.options.app.baseURL.replace(/\/+$/, "")}${path}`
   if (resolveAsset(hamur, path, resolveDir)) return undefined
   throw new DiagnosticError(
-    "HAMUR_E1346",
+    "HAMUR_E1349",
     `url(${path}) names no file of public/; put the file at public${path}, or write a path relative to the stylesheet`,
     importer ? { at: shownPath(hamur.options.rootDir, importer) } : undefined,
   )
@@ -122,7 +122,7 @@ export function svgModules(hamur: HamurContext) {
       dir,
       `${basename(file, extname(file))}-${sha256Hex(relative(hamur.options.rootDir, file))}${made.extension}`,
     )
-    const contents = relativeImports(made.contents, path)
+    const contents = relativeFileImports(made.contents, path)
     const written = await readFile(path, "utf8").catch(() => undefined)
     if (written !== contents) {
       await mkdir(dir, { recursive: true })

@@ -19,8 +19,12 @@ export function memberKey(
 }
 
 /** The object literal `export default <callee>({ … })` of a file as `{ masked, open, close }`, or `undefined` when the default export is anything else. */
-export function defaultCall(code: string, callee: string): { masked: string; open: number; close: number } | undefined {
-  const masked = mask(code)
+export function defaultCall(
+  code: string,
+  callee: string,
+  jsx: boolean,
+): { masked: string; open: number; close: number } | undefined {
+  const masked = mask(code, { jsx })
   const defaulted = /(?<![\w$.])export\s+default\s+/.exec(masked)
   const call =
     defaulted && findCalls(masked, [callee]).find((found) => found.start === defaulted.index + defaulted[0].length)
@@ -33,8 +37,8 @@ export function defaultCall(code: string, callee: string): { masked: string; ope
 }
 
 /** The keys written in the object literal of `export default <callee>({ … })`, `"..."` for a member without a key `memberKey` reads; `undefined` as `defaultCall`. */
-export function defaultCallKeys(code: string, callee: string): string[] | undefined {
-  const object = defaultCall(code, callee)
+export function defaultCallKeys(code: string, callee: string, jsx: boolean): string[] | undefined {
+  const object = defaultCall(code, callee, jsx)
   return (
     object &&
     members(object.masked, object.open, object.close).map((part) => memberKey(code, object.masked, part)?.name ?? "...")

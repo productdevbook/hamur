@@ -178,6 +178,7 @@ test("a late rejection with no error keeps the fallback and is logged masked; a 
   const html = (
     await chunksOf(await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } })))
   ).join("")
+  // real clock: app.streamTimeout (150 ms) is the behaviour under test; the bound is over ten times it
   expect(performance.now() - start).toBeLessThan(2000)
   expect(html).not.toContain('data-hamur-defer="hamur-d0"')
   expect(html).not.toContain("secret detail")

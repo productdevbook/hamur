@@ -460,6 +460,42 @@ describe("planApp", () => {
     expect(migration.uses[1]!.note).toBe("app/pages/index.vue already exists; move it by hand")
     expect(changes.map(({ path, to }) => `${path} ${to}`)).toEqual(["nuxt.config.ts hamur.config.ts"])
   })
+
+  test("a script that does not parse is under Not read with no use, and --write neither edits nor moves it", async () => {
+    const broken = '<script setup lang="ts">\nconst a = {\nconst app = useNuxtApp();\n</script>\n'
+    const dir = await tree({ "nuxt.config.ts": "export default {};\n", "pages/broken.vue": broken })
+    const plan = await planApp(dir, nuxt)
+    expect(plan.migration.notRead).toEqual([
+      {
+        path: "pages/broken.vue",
+        reason: "its code could not be told apart from its strings and comments; rewrite it by hand",
+      },
+    ])
+    expect(rows(plan.migration)).toEqual(["nuxt.config.ts:1 nuxt.config.ts same yes"])
+    expect(reportText(nuxt, plan.migration)).toEndWith(
+      "\n## Not read\n\n- `pages/broken.vue`: its code could not be told apart from its strings and comments; rewrite it by hand\n",
+    )
+    expect(plan.changes.map(({ path, to }) => `${path} ${to}`)).toEqual(["nuxt.config.ts hamur.config.ts"])
+    await checkPlan(dir, dir, plan)
+    await writePlan(dir, plan)
+    expect(await readFile(join(dir, "pages/broken.vue"), "utf8")).toBe(broken)
+  })
+
+  test('a .vue file whose <script setup lang="tsx"> renders an element is rewritten and passes the parse check', async () => {
+    const dir = await tree({
+      "nuxt.config.ts": "export default {};\n",
+      "app/pages/index.vue":
+        '<script setup lang="tsx">\nconst app = useNuxtApp();\nconst view = <p class="a">useNuxtApp in the text</p>;\n</script>\n\n<template>\n  <component :is="view" />\n</template>\n',
+    })
+    const plan = await planApp(dir, nuxt)
+    expect(rows(plan.migration).filter((row) => row.includes("useNuxtApp"))).toEqual([
+      "app/pages/index.vue:2 useNuxtApp manual yes",
+    ])
+    await checkPlan(dir, dir, plan)
+    expect(plan.changes.find((change) => change.path === "app/pages/index.vue")?.after).toBe(
+      '<script setup lang="tsx">\nimport { useApp } from "@hamur/adapter-vue";\n\nconst app = useApp();\nconst view = <p class="a">useNuxtApp in the text</p>;\n</script>\n\n<template>\n  <component :is="view" />\n</template>\n',
+    )
+  })
 })
 
 test("componentName gives Nuxt's name of a component file", () => {

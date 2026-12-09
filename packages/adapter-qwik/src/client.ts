@@ -1,4 +1,5 @@
 import { isDev } from "@qwik.dev/core/build"
+import { routeStateOf, setAdapterInstance } from "hamur/adapter"
 import type { ClientContext } from "hamur/adapter"
 import { setClientContext } from "./client-context.ts"
 import { seedHead } from "./head-entries.ts"
@@ -30,7 +31,10 @@ function follow(ctx: ClientContext): void {
  * takes the server's `useHead` entries, and `hamur-start` tells the resumed components that follow the app. Under `hamur dev`
  * the root's module loads too, so its listeners' segments are registered before an event asks for them.
  */
-export function hydrate(ctx: ClientContext): void {
+export async function hydrate(ctx: ClientContext): Promise<void> {
+  await setAdapterInstance(ctx.app, null)
+  // Records the page load's render mode, which later navigations keep; a resumed page renders nothing that would.
+  routeStateOf({ payload: ctx.payload, app: ctx.app })
   follow(ctx)
   seedHead(ctx.root, ctx.head)
   connectWidgets(ctx, true)
@@ -42,6 +46,7 @@ export function hydrate(ctx: ClientContext): void {
 
 /** A route rendered in the browser only: Qwik renders every component of it into the root, and qwikloader, which the server did not send, dispatches its events. */
 export async function mount(ctx: ClientContext): Promise<void> {
+  await setAdapterInstance(ctx.app, null)
   const [{ jsx, render }, { HamurQwikApp }] = await Promise.all([
     import("@qwik.dev/core"),
     import("./app.tsx"),

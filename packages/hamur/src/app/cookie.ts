@@ -1,5 +1,6 @@
 import { parseCookies, serializeCookie, type CookieOptions } from "../shared/cookie.ts"
 import { cookiesChanged } from "./data.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 /** The cookies of one app context: the request and response on the server, `document.cookie` on the client. */
 export interface CookieJar {
@@ -67,7 +68,7 @@ export function useCookie<T = string>(
 export function useCookie<T = string>(name: string, options?: UseCookieOptions<T>): CookieRef<T>
 export function useCookie<T = string>(name: string, options: UseCookieOptions<T> = {}): CookieRef<T> {
   const jar = options.app?.cookies ?? activeJar
-  if (!jar) throw new Error(`useCookie("${name}") needs the app context on the server`)
+  if (!jar) throw new DiagnosticError("HAMUR_E3019", `useCookie("${name}") needs the app context on the server`)
   let cachedRaw: string | undefined | typeof UNSET = UNSET
   let cached: T | undefined
   const view = (raw: string | undefined): T | undefined => {
@@ -79,7 +80,7 @@ export function useCookie<T = string>(name: string, options: UseCookieOptions<T>
   return {
     get: () => view(jar.get(name, options.signed ? { signed: true } : undefined)),
     set(value) {
-      if (options.readonly) throw new TypeError(`useCookie("${name}") is readonly`)
+      if (options.readonly) throw new DiagnosticError("HAMUR_E3020", `useCookie("${name}") is readonly`)
       const { app: _app, default: _default, encode, decode: _decode, readonly: _readonly, ...attributes } = options
       jar.set(name, value === undefined ? undefined : encode ? encode(value) : JSON.stringify(value), attributes)
     },
@@ -131,7 +132,7 @@ export function createDocumentCookieJar(
   const jar: CookieJar = {
     get: (name, options) => (options?.signed ? (Object.hasOwn(signed, name) ? signed[name] : undefined) : read(name)),
     set(name, value, options) {
-      if (options?.signed) throw new TypeError("signed cookies are written on the server only")
+      if (options?.signed) throw new DiagnosticError("HAMUR_E3021", "signed cookies are written on the server only")
       if (read(name) !== value) cookiesChanged()
       doc.cookie =
         value === undefined

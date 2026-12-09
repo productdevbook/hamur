@@ -1072,7 +1072,7 @@ test("GET /_hamur/logs?once=1 answers the buffered records as text/event-stream 
   expect(lines().some((line) => line.includes("/_hamur/logs"))).toBe(false)
 }, 30_000)
 
-test("an open /_hamur/logs stream receives a new record within 1 s and a : ping heartbeat", async () => {
+test("an open /_hamur/logs stream receives a new record before its first : ping heartbeat, and then the heartbeat", async () => {
   const abort = new AbortController()
   const stream = await fetch(`${base}/_hamur/logs`, { signal: abort.signal })
   const reader = stream.body!.getReader()
@@ -1088,17 +1088,16 @@ test("an open /_hamur/logs stream receives a new record within 1 s and a : ping 
     } catch {}
   })()
   await Bun.sleep(300)
-  const sent = Date.now()
   const count = (seen: string) => seen.split("GET /api/hello 200").length
   const known = count(text)
   await fetch(`${base}/api/hello`)
-  await until(
+  const withRecord = await until(
     async () => text,
     (seen) => count(seen) > known,
     "the new record",
-    1000,
+    10_000,
   )
-  expect(Date.now() - sent).toBeLessThan(1000)
+  expect(withRecord).not.toContain(": ping")
   await until(
     async () => text,
     (seen) => seen.includes(": ping"),

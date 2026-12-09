@@ -107,7 +107,7 @@ export function dropDevOnly(source: string, adapter: string, syntax: "markup" | 
       at = body.end
     }
   } else {
-    const masked = mask(source)
+    const masked = mask(source, { jsx: false })
     for (const call of findCalls(masked, names.map(escape))) {
       let end = call.close
       for (let i = call.open + 1, depth = 0; i < call.close; i++) {
@@ -128,5 +128,5 @@ export function dropDevOnly(source: string, adapter: string, syntax: "markup" | 
   if (!edits.length) return source
   const dropped = new Set(removed.flatMap((text) => [...identifiers(text)]))
   const next = applyEdits(source, edits)
-  return syntax === "call" ? dropUnusedImports(next, dropped) : dropImports(next, dropped)
+  return syntax === "call" ? dropUnusedImports(next, dropped, false) : dropImports(next, dropped)
 }

@@ -4,6 +4,7 @@ import { createHead } from "./head.ts"
 import { beginIslandPage, markIsland, renderedIslands, renderIsland } from "./island.ts"
 import { createState } from "./state.ts"
 import { parse } from "../shared/serialize.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const appContext = (): AppContext =>
   createAppContext({ state: createState(), config: { public: {} }, head: createHead() })
@@ -64,14 +65,17 @@ test("an island renders as its own root with the props the browser parses, under
 
 test("an island on a full page, a component outside app/islands/ and a function prop each throw", () => {
   expect(() => renderIsland(appContext(), ":r0:", Counter)).toThrow(
-    `Island Counter on a fully hydrated page: use defineLazyHydrationComponent for a component that hydrates later, or set meta.hydrate: "islands"`,
+    diagnostic(
+      "HAMUR_E3034",
+      `Island Counter on a fully hydrated page: use defineLazyHydrationComponent for a component that hydrates later, or set meta.hydrate: "islands"`,
+    ),
   )
   const { app } = islandPage()
   expect(() => renderIsland(app, ":r0:", function Plain() {})).toThrow(
-    "Island component of app/pages/blog/[slug].tsx is not in app/islands/; move it there",
+    diagnostic("HAMUR_E3035", "Island component of app/pages/blog/[slug].tsx is not in app/islands/; move it there"),
   )
   expect(() => renderIsland(app, ":r0:", Counter, { start: 1, onClick: () => {} })).toThrow(
-    `Island prop "onClick" of Counter cannot be serialized`,
+    diagnostic("HAMUR_E3030", `Island prop "onClick" of Counter cannot be serialized`),
   )
 })
 
@@ -142,31 +146,41 @@ test("each directive writes its on attribute, and never, an unknown name and a b
   expect(on({ media: "(max-width: 600px)" })).toBe("media:(max-width: 600px)")
   expect(on({ time: 0 })).toBe("time:0")
   expect(() => on("never")).toThrow(
-    new TypeError('Island Counter has on="never", which ships no code; render the component without Island'),
+    diagnostic(
+      "HAMUR_E3031",
+      'Island Counter has on="never", which ships no code; render the component without Island',
+    ),
   )
-  expect(() => on("hover")).toThrow(new TypeError('Island Counter has on="hover", which no module adds'))
+  expect(() => on("hover")).toThrow(diagnostic("HAMUR_E3031", 'Island Counter has on="hover", which no module adds'))
   expect(() => on({ hover: { delay: 1 } })).toThrow(
-    new TypeError('Island Counter has on="hover", which no module adds'),
+    diagnostic("HAMUR_E3031", 'Island Counter has on="hover", which no module adds'),
   )
   expect(() => on({ time: -1 })).toThrow(
-    new TypeError("Island Counter: time must be a number of milliseconds (got -1)"),
+    diagnostic("HAMUR_E3028", "Island Counter: time must be a number of milliseconds (got -1)"),
   )
   expect(() => on({ time: "5" })).toThrow(
-    new TypeError('Island Counter: time must be a number of milliseconds (got "5")'),
+    diagnostic("HAMUR_E3028", 'Island Counter: time must be a number of milliseconds (got "5")'),
   )
-  expect(() => on({ media: 3 })).toThrow(new TypeError("Island Counter: media must be a media query string (got 3)"))
+  expect(() => on({ media: 3 })).toThrow(
+    diagnostic("HAMUR_E3032", "Island Counter: media must be a media query string (got 3)"),
+  )
   expect(() => on({ media: "a", time: 1 })).toThrow(
-    new TypeError(
+    diagnostic(
+      "HAMUR_E3031",
       'Island Counter has on={"media":"a","time":1}; use load, idle, visible, interaction, only, { media } or { time }',
     ),
   )
   expect(() => on({ visible: true })).toThrow(
-    new TypeError(
+    diagnostic(
+      "HAMUR_E3031",
       'Island Counter has on={"visible":true}; use load, idle, visible, interaction, only, { media } or { time }',
     ),
   )
   expect(() => on(5)).toThrow(
-    new TypeError("Island Counter has on=5; use load, idle, visible, interaction, only, { media } or { time }"),
+    diagnostic(
+      "HAMUR_E3031",
+      "Island Counter has on=5; use load, idle, visible, interaction, only, { media } or { time }",
+    ),
   )
 })
 
@@ -204,7 +218,8 @@ test("an island's children render first as a root of their own under s<uid>, and
 test("children on an only island throw, as it has no server HTML to hold them", () => {
   const { app } = islandPage()
   expect(() => renderIsland(app, ":r0:", Counter, {}, "only", { component: Counter })).toThrow(
-    new TypeError(
+    diagnostic(
+      "HAMUR_E3036",
       `Island Counter has children and on="only"; children need the island's server HTML, so give it another directive`,
     ),
   )
@@ -225,10 +240,10 @@ test("a module's directive is taken as a name or as the one key of an object, it
     lazy: ["islands/Counter", "islands/Other"],
   })
   expect(() => renderIsland(app, ":r3:", Counter, {}, "swipe" as "load")).toThrow(
-    new TypeError('Island Counter has on="swipe", which no module adds'),
+    diagnostic("HAMUR_E3031", 'Island Counter has on="swipe", which no module adds'),
   )
   expect(() => renderIsland(app, ":r4:", Counter, {}, { hover: () => {} } as unknown as "load")).toThrow(
-    new TypeError("Island Counter: the options of on.hover cannot be serialized"),
+    diagnostic("HAMUR_E3030", "Island Counter: the options of on.hover cannot be serialized"),
   )
 })
 
@@ -267,16 +282,16 @@ test("a render pass that runs an island again keeps its persist id; a second isl
   const first = renderIsland(app, ":r0:", Counter, { start: 1 }, "load", undefined, { persist: "player" })
   expect(renderIsland(app, ":r0:", Counter, { start: 1 }, "load", undefined, { persist: "player" })).toBe(first)
   expect(() => renderIsland(app, ":r1:", Other, {}, "load", undefined, { persist: "player" })).toThrow(
-    new Error('Island persist id "player" is used twice'),
+    diagnostic("HAMUR_E3037", 'Island persist id "player" is used twice'),
   )
   expect(() => renderIsland(app, ":r2:", Other, {}, "load", undefined, { persist: "" })).toThrow(
-    new TypeError('Island Other: persist must be a non-empty string (got "")'),
+    diagnostic("HAMUR_E3033", 'Island Other: persist must be a non-empty string (got "")'),
   )
   expect(() => renderIsland(app, ":r3:", Other, {}, "load", undefined, { persist: 3 as unknown as string })).toThrow(
-    new TypeError("Island Other: persist must be a non-empty string (got 3)"),
+    diagnostic("HAMUR_E3033", "Island Other: persist must be a non-empty string (got 3)"),
   )
   expect(() => renderIsland(app, ":r4:", Other, {}, "load", undefined, { persistProps: true })).toThrow(
-    new TypeError("Island Other has persistProps but no persist id"),
+    diagnostic("HAMUR_E3033", "Island Other has persistProps but no persist id"),
   )
 })
 
@@ -310,7 +325,10 @@ test("a second-library island of a library the page's render does not hold fails
   function Like() {}
   markIsland(Like, "islands/Like", "svelte")
   expect(() => renderIsland(app, "a", Like, {})).toThrow(
-    "Island Like is a svelte island, but experimental.islands.libraries does not list svelte",
+    diagnostic(
+      "HAMUR_E3038",
+      "Island Like is a svelte island, but experimental.islands.libraries does not list svelte",
+    ),
   )
 })
 

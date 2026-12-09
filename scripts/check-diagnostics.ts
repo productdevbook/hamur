@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { basename, join, relative } from "node:path"
-import { lineOf, mask, packageDirs, sourceFiles } from "./lib/source.ts"
+import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
+import { lineOf, packageDirs, sourceFiles } from "./lib/source.ts"
 
 export interface Violation {
   file: string
@@ -35,6 +36,8 @@ const HUNDREDS: Array<[string, number]> = [
   ["adapter-solid", 4301],
   ["adapter-preact", 4401],
   ["adapter-html", 4501],
+  ["adapter-angular", 4601],
+  ["adapter-qwik", 4701],
   ["alpine", 5001],
   ["auth", 5101],
   ["blob", 5201],
@@ -54,6 +57,8 @@ const HUNDREDS: Array<[string, number]> = [
   ["vite-compat", 6601],
   ["mail", 6701],
   ["notifications", 6801],
+  ["fumadocs", 6901],
+  ["tailwind", 7001],
 ]
 
 /** A block's numbers run from `from` with no gap. */
@@ -132,8 +137,8 @@ function field(kept: string, blank: string, name: string): string | undefined {
 }
 
 function readTable(text: string): Row[] {
-  const kept = mask(text, true)
-  const blank = mask(text, false)
+  const kept = mask(text, { jsx: false, keepStrings: true })
+  const blank = mask(text, { jsx: false })
   const open = /\bDIAGNOSTICS\s*=\s*\{/.exec(blank)
   if (!open) return []
   const rows: Row[] = []
@@ -202,8 +207,10 @@ export function plainThrows(root: string): PlainThrow[] {
       const path = relative(root, file).split("\\").join("/")
       if (TEST_FILE.test(path)) continue
       const text = readFileSync(file, "utf8")
-      const kept = mask(text, true)
-      const blank = mask(text, false)
+      // A component file is read whole, and as JSX its markup would hide the script.
+      const jsx = !/\.(?:svelte|vue)$/.test(file) && jsxOf(file)
+      const kept = mask(text, { jsx, keepStrings: true })
+      const blank = mask(text, { jsx })
       for (const match of blank.matchAll(PLAIN_THROW))
         found.push({
           file: path,
@@ -282,7 +289,7 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
     for (const file of sourceFiles(join(dir, "src"))) {
       const path = relative(root, file).split("\\").join("/")
       if (TEST_FILE.test(path) || path === TABLE || path === FORMATTER) continue
-      const masked = mask(readFileSync(file, "utf8"), true)
+      const masked = mask(readFileSync(file, "utf8"), { jsx: jsxOf(file), keepStrings: true })
       for (const match of masked.matchAll(LITERAL)) {
         const code = match[2]!
         const line = lineOf(masked, match.index!)

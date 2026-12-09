@@ -1,6 +1,7 @@
 /// <reference path="../env.d.ts" />
 import { rewrite, type HamurRewrite } from "hamur/app"
 import { defineMiddleware, getCookie, getRequestURL, type HamurEvent } from "hamur/server"
+import { assertStaticRead, requestHeaders } from "hamur/server/internal"
 import { installServerCatalog, serverCatalog } from "../runtime/catalog-loader.ts"
 import { fallbackChain } from "../runtime/chain.ts"
 import {
@@ -88,7 +89,8 @@ export function createServerI18n(config: ServerConfig): ServerI18n {
     const cookie = config.cookie ? getCookie(event, config.cookie) : undefined
     const fromCookie = cookie === undefined ? undefined : byCode.get(cookie)
     if (fromCookie) return fromCookie
-    return negotiate(event.request.headers.get("accept-language"), config.locales) ?? runtime.defaultLocale
+    assertStaticRead(event, 'the header "accept-language"')
+    return negotiate(requestHeaders(event.request).get("accept-language"), config.locales) ?? runtime.defaultLocale
   }
   return {
     runtime,

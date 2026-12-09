@@ -35,7 +35,7 @@ const context = (rootDir: string) => ({
 test("an app with solid-js 1 gets one error before any module is compiled", async () => {
   const root = await app({ "solid-js": "1.9.19" })
   expect(() => adapter.plugins!(context(root))).toThrow(
-    `@hamur/adapter-solid supports Solid 2 only: solid-js 1.9.19 is installed in ${root}. Install it with: bun add solid-js@latest @solidjs/web@latest @solidjs/babel-plugin@latest`,
+    `HAMUR_E4301 @hamur/adapter-solid supports Solid 2 only: solid-js 1.9.19 is installed in ${root}. Install it with: bun add solid-js@latest @solidjs/web@latest @solidjs/babel-plugin@latest`,
   )
 })
 

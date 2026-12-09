@@ -123,13 +123,8 @@ export function importMapText(imports: Record<string, string> | undefined, integ
   return jsonForScript(Object.keys(digests).length ? { imports, integrity: digests } : { imports })
 }
 
-/** The import map of the chunk specifiers, or `""` without one. */
-export function importMapTag(
-  imports: Record<string, string> | undefined,
-  nonce?: string,
-  integrity?: Record<string, string>,
-): string {
-  const text = importMapText(imports, integrity)
+/** The import map script of a text from `importMapText`, or `""` for an empty one. */
+export function importMapTag(text: string, nonce?: string): string {
   return text ? `<script type="importmap"${nonceAttr(nonce)}>${text}</script>` : ""
 }
 
