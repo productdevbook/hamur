@@ -53,6 +53,7 @@ const LIBRARIES: Record<string, Library> = {
     devDependencies: [],
     typescript: "typescript6",
   },
+  qwik: { dependencies: ["@qwik.dev/core"], devDependencies: [] },
 }
 
 const versions: Record<string, string> = pkg.hamur.templateVersions
@@ -254,6 +255,7 @@ const NESTED_PAGE: Record<string, string> = {
   react: "*.tsx",
   preact: "*.tsx",
   solid: "*.tsx",
+  qwik: "*.tsx",
   vue: "*.vue",
   svelte: "*.svelte",
   html: "*.ts",

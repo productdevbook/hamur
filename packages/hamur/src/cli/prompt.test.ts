@@ -270,10 +270,13 @@ describe("hamur init asks its questions", () => {
     expect(out.end(code ?? 0)).toBe(2)
     expect(await readdir(parent)).toEqual([])
     expect(lines).toEqual([
-      `next: hamur init ${dir} --framework '<id>'   (one of: react, vue, preact, svelte, solid, html, angular)`,
+      `next: hamur init ${dir} --framework '<id>'   (one of: react, vue, preact, svelte, solid, html, angular, qwik)`,
     ])
     expect(errs.join("\n")).toBe(
-      failureText("HAMUR_E0168", "Missing --framework <id> (one of: react, vue, preact, svelte, solid, html, angular)"),
+      failureText(
+        "HAMUR_E0168",
+        "Missing --framework <id> (one of: react, vue, preact, svelte, solid, html, angular, qwik)",
+      ),
     )
   })
 
