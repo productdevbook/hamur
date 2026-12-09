@@ -253,7 +253,12 @@ test(
     const code = await child.exited
     const output = (await new Response(child.stdout).text()) + (await new Response(child.stderr).text())
     expect(code).not.toBe(0)
-    expect(output).toContain("@hamur/auth needs HAMUR_KEY (run hamur create-key --env, or set it in the deployment)")
+    expect(output).toContain(
+      diagnostic(
+        "HAMUR_E5121",
+        "@hamur/auth needs HAMUR_KEY (run hamur create-key --env, or set it in the deployment)",
+      ),
+    )
   },
   TIMEOUT,
 )

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { diagnostic } from "hamur/kit"
 import { join } from "node:path"
 import { build } from "../../../../hamur/src/build/build.ts"
 import { createContext } from "../../../../hamur/src/build/context.ts"
@@ -70,7 +71,7 @@ export const globalSso = defineHandler({ route: "/global/sso", method: "*", raw:
 export const onerror = defineHandler({ route: "/auth/onerror", method: "GET", raw: true, handler: oauthHandler({ ${common()}, scope: [], onError: (_, error) => Response.json(error), ${toSession} }) });
 export const basic = defineHandler({ route: "/auth/basic", method: "GET", raw: true, handler: oauthHandler({ ${common()}, scope: [], onSuccess: (_, { user, tokens }) => new Response(user.login + " " + tokens.access_token) }) });
 const base = { authorizationURL: "${stub}/authorize", tokenURL: "${stub}/token", clientId: "c", scope: [], onSuccess: () => undefined };
-const attempt = (make) => { try { make(); return "defined"; } catch (error) { return error.constructor.name + ": " + error.message; } };
+const attempt = (make) => { try { make(); return "defined"; } catch (error) { return error.code + ": " + error.text; } };
 export const misuse = defineHandler({ route: "/misuse", method: "GET", raw: true, handler: () => [
   attempt(() => oauthHandler({ ...base, tokenAuth: "none", pkce: false })),
   attempt(() => oauthHandler({ ...base })),
@@ -368,8 +369,8 @@ export default { framework: "fake", preset: "bun", modules: [auth], auth: { redi
 
   test("tokenAuth none without PKCE, and a confidential client without a secret, throw when the handler is defined", async () => {
     expect(await (await call("/misuse")).json()).toEqual([
-      'TypeError: oauthHandler tokenAuth "none" needs pkce',
-      'TypeError: oauthHandler tokenAuth "client_secret_basic" needs clientSecret',
+      'HAMUR_E5111: oauthHandler tokenAuth "none" needs pkce',
+      'HAMUR_E5111: oauthHandler tokenAuth "client_secret_basic" needs clientSecret',
       "defined",
     ])
   })
@@ -378,8 +379,10 @@ export default { framework: "fake", preset: "bun", modules: [auth], auth: { redi
     const response = await call("/auth/sso")
     expect(response.status).toBe(500)
     expect(response.headers.get("location")).toBeNull()
-    const expected =
-      '@hamur/auth: oauthHandler with responseMode "form_post" needs routeRules["/auth/sso"].originCheck.allow to list the provider\'s origin'
+    const expected = diagnostic(
+      "HAMUR_E5114",
+      '@hamur/auth: oauthHandler with responseMode "form_post" needs routeRules["/auth/sso"].originCheck.allow to list the provider\'s origin',
+    )
     const logged = () =>
       server
         .output()

@@ -12,7 +12,15 @@ import {
   type Secret,
   type HamurEvent,
 } from "hamur/server"
-import { originCheckPasses, readSecret, sealFor, timingSafeEqual, toBase64Url, unsealFor } from "hamur/server/internal"
+import {
+  originCheckPasses,
+  readSecret,
+  sealFor,
+  timingSafeEqual,
+  toBase64Url,
+  unsealFor,
+  DiagnosticError,
+} from "hamur/server/internal"
 import { flowCookie } from "./cookie.ts"
 
 /** The token endpoint's answer as the provider sent it (RFC 6749 §5.1). */
@@ -194,18 +202,21 @@ export function createOAuthHandler(
   const configuredTokenAuth = options.tokenAuth ?? "client_secret_basic"
   const formPost = options.responseMode === "form_post"
   if (!["client_secret_basic", "client_secret_post", "none"].includes(configuredTokenAuth))
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E5110",
       `oauthHandler tokenAuth must be "client_secret_basic", "client_secret_post" or "none" (got ${JSON.stringify(configuredTokenAuth)})`,
     )
   if (options.responseMode !== undefined && !["query", "form_post"].includes(options.responseMode))
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E5110",
       `oauthHandler responseMode must be "query" or "form_post" (got ${JSON.stringify(options.responseMode)})`,
     )
-  if (configuredTokenAuth === "none" && !pkce) throw new TypeError('oauthHandler tokenAuth "none" needs pkce')
+  if (configuredTokenAuth === "none" && !pkce)
+    throw new DiagnosticError("HAMUR_E5111", 'oauthHandler tokenAuth "none" needs pkce')
   if (configuredTokenAuth !== "none" && options.clientSecret === undefined)
-    throw new TypeError(`oauthHandler tokenAuth "${configuredTokenAuth}" needs clientSecret`)
+    throw new DiagnosticError("HAMUR_E5111", `oauthHandler tokenAuth "${configuredTokenAuth}" needs clientSecret`)
   if (!Array.isArray(options.scope) || !options.scope.every((entry) => typeof entry === "string"))
-    throw new TypeError("oauthHandler scope must be an array of strings")
+    throw new DiagnosticError("HAMUR_E5110", "oauthHandler scope must be an array of strings")
 
   return async (_input, { event }) => {
     const url = getRequestURL(event)
@@ -232,7 +243,8 @@ export function createOAuthHandler(
       const endpoints = hooks?.endpoints ? await hooks.endpoints(event) : undefined
       const authorizationURL = endpoints?.authorizationURL ?? options.authorizationURL
       if (formPost && !originCheckPasses(event, getRouteRules(event), new URL(authorizationURL).origin)) {
-        throw new Error(
+        throw new DiagnosticError(
+          "HAMUR_E5114",
           `@hamur/auth: oauthHandler with responseMode "form_post" needs routeRules[${JSON.stringify(route)}].originCheck.allow to list the provider's origin`,
         )
       }

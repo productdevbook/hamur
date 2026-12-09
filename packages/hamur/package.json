@@ -51,7 +51,8 @@
           "svelte",
           "solid",
           "html",
-          "angular"
+          "angular",
+          "qwik"
         ]
       },
       {
@@ -116,6 +117,7 @@
       "@hamur/adapter-angular": "^0.0.4",
       "@hamur/adapter-html": "^0.0.4",
       "@hamur/adapter-preact": "^0.0.4",
+      "@hamur/adapter-qwik": "^0.0.4",
       "@hamur/adapter-react": "^0.0.4",
       "@hamur/adapter-solid": "^0.0.4",
       "@hamur/adapter-svelte": "^0.0.4",
@@ -150,6 +152,7 @@
       "@angular/platform-server": "^22.3.0",
       "@babel/core": "^8.1.4",
       "@babel/preset-typescript": "^8.0.7",
+      "@qwik.dev/core": "2.0.0-rc.6",
       "@solidjs/babel-plugin": "^2.0.3",
       "@solidjs/web": "^2.0.4",
       "@types/bun": "^1.4.4",

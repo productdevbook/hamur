@@ -10,7 +10,7 @@ import {
   type Secret,
   type HamurEvent,
 } from "hamur/server"
-import { isEnvRef, readSecret } from "hamur/server/internal"
+import { isEnvRef, readSecret, DiagnosticError } from "hamur/server/internal"
 import {
   createOAuthHandler,
   type OAuthError,
@@ -83,7 +83,8 @@ export function presetConfig(name: string, options: Values): Values {
   for (const [key, value] of Object.entries(options)) {
     if (CALL_KEYS.has(key)) continue
     if (!keys.includes(key))
-      throw new TypeError(
+      throw new DiagnosticError(
+        "HAMUR_E5110",
         `@hamur/auth: ${exportName(name)} has no ${JSON.stringify(key)} (it takes: ${keys.join(", ")})`,
       )
     if (value !== undefined && value !== "") config[key] = value
@@ -143,7 +144,7 @@ export function originOf(value: string): string {
 export function requireKey(name: string, config: object, key: string): string {
   const value = (config as Values)[key]
   if (typeof value !== "string" || value === "")
-    throw new TypeError(`@hamur/auth: ${exportName(name)} needs auth.oauth.${name}.${key}`)
+    throw new DiagnosticError("HAMUR_E5111", `@hamur/auth: ${exportName(name)} needs auth.oauth.${name}.${key}`)
   return value
 }
 
@@ -153,7 +154,7 @@ function reader(name: string, config: Values): ReadKey {
     const where = `auth.oauth.${name}.${key}`
     if (isEnvRef(given)) return readSecret(given, `@hamur/auth: ${exportName(name)} ${where}`)
     if (typeof given === "string" && given !== "") return given
-    throw new Error(`@hamur/auth: ${exportName(name)} needs ${where}`)
+    throw new DiagnosticError("HAMUR_E5111", `@hamur/auth: ${exportName(name)} needs ${where}`)
   }
 }
 

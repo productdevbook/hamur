@@ -528,6 +528,39 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1264](/errors/HAMUR_E1264) | A policy of an authorizedWhere call has no SQL form |  |
 | [HAMUR_E1265](/errors/HAMUR_E1265) | An MDX page with an adapter that cannot render it |  |
 | [HAMUR_E1266](/errors/HAMUR_E1266) | An MDX page exports meta |  |
+| [HAMUR_E1267](/errors/HAMUR_E1267) | A kit function is called outside a module |  |
+| [HAMUR_E1268](/errors/HAMUR_E1268) | A kit function is called after the server routes were read |  |
+| [HAMUR_E1269](/errors/HAMUR_E1269) | A kit function is called after the public files were written |  |
+| [HAMUR_E1270](/errors/HAMUR_E1270) | A kit function is called after the config is frozen |  |
+| [HAMUR_E1271](/errors/HAMUR_E1271) | A dev-only kit function is called outside hamur dev |  |
+| [HAMUR_E1272](/errors/HAMUR_E1272) | A kit function is given a name of the wrong form |  |
+| [HAMUR_E1273](/errors/HAMUR_E1273) | A kit function is given a name the core reserves |  |
+| [HAMUR_E1274](/errors/HAMUR_E1274) | A kit name is registered twice |  |
+| [HAMUR_E1275](/errors/HAMUR_E1275) | A kit function is given a path of the wrong kind |  |
+| [HAMUR_E1276](/errors/HAMUR_E1276) | A kit function is given an entry that is neither an absolute path nor a package specifier |  |
+| [HAMUR_E1277](/errors/HAMUR_E1277) | A kit entry cannot be resolved |  |
+| [HAMUR_E1278](/errors/HAMUR_E1278) | A directory a kit function names does not exist |  |
+| [HAMUR_E1279](/errors/HAMUR_E1279) | A kit function is given an option of the wrong type or value |  |
+| [HAMUR_E1280](/errors/HAMUR_E1280) | addAdapter names a first-party adapter |  |
+| [HAMUR_E1281](/errors/HAMUR_E1281) | addRouteMiddleware is given an entry it does not take |  |
+| [HAMUR_E1282](/errors/HAMUR_E1282) | A setting that holds one value is set twice |  |
+| [HAMUR_E1283](/errors/HAMUR_E1283) | A public file is emitted twice with different bytes |  |
+| [HAMUR_E1284](/errors/HAMUR_E1284) | A public file comes from two sources |  |
+| [HAMUR_E1285](/errors/HAMUR_E1285) | setGlobalHead is given a titleTemplate function |  |
+| [HAMUR_E1286](/errors/HAMUR_E1286) | A route rule a module or a page sets is not valid |  |
+| [HAMUR_E1287](/errors/HAMUR_E1287) | A route key holds an entry list that replaces another rule |  |
+| [HAMUR_E1288](/errors/HAMUR_E1288) | A dev event has a bad name or data that is not JSON |  |
+| [HAMUR_E1289](/errors/HAMUR_E1289) | A dev runtime config edit holds an unsafe key |  |
+| [HAMUR_E1290](/errors/HAMUR_E1290) | A modules entry is not a module |  |
+| [HAMUR_E1291](/errors/HAMUR_E1291) | A module is exported by no file |  |
+| [HAMUR_E1292](/errors/HAMUR_E1292) | A module needs a module that is not listed |  |
+| [HAMUR_E1293](/errors/HAMUR_E1293) | Modules depend on each other |  |
+| [HAMUR_E1294](/errors/HAMUR_E1294) | A module does not support the app's framework or preset |  |
+| [HAMUR_E1295](/errors/HAMUR_E1295) | A module's onInstall or onUpgrade fails |  |
+| [HAMUR_E1296](/errors/HAMUR_E1296) | A module's options do not pass its schema |  |
+| [HAMUR_E1297](/errors/HAMUR_E1297) | A log sink file does not default-export defineLogSink |  |
+| [HAMUR_E1298](/errors/HAMUR_E1298) | A highlight language's tokens do not join to the code |  |
+| [HAMUR_E1299](/errors/HAMUR_E1299) | addServer is called by a module without a name |  |
 
 ## Server (2001 – 2999)
 
@@ -620,6 +653,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2085](/errors/HAMUR_E2085) | HTTP/3 is on and the server listens on a Unix socket |  |
 | [HAMUR_E2086](/errors/HAMUR_E2086) | Node is older than the server supports |  |
 | [HAMUR_W2087](/errors/HAMUR_W2087) | The server output is larger than the preset's platform takes |  |
+| [HAMUR_W2088](/errors/HAMUR_W2088) | A cached render reads what the cache fork drops |  |
 
 ## Client and shared app code (3001 – 3999)
 
@@ -745,6 +779,18 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5107](/errors/HAMUR_E5107) | sendAuthLink is used without @hamur/mail |  |
 | [HAMUR_E5108](/errors/HAMUR_E5108) | auth.accessTokens is set without @hamur/db |  |
 | [HAMUR_E5109](/errors/HAMUR_E5109) | The access_tokens table is missing or lacks a column |  |
+| [HAMUR_E5110](/errors/HAMUR_E5110) | A function of @hamur/auth got an invalid argument |  |
+| [HAMUR_E5111](/errors/HAMUR_E5111) | A function of @hamur/auth needs an option that is not set |  |
+| [HAMUR_E5112](/errors/HAMUR_E5112) | A callback of a @hamur/auth handler returned the wrong shape |  |
+| [HAMUR_E5113](/errors/HAMUR_E5113) | oauthHandler with form_post runs under hamur dev without https |  |
+| [HAMUR_E5114](/errors/HAMUR_E5114) | oauthHandler with form_post has no origin check that allows the provider |  |
+| [HAMUR_E5115](/errors/HAMUR_E5115) | requireAccessToken is used without auth.accessTokens.user |  |
+| [HAMUR_E5116](/errors/HAMUR_E5116) | The session user has no id an access token can use |  |
+| [HAMUR_E5117](/errors/HAMUR_E5117) | requireAccessToken is used on a cached or prerendered route |  |
+| [HAMUR_E5118](/errors/HAMUR_E5118) | The user session is written in a request with an access token |  |
+| [HAMUR_E5119](/errors/HAMUR_E5119) | The user session is written in a WebSocket hook |  |
+| [HAMUR_E5120](/errors/HAMUR_E5120) | WebAuthn has no rpID in production |  |
+| [HAMUR_E5121](/errors/HAMUR_E5121) | HAMUR_KEY is not set |  |
 
 ## @hamur/blob (5201 – 5300)
 
@@ -756,6 +802,13 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5204](/errors/HAMUR_E5204) | The cloudflare-r2 blob driver is used under hamur dev |  |
 | [HAMUR_E5205](/errors/HAMUR_E5205) | A blob driver cannot run on the preset |  |
 | [HAMUR_E5206](/errors/HAMUR_E5206) | The wrangler config does not declare the R2 binding of the blob driver |  |
+| [HAMUR_E5207](/errors/HAMUR_E5207) | A blob function got an invalid argument |  |
+| [HAMUR_E5208](/errors/HAMUR_E5208) | The s3 blob driver has no setting |  |
+| [HAMUR_E5209](/errors/HAMUR_E5209) | The R2 binding of the blob driver is not in env |  |
+| [HAMUR_E5210](/errors/HAMUR_E5210) | handleMultipartUpload needs direct: true on this preset |  |
+| [HAMUR_E5211](/errors/HAMUR_E5211) | handleMultipartUpload with direct: true needs the s3 driver |  |
+| [HAMUR_E5212](/errors/HAMUR_E5212) | The preset has no blob driver and blob.driver is not set |  |
+| [HAMUR_E5213](/errors/HAMUR_E5213) | The cloudflare-r2 blob driver is used in the prerender |  |
 
 ## @hamur/content (5301 – 5400)
 
@@ -878,6 +931,22 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5523](/errors/HAMUR_E5523) | hamur task retry names no failed run |  |
 | [HAMUR_E5524](/errors/HAMUR_E5524) | hamur task retry names a run that still holds its lock |  |
 | [HAMUR_E5525](/errors/HAMUR_E5525) | A db factory file does not fit the migrations |  |
+| [HAMUR_E5526](/errors/HAMUR_E5526) | A db function got an invalid argument |  |
+| [HAMUR_E5527](/errors/HAMUR_E5527) | A db connector needs an option that is not set |  |
+| [HAMUR_E5528](/errors/HAMUR_E5528) | A db connection url reads an env variable that is not set |  |
+| [HAMUR_E5529](/errors/HAMUR_E5529) | The app names a database that db.connections does not have |  |
+| [HAMUR_E5530](/errors/HAMUR_E5530) | A database client file does not fit the connector |  |
+| [HAMUR_E5531](/errors/HAMUR_E5531) | A db connection's dialect and url differ |  |
+| [HAMUR_E5532](/errors/HAMUR_E5532) | A d1 connection is opened under hamur dev |  |
+| [HAMUR_E5533](/errors/HAMUR_E5533) | The D1 binding of a connection is not in env |  |
+| [HAMUR_E5534](/errors/HAMUR_E5534) | Migrations of a d1 connection are run by the app |  |
+| [HAMUR_E5535](/errors/HAMUR_E5535) | db.transaction is used on d1 |  |
+| [HAMUR_E5536](/errors/HAMUR_E5536) | A db call is made where its transaction does not allow it |  |
+| [HAMUR_E5537](/errors/HAMUR_E5537) | A database is used after it was closed |  |
+| [HAMUR_E5538](/errors/HAMUR_E5538) | An applied migration was renamed or a new one is numbered below it |  |
+| [HAMUR_E5539](/errors/HAMUR_E5539) | A migration failed |  |
+| [HAMUR_E5540](/errors/HAMUR_E5540) | A db table has no factory |  |
+| [HAMUR_E5541](/errors/HAMUR_E5541) | A db factory file does not export defineFactory |  |
 
 ## @hamur/devtools (5601 – 5700)
 
@@ -1044,6 +1113,12 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6708](/errors/HAMUR_E6708) | The Cloudflare mail transport on another preset |  |
 | [HAMUR_E6709](/errors/HAMUR_E6709) | A mail binding the wrangler config does not declare |  |
 | [HAMUR_W6710](/errors/HAMUR_W6710) | DKIM keys on a mail transport that does not read them |  |
+| [HAMUR_E6711](/errors/HAMUR_E6711) | sendMail got an invalid message |  |
+| [HAMUR_E6712](/errors/HAMUR_E6712) | sendMail names a template that does not exist |  |
+| [HAMUR_E6713](/errors/HAMUR_E6713) | @hamur/mail has no transport in this run |  |
+| [HAMUR_E6714](/errors/HAMUR_E6714) | The send_email binding of the Cloudflare mail transport is not in env |  |
+| [HAMUR_E6715](/errors/HAMUR_E6715) | mail.dkim.privateKey is not a PKCS #8 RSA key |  |
+| [HAMUR_E6716](/errors/HAMUR_E6716) | @hamur/mail/test has no outbox to read |  |
 
 ## @hamur/notifications (6801 – 6900)
 
@@ -1058,6 +1133,14 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6807](/errors/HAMUR_E6807) | A notification name with other characters |  |
 | [HAMUR_E6808](/errors/HAMUR_E6808) | Notification options the build cannot read |  |
 | [HAMUR_E6809](/errors/HAMUR_E6809) | The notifications table lacks a column |  |
+| [HAMUR_E6810](/errors/HAMUR_E6810) | A function of @hamur/notifications got an invalid argument |  |
+| [HAMUR_E6811](/errors/HAMUR_E6811) | The input of a notification is refused by its schema |  |
+| [HAMUR_E6812](/errors/HAMUR_E6812) | A notification channel gave nothing to send |  |
+| [HAMUR_E6813](/errors/HAMUR_E6813) | A notification function needs the database channel |  |
+| [HAMUR_E6814](/errors/HAMUR_E6814) | The app names a notification that does not exist |  |
+| [HAMUR_E6815](/errors/HAMUR_E6815) | The webhook secret of a recipient is not whsec_ and base64 |  |
+| [HAMUR_E6816](/errors/HAMUR_E6816) | The webhook URL of a recipient is refused |  |
+| [HAMUR_E6817](/errors/HAMUR_E6817) | @hamur/notifications/test has no deliveries to read |  |
 
 ## @hamur/tailwind (7001 – 7100)
 

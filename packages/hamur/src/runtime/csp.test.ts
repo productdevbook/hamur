@@ -339,6 +339,35 @@ test("nonce: a page under swr or cache is never stored, so each visitor gets a n
   }
 })
 
+test("nonce: the import map is serialised once per handler; each request's tag carries its own nonce around the same map", async () => {
+  let serialised = 0
+  const importMap = Object.defineProperty({ ...manifest.importMap }, "toJSON", {
+    value(key: string) {
+      if (key === "imports") serialised++
+      return { ...this }
+    },
+  })
+  const handler = createAppHandler({
+    routes: [page("index", "/")],
+    adapter,
+    rootId: "r",
+    manifest: { ...manifest, importMap },
+    server: { csp: resolveCsp({ mode: "nonce" }) },
+    writeLine: () => {},
+  })
+  const nonces: string[] = []
+  for (let visit = 0; visit < 2; visit++) {
+    const response = await handler.fetch(html("/"))
+    const nonce = response.headers.get("content-security-policy")!.match(/'nonce-([^']+)'/)![1]!
+    expect((await response.text()).match(/<script type="importmap"[^>]*>[^<]*<\/script>/g)).toEqual([
+      `<script type="importmap" nonce="${nonce}">${IMPORT_MAP}</script>`,
+    ])
+    nonces.push(nonce)
+  }
+  expect(new Set(nonces).size).toBe(2)
+  expect(serialised).toBe(1)
+})
+
 test("an answer that already has a content-security-policy keeps it; an error page gets the policy", async () => {
   const handler = createAppHandler({
     routes: [

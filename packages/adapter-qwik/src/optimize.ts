@@ -14,7 +14,7 @@ export const SEGMENT = /\.(?:tsx|jsx|ts|mts|js|mjs|mdx)_\w+\.js$/
 const RELATIVE_IMPORT = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)(["'])(\.\.?\/[^"'\n]*)\2/g
 const CORE_DIST = /[\\/]node_modules[\\/]@qwik\.dev[\\/]core[\\/]dist[\\/][^\\/]+\.mjs$/
 const QWIK_LIBRARY = /[\\/]node_modules[\\/].+\.qwik\.mjs$/
-const JSX_FILE = /\.[jt]sx$/
+const JSX_FILE = /\.(?:[jt]sx|mdx)$/
 const QWIK_CALL = /\$[(<]/
 const SERVER_QRL = /\bserverQrl\(/
 const DEV_QRL = /\bconst (\w+) = \/\*#__PURE__\*\/ _noopQrlDEV\("(\w+)"/g
@@ -84,7 +84,7 @@ export function optimizeFilter(ctx: Pick<AdapterBuildContext, "rootDir" | "build
   const inApp = "(?!(?:.*[\\\\/])?node_modules[\\\\/])"
   const skipped = `(?!.*(?:\\.load\\.[cm]?ts|\\.d\\.[cm]?ts|${SEGMENT.source.slice(0, -1)})$)`
   return new RegExp(
-    `^${generated}${skipped}(?:(?:${dirs})[\\\\/]${inApp}.+\\.(?:tsx|jsx|ts|mts|js|mjs)${own}|.*${QWIK_LIBRARY.source.slice(0, -1)}|.*${CORE_DIST.source.slice(0, -1)})$`,
+    `^${generated}${skipped}(?:(?:${dirs})[\\\\/]${inApp}.+\\.(?:tsx|jsx|ts|mts|js|mjs|mdx)${own}|.*${QWIK_LIBRARY.source.slice(0, -1)}|.*${CORE_DIST.source.slice(0, -1)})$`,
   )
 }
 
@@ -167,12 +167,12 @@ export function optimizerOf(rootDir: string): Promise<Optimizer> {
 }
 
 const ENTRY_KINDS: Array<[RegExp, string]> = [
-  [/^pages[\\/](?:.+[\\/])?_(?:template|pending|not-found|error)\.[jt]sx$/, "page"],
+  [/^pages[\\/](?:.+[\\/])?_(?:template|pending|not-found|error)\.(?:[jt]sx|mdx)$/, "page"],
   [/^layouts[\\/].+\.[jt]sx$/, "layout"],
   [/^app\.[jt]sx$/, "app root"],
   [/^error\.[jt]sx$/, "error page"],
 ]
-const PAGE_FILE = /^pages[\\/].+\.[jt]sx$/
+const PAGE_FILE = /^pages[\\/].+\.(?:[jt]sx|mdx)$/
 
 /** What `id` is to the app: a page only when `pages` lists it (every file under `pages/` while the route table is not known). */
 function entryKind(dirs: string[], id: string, pages?: ReadonlySet<string>): string | undefined {

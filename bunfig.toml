@@ -34,6 +34,7 @@ ignorePatterns = [
   "apps/web/content/14-api-reference/error-codes.md",
   "apps/web/samples/scripts/registry/",
   "packages/hamur/templates/preact/app/pages/index.tsx",
+  "packages/hamur/templates/qwik/app/pages/index.tsx",
   "packages/hamur/templates/react/app/pages/index.tsx",
   "packages/hamur/templates/solid/app/pages/index.tsx",
   "packages/hamur/templates/svelte/app/pages/index.svelte",

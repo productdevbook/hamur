@@ -21,7 +21,10 @@ export function readsPayloadFiles(options: HamurContext["options"]): boolean {
 /** Writes `_payloads.json` at the root of the public output where a navigation reads payload files; `written` holds the app paths the prerender wrote one for. */
 export async function writePayloadList(hamur: HamurContext, written: Iterable<string>): Promise<void> {
   if (!readsPayloadFiles(hamur.options)) return
-  const list = { buildId: await buildIdOf(hamur.manifest), paths: payloadListPaths(hamur.routeRules, written) }
+  const list = {
+    buildId: hamur.buildId ?? (await buildIdOf(hamur.manifest)),
+    paths: payloadListPaths(hamur.routeRules, written),
+  }
   await Bun.write(join(hamur.options.outputDir, "public", "_payloads.json"), `${JSON.stringify(list)}\n`)
 }
 
