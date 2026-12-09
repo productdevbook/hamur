@@ -3,6 +3,7 @@ import type { AppHooks } from "./hooks.ts"
 import { watchSlow } from "./dev-warn.ts"
 import type { HamurPluginNames } from "./registry.ts"
 import { timed } from "./timing.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 /** What a plugin may provide: any key the app context does not already have. */
 export type AppProvides = Record<string, unknown> & { [K in keyof AppContextBase]?: never }
@@ -61,7 +62,10 @@ function entryOf(record: AppPluginRecord, plugin: unknown): Entry {
   if (typeof plugin === "function")
     return { ...base, order: 0, parallel: false, dependsOn: [], hooks: undefined, setup: plugin as AppPlugin }
   if (typeof plugin !== "object" || plugin === null)
-    throw new TypeError(`The default export of app plugin "${record.name}" is not a plugin; wrap it in definePlugin()`)
+    throw new DiagnosticError(
+      "HAMUR_E3049",
+      `The default export of app plugin "${record.name}" is not a plugin; wrap it in definePlugin()`,
+    )
   const object = plugin as AppPluginObject
   const named = typeof object.name === "string"
   return {
@@ -85,12 +89,18 @@ function ordered(found: Entry[], elsewhere: Set<string>): Entry[] {
     const ambiguous =
       wanted.has(name) || same.some((entry) => entry.named) || same.filter((entry) => !entry.module).length > 1
     if (same.length > 1 && ambiguous)
-      throw new Error(`Two app plugins are named "${name}": ${same[0]!.shown} and ${same[1]!.shown}`)
+      throw new DiagnosticError(
+        "HAMUR_E3050",
+        `Two app plugins are named "${name}": ${same[0]!.shown} and ${same[1]!.shown}`,
+      )
   }
   for (const entry of found) {
     for (const name of entry.dependsOn)
       if (!byName.has(name) && !elsewhere.has(name))
-        throw new Error(`App plugin "${entry.name}" depends on "${name}", which is not registered`)
+        throw new DiagnosticError(
+          "HAMUR_E3051",
+          `App plugin "${entry.name}" depends on "${name}", which is not registered`,
+        )
   }
   const entries = found.map((entry) => ({ ...entry, dependsOn: entry.dependsOn.filter((name) => byName.has(name)) }))
   const named = new Map<string, Entry[]>()
@@ -105,7 +115,11 @@ function ordered(found: Entry[], elsewhere: Set<string>): Entry[] {
     const next = remaining.findIndex((entry) =>
       entry.dependsOn.every((name) => named.get(name)!.every((dependency) => placed.has(dependency))),
     )
-    if (next === -1) throw new Error(`App plugins depend on each other: ${cycle(remaining, named).join(" → ")}`)
+    if (next === -1)
+      throw new DiagnosticError(
+        "HAMUR_E3052",
+        `App plugins depend on each other: ${cycle(remaining, named).join(" → ")}`,
+      )
     const [entry] = remaining.splice(next, 1)
     placed.add(entry!)
     result.push(entry!)
@@ -151,7 +165,10 @@ export async function runAppPlugins(records: AppPluginRecord[], app: AppContext)
       const other = provided.get(key)
       const blamed = other && rank.get(other)! > rank.get(entry)! ? other : entry
       if (key in app)
-        throw new Error(`App plugin "${blamed.name}" provides "${key}", which the app context already has`)
+        throw new DiagnosticError(
+          "HAMUR_E3053",
+          `App plugin "${blamed.name}" provides "${key}", which the app context already has`,
+        )
       provided.set(key, entry)
       ;(app as unknown as Record<string, unknown>)[key] = value
     }

@@ -10,6 +10,7 @@ import {
   serverIslandProps,
 } from "./server-island.ts"
 import { createState } from "./state.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const appContext = (): AppContext =>
   createAppContext({ state: createState(), config: { public: {} }, head: createHead() })
@@ -54,8 +55,12 @@ test("a render pass that meets the same island again gets the same uid and seal;
 })
 
 test("an island the build does not have, or a render without server islands, fails SSR", () => {
-  expect(() => renderServerIsland(islandRender(["Cart"]).app, "a", "Nope")).toThrow("Unknown server island Nope")
-  expect(() => renderServerIsland(appContext(), "a", "Cart")).toThrow("Unknown server island Cart")
+  expect(() => renderServerIsland(islandRender(["Cart"]).app, "a", "Nope")).toThrow(
+    diagnostic("HAMUR_E3069", "Unknown server island Nope"),
+  )
+  expect(() => renderServerIsland(appContext(), "a", "Cart")).toThrow(
+    diagnostic("HAMUR_E3069", "Unknown server island Cart"),
+  )
   expect(renderedServerIslands(appContext())).toEqual([])
 })
 

@@ -10,6 +10,7 @@ import type { State } from "./state.ts"
 import type { RouteContext } from "./route-context.ts"
 import { watchSlow } from "./dev-warn.ts"
 import { timed } from "./timing.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 export interface MiddlewareContext {
   state: State
@@ -59,9 +60,11 @@ const added = new WeakMap<object, Array<{ fn: Middleware }>>()
  * modules' middleware. Returns the function that removes it.
  */
 export function addRouteMiddleware(fn: Middleware, options: { app?: AppContext } = {}): () => void {
-  if (typeof fn !== "function") throw new TypeError("addRouteMiddleware() takes the middleware function")
+  if (typeof fn !== "function")
+    throw new DiagnosticError("HAMUR_E3041", "addRouteMiddleware() takes the middleware function")
   const app = options.app ?? getClientApp()
-  if (!app) throw new Error("addRouteMiddleware() needs { app } on the server; pass the plugin's app")
+  if (!app)
+    throw new DiagnosticError("HAMUR_E3019", "addRouteMiddleware() needs { app } on the server; pass the plugin's app")
   let list = added.get(app)
   if (!list) added.set(app, (list = []))
   const entry = { fn }
@@ -118,7 +121,8 @@ async function steps(
     list.push(
       global(record.name, async () => {
         const fn = (await record.load()).default
-        if (typeof fn !== "function") throw new Error(`Middleware ${record.name} does not export a default function`)
+        if (typeof fn !== "function")
+          throw new DiagnosticError("HAMUR_E3041", `Middleware ${record.name} does not export a default function`)
         return fn as Middleware
       }),
     )

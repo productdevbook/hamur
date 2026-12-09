@@ -58,6 +58,7 @@ import { settledDeps, type LoaderModule } from "./loader.ts"
 import { $fetch } from "./fetch.ts"
 import { fetchDependency } from "./fetch-dependency.ts"
 import type { Head, HeadEntry, HeadInput } from "./head.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { anchorLike, decideIntercept, decideSubmit } from "./intercept.ts"
 import { enhancedOptions } from "./forms.ts"
 import { stringify } from "../shared/serialize.ts"
@@ -747,12 +748,16 @@ function checkedState<T extends Record<string, unknown> | undefined>(state: T): 
     structuredClone(state)
     size = stringify(state).length
   } catch (error) {
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E3042",
       `The history state is not serializable: ${error instanceof Error ? error.message : String(error)}`,
     )
   }
   if (size > MAX_STATE)
-    throw new TypeError(`The history state is ${size} characters serialized; at most ${MAX_STATE} are kept`)
+    throw new DiagnosticError(
+      "HAMUR_E3042",
+      `The history state is ${size} characters serialized; at most ${MAX_STATE} are kept`,
+    )
   return state
 }
 
@@ -3286,7 +3291,7 @@ export function createNavigator({
         next = `${withBase(path, baseURL)}${url.hash}`
         const resolved = new URL(next, url)
         if (resolved.origin !== url.origin || stripBase(resolved.pathname, baseURL) === undefined)
-          throw new TypeError(`rewrite target ${path} resolves outside app.baseURL ${baseURL}`)
+          throw new DiagnosticError("HAMUR_E2109", `rewrite target ${path} resolves outside app.baseURL ${baseURL}`)
       } catch (error) {
         return failToErrorPage(error)
       }
@@ -5553,7 +5558,8 @@ export function createNavigator({
     options.mask === undefined ? options : { ...options, mask: checkedTarget(options.mask) }
   function checkedViewTransition(value: unknown): void {
     if (!isViewTransitionCall(value))
-      throw new TypeError(
+      throw new DiagnosticError(
+        "HAMUR_E3043",
         `navigate viewTransition must be a boolean or { types } of non-empty strings without whitespace, not "false" (got ${JSON.stringify(value)})`,
       )
   }

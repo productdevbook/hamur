@@ -179,7 +179,10 @@ test("an export search that is not a Standard Schema is a plain error naming the
   const error = await failure(resolve("/p", [module]))
   expect(isHamurError(error)).toBe(false)
   expect(error.message).toBe(
-    "The page module exports search, which is not a Standard Schema: ~standard.validate must be a function",
+    diagnostic(
+      "HAMUR_E3061",
+      "The page module exports search, which is not a Standard Schema: ~standard.validate must be a function",
+    ),
   )
 })
 
@@ -187,7 +190,7 @@ test("a schema whose output is not an object is a plain error", async () => {
   const error = await failure(
     resolve("/p", [page({ search: schemaOf(() => ({ value: 3 })) as unknown as StandardSchemaV1 })]),
   )
-  expect(error.message).toBe("The search schema of the page module must output an object")
+  expect(error.message).toBe(diagnostic("HAMUR_E3062", "The search schema of the page module must output an object"))
 })
 
 test("a validator that throws propagates as it is", async () => {

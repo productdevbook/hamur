@@ -497,7 +497,7 @@ test("a client part that returns without next makes no request", async () => {
   expect(fetchSpy).not.toHaveBeenCalled()
 })
 
-test("a sendContext above 4096 bytes encoded throws a TypeError in the stub and sends nothing", async () => {
+test("a sendContext above 4096 bytes encoded throws its code in the stub and sends nothing", async () => {
   const fetchSpy = throughHandler({ [ID]: defineHandler({ handler: () => "ok" }) })
   const big = defineMiddleware({ client: ({ next }) => next({ sendContext: { blob: "x".repeat(3100) } }) })
   const error = (await serverFunctionStub(ID, {
@@ -506,10 +506,7 @@ test("a sendContext above 4096 bytes encoded throws a TypeError in the stub and 
     label: "todo.ts#addTodo",
     middleware: [big],
   })().catch((reason) => reason)) as Error
-  expect([error.constructor, error.message]).toEqual([
-    TypeError,
-    "sendContext of todo.ts#addTodo is larger than 4096 bytes",
-  ])
+  expect(error.message).toBe(diagnostic("HAMUR_E3068", "sendContext of todo.ts#addTodo is larger than 4096 bytes"))
   expect(fetchSpy).not.toHaveBeenCalled()
 })
 

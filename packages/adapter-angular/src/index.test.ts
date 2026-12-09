@@ -1270,9 +1270,7 @@ describe("forms and handler calls", () => {
   test("injectFormStatus is idle outside a Form; injectPoll below 1000 ms throws the core's RangeError", () => {
     const { run } = setup()
     expect(run(() => formApi.injectFormStatus())()).toEqual({ pending: false, data: null, action: null })
-    expect(() => run(() => requestApi.injectPoll(200))).toThrow(
-      new RangeError("usePoll() needs at least 1000 ms (got 200)"),
-    )
+    expect(() => run(() => requestApi.injectPoll(200))).toThrow(expect.objectContaining({ code: "HAMUR_E3044" }))
   })
 
   test("outside an injection context each one throws NG0203 naming it", () => {

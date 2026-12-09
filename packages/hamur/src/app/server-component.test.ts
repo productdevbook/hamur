@@ -12,6 +12,7 @@ import {
 } from "./server-component.ts"
 import { createState } from "./state.ts"
 import { parse } from "../shared/serialize.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const realFetch = globalThis.fetch
 const realParser = (globalThis as { DOMParser?: unknown }).DOMParser
@@ -55,7 +56,7 @@ test("a prop the serializer refuses fails with its name, children fail before an
     'Prop "onClick" of Highlight.server cannot be serialized',
   )
   expect(() => serverComponentProps("CodeHighlight", { code: "x", onClick: () => {} }, true)).toThrow(
-    "CodeHighlight.server takes no children; pass data as props",
+    diagnostic("HAMUR_E3065", "CodeHighlight.server takes no children; pass data as props"),
   )
 })
 

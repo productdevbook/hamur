@@ -17,6 +17,7 @@ import {
 } from "../shared/escape.ts"
 import { checkStandalone, functionSource } from "../shared/prehydrate.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 type Attrs = Record<string, string>
 
@@ -141,7 +142,8 @@ const ATTR_NAME = /^[A-Za-z_:][-A-Za-z0-9_:.]*$/
 /** A head attribute name outside `[A-Za-z_:][-A-Za-z0-9_:.]*` throws in dev and is dropped in production. */
 function validName(name: string): boolean {
   if (ATTR_NAME.test(name)) return true
-  if ((import.meta as { dev?: boolean }).dev) throw new TypeError(`Invalid head attribute name ${JSON.stringify(name)}`)
+  if ((import.meta as { dev?: boolean }).dev)
+    throw new DiagnosticError("HAMUR_E3026", `Invalid head attribute name ${JSON.stringify(name)}`)
   return false
 }
 
@@ -902,7 +904,8 @@ export function createHead({ document, nonce, subresource, site, baseURL = "/" }
     },
 
     apply() {
-      if (!document) throw new Error("head.apply() needs a document: pass createHead({ document })")
+      if (!document)
+        throw new DiagnosticError("HAMUR_E3027", "head.apply() needs a document: pass createHead({ document })")
       const all = clientInputs()
 
       const title = resolveTitle(all, site)

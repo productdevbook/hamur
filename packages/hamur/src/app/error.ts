@@ -4,6 +4,7 @@ import { warnOnce } from "../shared/deprecate.ts"
 import type { DiagnosticCode } from "../shared/diagnostics.ts"
 import type { Serialized } from "./serialized.ts"
 import type { Handler } from "./server-function.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 export interface ErrorPageProps {
   status: number
@@ -166,7 +167,8 @@ export class HamurError<D = unknown> extends Error {
           `[hamur] ${diagnostic("HAMUR_W3017", "createError received statusMessage; write statusText")}`,
         )
     }
-    if (text !== undefined && /[\r\n]/.test(text)) throw new TypeError("statusText must not contain CR or LF")
+    if (text !== undefined && /[\r\n]/.test(text))
+      throw new DiagnosticError("HAMUR_E3023", "statusText must not contain CR or LF")
     const code = errorStatus(given ?? 500)
     const resolved = text ?? statusText(code)
     super(options.message ?? resolved, cause === undefined ? undefined : { cause })

@@ -1,4 +1,5 @@
 import type { AppContext } from "./app.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 /** The props of `Time` in every adapter: the `Intl.DateTimeFormatOptions` keys plus these. */
 export interface TimeInput extends Intl.DateTimeFormatOptions {
@@ -102,7 +103,8 @@ function contextOf(app: AppContext): TimeContext {
 export function timeInstant(datetime: Date | number | string): Date {
   const date = datetime instanceof Date ? new Date(datetime.getTime()) : new Date(datetime)
   if (Number.isNaN(date.getTime()))
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E3071",
       `Time: datetime ${typeof datetime === "string" ? JSON.stringify(datetime) : String(datetime)} is not a valid date`,
     )
   return date
@@ -126,7 +128,10 @@ export function timeView(app: AppContext, path: string, props: TimeInput, now?: 
   const timeZone = props.timeZone ?? i18n?.timeZone ?? "UTC"
   const interval = props.relative ? (props.relativeInterval ?? DEFAULT_INTERVAL) : undefined
   if (interval !== undefined && !(interval > 0 && Number.isFinite(interval)))
-    throw new TypeError(`Time: relativeInterval ${String(interval)} must be a positive number of milliseconds`)
+    throw new DiagnosticError(
+      "HAMUR_E3072",
+      `Time: relativeInterval ${String(interval)} must be a positive number of milliseconds`,
+    )
   const options = Object.fromEntries(Object.entries(props).filter(([name]) => FORMAT_KEYS.has(name)))
   const text = props.relative
     ? relativeText(date, now ?? context.now, locale)
