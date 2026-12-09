@@ -1177,7 +1177,7 @@ function sendRedirect(
 
 ### `getCookie`, `setCookie`, `deleteCookie`, `getSignedCookie`, `setChunkedCookie`, `getChunkedCookie`, `deleteChunkedCookie`, `CookieOptions`, `SetCookieOptions`
 
-`getCookie` reads a request cookie: it reads the request's header only, so after `setCookie` in the same request it still gives the old value, or `undefined`. Pass the value you set on to the code that needs it. `setCookie` adds a `Set-Cookie` header to the response; it replaces an earlier one for the same name, `Domain` (case and a leading dot ignored) and `Path` (default `/`) and keeps the others, so deleting `sid` at `/admin` and setting it at `/` sends both. `deleteCookie` expires one; it takes the same options except `maxAge` and `expires`.
+`getCookie` reads a request cookie: it reads the request's header only, so after `setCookie` in the same request it still gives the old value, or `undefined`. Pass the value you set on to the code that needs it. `setCookie` adds a `Set-Cookie` header to the response; it replaces an earlier one for the same name, `Domain` (case and a leading dot ignored) and `Path` (default `/`) and keeps the others, so deleting `sid` at `/admin` and setting it at `/` sends both. `deleteCookie` expires one; it takes the same options except `maxAge` and `expires`. The value is written percent-encoded UTF-8, so `getCookie` reads back the string that was set; a lone surrogate, which UTF-8 cannot hold, reads back as U+FFFD.
 
 | `CookieOptions`                     | Type                          |             |
 | ----------------------------------- | ----------------------------- | ----------- |

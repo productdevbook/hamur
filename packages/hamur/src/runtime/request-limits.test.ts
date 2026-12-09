@@ -8,6 +8,7 @@ import { parse, stringify } from "../shared/serialize.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
 import { defineHandler } from "./function.ts"
 import { createAppHandler } from "./handler.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const MiB = 1024 * 1024
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -271,7 +272,7 @@ test("an answer done before the deadline ends it: the handler's ctx.signal is ne
 test("defineHandler refuses a timeout that is not seconds above 0 and at most 86400", () => {
   for (const timeout of [0, -1, 86401, "1" as never, Number.NaN]) {
     expect(() => defineHandler({ timeout, handler: () => 1 })).toThrow(
-      "timeout must be a number of seconds above 0 and at most 86400",
+      diagnostic("HAMUR_E2094", "timeout must be a number of seconds above 0 and at most 86400"),
     )
   }
 })
