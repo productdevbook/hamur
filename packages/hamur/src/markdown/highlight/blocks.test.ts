@@ -143,6 +143,16 @@ test("a highlighted line beyond the block is a warning and is ignored", async ()
   ])
 })
 
+test("five thousand repeated line ranges over a long block take time for the lines, not for the ranges", async () => {
+  const meta = `{${Array(5000).fill("1-99999").join(",")},3,2}`
+  const start = performance.now()
+  const { ast } = await parseMarkdown(`\`\`\` ${meta}\n${"x\n".repeat(100_000)}\`\`\`\n`, { highlight: false })
+  expect(performance.now() - start).toBeLessThan(1000)
+  const highlights = (ast[2] as [string, { highlights: number[] }])[1].highlights
+  expect(highlights).toHaveLength(99_999)
+  expect(highlights.slice(0, 3)).toEqual([1, 2, 3])
+})
+
 test("a line range holds at most one line more than the block, so a short list never grows into thousands of lines", async () => {
   const warnings: string[] = []
   const { ast } = await parseMarkdownWith(

@@ -52,7 +52,6 @@ interface Leaf<T> {
 
 interface MixedChild<T> {
   key: string
-  /** The segment's parts, the literal text lower-cased under `caseSensitive: false`. */
   parts: MixedPart[]
   /** The segment's text with its optional param left out; `undefined` without one. */
   absent: string | undefined
@@ -123,19 +122,35 @@ function insertRanked<I extends { matcher: ParamMatcher | undefined }>(list: I[]
   list.splice(firstPlain === -1 ? list.length : firstPlain, 0, item)
 }
 
+/** A code unit as a regex with the `i` flag and without `u` compares it, so folding never changes a literal's length. */
+function canonical(unit: number): number {
+  const upper = String.fromCharCode(unit).toUpperCase()
+  if (upper.length !== 1) return unit
+  const code = upper.charCodeAt(0)
+  return unit >= 128 && code < 128 ? unit : code
+}
+
+function literalAt(segment: string, text: string, at: number, fold: boolean): boolean {
+  if (at < 0 || at + text.length > segment.length) return false
+  if (!fold) return segment.startsWith(text, at)
+  for (let i = 0; i < text.length; i++) {
+    const unit = segment.charCodeAt(at + i)
+    const own = text.charCodeAt(i)
+    if (unit !== own && canonical(unit) !== canonical(own)) return false
+  }
+  return true
+}
+
 /**
  * The span of each param of `parts` in `segment`, each as short as the rest of the segment allows, which is what a lazy
  * `(.+?)` per param gives; in time linear in the segment, where a backtracking regex takes a power of it.
  */
 function paramSpans(parts: MixedPart[], segment: string, fold: boolean): Array<[number, number]> | undefined {
   const length = segment.length
-  const literalAt = (text: string, at: number) =>
-    at + text.length <= length &&
-    (fold ? segment.slice(at, at + text.length).toLowerCase() === text : segment.startsWith(text, at))
   const first = parts[0]
   const last = parts[parts.length - 1]
-  if (typeof first === "string" && !literalAt(first, 0)) return undefined
-  if (typeof last === "string" && !literalAt(last, length - last.length)) return undefined
+  if (typeof first === "string" && !literalAt(segment, first, 0, fold)) return undefined
+  if (typeof last === "string" && !literalAt(segment, last, length - last.length, fold)) return undefined
   // fits[j][at] is 1 when parts j.. match the segment from `at` to its end.
   const fits: Uint8Array[] = new Array(parts.length + 1)
   fits[parts.length] = new Uint8Array(length + 2)
@@ -145,7 +160,8 @@ function paramSpans(parts: MixedPart[], segment: string, fold: boolean): Array<[
     const next = fits[j + 1]!
     const own = new Uint8Array(length + 2)
     if (typeof part === "string") {
-      for (let at = 0; at + part.length <= length; at++) if (next[at + part.length] && literalAt(part, at)) own[at] = 1
+      for (let at = 0; at + part.length <= length; at++)
+        if (next[at + part.length] && literalAt(segment, part, at, fold)) own[at] = 1
     } else {
       let any = 0
       for (let at = length - 1; at >= 0; at--) {
@@ -179,8 +195,20 @@ function matchMixed<T>(
   fold: boolean,
 ): Array<[number, number] | undefined> | undefined {
   const spans = paramSpans(child.parts, segment, fold)
-  if (spans || child.absent === undefined) return spans
-  return (fold ? segment.toLowerCase() : segment) === child.absent ? [undefined] : undefined
+  const absent = child.absent
+  if (spans || absent === undefined) return spans
+  return segment.length === absent.length && literalAt(segment, absent, 0, fold) ? [undefined] : undefined
+}
+
+/** `text` lower-cased code unit by code unit, a unit kept where lower-casing would change its length or its match. */
+function lowered(text: string): string {
+  let out = ""
+  for (let i = 0; i < text.length; i++) {
+    const unit = text.charCodeAt(i)
+    const lower = String.fromCharCode(unit).toLowerCase()
+    out += lower.length === 1 && canonical(lower.charCodeAt(0)) === canonical(unit) ? lower : String.fromCharCode(unit)
+  }
+  return out
 }
 
 /** `segment` with the text outside the param spans lower-cased. */
@@ -189,10 +217,10 @@ function foldedSegment(segment: string, spans: ReadonlyArray<[number, number] | 
   let at = 0
   for (const span of spans) {
     if (!span) continue
-    folded += segment.slice(at, span[0]).toLowerCase() + segment.slice(span[0], span[1])
+    folded += lowered(segment.slice(at, span[0])) + segment.slice(span[0], span[1])
     at = span[1]
   }
-  return folded + segment.slice(at).toLowerCase()
+  return folded + lowered(segment.slice(at))
 }
 
 export function createRouter<T>({ caseSensitive = true, ...syntax }: RouterOptions = {}): Router<T> {
@@ -229,7 +257,7 @@ export function createRouter<T>({ caseSensitive = true, ...syntax }: RouterOptio
           node.mixed ??= []
           let child = node.mixed.find((m) => m.key === key)
           if (!child) {
-            const parts = fold ? segment.parts.map((p) => (typeof p === "string" ? p.toLowerCase() : p)) : segment.parts
+            const { parts } = segment
             const optional = parts.some((p) => typeof p !== "string" && p.optional === true)
             child = {
               key,

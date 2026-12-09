@@ -231,12 +231,17 @@ export function fenceMeta(meta: string, where = ""): FenceMeta {
 
 /**
  * The lines `ranges` name, each range at most one line longer than the block: enough for the warning about lines the
- * block lacks, and a list of a few bytes never grows into a hundred thousand numbers.
+ * block lacks. Sorted ranges are walked once, so repeated ones cost nothing and the work follows the lines named.
  */
 function highlightedLines(ranges: ReadonlyArray<readonly [number, number]>, code: string): number[] {
   if (ranges.length === 0) return []
   const count = code === "" ? 0 : code.split("\n").length - (code.endsWith("\n") ? 1 : 0)
-  const lines = new Set<number>()
-  for (const [from, to] of ranges) for (let line = from; line <= Math.min(to, from + count); line++) lines.add(line)
-  return [...lines].sort((a, b) => a - b)
+  const cut = ranges.map(([from, to]) => [from, Math.min(to, from + count)] as const).sort((a, b) => a[0] - b[0])
+  const lines: number[] = []
+  let next = 1
+  for (const [from, to] of cut) {
+    for (let line = Math.max(from, next); line <= to; line++) lines.push(line)
+    next = Math.max(next, to + 1)
+  }
+  return lines
 }

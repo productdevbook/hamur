@@ -258,9 +258,19 @@ describe("escapes and optional groups", () => {
     expect(() => parsePattern("/:a?-:b?")).toThrow(InvalidPatternError)
   })
 
-  test("an optional group that takes all the text of its segment is invalid", () => {
-    expect(() => parsePattern("/:a?-")).toThrow('an optional param in ":a?-" needs text that stays when it is left out')
-    expect(() => parsePattern("/~:a?/b")).toThrow(InvalidPatternError)
+  test("an optional group that takes all the text of its segment matches with its param", () => {
+    expect(routerOf("/:a?-").match("/x-")?.params).toEqual({ a: "x" })
+    expect(routerOf("/:a?.").match("/x.")?.params).toEqual({ a: "x" })
+    expect(routerOf("/~:a?").match("/~x")?.params).toEqual({ a: "x" })
+    expect(routerOf("/~:a?/b").match("/~x/b")?.params).toEqual({ a: "x" })
+  })
+
+  test("caseSensitive: false compares a mixed literal code unit by code unit, so İ, which lower-cases to two, matches", () => {
+    const router = createRouter<string>({ caseSensitive: false })
+    router.insert("/:a-İ", "dotted")
+    router.insert("/v:n?.İ", "optional")
+    expect(router.match("/x-%C4%B0")?.params).toEqual({ a: "x" })
+    expect(router.match("/Vx.%C4%B0")?.params).toEqual({ n: "x" })
   })
 
   test("a param of a mixed segment takes any decoded character, a line break too", () => {

@@ -27,7 +27,9 @@ export function splitFrontmatter(
   try {
     value = parseYaml(yaml)
   } catch (error) {
-    throw new Error(`${at(file, errorLine(yamlLines, parseYaml) + 1)}frontmatter: ${(error as Error).message}`)
+    const line = errorLine(yaml, parseYaml)
+    const where = line === undefined ? (file ? `${file}: ` : "") : at(file, line + 1)
+    throw new Error(`${where}frontmatter: ${(error as Error).message}`)
   }
   if (value === null || value === undefined) value = {}
   if (typeof value !== "object" || Array.isArray(value)) {
@@ -47,34 +49,29 @@ export function splitFrontmatter(
   }
 }
 
-/** Past this many lines a binary search finds the failing line, so an error in a long frontmatter costs no parse per line. */
-const SCANNED_LINES = 200
+/** The most text the search for an error's line may parse, summed over the prefixes it tries. */
+const SEARCH_BUDGET = 4_000_000
 
 /**
- * Bun.YAML's errors carry no position: the failing line is the one after the longest prefix that parses. The binary
- * search takes a prefix that fails to have no longer one that parses, which holds unless a later line closes a bracket.
+ * Bun.YAML's errors carry no position: the failing line is the one after the longest prefix that parses. Whether a
+ * prefix parses is not monotone (one ending inside a `[` list fails), so every prefix is tried; `undefined` when that
+ * would parse more than `SEARCH_BUDGET` characters.
  */
-function errorLine(lines: string[], parseYaml: (text: string) => unknown): number {
-  const parses = (count: number): boolean => {
-    try {
-      parseYaml(lines.slice(0, count).join("\n"))
-      return true
-    } catch {
-      return false
-    }
-  }
-  if (lines.length > SCANNED_LINES) {
-    let low = 0
-    let high = lines.length
-    while (high - low > 1) {
-      const middle = (low + high) >> 1
-      if (parses(middle)) low = middle
-      else high = middle
-    }
-    return low + 1
+function errorLine(yaml: string, parseYaml: (text: string) => unknown): number | undefined {
+  const ends: number[] = []
+  let total = 0
+  for (let at = yaml.indexOf("\n"); at !== -1; at = yaml.indexOf("\n", at + 1)) {
+    ends.push(at)
+    total += at
+    if (total > SEARCH_BUDGET) return undefined
   }
   let parsed = 0
-  for (let count = 1; count < lines.length; count++) if (parses(count)) parsed = count
+  for (const [index, end] of ends.entries()) {
+    try {
+      parseYaml(yaml.slice(0, end))
+      parsed = index + 1
+    } catch {}
+  }
   return parsed + 1
 }
 

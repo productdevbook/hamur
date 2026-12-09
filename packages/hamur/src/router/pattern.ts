@@ -121,9 +121,6 @@ function parseSegment(pattern: string, text: string, escapes: boolean): Segment 
   if (params.length > 1 && params.some((part) => part.optional)) {
     throw new InvalidPatternError(pattern, `an optional param in "${text}" cannot share the segment with another param`)
   }
-  if (params.some((part) => part.optional) && fillMixed(parts, () => undefined) === "") {
-    throw new InvalidPatternError(pattern, `an optional param in "${text}" needs text that stays when it is left out`)
-  }
   if (parts.length === 1 && typeof parts[0] !== "string") {
     return { kind: "param", name: parts[0].param }
   }

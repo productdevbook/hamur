@@ -87,9 +87,14 @@ function written(random: Random, segments: Segment[]): string {
         break
       case "mixed": {
         const given = new Map<string, string | undefined>()
+        // Left out, an optional param whose run takes the whole segment leaves an empty one, which no route matches.
+        const leavable = fillMixed(segment.parts, () => undefined) !== ""
         for (const part of segment.parts)
           if (typeof part !== "string")
-            given.set(part.param, part.optional && random.bool() ? undefined : encodeURIComponent(of(part.param)))
+            given.set(
+              part.param,
+              part.optional && leavable && random.bool() ? undefined : encodeURIComponent(of(part.param)),
+            )
         out.push(fillMixed(segment.parts, (name) => given.get(name), encodeURIComponent))
         break
       }

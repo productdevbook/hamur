@@ -95,10 +95,24 @@ test("invalid frontmatter YAML fails with the file and the line in the file", as
   await expect(parseMarkdown(source, { file: "post.md" })).rejects.toThrow(/^post\.md:3: frontmatter: \S/)
 })
 
-test("invalid YAML in a long frontmatter names its line without parsing a prefix per line", async () => {
+test("invalid YAML after a multi-line list names its own line", async () => {
+  const yaml = [
+    ...Array.from({ length: 120 }, (_, i) => `k${i}: 1`),
+    "tags: [",
+    ...Array.from({ length: 8 }, (_, i) => `  t${i},`),
+    "]",
+    ...Array.from({ length: 119 }, (_, i) => `m${i}: 1`),
+    "bad: [x",
+  ]
+  await expect(parseMarkdown(`---\n${yaml.join("\n")}\n---\nBody\n`, { file: "post.md" })).rejects.toThrow(
+    /^post\.md:251: frontmatter: \S/,
+  )
+})
+
+test("invalid YAML in a frontmatter too long to search line by line names the file alone, at once", async () => {
   const source = `---\ntitle: x\ntags: [a\n${"k: 1\n".repeat(20_000)}---\nBody\n`
   const start = performance.now()
-  await expect(parseMarkdown(source, { file: "post.md" })).rejects.toThrow(/^post\.md:3: frontmatter: \S/)
+  await expect(parseMarkdown(source, { file: "post.md" })).rejects.toThrow(/^post\.md: frontmatter: \S/)
   expect(performance.now() - start).toBeLessThan(1000)
 })
 
