@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect } from "bun:test"
+import { afterAll, beforeAll, expect } from "bun:test"
 import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { files, TEST_COLLECTION } from "../conformance/modules/icon.ts"
@@ -9,9 +9,10 @@ import {
   dev,
   editFile,
   LIBRARIES,
+  libraryDescribe,
+  type Page,
   previewChanged,
   SERVER_TIMEOUT,
-  type Page,
 } from "./runner.ts"
 
 /** Each `<svg>` under `<main>` as its elements, their namespace, attributes and text; comments and Solid's `_hk` are hydration bookkeeping. */
@@ -64,7 +65,7 @@ const openFetchPage = async (page: Page) => {
 
 browserDescribe("@hamur/icon", () => {
   for (const library of LIBRARIES) {
-    describe(`conformance-${library} · preview with @hamur/icon`, () => {
+    libraryDescribe(library, `conformance-${library} · preview with @hamur/icon`, () => {
       let server: Awaited<ReturnType<typeof previewChanged>> | undefined
       beforeAll(async () => {
         server = await previewChanged(library, "icon", prepared(library))
@@ -180,7 +181,7 @@ browserDescribe("@hamur/icon", () => {
   }
 
   for (const library of LIBRARIES) {
-    describe(`conformance-${library} · dev with icon.provider "none"`, () => {
+    libraryDescribe(library, `conformance-${library} · dev with icon.provider "none"`, () => {
       let server: Awaited<ReturnType<typeof dev>> | undefined
       beforeAll(async () => {
         server = await dev(library, prepared(library, ', provider: "none"'))

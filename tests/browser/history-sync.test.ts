@@ -2,7 +2,7 @@ import { expect } from "bun:test"
 import { browserDescribe, browserTest, eachPreview } from "./runner.ts"
 
 browserDescribe("history.pushState and replaceState keep useRoute() in step", () => {
-  eachPreview((_library, target) => {
+  eachPreview((library, target) => {
     browserTest(
       "replaceState and pushState change the route's fullPath with no request, and back restores it",
       target,
@@ -20,7 +20,14 @@ browserDescribe("history.pushState and replaceState keep useRoute() in step", ()
         expect(await page.evaluate<string>(`history.state.hamurKey`)).not.toBe(key)
         await page.evaluate(`history.back()`)
         await page.waitForText("Full path: /app-info?page=2")
-        expect(page.requests.slice(requests).filter((url) => new URL(url).pathname.startsWith("/_hamur/"))).toEqual([])
+        // qwik: a route change loads the render code of each resumed component that reads the route.
+        const code = (path: string) => library === "qwik" && path.endsWith(".js")
+        expect(
+          page.requests
+            .slice(requests)
+            .map((url) => new URL(url).pathname)
+            .filter((path) => path.startsWith("/_hamur/") && !code(path)),
+        ).toEqual([])
         expect(page.documents).toHaveLength(1)
         expect(page.problems()).toEqual([])
       },
