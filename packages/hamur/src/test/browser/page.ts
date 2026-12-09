@@ -5,7 +5,7 @@ import { onInterrupt } from "../processes.ts"
 import { launchChrome, openCdpPage, type Chrome } from "./cdp.ts"
 import { PageError, type Driver, type ImageFormat, type Modifier } from "./driver.ts"
 import { checkBackend, findChrome, type Backend } from "./find.ts"
-import { closeWebViews, openWebView } from "./webview.ts"
+import { closeWebViews, openWebView, stopWebViews } from "./webview.ts"
 
 export type PageWait = "hydration" | "load"
 
@@ -198,9 +198,13 @@ async function closeBrowser(): Promise<void> {
     await closeChrome()
   } finally {
     if (webViews) {
-      closeWebViews()
-      webViews()
+      const release = webViews
       webViews = undefined
+      try {
+        await stopWebViews()
+      } finally {
+        release()
+      }
     }
   }
 }
