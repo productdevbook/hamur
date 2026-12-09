@@ -7,7 +7,7 @@ import type { TraceArgs } from "./trace.ts"
 import { asyncDataDir } from "./async-data-handlers.ts"
 import { CLIENT_ENTRY_INPUT, noVirtualOutput } from "./manifest.ts"
 import { fileHash } from "./assets.ts"
-import { realPath, realPathOf } from "./paths.ts"
+import { metafilePath, realPath, realPathOf } from "./paths.ts"
 import { publicPath } from "./shared.ts"
 import { islandChunkEntries } from "./islands.ts"
 import { memoKey, type ContentMemo, type MemoStep } from "./memo.ts"
@@ -215,7 +215,7 @@ export function chunkKey(inputs: string[], rootDir: string, kind = ""): string {
   const root = realPath(rootDir)
   const paths = inputs.map((input) => {
     if (/^[\w-]+:/.test(input) && !isAbsolute(input)) return input
-    return relative(root, realPathOf(resolve(process.cwd(), input)))
+    return relative(root, realPathOf(metafilePath(input)))
       .split("\\")
       .join("/")
   })
@@ -277,7 +277,7 @@ export function dynamicImports(
   const isRoot = (path: string) =>
     appRoot !== undefined &&
     outputs[path]?.entryPoint !== undefined &&
-    realPath(resolve(process.cwd(), outputs[path]!.entryPoint!)) === appRoot
+    realPath(metafilePath(outputs[path]!.entryPoint!)) === appRoot
   const framework = new Set([...written].flatMap(([path, targets]) => (path === entry || virtual(path) ? targets : [])))
   const imports: Record<string, string[]> = {}
   for (const path of [...specifiers.keys()].sort((a, b) => (specifiers.get(a)! < specifiers.get(b)! ? -1 : 1))) {
@@ -368,9 +368,7 @@ export function compileHintChunks(
     const point = outputs[path]!.entryPoint
     if (
       path === entry ||
-      (point !== undefined &&
-        !point.startsWith("hamur-virtual:") &&
-        wanted.has(realPath(resolve(process.cwd(), point))))
+      (point !== undefined && !point.startsWith("hamur-virtual:") && wanted.has(realPath(metafilePath(point))))
     )
       visit(path)
   }
@@ -473,9 +471,7 @@ export async function stableChunks(
       continue
     }
     const island =
-      point === undefined || point.startsWith("hamur-virtual:")
-        ? undefined
-        : islands.get(realPath(resolve(process.cwd(), point)))
+      point === undefined || point.startsWith("hamur-virtual:") ? undefined : islands.get(realPath(metafilePath(point)))
     const inputs = Object.keys(outputs[path]!.inputs)
     // A module both imported by the entry and loaded with import() gets a chunk of its own that only re-exports it, with no inputs.
     const key =
@@ -495,8 +491,7 @@ export async function stableChunks(
   // An extracted async-data handler is fetched only when it runs, so it is never prefetched.
   const handlers = `${realPath(asyncDataDir(hamur))}${sep}`
   const handler = (path: string) =>
-    outputs[path]?.entryPoint !== undefined &&
-    realPath(resolve(process.cwd(), outputs[path]!.entryPoint!)).startsWith(handlers)
+    outputs[path]?.entryPoint !== undefined && realPath(metafilePath(outputs[path]!.entryPoint!)).startsWith(handlers)
   const targets = new Map<string, ImportTarget>()
   for (const [path, specifier] of specifiers) targets.set(`${base}${name(path)}`, { specifier })
   const editor = importEditor(targets, hamur.options.appId)

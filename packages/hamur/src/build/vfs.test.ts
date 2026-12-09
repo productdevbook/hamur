@@ -7,6 +7,7 @@ import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import {
+  absoluteImport,
   createVfs,
   foldPath,
   relativeImports,
@@ -134,6 +135,17 @@ test("a virtual entry's output is named hamur-virtual:<id> for a root as the OS 
       "hamur-virtual:#hamur/entry",
     ])
   }
+})
+
+test("an import of a file on another Windows drive is not flagged, since no relative path reaches it", () => {
+  const from = "C:\\Temp\\APPDIR~1\\Local\\Temp\\hamur-app-x\\.hamur\\virtual\\client\\client-entry.ts"
+  const other = `import { mount } from "D:/a/hamur/hamur/packages/adapter-vue/src/runtime/client.ts";\nmount();\n`
+  const same = `import { x } from "C:/Temp/APPDIR~1/Local/Temp/hamur-app-x/app/x.ts";\nx();\n`
+  expect(absoluteImport(other, "ts", from)).toBeUndefined()
+  expect(absoluteImport(same, "ts", from)).toBe("C:/Temp/APPDIR~1/Local/Temp/hamur-app-x/app/x.ts")
+  expect(absoluteImport(`import { y } from "/app/y.ts";\ny();\n`, "ts", "/app/.hamur/virtual/client/a.ts")).toBe(
+    "/app/y.ts",
+  )
 })
 
 test("a production build warns once for a template that imports a file by its absolute path", async () => {

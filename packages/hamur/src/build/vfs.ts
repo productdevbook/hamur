@@ -1,8 +1,8 @@
 import type { BunPlugin } from "bun"
-import { basename, dirname, join, resolve, sep } from "node:path"
+import { basename, dirname, join, sep } from "node:path"
 import { importName } from "../config/imports.ts"
 import { buildLogger } from "../log/index.ts"
-import { importPath, realPathOf } from "./paths.ts"
+import { importPath, metafilePath, realPathOf } from "./paths.ts"
 import { mask } from "./source-scan.ts"
 
 export type BuildTarget = "client" | "server"
@@ -108,7 +108,7 @@ export function foldPath(path: string, separator: string): string {
 
 /** The key `virtualName` looks a path up by: absolute, under its directory's real path (a short 8.3 name and the long name alike), folded. */
 export function virtualKey(path: string): string {
-  const file = resolve(path)
+  const file = metafilePath(path)
   const dir = dirname(file)
   let real = realDirs.get(dir)
   if (real === undefined) realDirs.set(dir, (real = realPathOf(dir)))
@@ -136,6 +136,15 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&
 const SCRIPT_LOADERS = new Set<VirtualLoader>(["js", "jsx", "ts", "tsx"])
 const isScript = (loader: VirtualLoader): loader is Bun.JavaScriptLoader => SCRIPT_LOADERS.has(loader)
 const ABSOLUTE = /^(?:\/|[A-Za-z]:[\\/])/
+const DRIVE = /^[A-Za-z]:[\\/]/
+
+/** The first import of `source` by an absolute path that `importPath` could have written relative to `from`: a file on another Windows drive has no relative path. */
+export function absoluteImport(source: string, loader: Bun.JavaScriptLoader, from: string): string | undefined {
+  const otherDrive = (file: string) =>
+    DRIVE.test(file) && DRIVE.test(from) && file[0]!.toLowerCase() !== from[0]!.toLowerCase()
+  return new Bun.Transpiler({ loader }).scanImports(source).find(({ path }) => ABSOLUTE.test(path) && !otherDrive(path))
+    ?.path
+}
 const IMPORTED = /(?<![\w$.])(?:from\s*|import\s*\(?\s*)(["'])/g
 const MAY_IMPORT_ABSOLUTE = /(?:from|import)(?:[\s(]|\/\*[^]*?\*\/|\/\/[^\n]*\n)*["'](?:[/\\]|[A-Za-z]:)/
 
@@ -184,13 +193,13 @@ export function createVfs(options: VfsOptions): Vfs {
     return dir
   }
 
-  function checkImports(id: string, source: string, loader: VirtualLoader): void {
+  function checkImports(id: string, source: string, loader: VirtualLoader, path: string): void {
     if (!options.checkImports || warned.has(id) || !isScript(loader)) return
-    const found = new Bun.Transpiler({ loader }).scanImports(source).find(({ path }) => ABSOLUTE.test(path))
-    if (!found) return
+    const found = absoluteImport(source, loader, path)
+    if (found === undefined) return
     warned.add(id)
     buildLogger("hamur").warn(
-      `${id} imports ${JSON.stringify(found.path)} by its absolute path, so the output depends on the build directory: write module.importPath(file) in its getContents`,
+      `${id} imports ${JSON.stringify(found)} by its absolute path, so the output depends on the build directory: write module.importPath(file) in its getContents`,
     )
   }
 
@@ -253,7 +262,7 @@ export function createVfs(options: VfsOptions): Vfs {
               const loader = vfs.loader(id)
               const text = await vfs.source(id, target, path)
               const contents = templates.has(id) || !isScript(loader) ? text : relativeImports(text, path)
-              checkImports(id, contents, loader)
+              checkImports(id, contents, loader, path)
               await options.onSource?.(id, contents, target, path)
               // The server bundle drops CSS (build/server.ts); a CSS chunk would share its entry's output name.
               return target === "server" && loader === "css" ? { contents: "", loader: "js" } : { contents, loader }

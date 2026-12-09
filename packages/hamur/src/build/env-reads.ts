@@ -1,6 +1,6 @@
-import { join, resolve } from "node:path"
+import { join } from "node:path"
 import { shownPath } from "../config/errors.ts"
-import { fromRealPath, realPath } from "./paths.ts"
+import { fromRealPath, metafilePath, realPath } from "./paths.ts"
 import type { ChainStep } from "./transform-chain.ts"
 
 export interface EnvRead {
@@ -67,7 +67,7 @@ export function envReadMessage(rootDir: string, read: EnvRead): string {
 /** An input the scan reads: an app or layer file, not a package under `node_modules` and not a `namespace:` module such as Hamur's virtual ones. */
 export function sourceFile(input: string): string | undefined {
   if (/^[\w-]+:/.test(input) && !input.startsWith("/")) return undefined
-  const file = realPath(resolve(process.cwd(), input))
+  const file = realPath(metafilePath(input))
   return file.split(/[\\/]/).includes("node_modules") ? undefined : file
 }
 

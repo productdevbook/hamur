@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
-import { importPath, namespaceFile, namespacePath, shownPath } from "./paths.ts"
+import { join, resolve } from "node:path"
+import { importPath, metafilePath, namespaceFile, namespacePath, shownPath } from "./paths.ts"
 
 let base = ""
 let app = ""
@@ -81,4 +81,16 @@ test("namespacePath names a file and its query from rootDir, the same in every c
   expect(namespacePath(app, join(app, "app/logo.svg?url"))).toBe("app/logo.svg?url")
   expect(namespacePath(app, join(app, "node_modules/@acme/ui/src/x.ts"))).toBe("../packages/ui/src/x.ts")
   expect(namespaceFile(app, "app/logo.svg?url")).toBe(join(app, "app/logo.svg?url"))
+})
+
+test("a metafile path on another Windows drive is absolute from its drive; any other is from the working directory", () => {
+  expect(
+    metafilePath(
+      "../../../../C:/Temp/APPDIR~1/Local/Temp/hamur-app-cyhHXb/.hamur/virtual/client/client-entry.ts",
+      "D:\\a\\hamur\\hamur",
+    ),
+  ).toBe("C:\\Temp\\APPDIR~1\\Local\\Temp\\hamur-app-cyhHXb\\.hamur\\virtual\\client\\client-entry.ts")
+  expect(metafilePath("packages/hamur/src/app/transition.ts", "/repo")).toBe(
+    resolve("/repo", "packages/hamur/src/app/transition.ts"),
+  )
 })
