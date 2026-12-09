@@ -1,6 +1,8 @@
 import type { AppContext } from "./app.ts"
+import { createError } from "./error.ts"
 import type { ToolAnnotations } from "../shared/tool-annotations.ts"
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "../server/standard-schema.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 type JsonType = "object" | "array" | "string" | "number" | "integer" | "boolean" | "null"
 
@@ -71,7 +73,7 @@ export function defineTool(
   if (!standard) return tool as ToolDefinition<any, any>
   const label = tool.name === undefined ? "WebMCP tool" : `WebMCP tool "${tool.name}"`
   if (typeof standard.jsonSchema?.input !== "function")
-    throw new Error(`${label}: inputSchema has no ~standard.jsonSchema`)
+    throw new DiagnosticError("HAMUR_E3074", `${label}: inputSchema has no ~standard.jsonSchema`)
   const { validate } = standard
   const run = tool.execute as (input: unknown, context: ToolContext) => unknown
   return {
@@ -83,7 +85,10 @@ export function defineTool(
           if (result.issues) {
             const [issue] = result.issues
             const at = issuePath(issue?.path)
-            throw new Error(`Invalid input for ${label}: ${issue?.message}${at ? ` at ${at}` : ""}`)
+            throw createError({
+              status: 400,
+              message: `Invalid input for ${label}: ${issue?.message}${at ? ` at ${at}` : ""}`,
+            })
           }
           return run(result.value, context)
         }

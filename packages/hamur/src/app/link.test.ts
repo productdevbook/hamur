@@ -19,6 +19,7 @@ import {
   resolveLinkTarget,
   resolveRelative,
 } from "./link.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const record = (name: string, path: string): RouteMatch => ({ name, path, meta: {} })
 const route = (
@@ -479,7 +480,9 @@ describe("link resolvers", () => {
     expect(given).toEqual(["/blog/a%20b?q=1#top"])
     const location = { name: "about" }
     expect(resolveLinkTarget(app, location, {}, (to: string) => to).to).toBe(location)
-    expect(() => resolveLinkTarget(app, { name: "nope" }, {}, href)).toThrow('No route named "nope"')
+    expect(() => resolveLinkTarget(app, { name: "nope" }, {}, href)).toThrow(
+      diagnostic("HAMUR_E3040", 'No route named "nope"'),
+    )
   })
 
   test("an external link, a URL, //host, /\\host and a relative path are never passed, but owned props are still left out", () => {

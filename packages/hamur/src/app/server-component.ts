@@ -6,6 +6,7 @@ import { isSkewAnswer, reloadForSkew } from "./reload.ts"
 import type { HeadInput } from "./head.ts"
 import { trustedHTML, type TrustedHTML } from "./trusted.ts"
 import { stringify } from "../shared/serialize.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 /** The endpoint of the server-only components, below `app.baseURL`. */
 export const SERVER_COMPONENTS_PATH = "_hamur/components/"
@@ -24,7 +25,7 @@ export interface ServerComponentView {
  * (`parseServerComponentProps`) fails here too, named by the first key whose value makes the props unreadable.
  */
 export function serverComponentProps(name: string, props: Record<string, unknown>, children = false): string {
-  if (children) throw new TypeError(`${name}.server takes no children; pass data as props`)
+  if (children) throw new DiagnosticError("HAMUR_E3065", `${name}.server takes no children; pass data as props`)
   return readablePropsText(
     props,
     (key) => new TypeError(`Prop ${JSON.stringify(key)} of ${name}.server cannot be serialized`),

@@ -4,9 +4,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { rewriteCallSites, withCallSites } from "./call-sites.ts"
 import { mask } from "./source-scan.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
-const THROW_BROWSER = `(() => { throw new Error("serverOnly() function called in the browser"); })`
-const THROW_SERVER = `(() => { throw new Error("clientOnly() function called on the server"); })`
+const THROW_BROWSER = `(() => { throw new Error("HAMUR_E3055 serverOnly() function called in the browser"); })`
+const THROW_SERVER = `(() => { throw new Error("HAMUR_E3055 clientOnly() function called on the server"); })`
 
 test("mask blanks comments, strings, templates and regular expressions but keeps code and offsets", () => {
   const source = 'const a = serverOnly(/* ) */ ")"); // )\nconst b = `x${f(`)`)}y)`; const c = /\\)[)]/.test(d);'
@@ -202,11 +203,11 @@ test("a slash after a postfix ++ or -- is a division, not a regular expression",
 test("the runtime helpers behave per side when the build did not rewrite the call", async () => {
   expect(await run("server", `return serverOnly(() => 1)();`)).toBe(1)
   expect(await run("client", `try { serverOnly(() => 1)(); } catch (e) { return (e as Error).message; }`)).toBe(
-    "serverOnly() function called in the browser",
+    diagnostic("HAMUR_E3055", "serverOnly() function called in the browser"),
   )
   expect(await run("client", `return clientOnly(() => 2)();`)).toBe(2)
   expect(await run("server", `try { clientOnly(() => 2)(); } catch (e) { return (e as Error).message; }`)).toBe(
-    "clientOnly() function called on the server",
+    diagnostic("HAMUR_E3055", "clientOnly() function called on the server"),
   )
   expect(await run("server", `return isomorphic({ server: "s", client: "c" });`)).toBe("s")
   expect(await run("client", `return isomorphic({ server: "s", client: "c" });`)).toBe("c")

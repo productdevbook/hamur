@@ -31,8 +31,8 @@ const APP_ENTRY = "hamur/app"
 const SERVER_ENTRY = "hamur/server"
 
 const THROWS = {
-  serverOnly: "serverOnly() function called in the browser",
-  clientOnly: "clientOnly() function called on the server",
+  serverOnly: "HAMUR_E3055 serverOnly() function called in the browser",
+  clientOnly: "HAMUR_E3055 clientOnly() function called on the server",
 }
 
 function throwing(name: "serverOnly" | "clientOnly"): string {
