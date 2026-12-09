@@ -99,6 +99,7 @@ describe("unit store", () => {
     ({
       options: {
         rootDir: root,
+        buildDir: join(root, ".hamur"),
         dev: true,
         build: { features: [], optimizeImports: [], drop: {}, sourcemapIgnoreList: false },
       },
@@ -129,6 +130,27 @@ describe("unit store", () => {
     },
   }
 
+  /** Like Markdown pages: an `.page` file loads as a module that the build writes into the build folder as it starts. */
+  const generatorPlugin = (): Bun.BunPlugin => ({
+    name: "units-test-generator",
+    setup(build) {
+      const generated = join(root, ".hamur", "page.ts")
+      build.onStart(async () => {
+        const next = `export const page = ${JSON.stringify((await Bun.file(join(root, "about.page")).text()).trim())}\n`
+        if (
+          (await Bun.file(generated)
+            .text()
+            .catch(() => "")) !== next
+        )
+          await Bun.write(generated, next)
+      })
+      build.onLoad({ filter: /\.page$/ }, () => ({
+        contents: `export { page } from ${JSON.stringify(generated)}`,
+        loader: "js",
+      }))
+    },
+  })
+
   function setup() {
     const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root })
     vfs.set(ID, (_target, module) =>
@@ -137,7 +159,9 @@ describe("unit store", () => {
         `import { x } from ${JSON.stringify(module.importPath(join(root, "x.ts")))}`,
         `import c from ${JSON.stringify(module.importPath(join(root, "c.cjs")))}`,
         `import { note } from ${JSON.stringify(module.importPath(join(root, "d.ts")))}`,
-        "export async function read() { return { a, x, flag: c.flag, note: await note() } }",
+        `import { used } from "pkg"`,
+        `import { page } from ${JSON.stringify(module.importPath(join(root, "about.page")))}`,
+        "export async function read() { return { a, x, flag: c.flag, note: await note(), used, page } }",
       ].join("\n"),
     )
     const config = (): Bun.BuildConfig => ({
@@ -149,7 +173,7 @@ describe("unit store", () => {
       splitting: true,
       naming: { entry: "index.mjs", chunk: "[name]-[hash].mjs", asset: "assets/[name]-[hash].[ext]" },
       define: { HAMUR_UNITS_TEST_FLAG: '"on"' },
-      plugins: [gatePlugin, vfs.plugin("server")],
+      plugins: [gatePlugin, generatorPlugin(), vfs.plugin("server")],
       metafile: true,
     })
     const dir = join(root, "units")
@@ -195,6 +219,18 @@ describe("unit store", () => {
       join(root, "d.ts"),
       `import file from "./note.bin"\nexport const note = () => Bun.file(new URL(file, import.meta.url)).text()\n`,
     )
+    await Bun.write(join(root, "about.page"), "about 1\n")
+    await Bun.write(
+      join(root, "node_modules/pkg/package.json"),
+      JSON.stringify({ name: "pkg", type: "module", main: "index.js", sideEffects: false }),
+    )
+    // A file of imports and one export list only: Bun skips the imports of it that the build does not use.
+    await Bun.write(
+      join(root, "node_modules/pkg/index.js"),
+      `import { used } from "./used.js"\nimport { unused } from "./unused.js"\nexport { used, unused }\n`,
+    )
+    await Bun.write(join(root, "node_modules/pkg/used.js"), `export const used = "used"\n`)
+    await Bun.write(join(root, "node_modules/pkg/unused.js"), `export const unused = "unused"\n`)
     await Bun.write(
       join(root, "run.mjs"),
       `const m = await import(process.argv[2]); console.log(JSON.stringify(await m.read()))\n`,
@@ -209,7 +245,21 @@ describe("unit store", () => {
   test("a unit generation runs CommonJS with the build's define and finds the files a unit emitted", async () => {
     const { whole, next } = setup()
     await whole()
-    expect(await run(await next())).toEqual({ a: "a1", x: "x1 folder", flag: "on", note: "note" })
+    expect(await run(await next())).toMatchObject({ a: "a1", x: "x1 folder", flag: "on", note: "note" })
+  }, 60_000)
+
+  test("a unit keeps an import that the whole build's tree shaking dropped", async () => {
+    const { whole, next } = setup()
+    await whole()
+    expect((await run(await next())).used).toBe("used")
+  }, 60_000)
+
+  test("an edit reaches the module a plugin writes from the saved file into the build folder", async () => {
+    const { whole, next } = setup()
+    await whole()
+    expect((await run(await next())).page).toBe("about 1")
+    await Bun.write(join(root, "about.page"), "about 2\n")
+    expect((await run(await next([join(root, "about.page")]))).page).toBe("about 2")
   }, 60_000)
 
   test("a unit whose import leads to another module after a whole build is built again", async () => {

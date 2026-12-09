@@ -1,0 +1,48 @@
+name: fuzz
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Generated inputs per target
+        default: "100000"
+      seed:
+        description: Seed of the generated inputs; empty takes the run's id
+        default: ""
+  schedule:
+    - cron: "0 5 * * 0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-8x16
+    timeout-minutes: 90
+    env:
+      HAMUR_FUZZ_RUNS: ${{ inputs.runs || '100000' }}
+      HAMUR_FUZZ_SEED: ${{ inputs.seed || github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun test --parallel=4 tests/fuzz
+      # A failing input is written to the corpus, and a run that hung or crashed leaves .in-flight.json naming it.
+      - name: Keep the corpus
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-corpus-${{ github.run_id }}
+          path: tests/fuzz/corpus/
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 30

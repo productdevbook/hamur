@@ -31,6 +31,7 @@ import {
   type TaskEntry,
   type TaskRunRecord,
 } from "./task.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { loadPrerenderServer, settlePrerenderRuns } from "../shared/prerender.ts"
 import { createError } from "../app/error.ts"
@@ -172,7 +173,7 @@ test("run executes outside the request: useEvent() and an in-process handler cal
     'useEvent() was called in task "db:seed", which runs outside a request',
   )
   expect(await (await handler.fetch(new Request("http://localhost/report"))).text()).toBe(
-    'TypeError: posts.ts#getPost was called in task "report", which runs outside a request; move the shared code into a function both import',
+    `DiagnosticError: ${diagnostic("HAMUR_E2097", 'posts.ts#getPost was called in task "report", which runs outside a request; move the shared code into a function both import')}`,
   )
   expect(((await caught(runTask("db:seed"))) as Error).message).toBe(
     'useEvent() was called in task "db:seed", which runs outside a request',

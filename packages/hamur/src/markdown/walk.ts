@@ -47,7 +47,8 @@ const PLACEHOLDER = /\uFDD0(\d+)\uFDD1/g
 export interface FenceMeta {
   meta: string
   filename?: string
-  highlights: number[]
+  /** The line list's numbers and ranges, as written. */
+  ranges: Array<[from: number, to: number]>
   /** The fence's line in the source, for messages about the block. */
   line?: number
 }
@@ -190,16 +191,20 @@ function pre(
   const language = mark === -1 ? info : info.slice(0, mark)
   const fence = mark === -1 ? undefined : fences[Number(info.slice(mark + 1))]
   const code = children.map(textOf).join("")
-  return { node: ["pre", preProps(language, fence), code ? ["code", {}, code] : ["code", {}]], line: fence?.line }
+  return {
+    node: ["pre", preProps(language, fence, code), code ? ["code", {}, code] : ["code", {}]],
+    line: fence?.line,
+  }
 }
 
-/** A `pre` node's props from its language and its fence's meta. */
-export function preProps(language: string, fence: FenceMeta | undefined): MdProps {
+/** A `pre` node's props from its language, its fence's meta and its code. */
+export function preProps(language: string, fence: FenceMeta | undefined, code: string): MdProps {
   const own: MdProps = {}
   if (language) own.language = language
   if (fence) {
     if (fence.filename !== undefined) own.filename = fence.filename
-    if (fence.highlights.length > 0) own.highlights = fence.highlights
+    const highlights = highlightedLines(fence.ranges, code)
+    if (highlights.length > 0) own.highlights = highlights
     if (fence.meta !== "") own.meta = fence.meta
   }
   return own
@@ -208,7 +213,7 @@ export function preProps(language: string, fence: FenceMeta | undefined): MdProp
 /** The `filename` (`[name]`) and `highlights` (`{1,3-4}`) a fence's meta string gives; `where` starts the message of a bad line list. */
 export function fenceMeta(meta: string, where = ""): FenceMeta {
   const filename = /\[([^\]]*)\]/.exec(meta)?.[1]
-  const lines = new Set<number>()
+  const ranges: Array<[number, number]> = []
   const list = /\{([^}]*)\}/.exec(meta)?.[1]
   for (const part of list === undefined || list.trim() === "" ? [] : list.split(",")) {
     // Five digits at most, so a range cannot expand into millions of lines.
@@ -219,7 +224,24 @@ export function fenceMeta(meta: string, where = ""): FenceMeta {
       throw new Error(
         `${where}fence {${list}}: a line list holds numbers and ranges (got ${JSON.stringify(part.trim())})`,
       )
-    for (let line = from; line <= to; line++) lines.add(line)
+    ranges.push([from, to])
   }
-  return { meta, ...(filename === undefined ? {} : { filename }), highlights: [...lines].sort((a, b) => a - b) }
+  return { meta, ...(filename === undefined ? {} : { filename }), ranges }
+}
+
+/**
+ * The lines `ranges` name, each range at most one line longer than the block: enough for the warning about lines the
+ * block lacks. Sorted ranges are walked once, so repeated ones cost nothing and the work follows the lines named.
+ */
+function highlightedLines(ranges: ReadonlyArray<readonly [number, number]>, code: string): number[] {
+  if (ranges.length === 0) return []
+  const count = code === "" ? 0 : code.split("\n").length - (code.endsWith("\n") ? 1 : 0)
+  const cut = ranges.map(([from, to]) => [from, Math.min(to, from + count)] as const).sort((a, b) => a[0] - b[0])
+  const lines: number[] = []
+  let next = 1
+  for (const [from, to] of cut) {
+    for (let line = Math.max(from, next); line <= to; line++) lines.push(line)
+    next = Math.max(next, to + 1)
+  }
+  return lines
 }

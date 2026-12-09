@@ -2,6 +2,7 @@ import { isFunctionMiddleware, type FunctionMiddleware, type ServerStep } from "
 import { isRedirect, isRewrite } from "../app/redirect.ts"
 import type { HamurEvent } from "../server/event.ts"
 import type { ServerPlugin } from "../server/plugin.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { appliesToRequest } from "../shared/route-match.ts"
 import type { PipelineFetch } from "../pipeline/stages.ts"
 
@@ -61,29 +62,41 @@ const kindOf = (value: unknown) => (value === null ? "null" : typeof value)
 export function defineServer(definition: ServerDefinition, door = "server/index.ts"): ServerDefinition {
   for (const [index, plugin] of (definition.plugins ?? []).entries()) {
     if (typeof plugin !== "function")
-      throw new TypeError(`plugins[${index}] of ${door} must be a function from definePlugin (got ${typeof plugin})`)
+      throw new DiagnosticError(
+        "HAMUR_E2112",
+        `plugins[${index}] of ${door} must be a function from definePlugin (got ${typeof plugin})`,
+      )
   }
   for (const [index, entry] of (definition.middleware ?? []).entries()) {
     const middleware = isRouted(entry) ? entry.handler : entry
     if (!isFunctionMiddleware(middleware))
-      throw new TypeError(`middleware[${index}] of ${door} must be defineMiddleware(…) or { route, handler }`)
+      throw new DiagnosticError(
+        "HAMUR_E2089",
+        `middleware[${index}] of ${door} must be defineMiddleware(…) or { route, handler }`,
+      )
     if (middleware.client)
-      throw new TypeError(
+      throw new DiagnosticError(
+        "HAMUR_E2113",
         `${door}: middleware[${index}] has a client part, which a request list never runs; list it in handlerMiddleware`,
       )
   }
   for (const [index, entry] of (definition.handlerMiddleware ?? []).entries()) {
     if (!isFunctionMiddleware(entry))
-      throw new TypeError(`handlerMiddleware[${index}] of ${door} must be defineMiddleware(…)`)
+      throw new DiagnosticError("HAMUR_E2089", `handlerMiddleware[${index}] of ${door} must be defineMiddleware(…)`)
   }
   if (definition.error !== undefined && typeof definition.error !== "function")
-    throw new TypeError(`error of ${door} must be a function from defineErrorHandler (got ${kindOf(definition.error)})`)
+    throw new DiagnosticError(
+      "HAMUR_E2114",
+      `error of ${door} must be a function from defineErrorHandler (got ${kindOf(definition.error)})`,
+    )
   if (definition.render !== undefined && typeof definition.render !== "function")
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E2114",
       `render of ${door} must be a function from defineRenderHandler (got ${kindOf(definition.render)})`,
     )
   if (definition.fetch !== undefined && typeof definition.fetch !== "function")
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E2114",
       `fetch of ${door} must be a function of (request, ctx) such as pipeline(…) (got ${definition.fetch === null ? "null" : typeof definition.fetch})`,
     )
   return definition
@@ -318,7 +331,7 @@ export function runRequestList(
     let passed: Response | undefined
     let before: Array<[string, string]> = []
     const next = (more: { context?: Record<string, unknown> } = {}) => {
-      if (called) throw new Error("next() called more than once")
+      if (called) throw new DiagnosticError("HAMUR_E2103", "next() called more than once")
       if (more.context) setContext(event, more.context)
       return (called = from(index + 1).then((response) => {
         before = [...event.response.headers]

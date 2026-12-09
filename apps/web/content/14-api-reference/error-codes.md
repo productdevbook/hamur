@@ -561,6 +561,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1297](/errors/HAMUR_E1297) | A log sink file does not default-export defineLogSink |  |
 | [HAMUR_E1298](/errors/HAMUR_E1298) | A highlight language's tokens do not join to the code |  |
 | [HAMUR_E1299](/errors/HAMUR_E1299) | addServer is called by a module without a name |  |
+| [HAMUR_E1300](/errors/HAMUR_E1300) | Markdown nests too deep |  |
+| [HAMUR_E1301](/errors/HAMUR_E1301) | A Markdown frontmatter is not valid YAML |  |
 
 ## Server (2001 – 2999)
 
@@ -654,6 +656,39 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2086](/errors/HAMUR_E2086) | Node is older than the server supports |  |
 | [HAMUR_W2087](/errors/HAMUR_W2087) | The server output is larger than the preset's platform takes |  |
 | [HAMUR_W2088](/errors/HAMUR_W2088) | A cached render reads what the cache fork drops |  |
+| [HAMUR_E2089](/errors/HAMUR_E2089) | A middleware list holds something defineMiddleware did not make |  |
+| [HAMUR_E2090](/errors/HAMUR_E2090) | An option that takes a schema is given something that is not a Standard Schema |  |
+| [HAMUR_E2091](/errors/HAMUR_E2091) | A handler option needs a method the handler does not have |  |
+| [HAMUR_E2092](/errors/HAMUR_E2092) | Two options of a handler cannot be used together |  |
+| [HAMUR_E2093](/errors/HAMUR_E2093) | A handler option needs a route |  |
+| [HAMUR_E2094](/errors/HAMUR_E2094) | A handler's timeout is not a number of seconds |  |
+| [HAMUR_E2095](/errors/HAMUR_E2095) | A handler's status is not a success status |  |
+| [HAMUR_E2096](/errors/HAMUR_E2096) | A handler's errors option is not an object of statuses to schemas |  |
+| [HAMUR_E2097](/errors/HAMUR_E2097) | A handler is called outside a request |  |
+| [HAMUR_E2098](/errors/HAMUR_E2098) | The methods of jsonRpc are not handlers |  |
+| [HAMUR_E2099](/errors/HAMUR_E2099) | The maxBatchSize of jsonRpc is not a positive integer |  |
+| [HAMUR_E2100](/errors/HAMUR_E2100) | A live handler is not an async generator function |  |
+| [HAMUR_E2101](/errors/HAMUR_E2101) | A handler has no endpoint to give |  |
+| [HAMUR_E2102](/errors/HAMUR_E2102) | A handler returned a value its output schema refuses |  |
+| [HAMUR_E2103](/errors/HAMUR_E2103) | A middleware calls next() more than once |  |
+| [HAMUR_E2104](/errors/HAMUR_E2104) | A batch handler returned the wrong number of results |  |
+| [HAMUR_E2105](/errors/HAMUR_E2105) | A server handler file does not export a defineHandler value |  |
+| [HAMUR_E2106](/errors/HAMUR_E2106) | The adapter cannot render an island |  |
+| [HAMUR_E2107](/errors/HAMUR_E2107) | A headers function sets a cookie |  |
+| [HAMUR_E2108](/errors/HAMUR_E2108) | A static page reads the request and the prerender fails |  |
+| [HAMUR_E2109](/errors/HAMUR_E2109) | A rewrite points outside the app's base URL |  |
+| [HAMUR_E2110](/errors/HAMUR_E2110) | A stage of the pipeline ran twice for one request |  |
+| [HAMUR_E2111](/errors/HAMUR_E2111) | The fetch of defineServer did not answer a Response |  |
+| [HAMUR_E2112](/errors/HAMUR_E2112) | A plugins entry of defineServer is not a plugin |  |
+| [HAMUR_E2113](/errors/HAMUR_E2113) | A middleware with a client part is listed in middleware of defineServer |  |
+| [HAMUR_E2114](/errors/HAMUR_E2114) | The error, render or fetch of defineServer is not a function |  |
+| [HAMUR_E2115](/errors/HAMUR_E2115) | A new URL() asset has no file for its name |  |
+| [HAMUR_E2116](/errors/HAMUR_E2116) | The page has no root element for the app |  |
+| [HAMUR_E2117](/errors/HAMUR_E2117) | refresh() is called with a handler that is not a GET |  |
+| [HAMUR_E2118](/errors/HAMUR_E2118) | A page's meta.ssr is not a rendering mode |  |
+| [HAMUR_E2119](/errors/HAMUR_E2119) | HAMUR_APP_BASE_URL is not a path |  |
+| [HAMUR_E2120](/errors/HAMUR_E2120) | HAMUR_ORIGIN is not an origin |  |
+| [HAMUR_E2121](/errors/HAMUR_E2121) | HAMUR_APP_CDN_URL is not an absolute URL |  |
 
 ## Client and shared app code (3001 – 3999)
 
