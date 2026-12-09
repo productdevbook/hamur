@@ -559,7 +559,7 @@ function readRoute(
     try {
       toServerRouteRecords({ route }, () => `${name}.route`)
     } catch (error) {
-      throw new ScanError("HAMUR_E1161", (error as Error).message, { at: shown })
+      throw new ScanError("HAMUR_E1161", (error as ScanError).text, { at: shown })
     }
     return route
   }

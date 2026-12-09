@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../../shared/diagnostics.ts"
 import { buildLogger } from "../../log/index.ts"
 import { DEFAULT_APP_ID, defaultRootId, historyField } from "../../shared/app-id.ts"
 import { activeApp, activeServed, underBase } from "../app.ts"
@@ -164,15 +165,18 @@ async function openDriver(
 ): Promise<Driver> {
   if (backend === "webkit") {
     if (process.platform !== "darwin" || typeof Bun === "undefined")
-      throw new Error(`hamur/test: backend "webkit" runs on macOS only`)
+      throw new DiagnosticError("HAMUR_E1332", `hamur/test: backend "webkit" runs on macOS only`)
     usingWebViews()
     return openWebView("webkit", { width, height })
   }
   const path = findChrome()
-  if (!path) throw new Error(NO_BROWSER)
+  if (!path) throw new DiagnosticError("HAMUR_E1333", NO_BROWSER)
   if (backend === "chrome") {
     if (typeof Bun === "undefined" || typeof Bun.WebView !== "function")
-      throw new Error(`hamur/test: backend "chrome" needs Bun.WebView; use backend "cdp" outside bun`)
+      throw new DiagnosticError(
+        "HAMUR_E1332",
+        `hamur/test: backend "chrome" needs Bun.WebView; use backend "cdp" outside bun`,
+      )
     usingWebViews()
     try {
       return await openWebView("chrome", { width, height, url: (await (chrome ?? startChrome(path))).url })
@@ -227,7 +231,11 @@ function relativeError(name: string, path: string): Error {
 function appURL(name: string, path: string): string {
   if (!activeApp()) throw relativeError(name, path)
   const served = activeServed()
-  if (!served) throw new Error(`hamur/test: ${name} ran before setup finished; call it inside a test or a hook`)
+  if (!served)
+    throw new DiagnosticError(
+      "HAMUR_E1327",
+      `hamur/test: ${name} ran before setup finished; call it inside a test or a hook`,
+    )
   if (served.origin === undefined) throw relativeError(name, path)
   return new URL(underBase(served.baseURL, path), served.origin).href
 }
@@ -277,7 +285,7 @@ async function listen(driver: Driver, state: PageState, push: (type: string, tex
   for (const domain of ["Page", "Runtime", "Log", "Network"]) await send(`${domain}.enable`)
 }
 
-function wrap(
+export function wrap(
   driver: Driver,
   messages: ConsoleMessage[],
   opened: string | undefined,
@@ -287,7 +295,7 @@ function wrap(
   let closed = false
   let cleared = false
   const open = () => {
-    if (closed) throw new Error(CLOSED)
+    if (closed) throw new DiagnosticError("HAMUR_E1336", CLOSED)
   }
   const rootId = () => activeServed()?.rootId ?? ROOT_ID
   const resolve = (name: string, path: string) =>
@@ -312,7 +320,8 @@ function wrap(
       return true
     }, WAIT)
     if (!done)
-      throw new Error(
+      throw new DiagnosticError(
+        "HAMUR_E1335",
         `hamur/test: ${label} did not hydrate within ${WAIT} ms (readyState ${JSON.stringify(seen.state ?? "loading")}, history.state has no hamurKey)`,
       )
   }
@@ -321,7 +330,7 @@ function wrap(
     if (
       !(await poll(async () => ((await read<string>("document.readyState")) === "complete" ? true : undefined), WAIT))
     )
-      throw new Error(`hamur/test: ${label} did not load within ${WAIT} ms`)
+      throw new DiagnosticError("HAMUR_E1335", `hamur/test: ${label} did not load within ${WAIT} ms`)
   }
 
   const collect = async () => {
@@ -346,7 +355,10 @@ function wrap(
   const left = async (name: string, token: string, from?: string) => {
     const changed = `window.${MARK} !== ${JSON.stringify(token)}${from === undefined ? "" : ` || location.href !== ${JSON.stringify(from)}`}`
     if (!(await poll(async () => ((await read<boolean>(changed)) ? true : undefined), WAIT)))
-      throw new Error(`hamur/test: ${name}() did not leave ${from ?? state.current} within ${WAIT} ms`)
+      throw new DiagnosticError(
+        "HAMUR_E1335",
+        `hamur/test: ${name}() did not leave ${from ?? state.current} within ${WAIT} ms`,
+      )
   }
 
   const step = async (name: "back" | "forward", call: string) => {
@@ -365,7 +377,10 @@ function wrap(
       timeout,
     )
     if (!found)
-      throw new Error(`hamur/test: ${name}(${JSON.stringify(selector)}) found no element within ${timeout} ms`)
+      throw new DiagnosticError(
+        "HAMUR_E1335",
+        `hamur/test: ${name}(${JSON.stringify(selector)}) found no element within ${timeout} ms`,
+      )
   }
 
   const readElement = async (name: string, selector: string, expression: string) => {
@@ -377,7 +392,10 @@ function wrap(
       WAIT,
     )
     if (value === undefined)
-      throw new Error(`hamur/test: ${name}(${JSON.stringify(selector)}) found no element within ${WAIT} ms`)
+      throw new DiagnosticError(
+        "HAMUR_E1335",
+        `hamur/test: ${name}(${JSON.stringify(selector)}) found no element within ${WAIT} ms`,
+      )
     return value
   }
 
@@ -395,7 +413,8 @@ function wrap(
       return messages
     },
     get requests() {
-      if (!driver.on) throw new Error(`hamur/test: page.requests needs backend "chrome" or "cdp"`)
+      if (!driver.on)
+        throw new DiagnosticError("HAMUR_E1332", `hamur/test: page.requests needs backend "chrome" or "cdp"`)
       return state.requests
     },
     async goto(path, options = {}) {
@@ -406,7 +425,9 @@ function wrap(
         await within(driver.navigate(url), WAIT, () => `hamur/test: ${path} did not load within ${WAIT} ms`)
       } catch (error) {
         if (error instanceof Error && error.message.startsWith("hamur/test: ")) throw error
-        throw new Error(`hamur/test: ${path} did not load: ${message(error)}`, { cause: error })
+        throw new DiagnosticError("HAMUR_E1335", `hamur/test: ${path} did not load: ${message(error)}`, {
+          cause: error,
+        })
       }
       await arrive(path, options.wait ?? defaultWait)
     },
@@ -439,7 +460,11 @@ function wrap(
         return (await driver.evaluate(expression)) as T
       } catch (error) {
         if (!(error instanceof PageError)) throw error
-        throw new Error(`hamur/test: evaluate(${expression.slice(0, 80)}) threw: ${error.message}`, { cause: error })
+        throw new DiagnosticError(
+          "HAMUR_E1335",
+          `hamur/test: evaluate(${expression.slice(0, 80)}) threw: ${error.message}`,
+          { cause: error },
+        )
       }
     },
     async waitFor(selector, options = {}) {

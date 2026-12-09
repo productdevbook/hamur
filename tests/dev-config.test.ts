@@ -1094,7 +1094,9 @@ test("--open without a leading slash and --qr without a wildcard host fail befor
   const qr = spawnDev(root, { args: ["--qr"] })
   expect(await qr.proc.exited).toBe(1)
   await qr.drained
-  expect(qr.stderr()).toContain('error: --qr needs a wildcard host; pass --host or set devServer.host to "0.0.0.0"')
+  expect(qr.stderr()).toContain(
+    'error: HAMUR_E1312 --qr needs a wildcard host; pass --host or set devServer.host to "0.0.0.0"',
+  )
   expect(`${open.output()}${qr.output()}`).not.toContain("Local:")
 }, 60_000)
 

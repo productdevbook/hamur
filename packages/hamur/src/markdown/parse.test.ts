@@ -119,13 +119,13 @@ test("invalid YAML in a frontmatter too long to search line by line names the fi
 
 test("frontmatter that is not a mapping, not closed, or cyclic fails", async () => {
   await expect(parseMarkdown("---\n- a\n---\n", { file: "post.md" })).rejects.toThrow(
-    "post.md:1: frontmatter must be a mapping (got array)",
+    "post.md:1: HAMUR_E1317 frontmatter must be a mapping (got array)",
   )
   await expect(parseMarkdown("---\ntitle: x\n", { file: "post.md" })).rejects.toThrow(
-    "post.md:1: frontmatter is not closed by a --- line",
+    "post.md:1: HAMUR_E1317 frontmatter is not closed by a --- line",
   )
   await expect(parseMarkdown("---\na: &a [*a]\n---\n", { file: "post.md" })).rejects.toThrow(
-    "post.md:1: frontmatter: alias *a makes a cycle; the value must be JSON",
+    "post.md:1: HAMUR_E1317 frontmatter: alias *a makes a cycle; the value must be JSON",
   )
   expect((await parseMarkdown("---\n---\nx\n")).frontmatter).toEqual({})
 })
@@ -135,7 +135,7 @@ test("parseMarkdown outside Bun throws", async () => {
   const markdown = runtime.markdown
   runtime.markdown = undefined
   try {
-    await expect(parseMarkdown("# x")).rejects.toThrow("parseMarkdown runs at build or on the bun preset")
+    await expect(parseMarkdown("# x")).rejects.toThrow("HAMUR_E1320 parseMarkdown runs at build or on the bun preset")
   } finally {
     runtime.markdown = markdown
   }

@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { existsSync } from "node:fs"
 import { resolve } from "node:path"
 import { realPath } from "../build/paths.ts"
@@ -38,7 +39,7 @@ export function componentMocks(): ReadonlyMap<string, ComponentMock> {
 
 async function bunTest(): Promise<BunTest> {
   if (typeof Bun === "undefined" || process.env.VITEST)
-    throw new Error("@hamur/test-utils: mockComponent needs bun test")
+    throw new DiagnosticError("HAMUR_E1330", "@hamur/test-utils: mockComponent needs bun test")
   return import("bun:test")
 }
 
@@ -78,13 +79,17 @@ export async function mockComponentFile(path: string, replacement: string | (() 
   const exportName = "default"
   const target = resolve(rootDir, path)
   if (!existsSync(target))
-    throw new Error(`@hamur/test-utils: mockComponent ${q(path)} does not resolve from ${rootDir}`)
+    throw new DiagnosticError(
+      "HAMUR_E1341",
+      `@hamur/test-utils: mockComponent ${q(path)} does not resolve from ${rootDir}`,
+    )
   const file = realPath(target)
   let replacementFile: string | undefined
   if (typeof replacement === "string") {
     const replacementPath = resolve(rootDir, replacement)
     if (!existsSync(replacementPath))
-      throw new Error(
+      throw new DiagnosticError(
+        "HAMUR_E1341",
         `@hamur/test-utils: mockComponent ${q(path)} replacement ${q(replacement)} does not resolve from ${rootDir}`,
       )
     replacementFile = realPath(replacementPath)

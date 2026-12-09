@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { testRoot } from "./render-store.ts"
 import type { RouteStub } from "./route-stub.ts"
 
@@ -27,12 +28,14 @@ const KEY = Symbol.for("hamur.test.mount")
 const registry = globalThis as typeof globalThis & { [KEY]?: Registration }
 
 export async function mountServer(): Promise<MountServer> {
-  if (typeof Bun === "undefined" || process.env.VITEST) throw new Error("hamur/test: mountSuspended needs bun test")
+  if (typeof Bun === "undefined" || process.env.VITEST)
+    throw new DiagnosticError("HAMUR_E1330", "hamur/test: mountSuspended needs bun test")
   const rootDir = testRoot()
   const registered = registry[KEY]
   if (registered) {
     if (registered.rootDir !== rootDir)
-      throw new Error(
+      throw new DiagnosticError(
+        "HAMUR_E1345",
         `hamur/test: the test preload serves ${registered.rootDir}; run the tests of ${rootDir} in their own bun test run`,
       )
     return registered.server

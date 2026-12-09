@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../../shared/diagnostics.ts"
 import { rmSync } from "node:fs"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -170,9 +171,15 @@ export async function launchChrome(executable: string, timeout = 20_000): Promis
       if (url) break
       const code = child.exitCode()
       if (code !== null)
-        throw new Error(`Chrome exited with ${code} before printing its DevTools URL:\n${child.output()}`)
+        throw new DiagnosticError(
+          "HAMUR_E1334",
+          `Chrome exited with ${code} before printing its DevTools URL:\n${child.output()}`,
+        )
       if (Date.now() > end)
-        throw new Error(`Chrome did not print its DevTools URL within ${timeout} ms:\n${child.output()}`)
+        throw new DiagnosticError(
+          "HAMUR_E1334",
+          `Chrome did not print its DevTools URL within ${timeout} ms:\n${child.output()}`,
+        )
       await sleep(25)
     }
     connection = await CDPConnection.connect(url)
@@ -291,13 +298,13 @@ export async function openCdpPage(chrome: Chrome, width: number, height: number)
         offs.push(off)
       })
       const result = await session.send("Page.navigate", { url })
-      if (result.errorText) throw new Error(`${url}: ${result.errorText}`)
+      if (result.errorText) throw new DiagnosticError("HAMUR_E1335", `${url}: ${result.errorText}`)
       await loaded
     },
     evaluate,
     async click(selector) {
       const box = (await evaluate(BOX(selector))) as { x: number; y: number } | null
-      if (!box) throw new Error(`${selector} left the document before the click`)
+      if (!box) throw new DiagnosticError("HAMUR_E1335", `${selector} left the document before the click`)
       await session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x, y: box.y })
       await mouse("mousePressed", box.x, box.y, 1)
       await mouse("mouseReleased", box.x, box.y, 0)
