@@ -31,7 +31,12 @@ function check(ok: boolean, message: string): void {
 
 /** A Qwik app that installs `@hamur/content` and `@hamur/adapter-qwik` from tarballs and builds a catch-all page with `@hamur/content/qwik`. */
 async function main(tarballs: string): Promise<void> {
-  const { server, version } = serveRegistry(resolve(tarballs))
+  const { server, manifests } = serveRegistry(resolve(tarballs))
+  const versionOf = (name: string): string => {
+    const found = manifests.find((manifest) => manifest.name === name)?.version
+    if (typeof found !== "string") throw new Error(`${tarballs} has no tarball of ${name}`)
+    return found
+  }
   const parent = realpathSync(mkdtempSync(join(tmpdir(), "hamur-packed-content-qwik-")))
   const dir = join(parent, "app")
   const temp = join(parent, "tmp")
@@ -47,9 +52,9 @@ async function main(tarballs: string): Promise<void> {
     cpSync(join(REPO, "tests/fixtures/content-pages-qwik"), dir, { recursive: true })
     const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Record<string, unknown>
     manifest.dependencies = {
-      hamur: version,
-      "@hamur/adapter-qwik": version,
-      "@hamur/content": version,
+      hamur: versionOf("hamur"),
+      "@hamur/adapter-qwik": versionOf("@hamur/adapter-qwik"),
+      "@hamur/content": versionOf("@hamur/content"),
       "@qwik.dev/core": QWIK,
     }
     writeFileSync(join(dir, "package.json"), JSON.stringify(manifest, null, 2))
