@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test"
 import { hydrateOnAttribute, hydrateWrapper, parseHydrateOn, replayInteraction, whenTriggered } from "./hydrate-on.ts"
 import type { HydrateOn } from "./hydrate-on.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 class FakeElement extends EventTarget {
   isConnected = true
@@ -408,7 +409,7 @@ test("an unknown trigger and a bad time throw the documented TypeErrors", () => 
     ),
   )
   expect(() => whenTriggered(el, { time: -1 })).toThrow(
-    new TypeError("defineLazyHydrationComponent: time must be a number of milliseconds (got -1)"),
+    diagnostic("HAMUR_E3028", "defineLazyHydrationComponent: time must be a number of milliseconds (got -1)"),
   )
   expect(() => hydrateOnAttribute({ time: Number.POSITIVE_INFINITY })).toThrow(
     "time must be a number of milliseconds (got Infinity)",

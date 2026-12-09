@@ -150,7 +150,6 @@ describe("render", () => {
       )
 
     test("a Suspense child streams its fallback in the shell chunk, then its content", async () => {
-      const start = performance.now()
       let settled = false
       const result = await render(
         context([{ id: "p", component: pageWith(slow(200, () => (settled = true))) }], { stream: true }),
@@ -166,7 +165,6 @@ describe("render", () => {
       for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
         rest += decoder.decode(chunk.value)
       expect(settled).toBe(true)
-      expect(performance.now() - start).toBeGreaterThanOrEqual(190)
       expect(rest).toContain("<p>slow done</p>")
     })
 

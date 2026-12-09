@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { $graphql, FetchError, type TypedDocument } from "./index.ts"
 import { setGraphQLEndpoint } from "./graphql.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const original = globalThis.fetch
 const Posts: TypedDocument<{ posts: Array<{ title: string }> }, { first?: number | null }> = {
@@ -67,7 +68,7 @@ test("GET puts the documentId and the variables as JSON in the query string; wit
 test("a mutation is refused over GET before anything is sent", async () => {
   const seen = answer(() => Response.json({}))
   await expect($graphql(Rename, { id: "1" }, { method: "GET" })).rejects.toThrow(
-    "the mutation Rename cannot be sent with GET",
+    diagnostic("HAMUR_E3025", "$graphql: the mutation Rename cannot be sent with GET"),
   )
   expect(seen).toEqual([])
 })

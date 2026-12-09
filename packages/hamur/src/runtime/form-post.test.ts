@@ -8,6 +8,7 @@ import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { defineHandler, getCallContext, nameServerFunction } from "./function.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const ADD = "0123456789abcdef"
 const OTHER = "fedcba9876543210"
@@ -212,7 +213,7 @@ test("functionFormAction gives <page>?_fn=<id>, :<key> for an instance, keeps th
   expect(functionFormAction(fn, "/todos?page=2#end", "row 1")).toBe(`/todos?page=2&_fn=${ADD}:row%201`)
   const read = serverFunctionStub(ADD, { method: "GET", url: `/_hamur/fn/${ADD}`, label: "todo.ts#list" })
   expect(() => functionFormAction(read, "/todos")).toThrow(
-    new TypeError("Form action takes a POST handler; todo.ts#list is GET"),
+    diagnostic("HAMUR_E3067", "Form action takes a POST handler; todo.ts#list is GET"),
   )
 })
 

@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from "bun:test"
 import { matchRoute, resolveRoute, setRouteBase, setRoutePaths, type RoutePath } from "./route-paths.ts"
 import { createRouteTable, type LazyRoute } from "./routes.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const route = (name: string, path: string, children: LazyRoute[] = []): LazyRoute => ({
   name,
@@ -42,7 +43,7 @@ test("resolveRoute adds the query and the hash and throws the errors of location
       { query: { tab: "x y", tags: ["a", "b"], page: 2, skip: undefined, on: true }, hash: "top" },
     ),
   ).toBe("/about?tab=x+y&tags=a&tags=b&page=2&on=true#top")
-  expect(() => resolveRoute("nope")).toThrow('No route named "nope"')
+  expect(() => resolveRoute("nope")).toThrow(diagnostic("HAMUR_E3040", 'No route named "nope"'))
   expect(() => resolveRoute("blog-slug", {})).toThrow('Route "blog-slug" needs the param "slug"')
 })
 

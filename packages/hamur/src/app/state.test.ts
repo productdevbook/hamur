@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { clearState, createState, defineState, stateArguments } from "./state.ts"
 import { parse, stringify } from "../shared/serialize.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 describe("createState", () => {
   test("same key returns the same value and init runs once", () => {
@@ -165,7 +166,10 @@ describe("stateArguments", () => {
   })
 
   test("a call without a key throws and names both keyed forms", () => {
-    const message = 'useState() needs a key: useState("name", init) or useState(defineState("name", init))'
+    const message = diagnostic(
+      "HAMUR_E3070",
+      'useState() needs a key: useState("name", init) or useState(defineState("name", init))',
+    )
     expect(() => stateArguments([() => 1])).toThrow(message)
     expect(() => stateArguments([0])).toThrow(message)
     expect(() => stateArguments([])).toThrow(message)

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { holdChunks } from "./chunk.ts"
+import { stepsOf } from "../../../../tests/utils/steps.ts"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -47,6 +48,7 @@ import {
   type LazyRoute,
   type LazySlot,
 } from "./routes.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const route = (name: string, path: string, children: LazyRoute[] = []): LazyRoute => ({
   name,
@@ -76,12 +78,13 @@ test("queryOf keeps repeated keys as arrays", () => {
   expect(queryOf(new URLSearchParams("a=1&b=2&a=3&a=4"))).toEqual({ a: ["1", "3", "4"], b: "2" })
 })
 
-test("queryOf is linear in the repeats of one name", () => {
-  const params = new URLSearchParams("a&".repeat(20_000))
-  const start = performance.now()
-  const query = queryOf(params)
-  expect(performance.now() - start).toBeLessThan(250)
-  expect(query).toEqual({ a: Array(20_000).fill("") })
+test("queryOf is linear in the repeats of one name", async () => {
+  const params = (count: number) => new URLSearchParams("a&".repeat(count))
+  expect(queryOf(params(20_000))).toEqual({ a: Array(20_000).fill("") })
+  const small = params(2_000)
+  const large = params(20_000)
+  const ratio = (await stepsOf(() => queryOf(large))) / (await stepsOf(() => queryOf(small)))
+  expect(ratio).toBeLessThan(11)
 })
 
 test("queryOf keeps single and empty values and names like Object.prototype members as plain data", () => {
@@ -334,7 +337,10 @@ describe("slots", () => {
   test("a slot default without a default export fails, naming the slot and its page", async () => {
     const match = createRouteTable([dash({ ...team, default: async () => ({}) })]).match("/dash/settings")!
     await expect(loadSlots(match)).rejects.toThrow(
-      "The default.<ext> of slot @team of app/pages/dash.tsx has no default export; export its component as default",
+      diagnostic(
+        "HAMUR_E3060",
+        "The default.<ext> of slot @team of app/pages/dash.tsx has no default export; export its component as default",
+      ),
     )
   })
 })
@@ -601,7 +607,10 @@ describe("route templates and meta.key", () => {
   test("a template without a default export fails", async () => {
     const chain = [{ ...route("t", "/t"), template: async () => ({}), templateFolder: "/t" }]
     await expect(loadTemplates(chain)).rejects.toThrow(
-      'The route template of route "t" (/t) has no default export; export its component as default',
+      diagnostic(
+        "HAMUR_E3060",
+        'The route template of route "t" (/t) has no default export; export its component as default',
+      ),
     )
   })
 })
@@ -662,7 +671,10 @@ describe("pending components", () => {
   test("a route without a pending component loads none, and one without a default export fails", async () => {
     expect(await loadPending(route("a", "/a"))).toBeUndefined()
     await expect(loadPending({ ...route("a", "/a"), pending: async () => ({}) })).rejects.toThrow(
-      'The pending component of route "a" (/a) has no default export; export its component as default',
+      diagnostic(
+        "HAMUR_E3060",
+        'The pending component of route "a" (/a) has no default export; export its component as default',
+      ),
     )
   })
 
@@ -776,7 +788,7 @@ test("loadModules names a page without a default export", async () => {
     component: async () => ({ x: 1 }) as never,
   })
   await expect(loadModules([page("app/pages/p3.tsx")])).rejects.toThrow(
-    "The page app/pages/p3.tsx has no default export; export its component as default",
+    diagnostic("HAMUR_E3060", "The page app/pages/p3.tsx has no default export; export its component as default"),
   )
   await expect(loadModules([page("/home/me/shop/app/pages/p3.tsx")])).rejects.toThrow(
     "The page app/pages/p3.tsx has no default export",
@@ -1038,7 +1050,10 @@ describe("route boundaries", () => {
   test("a boundary module without a default export fails, naming the route", async () => {
     const chain: LazyRoute[] = [{ ...route("dash", "/dash"), error: async () => ({}) }]
     await expect(loadBoundaries(chain)).rejects.toThrow(
-      'The route boundary of route "dash" (/dash) has no default export; export its component as default',
+      diagnostic(
+        "HAMUR_E3060",
+        'The route boundary of route "dash" (/dash) has no default export; export its component as default',
+      ),
     )
   })
 })
@@ -1180,7 +1195,10 @@ describe("not-found components", () => {
 
   test("a not-found module without a default export fails, naming the route", async () => {
     await expect(loadBoundaries([{ ...route("shop", "/shop"), notFound: async () => ({}) }])).rejects.toThrow(
-      'The not-found component of route "shop" (/shop) has no default export; export its component as default',
+      diagnostic(
+        "HAMUR_E3060",
+        'The not-found component of route "shop" (/shop) has no default export; export its component as default',
+      ),
     )
   })
 })
@@ -1353,12 +1371,12 @@ describe("meta.params and meta.validate", () => {
 
   test("a value that is not a Standard Schema, or a validate that returns another type, fails with a TypeError", async () => {
     const bad = await run([page("u", "/u/:id", { params: { id: {} } })], "/u/1").catch((raised) => raised)
-    expect(bad).toBeInstanceOf(TypeError)
+    expect(bad.code).toBe("HAMUR_E3061")
     expect(bad.message).toContain(
       "has meta.params.id, which is not a Standard Schema: ~standard.validate must be a function",
     )
     const text = await run([page("v", "/v", { validate: () => "yes" })], "/v").catch((raised) => raised)
-    expect(text).toBeInstanceOf(TypeError)
+    expect(text.code).toBe("HAMUR_E3063")
     expect(text.message).toContain("must return a boolean or a HamurError (got string)")
   })
 

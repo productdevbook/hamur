@@ -6,6 +6,7 @@ import { reloadApp, restoreReloadState, RELOAD_STATE_KEY, setRestoreState } from
 import { serverFunctionStub } from "./server-function.ts"
 import { serverViewOf } from "./server-component.ts"
 import { createState } from "./state.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 let store: Map<string, string>
 let loads: string[]
@@ -150,7 +151,7 @@ test("a state the serializer refuses is logged and the reload goes on without th
 
 test("on the server reloadApp throws", () => {
   delete (globalThis as Record<string, unknown>).location
-  expect(() => reloadApp()).toThrow(new TypeError("reloadApp() runs in the browser only"))
+  expect(() => reloadApp()).toThrow(diagnostic("HAMUR_E3054", "reloadApp() runs in the browser only"))
 })
 
 const skew = (headers: Record<string, string> = { "x-hamur-build": "00000000000000bb" }, body = '{"reload":true}') =>

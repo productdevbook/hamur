@@ -711,6 +711,63 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3015](/errors/HAMUR_E3015) | A navigation target's scheme is not in app.linkProtocols |  |
 | [HAMUR_W3016](/errors/HAMUR_W3016) | setPageLayout() runs after its route middleware ended |  |
 | [HAMUR_W3017](/errors/HAMUR_W3017) | createError() receives an option that was removed |  |
+| [HAMUR_E3018](/errors/HAMUR_E3018) | fail() is given a status outside 400–499 |  |
+| [HAMUR_E3019](/errors/HAMUR_E3019) | A function needs the app context on the server |  |
+| [HAMUR_E3020](/errors/HAMUR_E3020) | A readonly cookie is set |  |
+| [HAMUR_E3021](/errors/HAMUR_E3021) | A signed cookie is set in the browser |  |
+| [HAMUR_E3022](/errors/HAMUR_E3022) | A dev event has a name or data Hamur cannot send |  |
+| [HAMUR_E3023](/errors/HAMUR_E3023) | createError() is given a statusText with a line break |  |
+| [HAMUR_E3024](/errors/HAMUR_E3024) | form.for() is given an empty key |  |
+| [HAMUR_E3025](/errors/HAMUR_E3025) | A GraphQL mutation or subscription is sent with GET |  |
+| [HAMUR_E3026](/errors/HAMUR_E3026) | A head attribute has an invalid name |  |
+| [HAMUR_E3027](/errors/HAMUR_E3027) | head.apply() has no document |  |
+| [HAMUR_E3028](/errors/HAMUR_E3028) | A time option is not a number of milliseconds |  |
+| [HAMUR_E3029](/errors/HAMUR_E3029) | A useHydration key is used twice |  |
+| [HAMUR_E3030](/errors/HAMUR_E3030) | An island's props or options cannot be serialized |  |
+| [HAMUR_E3031](/errors/HAMUR_E3031) | An island's on is not a directive Hamur has |  |
+| [HAMUR_E3032](/errors/HAMUR_E3032) | An island's media is not a media query string |  |
+| [HAMUR_E3033](/errors/HAMUR_E3033) | An island's persist options are not valid |  |
+| [HAMUR_E3034](/errors/HAMUR_E3034) | An island is rendered on a fully hydrated page |  |
+| [HAMUR_E3035](/errors/HAMUR_E3035) | An island component is outside app/islands/ |  |
+| [HAMUR_E3036](/errors/HAMUR_E3036) | An island with children has on="only" |  |
+| [HAMUR_E3037](/errors/HAMUR_E3037) | Two islands of a page share a persist id |  |
+| [HAMUR_E3038](/errors/HAMUR_E3038) | An island's library is not in experimental.islands.libraries |  |
+| [HAMUR_E3039](/errors/HAMUR_E3039) | A page's serialization export is not a mode |  |
+| [HAMUR_E3040](/errors/HAMUR_E3040) | A navigation names a route that does not exist |  |
+| [HAMUR_E3041](/errors/HAMUR_E3041) | A route middleware is not a function |  |
+| [HAMUR_E3042](/errors/HAMUR_E3042) | The history state cannot be kept |  |
+| [HAMUR_E3043](/errors/HAMUR_E3043) | A viewTransition option is not a boolean or { types } |  |
+| [HAMUR_E3044](/errors/HAMUR_E3044) | usePoll() is given an interval it cannot run |  |
+| [HAMUR_E3045](/errors/HAMUR_E3045) | A param matcher does not return a boolean |  |
+| [HAMUR_E3046](/errors/HAMUR_E3046) | A param names a matcher that is not registered |  |
+| [HAMUR_E3047](/errors/HAMUR_E3047) | A payload type name is already registered |  |
+| [HAMUR_E3048](/errors/HAMUR_E3048) | A payload type is registered without a function |  |
+| [HAMUR_E3049](/errors/HAMUR_E3049) | An app plugin does not export a plugin |  |
+| [HAMUR_E3050](/errors/HAMUR_E3050) | Two app plugins have one name |  |
+| [HAMUR_E3051](/errors/HAMUR_E3051) | An app plugin depends on a plugin that is not registered |  |
+| [HAMUR_E3052](/errors/HAMUR_E3052) | App plugins depend on each other |  |
+| [HAMUR_E3053](/errors/HAMUR_E3053) | An app plugin provides a key the app context already has |  |
+| [HAMUR_E3054](/errors/HAMUR_E3054) | A function that runs in the browser only is called on the server |  |
+| [HAMUR_E3055](/errors/HAMUR_E3055) | A serverOnly or clientOnly function is called on the other side |  |
+| [HAMUR_E3056](/errors/HAMUR_E3056) | A set-cookie response header is removed |  |
+| [HAMUR_E3057](/errors/HAMUR_E3057) | A route context is created twice |  |
+| [HAMUR_E3058](/errors/HAMUR_E3058) | A route context has no value |  |
+| [HAMUR_E3059](/errors/HAMUR_E3059) | navigate({ query }) is called with no page on screen |  |
+| [HAMUR_E3060](/errors/HAMUR_E3060) | A page, layout, template or not-found module has no default export |  |
+| [HAMUR_E3061](/errors/HAMUR_E3061) | A page's params or search export is not a Standard Schema |  |
+| [HAMUR_E3062](/errors/HAMUR_E3062) | A page's search schema does not output an object |  |
+| [HAMUR_E3063](/errors/HAMUR_E3063) | A page's meta.validate is not a function or returns the wrong type |  |
+| [HAMUR_E3064](/errors/HAMUR_E3064) | defineSearchCodec is given something that is not a codec |  |
+| [HAMUR_E3065](/errors/HAMUR_E3065) | A server component is given children |  |
+| [HAMUR_E3066](/errors/HAMUR_E3066) | A function that takes a handler or a key is given neither |  |
+| [HAMUR_E3067](/errors/HAMUR_E3067) | A Form action is not a POST handler |  |
+| [HAMUR_E3068](/errors/HAMUR_E3068) | A sendContext is larger than the limit |  |
+| [HAMUR_E3069](/errors/HAMUR_E3069) | A server island is rendered that the page does not list |  |
+| [HAMUR_E3070](/errors/HAMUR_E3070) | useState() is called without a key |  |
+| [HAMUR_E3071](/errors/HAMUR_E3071) | Time is given a date it cannot read |  |
+| [HAMUR_E3072](/errors/HAMUR_E3072) | Time is given a relativeInterval it cannot use |  |
+| [HAMUR_E3073](/errors/HAMUR_E3073) | transitionName() is given something that is not a CSS identifier |  |
+| [HAMUR_E3074](/errors/HAMUR_E3074) | A WebMCP tool's inputSchema has no JSON Schema |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 

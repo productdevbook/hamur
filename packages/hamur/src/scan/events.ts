@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
-import { members } from "../build/source-scan.ts"
+import { jsxOf, members } from "../build/source-scan.ts"
 import { suggest } from "../shared/suggest.ts"
 import { defaultCall, memberKey } from "./default-call.ts"
 import { ScanError } from "./pages.ts"
@@ -47,7 +47,7 @@ export function stringLiteral(code: string, masked: string, start: number, end: 
 
 /** The keys of `export default defineAppEvents({ … })`, read from the file's text. */
 export function readEventNames(code: string, shown: string): string[] {
-  const object = defaultCall(code, "defineAppEvents")
+  const object = defaultCall(code, "defineAppEvents", jsxOf(shown))
   if (!object) throw new ScanError("HAMUR_E1248", `${shown} must default-export defineAppEvents({ ... })`)
   const { masked, open, close } = object
   const names: string[] = []
@@ -68,7 +68,7 @@ export function readEventNames(code: string, shown: string): string[] {
 
 /** `on` and `queue` of `export default defineListener({ … })`, read from the file's text. */
 export function readListener(code: string, shown: string): { on: string; queue: boolean } {
-  const object = defaultCall(code, "defineListener")
+  const object = defaultCall(code, "defineListener", jsxOf(shown))
   if (!object) throw new ScanError("HAMUR_E1253", `${shown} must default-export defineListener({ ... })`)
   const { masked, open, close } = object
   let on: string | undefined

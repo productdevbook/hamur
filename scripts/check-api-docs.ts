@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { FIRST_PARTY_ADAPTERS, UNPUBLISHED_ADAPTERS } from "../packages/hamur/src/adapter/load.ts"
 import { exitOnRootProblems, rootProblems } from "./lib/roots.ts"
-import { mask } from "./lib/source.ts"
+import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
 
 export interface Violation {
   file: string
@@ -100,8 +100,8 @@ const DECLARED =
 const STAR = /\bexport\s+\*/
 
 /** Reads the `export` statements of one index file; the file is not imported, so `.svelte` and `.vue` re-exports work. */
-export function exportNames(text: string): string[] {
-  const masked = mask(text, true)
+export function exportNames(text: string, jsx: boolean): string[] {
+  const masked = mask(text, { jsx, keepStrings: true })
   if (STAR.test(masked)) throw new Error("`export *` cannot be listed from the source; name the exports")
   const names = new Set<string>()
   for (const match of masked.matchAll(NAMED)) {
@@ -201,7 +201,7 @@ export function checkApiDocs(root: string): Violation[] {
     for (const index of entry.indexes) {
       const file = join(root, index)
       if (!existsSync(file)) continue
-      for (const name of exportNames(readFileSync(file, "utf8"))) {
+      for (const name of exportNames(readFileSync(file, "utf8"), jsxOf(file))) {
         if (!documented.has(name)) {
           violations.push({
             file: relative(root, file),

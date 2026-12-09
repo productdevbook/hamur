@@ -39,8 +39,12 @@ function patternOf(quasis: string[]): string | undefined {
  * `` import(`./dir/${x}.ext`) `` becomes a lookup over `import.meta.glob("./dir/*.ext")`, which `hamur:glob` expands next.
  * Every other `import()` whose argument is not a string literal is returned as a position, unless it carries an ignore comment.
  */
-export function rewriteDynamicImports(code: string, file: string): { code?: string; computed: ComputedImport[] } {
-  const masked = mask(code)
+export function rewriteDynamicImports(
+  code: string,
+  file: string,
+  jsx: boolean,
+): { code?: string; computed: ComputedImport[] } {
+  const masked = mask(code, { jsx })
   const edits: Edit[] = []
   const computed: ComputedImport[] = []
   for (const call of findCalls(masked, ["import"])) {
@@ -122,8 +126,8 @@ export function dynamicImportStep(hamur: HamurContext, target: BuildTarget): Cha
     files: SCRIPT,
     code: CALL,
     sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : FROM_DISK).test(path),
-    transform(code, { path }) {
-      const out = rewriteDynamicImports(code, path)
+    transform(code, { path, loader }) {
+      const out = rewriteDynamicImports(code, path, loader !== "ts")
       if (target === "client" && sourceFile(path)) {
         const file = realPath(path)
         if (hamur.options.dev) for (const at of out.computed) warnOnce(hamur, file, at)

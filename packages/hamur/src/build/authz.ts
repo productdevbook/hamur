@@ -27,7 +27,7 @@ import { files as serverFiles, shownTaskFile } from "../scan/tasks.ts"
 import { DiagnosticError, type DiagnosticCode } from "../shared/diagnostics.ts"
 import type { HamurContext } from "./context.ts"
 import { sourceDirs } from "./layers.ts"
-import { closing, findCalls, mask, members } from "./source-scan.ts"
+import { closing, findCalls, jsxOf, mask, members } from "./source-scan.ts"
 
 /** The server-only module of the compiled policy set. */
 export const AUTHZ_POLICIES_MODULE = "#hamur/authz/policies"
@@ -238,7 +238,7 @@ const sourceOf = (type: string) => (isIdentifier(type) ? `sources.${type}` : `so
 
 /** The keys of `sources` of `export default defineEntities({ … })`, read from the file's text. */
 export function readEntitySources(code: string, shown: string): string[] {
-  const object = defaultCall(code, "defineEntities")
+  const object = defaultCall(code, "defineEntities", jsxOf(shown))
   if (!object) throw new ScanError("HAMUR_E1260", `${shown} must default-export defineEntities({ ... })`)
   const { masked } = object
   const spread = () =>
@@ -315,7 +315,7 @@ async function checkListCalls(options: ResolvedConfig, state: AuthzState): Promi
     for (const { file } of await serverFiles(serverDir, [])) {
       const code = await readFile(file, "utf8")
       if (!code.includes("authorizedWhere")) continue
-      const masked = mask(code)
+      const masked = mask(code, { jsx: jsxOf(file) })
       for (const call of findCalls(masked, ["authorizedWhere"])) {
         const [, action, type] = members(masked, call.open, call.close).map(({ start, end }) =>
           stringLiteral(code, masked, start, end),

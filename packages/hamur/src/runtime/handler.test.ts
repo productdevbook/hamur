@@ -971,31 +971,37 @@ const pendingPayloadOf = (html: string) =>
     data: Record<string, Record<string, unknown>>
   }
 
-async function readTimed(response: Response, start: number) {
-  const reader = response.body!.getReader()
-  const decoder = new TextDecoder()
-  let html = ""
-  let first: number | undefined
-  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-    first ??= performance.now() - start
-    html += decoder.decode(chunk.value, { stream: true })
-  }
-  return { html, first: first!, end: performance.now() - start }
+const gate = <T>() => {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => (resolve = done))
+  return { promise, resolve }
 }
 
-test("a streamed page with { fast: 1, slow: delay(500, 2) } sends its first byte before 200 ms and the resolve script of slow after the entry, last", async () => {
+/** Reads the first chunk, then calls `afterFirst`, then reads the rest: what a page sends before a value settles is the first chunk. */
+async function readStaged(response: Response, afterFirst: () => void) {
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  const head = await reader.read()
+  const first = decoder.decode(head.value, { stream: true })
+  afterFirst()
+  let html = first
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
+    html += decoder.decode(chunk.value, { stream: true })
+  return { html, first }
+}
+
+test("a streamed page with { fast: 1, slow: delay(500, 2) } sends its first chunk before slow settles and the resolve script of slow after the entry, last", async () => {
   for (const asString of [false, true]) {
+    const slow = gate<number>()
     const handler = createAppHandler({
-      routes: [loaderRoute("page", "/", () => ({ fast: 1, slow: delay(500, 2) }))],
+      routes: [loaderRoute("page", "/", () => ({ fast: 1, slow: slow.promise }))],
       adapter: deferredAdapter(asString),
       rootId: "r",
       manifest: ENTRY_MANIFEST,
     })
-    const start = performance.now()
     const response = await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))
-    const { html, first, end } = await readTimed(response, start)
-    expect(first).toBeLessThan(200)
-    expect(end).toBeGreaterThanOrEqual(450)
+    const { html, first } = await readStaged(response, () => slow.resolve(2))
+    expect(first).not.toContain("__hamur_resolve")
     expect(html).toContain('<div id="r"><p>loading</p></div>')
     const page = pendingPayloadOf(html).data.page!
     expect(page.fast).toBe(1)
@@ -1043,7 +1049,9 @@ test("under app.streamTimeout a value that never settles is rejected with 504 De
   })
   const start = performance.now()
   const response = await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))
-  const { html, end } = await readTimed(response, start)
+  const html = await response.text()
+  const end = performance.now() - start
+  // real clock: app.streamTimeout (200 ms) is the behaviour under test; the upper bound is ten times it
   expect(end).toBeGreaterThanOrEqual(190)
   expect(end).toBeLessThan(2000)
   const nonce = html.match(/<meta property="csp-nonce" nonce="([^"]+)">/)![1]!
@@ -1122,29 +1130,27 @@ test("a page that redirects from its render stops its deferred values: no 504 la
   expect(lines.join("\n")).not.toContain("late failure")
 })
 
-test("an aborted request stops waiting: a streamed page closes its document, a buffered one answers without waiting for the timeout", async () => {
+test("an aborted request stops waiting: a streamed page closes its document, a buffered one answers without waiting for the timeout (600 s here, so waiting for it fails the test)", async () => {
   const routes = [loaderRoute("page", "/", () => ({ slow: new Promise(() => {}) }))]
   const handler = createAppHandler({
     routes,
     adapter: deferredAdapter(),
     rootId: "r",
     manifest: ENTRY_MANIFEST,
+    streamTimeout: 600_000,
     writeLine: () => {},
   })
   const streamed = new AbortController()
-  const start = performance.now()
   const response = await handler.fetch(
     new Request("http://localhost/", { signal: streamed.signal, headers: { accept: "text/html" } }),
   )
   streamed.abort()
-  const { html, end } = await readTimed(response, start)
-  expect(end).toBeLessThan(2000)
+  const html = await response.text()
   expect(html).not.toContain("__hamur_resolve")
   expect(html.endsWith("</body></html>")).toBe(true)
 
   const buffered = new AbortController()
   setTimeout(() => buffered.abort(), 20)
-  const at = performance.now()
   await handler
     .fetch(
       new Request("http://localhost/", {
@@ -1156,7 +1162,6 @@ test("an aborted request stops waiting: a streamed page closes its document, a b
       (answer) => answer.text(),
       () => undefined,
     )
-  expect(performance.now() - at).toBeLessThan(2000)
 })
 
 describe("blocking = false", () => {
@@ -1190,19 +1195,18 @@ describe("blocking = false", () => {
   const page = (agent = "") =>
     new Request("http://localhost/dash", { headers: { accept: "text/html", "user-agent": agent } })
 
-  test("a 500 ms load lets the first byte out before 200 ms; its whole result is one deferred value with its resolve script last", async () => {
+  test("a pending load lets the first chunk out; its whole result is one deferred value with its resolve script last", async () => {
+    const result = gate<{ stats: number }>()
     const handler = createAppHandler({
-      routes: [dash(() => delay(500, { stats: 7 }))],
+      routes: [dash(() => result.promise)],
       adapter,
       rootId: "r",
       manifest: ENTRY_MANIFEST,
     })
-    const start = performance.now()
     const response = await handler.fetch(page())
-    const { html, first, end } = await readTimed(response, start)
+    const { html, first } = await readStaged(response, () => result.resolve({ stats: 7 }))
     expect(response.status).toBe(200)
-    expect(first).toBeLessThan(200)
-    expect(end).toBeGreaterThanOrEqual(450)
+    expect(first).not.toContain("__hamur_resolve")
     expect(html).toContain('<div id="r"><p>loading</p></div>')
     expect(html).toContain('"dash":["$Q",0]')
     expect(pendingPayloadOf(html).data.dash).toBeInstanceOf(Promise)
@@ -5869,21 +5873,27 @@ describe("shells", () => {
     return building.shell!
   }
 
-  async function chunks(response: Response, start = performance.now()) {
+  /** `release.run` is called once the text read so far holds `release.after`, so the test decides what has arrived when a value settles. */
+  async function chunks(response: Response, release?: { after: string; run: () => void }) {
     const reader = response.body!.getReader()
     const decoder = new TextDecoder()
     const first = await reader.read()
-    const at = performance.now() - start
+    const head = new TextDecoder().decode(first.value)
     let rest = ""
-    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
+    let released = release === undefined
+    const check = () => {
+      if (!released && (head + rest).includes(release!.after)) ((released = true), release!.run())
+    }
+    check()
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
       rest += decoder.decode(chunk.value, { stream: true })
-    return { first: new TextDecoder().decode(first.value), rest, at }
+      check()
+    }
+    return { first: head, rest }
   }
 
   test("the build renders the shell with the deferred value pending and the server island as its fallback, and lists both holes", async () => {
-    const start = performance.now()
     const shell = await builtShell()
-    expect(performance.now() - start).toBeLessThan(290)
     expect(shell.html).toContain('<div id="r"><main><p>loading</p><hamur-server-island name="User" uid="s0" p="')
     expect(shell.html).toContain('"greeting":["$Q",0]')
     expect(shell.html).toContain('"title":"Lamp"')
@@ -5896,21 +5906,20 @@ describe("shells", () => {
     ])
   })
 
-  test("a request gets the stored shell bytes as its first chunk at once, then its own island HTML and resolve script, then the close", async () => {
+  test("a request gets the stored shell bytes as its first chunk, then its own island HTML and, once the greeting settles, its resolve script, then the close", async () => {
     const shell = await builtShell()
-    const handler = shellApp({ shells: { "/product": shell } })
     for (const user of ["Ada", "Grace"]) {
-      const start = performance.now()
+      const greeting = gate<string>()
+      const handler = shellApp({ shells: { "/product": shell }, greeting: () => greeting.promise })
       const response = await handler.fetch(
         new Request("http://localhost/product", { headers: { accept: "text/html", cookie: `user=${user}` } }),
       )
       expect(response.status).toBe(200)
       expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8")
       expect(response.headers.get("cache-control")).toBe("private, no-store")
-      const { first, rest, at } = await chunks(response, start)
-      expect(at).toBeLessThan(250)
-      expect(first).toBe(shell.html)
       const island = `<template data-hamur-island="s0" name="User"><p>warm ${user}</p></template>`
+      const { first, rest } = await chunks(response, { after: island, run: () => greeting.resolve(`Hello ${user}`) })
+      expect(first).toBe(shell.html)
       const script = `<script>(self.__hamur_resolve||=[]).push([0,0,${JSON.stringify(JSON.stringify(`Hello ${user}`))}])</script>`
       expect(rest).toContain(island)
       expect(rest).toContain(script)

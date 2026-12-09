@@ -614,15 +614,32 @@ describe("resolveViewTransition", () => {
       expect(resolveViewTransition(true, undefined, { types })).toBeUndefined()
       expect(resolveViewTransition({ types }, undefined, undefined)).toBeUndefined()
       expect(resolveViewTransition(true, { types }, undefined)).toBeUndefined()
-      expect(() => viewTransitionAttribute({ types: types as string[] })).toThrow(TypeError)
+      expect(() => viewTransitionAttribute({ types: types as string[] })).toThrow(
+        expect.objectContaining({ code: "HAMUR_E3043" }),
+      )
     }
     expect(viewTransitionAttribute({ types: ["slide", "fade"] })).toBe("slide fade")
   })
 
   test("navigate and replace throw a TypeError for a type that would not survive the attribute", async () => {
     const { navigator } = setup({ viewTransition: true })
-    await expect(navigator.navigate("/plain", { viewTransition: { types: ["false"] } })).rejects.toThrow(TypeError)
-    await expect(navigator.replace("/plain", { viewTransition: { types: ["a b"] } })).rejects.toThrow(TypeError)
+    await expect(navigator.navigate("/plain", { viewTransition: { types: ["false"] } })).rejects.toThrow(
+      expect.objectContaining({ code: "HAMUR_E3043" }),
+    )
+    await expect(navigator.replace("/plain", { viewTransition: { types: ["a b"] } })).rejects.toThrow(
+      expect.objectContaining({ code: "HAMUR_E3043" }),
+    )
+    expect(started).toHaveLength(0)
+  })
+
+  test("navigate and replace refuse a history state the history cannot hold", async () => {
+    const { navigator } = setup({ viewTransition: true })
+    await expect(navigator.navigate("/plain", { state: { run: () => 1 } })).rejects.toThrow(
+      expect.objectContaining({ code: "HAMUR_E3042" }),
+    )
+    await expect(navigator.replace("/plain", { state: { big: "x".repeat(70_000) } })).rejects.toThrow(
+      expect.objectContaining({ code: "HAMUR_E3042" }),
+    )
     expect(started).toHaveLength(0)
   })
 
