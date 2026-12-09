@@ -1,7 +1,7 @@
 /// <reference path="../env.d.ts" />
 import { singleUse } from "#hamur/auth/single-use"
 import { createError, useStorage, type HamurEvent } from "hamur/server"
-import { sealFor, storageMountDriver, unsealFor } from "hamur/server/internal"
+import { sealFor, storageMountDriver, unsealFor, DiagnosticError } from "hamur/server/internal"
 import { singleUseProblem } from "../single-use.ts"
 
 const DEFAULT_TTL = 900
@@ -30,7 +30,10 @@ const spent = () => createError({ status: 400, message: "Token expired or alread
 
 function sealPurpose(purpose: unknown, name: string): `hamur-auth-token:${string}` {
   if (typeof purpose !== "string" || !PURPOSE.test(purpose))
-    throw new TypeError(`${name} purpose must be 1 to 111 visible ASCII characters (got ${shown(purpose)})`)
+    throw new DiagnosticError(
+      "HAMUR_E5110",
+      `${name} purpose must be 1 to 111 visible ASCII characters (got ${shown(purpose)})`,
+    )
   return `hamur-auth-token:${purpose}` as const
 }
 
@@ -52,7 +55,7 @@ async function checkSingleUse(): Promise<void> {
     preset: singleUse.preset,
     dev: Boolean(import.meta.dev),
   })
-  if (problem) throw new Error(problem)
+  if (problem) throw new DiagnosticError("HAMUR_E5103", problem)
   singleUseChecked = true
 }
 
@@ -61,7 +64,10 @@ export async function createAuthToken(event: HamurEvent, options: AuthTokenOptio
   const purpose = sealPurpose(options?.purpose, "createAuthToken")
   const ttl = options.ttl ?? DEFAULT_TTL
   if (!Number.isSafeInteger(ttl) || ttl <= 0)
-    throw new TypeError(`createAuthToken ttl must be a positive integer of seconds (got ${shown(ttl)})`)
+    throw new DiagnosticError(
+      "HAMUR_E5110",
+      `createAuthToken ttl must be a positive integer of seconds (got ${shown(ttl)})`,
+    )
   const value: Sealed = { id: crypto.randomUUID(), ttl, data: options.data }
   return sealFor(value, { purpose, ttl })
 }

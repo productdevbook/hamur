@@ -1,4 +1,5 @@
 /// <reference path="../env.d.ts" />
+import { DiagnosticError } from "hamur/server/internal"
 import { migrations } from "#hamur/db/migrations"
 import type { Logger } from "hamur/server"
 import { migrate } from "../runtime/migrate.ts"
@@ -10,7 +11,7 @@ export type AppliedMigrations = Record<string, string[]>
 /** The server's run over every bundled connection, or `only`; the plugin at start and the task `db:migrate` share it. */
 export async function applyMigrations(log: Pick<Logger, "info" | "warn">, only?: string): Promise<AppliedMigrations> {
   if (only !== undefined && active[only]?.connector === "d1")
-    throw new Error(`db.connections.${only} uses d1; run wrangler d1 migrations apply or list`)
+    throw new DiagnosticError("HAMUR_E5534", `db.connections.${only} uses d1; run wrangler d1 migrations apply or list`)
   const names = only === undefined ? Object.keys(migrations) : [only]
   const applied: AppliedMigrations = {}
   for (const name of names) {

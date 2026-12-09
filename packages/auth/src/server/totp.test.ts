@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test"
 import { mountStorage, unmountStorage } from "hamur/server"
+import { DiagnosticError, diagnostic } from "hamur/server/internal"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { event, mockAuthTemplates } from "../../test/oauth.ts"
 import { importsAuthName } from "../build/single-use.ts"
@@ -18,7 +19,7 @@ const failure = (promise: Promise<unknown>) =>
     (error: unknown) => error,
   )
 const typeError = (error: unknown) =>
-  [error instanceof TypeError ? "TypeError" : String(error), (error as Error).message] as const
+  [error instanceof DiagnosticError ? error.code : String(error), (error as DiagnosticError).text] as const
 const at = (seconds: number) => setSystemTime(new Date(seconds * 1000))
 
 describe("the session mount is checked at the first call", () => {
@@ -26,7 +27,10 @@ describe("the session mount is checked at the first call", () => {
     await unmountStorage("session")
     const error = await failure(verifyTotp(event("/2fa"), SEED, "000000"))
     expect((error as Error).message).toBe(
-      "@hamur/auth: verifyTotp needs the session storage mount for single-use TOTP codes; set storage.session",
+      diagnostic(
+        "HAMUR_E5103",
+        "@hamur/auth: verifyTotp needs the session storage mount for single-use TOTP codes; set storage.session",
+      ),
     )
   })
 
@@ -34,7 +38,10 @@ describe("the session mount is checked at the first call", () => {
     mountStorage("session", { ...memoryDriver() })
     const error = await failure(verifyTotp(event("/2fa"), SEED, "000000"))
     expect((error as Error).message).toBe(
-      '@hamur/auth: single-use TOTP codes need an atomic increment; the "session" mount uses custom on the bun preset; mount storage.session on redis, db or sqlite',
+      diagnostic(
+        "HAMUR_E5103",
+        '@hamur/auth: single-use TOTP codes need an atomic increment; the "session" mount uses custom on the bun preset; mount storage.session on redis, db or sqlite',
+      ),
     )
   })
 })
@@ -95,20 +102,20 @@ describe("verifyTotp", () => {
     expect(await verifyTotp(event("/2fa"), SEED, "081804", { window: 2 })).toBe(true)
   })
 
-  test("a code that is not six digits is false; a bad secret or window is a TypeError", async () => {
+  test("a code that is not six digits is false; a bad secret or window is HAMUR_E5110", async () => {
     at(1111111109)
     for (const code of ["", "81804", "0818040", "08180a", " 081804", 81804 as unknown as string])
       expect(await verifyTotp(event("/2fa"), SEED, code)).toBe(false)
     expect(typeError(await failure(verifyTotp(event("/2fa"), "not base32!", "081804")))).toEqual([
-      "TypeError",
+      "HAMUR_E5110",
       "verifyTotp secret must be base32, as createTotp returns it",
     ])
-    expect(typeError(await failure(verifyTotp(event("/2fa"), "", "081804")))[0]).toBe("TypeError")
+    expect(typeError(await failure(verifyTotp(event("/2fa"), "", "081804")))[0]).toBe("HAMUR_E5110")
     expect(typeError(await failure(verifyTotp(event("/2fa"), SEED, "081804", { window: 11 })))).toEqual([
-      "TypeError",
+      "HAMUR_E5110",
       "verifyTotp window must be an integer from 0 to 10 (got 11)",
     ])
-    expect(typeError(await failure(verifyTotp(event("/2fa"), SEED, "081804", { window: 0.5 })))[0]).toBe("TypeError")
+    expect(typeError(await failure(verifyTotp(event("/2fa"), SEED, "081804", { window: 0.5 })))[0]).toBe("HAMUR_E5110")
     expect(await verifyTotp(event("/2fa"), SEED, "081804")).toBe(true)
   })
 })
@@ -123,13 +130,13 @@ describe("createTotp", () => {
     expect(createTotp({ label: "ada@example.com", issuer: "Acme Inc" }).secret).not.toBe(secret)
   })
 
-  test("a bad label or issuer is a TypeError", () => {
+  test("a bad label or issuer is HAMUR_E5110", () => {
     expect(typeError(failureSync(() => createTotp({ label: "" })))).toEqual([
-      "TypeError",
+      "HAMUR_E5110",
       'createTotp label must be a non-empty string (got "")',
     ])
     expect(typeError(failureSync(() => createTotp({ label: "ada", issuer: "" })))).toEqual([
-      "TypeError",
+      "HAMUR_E5110",
       'createTotp issuer must be a non-empty string (got "")',
     ])
   })
@@ -151,13 +158,13 @@ describe("recovery codes", () => {
     expect(await matchRecoveryCode("short", left)).toBe(-1)
   }, 60_000)
 
-  test("ten codes of ten characters by default; a bad count is a TypeError", async () => {
+  test("ten codes of ten characters by default; a bad count is HAMUR_E5110", async () => {
     const { codes, hashes } = await createRecoveryCodes()
     expect(codes).toHaveLength(10)
     expect(hashes).toHaveLength(10)
     for (const code of codes) expect(code).toMatch(RECOVERY)
     expect(typeError(await failure(createRecoveryCodes(0)))).toEqual([
-      "TypeError",
+      "HAMUR_E5110",
       "createRecoveryCodes count must be an integer from 1 to 100 (got 0)",
     ])
   }, 60_000)

@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import type { Database, Dialect } from "../types.ts"
 import type { ConnectorSession, ReservedSession } from "./connector.ts"
 import { reserveConnection } from "./database.ts"
@@ -193,12 +194,16 @@ function checkFiles(
   for (const migration of pending) {
     const renamed = missing.find((row) => row.checksum === migration.checksum)
     if (renamed)
-      throw new Error(`Migration ${migration.file} was applied as ${fileOf(renamed)}; give it its old name back`)
+      throw new DiagnosticError(
+        "HAMUR_E5538",
+        `Migration ${migration.file} was applied as ${fileOf(renamed)}; give it its old name back`,
+      )
   }
   const highest = [...rows.values()].sort((a, b) => compareIds(a.id, b.id)).at(-1)
   const early = highest && pending.find((migration) => compareIds(migration.id, highest.id) < 0)
   if (early && highest) {
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E5538",
       `Migration ${early.file} is numbered below ${fileOf(highest)}, which is already applied; renumber it after ${highest.id}`,
     )
   }
@@ -232,7 +237,9 @@ export function migrate(
       await session.run(insert, [migration.id, migration.name, migration.checksum, new Date().toISOString()])
     } catch (error) {
       const tail = dialect === "mysql" ? " (mysql commits DDL one statement at a time; check the database)" : ""
-      throw new Error(`Migration ${migration.file} failed: ${messageOf(error)}${tail}`, { cause: error })
+      throw new DiagnosticError("HAMUR_E5539", `Migration ${migration.file} failed: ${messageOf(error)}${tail}`, {
+        cause: error,
+      })
     }
   }
 

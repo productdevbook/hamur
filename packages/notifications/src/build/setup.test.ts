@@ -83,7 +83,7 @@ export default { framework: "fake", preset: "cloudflare", modules: [notification
   )
   const response: Response = await server.fetch(new Request("http://x/send"), {}, context)
   expect(await response.text()).toBe(
-    'notify("invoice-paid"): 1 of 1 deliveries failed: webhook to User::"7": the webhook URL is refused: host 127.0.0.1: the last label starts with a digit',
+    `notify("invoice-paid"): 1 of 1 deliveries failed: webhook to User::"7": ${diagnostic("HAMUR_E6816", "the webhook URL is refused: host 127.0.0.1: the last label starts with a digit")}`,
   )
   const output = await outputOf(root)
   expect(output).toContain("webhook-signature")
@@ -259,8 +259,7 @@ test("a built app keeps the notifications of the database channel and lists them
     expect(await response.json()).toEqual({ data: [{ invoiceId: "1" }], nextCursor: null, marked: 1 })
     // the delivery starts while the transaction is still open
     expect(await (await fetch(`${server.origin}/open`)).json()).toEqual({
-      refused:
-        'notify("invoice-paid"): 1 of 1 deliveries failed: database to User::"9": db.run was called inside db.transaction; use the tx argument',
+      refused: `notify("invoice-paid"): 1 of 1 deliveries failed: database to User::"9": ${diagnostic("HAMUR_E5536", "db.run was called inside db.transaction; use the tx argument")}`,
       data: [{ invoiceId: "2" }],
     })
   } finally {

@@ -222,439 +222,123 @@
   "packages/auth/src/client/webauthn.ts": [
     {
       "message": "WebAuthn registration returned no credential",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "WebAuthn sign-in returned no credential",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/auth/src/server/access-token.ts": [
-    {
-      "message": "@hamur/auth: access tokens need auth.accessTokens.user in hamur.config.ts",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "@hamur/auth: access tokens need the session user's id, a non-empty string or a number",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`createAccessToken name must be a non-empty string (got ${shown(name)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`createAccessToken expiresIn must be a positive integer of seconds (got ${shown(expiresIn)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "createAccessToken scopes must be an array of non-empty strings",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "@hamur/auth: requireAccessToken cannot be used with cache or prerender: a stored answer is not checked",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/auth/src/server/auth-link.ts": [
     {
-      "message": "`sendAuthLink purpose must be \"magic-link\", \"verify-email\" or \"password-reset\" (got ${JSON.stringify(purpose)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "sendAuthLink email must be one bare address",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`sendAuthLink next must be an app path such as \"/account\" (got ${JSON.stringify(next)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "@hamur/auth: sendAuthLink needs @hamur/mail in modules",
-      "reason": "unreviewed"
-    },
-    {
       "message": "@hamur/auth: sendAuthLink needs site.url: a mail holds absolute links",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/auth/src/server/door.ts": [
-    {
-      "message": "@hamur/auth: webauthn needs auth.webauthn.rpID or server.allowedHosts in production",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "@hamur/auth needs HAMUR_KEY (run hamur create-key --env, or set it in the deployment)",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/auth/src/server/oauth/atproto.ts": [
-    {
-      "message": "oauthAtproto scope must be an array of strings",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "oauthAtproto clientMetadata must be an object",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/auth/src/server/oauth/cookie.ts": [
-    {
-      "message": "@hamur/auth: oauthHandler with responseMode \"form_post\" needs https under hamur dev: its flow cookie is SameSite=None, which a browser drops without Secure; set devServer.https",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/auth/src/server/oauth/handler.ts": [
-    {
-      "message": "`oauthHandler tokenAuth must be \"client_secret_basic\", \"client_secret_post\" or \"none\" (got ${JSON.stringify(configuredTokenAuth)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`oauthHandler responseMode must be \"query\" or \"form_post\" (got ${JSON.stringify(options.responseMode)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "oauthHandler tokenAuth \"none\" needs pkce",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`oauthHandler tokenAuth \"${configuredTokenAuth}\" needs clientSecret`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "oauthHandler scope must be an array of strings",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/auth: oauthHandler with responseMode \"form_post\" needs routeRules[${JSON.stringify(route)}].originCheck.allow to list the provider's origin`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/auth/src/server/oauth/oidc.ts": [
-    {
-      "message": "`oauthOIDC issuer must be an https URL (got ${JSON.stringify(issuer)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "oauthOIDC scope must be an array of strings",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "oauthOIDC audiences must be an array of strings",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/auth/src/server/oauth/providers/apple.ts": [
-    {
-      "message": "@hamur/auth: oauthApple privateKey must be a PKCS #8 PEM key (the .p8 file)",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/auth/src/server/oauth/providers/cloudflare.ts": [
-    {
-      "message": "@hamur/auth: oauthCloudflare needs auth.oauth.cloudflare.clientId as text: Cloudflare Access puts it in its URLs",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/auth/src/server/oauth/providers/preset.ts": [
-    {
-      "message": "`@hamur/auth: ${exportName(name)} has no ${JSON.stringify(key)} (it takes: ${keys.join(\", \")})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/auth: ${exportName(name)} needs auth.oauth.${name}.${key}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`@hamur/auth: ${exportName(name)} needs ${where}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/auth/src/server/session.ts": [
-    {
-      "message": "@hamur/auth: a request with an access token has no user session to write",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "@hamur/auth: the user session is read-only in WebSocket hooks; write it in an HTTP request",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} takes an object`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/auth/src/server/token.ts": [
-    {
-      "message": "`${name} purpose must be 1 to 111 visible ASCII characters (got ${shown(purpose)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "problem",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`createAuthToken ttl must be a positive integer of seconds (got ${shown(ttl)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/auth/src/server/totp.ts": [
-    {
-      "message": "problem",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`createTotp label must be a non-empty string (got ${shown(label)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`createTotp issuer must be a non-empty string (got ${shown(options.issuer)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`verifyTotp window must be an integer from 0 to ${MAX_WINDOW} (got ${shown(window)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "verifyTotp secret must be base32, as createTotp returns it",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`createRecoveryCodes count must be an integer from 1 to ${MAX_RECOVERY_COUNT} (got ${shown(count)})`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/auth/src/server/webauthn/cbor.ts": [
     {
       "message": "`CBOR input is over ${MAX_CBOR_BYTES} bytes`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "CBOR input ends inside an item",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "info === 31 ? \"CBOR indefinite lengths are refused\" : `CBOR additional information ${info} is reserved`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "CBOR length runs past the input",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`CBOR nests deeper than ${MAX_DEPTH}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`CBOR nests deeper than ${MAX_DEPTH}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "CBOR map repeats a key",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "CBOR tags are refused",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "CBOR simple value in two bytes must be 32 or more",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "info === 31 ? \"CBOR break outside an indefinite item\" : `CBOR additional information ${info} is reserved`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "CBOR input has bytes after its item",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/auth/src/server/webauthn/data.ts": [
     {
       "message": "authenticator data is shorter than 37 bytes",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "attested credential data is cut short",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "credential id runs past the authenticator data",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "authenticator extensions are not a map",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "authenticator data has bytes after its fields",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/auth/src/server/webauthn/handler.ts": [
-    {
-      "message": "problem",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${from} must return an array of { id, transports? }`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${from} must return an array of { id, transports? } with a base64url id`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} userVerification must be \"required\", \"preferred\" or \"discouraged\" (got ${JSON.stringify(value)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "webAuthnRegister needs onSuccess",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "webAuthnRegister getUserHandle needs validateUser: a user handle is looked up only for a userName validateUser accepted",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "webAuthnRegister excludeCredentials needs validateUser: an account's credentials are listed only for a userName validateUser accepted",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`webAuthnRegister getUserHandle must return a base64url user handle of 1 to ${MAX_HANDLE} bytes, or undefined`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "webAuthnAuthenticate needs getCredential",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "webAuthnAuthenticate needs onSuccess",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/blob/src/client/index.ts": [
     {
       "message": "`useMultipartUpload partSize must be a whole number of bytes from 5 MiB to 5 GiB (got ${partSize})`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`useMultipartUpload concurrency must be a whole number from 1 (got ${concurrency})`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`Storage answered part ${partNumber} without a readable ETag; expose ETag in the bucket's CORS rules`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`A file of ${file.size} bytes needs more than ${MAX_PARTS} parts of ${partSize} bytes; raise partSize`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/blob/src/drivers/cloudflare-r2.ts": [
     {
-      "message": "`The cloudflare-r2 blob driver found no R2 binding \"${binding}\" in env (blob.binding; declare it in r2_buckets of the wrangler config)`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`R2 put of \"${key}\" stored nothing`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/blob/src/drivers/fs.ts": [
-    {
-      "message": "`Invalid blob list cursor ${JSON.stringify(cursor)}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/blob/src/drivers/s3.ts": [
     {
-      "message": "`The s3 blob driver needs blob.${option} (or S3_${OPTION_ENV[option]} / AWS_${OPTION_ENV[option]} in the environment)`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`S3 POST s3://${credentials().bucket}/${key} gave no UploadId`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`S3 PUT s3://${credentials().bucket}/${key} succeeded but HEAD found no object`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`S3 POST s3://${credentials().bucket}/${base}${pathname} completed but HEAD found no object`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/blob/src/runtime/choose.ts": [
-    {
-      "message": "@hamur/blob has no driver for this preset; set blob.driver",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "@hamur/blob: the \"cloudflare-r2\" driver cannot run in the prerender (it runs on: cloudflare); set blob.dev",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/blob/src/runtime/multipart.ts": [
-    {
-      "message": "handleMultipartUpload secret must be a string or env(\"NAME\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`handleMultipartUpload on the ${preset} preset needs direct: true: a part of at least 5 MiB ${BODY_LIMITS[preset]}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`handleMultipartUpload direct: true needs the s3 driver (blob.driver is \"${backend.name}\")`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/blob/src/runtime/store.ts": [
-    {
-      "message": "`Invalid customMetadata key ${JSON.stringify(key)}: use a-z, 0-9 and \"-\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Invalid customMetadata value for ${JSON.stringify(key)}: use printable ASCII with no leading or trailing space`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`customMetadata is ${bytes} bytes; keys and values together may hold at most ${METADATA_BYTES} (S3's limit)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Invalid blob content type ${JSON.stringify(type)}: use one type/subtype with optional ; parameters`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "blob put takes a string, ArrayBuffer, Uint8Array, Blob or ReadableStream body",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`blob list limit must be an integer from 1 to 1000 (got ${limit})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`presign method must be \"GET\" or \"PUT\" (got ${JSON.stringify(method)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "presign contentType is signed on a PUT only: a GET sends no body",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Invalid presign content type ${JSON.stringify(contentType)}: pass ${JSON.stringify(checkContentType(contentType))}, the form that is signed`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/blob/src/server/ensure.ts": [
-    {
-      "message": "`ensureBlob maxSize must be a number of bytes or a size such as \"8MB\" (got ${JSON.stringify(size)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "ensureBlob needs maxSize or types",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/content/src/adapters/page.ts": [
@@ -767,316 +451,38 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/db/src/connectors/bun-sql.ts": [
-    {
-      "message": "`db.connections.${name} is dialect ${dialect} but its url is ${adapter}:; set db.connections.${name}.dialect`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/connectors/bun-sqlite.ts": [
-    {
-      "message": "The bun-sqlite connector needs a path",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/db/src/connectors/client-fakes.ts": [
     {
       "message": "Bind parameters must not contain undefined. To pass SQL NULL specify JS null",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/connectors/client.ts": [
-    {
-      "message": "The client connector needs a client file",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`The database client of ${at} must export default defineDatabaseClient(() => client)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`The database client of ${at} returned no rows array from query(); return { rows, changes?, lastInsertId? }`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${needs} a client with reserve(); the client of ${at} has none`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/db/src/connectors/d1-fake.ts": [
     {
       "message": "`D1_TYPE_ERROR: Type '${typeof value}' not supported for value '${String(value)}'`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`D1_EXEC_ERROR: Error in line ${index + 1}: ${line}: ${(error as Error).message}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/connectors/d1.ts": [
-    {
-      "message": "`db.connections.${name} uses d1, which hamur dev reaches only through the app's wrangler; set db.connections.${name}.dev to a bun-sqlite connection`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "The d1 connector needs a binding",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`The d1 connector found no D1 binding \"${binding}\" in env (db.connections.${name}.binding; declare it in d1_databases of the wrangler config)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "TRANSACTION",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`db.connections.${name} uses d1; run wrangler d1 migrations apply or list`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/connectors/node-sqlite.ts": [
-    {
-      "message": "The node-sqlite connector needs a path",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/db/src/connectors/suite.ts": [
     {
       "message": "undo",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/db/src/devtools.ts": [
     {
       "message": "body.error ?? `api/db/${path} answered ${response.status}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/runtime/database.ts": [
-    {
-      "message": "outsideTransaction takes a Database of @hamur/db",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "reserveConnection takes a Database of @hamur/db",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`db.${method} was called inside db.transaction; use the tx argument`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Database \"${name}\" is closed`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`batch takes queries of this database (\"${name}\"), got a value that is not a query`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`batch takes queries of this database (\"${name}\"), got one of \"${info.core.name}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Database \"${name}\" is closed`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Database \"${name}\" is closed`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`tx.${method} was called after its transaction ended; run it inside the transaction function`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Database \"${name}\" has one connection, which db.transaction holds; a storage call on it inside the transaction would wait for the transaction. Use storage before or after the transaction, or mount it on another connection (storage.<mount>.connection)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Database \"${name}\" is closed`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "transaction cannot be nested; use the tx argument",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "transaction returned a query it did not await; await it inside the transaction function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "transaction was rolled back: a statement in it failed, which aborts a postgres transaction; let the error end the transaction function, or run the statement in tx.batch",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/runtime/migrate.ts": [
-    {
-      "message": "`Migration ${migration.file} was applied as ${fileOf(renamed)}; give it its old name back`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Migration ${early.file} is numbered below ${fileOf(highest)}, which is already applied; renumber it after ${highest.id}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Migration ${migration.file} failed: ${messageOf(error)}${tail}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/runtime/query.ts": [
-    {
-      "message": "`db.${method} value ${index} is a SqlFragment made for ${fragment.dialect}; this connection \"${name}\" is ${dialect}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/runtime/queue.ts": [
-    {
-      "message": "`Invalid queue table name ${JSON.stringify(table)}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/runtime/registry.ts": [
-    {
-      "message": "`db.connections.${name}.url reads env ${JSON.stringify(value[\"~env\"])}, which is not set`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`No database \"${name}\": set db.connections.${name} in hamur.config.ts`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/server/define-factory.ts": [
-    {
-      "message": "defineFactory takes a function (n, fake) => row",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/server/factory-core.ts": [
-    {
-      "message": "`factory(\"${table}\"): \"${column}\" is not a column name`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`factory(\"${table}\").create: row ${index + 1} has no id to select it by; give it an id`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`factory(\"${table}\") count must be an integer from 0`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/server/factory.ts": [
-    {
-      "message": "`No factory for \"${table}\" in db \"${connection}\"; write ${file}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${file} must export default defineFactory(...)`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/server/fake.ts": [
-    {
-      "message": "`fake.date ${name} is not a date`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "fake.int takes integers",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "fake.int min must not exceed max",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "fake.pick needs a non-empty list",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "fake.words k must be an integer from 1",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "fake.float takes finite numbers",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "fake.float min must not exceed max",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "fake.date from must not be after to",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${SEED_ENV} must be an integer (got ${JSON.stringify(text)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/server/migrations.ts": [
-    {
-      "message": "`db.connections.${only} uses d1; run wrangler d1 migrations apply or list`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/server/page.ts": [
-    {
-      "message": "cursorQuery orderBy needs at least one column",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cursorQuery orderBy column ${JSON.stringify(column)} is not an identifier`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cursorQuery orderBy direction of \"${column}\" must be \"asc\" or \"desc\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cursorQuery: \"${column}\" is a Date, which keeps milliseconds only; end orderBy with a unique column and select the timestamp as text, or order by a column that is not a timestamp`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cursorQuery: the value of \"${column}\" cannot be put in a cursor`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cursorQuery: the row has no \"${name}\"; select every orderBy column`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "cursorQuery limit must be an integer from 1",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "offsetQuery page must be an integer from 1",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "offsetQuery perPage must be an integer from 1",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/db/src/server/task.ts": [
-    {
-      "message": "`db:migrate takes { connection?: string } (got ${JSON.stringify(payload)})`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/db/src/storage/driver.ts": [
     {
-      "message": "`Invalid db storage table name ${JSON.stringify(table)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`db storage key ${JSON.stringify(shown)} is too long: ${size} bytes with its mount and a trailing \"$\", the limit is ${MAX_KEY_BYTES}`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`db storage: the row of ${JSON.stringify(key)} was removed ${RETRIES} times while it was incremented`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/devtools/src/dev/config.ts": [
@@ -6048,347 +5454,171 @@
   "packages/mail/src/build/devtools.ts": [
     {
       "message": "`No message ${JSON.stringify(name)} in the outbox`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "The dev server is not serving yet",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "answer.error ?? `The template preview answered ${response.status}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/mail/src/server/runtime.ts": [
     {
-      "message": "@hamur/mail has no mail.transport in this run",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`the ${transport.type} transport is not part of this version of @hamur/mail`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/mail/src/server/send.ts": [
     {
-      "message": "`sendMail ${field}[${at}] ${shown(item)} is not an address`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`sendMail ${field} ${shown(value)} is not an address`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`sendMail headers must be an object (got ${shown(headers)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`sendMail headers[${JSON.stringify(name)}] is not a header name`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`sendMail headers cannot set ${JSON.stringify(lower)}; ${option ? `use the ${option} option` : \"Hamur writes it\"}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`sendMail headers[${JSON.stringify(name)}] must be a string (got ${shown(value)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`sendMail headers[${JSON.stringify(name)}] holds a line break`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`sendMail attachments must be an array (got ${shown(value)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label} must be an object (got ${shown(attachment)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}.filename must be a non-empty string (got ${shown(filename)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}.content must be a Uint8Array, Blob or string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}.contentType ${shown(contentType)} is not a content type`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}.cid ${shown(cid)} is not a content id`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "sendMail needs to (got no address)",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`sendMail subject must be a string (got ${shown(subject)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "sendMail subject holds a line break",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`sendMail ${key} must be a string (got ${shown(message[key])})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`sendMail tags must be an array of strings (got ${shown(tags)})`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`Mail ${template === undefined ? \"html\" : JSON.stringify(template)} failed on ${deps.transport}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "sendMail delay needs queue: true",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "sendMail needs template or html (got neither)",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "sendMail takes template or html, not both",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`No mail template ${JSON.stringify(input.template)} (templates: ${[...deps.templates].sort().join(\", \")})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`sendMail html must be a string (got ${shown(ready.html)})`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     }
   ],
   "packages/mail/src/server/task.ts": [
     {
       "message": "mail:send takes a message that sendMail queued",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/mail/src/smtp/client.ts": [
     {
       "message": "`${options.host}:${options.port} did not offer STARTTLS; refusing to send credentials in clear text`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "bytes arrived while the connection was idle",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`the server does not offer SMTPUTF8, needed for ${JSON.stringify(international.address)}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "the server offers neither AUTH PLAIN nor AUTH LOGIN",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`the ${verb} command holds a line break`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`${reply.code} ${this.#shown(reply.lines.join(\" \"))}`.trim()",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "the server sent something that is not an SMTP reply",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "the server sent something that is not an SMTP reply",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "the server closed the connection",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/mail/src/smtp/dkim.ts": [
-    {
-      "message": "mail.dkim.privateKey must be a PKCS #8 RSA private key in PEM",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/mail/src/test.ts": [
-    {
-      "message": "@hamur/mail/test: no outbox to read; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/mail/src/transports/cloudflare.ts": [
     {
-      "message": "`The cloudflare mail transport found no send_email binding \"${binding}\" in env (mail.transport.binding; declare it in send_email of the wrangler config)`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "text || \"the send_email binding refused the message\"",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`the cloudflare transport cannot open a ${config.type} transport`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/mail/src/transports/http.ts": [
     {
       "message": "`cannot connect to the provider (${code})`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/mail/src/transports/mailgun.ts": [
     {
       "message": "`the mailgun transport cannot open a ${config.type} transport`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/mail/src/transports/outbox.ts": [
     {
       "message": "`the outbox transport cannot open a ${config.type} transport`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/mail/src/transports/postmark.ts": [
     {
       "message": "`the postmark transport cannot open a ${config.type} transport`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/mail/src/transports/resend.ts": [
     {
       "message": "`the resend transport cannot open a ${config.type} transport`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/mail/src/transports/sendgrid.ts": [
     {
       "message": "`the sendgrid transport cannot open a ${config.type} transport`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/mail/src/transports/ses.ts": [
     {
       "message": "`the ses transport cannot open a ${config.type} transport`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/mail/src/transports/smtp.ts": [
     {
       "message": "`the smtp transport cannot open a ${config.type} transport`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/notifications/src/server/deliver.ts": [
     {
-      "message": "`${channel}() of the notification gave nothing to send`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "the recipient has no webhook",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/notifications/src/server/inbox.ts": [
-    {
-      "message": "`listNotifications limit must be an integer from 1 to 100 (got ${JSON.stringify(limit)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/notifications/src/server/index.ts": [
-    {
-      "message": "`defineNotification has no ${JSON.stringify(key)}; it takes ${KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "defineNotification input must be a Standard Schema",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/notifications/src/server/notify.ts": [
     {
       "message": "`${label}: ${shownDelivery(delivery)}: ${textOf(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: the input is refused by its schema: ${message}${at ? ` at ${at}` : \"\"}`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     },
     {
       "message": "`${label}: ${failures.length} of ${list.length} deliveries failed: ${texts.join(\"; \")}`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     },
     {
       "message": "`${label}: ${textOf(error)}`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     }
   ],
   "packages/notifications/src/server/queue.ts": [
     {
       "message": "the recipient's webhook was queued under another HAMUR_KEY",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/notifications/src/server/recipient.ts": [
-    {
-      "message": "`A notification recipient needs type and id, both non-empty strings (got ${JSON.stringify({ type, id })})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/notifications/src/server/runtime.ts": [
-    {
-      "message": "`${caller} needs a notification with the database channel`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Notification ${JSON.stringify(name)} not found (notifications: ${Object.keys(notifications).join(\", \") || \"none\"})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "the mail channel needs @hamur/mail in modules",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/notifications/src/server/task.ts": [
     {
       "message": "notifications:deliver takes a delivery that notify queued",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/notifications/src/server/topic.ts": [
-    {
-      "message": "`The topic of a notification recipient is well-formed text of at most ${MAX_LENGTH} characters (got ${JSON.stringify(topic)})`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/notifications/src/server/webhook.ts": [
     {
-      "message": "the webhook secret must be whsec_ followed by the base64 of the key",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`the webhook URL is refused: ${problem}`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "reasonOf(error)",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`${response.status} ${reasonPhrase(response.status)}`.trim()",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/notifications/src/test.ts": [
-    {
-      "message": "@hamur/notifications/test: no deliveries to read; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/og-image/src/build/prerender.ts": [

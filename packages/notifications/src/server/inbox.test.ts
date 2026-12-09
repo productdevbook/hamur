@@ -119,14 +119,16 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           message: "Validation failed",
         })
       for (const limit of [0, 101, 1.5])
-        expect(await rejection(inbox.list(ada, { limit }))).toEqual(
-          new TypeError(`listNotifications limit must be an integer from 1 to 100 (got ${limit})`),
-        )
+        expect(await rejection(inbox.list(ada, { limit }))).toMatchObject({
+          code: "HAMUR_E6810",
+          text: `listNotifications limit must be an integer from 1 to 100 (got ${limit})`,
+        })
       const nobody = { type: "User" } as typeof ada
       for (const call of [inbox.list(nobody), inbox.markRead(nobody, "all"), add("x", nobody)])
-        expect(await rejection(call)).toEqual(
-          new TypeError('A notification recipient needs type and id, both non-empty strings (got {"type":"User"})'),
-        )
+        expect(await rejection(call)).toMatchObject({
+          code: "HAMUR_E6810",
+          text: 'A notification recipient needs type and id, both non-empty strings (got {"type":"User"})',
+        })
     })
   })
 }

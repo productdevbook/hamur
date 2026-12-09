@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import { outsideWorker } from "hamur/server"
 import { recipients, shown } from "./http.ts"
 import { PartialDeliveryError, type MailSender, type OpenTransport } from "../transport.ts"
@@ -42,7 +43,8 @@ export function createCloudflare(config: { binding: string }, deps: CloudflareDe
       const values = await (deps.env ?? (() => workersEnv(binding)))()
       const found = values[binding] as SendEmailBinding | undefined
       if (!found || typeof found.send !== "function")
-        throw new Error(
+        throw new DiagnosticError(
+          "HAMUR_E6714",
           `The cloudflare mail transport found no send_email binding "${binding}" in env (mail.transport.binding; declare it in send_email of the wrangler config)`,
         )
       const EmailMessage = await (deps.emailMessage ?? workersEmailMessage)()

@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import { outsideWorker } from "hamur/server"
 import { firstPart, invalidUpload, presignUnavailable, uploadNotFound, type OpenDriver } from "../runtime/driver.ts"
 import type { BlobDriver, BlobObject, BlobWrite, ResolvedBlobDriver } from "../types.ts"
@@ -85,7 +86,8 @@ export function createR2Driver(
       .then((values) => {
         const found = values[binding] as R2Bucket | undefined
         if (!found || typeof found.get !== "function" || typeof found.createMultipartUpload !== "function") {
-          throw new Error(
+          throw new DiagnosticError(
+            "HAMUR_E5209",
             `The cloudflare-r2 blob driver found no R2 binding "${binding}" in env (blob.binding; declare it in r2_buckets of the wrangler config)`,
           )
         }
