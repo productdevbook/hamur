@@ -134,6 +134,23 @@ test("a streamed page that throws a 404 after the useAsyncData it awaits shows i
   expect(html).not.toContain('id="entry"')
 })
 
+test("a streamed page under a layout with its own useAsyncData answers 404 when the page's data is missing", async () => {
+  const missing = await page("/catalog/nowhere")
+  expect(missing.response.status).toBe(404)
+  expect(textOf(missing.html, "catalog-menu")).toBe("Menu: Books, Records")
+  expect(textOf(missing.html, "entry")).toBe("No catalog entry at this path")
+  const found = await page("/catalog/books")
+  expect(found.response.status).toBe(200)
+  expect(textOf(found.html, "entry")).toBe("Books entry")
+})
+
+test("a Catch of the app's own that catches after the awaited useAsyncData answers 500", async () => {
+  const { response, html } = await page("/app-catch-late")
+  expect(response.status).toBe(500)
+  expect(html).toContain("App fallback: ")
+  expect(textOf(html, "filler").length).toBeGreaterThan(20_000)
+})
+
 test("a streamed page that waits on no async data answers at Qwik's first flush, before the rest of its render", async () => {
   const started = performance.now()
   const response = await fixture.fetch("/no-data", { headers: { accept: "text/html" } })
