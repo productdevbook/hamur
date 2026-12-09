@@ -251,19 +251,20 @@ test("after and onDispose take a function", () => {
 })
 
 test("an open stream of a request without after work does not delay the handler's close", async () => {
+  let ended = false
   const { get, handler } = app([
     route("open", "/api/open", (event) =>
       createStream(event, async (s) => {
         await s.write("a")
         await s.sleep(10_000)
+        ended = true
       }),
     ),
   ])
   const reader = (await get("/api/open")).body!.getReader()
   await reader.read()
-  const start = performance.now()
   await handler.close()
-  expect(performance.now() - start).toBeLessThan(1000)
+  expect(ended).toBe(false)
   await reader.cancel()
 })
 

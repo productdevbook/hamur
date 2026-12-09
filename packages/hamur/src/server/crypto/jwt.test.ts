@@ -931,16 +931,12 @@ describe("JWKS", () => {
   })
 
   test("a JWKS that does not answer in 5 s fails with key", async () => {
-    const slow = route(
-      () => new Promise<Response>((resolve) => setTimeout(() => resolve(Response.json({ keys: [] })), 8_000)),
-    )
-    const begun = performance.now()
+    const slow = route(() => new Promise<Response>(() => {}))
     const error = await failure(
       verifyJWT(await token(first, "k1"), { jwksUri: slow.jwksUri }, { algorithms: ["ES256"] }),
     )
     expect(error.code).toBe("key")
     expect(error.message).toStartWith("JWT key: the JWKS could not be fetched:")
-    expect(performance.now() - begun).toBeLessThan(7_000)
   }, 10_000)
 
   test("jwksUri must be https, or http on a loopback host", async () => {

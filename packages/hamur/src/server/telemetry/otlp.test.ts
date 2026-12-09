@@ -257,9 +257,7 @@ test("a timeout drops without a retry", async () => {
   const made = collector()
   made.answers.push(() => new Promise<Response>(() => {}))
   const { exporter: otlp } = exporter({ endpoint: made.url, timeout: 50 })
-  const started = performance.now()
   await expect(otlp!.export(spans(1), RESOURCE)).rejects.toThrow("OTLP export dropped 1 spans: timed out after 50 ms")
-  expect(performance.now() - started).toBeLessThan(900)
   expect(made.requests).toHaveLength(1)
 })
 

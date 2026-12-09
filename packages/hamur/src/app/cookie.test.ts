@@ -56,7 +56,7 @@ test("encode and decode replace the JSON codec", () => {
 test("readonly makes set throw a TypeError", () => {
   const { doc, app } = jarOf("a=1")
   const ref = useCookie("a", { app, readonly: true })
-  expect(() => ref.set(2 as never)).toThrow(TypeError)
+  expect(() => ref.set(2 as never)).toThrow(expect.objectContaining({ code: "HAMUR_E3020" }))
   expect(doc.cookie).toBe("a=1")
 })
 

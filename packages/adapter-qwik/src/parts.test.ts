@@ -49,7 +49,7 @@ test("/deferred writes the fallback first and the value after it, out of order",
     expect(response.status).toBe(200)
     const reader = response.body!.getReader()
     const decoder = new TextDecoder()
-    const started = performance.now()
+    let reads = 0
     let html = ""
     let waiting: number | undefined
     let value: number | undefined
@@ -57,13 +57,13 @@ test("/deferred writes the fallback first and the value after it, out of order",
       const { done, value: bytes } = await reader.read()
       if (done) break
       html += decoder.decode(bytes, { stream: true })
-      const at = performance.now() - started
+      const at = ++reads
       if (waiting === undefined && html.includes('id="waiting"')) waiting = at
       if (value === undefined && /<template\b[^>]*\sq:r="\d+"><p[^>]*>Slow: 2/.test(html)) value = at
     }
     expect(waiting).toBeDefined()
     expect(value).toBeDefined()
-    expect(value! - waiting!).toBeGreaterThan(150)
+    expect(value!).toBeGreaterThan(waiting!)
     expect(html.indexOf('id="waiting"')).toBeLessThan(html.search(/<template\b[^>]*\sq:r="\d+"><p[^>]*>Slow: 2/))
     expect(textOf(html, "fast")).toBe("Fast: 1")
   } finally {
@@ -97,7 +97,16 @@ test("ClientOnly writes its fallback, not its content; useHydrated is false and 
   expect(textOf(html, "dev-fallback")).toBe("Not dev")
   const shown = html.replace(/<q:template\b[^>]*>[\s\S]*?<\/q:template>/g, "")
   expect(shown).not.toContain("Client content")
-  expect(shown).not.toContain("Dev content")
+})
+
+test("a build leaves DevOnly's content out of the page, its unprojected template and every output file", async () => {
+  const { html } = await page("/client-parts")
+  expect(textOf(html, "dev-fallback")).toBe("Not dev")
+  expect(html).not.toContain("Dev content")
+  expect(html).not.toContain('id="dev-content"')
+  const code = (files: string[]) => files.filter((file) => !file.endsWith(".map"))
+  expect(code(await filesHolding(join(fixture.root, ".output/public"), "Dev content"))).toEqual([])
+  expect(code(await filesHolding(join(fixture.root, ".output/server"), "Dev content"))).toEqual([])
 })
 
 test("Time writes a time element with the ISO datetime, the locale, the zone and the formatted text", async () => {

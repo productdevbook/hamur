@@ -135,11 +135,12 @@ export async function globSource(hamur: HamurContext, importer: string, spec: Gl
 export async function rewriteGlobs(
   code: string,
   file: string,
+  jsx: boolean,
   hamur: HamurContext,
   register: (record: GlobRecord) => Promise<string>,
 ): Promise<string | undefined> {
   const { rootDir } = hamur.options
-  const masked = mask(code)
+  const masked = mask(code, { jsx })
   const calls = findCalls(masked, ["import\\.meta\\.glob"])
   if (!calls.length) return undefined
   const shown = fromRealPath([rootDir])(file)
@@ -276,6 +277,6 @@ export function globStep(hamur: HamurContext): ChainStep {
     code: CALL,
     version: () => state.version,
     sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : FROM_DISK).test(path),
-    transform: (code, { path }) => rewriteGlobs(code, path, hamur, register),
+    transform: (code, { path, loader }) => rewriteGlobs(code, path, loader !== "ts", hamur, register),
   }
 }

@@ -1,5 +1,6 @@
 import { checkedStatus } from "../shared/status.ts"
 import type { AppContext } from "./app.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 const sealed = new WeakMap<AppContext, (message: string) => void>()
 
@@ -37,7 +38,8 @@ export function useResponseHeader(
       if (!event) return
       const cookie = name.toLowerCase() === "set-cookie"
       if (cookie && value === undefined)
-        throw new TypeError(
+        throw new DiagnosticError(
+          "HAMUR_E3056",
           'useResponseHeader("set-cookie").set(undefined) cannot remove cookies set earlier; use useCookie(name).set(undefined) to delete one',
         )
       const notice = sealed.get(app)

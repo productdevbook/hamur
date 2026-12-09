@@ -12,6 +12,7 @@ import { isHandlerReference } from "./server-function.ts"
 import { watchSlow } from "./dev-warn.ts"
 import { timedLoader } from "./timing.ts"
 import { trackUrlReads, type UrlReads } from "./url-reads.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 export interface LoaderContext {
   params: Record<string, string | string[]>
@@ -278,7 +279,8 @@ export async function runLoaders(
       if (typeof mod.load !== "function" && !hasHead) return NO_LOAD
       const mode = mod.serialization
       if (mode !== undefined && !SERIALIZATIONS.includes(mode))
-        throw new TypeError(
+        throw new DiagnosticError(
+          "HAMUR_E3039",
           `serialization of route "${route.name}" must be "always", "never" or "auto", got ${JSON.stringify(mode)}`,
         )
       modes[index] = mode

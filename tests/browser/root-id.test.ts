@@ -5,6 +5,7 @@ import {
   editFile,
   LIBRARIES,
   previewChanged,
+  scriptsHolding,
   SERVER_TIMEOUT,
   STATEFUL,
 } from "./runner.ts"
@@ -25,6 +26,8 @@ browserDescribe("app.rootId", () => {
         await page.goto("/")
         expect(await page.evaluate<boolean>(`document.getElementById("__hamur") === null`)).toBe(true)
         expect((await page.text()).split("\n")).toEqual(expect.arrayContaining(["App root", "Conformance", "Home"]))
+        // qwik resumes: no component runs on load.
+        if (library === "qwik") expect(await scriptsHolding(page, ["App root"])).toEqual([])
         if (STATEFUL.includes(library)) {
           await page.click("Root count: 0")
           await page.waitForText("Root count: 1")

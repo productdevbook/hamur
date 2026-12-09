@@ -1,6 +1,7 @@
 import type { AppContext } from "./app.ts"
 import { payloadTypesOf } from "./payload.ts"
 import { reviveDeferred, type ReducedValue } from "../shared/serialize.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 interface Hydration {
   keys: Set<string>
@@ -38,7 +39,7 @@ export function dumpHydration(app: AppContext): Record<string, unknown> | undefi
  */
 export function useHydration<T>(app: AppContext, key: string, get: () => T, set: (value: T) => void): void {
   const hydration = hydrationOf(app)
-  if (hydration.keys.has(key)) throw new Error(`useHydration key "${key}" is already used`)
+  if (hydration.keys.has(key)) throw new DiagnosticError("HAMUR_E3029", `useHydration key "${key}" is already used`)
   hydration.keys.add(key)
   const { received } = hydration
   if (!received) return void hydration.getters.set(key, get)

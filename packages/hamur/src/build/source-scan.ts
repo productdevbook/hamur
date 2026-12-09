@@ -1,5 +1,8 @@
-const ID_CHAR = /[\w$]/
-const REGEX_AFTER = new Set([
+const IDENTIFIER = /[\p{ID_Continue}$‌‍]/u
+const LETTER = /\p{ID_Start}/u
+const SPACE = /\s/
+const EXPRESSION_AFTER = new Set([
+  "",
   "(",
   ",",
   "=",
@@ -15,12 +18,15 @@ const REGEX_AFTER = new Set([
   "-",
   "*",
   "%",
+  "/",
   "<",
   ">",
   "~",
   "^",
-])
-const KEYWORDS_BEFORE_REGEX = new Set([
+  "=>",
+  "...",
+  ")head",
+  "}block",
   "return",
   "typeof",
   "case",
@@ -36,113 +42,285 @@ const KEYWORDS_BEFORE_REGEX = new Set([
   "await",
   "of",
 ])
+const KEYWORDS = new Set([...EXPRESSION_AFTER].filter((token) => /^[a-z]/.test(token)))
+const BLOCK_AFTER = new Set(["", ")", ")head", "=>", ";", "{", "}", "}block", "else", "do", "try", "finally"])
+const HEADS = new Set(["if", "while", "for", "with"])
+
+function identifierChar(code: number): boolean {
+  return (
+    (code >= 97 && code <= 122) ||
+    (code >= 65 && code <= 90) ||
+    (code >= 48 && code <= 57) ||
+    code === 95 ||
+    code === 36 ||
+    (code > 127 && ((code >= 0xd800 && code <= 0xdfff) || IDENTIFIER.test(String.fromCharCode(code))))
+  )
+}
+
+function letter(code: number): boolean {
+  return (
+    (code >= 97 && code <= 122) || (code >= 65 && code <= 90) || (code > 127 && LETTER.test(String.fromCharCode(code)))
+  )
+}
+
+function space(code: number): boolean {
+  return code === 32 || (code >= 9 && code <= 13) || (code > 127 && SPACE.test(String.fromCharCode(code)))
+}
+
+/** Whether a script at `path` may hold JSX: every script but TypeScript's `.ts`, `.mts` and `.cts`. */
+export function jsxOf(path: string): boolean {
+  return !/\.[cm]?ts$/.test(path)
+}
 
 /**
- * `source` with every comment, string, template text and regular expression body replaced by spaces (newlines and
- * the quote characters stay), so offsets in the result are offsets in the source and brackets and identifiers found
- * in it are code. `${…}` of a template stays code.
+ * `source` with every comment, string, template text, regular expression body and, with `jsx`, JSX text and attribute
+ * string replaced by spaces (newlines and the quote characters stay), so offsets in the result are offsets in the
+ * source and brackets and identifiers found in it are code. `${…}` of a template and `{…}` of JSX stay code, and so do
+ * the names of a JSX element and its attributes. `keepStrings` blanks the comments only.
  */
-export function mask(source: string): string {
+export function mask(source: string, options: { jsx: boolean; keepStrings?: boolean }): string {
+  const { jsx } = options
+  const keepStrings = options.keepStrings === true
+  const n = source.length
   const out: string[] = []
   let kept = 0
-  const blank = (from: number, to: number) => {
-    if (to <= from) return
-    out.push(source.slice(kept, from), source.slice(from, to).replace(/[^\n\r]/g, " "))
-    kept = to
-  }
-  const templates: number[] = []
-  let braces = 0
-  let last = ""
-  let word = ""
   let i = 0
-  const n = source.length
 
-  function template(): void {
-    const start = i
-    while (i < n) {
-      const c = source[i]!
-      if (c === "\\") i += 2
-      else if (c === "`") {
-        blank(start, i)
-        i++
-        last = "`"
-        return
-      } else if (c === "$" && source[i + 1] === "{") {
-        blank(start, i)
-        i += 2
-        templates.push(braces)
-        braces = 0
-        last = "{"
-        word = ""
-        return
-      } else i++
-    }
-    blank(start, n)
+  const blank = (from: number, to: number, comment: boolean): void => {
+    const end = Math.min(to, n)
+    if (end <= from || (keepStrings && !comment)) return
+    out.push(source.slice(kept, from), source.slice(from, end).replace(/[^\n\r]/g, " "))
+    kept = end
   }
 
-  while (i < n) {
-    const c = source[i]!
+  function comment(): boolean {
     const next = source[i + 1]
-    if (c === "/" && next === "/") {
+    if (next === "/") {
       const end = source.indexOf("\n", i)
       const to = end === -1 ? n : end
-      blank(i, to)
+      blank(i, to, true)
       i = to
-    } else if (c === "/" && next === "*") {
+      return true
+    }
+    if (next === "*") {
       const end = source.indexOf("*/", i + 2)
       const to = end === -1 ? n : end + 2
-      blank(i, to)
+      blank(i, to, true)
       i = to
-    } else if (c === '"' || c === "'") {
-      const start = ++i
-      while (i < n && source[i] !== c && source[i] !== "\n") i += source[i] === "\\" ? 2 : 1
-      blank(start, Math.min(i, n))
-      i++
-      last = c
-      word = ""
-    } else if (c === "`") {
-      i++
-      template()
-    } else if (c === "}" && templates.length && braces === 0) {
-      braces = templates.pop()!
-      i++
-      template()
-    } else if (c === "/" && (REGEX_AFTER.has(last) || last === "" || KEYWORDS_BEFORE_REGEX.has(word))) {
-      const start = ++i
-      let inClass = false
-      while (i < n && source[i] !== "\n") {
-        const d = source[i]!
-        if (d === "\\") i++
-        else if (d === "[") inClass = true
-        else if (d === "]") inClass = false
-        else if (d === "/" && !inClass) break
+      return true
+    }
+    return false
+  }
+
+  function string(quote: string): void {
+    const from = ++i
+    while (i < n) {
+      const c = source[i]
+      if (c === quote || c === "\n") break
+      i += c === "\\" ? (source[i + 1] === "\r" && source[i + 2] === "\n" ? 3 : 2) : 1
+    }
+    blank(from, i, false)
+    if (source[i] === quote) i++
+  }
+
+  function template(): void {
+    let from = ++i
+    while (i < n) {
+      const c = source[i]
+      if (c === "\\") i += 2
+      else if (c === "`") {
+        blank(from, i, false)
         i++
-      }
-      blank(start, Math.min(i, n))
-      i++
-      last = "/"
-      word = ""
-    } else {
-      if (c === "{") braces++
-      else if (c === "}") braces--
-      const id = ID_CHAR.test(c)
-      if (id) word = ID_CHAR.test(source[i - 1] ?? " ") ? word + c : c
-      else if (!/\s/.test(c)) word = ""
-      if (!/\s/.test(c)) last = id || ((c === "+" || c === "-") && source[i - 1] === c) ? "a" : c
+        return
+      } else if (c === "$" && source[i + 1] === "{") {
+        blank(from, i, false)
+        i += 2
+        code(true)
+        from = ++i
+      } else i++
+    }
+    blank(from, n, false)
+  }
+
+  function regex(): void {
+    const from = ++i
+    let inClass = false
+    while (i < n && source[i] !== "\n") {
+      const c = source[i]
+      if (c === "\\") i++
+      else if (c === "[") inClass = true
+      else if (c === "]") inClass = false
+      else if (c === "/" && !inClass) break
       i++
     }
+    blank(from, i, false)
+    if (source[i] === "/") {
+      i++
+      while (i < n && identifierChar(source.charCodeAt(i))) i++
+    }
   }
+
+  function opensElement(): boolean {
+    const next = source.charCodeAt(i + 1)
+    if (next === 62) return true
+    if (!letter(next) && next !== 95 && next !== 36) return false
+    let end = i + 1
+    while (end < n && identifierChar(source.charCodeAt(end))) end++
+    if (source[end] === ",") return false
+    let word = end
+    while (word < n && space(source.charCodeAt(word))) word++
+    return !(word > end && source.startsWith("extends", word) && !identifierChar(source.charCodeAt(word + 7)))
+  }
+
+  function element(): void {
+    i++
+    while (i < n) {
+      const c = source[i]!
+      if (!identifierChar(source.charCodeAt(i)) && c !== "." && c !== ":" && c !== "-") break
+      i++
+    }
+    if (source[i] === "<")
+      for (let depth = 0; i < n; i++) {
+        if (source[i] === "<") depth++
+        else if (source[i] === ">" && source[i - 1] !== "=" && --depth === 0) {
+          i++
+          break
+        }
+      }
+    while (i < n) {
+      const c = source[i]
+      if (c === ">") {
+        i++
+        children()
+        return
+      }
+      if (c === "/") {
+        if (comment()) continue
+        i++
+        while (i < n && space(source.charCodeAt(i))) i++
+        if (source[i] === ">") i++
+        return
+      }
+      if (c === "{") {
+        i++
+        code(true)
+        i++
+      } else if (c === '"' || c === "'") {
+        const from = ++i
+        const end = source.indexOf(c, i)
+        i = end === -1 ? n : end
+        blank(from, i, false)
+        i++
+      } else if (c === "<") element()
+      else i++
+    }
+  }
+
+  function children(): void {
+    while (i < n) {
+      const c = source[i]
+      if (c === "{") {
+        i++
+        code(true)
+        i++
+      } else if (c === "<") {
+        let next = i + 1
+        while (next < n && space(source.charCodeAt(next))) next++
+        if (source[next] === "/") {
+          const end = source.indexOf(">", next)
+          i = end === -1 ? n : end + 1
+          return
+        }
+        element()
+      } else {
+        const from = i
+        while (i < n && source[i] !== "<" && source[i] !== "{") i++
+        blank(from, i, false)
+      }
+    }
+  }
+
+  /** Reads code up to the end, or with `nested` up to the `}` that closes the `${` or JSX `{` before it. */
+  function code(nested: boolean): void {
+    let last = nested ? "(" : ""
+    let before = ""
+    const parens: boolean[] = []
+    const blocks: boolean[] = []
+    const take = (token: string, length: number): void => {
+      before = last
+      last = token
+      i += length
+    }
+    while (i < n) {
+      const c = source[i]!
+      const at = source.charCodeAt(i)
+      if (space(at)) i++
+      else if (identifierChar(at)) {
+        const from = i
+        while (i < n && identifierChar(source.charCodeAt(i))) i++
+        before = last
+        last = last === "." || last === "#" || (at >= 48 && at <= 57) ? "a" : source.slice(from, i)
+      } else if (c === "/") {
+        if (comment()) continue
+        if (EXPRESSION_AFTER.has(last)) {
+          regex()
+          take("a", 0)
+        } else if (source[i + 1] === "=") take("=", 2)
+        else take("/", 1)
+      } else if (c === '"' || c === "'") {
+        string(c)
+        take("a", 0)
+      } else if (c === "`") {
+        template()
+        take("a", 0)
+      } else if (c === "<") {
+        if (jsx && EXPRESSION_AFTER.has(last) && opensElement()) {
+          element()
+          take("a", 0)
+        } else if (source[i + 1] === "<") take("<", source[i + 2] === "=" ? 3 : 2)
+        else take("<", source[i + 1] === "=" ? 2 : 1)
+      } else if (c === "(") {
+        parens.push(HEADS.has(last) || (last === "await" && before === "for"))
+        take("(", 1)
+      } else if (c === ")") take(parens.pop() ? ")head" : ")", 1)
+      else if (c === "{") {
+        blocks.push(BLOCK_AFTER.has(last))
+        take("{", 1)
+      } else if (c === "}") {
+        if (blocks.length) take(blocks.pop() ? "}block" : "}", 1)
+        else if (nested) return
+        else take("}", 1)
+      } else if (c === "!") {
+        if (source[i + 1] === "=") take("=", source[i + 2] === "=" ? 3 : 2)
+        else if (last === ")" || last === "]" || (identifierChar(last.charCodeAt(0)) && !KEYWORDS.has(last)))
+          take("a", 1)
+        else take("!", 1)
+      } else if (c === "=") take(source[i + 1] === ">" ? "=>" : "=", source[i + 1] === ">" ? 2 : 1)
+      else if ((c === "+" || c === "-") && source[i + 1] === c) take("a", 2)
+      else if (c === "." && source[i + 1] === "." && source[i + 2] === ".") take("...", 3)
+      else take(c, 1)
+    }
+  }
+
+  if (source.startsWith("#!")) {
+    const end = source.indexOf("\n")
+    i = end === -1 ? n : end
+    blank(0, i, true)
+  }
+  code(false)
   out.push(source.slice(kept))
   return out.join("")
 }
 
 const SCRIPT_ELEMENT = /(<script\b[^>]*>)([\s\S]*?)<\/script>/g
+const SCRIPT_LANG = /\blang\s*=\s*["'](tsx|ts|jsx|js)["']/
 
-/** The code of each `<script>` block of a `.vue` or `.svelte` file: where it starts and ends in `source`, and its language. */
-export function scriptBlocks(source: string): Array<{ start: number; end: number; lang: "ts" | "js" }> {
+/** The code of each `<script>` block of a `.vue` or `.svelte` file: where it starts and ends in `source`, and its language (`"js"` without `lang`). */
+export function scriptBlocks(source: string): Array<{ start: number; end: number; lang: "ts" | "tsx" | "js" | "jsx" }> {
   return [...source.matchAll(SCRIPT_ELEMENT)].map((block) => {
     const start = block.index + block[1]!.length
-    return { start, end: start + block[2]!.length, lang: /\blang\s*=\s*["']tsx?["']/.test(block[1]!) ? "ts" : "js" }
+    const lang = (SCRIPT_LANG.exec(block[1]!)?.[1] ?? "js") as "ts" | "tsx" | "js" | "jsx"
+    return { start, end: start + block[2]!.length, lang }
   })
 }
 
@@ -357,9 +535,9 @@ export function applyEdits(source: string, edits: Edit[]): string {
  * Removes from `source` the imported names in `names` that nothing references any more, and a whole import whose names
  * are all gone. A name outside `names`, a side-effect import and a `import type` stay.
  */
-export function dropUnusedImports(source: string, names: ReadonlySet<string>): string {
+export function dropUnusedImports(source: string, names: ReadonlySet<string>, jsx: boolean): string {
   if (!names.size) return source
-  const masked = mask(source)
+  const masked = mask(source, { jsx })
   const imports = parseImports(source, masked)
   const code = masked.split("")
   for (const statement of imports)

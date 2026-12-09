@@ -1,10 +1,11 @@
-import { afterAll, beforeAll, describe, expect } from "bun:test"
+import { afterAll, beforeAll, expect } from "bun:test"
 import { join } from "node:path"
 import {
   browserDescribe,
   browserTest,
   editFile,
   LIBRARIES,
+  libraryDescribe,
   openPage,
   previewChanged,
   SERVER_TIMEOUT,
@@ -162,7 +163,7 @@ export default function Synced(): string {
 
 browserDescribe("useSyncedState", () => {
   for (const library of LIBRARIES) {
-    describe(`conformance-${library} · preview with server.syncedState`, () => {
+    libraryDescribe(library, `conformance-${library} · preview with server.syncedState`, () => {
       let server: Awaited<ReturnType<typeof previewChanged>> | undefined
       beforeAll(async () => {
         server = await previewChanged(library, "synced-state", async (root) => {

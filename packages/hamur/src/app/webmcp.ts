@@ -1,5 +1,6 @@
 import { logClient } from "./client-log.ts"
 import type { AppContext } from "./app.ts"
+import { createError } from "./error.ts"
 import type { ResolvedRoute } from "../adapter/types.ts"
 import type { JsonSchema, ToolDefinition } from "./tool.ts"
 import type { ToolAnnotations } from "../shared/tool-annotations.ts"
@@ -61,7 +62,7 @@ export function useTools(): { list(): Promise<ToolInfo[]>; execute(name: string,
       const modelContext = available()
       if (!modelContext) throw unavailable()
       const tool = (await modelContext.getTools!()).find((entry) => entry.name === name)
-      if (!tool) throw new Error(`WebMCP tool "${name}" is not registered`)
+      if (!tool) throw createError({ status: 404, message: `WebMCP tool "${name}" is not registered` })
       return modelContext.executeTool!(tool, input)
     },
   }

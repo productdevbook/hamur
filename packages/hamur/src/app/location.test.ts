@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { setReroute } from "../shared/reroute.ts"
 import { setLinkProtocols } from "../shared/url.ts"
 import { createHref, locationHref, withBase, withoutBase } from "./location.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const routes = [
   { name: "index", path: "/", children: [] },
@@ -59,7 +60,7 @@ test("query, hash and baseURL", () => {
 })
 
 test("an unknown name or a missing required param throws", () => {
-  expect(() => locationHref(routes, { name: "nope" })).toThrow('No route named "nope"')
+  expect(() => locationHref(routes, { name: "nope" })).toThrow(diagnostic("HAMUR_E3040", 'No route named "nope"'))
   expect(() => locationHref(routes, { name: "blog-slug" })).toThrow('needs the param "slug"')
 })
 
@@ -115,7 +116,7 @@ test("createHref puts a string under the base and resolves a named route there, 
   expect(href("/about")).toBe("/app/about")
   expect(href("https://example.com/x")).toBe("https://example.com/x")
   expect(href({ name: "blog-slug", params: { slug: "x" } })).toBe("/app/blog/x")
-  expect(() => href({ name: "nope" })).toThrow('No route named "nope"')
+  expect(() => href({ name: "nope" })).toThrow(diagnostic("HAMUR_E3040", 'No route named "nope"'))
   expect(() => href({ name: "blog-slug" })).toThrow('Route "blog-slug" needs the param "slug"')
 })
 
