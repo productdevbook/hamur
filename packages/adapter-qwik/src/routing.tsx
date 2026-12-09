@@ -19,6 +19,7 @@ import {
 } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
 import {
+  DiagnosticError,
   assertFormMethod,
   checkTransitionName,
   createBlocker,
@@ -74,7 +75,7 @@ export const contextOf = (served: Context | undefined): Context | undefined => s
 
 export function appOf(name: string): HamurQwikStore {
   const app = useContext(HAMUR_QWIK, null)
-  if (!app) throw new Error(`${name}() must be called inside a Hamur app`)
+  if (!app) throw new DiagnosticError("HAMUR_E4707", `${name}() must be called inside a Hamur app`)
   return app
 }
 
@@ -162,7 +163,10 @@ const classText = (value: ClassList): string =>
 /** The based href of `to` in a context that has no route table (an island's): an app path under `baseURL`; a named route cannot be built there. */
 function detachedHref(to: string | RouteLocation, baseURL: string): string {
   if (typeof to !== "string")
-    throw new Error(`@hamur/adapter-qwik: the route "${to.name}" cannot be linked to where the app has no route table`)
+    throw new DiagnosticError(
+      "HAMUR_E4708",
+      `@hamur/adapter-qwik: the route "${to.name}" cannot be linked to where the app has no route table`,
+    )
   return withBase(to, baseURL)
 }
 

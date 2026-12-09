@@ -1,6 +1,11 @@
-import { expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
 import pkg from "../../package.json" with { type: "json" }
-import { DOCS_URL, diagnostic, diagnosticURL } from "./diagnostic-link.ts"
+import { DOCS_URL, DiagnosticError, diagnostic, diagnosticURL } from "./diagnostic-link.ts"
+import { DIAGNOSTICS, DiagnosticError as TableDiagnosticError } from "./diagnostics.ts"
 
 test("DOCS_URL is hamur.docsURL of the core's package.json", () => {
   expect(DOCS_URL).toBe(pkg.hamur.docsURL)
@@ -16,4 +21,74 @@ test("a diagnostic reads <code> <text>; see <url>, the url the code's page", () 
 test("the client's formatter imports neither the table nor package.json at run time", async () => {
   const text = await Bun.file(new URL("./diagnostic-link.ts", import.meta.url)).text()
   expect(text.match(/^import .*$/gm)).toEqual(['import type { DiagnosticCode } from "./diagnostics.ts"'])
+})
+
+const TABLE_BYTES = Bun.file(new URL("./diagnostics.ts", import.meta.url)).size
+const ROWS: ReadonlyArray<{ title: string; cause: string }> = Object.values(DIAGNOSTICS)
+
+async function bundle(
+  from: string,
+  define: Record<string, string> = {},
+  minify = false,
+  name = "DiagnosticError",
+): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-diagnostic-error-"))
+  try {
+    const entry = join(dir, "entry.ts")
+    await writeFile(
+      entry,
+      `import { ${name} as Coded } from ${JSON.stringify(fileURLToPath(new URL(from, import.meta.url)))}\nexport const error = () => new Coded("HAMUR_E0001", "two adapters")\n`,
+    )
+    const result = await Bun.build({ entrypoints: [entry], target: "browser", format: "esm", define, minify })
+    expect(result.success).toBe(true)
+    return await result.outputs[0]!.text()
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+describe("a client bundle that throws a DiagnosticError holds none of the table", () => {
+  for (const [from, name] of [
+    ["./diagnostic-link.ts", "DiagnosticError"],
+    ["../adapter/index.ts", "DiagnosticError"],
+    ["../runtime/env.ts", "EnvError"],
+  ] as const)
+    test(`${name} of ${from}`, async () => {
+      const text = await bundle(from, {}, false, name)
+      expect(ROWS.filter((row) => text.includes(row.title) || text.includes(row.cause))).toEqual([])
+    })
+
+  test("the class alone is under 2 KB unminified, where the table is over 100 KB", async () => {
+    expect(TABLE_BYTES).toBeGreaterThan(100_000)
+    expect(Buffer.byteLength(await bundle("./diagnostic-link.ts"))).toBeLessThan(2048)
+  })
+})
+
+test("a DiagnosticError keeps the docs URL everywhere but a production client", async () => {
+  const error = new DiagnosticError("HAMUR_E0001", "two adapters", { at: "app/x.ts" })
+  expect(error.message).toBe(`app/x.ts: ${diagnostic("HAMUR_E0001", "two adapters")}`)
+  expect({ code: error.code, text: error.text, at: error.at }).toEqual({
+    code: "HAMUR_E0001",
+    text: "two adapters",
+    at: "app/x.ts",
+  })
+  expect(TableDiagnosticError).toBe(DiagnosticError)
+
+  const production = await bundle(
+    "./diagnostic-link.ts",
+    { "import.meta.client": "true", "import.meta.dev": "false" },
+    true,
+  )
+  expect(production.includes(DOCS_URL)).toBe(false)
+  const dir = await mkdtemp(join(tmpdir(), "hamur-diagnostic-error-"))
+  try {
+    await writeFile(join(dir, "client.js"), production)
+    const { error: make } = (await import(join(dir, "client.js"))) as { error: () => Error & { code: string } }
+    expect({ message: make().message, code: make().code }).toEqual({
+      message: "HAMUR_E0001 two adapters",
+      code: "HAMUR_E0001",
+    })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

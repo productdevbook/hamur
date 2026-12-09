@@ -47,6 +47,32 @@ test("Serialized keeps what the payload carries and maps members", () => {
   same<Equal<Serialized<string | { at: Date }>, string | { at: Date }>>()
 })
 
+class QuotaError extends Error {
+  limit = 1
+}
+
+test("Serialized maps an Error and a subclass to Error, and an object with name and message as an object", () => {
+  type Entry = { id: number; name: string; message: string }
+  same<Equal<Serialized<{ entry: Entry }>, { entry: Entry }>>()
+  same<Equal<Serialized<Entry>["id"], number>>()
+  same<Equal<Serialized<{ name: string; message: string }>, { name: string; message: string }>>()
+  same<Equal<Serialized<{ name: string; message: string; at: Date }>["at"], Date>>()
+  same<Equal<Serialized<QuotaError>, Error>>()
+  same<Equal<Serialized<Error>, Error>>()
+  same<Equal<Serialized<TypeError>, Error>>()
+})
+
+test("JsonSerialized keeps an object with name and message and refuses an Error", () => {
+  type Entry = { id: number; name: string; message: string }
+  same<Equal<JsonSerialized<{ entry: Entry }>, { entry: Entry }>>()
+  same<
+    Equal<
+      JsonSerialized<{ error: QuotaError }>["error"],
+      NotSerializable<"not serializable: output.error is an instance of Error, which JSON cannot carry; return plain data on a route">
+    >
+  >()
+})
+
 test("Serialized marks what the serializer throws on, one message per kind, naming the path", () => {
   same<
     Equal<

@@ -63,6 +63,7 @@ const RULES: Rule[] = [
       "packages/auth/src/server/auth-link-server.test.ts",
       "packages/content/src/build/search.test.ts",
       "packages/hamur/src/cli/migrate",
+      "packages/hamur/src/presets/output-limit.test.ts",
       "packages/hamur/src/shared/runtimes.test.ts",
     ],
   },

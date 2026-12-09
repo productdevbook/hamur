@@ -51,7 +51,7 @@ import {
   resolveCallOptions,
 } from "hamur/adapter"
 import type { AppHooks, WebVitalMetric } from "hamur/app"
-import { whenAppReady } from "hamur/adapter"
+import { DiagnosticError, whenAppReady } from "hamur/adapter"
 import type { RenderEntry } from "hamur/adapter"
 import type {
   ComputedRef,
@@ -263,7 +263,7 @@ export function useRoute<N extends RouteName = never>(): RouteFor<N>
 export function useRoute(): RouteValue
 export function useRoute(name?: string): RouteValue {
   const route = inject(RouteKey, null)
-  if (!route) throw new Error("useRoute() must be called inside a Hamur app")
+  if (!route) throw new DiagnosticError("HAMUR_E4104", "useRoute() must be called inside a Hamur app")
   return route
 }
 
@@ -283,7 +283,8 @@ export function useOutletContext<T = unknown>(): ComputedRef<T> {
 export function useLayoutSegments(): ComputedRef<string[]> {
   const route = inject(RouteKey, null)
   const entry = inject(EntryKey, null)
-  if (!route || !entry) throw new Error("useLayoutSegments() must be called inside a Hamur app")
+  if (!route || !entry)
+    throw new DiagnosticError("HAMUR_E4104", "useLayoutSegments() must be called inside a Hamur app")
   return computed(() => layoutSegments(route, entry()))
 }
 
@@ -294,46 +295,46 @@ export function useLayoutSegment(): ComputedRef<string | null> {
 
 export function useLayout(): ComputedRef<{ name: string | false; props: Record<string, unknown> }> {
   const layout = inject(LayoutKey, null)
-  if (!layout) throw new Error("useLayout() must be called inside a Hamur app")
+  if (!layout) throw new DiagnosticError("HAMUR_E4104", "useLayout() must be called inside a Hamur app")
   return layout
 }
 
 export function useMarkdownPage(): ComputedRef<RenderEntry["markdownPage"]> {
   const page = inject(MarkdownPageKey, null)
-  if (!page) throw new Error("useMarkdownPage() must be called inside a Hamur app")
+  if (!page) throw new DiagnosticError("HAMUR_E4104", "useMarkdownPage() must be called inside a Hamur app")
   return page
 }
 
 export function useRouter(): RouterApi {
   const router = inject(RouterKey, null)
-  if (!router) throw new Error("useRouter() must be called inside a Hamur app")
+  if (!router) throw new DiagnosticError("HAMUR_E4104", "useRouter() must be called inside a Hamur app")
   return router
 }
 
 export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): ComputedRef<RouteLoaderData<T>> {
   const data = inject(DataKey, null)
   const key = inject(EntryKey, null)
-  if (!data || !key) throw new Error("useData() must be called inside a Hamur app")
+  if (!data || !key) throw new DiagnosticError("HAMUR_E4104", "useData() must be called inside a Hamur app")
   return computed(() => (data.value[key()] ?? null) as RouteLoaderData<T>)
 }
 
 export function useRouteData<N extends RouteDataName>(name: N): ComputedRef<RouteDataOf<N>> {
   const route = inject(RouteKey, null)
   const data = inject(DataKey, null)
-  if (!route || !data) throw new Error("useRouteData() must be called inside a Hamur app")
+  if (!route || !data) throw new DiagnosticError("HAMUR_E4104", "useRouteData() must be called inside a Hamur app")
   return computed(() => routeDataOf(route, data.value, name) as RouteDataOf<N>)
 }
 
 export function useMatches(): ComputedRef<MatchedRoute[]> {
   const route = inject(RouteKey, null)
   const data = inject(DataKey, null)
-  if (!route || !data) throw new Error("useMatches() must be called inside a Hamur app")
+  if (!route || !data) throw new DiagnosticError("HAMUR_E4104", "useMatches() must be called inside a Hamur app")
   return computed(() => matchesOf(route, data.value))
 }
 
 export function useApp(): AppContext {
   const app = inject(AppKey, null)
-  if (!app) throw new Error("useApp() must be called inside a Hamur app")
+  if (!app) throw new DiagnosticError("HAMUR_E4104", "useApp() must be called inside a Hamur app")
   return app
 }
 
@@ -671,7 +672,7 @@ export function useSiteConfig(): SiteConfig {
 
 export function useNavigation(): Readonly<ShallowRef<NavigationState>> {
   const navigation = inject(NavigationKey, null)
-  if (!navigation) throw new Error("useNavigation() must be called inside a Hamur app")
+  if (!navigation) throw new DiagnosticError("HAMUR_E4104", "useNavigation() must be called inside a Hamur app")
   return navigation
 }
 
@@ -825,7 +826,7 @@ export function useSearch<S>(select?: (search: RouteValue["search"]) => S): {
 } {
   const route = inject(RouteKey, null)
   const router = inject(RouterKey, null)
-  if (!route || !router) throw new Error("useSearch() must be called inside a Hamur app")
+  if (!route || !router) throw new DiagnosticError("HAMUR_E4104", "useSearch() must be called inside a Hamur app")
   const value = computed<S | RouteValue["search"]>((previous) => {
     const next = select ? select(route.search) : route.search
     return previous !== undefined && equalSearch(previous, next) ? previous : next
@@ -948,7 +949,7 @@ export function useOptimistic<T, A = PendingRun>(
 export function useError(): ShallowRef<RouteError | undefined>
 export function useError(): ShallowRef<ErrorPageProps | undefined> {
   const source = inject(ErrorKey, null)
-  if (!source) throw new Error("useError() must be called inside a Hamur app")
+  if (!source) throw new DiagnosticError("HAMUR_E4104", "useError() must be called inside a Hamur app")
   const { store } = source
   const error = shallowRef(store ? store.get() : source.initial)
   if (store) onScopeDispose(store.subscribe(() => (error.value = store.get())))
@@ -980,7 +981,7 @@ const headValue = <T>(input: MaybeRefOrGetterDeep<T>) => deepToValue(input, true
 
 export function useHead(input: MaybeRefOrGetterDeep<HeadInput>): void {
   const head = inject(HeadKey, null)
-  if (!head) throw new Error("useHead() must be called inside a Hamur app")
+  if (!head) throw new DiagnosticError("HAMUR_E4104", "useHead() must be called inside a Hamur app")
   const entry = head.push(headValue<HeadInput>(input))
   if (hasReactive(input)) inject(HeadPatchesKey, null)?.push(() => entry.patch(headValue<HeadInput>(input)))
   onMounted(() => scheduleApply(head))
@@ -1058,7 +1059,7 @@ export const BodyAttrs = headAttrsComponent<Record<string, string>>("BodyAttrs",
 export function useServerHead(input: MaybeRefOrGetterDeep<ServerHeadInput>): void {
   if (typeof document !== "undefined") return
   const head = inject(HeadKey, null)
-  if (!head) throw new Error("useServerHead() must be called inside a Hamur app")
+  if (!head) throw new DiagnosticError("HAMUR_E4104", "useServerHead() must be called inside a Hamur app")
   const entry = head.push(headValue<ServerHeadInput>(input), { server: true })
   if (hasReactive(input)) inject(HeadPatchesKey, null)?.push(() => entry.patch(headValue<ServerHeadInput>(input)))
 }
@@ -1072,7 +1073,7 @@ export function useState<T>(key: string, init?: T | (() => T)): Ref<T>
 export function useState<T>(...args: unknown[]): Ref<T> {
   const { key, init } = stateArguments(args) as { key: string; init: T | (() => T) | undefined }
   const state = inject(StateKey, null)
-  if (!state) throw new Error("useState() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4104", "useState() must be called inside a Hamur app")
   state.use(key, init)
   return customRef<T>((track, trigger) => {
     if (getCurrentScope()) onScopeDispose(state.subscribe(key, trigger))
@@ -1260,7 +1261,7 @@ function keyedAsyncData<T, R, K extends keyof T & string = never, D = T>(
   release?: (key: string) => void,
 ): UseAsyncDataResult<PickFrom<T, K>, D> {
   const app = inject(AppKey, null)
-  if (!app) throw new Error("useAsyncData() must be called inside a Hamur app")
+  if (!app) throw new DiagnosticError("HAMUR_E4104", "useAsyncData() must be called inside a Hamur app")
   const store = app.asyncData
   const never = inject(NeverHydratedKey, false)
   const {
