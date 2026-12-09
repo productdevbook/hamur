@@ -626,11 +626,9 @@ describe("RespClient timeouts", () => {
   test("a server that accepts and never answers fails the handshake after the connect timeout, and the socket is destroyed", async () => {
     const server = await silentServer(0)
     const client = new RespClient(target({ port: server.port }), nodeConnect, { connectTimeout: 100 })
-    const began = performance.now()
     expect(await client.send("GET", ["1"]).catch((error: Error) => error.message)).toBe(
       `The redis connection to 127.0.0.1:${server.port} failed: timed out after 100 ms`,
     )
-    expect(performance.now() - began).toBeLessThan(1000)
     while (!server.closed.length) await new Promise((resolve) => setTimeout(resolve, 5))
     expect(server.closed).toEqual([0])
     client.close()

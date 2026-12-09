@@ -35,7 +35,8 @@ import type { McpMetadataRecord } from "../server/mcp/metadata.ts"
 import { SERVER_COMPONENTS_MODULE } from "./import-guard.ts"
 import { markdownComponentsModule } from "./markdown-pages.ts"
 import { assetsPath } from "./shared.ts"
-import { CHUNK_GRAPH_PLACEHOLDER, DYNAMIC_IMPORTS_PLACEHOLDER } from "./chunks.ts"
+import { graphSpecifier } from "./chunks.ts"
+import { buildIdOf } from "../runtime/build-id.ts"
 import { FIXED_PARAMS_PLACEHOLDER } from "./fixed-params.ts"
 import { SHELLS_PLACEHOLDER } from "./shells.ts"
 import { hasShellRule } from "../shared/shells.ts"
@@ -921,11 +922,28 @@ const FEATURE_FILES: Record<Exclude<keyof ClientFeatures, "routeRules" | "keepAl
   viewTransitions: join(import.meta.dir, "../app/view-transition.ts"),
   keepAlive: join(import.meta.dir, "../app/keepalive.ts"),
   offlineRetry: join(import.meta.dir, "../app/offline-retry.ts"),
+  refresh: join(import.meta.dir, "../app/navigator-refresh.ts"),
+  shallow: join(import.meta.dir, "../app/navigator-shallow.ts"),
+  intercepts: join(import.meta.dir, "../app/navigator-intercept.ts"),
+  pendingComponents: join(import.meta.dir, "../app/navigator-pending.ts"),
 }
 
-/** The features the config turns on, which the entry imports statically; route-rule app options only with a rule that sets one, and always in dev, where a page's `meta.rules` can add one. */
+/** Every route record, with the pages and intercepting routes of each slot. */
+const everyRoute = (routes: RouteRecord[]): RouteRecord[] =>
+  routes.flatMap((route) => [
+    route,
+    ...everyRoute(route.children),
+    ...Object.values(route.slots ?? {}).flatMap((slot) => [...everyRoute(slot.routes), ...everyRoute(slot.intercepts)]),
+  ])
+
+/**
+ * The features the config turns on, which the entry imports statically; route-rule app options only with a rule that
+ * sets one, intercepting routes and pending components only when the route tree has one, and all three always in dev,
+ * where a page's `meta.rules` or a new file can add one.
+ */
 function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
   const { app, experimental, dev } = hamur.options
+  const routes = dev ? [] : everyRoute(hamur.routes)
   return [
     ...(asksTransition(app, {}) ? (["transitions"] as const) : []),
     ...(asksViewTransition(app.viewTransition, undefined, undefined) ? (["viewTransitions"] as const) : []),
@@ -933,6 +951,15 @@ function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
     ...(asksKeepAlive({}, app.keepalive) && hamur.adapter.keepAliveOutlet ? (["keepAliveOutlet"] as const) : []),
     ...(experimental.offlineRetry ? (["offlineRetry"] as const) : []),
     ...(dev || Object.keys(appRules(hamur.routeRules)).length ? (["routeRules"] as const) : []),
+    ...(typeof app.data.refreshOnFocus === "number" ||
+    app.data.refreshOnReconnect ||
+    app.data.staleReload === "background"
+      ? (["refresh"] as const)
+      : []),
+    ...(dev || routes.some((route) => Object.values(route.slots ?? {}).some((slot) => slot.intercepts.length))
+      ? (["intercepts"] as const)
+      : []),
+    ...(dev || routes.some((route) => route.pending) ? (["pendingComponents"] as const) : []),
   ]
 }
 
@@ -1610,7 +1637,11 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
   vfs.set("#hamur/fixed-params", () => fixedParamsModule(hamur))
   vfs.set("#hamur/shells", () => shellsModule(hamur))
 
-  vfs.set("#hamur/manifest", () => `export default ${q(hamur.manifest)};\n`)
+  vfs.set(
+    "#hamur/manifest",
+    async () =>
+      `export default ${q(hamur.manifest)};\nexport const buildId = ${q(hamur.buildId ?? (await buildIdOf(hamur.manifest)))};\n`,
+  )
 
   vfs.set("#hamur/error-page", async () => {
     const file = (await errorPageFile(hamur)) ?? (adapter.errorPage && resolveFromRoot(adapter.errorPage))
@@ -1625,7 +1656,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
   vfs.set("#hamur/chunk-graph", () =>
     [
       `import { installPreload } from ${q(join(RUNTIME, "preload.ts"))};`,
-      `installPreload(${q(CHUNK_GRAPH_PLACEHOLDER)}, ${q(options.app.crossOrigin ?? false)}, ${q(DYNAMIC_IMPORTS_PLACEHOLDER)});`,
+      `installPreload(${q(graphSpecifier(options.appId))}, ${q(options.app.crossOrigin ?? false)});`,
       "",
     ].join("\n"),
   )
@@ -1782,7 +1813,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
       ...appRootImport(hamur),
       `import middleware from "#hamur/middleware";`,
       `import plugins from "#hamur/plugins";`,
-      `import manifest from "#hamur/manifest";`,
+      `import manifest, { buildId } from "#hamur/manifest";`,
       `import "#hamur/transport";`,
       `import "#hamur/search-codec";`,
       `import "#hamur/reroute";`,
@@ -1841,6 +1872,7 @@ export async function registerVirtualModules(hamur: HamurContext): Promise<void>
         ...(options.experimental.runtimeBaseURL ? ["runtimeBaseURL: true"] : []),
         ...(options.build.minifyHtml ? [`minifyHtml: { body: ${hamur.adapter.name === "html"} }`] : []),
         "manifest",
+        "buildId",
         ...webManifestOption(hamur),
         ...appHeadOption(hamur),
         "ssr",

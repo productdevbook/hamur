@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
+import { mask } from "../../packages/hamur/src/build/source-scan.ts"
 
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/
 
@@ -57,84 +58,6 @@ export function lineOfKey(text: string, key: string): number {
   return index === -1 ? 1 : lineOf(text, index)
 }
 
-// Blanks comments (and string contents unless keepStrings) so offsets and line numbers stay intact.
-export function mask(text: string, keepStrings: boolean): string {
-  let out = ""
-  let i = 0
-  const templateDepth: number[] = []
-  let braces = 0
-  const blank = (ch: string) => (ch === "\n" ? "\n" : " ")
-  const readTemplate = () => {
-    while (i < text.length) {
-      const ch = text[i]!
-      if (ch === "\\") {
-        out += keepStrings ? ch + (text[i + 1] ?? "") : blank(ch) + blank(text[i + 1] ?? "")
-        i += 2
-      } else if (ch === "`") {
-        out += ch
-        i++
-        return
-      } else if (ch === "$" && text[i + 1] === "{") {
-        out += "${"
-        i += 2
-        templateDepth.push(braces)
-        braces = 0
-        return
-      } else {
-        out += keepStrings ? ch : blank(ch)
-        i++
-      }
-    }
-  }
-  while (i < text.length) {
-    const ch = text[i]!
-    const next = text[i + 1]
-    if (ch === "/" && next === "/") {
-      while (i < text.length && text[i] !== "\n") ((out += " "), i++)
-    } else if (ch === "/" && next === "*") {
-      const end = text.indexOf("*/", i + 2)
-      const stop = end === -1 ? text.length : end + 2
-      for (; i < stop; i++) out += blank(text[i]!)
-    } else if (ch === '"' || ch === "'") {
-      out += ch
-      i++
-      while (i < text.length && text[i] !== ch && text[i] !== "\n") {
-        if (text[i] === "\\") {
-          out += keepStrings ? text[i]! + (text[i + 1] ?? "") : blank(text[i]!) + blank(text[i + 1] ?? "")
-          i += 2
-        } else {
-          out += keepStrings ? text[i]! : blank(text[i]!)
-          i++
-        }
-      }
-      if (i < text.length && text[i] === ch) ((out += ch), i++)
-    } else if (ch === "`") {
-      out += ch
-      i++
-      readTemplate()
-    } else if (ch === "{") {
-      braces++
-      out += ch
-      i++
-    } else if (ch === "}") {
-      if (templateDepth.length > 0 && braces === 0) {
-        braces = templateDepth.pop()!
-        out += ch
-        i++
-        readTemplate()
-      } else {
-        braces--
-        out += ch
-        i++
-      }
-    } else {
-      out += ch
-      i++
-    }
-  }
-  return out
-}
-
 export interface JsdocBlock {
   /** Offset of the opening `/**`. */
   index: number
@@ -142,8 +65,8 @@ export interface JsdocBlock {
 }
 
 /** The `/** … *\/` blocks of a source text; a `/**` inside a string is not one. */
-export function jsdocBlocks(text: string): JsdocBlock[] {
-  const masked = mask(text, true)
+export function jsdocBlocks(text: string, jsx: boolean): JsdocBlock[] {
+  const masked = mask(text, { jsx, keepStrings: true })
   const blocks: JsdocBlock[] = []
   let from = 0
   for (;;) {

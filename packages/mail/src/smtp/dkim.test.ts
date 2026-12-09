@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { diagnostic } from "hamur/server/internal"
 import { dkimKeys, dkimTags, verifyDkim } from "../../test/dkim.ts"
 import { outgoing } from "../../test/outgoing.ts"
 import { startSmtpServer } from "../../test/smtp-server.ts"
@@ -10,7 +11,7 @@ import { signDkim } from "./dkim.ts"
 const { privateKey, record } = await dkimKeys()
 const options = { domain: "acme.dev", selector: "mail", privateKey }
 const records = { "mail._domainkey.acme.dev": record }
-const KEY_ERROR = "mail.dkim.privateKey must be a PKCS #8 RSA private key in PEM"
+const KEY_ERROR = diagnostic("HAMUR_E6715", "mail.dkim.privateKey must be a PKCS #8 RSA private key in PEM")
 
 const failure = (promise: Promise<unknown>): Promise<string> =>
   promise.then(

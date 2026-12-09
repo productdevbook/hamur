@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { TEST_BUILD_ENV } from "./build-env.ts"
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { readFile, rm } from "node:fs/promises"
@@ -102,25 +103,41 @@ export function nonJson(value: unknown, path: string): string | undefined {
 export function resolveSetup(options: SetupOptions = {}): ResolvedSetup {
   const runner = options.runner ?? (process.env.VITEST ? "vitest" : "bun")
   if (options.dev && options.server !== undefined)
-    throw new Error("hamur/test: dev: true runs hamur dev in a child process; leave server unset")
+    throw new DiagnosticError(
+      "HAMUR_E1337",
+      "hamur/test: dev: true runs hamur dev in a child process; leave server unset",
+    )
   if (options.server !== undefined && !SERVERS.includes(options.server))
-    throw new Error(`hamur/test: server must be "in-process", "bun" or "node" (got ${shown(options.server)})`)
+    throw new DiagnosticError(
+      "HAMUR_E1337",
+      `hamur/test: server must be "in-process", "bun" or "node" (got ${shown(options.server)})`,
+    )
   if (runner === "vitest" && options.server === "in-process")
-    throw new Error(`hamur/test: server "in-process" needs bun test; use "node" or "bun"`)
+    throw new DiagnosticError("HAMUR_E1330", `hamur/test: server "in-process" needs bun test; use "node" or "bun"`)
   const overrides = options.overrides ?? {}
   for (const key of ["buildDir", "outputDir"] as const) {
     if (overrides[key] !== undefined)
-      throw new Error(`hamur/test: setup builds into a temp dir; remove overrides.${key}`)
+      throw new DiagnosticError("HAMUR_E1337", `hamur/test: setup builds into a temp dir; remove overrides.${key}`)
   }
   const dotenv = options.dotenv ?? true
   if (typeof dotenv !== "boolean" && typeof dotenv !== "string")
-    throw new Error(`hamur/test: dotenv must be true, false or a file path (got ${shown(dotenv)})`)
+    throw new DiagnosticError(
+      "HAMUR_E1337",
+      `hamur/test: dotenv must be true, false or a file path (got ${shown(dotenv)})`,
+    )
   if (options.storage !== undefined && options.storage !== "app" && options.storage !== "memory")
-    throw new Error(`hamur/test: storage must be "app" or "memory" (got ${shown(options.storage)})`)
+    throw new DiagnosticError(
+      "HAMUR_E1337",
+      `hamur/test: storage must be "app" or "memory" (got ${shown(options.storage)})`,
+    )
   const server: TestServer = options.dev ? "dev" : (options.server ?? (runner === "vitest" ? "bun" : "in-process"))
   if (server === "dev" || runner === "vitest") {
     const problem = nonJson({ ...overrides, modules: undefined }, "overrides")
-    if (problem) throw new Error(`hamur/test: overrides must be JSON for a build in another process; ${problem}`)
+    if (problem)
+      throw new DiagnosticError(
+        "HAMUR_E1337",
+        `hamur/test: overrides must be JSON for a build in another process; ${problem}`,
+      )
   }
   return {
     rootDir: resolve(options.rootDir ?? process.cwd()),
@@ -142,7 +159,7 @@ export function hooksOf(runner: "bun" | "vitest"): { beforeAll: Hook; afterAll: 
   if (runner === "bun" && bunTest) return bunTest as unknown as { beforeAll: Hook; afterAll: Hook }
   const scope = globalThis as unknown as { beforeAll?: Hook; afterAll?: Hook }
   if (typeof scope.beforeAll !== "function" || typeof scope.afterAll !== "function")
-    throw new Error("hamur/test: setup under vitest needs globals: true in the vitest config")
+    throw new DiagnosticError("HAMUR_E1331", "hamur/test: setup under vitest needs globals: true in the vitest config")
   return { beforeAll: scope.beforeAll, afterAll: scope.afterAll }
 }
 
@@ -150,7 +167,10 @@ export function describeOf(runner: "bun" | "vitest"): (name: string, body: () =>
   if (runner === "bun" && bunTest) return bunTest.describe as unknown as (name: string, body: () => void) => void
   const scope = globalThis as unknown as { describe?: (name: string, body: () => void) => void }
   if (typeof scope.describe !== "function")
-    throw new Error("hamur/test: forEachAdapter under vitest needs globals: true in the vitest config")
+    throw new DiagnosticError(
+      "HAMUR_E1331",
+      "hamur/test: forEachAdapter under vitest needs globals: true in the vitest config",
+    )
   return scope.describe
 }
 
@@ -187,7 +207,7 @@ function before<T>(work: Promise<T>, deadline: number, message: () => string): P
  * Waits until the child named its own origin (`origin()`, read from its output) and that origin answers `HEAD /` with any
  * status; a child that exits first, or no answer by `deadline`, throws with its output.
  */
-async function waitForAnswer(
+export async function waitForAnswer(
   child: TestProcess,
   label: string,
   origin: () => string | undefined,
@@ -196,7 +216,8 @@ async function waitForAnswer(
 ): Promise<string> {
   while (Date.now() < deadline) {
     const code = child.exitCode()
-    if (code !== null) throw new Error(`hamur/test: ${label} exited with ${code}:\n${child.output()}`)
+    if (code !== null)
+      throw new DiagnosticError("HAMUR_E1339", `hamur/test: ${label} exited with ${code}:\n${child.output()}`)
     const target = origin()
     const wait = Math.max(1, Math.min(HEAD_TIMEOUT_MS, deadline - Date.now()))
     if (
@@ -209,7 +230,8 @@ async function waitForAnswer(
       return target
     await sleep(POLL_MS)
   }
-  throw new Error(
+  throw new DiagnosticError(
+    "HAMUR_E1339",
     `hamur/test: the test app did not answer on ${origin() ?? "its port"} within ${timeout} ms:\n${child.output()}`,
   )
 }
@@ -275,7 +297,7 @@ export function beginTestApp(options: ResolvedSetup): PendingTestApp {
       }
     })())
   const open = () => {
-    if (closed) throw new Error("hamur/test: the test app was closed before it started")
+    if (closed) throw new DiagnosticError("HAMUR_E1339", "hamur/test: the test app was closed before it started")
   }
   const spawnChild = (
     args: string[],
@@ -300,7 +322,10 @@ export function beginTestApp(options: ResolvedSetup): PendingTestApp {
         modules: (await modulesToJson(overrides.modules, "overrides.modules")) as HamurConfig["modules"],
       }
     } catch (error) {
-      throw new Error(`hamur/test: overrides must be JSON for a build in another process; ${(error as Error).message}`)
+      throw new DiagnosticError(
+        "HAMUR_E1337",
+        `hamur/test: overrides must be JSON for a build in another process; ${(error as Error).message}`,
+      )
     }
   }
 
@@ -352,7 +377,7 @@ export function beginTestApp(options: ResolvedSetup): PendingTestApp {
       })
       const child = spawnChild([CHILD, "build"], options.rootDir, { ...process.env, ...options.env }, input)
       if ((await before(child.exited, deadline, late("the test build"))) !== 0)
-        throw new Error(`hamur/test: the test build failed:\n${child.output()}`)
+        throw new DiagnosticError("HAMUR_E1339", `hamur/test: the test build failed:\n${child.output()}`)
       // The build child read its own dotenv files; the server child starts in the temp dir and gets the same values from here.
       const serverEnv: Record<string, string | undefined> = { ...process.env }
       await applyTestDotenv({
@@ -480,13 +505,18 @@ function devOrigin(output: string): string | undefined {
 }
 
 /** A preset whose output the chosen server cannot run fails before the build. */
-async function checkPreset(name: string, server: TestServer): Promise<void> {
+export async function checkPreset(name: string, server: TestServer): Promise<void> {
   if (server === "in-process" || server === "dev") return
   const { getPreset } = await import("../presets/index.ts")
   const preset = getPreset(name)
-  if (preset.prerender) throw new Error(`hamur/test: preset ${shown(name)} builds no server; use server "in-process"`)
+  if (preset.prerender)
+    throw new DiagnosticError(
+      "HAMUR_E1338",
+      `hamur/test: preset ${shown(name)} builds no server; use server "in-process"`,
+    )
   if (server === "node" && preset.name !== "node")
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E1338",
       `hamur/test: server "node" runs .output/server/index.mjs with node; build it with preset "node" (got ${shown(name)})`,
     )
   if (preset.name !== "bun" && preset.name !== "node") throw noHandler(name)
@@ -551,7 +581,10 @@ let loading: TestApp | undefined
 export function setup(options: SetupOptions = {}): void {
   // A file calls setup while it loads; a second call before the next turn of the event loop is the same file.
   if (loading)
-    throw new Error("hamur/test: setup was called twice in this file; use buildModuleFixture for a second app")
+    throw new DiagnosticError(
+      "HAMUR_E1328",
+      "hamur/test: setup was called twice in this file; use buildModuleFixture for a second app",
+    )
   const resolved = resolveSetup(options)
   const { beforeAll, afterAll } = hooksOf(resolved.runner)
   // An app still recorded here belongs to an earlier file whose afterAll never ran (every test filtered out, a throw at its top level).

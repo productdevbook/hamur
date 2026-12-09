@@ -2,6 +2,7 @@ import { lstat } from "node:fs/promises"
 import { join, relative, resolve, sep } from "node:path"
 import { findConfigFile, loadConfig } from "../../config/load.ts"
 import { importName } from "../../config/imports.ts"
+import { jsxOf } from "../../build/source-scan.ts"
 import { addModule, addToList } from "../config-edit.ts"
 import { findFirstPartyModule } from "../modules.ts"
 import {
@@ -261,7 +262,9 @@ export const add: Command = {
       await assertNoLinks(root, configFile)
       const source = await Bun.file(configFile).text()
       const next =
-        listEdit.key === "modules" ? addModule(source, listEdit.entry) : addToList(source, listEdit.key, listEdit.entry)
+        listEdit.key === "modules"
+          ? addModule(source, listEdit.entry, jsxOf(configFile))
+          : addToList(source, listEdit.key, listEdit.entry, jsxOf(configFile))
       if (next !== source) plan.edits.push({ path: configFile, content: next })
     }
 

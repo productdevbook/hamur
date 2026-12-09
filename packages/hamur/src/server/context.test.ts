@@ -5,6 +5,7 @@ import type { LazyRoute } from "../app/routes.ts"
 import { defineHandler } from "../runtime/function.ts"
 import { createAppHandler, type AppHandlerOptions } from "../runtime/handler.ts"
 import { markPrerender } from "../shared/prerender.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
 import { stringify } from "../shared/serialize.ts"
 import { defineCachedFunction, cachedHandler } from "./cache.ts"
 import { useEvent, type RequestStore } from "./context.ts"
@@ -322,7 +323,10 @@ test("a prerender request gets its own event, and a server function called on th
       caught.constructor,
       caught.message,
     ]),
-  ).toEqual([TypeError, "A server function called on the server outside a request; pass { event }"])
+  ).toEqual([
+    DiagnosticError,
+    diagnostic("HAMUR_E2097", "A server function called on the server outside a request; pass { event }"),
+  ])
 })
 
 test("a cached function's useEvent().context is empty for every caller, so one visitor's user never reaches another", async () => {

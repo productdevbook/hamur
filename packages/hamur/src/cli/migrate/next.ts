@@ -3,6 +3,7 @@ import {
   applyEdits,
   closing,
   findCalls,
+  jsxOf,
   mask,
   members,
   parseImports,
@@ -382,7 +383,7 @@ function serverSideProps(file: SourceFile): FixResult {
     removed.end += /^[ \t]*\r?\n/.exec(source.slice(removed.end))![0].length
   const edits: Edit[] = [{ ...removed, text: "" }, ...component.edits]
   const after = applyEdits(source, edits)
-  const afterMasked = mask(after)
+  const afterMasked = mask(after, { jsx: jsxOf(path) })
   const afterOutside = withoutImports(afterMasked, parseImports(after, afterMasked))
   const unused: NonNullable<FixResult["unused"]> = []
   for (const statement of statements) {

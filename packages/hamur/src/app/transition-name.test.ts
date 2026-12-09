@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { checkTransitionName } from "./transition-name.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 test("accepts the identifiers an app writes", () => {
   for (const name of [
@@ -47,11 +48,13 @@ test("refuses keywords, an empty string, a leading digit, a lone dash pair and a
     "a\nb",
     "a(b)",
   ]) {
-    expect(() => checkTransitionName(name), name).toThrow(TypeError)
+    expect(() => checkTransitionName(name), name).toThrow(expect.objectContaining({ code: "HAMUR_E3073" }))
   }
 })
 
 test("the message names the offending value", () => {
-  expect(() => checkTransitionName("1x")).toThrow('transitionName("1x") is not a CSS identifier')
-  expect(() => checkTransitionName("")).toThrow('transitionName("") is not a CSS identifier')
+  expect(() => checkTransitionName("1x")).toThrow(
+    diagnostic("HAMUR_E3073", 'transitionName("1x") is not a CSS identifier'),
+  )
+  expect(() => checkTransitionName("")).toThrow(diagnostic("HAMUR_E3073", 'transitionName("") is not a CSS identifier'))
 })

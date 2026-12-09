@@ -1,8 +1,11 @@
 import { $, type QRL } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
 import { createRouterApi } from "hamur/adapter"
-import type { RouterApi } from "hamur/adapter"
+import type { HandlerReference, RouterApi } from "hamur/adapter"
 import { clientContext } from "./client-context.ts"
+
+/** `refresh()`, `refresh(key)` and `refresh(fn, input?)` in one signature: a `QRL` keeps the last overload only. */
+type RefreshCall = (target?: string | readonly string[] | HandlerReference, input?: unknown) => Promise<void>
 
 /** What `useRouter()` gives: the six methods as QRLs, so a `$` that captures the router serializes, and `revalidation` as a store field. */
 export interface QwikRouter {
@@ -11,7 +14,7 @@ export interface QwikRouter {
   back: QRL<RouterApi["back"]>
   forward: QRL<RouterApi["forward"]>
   prefetch: QRL<RouterApi["prefetch"]>
-  refresh: QRL<RouterApi["refresh"]>
+  refresh: QRL<RefreshCall>
   /** `"loading"` while `refresh()` runs. */
   readonly revalidation: "idle" | "loading"
 }
@@ -38,9 +41,7 @@ const forward = $(() => routerApi().then((router) => router.forward()))
 const prefetch = $(((to, options) =>
   routerApi().then((router) => router.prefetch(to, options))) as RouterApi["prefetch"])
 const refresh = $(((...args: unknown[]) =>
-  routerApi().then((router) =>
-    (router.refresh as (...given: unknown[]) => Promise<void>)(...args),
-  )) as RouterApi["refresh"])
+  routerApi().then((router) => (router.refresh as (...given: unknown[]) => Promise<void>)(...args))) as RefreshCall)
 
 /** The store behind `useRouter()`; the app's root writes `revalidation` on each change of the navigator's state. */
 export type RouterStore = Omit<QwikRouter, "revalidation"> & { revalidation: "idle" | "loading" }

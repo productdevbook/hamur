@@ -70,7 +70,7 @@ export function readNotifications(
         "HAMUR_E6807",
         `${shown}: a notification name segment holds A-Z, a-z, 0-9, _ and - (got ${JSON.stringify(bad)})`,
       )
-    const keys = defaultCallKeys(readFileSync(file, "utf8"), "defineNotification")
+    const keys = defaultCallKeys(readFileSync(file, "utf8"), "defineNotification", false)
     if (!keys) throw new DiagnosticError("HAMUR_E6802", `${shown} must default-export defineNotification({ ... })`)
     if (keys.includes("..."))
       throw new DiagnosticError(

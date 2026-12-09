@@ -1,6 +1,4 @@
-import { diagnostic } from "./diagnostic-link.ts"
-
-export { DOCS_URL, diagnostic, diagnosticURL } from "./diagnostic-link.ts"
+export { DOCS_URL, DiagnosticError, diagnostic, diagnosticURL } from "./diagnostic-link.ts"
 
 /** One row per diagnostic code; append-only, a row nothing writes any more is retired, never removed. */
 export interface DiagnosticRow {
@@ -1786,6 +1784,57 @@ export const DIAGNOSTICS = {
     cause:
       "`hamur` runs under a Bun older than the minimum. An older Bun lacks APIs Hamur calls, and would fail on the first of them with that API's own message.",
     fix: "Run `bun upgrade`, or install a newer Bun, then run the command again.",
+  },
+  HAMUR_E0252: {
+    title: "An option of server.graphql has the wrong type",
+    messages: [
+      "server.graphql must be true, false or an object",
+      "server.graphql.<option> must be a boolean",
+      "server.graphql.limits must be an object",
+      "server.graphql.cost must be an object of schema coordinate to cost",
+      "server.graphql.cache must be an object",
+    ],
+    cause: "`server.graphql`, or one of its options, is not the type the option takes.",
+    fix: "Give the option the type the message names in `hamur.config.ts`.",
+  },
+  HAMUR_E0253: {
+    title: "server.graphql.path is not a path",
+    messages: ['server.graphql.path must start with "/", hold no "?" or "#"; got <value>'],
+    cause: "`server.graphql.path` does not start with `/`, or holds a `?` or `#`, so it cannot name a route.",
+    fix: 'Write the path as `"/graphql"` does: a `/`, then the segments.',
+  },
+  HAMUR_E0254: {
+    title: "The GraphQL and OpenAPI endpoints share a path",
+    messages: ["server.graphql.path and server.openapi.path are both <path>; they must differ"],
+    cause: "`server.graphql.path` and `server.openapi.path` are the same, so one route would answer both.",
+    fix: "Give one of the two options another path.",
+  },
+  HAMUR_E0255: {
+    title: "A value of server.graphql is out of range",
+    messages: [
+      'server.graphql.documents must be "any" or "trusted"; got <value>',
+      "server.graphql.limits.<limit> must be a positive integer or false; got <value>",
+      "server.graphql.limits.<limit> must be a positive integer; got <value>",
+      "server.graphql.cost[<coordinate>] must be a number of 0 or more; got <value>",
+      "server.graphql.cache.documents must be an integer of 0 or more; got <value>",
+      "server.graphql.heartbeat must be false or an integer from 0 to 2147483647 milliseconds; got <value>",
+    ],
+    cause:
+      "The type is right but the value is not one the option takes: an unknown `documents` mode, a limit that is not a positive integer, a negative cost, a bad cache size or heartbeat.",
+    fix: "Change the value to one the message allows.",
+  },
+  HAMUR_E0256: {
+    title: "The GraphQL document limit is above the body limit",
+    messages: ["server.graphql.limits.documentBytes (<bytes>) is above server.maxBodySize (<bytes>)"],
+    cause:
+      "`server.graphql.limits.documentBytes` is larger than `server.maxBodySize`, so a body that passes the first limit would be refused by the second.",
+    fix: "Lower `documentBytes`, or raise `server.maxBodySize`.",
+  },
+  HAMUR_E0257: {
+    title: "A GraphQL cost key is not a schema coordinate",
+    messages: ['server.graphql.cost key <key> is not a schema coordinate; use "Type" or "Type.field"'],
+    cause: "A key of `server.graphql.cost` is not a type name or a `Type.field` pair of the schema.",
+    fix: 'Write each key as `"Type"` or `"Type.field"`.',
   },
   HAMUR_E1001: {
     title: "A page file has the name of a metadata file",
@@ -3579,6 +3628,716 @@ export const DIAGNOSTICS = {
       "An `.mdx` page has a line `export const meta`. The build writes an MDX page's `meta` from its frontmatter, as for a Markdown page.",
     fix: "Move `layout` and the keys of `meta` into the frontmatter (`layout: wide`, `meta:` with the keys under it) and remove the export.",
   },
+  HAMUR_E1267: {
+    title: "A kit function is called outside a module",
+    messages: ["hamur/kit used outside a module"],
+    cause:
+      "A function of `hamur/kit` runs where no module or hook is running, for example at the top level of a file or in a callback after `setup` returned.",
+    fix: "Call it in a module's `setup` or in a hook, or keep the context with `useHamur()` in `setup` and run the work through it.",
+  },
+  HAMUR_E1268: {
+    title: "A kit function is called after the server routes were read",
+    messages: [
+      'hamur/kit: <function>() was called in the "<hook>" hook, after server routes were read; call it in setup or in modules:done',
+    ],
+    cause:
+      "A kit function that adds server routes, rules or files runs in a hook that comes after the build read them, so its addition would be lost.",
+    fix: "Call it in `setup` or in the `modules:done` hook.",
+  },
+  HAMUR_E1269: {
+    title: "A kit function is called after the public files were written",
+    messages: [
+      'hamur/kit: <function>() was called in the "<hook>" hook, after the public files were written; call it by prerender:done',
+    ],
+    cause:
+      "`emitPublicAsset` or `emitFile` runs in `build:done`, `dev:ready` or `close`, after the public files were written, so the file would be lost.",
+    fix: "Call it by the `prerender:done` hook.",
+  },
+  HAMUR_E1270: {
+    title: "A kit function is called after the config is frozen",
+    messages: ["hamur/kit: <function>() needs the config unfrozen; call it in setup"],
+    cause:
+      "`addAdapter`, `updateRuntimeConfig`, `setGlobalHead` or `installModule` runs in a hook after `setup`, when the config is frozen.",
+    fix: "Call it in the module's `setup`.",
+  },
+  HAMUR_E1271: {
+    title: "A dev-only kit function is called outside hamur dev",
+    messages: ["hamur/kit: <function> works in hamur dev only"],
+    cause:
+      "`setDevRuntimeConfig` or `resetDevRuntimeConfig` runs in a build, a preview or a test, where no dev server holds the runtime config.",
+    fix: "Call it only when `hamur.options.dev` is true.",
+  },
+  HAMUR_E1272: {
+    title: "A kit function is given a name of the wrong form",
+    messages: ["hamur/kit: <function> name <name> must match <pattern>"],
+    cause:
+      "A name a kit function registers (a tool, transform, server assets, island directive, task, devtools entry, dev process, adapter or highlight language) is empty or not in the form that function takes.",
+    fix: "Write the name in the form the message gives.",
+  },
+  HAMUR_E1273: {
+    title: "A kit function is given a name the core reserves",
+    messages: ["hamur/kit: <function> name <name> is reserved"],
+    cause:
+      "The name is one the core uses itself: the `hamur:` prefix of a transform, `server` for server assets, a built-in island directive, a reserved devtools function prefix or the module name `authz`.",
+    fix: "Choose another name.",
+  },
+  HAMUR_E1274: {
+    title: "A kit name is registered twice",
+    messages: [
+      "hamur/kit: <function> <name> is added twice",
+      "hamur/kit: <function> name <name> is already registered by <module>",
+    ],
+    cause: "Two calls, or two modules, register the same name with the same kit function. A name stands for one entry.",
+    fix: "Register the name once, or give each entry its own name.",
+  },
+  HAMUR_E1275: {
+    title: "A kit function is given a path of the wrong kind",
+    messages: ["hamur/kit: <function> <argument> must be an absolute .ts path"],
+    cause:
+      "A file a kit function takes (a tool, task, door or GraphQL file) is not an absolute path, or has an extension the function does not read.",
+    fix: "Pass an absolute path with the extension the message names, for example one made with `createResolver(import.meta.url).resolve(...)`.",
+  },
+  HAMUR_E1276: {
+    title: "A kit function is given an entry that is neither an absolute path nor a package specifier",
+    messages: ["hamur/kit: <function> <argument> must be an absolute path or a package specifier"],
+    cause: "A log sink, adapter or island directive entry is a relative path or an empty string.",
+    fix: "Pass an absolute path, or a package specifier the app can resolve.",
+  },
+  HAMUR_E1277: {
+    title: "A kit entry cannot be resolved",
+    messages: [
+      "hamur/kit: resolvePath(<id>) from <dir>: <error>",
+      "Island directive <name>: entry <entry> does not resolve from <rootDir>",
+    ],
+    cause: "A path or specifier a kit function takes does not resolve from the app's root or the resolver's directory.",
+    fix: "Fix the path, or install the package the specifier names.",
+  },
+  HAMUR_E1278: {
+    title: "A directory a kit function names does not exist",
+    messages: ["hamur/kit: <function> dir <dir> does not exist"],
+    cause:
+      "The `dir` given to `addPublicAssets` or `addServerAssets` is not a directory, counting from the app's root.",
+    fix: "Create the directory, or fix the path.",
+  },
+  HAMUR_E1279: {
+    title: "A kit function is given an option of the wrong type or value",
+    messages: ["hamur/kit: <function> <option> must be <what> (got <value>)"],
+    cause:
+      "An option of a kit function has a type or a value the function does not take. The message names the function, the option and what it takes.",
+    fix: "Pass the value the message names.",
+  },
+  HAMUR_E1280: {
+    title: "addAdapter names a first-party adapter",
+    messages: ["hamur/kit: addAdapter name <name> is a first-party adapter; install @hamur/adapter-<name>"],
+    cause: "A module registers an adapter under the name of one Hamur ships.",
+    fix: "Install the first-party adapter, or give the adapter another name.",
+  },
+  HAMUR_E1281: {
+    title: "addRouteMiddleware is given an entry it does not take",
+    messages: [
+      "hamur/kit: addRouteMiddleware takes { path, global: true }; export a middleware for some pages from the module's package and import it in the page",
+    ],
+    cause:
+      "`addRouteMiddleware` is called without `global: true`. A module's middleware for some pages is not registered by the kit.",
+    fix: "Pass `{ path, global: true }`, or export the middleware from the module's package and import it in the page.",
+  },
+  HAMUR_E1282: {
+    title: "A setting that holds one value is set twice",
+    messages: [
+      "hamur/kit: a style preprocessor is already set by <module>",
+      "hamur/kit: setLogSink: the log sink is set twice, by module <a> (<file>) and module <b> (<file>)",
+    ],
+    cause:
+      "Two modules, or the config and a module, set the style preprocessor or the log sink. The build uses one of each.",
+    fix: "Set it from one place.",
+  },
+  HAMUR_E1283: {
+    title: "A public file is emitted twice with different bytes",
+    messages: ["hamur/kit: <function> <path> was emitted twice with different bytes"],
+    cause: "`emitPublicAsset` or `emitFile` writes the same path twice, and the data differs.",
+    fix: "Emit the file once, or give the two files different names.",
+  },
+  HAMUR_E1284: {
+    title: "A public file comes from two sources",
+    messages: ["public file <path> comes from <source> and from <source>"],
+    cause: "The same public path is written by two of `public/`, an `addPublicAssets` directory and an emitted file.",
+    fix: "Remove one source or rename its file.",
+  },
+  HAMUR_E1285: {
+    title: "setGlobalHead is given a titleTemplate function",
+    messages: [
+      "hamur/kit: setGlobalHead: app.head.titleTemplate must be a string in hamur.config.ts; use useHead({ titleTemplate }) for a function",
+    ],
+    cause: "`setGlobalHead` receives `titleTemplate` as a function. The config holds a string only.",
+    fix: "Pass a string, or call `useHead({ titleTemplate })` in a component for a function.",
+  },
+  HAMUR_E1286: {
+    title: "A route rule a module or a page sets is not valid",
+    messages: ["hamur/kit: addRouteRules: <problem>", "<problem> (from meta.rules of <file>)"],
+    cause:
+      "A rule given to `addRouteRules`, or the `meta.rules` of a page, is not one the build reads. The message names the pattern and the problem.",
+    fix: "Fix the rule as the message says.",
+  },
+  HAMUR_E1287: {
+    title: "A route key holds an entry list that replaces another rule",
+    messages: [
+      "routeRules[<pattern>] is an entry list in <file>, which replaces the <key> that <file> sets on the same key; a list does not merge, so put the conditional entries under a method key",
+    ],
+    cause:
+      "One source writes the rules of a pattern as a list of entries and another sets an access key on the same pattern. A list does not merge with an object.",
+    fix: "Put the conditional entries under a method key such as `GET /path`.",
+  },
+  HAMUR_E1288: {
+    title: "A dev event has a bad name or data that is not JSON",
+    messages: ["hamur/kit: <problem>", "hamur/kit: useDevChannel().send(<event>): data is not JSON (<problem>)"],
+    cause:
+      "The name of an event of `useDevChannel()` does not have the form `<module>:<event>` or starts with `hamur:`, `bun:` or `vite:`, or the data of `send` or `setDevRuntimeConfig` cannot be written as JSON.",
+    fix: "Name the event `<module>:<event>` and send data that `JSON.stringify` keeps whole.",
+  },
+  HAMUR_E1289: {
+    title: "A dev runtime config edit holds an unsafe key",
+    messages: [
+      "hamur/kit: setDevRuntimeConfig path <path> may not hold the key <key>",
+      "hamur/kit: setDevRuntimeConfig(<path>): value may not hold the key <key>",
+    ],
+    cause: "The path or the value of `setDevRuntimeConfig` holds `__proto__`, `constructor` or `prototype`.",
+    fix: "Rename the key.",
+  },
+  HAMUR_E1290: {
+    title: "A modules entry is not a module",
+    messages: [
+      "Module <label> must be defineModule({ ... }) or a setup function",
+      "Module <name> is a string; import the module and pass it",
+    ],
+    cause:
+      "An entry of `modules` is a string, or an object that is neither `defineModule({ \u2026 })` nor a `setup` function.",
+    fix: "Import the module and pass the value, or wrap a setup function with `defineModule`.",
+  },
+  HAMUR_E1291: {
+    title: "A module is exported by no file",
+    messages: [
+      "<path>[<index>] is a module no file exports; export it from a file of its own for a build in another process",
+    ],
+    cause:
+      "A module in `modules` is defined inline in a file that does not export it, so a build in another process cannot import it again.",
+    fix: "Export the module from a file of its own and import it in the config.",
+  },
+  HAMUR_E1292: {
+    title: "A module needs a module that is not listed",
+    messages: ["Module <name> needs <key>; add it to modules in hamur.config.ts"],
+    cause:
+      "A module lists a dependency in `moduleDependencies` that has no `module` to install and is not in `modules`.",
+    fix: "Add the dependency to `modules` in `hamur.config.ts`, or have the dependency give its `module`.",
+  },
+  HAMUR_E1293: {
+    title: "Modules depend on each other",
+    messages: ["Modules depend on each other: <a> \u2192 <b> \u2192 <a>"],
+    cause: "The `moduleDependencies` of two or more modules form a cycle.",
+    fix: "Remove one of the dependencies in the cycle.",
+  },
+  HAMUR_E1294: {
+    title: "A module does not support the app's framework or preset",
+    messages: [
+      "Module <name> supports <frameworks>; this app uses <framework>",
+      "Module <name> supports the <presets> preset; this build uses <preset>",
+    ],
+    cause: "The `compatibility` of the module does not list the app's `framework`, or the build's `preset`.",
+    fix: "Remove the module, or build with a framework and preset it supports.",
+  },
+  HAMUR_E1295: {
+    title: "A module's onInstall or onUpgrade fails",
+    messages: ["Module <name> onInstall failed: <error>", "Module <name> onUpgrade failed: <error>"],
+    cause:
+      "The `onInstall` or `onUpgrade` hook of a module threw while `hamur dev` ran it. The message ends with the error.",
+    fix: "Fix the error the message ends with.",
+  },
+  HAMUR_E1296: {
+    title: "A module's options do not pass its schema",
+    messages: ["Invalid options for module <name>: <path>: <issue>"],
+    cause: "The options in the config, inline or from a dependent do not pass the `schema` of the module.",
+    fix: "Fix the option at the path the message names.",
+  },
+  HAMUR_E1297: {
+    title: "A log sink file does not default-export defineLogSink",
+    messages: [
+      "hamur/kit: setLogSink: cannot load <file>: <error>",
+      "<file> must default-export defineLogSink(\u2026)",
+    ],
+    cause:
+      "The file given to `setLogSink` cannot be imported, or its default export is not the function `defineLogSink(\u2026)` returns.",
+    fix: "Make the file default-export `defineLogSink(\u2026)`.",
+  },
+  HAMUR_E1298: {
+    title: "A highlight language's tokens do not join to the code",
+    messages: [
+      "addHighlightLanguage: the tokens of <name> must join, with a newline between lines, to the code of the block",
+    ],
+    cause:
+      "The `tokenize` function of a language returned tokens whose text, with a newline between lines, differs from the code it was given.",
+    fix: "Return every character of the code in a token.",
+  },
+  HAMUR_E1299: {
+    title: "addServer is called by a module without a name",
+    messages: ["addServer(file) needs meta.name in defineModule"],
+    cause: "A module calls `addServer` and its `defineModule` has no `meta.name`, which names the door.",
+    fix: "Set `meta.name` in `defineModule`.",
+  },
+  HAMUR_E1300: {
+    title: "Markdown nests too deep",
+    messages: ["Markdown nests more than 1000 elements deep"],
+    cause:
+      "A Markdown document nests lists, quotes or other elements more than 1000 deep, which `parseMarkdown` refuses so the tree it reads stays within the stack.",
+    fix: "Nest the document less deep. Markdown from users can be cut or refused before it is parsed.",
+  },
+  HAMUR_E1301: {
+    title: "A Markdown frontmatter is not valid YAML",
+    messages: ["frontmatter: <message>"],
+    cause:
+      "The block between the two `---` lines at the top of a Markdown document does not parse as YAML. The message names the line after the longest part of it that parses; a frontmatter too long to search that way names the file alone.",
+    fix: "Fix the YAML on the line the message names, or the line just before it.",
+  },
+  HAMUR_E1302: {
+    title: "An adapter cannot be found",
+    messages: [
+      'Cannot find the adapter "<specifier>" from <directory>. Install it with: bun add @hamur/adapter-<framework>',
+      'Cannot find the adapter "<specifier>" from <directory>, which addAdapter registered for framework "<framework>"',
+    ],
+    cause:
+      "The adapter package of `framework`, or the one a module registered with `addAdapter`, does not resolve from the app.",
+    fix: "Install the package the message names, or fix the specifier the module passes to `addAdapter`.",
+  },
+  HAMUR_E1303: {
+    title: "An adapter has another contract than this Hamur",
+    messages: [
+      "<adapter> (<file>) sets no contract; this hamur supports adapter contract <contract>",
+      "Adapter <name> (<file>) implements contract <contract>; this hamur supports <contract>",
+    ],
+    cause:
+      "The adapter was written for another version of the adapter contract than the one this Hamur reads, or sets none.",
+    fix: "Install the adapter version that matches this Hamur, or update Hamur to the version the adapter needs.",
+  },
+  HAMUR_E1304: {
+    title: "An adapter does not export what defineAdapter returns",
+    messages: [
+      "<specifier> (<file>) must default-export the object returned by defineAdapter()",
+      "<specifier> (<file>) <problem with its hooks>",
+    ],
+    cause:
+      "The module's default export is not the object `defineAdapter()` returns, or its `hooks` are not the shape the contract takes.",
+    fix: "Export the result of `defineAdapter()` as the default export and give it hooks as the message says.",
+  },
+  HAMUR_E1305: {
+    title: "An adapter is not the one the config selects",
+    messages: ['<specifier> declares name "<name>" but the config selects framework "<framework>"'],
+    cause: "The adapter that loads under `framework` declares another `name`.",
+    fix: "Set `framework` to the adapter's name, or point it at the adapter of that framework.",
+  },
+  HAMUR_E1306: {
+    title: "The packages an adapter needs are not installed",
+    messages: [
+      "<adapter> needs packages that are not installed in <directory>: <packages>. Install them with: bun add <packages>",
+    ],
+    cause: "The adapter lists peer packages (the UI library and its compiler) that do not resolve from the app.",
+    fix: "Install the packages the message lists.",
+  },
+  HAMUR_E1307: {
+    title: "experimental.islands.libraries lists a library that cannot render islands",
+    messages: [
+      'experimental.islands.libraries lists angular: Angular islands need framework "angular"',
+      "@hamur/adapter-<library> is not installed; experimental.islands.libraries lists <library>",
+      "experimental.islands.libraries lists <library>, whose adapter renders no islands",
+    ],
+    cause:
+      "A library of `experimental.islands.libraries` is Angular, has no adapter installed, or has an adapter without `islandEntry`.",
+    fix: "Remove the library from the list, or install an adapter that renders islands.",
+  },
+  HAMUR_E1308: {
+    title: "Two island libraries compile the same file extension",
+    messages: [
+      "experimental.islands.libraries lists <library> and <library>, which both compile <extension>; an island file could be either",
+    ],
+    cause:
+      "Two libraries of `experimental.islands.libraries` share a file extension, so Hamur cannot tell which one an island file belongs to.",
+    fix: "Keep one of the two libraries in the list.",
+  },
+  HAMUR_E1309: {
+    title: "The wrangler binding proxy cannot start",
+    messages: ["<wrangler> does not export getPlatformProxy", "wrangler's getPlatformProxy failed under Bun: <reason>"],
+    cause:
+      "`hamur dev` reads the Cloudflare bindings through wrangler's `getPlatformProxy`, and the installed wrangler lacks it or the call failed.",
+    fix: "Install a wrangler version that exports `getPlatformProxy`, and fix the reason the message gives.",
+  },
+  HAMUR_E1310: {
+    title: "The dev certificate is being written by another process",
+    messages: ["Another hamur dev is writing the dev certificate (<file>); remove the file if none runs"],
+    cause:
+      "A lock file next to the dev certificate exists, left by a `hamur dev` that is writing it, or by one that stopped before it finished.",
+    fix: "Wait for the other `hamur dev`, or remove the file the message names when none runs.",
+  },
+  HAMUR_E1311: {
+    title: "A dev handler returned something that is not a response",
+    messages: ["it returned neither a Response nor undefined"],
+    cause: "A handler a module added for `hamur dev` returned a value other than a `Response` or `undefined`.",
+    fix: "Return a `Response`, or `undefined` to let the next handler answer.",
+  },
+  HAMUR_E1312: {
+    title: "The --qr code cannot be made",
+    messages: [
+      '--qr needs a wildcard host; pass --host or set devServer.host to "0.0.0.0"',
+      "--qr found no network address to encode",
+    ],
+    cause:
+      "`--qr` encodes the address of the dev server on the local network, and the server listens on one host only, or the machine has no network address.",
+    fix: 'Start `hamur dev` with `--host`, or set `devServer.host` to `"0.0.0.0"`, and connect the machine to a network.',
+  },
+  HAMUR_E1313: {
+    title: "The inspector port is in use",
+    messages: ["Inspector port <port> is in use; pass --inspect=<port>"],
+    cause: "Another process listens on the port `--inspect` asked for.",
+    fix: "Pass `--inspect=<port>` with a free port.",
+  },
+  HAMUR_E1314: {
+    title: "createDevMiddleware did not start under the generated config",
+    messages: ["createDevMiddleware needs Bun to start with the generated config: run bun --config=<file> <file>"],
+    cause:
+      "`createDevMiddleware` needs the bundler plugins of the generated `bunfig`, and Bun was started without them.",
+    fix: "Start the process with `bun --config=<file>`, as the message gives it.",
+  },
+  HAMUR_E1315: {
+    title: "devServer.https is not a certificate setting",
+    messages: [
+      "devServer.https must be a boolean or { key, cert, ca?, passphrase? }",
+      "devServer.https.<name> must be PEM text or a file path",
+    ],
+    cause:
+      "`devServer.https` is neither a boolean nor an object with `key` and `cert`, or one of its fields is neither PEM text nor a file path.",
+    fix: "Set `devServer.https` to `true`, or give `key` and `cert` as PEM text or file paths.",
+  },
+  HAMUR_E1316: {
+    title: "A dev event cannot be sent to the page",
+    messages: [
+      "hamur/kit: <problem with the event name>",
+      "hamur/kit: client.send(<name>): data is not JSON (<problem>)",
+    ],
+    cause:
+      "The handler of a dev event called `client.send` with a name the dev channel does not accept, or with data that is not JSON.",
+    fix: "Send a name of the allowed form, and data that `JSON.stringify` keeps whole.",
+  },
+  HAMUR_E1317: {
+    title: "A page's frontmatter cannot be read",
+    messages: [
+      "frontmatter is not closed by a --- line",
+      "frontmatter: <YAML problem>",
+      "frontmatter must be a mapping (got <type>)",
+      "frontmatter: alias *<name> makes a cycle; the value must be JSON",
+    ],
+    cause:
+      "The block between the two `---` lines of a Markdown page is not closed, is not valid YAML, is not a mapping, or holds an alias that points at itself.",
+    fix: "Fix the frontmatter as the message says.",
+  },
+  HAMUR_E1318: {
+    title: "The markdown:highlight hook returned a value Hamur cannot place",
+    messages: ["markdown:highlight returned <type>; return a Markdown AST node, an HTML string or undefined"],
+    cause: "A `markdown:highlight` hook returned `null`, an array or another type for a code block.",
+    fix: "Return a Markdown AST node, an HTML string or `undefined`.",
+  },
+  HAMUR_E1319: {
+    title: "markdown.highlight.theme is not a theme",
+    messages: ["markdown.highlight.theme: <name> is not a theme (have: <names>)"],
+    cause: "`markdown.highlight.theme` names a light or dark theme the highlighter does not ship.",
+    fix: "Use one of the theme names the message lists.",
+  },
+  HAMUR_E1320: {
+    title: "parseMarkdown runs where Bun's Markdown parser is missing",
+    messages: ["parseMarkdown runs at build or on the bun preset"],
+    cause: "`parseMarkdown` needs `Bun.markdown` and `Bun.YAML`, which only the build and the `bun` preset run on.",
+    fix: "Parse the Markdown at build time, or run on the `bun` preset.",
+  },
+  HAMUR_E1321: {
+    title: "A Markdown plugin left a node the Markdown AST has no form for",
+    messages: ["<plugin> left a <type> node, which the Markdown AST has no form for"],
+    cause: "A remark or rehype plugin put a node of a type Hamur does not read into the tree.",
+    fix: "Make the plugin produce only standard Markdown or HTML nodes.",
+  },
+  HAMUR_E1322: {
+    title: "A component in a Markdown page is written wrongly",
+    messages: [
+      '<name>: "<name>" is a Markdown element; give the component another name',
+      "<attributes> is not closed by }",
+      "<colons> closes no component",
+      "{% /<name> %} closes no component",
+      "{% /<name> %} closes {% <name> %}",
+      "#<name> is a slot and needs an enclosing component",
+      "<problem with the attributes>",
+      "components and spans nest more than 64 levels deep",
+    ],
+    cause:
+      "A component, a slot or an attribute list in a Markdown page breaks the syntax Hamur reads, or a component takes the name of a Markdown element. The message names the line.",
+    fix: "Fix the component as the message says.",
+  },
+  HAMUR_E1323: {
+    title: "The props of a component in a Markdown page are not a mapping",
+    messages: ["<component> props: <YAML problem>", "<component> props must be a mapping (got <type>)"],
+    cause: "The YAML props of a component in a Markdown page are not valid YAML, or are an array or a scalar.",
+    fix: "Write the props as a YAML mapping of names to values.",
+  },
+  HAMUR_E1324: {
+    title: "A code fence's line list is not numbers and ranges",
+    messages: ["fence {<list>}: a line list holds numbers and ranges (got <part>)"],
+    cause:
+      "The `{...}` of a code fence names a line that is not a number, a range of two numbers, or a range that runs backwards.",
+    fix: "Write the list as numbers and ranges, such as `{1,3-5}`.",
+  },
+  HAMUR_E1325: {
+    title: "A server file's method is not an HTTP method",
+    messages: [
+      "<field> is an empty list; give at least one method or leave it out to answer every method",
+      "<field> <name> is not a method; use <methods>",
+    ],
+    cause: "The `method` a server file exports is an empty list, or names something that is not an HTTP method.",
+    fix: "Give one or more of the HTTP methods the message lists, or leave `method` out.",
+  },
+  HAMUR_E1326: {
+    title: "A server file's route is not a route",
+    messages: [
+      '<field> must start with "/" (got <route>)',
+      '<field> <route> uses "<segment>"; name the segment (":id") or end the route with "/**"',
+      "<field>: <problem with the pattern>",
+    ],
+    cause:
+      "The `route` a server file exports does not start with `/`, has an unnamed wildcard segment or is not a valid pattern.",
+    fix: 'Write the route from `/`, with named segments (`":id"`) and `"/**"` at the end for the rest of the path.',
+  },
+  HAMUR_E1327: {
+    title: "A hamur/test function runs before the test app is ready",
+    messages: [
+      "hamur/test: <function> ran before setup finished; call it inside a test or a hook",
+      "hamur/test: <function>() found no test app; call setup() at the top of this file",
+    ],
+    cause:
+      "A helper of `hamur/test` runs at the top level of the test file, before `setup()` finished, or in a file that never called `setup()`.",
+    fix: "Call `setup()` at the top of the file and use the helper inside a test or a hook.",
+  },
+  HAMUR_E1328: {
+    title: "setup is called twice in one test file",
+    messages: ["hamur/test: setup was called twice in this file; use buildModuleFixture for a second app"],
+    cause: "A test file holds one test app, and `setup()` ran a second time in it.",
+    fix: "Call `setup()` once per file, and use `buildModuleFixture` for a second app.",
+  },
+  HAMUR_E1329: {
+    title: "A test app function does not fit the server mode",
+    messages: [
+      'hamur/test: url() needs a port; call setup({ browser: true }) or use server "bun" or "node"',
+      'hamur/test: getServerLogs() reads a server process; with server "in-process" the server logs to this process',
+    ],
+    cause:
+      'With `server: "in-process"` the app has no port and no server process of its own, which `url()` and `getServerLogs()` need.',
+    fix: 'Use `server: "bun"` or `"node"`, or `setup({ browser: true })`, or read the logs of this process.',
+  },
+  HAMUR_E1330: {
+    title: "A hamur/test function needs bun test",
+    messages: [
+      "@hamur/test-utils: mockComponent needs bun test",
+      "hamur/test: <function> needs bun test",
+      'hamur/test: server "in-process" needs bun test; use "node" or "bun"',
+    ],
+    cause:
+      "The function replaces modules or runs the app in this process, which only `bun test` can do, and the tests run under another runner.",
+    fix: 'Run the tests with `bun test`, or use `server: "node"` or `"bun"` where the function allows it.',
+  },
+  HAMUR_E1331: {
+    title: "vitest runs hamur/test without globals",
+    messages: [
+      "hamur/test: setup under vitest needs globals: true in the vitest config",
+      "hamur/test: forEachAdapter under vitest needs globals: true in the vitest config",
+    ],
+    cause:
+      "`hamur/test` registers its hooks on the global `beforeAll` and `afterAll`, which vitest only defines with `globals: true`.",
+    fix: "Set `globals: true` in the vitest config.",
+  },
+  HAMUR_E1332: {
+    title: "A browser backend cannot be used",
+    messages: [
+      'hamur/test: backend must be "chrome", "webkit" or "cdp" (got <value>)',
+      'hamur/test: backend "webkit" runs on macOS only',
+      'hamur/test: backend "chrome" needs Bun.WebView; use backend "cdp" outside bun',
+      'hamur/test: page.requests needs backend "chrome" or "cdp"',
+    ],
+    cause:
+      "The `backend` asked for is not one of the three, does not run on this platform or runtime, or lacks the feature that was called.",
+    fix: 'Choose a `backend` of `"chrome"`, `"webkit"` or `"cdp"` that the platform runs, as the message says.',
+  },
+  HAMUR_E1333: {
+    title: "No browser is installed for the browser tests",
+    messages: ["hamur/test: no browser found; set BUN_CHROME_PATH or install Chrome"],
+    cause: "The browser tests found no Chrome or Chromium on the machine.",
+    fix: "Install Chrome, or set `BUN_CHROME_PATH` to its binary.",
+  },
+  HAMUR_E1334: {
+    title: "The browser did not start",
+    messages: [
+      "Chrome exited with <code> before printing its DevTools URL:\n<output>",
+      "Chrome did not print its DevTools URL within <ms> ms:\n<output>",
+    ],
+    cause:
+      "The Chrome process the CDP client started exited, or printed no DevTools address in time. Its output follows in the message.",
+    fix: "Read the output in the message; install a Chrome that starts on this machine, or set `BUN_CHROME_PATH`.",
+  },
+  HAMUR_E1335: {
+    title: "A step in the browser failed or timed out",
+    messages: [
+      "<url>: <error>",
+      "<selector> left the document before the click",
+      "hamur/test: <page> did not hydrate within <ms> ms (readyState <state>, history.state has no hamurKey)",
+      "hamur/test: <page> did not load within <ms> ms",
+      "hamur/test: <function>() did not leave <url> within <ms> ms",
+      "hamur/test: <function>(<selector>) found no element within <ms> ms",
+      "hamur/test: <path> did not load: <reason>",
+      "hamur/test: evaluate(<script>) threw: <reason>",
+    ],
+    cause:
+      "A page of the test app did not load, hydrate, leave its URL or show an element in time, an element vanished before a click, or a script run in the page threw.",
+    fix: "Read the message: fix the page, the selector or the script, or wait for a state the page reaches.",
+  },
+  HAMUR_E1336: {
+    title: "A page is used after it was closed",
+    messages: ["hamur/test: the page is closed"],
+    cause: "A test calls a method of a page after the page or the test app closed.",
+    fix: "Open a new page, or finish the calls before the test ends.",
+  },
+  HAMUR_E1337: {
+    title: "A setup option of hamur/test is not valid",
+    messages: [
+      "hamur/test: dev: true runs hamur dev in a child process; leave server unset",
+      'hamur/test: server must be "in-process", "bun" or "node" (got <value>)',
+      "hamur/test: setup builds into a temp dir; remove overrides.<key>",
+      "hamur/test: dotenv must be true, false or a file path (got <value>)",
+      'hamur/test: storage must be "app" or "memory" (got <value>)',
+      "hamur/test: overrides must be JSON for a build in another process; <problem>",
+      'hamur/test: HAMUR_TEST_TARGET must be "server" or "client" (got <value>)',
+    ],
+    cause:
+      "An option of `setup()`, or the `HAMUR_TEST_TARGET` variable, holds a value `hamur/test` does not take, or two options contradict.",
+    fix: "Change the option as the message says.",
+  },
+  HAMUR_E1338: {
+    title: "The preset cannot serve the test app",
+    messages: [
+      'hamur/test: preset <name> builds no server; use server "in-process"',
+      'hamur/test: server "node" runs .output/server/index.mjs with node; build it with preset "node" (got <name>)',
+    ],
+    cause: "The `preset` of the test app writes no server, or no Node server, for the `server` the test asked for.",
+    fix: 'Use `server: "in-process"`, or build with the `node` preset for `server: "node"`.',
+  },
+  HAMUR_E1339: {
+    title: "The test app's process failed",
+    messages: [
+      "hamur/test: <label> exited with <code>:\n<output>",
+      "hamur/test: the test app did not answer on <origin> within <ms> ms:\n<output>",
+      "hamur/test: the test app was closed before it started",
+      "hamur/test: the test build failed:\n<output>",
+    ],
+    cause:
+      "The process that builds or serves the test app exited, did not answer in time, was closed during start, or its build failed. The output follows in the message.",
+    fix: "Read the output in the message and fix the build or the server it reports.",
+  },
+  HAMUR_E1340: {
+    title: "An argument of registerEndpoint, mockEvent or callHandler is not valid",
+    messages: [
+      'hamur/test: registerEndpoint needs a route pattern such as "/api/x" (got <value>)',
+      "hamur/test: registerEndpoint needs a function of the event or { handler } (got <value>)",
+      'hamur/test: mockEvent needs a path such as "/api/x" or a Request (got <value>)',
+      "hamur/test: mockEvent cannot send a body with GET",
+      "hamur/test: callHandler needs a handler made by defineHandler (got a server function stub with no definition here)",
+      "hamur/test: callHandler cannot call the websocket handler <route>; test it against setup with a WebSocket",
+      "hamur/test: callHandler needs a handler of defineHandler or a function of the event (got <value>)",
+    ],
+    cause:
+      "The route, handler, path or body given to one of these helpers is not the form it takes, or the handler is a kind it cannot call.",
+    fix: "Pass the argument the message names.",
+  },
+  HAMUR_E1341: {
+    title: "A component or route path does not resolve",
+    messages: [
+      "@hamur/test-utils: mockComponent <path> does not resolve from <directory>",
+      "@hamur/test-utils: mockComponent <path> replacement <path> does not resolve from <directory>",
+      "hamur/test: mountSuspended <path> does not resolve from <directory>",
+      "hamur/test: renderComponent <path> does not resolve from <directory>",
+    ],
+    cause: "The module path given to a mock, `mountSuspended` or `renderComponent` names no file under the app.",
+    fix: "Give a path that resolves from the app's root directory.",
+  },
+  HAMUR_E1342: {
+    title: "A test route does not start with a slash",
+    messages: [
+      'hamur/test: mountSuspended route must be a path starting with "/" (got <value>)',
+      'hamur/test: renderComponent route must be a path starting with "/" (got <value>)',
+      'hamur/test: createRouteStub route path must start with "/" (got <value>)',
+    ],
+    cause: "The `route` given to `mountSuspended`, `renderComponent` or `createRouteStub` is not a path.",
+    fix: 'Write the route as a path that starts with `"/"`.',
+  },
+  HAMUR_E1343: {
+    title: "A route stub is not valid",
+    messages: [
+      "hamur/test: createRouteStub has the path <path> twice",
+      "hamur/test: createRouteStub route <path> needs a component",
+      "hamur/test: createRouteStub initialURL <url> matches no route",
+      "hamur/test: createRouteStub <id> is not known to this process",
+    ],
+    cause:
+      "The records of `createRouteStub` repeat a path, lack a component, or the stub or its start URL matches none of them.",
+    fix: "Give each route a different path and a component, and start at a URL one of them matches.",
+  },
+  HAMUR_E1344: {
+    title: "A render helper is called with something it cannot render",
+    messages: [
+      'hamur/test: <function> renders on the server; unset HAMUR_TEST_TARGET or set it to "server"',
+      "hamur/test: renderComponent params.<name> is not a segment of route <route>",
+      "hamur/test: renderPage data replaces the loader of a page; <path> has no load",
+      "hamur/test: renderComponent component must be a module path, a component or a route stub (got <type>)",
+      "hamur/test: this route table renders only inside renderComponent",
+    ],
+    cause:
+      "A render helper got a `params` key the route does not have, `data` for a page with no loader, a value that is no component, or runs under the client target.",
+    fix: "Pass the arguments the message names.",
+  },
+  HAMUR_E1345: {
+    title: "The test preload serves another app",
+    messages: [
+      "hamur/test: the test preload serves <directory>; run the tests of <directory> in their own bun test run",
+    ],
+    cause: "One `bun test` process loads the preload for two apps, and the preload serves only the first.",
+    fix: "Run the tests of each app in their own `bun test` run.",
+  },
+  HAMUR_E1346: {
+    title: "A module fixture cannot be built",
+    messages: [
+      "hamur/test: buildModuleFixture rootDir <directory> does not exist",
+      "hamur/test: forEachAdapter found no library directory in <directory>; expected react, vue, preact, svelte, solid or html",
+    ],
+    cause:
+      "The `rootDir` of `buildModuleFixture` is missing, or `forEachAdapter` found no library folder under the fixture.",
+    fix: "Create the directory, or give the fixture a folder for each library.",
+  },
+  HAMUR_E1347: {
+    title: "The fake clock cannot be used here",
+    messages: [
+      'hamur/test: useFakeTime moves the clock of this process; the test app runs in a "<server>" process, use server "in-process"',
+      "hamur/test: useFakeTime is already active; call restore() first",
+      "hamur/test: advance needs milliseconds of 0 or more (got <value>)",
+    ],
+    cause:
+      "`useFakeTime` was called while it is active or for an app in another process, or `advance` got a negative or non-numeric value.",
+    fix: 'Call `restore()` before starting it again, use `server: "in-process"`, and advance by a number of 0 or more.',
+  },
+  HAMUR_E1348: {
+    title: "A Markdown page holds a character Hamur reserves",
+    messages: ["U+<code point> is reserved by Hamur's Markdown pre-pass"],
+    cause:
+      "The page contains one of the noncharacters U+FDD0 to U+FDD2, which the Markdown pre-pass uses as its own markers.",
+    fix: "Remove the character from the page.",
+  },
   HAMUR_E2001: {
     title: "A preset breaks the preset contract",
     messages: ['Preset "<name>" <the problem found>'],
@@ -4179,6 +4938,284 @@ export const DIAGNOSTICS = {
       "The server a node build wrote runs under a Node older than the minimum. The server exits before it listens.",
     fix: "Run the server with Node 24 or newer, or build with a preset for the platform the server runs on.",
   },
+  HAMUR_W2087: {
+    title: "The server output is larger than the preset's platform takes",
+    messages: ["The server output is <size>; <preset> takes at most <limit> (<source>). Largest files: <five>"],
+    cause:
+      "The files the build wrote for the server, measured as the platform measures them (the file sizes, or their gzip sizes), add up to more than the preset's platform deploys. The message names the limit, the page that states it and the five largest files.",
+    fix: "Make the largest files smaller: split or drop a dependency, leave out assets the server reads, or turn off source maps. Or deploy on a preset whose platform takes more.",
+  },
+  HAMUR_W2088: {
+    title: "A cached render reads what the cache fork drops",
+    messages: [
+      '<route> read <what> in a cached render, which drops it; list it in routeRules["<pattern>"].cache.varies or read it outside the cached render',
+    ],
+    cause:
+      "A route rule that caches its answers (`cache`, `swr` or `isr`) renders on a fork of the request that carries only the headers `cache.varies` lists, so a read of the cookie, another header, the session, the client address, the user agent or the geolocation answers nothing and every visitor gets the same answer.",
+    fix: "List the header in `cache.varies`, or read it outside the cached render.",
+  },
+  HAMUR_E2089: {
+    title: "A middleware list holds something defineMiddleware did not make",
+    messages: [
+      "middleware[<index>] of a server function must be defineMiddleware(…)",
+      "middleware[<index>] of <file> must be defineMiddleware(…) or { route, handler }",
+      "handlerMiddleware[<index>] of <file> must be defineMiddleware(…)",
+      "handlerMiddleware must hold only defineMiddleware(…)",
+    ],
+    cause:
+      "An entry of `middleware` of a handler or of `defineServer`, or of a `handlerMiddleware` list, is not the value `defineMiddleware` returns.",
+    fix: "Make each entry with `defineMiddleware`, or with `{ route, handler }` in the `middleware` of `defineServer`.",
+  },
+  HAMUR_E2090: {
+    title: "An option that takes a schema is given something that is not a Standard Schema",
+    messages: [
+      "output must be a Standard Schema",
+      "errors[<status>] must be a Standard Schema",
+      "propsSchema of <component> must be a Standard Schema",
+    ],
+    cause:
+      "`output` or an entry of `errors` of `defineHandler`, or the `propsSchema` of a server component, has no `~standard.validate` function.",
+    fix: "Pass a schema from a library that implements Standard Schema, such as Valibot, Zod or ArkType.",
+  },
+  HAMUR_E2091: {
+    title: "A handler option needs a method the handler does not have",
+    messages: [
+      'cache needs method "GET"',
+      'prerender needs method "GET"',
+      'batch needs method "POST"',
+      'jsonRpc needs method "POST"',
+      'live needs method "GET"',
+      'websocket needs method "GET"',
+    ],
+    cause:
+      "`cache`, `prerender`, `batch`, `jsonRpc`, `live` or `websocket` is set on a handler whose `method` is not the one that option answers.",
+    fix: "Set `method` to the one the message names, or remove the option.",
+  },
+  HAMUR_E2092: {
+    title: "Two options of a handler cannot be used together",
+    messages: [
+      "authorize cannot be used with cache or prerender: a stored answer is not checked",
+      "raw cannot be used with cache: a raw answer is not stored",
+      "route cannot be used with batch: a route answers one call",
+      "events cannot be used with output: a route has one success body",
+      "jsonRpc cannot be used with handler, input, output, raw, status, events, cache, prerender, batch or live: its methods answer",
+      "jsonRpc method <name> cannot have route, raw, websocket, batch, live or jsonRpc",
+      "websocket message cannot be used with jsonRpc: the methods answer each message",
+      "websocket cannot be used with input, output, events, raw or status: a socket has hooks, not an answer",
+      "websocket cannot be used with handler: a socket has hooks, not an answer",
+      "live cannot be used with route, raw, websocket, jsonRpc, batch, cache, prerender, output or form: a live handler answers its own stream",
+    ],
+    cause:
+      "A `defineHandler` call sets two options that exclude each other, because one of them stores, checks or answers what the other would produce. The message names the pair and why.",
+    fix: "Remove one of the two options.",
+  },
+  HAMUR_E2093: {
+    title: "A handler option needs a route",
+    messages: ["status needs route", "events needs route", "jsonRpc needs a route", "websocket needs a route"],
+    cause: "`status`, `events`, `jsonRpc` or `websocket` is set on a handler that has no `route`.",
+    fix: "Give the handler a `route`, or remove the option.",
+  },
+  HAMUR_E2094: {
+    title: "A handler's timeout is not a number of seconds",
+    messages: ["timeout must be a number of seconds above 0 and at most 86400"],
+    cause: "The `timeout` of a handler is not a number above 0 and at most 86400 (one day).",
+    fix: "Set `timeout` to a number of seconds from just above 0 to 86400.",
+  },
+  HAMUR_E2095: {
+    title: "A handler's status is not a success status",
+    messages: ["status must be an integer from 200 to 299"],
+    cause: "The `status` of a handler with a `route` is not an integer from 200 to 299.",
+    fix: "Set `status` to a 2xx status. A handler answers an error by throwing `createError`.",
+  },
+  HAMUR_E2096: {
+    title: "A handler's errors option is not an object of statuses to schemas",
+    messages: [
+      "errors must be an object of statuses to Standard Schemas",
+      "errors key <key> must be a status from 400 to 599",
+    ],
+    cause:
+      "`errors` of a handler is not an object, or a key of it is not an integer status from 400 to 599 written without a sign, a leading zero or an exponent.",
+    fix: "Write `errors` as an object whose keys are error statuses and whose values are Standard Schemas.",
+  },
+  HAMUR_E2097: {
+    title: "A handler is called outside a request",
+    messages: [
+      "<handler> was called in task <task>, which runs outside a request; move the shared code into a function both import",
+      "<handler> called on the server outside a request; pass { event }",
+    ],
+    cause:
+      "Code on the server called a handler where no request is running, such as module scope, a timer or a task, and passed no `event`.",
+    fix: "Call the handler inside a request, or pass `{ event }`. In a task, move the shared code into a function both import.",
+  },
+  HAMUR_E2098: {
+    title: "The methods of jsonRpc are not handlers",
+    messages: [
+      "jsonRpc needs methods: an object of handlers made with defineHandler",
+      "jsonRpc method <name> must be a handler made with defineHandler",
+    ],
+    cause: "`jsonRpc.methods` is not an object, or one of its values is not a handler made with `defineHandler`.",
+    fix: "Make `jsonRpc.methods` an object whose values are made with `defineHandler`.",
+  },
+  HAMUR_E2099: {
+    title: "The maxBatchSize of jsonRpc is not a positive integer",
+    messages: ["jsonRpc maxBatchSize must be a positive integer (got <value>)"],
+    cause: "`jsonRpc.maxBatchSize` is set to something other than a positive integer.",
+    fix: "Set `maxBatchSize` to a positive integer, or remove it for the default.",
+  },
+  HAMUR_E2100: {
+    title: "A live handler is not an async generator function",
+    messages: ["live needs handler to be an async generator function (async function*)"],
+    cause: "A handler with `live` has a `handler` that is not an `async function*`.",
+    fix: "Write the handler as `async function*` and `yield` each value.",
+  },
+  HAMUR_E2101: {
+    title: "A handler has no endpoint to give",
+    messages: [
+      "<handler> has no endpoint: nothing in the client build reaches it. Import it from client code or give it a route",
+    ],
+    cause:
+      "Code reads the `url` of a handler that no client code imports and that has no `route`, so the build wrote no endpoint for it.",
+    fix: "Import the handler from client code, or give it a `route`.",
+  },
+  HAMUR_E2102: {
+    title: "A handler returned a value its output schema refuses",
+    messages: ["<handler> returned a value its output schema refuses: <issue> at <path>"],
+    cause:
+      "The value a handler returned does not pass its `output` schema. The caller sees a plain 500 and the log has the message.",
+    fix: "Return a value the `output` schema accepts, or change the schema.",
+  },
+  HAMUR_E2103: {
+    title: "A middleware calls next() more than once",
+    messages: ["next() called more than once"],
+    cause: "A middleware of a handler or of `defineServer` called `next()` a second time for one request.",
+    fix: "Call `next()` once, and return or await its answer.",
+  },
+  HAMUR_E2104: {
+    title: "A batch handler returned the wrong number of results",
+    messages: ["Batch function <handler> returned <count> results for <count> inputs"],
+    cause: "A handler with `batch` returned something other than an array with one result for each input it was given.",
+    fix: "Return an array of the same length as its inputs, in the same order.",
+  },
+  HAMUR_E2105: {
+    title: "A server handler file does not export a defineHandler value",
+    messages: ["<handler> is not defined with defineHandler", "<file> is not defined with defineHandler"],
+    cause:
+      "The server loaded the module of a handler or server route and what it exports is not a value made with `defineHandler`.",
+    fix: "Export the handler as `export const name = defineHandler({ … })`, or as the default export of a route file.",
+  },
+  HAMUR_E2106: {
+    title: "The adapter cannot render an island",
+    messages: ["The <adapter> adapter exports no renderComponent from its server entry, which island pages need"],
+    cause: "The app has an island page and its adapter's server entry does not export `renderComponent`.",
+    fix: "Use an adapter that renders islands, or make the page without islands.",
+  },
+  HAMUR_E2107: {
+    title: "A headers function sets a cookie",
+    messages: ["headers() of <file> returned set-cookie; set a cookie with setCookie in the handler"],
+    cause: "The `headers` export of a page, layout or error page returned a `set-cookie` header.",
+    fix: "Remove `set-cookie` from `headers`; set the cookie with `setCookie` in a handler or a load.",
+  },
+  HAMUR_E2108: {
+    title: "A static page reads the request and the prerender fails",
+    messages: ["<file> reads <what>; a static page cannot read the request (at <function> <file>:<line>)"],
+    cause:
+      "A page with `ensureStatic` reads a cookie, a header, the session or the client address while the prerender runs its load, where no visitor's request exists.",
+    fix: "Move the read to a page that is rendered per request, or remove `ensureStatic` from the route rule.",
+  },
+  HAMUR_E2109: {
+    title: "A rewrite points outside the app's base URL",
+    messages: ["rewrite target <path> resolves outside app.baseURL <baseURL>"],
+    cause:
+      "The `rewrite` of a route rule, or the path a rewrite hands to the server, resolves to another origin or to a path outside `app.baseURL`.",
+    fix: "Rewrite to a path under `app.baseURL`; to send the visitor elsewhere, use a redirect.",
+  },
+  HAMUR_E2110: {
+    title: "A stage of the pipeline ran twice for one request",
+    messages: ["<stage>() ran twice for one request"],
+    cause: "The `fetch` of `defineServer` called one stage of the default pipeline a second time for one request.",
+    fix: "Call each stage at most once.",
+  },
+  HAMUR_E2111: {
+    title: "The fetch of defineServer did not answer a Response",
+    messages: ["defineServer fetch must answer a Response (got <type>)"],
+    cause: "The `fetch` function of `defineServer` returned something other than a `Response`.",
+    fix: "Return a `Response`, or the answer of a stage of the pipeline.",
+  },
+  HAMUR_E2112: {
+    title: "A plugins entry of defineServer is not a plugin",
+    messages: ["plugins[<index>] of <file> must be a function from definePlugin (got <type>)"],
+    cause: "An entry of `plugins` of `defineServer` is not the function `definePlugin` returns.",
+    fix: "Make each entry with `definePlugin`.",
+  },
+  HAMUR_E2113: {
+    title: "A middleware with a client part is listed in middleware of defineServer",
+    messages: [
+      "<file>: middleware[<index>] has a client part, which a request list never runs; list it in handlerMiddleware",
+    ],
+    cause:
+      "An entry of `middleware` of `defineServer` was made with a `client` part, which only a handler's call from the browser runs.",
+    fix: "List the middleware in `handlerMiddleware`, or remove its `client` part.",
+  },
+  HAMUR_E2114: {
+    title: "The error, render or fetch of defineServer is not a function",
+    messages: [
+      "error of <file> must be a function from defineErrorHandler (got <type>)",
+      "render of <file> must be a function from defineRenderHandler (got <type>)",
+      "fetch of <file> must be a function of (request, ctx) such as pipeline(…) (got <type>)",
+    ],
+    cause: "`error`, `render` or `fetch` of `defineServer` is set to a value that is not a function.",
+    fix: "Make `error` with `defineErrorHandler`, `render` with `defineRenderHandler`, and `fetch` with `pipeline(…)` or a function of `(request, ctx)`.",
+  },
+  HAMUR_E2115: {
+    title: "A new URL() asset has no file for its name",
+    messages: ["Unknown asset for new URL(): <key>"],
+    cause:
+      "A `new URL()` whose path is built from a variable is given a name that no file the path can match has, so the build wrote no asset for it.",
+    fix: "Use a name of a file the pattern matches, or add the file.",
+  },
+  HAMUR_E2116: {
+    title: "The page has no root element for the app",
+    messages: ["Hamur root element #<id> not found; check app.rootId"],
+    cause:
+      "The HTML the client runs on has no element with the id `app.rootId`, because a custom document, a proxy or a script removed or renamed it.",
+    fix: "Keep an element with the id `app.rootId` in the document, or set `app.rootId` to the id it has.",
+  },
+  HAMUR_E2117: {
+    title: "refresh() is called with a handler that is not a GET",
+    messages: ["refresh() takes a GET handler; <handler> is <method>"],
+    cause: "`refresh` primes the answer of a read, and the handler it was given has another method.",
+    fix: "Pass a handler whose `method` is `GET`.",
+  },
+  HAMUR_E2118: {
+    title: "A page's meta.ssr is not a rendering mode",
+    messages: [
+      'meta.ssr of <page> must be true, false, "data-only" or a function (got <value>)',
+      'meta.ssr of <page> must return true, false or "data-only" (got <value>)',
+    ],
+    cause:
+      '`meta.ssr` of a page is a value other than `true`, `false`, `"data-only"` or a function, or the function returned one of those other values or a promise.',
+    fix: 'Set `meta.ssr` to `true`, `false` or `"data-only"`, or to a function that returns one of them synchronously.',
+  },
+  HAMUR_E2119: {
+    title: "HAMUR_APP_BASE_URL is not a path",
+    messages: ['HAMUR_APP_BASE_URL must be a path such as "/docs/" (got <value>)'],
+    cause:
+      "`HAMUR_APP_BASE_URL` is set when `experimental.runtimeBaseURL` is on and is not an absolute path: it has no leading `/`, starts with `//`, or holds `?`, `#` or `\\`.",
+    fix: 'Set it to a path such as `"/docs/"`, or unset it to use `app.baseURL`.',
+  },
+  HAMUR_E2120: {
+    title: "HAMUR_ORIGIN is not an origin",
+    messages: ['HAMUR_ORIGIN must be an origin such as "https://example.com" (got <value>)'],
+    cause:
+      "`HAMUR_ORIGIN` is set to something that is not a scheme and host, such as a path or a value without `https://`.",
+    fix: 'Set it to an origin such as `"https://example.com"`, or unset it to use `app.origin`.',
+  },
+  HAMUR_E2121: {
+    title: "HAMUR_APP_CDN_URL is not an absolute URL",
+    messages: ['HAMUR_APP_CDN_URL must be an absolute URL such as "https://cdn.example.com/" (got <value>)'],
+    cause: "`HAMUR_APP_CDN_URL` is set to something that is not an absolute `http` or `https` URL.",
+    fix: 'Set it to a URL such as `"https://cdn.example.com/"`, set it to an empty string for no CDN, or unset it to use `app.cdnURL`.',
+  },
   HAMUR_W3001: {
     title: "A page's transition meta is not a value Hamur reads",
     messages: [
@@ -4301,6 +5338,443 @@ export const DIAGNOSTICS = {
       "`createError` has `statusCode` or `statusMessage`. They are the names of Nuxt's and h3's options; Hamur's are `status` and `statusText`, so the key is ignored and the error answers 500.",
     fix: "Write `status` for `statusCode` and `statusText` for `statusMessage`; `hamur migrate nuxt` rewrites them.",
   },
+  HAMUR_E3018: {
+    title: "fail() is given a status outside 400–499",
+    messages: ["fail() status must be 400–499 (got <status>)"],
+    cause: "`fail(status, data)` of an action got a status that is not an integer from 400 to 499.",
+    fix: "Pass a client-error status, or throw `createError` for a server error.",
+  },
+  HAMUR_E3019: {
+    title: "A function needs the app context on the server",
+    messages: [
+      'useCookie("<name>") needs the app context on the server',
+      "setPageLayout() needs { app } on the server; in route middleware pass ctx",
+      "addRouteMiddleware() needs { app } on the server; pass the plugin's app",
+    ],
+    cause:
+      "`useCookie`, `setPageLayout` or `addRouteMiddleware` ran on the server where no app context is active, such as in a plugin setup or at module level.",
+    fix: "Pass the app, `{ app }`, that the plugin or middleware receives, or call the function while a request renders.",
+  },
+  HAMUR_E3020: {
+    title: "A readonly cookie is set",
+    messages: ['useCookie("<name>") is readonly'],
+    cause: "`set` was called on a `useCookie` ref made with `readonly: true`.",
+    fix: "Remove `readonly`, or do not write the cookie.",
+  },
+  HAMUR_E3021: {
+    title: "A signed cookie is set in the browser",
+    messages: ["signed cookies are written on the server only"],
+    cause: "A cookie with `signed: true` was set in the browser, which holds no signing secret.",
+    fix: "Set the signed cookie in a handler or on the server render.",
+  },
+  HAMUR_E3022: {
+    title: "A dev event has a name or data Hamur cannot send",
+    messages: [
+      'dev event "<event>" is reserved',
+      'dev event "<event>" must be named "<module>:<event>"',
+      'sendDevEvent("<event>"): data is not JSON (<problem>)',
+    ],
+    cause:
+      "`onDevEvent` or `sendDevEvent` got a name that is reserved or not `<module>:<event>`, or `sendDevEvent` got data that `JSON.stringify` cannot write.",
+    fix: "Name the event `<module>:<event>` with a prefix of your own, and send JSON data.",
+  },
+  HAMUR_E3023: {
+    title: "createError() is given a statusText with a line break",
+    messages: ["statusText must not contain CR or LF"],
+    cause:
+      "The `statusText` of `createError` holds a carriage return or a line feed, which cannot be written to a response line.",
+    fix: "Write the text on one line, or put the detail in `message`.",
+  },
+  HAMUR_E3024: {
+    title: "form.for() is given an empty key",
+    messages: ["form.for() key must not be empty"],
+    cause: "`form.for(key)` got an empty string, so it cannot name the fields of the instance.",
+    fix: "Pass a key that is not empty.",
+  },
+  HAMUR_E3025: {
+    title: "A GraphQL mutation or subscription is sent with GET",
+    messages: ["$graphql: the <kind> <operation> cannot be sent with GET"],
+    cause: '`$graphql` got `method: "GET"` for a document that is not a query.',
+    fix: "Send the operation with `POST`, which is the default.",
+  },
+  HAMUR_E3026: {
+    title: "A head attribute has an invalid name",
+    messages: ['Invalid head attribute name "<name>"'],
+    cause:
+      "A head tag got an attribute whose name is not made of letters, digits and `-_:.`; in production the attribute is dropped.",
+    fix: "Rename the attribute.",
+  },
+  HAMUR_E3027: {
+    title: "head.apply() has no document",
+    messages: ["head.apply() needs a document: pass createHead({ document })"],
+    cause: "`head.apply()` ran on a head made without a `document`.",
+    fix: "Pass `createHead({ document })`.",
+  },
+  HAMUR_E3028: {
+    title: "A time option is not a number of milliseconds",
+    messages: [
+      "defineLazyHydrationComponent: time must be a number of milliseconds (got <value>)",
+      "Island <name>: time must be a number of milliseconds (got <value>)",
+    ],
+    cause:
+      "The `time` of a hydration trigger, or of the `on` option of an `Island`, is not a finite number of zero or more.",
+    fix: "Pass a number of milliseconds.",
+  },
+  HAMUR_E3029: {
+    title: "A useHydration key is used twice",
+    messages: ['useHydration key "<key>" is already used'],
+    cause: "Two `useHydration` calls of one app use the same key, so their values would overwrite each other.",
+    fix: "Give each call its own key.",
+  },
+  HAMUR_E3030: {
+    title: "An island's props or options cannot be serialized",
+    messages: [
+      'Island prop "<key>" of <name> cannot be serialized',
+      "Island props of <name> cannot be serialized",
+      "Island <name>: the options of on.<key> cannot be serialized",
+    ],
+    cause:
+      "A prop of an `Island`, or the options of its `on` trigger, holds a value that the payload serializer cannot write, such as a function or a class instance.",
+    fix: "Pass data the payload can hold, and keep functions inside the island's component.",
+  },
+  HAMUR_E3031: {
+    title: "An island's on is not a directive Hamur has",
+    messages: [
+      'Island <name> has on="never", which ships no code; render the component without Island',
+      "Island <name> has on=<value>, which no module adds",
+      'Island <name> has on="<key>", which no module adds',
+      "Island <name> has on=<value>; use load, idle, visible, interaction, only, { media } or { time }",
+    ],
+    cause:
+      "The `on` of an `Island` is `never`, a name that no module added, or a value that is not one of the triggers.",
+    fix: "Use `load`, `idle`, `visible`, `interaction`, `only`, `{ media }` or `{ time }`, or render the component without `Island`.",
+  },
+  HAMUR_E3032: {
+    title: "An island's media is not a media query string",
+    messages: ["Island <name>: media must be a media query string (got <value>)"],
+    cause: "The `media` of the `on` option of an `Island` is not a string.",
+    fix: "Pass a media query string, such as `(min-width: 800px)`.",
+  },
+  HAMUR_E3033: {
+    title: "An island's persist options are not valid",
+    messages: [
+      "Island <name> has persistProps but no persist id",
+      "Island <name>: persist must be a non-empty string (got <value>)",
+    ],
+    cause: "An `Island` has `persistProps` without `persist`, or a `persist` that is not a non-empty string.",
+    fix: "Give `persist` a non-empty string id, and use `persistProps` only with it.",
+  },
+  HAMUR_E3034: {
+    title: "An island is rendered on a fully hydrated page",
+    messages: [
+      'Island <name> on a fully hydrated page: use defineLazyHydrationComponent for a component that hydrates later, or set meta.hydrate: "islands"',
+    ],
+    cause:
+      "An `Island` is rendered on a page whose `meta.hydrate` is not `islands`, so the whole page hydrates and there is no island to ship.",
+    fix: 'Set `meta.hydrate: "islands"` on the page, or use `defineLazyHydrationComponent` for a component that hydrates later.',
+  },
+  HAMUR_E3035: {
+    title: "An island component is outside app/islands/",
+    messages: ["Island component of <file> is not in app/islands/; move it there"],
+    cause: "The component of an `Island` is not a file of `app/islands/`, so the build has no entry for it.",
+    fix: "Move the component into `app/islands/`.",
+  },
+  HAMUR_E3036: {
+    title: 'An island with children has on="only"',
+    messages: [
+      'Island <name> has children and on="only"; children need the island\'s server HTML, so give it another directive',
+    ],
+    cause: 'An `Island` with children uses `on="only"`, which renders no server HTML for the children to stay in.',
+    fix: "Use another trigger, or pass the content as props.",
+  },
+  HAMUR_E3037: {
+    title: "Two islands of a page share a persist id",
+    messages: ['Island persist id "<id>" is used twice'],
+    cause:
+      "Two `Island`s of one page have the same `persist` id, so the browser cannot tell which one keeps its state.",
+    fix: "Give each island its own `persist` id.",
+  },
+  HAMUR_E3038: {
+    title: "An island's library is not in experimental.islands.libraries",
+    messages: ["Island <name> is a <library> island, but experimental.islands.libraries does not list <library>"],
+    cause:
+      "An `Island` is a component of a UI library other than the page's, and `experimental.islands.libraries` does not name that library.",
+    fix: "Add the library to `experimental.islands.libraries`.",
+  },
+  HAMUR_E3039: {
+    title: "A page's serialization export is not a mode",
+    messages: ['serialization of route "<name>" must be "always", "never" or "auto", got <value>'],
+    cause: "A page module exports `serialization` with a value other than `always`, `never` or `auto`.",
+    fix: "Export one of the three modes, or remove the export.",
+  },
+  HAMUR_E3040: {
+    title: "A navigation names a route that does not exist",
+    messages: ['No route named "<name>"'],
+    cause: "A `{ name }` location, from `navigateTo`, `Link` or a router call, names a route that no page has.",
+    fix: "Use the name of a page, as `hamur typegen` lists the routes.",
+  },
+  HAMUR_E3041: {
+    title: "A route middleware is not a function",
+    messages: [
+      "addRouteMiddleware() takes the middleware function",
+      "Middleware <name> does not export a default function",
+    ],
+    cause:
+      "`addRouteMiddleware` got a value that is not a function, or a file of `app/middleware/` has no default export that is one.",
+    fix: "Pass the function, or export it as the file's default.",
+  },
+  HAMUR_E3042: {
+    title: "The history state cannot be kept",
+    messages: [
+      "The history state is not serializable: <reason>",
+      "The history state is <size> characters serialized; at most <limit> are kept",
+    ],
+    cause:
+      "The state that a navigation writes to the history entry cannot be cloned, or is larger than the limit Hamur keeps.",
+    fix: "Keep the state small and made of plain data, and store anything else outside the history.",
+  },
+  HAMUR_E3043: {
+    title: "A viewTransition option is not a boolean or { types }",
+    messages: [
+      'navigate viewTransition must be a boolean or { types } of non-empty strings without whitespace, not "false" (got <value>)',
+      'viewTransition types must be non-empty strings without whitespace, not "false" (got <value>)',
+    ],
+    cause:
+      "The `viewTransition` of `navigate` or `Link` is not a boolean, or its `types` are not non-empty strings without whitespace.",
+    fix: 'Pass `true`, `false`, or `{ types: ["name"] }`.',
+  },
+  HAMUR_E3044: {
+    title: "usePoll() is given an interval it cannot run",
+    messages: ["usePoll() needs at least <minimum> ms (got <value>)"],
+    cause: "The interval of `usePoll` is not a number of at least 1000 milliseconds.",
+    fix: "Pass 1000 or more.",
+  },
+  HAMUR_E3045: {
+    title: "A param matcher does not return a boolean",
+    messages: ["<file>: match must return a boolean (got <type>)"],
+    cause: "The `match` function of a file in `app/params/` returned something other than `true` or `false`.",
+    fix: "Return a boolean.",
+  },
+  HAMUR_E3046: {
+    title: "A param names a matcher that is not registered",
+    messages: ['Unknown param matcher "<name>" for the param "<param>": #hamur/params did not register it'],
+    cause: "A route param uses `<name>` as a matcher, and no file `app/params/<name>.ts` registered it.",
+    fix: "Add the matcher file, or fix the name in the page's path.",
+  },
+  HAMUR_E3047: {
+    title: "A payload type name is already registered",
+    messages: ['payload type "<name>" is already registered'],
+    cause:
+      "`definePayloadReducer` or `definePayloadReviver` got a name that the app, or Hamur's own types, already use.",
+    fix: "Choose another name.",
+  },
+  HAMUR_E3048: {
+    title: "A payload type is registered without a function",
+    messages: ['payload type "<name>" needs a function'],
+    cause:
+      "`definePayloadReducer` or `definePayloadReviver` got something other than a function as its second argument.",
+    fix: "Pass the function.",
+  },
+  HAMUR_E3049: {
+    title: "An app plugin does not export a plugin",
+    messages: ['The default export of app plugin "<name>" is not a plugin; wrap it in definePlugin()'],
+    cause:
+      "A file of `app/plugins/` has a default export that is neither a function nor an object made with `definePlugin`.",
+    fix: "Wrap the plugin in `definePlugin`, or export a function.",
+  },
+  HAMUR_E3050: {
+    title: "Two app plugins have one name",
+    messages: ['Two app plugins are named "<name>": <first> and <second>'],
+    cause: "Two plugins register under one name, so `dependsOn` and `provide` cannot tell them apart.",
+    fix: "Rename one of them.",
+  },
+  HAMUR_E3051: {
+    title: "An app plugin depends on a plugin that is not registered",
+    messages: ['App plugin "<name>" depends on "<dependency>", which is not registered'],
+    cause: "The `dependsOn` of a plugin names a plugin that no file of `app/plugins/` and no module adds.",
+    fix: "Add the plugin, or remove the name from `dependsOn`.",
+  },
+  HAMUR_E3052: {
+    title: "App plugins depend on each other",
+    messages: ["App plugins depend on each other: <cycle>"],
+    cause: "The `dependsOn` lists of several plugins form a loop, so none of them can run first.",
+    fix: "Break the loop by removing a `dependsOn` entry.",
+  },
+  HAMUR_E3053: {
+    title: "An app plugin provides a key the app context already has",
+    messages: ['App plugin "<name>" provides "<key>", which the app context already has'],
+    cause: "The `provide` of a plugin names a key that Hamur or another plugin already put on the app context.",
+    fix: "Provide under another key.",
+  },
+  HAMUR_E3054: {
+    title: "A function that runs in the browser only is called on the server",
+    messages: ["reloadApp() runs in the browser only", "connectWebSocket runs in the browser only"],
+    cause:
+      "`reloadApp` or `connectWebSocket` ran during the server render or in a runtime without `location` or `WebSocket`.",
+    fix: "Call it from an event handler or an effect that runs in the browser.",
+  },
+  HAMUR_E3055: {
+    title: "A serverOnly or clientOnly function is called on the other side",
+    messages: ["serverOnly() function called in the browser", "clientOnly() function called on the server"],
+    cause: "A function wrapped in `serverOnly` ran in the browser, or one wrapped in `clientOnly` ran on the server.",
+    fix: "Call it only on its own side, behind `import.meta.server` or an effect.",
+  },
+  HAMUR_E3056: {
+    title: "A set-cookie response header is removed",
+    messages: [
+      'useResponseHeader("set-cookie").set(undefined) cannot remove cookies set earlier; use useCookie(name).set(undefined) to delete one',
+    ],
+    cause:
+      '`useResponseHeader("set-cookie").set(undefined)` was called; a cookie set earlier cannot be taken back by clearing the header.',
+    fix: "Delete a cookie with `useCookie(name).set(undefined)`.",
+  },
+  HAMUR_E3057: {
+    title: "A route context is created twice",
+    messages: ['Route context "<name>" is created twice'],
+    cause: "Two files call `createRouteContext` with one name, so they would share one key.",
+    fix: "Give each route context its own name.",
+  },
+  HAMUR_E3058: {
+    title: "A route context has no value",
+    messages: ['No value for route context "<name>"'],
+    cause: "A route context was read before a middleware or page set it, and it has no default.",
+    fix: "Set it earlier in the chain, or give it a default.",
+  },
+  HAMUR_E3059: {
+    title: "navigate({ query }) is called with no page on screen",
+    messages: ["navigate({ query }) needs a page on screen"],
+    cause: "`navigate` got a `query` function before any page was rendered, so there is no search to update.",
+    fix: "Call it after the first page rendered, or pass the full target.",
+  },
+  HAMUR_E3060: {
+    title: "A page, layout, template or not-found module has no default export",
+    messages: [
+      "The page <name> has no default export; export its component as default",
+      "The <kind> of <name> has no default export; export its component as default",
+      "The route template of <name> has no default export; export its component as default",
+      "The not-found component of <name> has no default export; export its component as default",
+    ],
+    cause:
+      "A file of `app/pages/`, `app/layouts/`, `app/templates/` or the not-found component loaded without a default export.",
+    fix: "Export the component as the file's default.",
+  },
+  HAMUR_E3061: {
+    title: "A page's params or search export is not a Standard Schema",
+    messages: [
+      "The page <name> has meta.params, which is not an object of Standard Schemas",
+      "The page <name> has meta.params.<param>, which is not a Standard Schema: ~standard.validate must be a function",
+      "The page <name> exports search, which is not a Standard Schema: ~standard.validate must be a function",
+    ],
+    cause:
+      "`meta.params` of a page is not an object of schemas, or one of its entries, or the `search` export, has no `~standard.validate` function.",
+    fix: "Pass a schema from a library that implements Standard Schema, such as Valibot, Zod or ArkType.",
+  },
+  HAMUR_E3062: {
+    title: "A page's search schema does not output an object",
+    messages: ["The search schema of the page <name> must output an object"],
+    cause: "The schema in the `search` export of a page returned a value that is not an object.",
+    fix: "Make the schema output an object of the query's fields.",
+  },
+  HAMUR_E3063: {
+    title: "A page's meta.validate is not a function or returns the wrong type",
+    messages: [
+      "meta.validate of <name> must be a function",
+      "meta.validate of <name> must return a boolean or a HamurError (got <type>)",
+    ],
+    cause:
+      "`meta.validate` of a page is not a function, or it returned something other than a boolean or a `HamurError`.",
+    fix: "Make it a function that returns `true`, `false` or an error from `createError`.",
+  },
+  HAMUR_E3064: {
+    title: "defineSearchCodec is given something that is not a codec",
+    messages: ["defineSearchCodec needs { parse(search), stringify(value) }"],
+    cause: "The object passed to `defineSearchCodec` lacks a `parse` or a `stringify` function.",
+    fix: "Pass `{ parse, stringify }`.",
+  },
+  HAMUR_E3065: {
+    title: "A server component is given children",
+    messages: ["<name>.server takes no children; pass data as props"],
+    cause: "A `.server` component was rendered with children or a default slot, which cannot reach the server.",
+    fix: "Pass the data as props.",
+  },
+  HAMUR_E3066: {
+    title: "A function that takes a handler or a key is given neither",
+    messages: ['<name>() needs a key when its first argument is not a handler: <name>("name", fn)'],
+    cause:
+      "`useAsyncData` or `useLazyAsyncData` got a getter or function as its first argument without a key before it.",
+    fix: 'Pass a key first, as `useAsyncData("name", fn)`, or pass a handler.',
+  },
+  HAMUR_E3067: {
+    title: "A Form action is not a POST handler",
+    messages: [
+      "Form action takes a POST handler; <handler> is GET",
+      "Form posts through a handler: Form action={fn}; use a plain <form> for another URL",
+    ],
+    cause: "`Form` got the handler of a GET function as `action`, or got a `method` other than GET without a handler.",
+    fix: "Pass a handler with a POST method, or use a plain `<form>` for another URL.",
+  },
+  HAMUR_E3068: {
+    title: "A sendContext is larger than the limit",
+    messages: ["sendContext of <handler> is larger than <limit> bytes"],
+    cause: "The `sendContext` of a server function call is more than the header Hamur sends can hold.",
+    fix: "Send less, or pass the data as the call's input.",
+  },
+  HAMUR_E3069: {
+    title: "A server island is rendered that the page does not list",
+    messages: ["Unknown server island <name>"],
+    cause: "A server island was asked for by a name that is not one of the server islands the page was built with.",
+    fix: "Use the name of a server island the page lists.",
+  },
+  HAMUR_E3070: {
+    title: "useState() is called without a key",
+    messages: ['useState() needs a key: useState("name", init) or useState(defineState("name", init))'],
+    cause: "`useState` got no string key and no key made with `defineState`.",
+    fix: "Pass a key.",
+  },
+  HAMUR_E3071: {
+    title: "Time is given a date it cannot read",
+    messages: ["Time: datetime <value> is not a valid date"],
+    cause: "The `datetime` of `Time` is not a date, a number of milliseconds or a string that `Date` parses.",
+    fix: "Pass a `Date`, a number or an ISO 8601 string.",
+  },
+  HAMUR_E3072: {
+    title: "Time is given a relativeInterval it cannot use",
+    messages: ["Time: relativeInterval <value> must be a positive number of milliseconds"],
+    cause: "The `relativeInterval` of `Time` is not a finite number above zero.",
+    fix: "Pass a number of milliseconds above zero.",
+  },
+  HAMUR_E3073: {
+    title: "transitionName() is given something that is not a CSS identifier",
+    messages: ["transitionName(<name>) is not a CSS identifier"],
+    cause: "The name has a character a CSS `<custom-ident>` cannot hold, or is a reserved keyword such as `none`.",
+    fix: "Use letters, digits, `-` and `_`, starting with a letter or `_`.",
+  },
+  HAMUR_E3074: {
+    title: "A WebMCP tool's inputSchema has no JSON Schema",
+    messages: ["<label>: inputSchema has no ~standard.jsonSchema"],
+    cause:
+      "The `inputSchema` of `defineTool` is a Standard Schema without `~standard.jsonSchema`, so Hamur cannot tell the browser the tool's input.",
+    fix: "Use a schema library that implements Standard JSON Schema, or write the JSON Schema by hand.",
+  },
+  HAMUR_E4001: {
+    title: "A React hook or component of Hamur is used outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "Island must be rendered inside a Hamur app",
+      "ServerIsland must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "A hook (`useRoute`, `useData`, `useHead`, \u2026) of `@hamur/adapter-react`, an `Island`, a `ServerIsland` or a `Link` to a named route runs in a React tree that Hamur did not render, such as a root the app creates itself or a component rendered alone, so the app's context is not there.",
+    fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4002: {
+    title: "A React Link to a named route is rendered in an island",
+    messages: ['Link to the route "<name>" cannot render in an island; give it a path'],
+    cause:
+      "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
   HAMUR_E4101: {
     title: "A Vue <style> block has a lang the adapter does not support",
     messages: ['<style lang="<lang>"> is not supported (<SUPPORTED_LANGS>)'],
@@ -4322,6 +5796,25 @@ export const DIAGNOSTICS = {
       'A `<style src="…">` of a Vue component names a file that does not exist. The message names the path it looked for.',
     fix: "Fix the path, or create the file.",
   },
+  HAMUR_E4104: {
+    title: "A Vue hook or component of Hamur is used outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "Island must be rendered inside a Hamur app",
+      "ServerIsland must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "A composable (`useRoute`, `useData`, `useHead`, \u2026) of `@hamur/adapter-vue`, an `Island`, a `ServerIsland` or a `Link` to a named route runs in a Vue tree that Hamur did not render, such as a root the app creates itself or a component rendered alone, so the app's context is not there.",
+    fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4105: {
+    title: "A Vue Link to a named route is rendered in an island",
+    messages: ['Link to the route "<name>" cannot render in an island; give it a path'],
+    cause:
+      "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
   HAMUR_E4201: {
     title: "A Svelte <style> block needs the @hamur/css module",
     messages: [
@@ -4329,6 +5822,293 @@ export const DIAGNOSTICS = {
     ],
     cause: 'A Svelte `<style lang="…">` needs a preprocessor, and `@hamur/css` is not in `modules`.',
     fix: 'Install `@hamur/css` and the preprocessor the message names, and add `"@hamur/css"` to `modules`.',
+  },
+  HAMUR_E4202: {
+    title: "A Svelte hook or component of Hamur is used outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "Outlet must be rendered inside a Hamur app",
+      "Island must be rendered inside a Hamur app",
+      "ServerIsland must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "A function (`useRoute`, `useData`, `useId`, \u2026) or the `Outlet` of `@hamur/adapter-svelte`, an `Island`, a `ServerIsland` or a `Link` to a named route runs in a Svelte tree that Hamur did not render, such as a root the app creates itself or a component rendered alone, so the app's context is not there.",
+    fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4203: {
+    title: "A Svelte Link to a named route is rendered in an island",
+    messages: ['Link to the route "<name>" cannot render in an island; give it a path'],
+    cause:
+      "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
+  HAMUR_E4301: {
+    title: "The installed Solid is not Solid 2",
+    messages: [
+      "@hamur/adapter-solid supports Solid 2 only: solid-js <version> is installed in <rootDir>. Install it with: bun add solid-js@latest @solidjs/web@latest @solidjs/babel-plugin@latest",
+    ],
+    cause: "The app has a `solid-js` of another major than 2, and the adapter compiles only Solid 2.",
+    fix: "Run the `bun add` command of the message.",
+  },
+  HAMUR_E4302: {
+    title: "A Solid hook or component of Hamur is used outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "Outlet must be rendered inside a Hamur app",
+      "Island must be rendered inside a Hamur app",
+      "ServerIsland must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "A hook (`useRoute`, `useData`, `useHead`, \u2026) or the `Outlet` of `@hamur/adapter-solid`, an `Island`, a `ServerIsland` or a `Link` to a named route runs in a Solid tree that Hamur did not render, such as a root the app creates itself or a component rendered alone, so the app's context is not there.",
+    fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4303: {
+    title: "A Solid Link to a named route is rendered in an island",
+    messages: ['Link to the route "<name>" cannot render in an island; give it a path'],
+    cause:
+      "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
+  HAMUR_E4304: {
+    title: "A Solid Portal's children wait for data on the server",
+    messages: [
+      "A Portal's children render synchronously on the server: put what they wait for in a Loading boundary inside the Portal's own component",
+    ],
+    cause:
+      "On the server a `Portal` writes its children at once, and something inside them waits for data, so the markup it would write is not complete.",
+    fix: "Wrap what they wait for in a `Loading` boundary inside the component the `Portal` renders.",
+  },
+  HAMUR_E4401: {
+    title: "A Preact hook or component of Hamur is used outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "Island must be rendered inside a Hamur app",
+      "ServerIsland must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "A hook (`useRoute`, `useData`, `useHead`, \u2026) of `@hamur/adapter-preact`, an `Island`, a `ServerIsland` or a `Link` to a named route runs in a Preact tree that Hamur did not render, such as a root the app creates itself or a component rendered alone, so the app's context is not there.",
+    fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4402: {
+    title: "A Preact Link to a named route is rendered in an island",
+    messages: ['Link to the route "<name>" cannot render in an island; give it a path'],
+    cause:
+      "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
+  HAMUR_E4501: {
+    title: "An html function of Hamur is called outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "<name>.server must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "A function of `@hamur/adapter-html` (`useRoute`, `useData`, `useState`, \u2026), a `.server` component or a `Link` to a named route runs outside the render of the app's pages, such as at a module's top level, in an event handler or in a component rendered alone, so the app's context is not there.",
+    fix: "Call it while a page, layout or component of the app renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4502: {
+    title: "An html component does not return a string",
+    messages: [
+      '"<name>" must return a string',
+      "renderComponent of the html adapter: the component must return a string",
+    ],
+    cause:
+      "A page, layout or component of an html app returned something other than a string, and the html adapter writes only strings.",
+    fix: "Return the component's markup as a string.",
+  },
+  HAMUR_E4503: {
+    title: "The html adapter is asked to render a value that is not a component",
+    messages: [
+      "renderComponent of the html adapter takes a function returning a string, or an object with a render function",
+    ],
+    cause:
+      "A component rendered alone, such as a mail template or a component of `renderComponent` in a test, is neither a function nor an object with a `render` function.",
+    fix: "Default-export a function that returns the markup as a string, or an object whose `render` is one.",
+  },
+  HAMUR_E4601: {
+    title: "An Angular other than major 22 is installed",
+    messages: [
+      "@hamur/adapter-angular supports Angular 22: @angular/core <version> is installed in <rootDir>. Install it with: bun add <packages>",
+    ],
+    cause: "The app has an `@angular/core` of another major than 22, and the adapter compiles only Angular 22.",
+    fix: "Install the packages the message lists with `bun add`.",
+  },
+  HAMUR_E4602: {
+    title: "The @angular packages are at different versions",
+    messages: [
+      "@hamur/adapter-angular needs every @angular package at one version; found @angular/core <version> and <name> <version> in <rootDir>",
+    ],
+    cause: "One of the `@angular/*` packages the adapter lists is installed at another version than `@angular/core`.",
+    fix: "Install every `@angular/*` package at the version of `@angular/core`.",
+  },
+  HAMUR_E4603: {
+    title: "The installed typescript is outside the Angular compiler's range",
+    messages: [
+      '@hamur/adapter-angular needs typescript 6.0 for the Angular compiler (its range is "<range>"); typescript <version> is installed in <rootDir>. Install it with: bun add -d typescript@~6.0.3',
+    ],
+    cause:
+      "The `typescript` the Angular compiler resolves does not satisfy the range that `@angular/compiler-cli` declares as its peer.",
+    fix: "Run `bun add -d typescript@~6.0.3`.",
+  },
+  HAMUR_E4604: {
+    title: "An Angular styleUrl needs the @hamur/css module",
+    messages: [
+      '<file>: styleUrl "<styleUrl>" needs the @hamur/css module: install @hamur/css and <preprocessor> and add "@hamur/css" to modules',
+    ],
+    cause:
+      "A component's `styleUrl` is a Sass, Less or Stylus file, which needs a preprocessor, and `@hamur/css` is not in `modules`.",
+    fix: 'Install `@hamur/css` and the preprocessor the message names, and add `"@hamur/css"` to `modules`.',
+  },
+  HAMUR_E4605: {
+    title: "The Angular compiler reports problems in the app's components",
+    messages: ["<file>(<line>,<column>): error <code>: <text>"],
+    cause:
+      "The Angular compiler found an error in a component, a template or a program file, and the message lists each problem with its file and line.",
+    fix: "Fix each problem the message lists.",
+  },
+  HAMUR_E4606: {
+    title: "A tsconfig file cannot be read",
+    messages: ["<file>: <text>"],
+    cause: "A `tsconfig.json` the Angular compiler reads has a syntax error or an unreadable `extends`.",
+    fix: "Fix the file the message names.",
+  },
+  HAMUR_E4607: {
+    title: "A client or server component has no file",
+    messages: ["<name>.<kind>: there is no app/components/**/<name>.<kind>.ts file"],
+    cause:
+      "A `.client` or `.server` component is used, and `app/components/` has no file of that name with that suffix.",
+    fix: "Create `app/components/<name>.<kind>.ts`, or fix the name.",
+  },
+  HAMUR_E4608: {
+    title: "A client or server component does not export a @Component class",
+    messages: ["<file>: a .<kind> component must default-export a class with @Component"],
+    cause: "The file of a `.client` or `.server` component has no default export that is a class with `@Component`.",
+    fix: "Default-export the component class from the file.",
+  },
+  HAMUR_E4609: {
+    title: "A component with a :not() selector cannot be a client or server wrapper",
+    messages: ["a selector with :not() cannot be a wrapper: <selectors>"],
+    cause:
+      "A `.client` or `.server` component's selector uses `:not()`, which the wrapper component the adapter generates cannot copy.",
+    fix: "Write the selector as an element name, attributes and classes.",
+  },
+  HAMUR_E4610: {
+    title: "An Angular inject function or component of Hamur is used outside a Hamur app",
+    messages: [
+      "<name>() must be called inside a Hamur app",
+      "Island must be rendered inside a Hamur app",
+      "ServerIsland must be rendered inside a Hamur app",
+      'Link to the route "<name>" must be rendered inside a Hamur app',
+    ],
+    cause:
+      "An inject function of `@hamur/adapter-angular` (`injectRoute`, `injectData`, \u2026), an `Island`, a `ServerIsland` or a `Link` to a named route runs in an injector or a component tree that Hamur did not create, so the app's providers are not there.",
+    fix: "Call it in a page, layout or component that Hamur renders, in its constructor or a field initializer; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4611: {
+    title: "A Angular Link to a named route is rendered in an island",
+    messages: ['Link to the route "<name>" cannot render in an island; give it a path'],
+    cause:
+      "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
+  HAMUR_E4701: {
+    title: "The installed Qwik is outside the supported range",
+    messages: [
+      "@hamur/adapter-qwik supports @qwik.dev/core <range>: <version> is installed in <rootDir>. Install it with: bun add @qwik.dev/core@<range>",
+    ],
+    cause: "The `@qwik.dev/core` in the app is of a version the adapter does not support.",
+    fix: "Run the `bun add` command of the message.",
+  },
+  HAMUR_E4702: {
+    title: "The app lists @builder.io/qwik, which is Qwik 1",
+    messages: [
+      "@hamur/adapter-qwik supports Qwik 2 (@qwik.dev/core); @builder.io/qwik is Qwik 1. Move the components with bunx @qwik.dev/core@<range> migrate-v2 and remove @builder.io/qwik",
+    ],
+    cause: "The app's `dependencies` or `devDependencies` hold `@builder.io/qwik`, the package of Qwik 1.",
+    fix: "Run `bunx @qwik.dev/core@<range> migrate-v2` as the message says, then remove `@builder.io/qwik`.",
+  },
+  HAMUR_E4703: {
+    title: "The Qwik optimizer reports errors in a file",
+    messages: ["<file>:<line>:<column>: <message>"],
+    cause: "The Qwik optimizer found an error in a component file, as a value a `$` function cannot capture.",
+    fix: "Fix each error the message lists.",
+  },
+  HAMUR_E4704: {
+    title: "A Qwik client file uses server$",
+    messages: ["<file>: server$ is Qwik Router's; call a handler through #server instead"],
+    cause:
+      "A file that goes to the browser calls `server$`, which belongs to Qwik Router and which Hamur does not provide.",
+    fix: "Move the work into a handler under `server/` and call it through `#server`.",
+  },
+  HAMUR_E4705: {
+    title: "The default export of a Qwik page, layout or error page is not a component$",
+    messages: ["<file>: the default export of a Qwik <kind> must be a component$ (found: <found>)"],
+    cause:
+      "A page, layout or error page of a Qwik app default-exports something other than the result of `component$`.",
+    fix: "Wrap the default export in `component$`.",
+  },
+  HAMUR_E4706: {
+    title: "A Qwik app builds with a single or inline client bundle",
+    messages: [
+      '@hamur/adapter-qwik: build.clientBundle <value> cannot build a Qwik app: each segment is a chunk of its own, loaded on its first event. Set build.clientBundle to "split"',
+    ],
+    cause: '`build.clientBundle` is `"single"` or `"inline"`, which join the chunks that Qwik loads one by one.',
+    fix: 'Set `build.clientBundle` to `"split"`.',
+  },
+  HAMUR_E4707: {
+    title: "A Qwik hook of Hamur is used outside a Hamur app",
+    messages: ["<name>() must be called inside a Hamur app"],
+    cause:
+      "A hook of `@hamur/adapter-qwik` (`useRoute`, `useData`, `useHead`, \u2026) runs in a `component$` that Hamur did not render, so the app's context is not there.",
+    fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`.",
+  },
+  HAMUR_E4708: {
+    title: "A Qwik Link to a named route is rendered where the app has no route table",
+    messages: ['@hamur/adapter-qwik: the route "<name>" cannot be linked to where the app has no route table'],
+    cause:
+      "A `Link` with `{ name, params }` renders in an island or in a component rendered alone, which has no route table to turn the name into a path.",
+    fix: 'Give the `Link` a path, such as `to="/posts/1"`.',
+  },
+  HAMUR_E4709: {
+    title: "A Qwik useHead() receives a titleTemplate that is a function",
+    messages: [
+      "@hamur/adapter-qwik: useHead({ titleTemplate }) got a function, which the page cannot carry to the browser; use a string with %s",
+    ],
+    cause:
+      "Qwik resumes the page in the browser from what the server wrote into it, and a function cannot be written there, so the browser would have no `titleTemplate`.",
+    fix: 'Write `titleTemplate` as a string with `%s` where the page\'s title goes, such as `"%s \u00b7 Site"`.',
+  },
+  HAMUR_E4710: {
+    title: "@hamur/adapter-qwik/manifest is imported outside a Hamur build",
+    messages: [
+      "@hamur/adapter-qwik/manifest is written by the adapter's build plugin; import it only from code that Hamur builds",
+    ],
+    cause:
+      "The module stands in for the client build's map of Qwik symbols to chunks, which the adapter's build plugin writes; code that runs without that build, such as a script run with `bun`, gets the stand-in.",
+    fix: "Import it only from code that `hamur build` or `hamur dev` builds.",
+  },
+  HAMUR_E4711: {
+    title: "Qwik's Catch or Pending is used in a render that sends no script",
+    messages: [
+      "Qwik's Catch or Pending on the script-free page <path> needs its inline script, which the page does not send; use ErrorBoundary or Await of @hamur/adapter-qwik",
+      "Qwik's Catch or Pending in a component rendered alone needs its inline script, which such output does not send; use ErrorBoundary or Await of @hamur/adapter-qwik",
+    ],
+    cause:
+      "A page with `meta.scripts: false`, or a component rendered alone such as a mail template, sends no `<script>`, and Qwik's own `Catch` and `Pending` show what they caught or waited for only through an inline script.",
+    fix: "Use `ErrorBoundary` or `Await` of `@hamur/adapter-qwik`, which render in place.",
+  },
+  HAMUR_E4712: {
+    title: "A Qwik page's data holds a value Qwik cannot serialize",
+    messages: [
+      "@hamur/adapter-qwik: the data of <pathname> holds <kind> at <path>, which Qwik cannot serialize into the page; return plain objects, arrays, primitives, Date, URL, Map or Set from the loader",
+    ],
+    cause:
+      "Qwik writes the page's data into the HTML to resume it in the browser, and the loader returned a class instance, a function or a symbol, which Qwik cannot write.",
+    fix: "Return plain objects, arrays, primitives, `Date`, `URL`, `Map` or `Set` from the loader.",
   },
   HAMUR_E5001: {
     title: "alpine.entrypoint is not a string",
@@ -4409,6 +6189,86 @@ export const DIAGNOSTICS = {
       "`auth.accessTokens` is set, and the migrations of the `default` connection do not give the app the table that access tokens are stored in.",
     fix: "Add a migration that creates `access_tokens` with the columns the `@hamur/auth` reference lists.",
   },
+  HAMUR_E5110: {
+    title: "A function of @hamur/auth got an invalid argument",
+    cause:
+      "A function or handler of `@hamur/auth` (`createAccessToken`, `createTotp`, `verifyTotp`, `createAuthToken`, `sendAuthLink`, `oauthHandler`, `webAuthnRegister` and the others) got a value it does not accept. The message names the function, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5111: {
+    title: "A function of @hamur/auth needs an option that is not set",
+    cause:
+      "A handler of `@hamur/auth` needs another option or callback, such as `onSuccess`, `getCredential`, `validateUser`, `pkce` or `clientSecret`, and the app did not give it. The message names the option.",
+    fix: "Give the option the message names.",
+  },
+  HAMUR_E5112: {
+    title: "A callback of a @hamur/auth handler returned the wrong shape",
+    cause:
+      "A callback the app gave to a WebAuthn handler (`excludeCredentials`, `allowCredentials`, `getUserHandle`) returned a value of another shape than the handler reads.",
+    fix: "Return what the message asks for from the callback.",
+  },
+  HAMUR_E5113: {
+    title: "oauthHandler with form_post runs under hamur dev without https",
+    messages: [
+      '@hamur/auth: oauthHandler with responseMode "form_post" needs https under hamur dev: its flow cookie is SameSite=None, which a browser drops without Secure; set devServer.https',
+    ],
+    cause:
+      "The `form_post` response mode sets its flow cookie with `SameSite=None`, which a browser drops without `Secure`, and `hamur dev` serves plain http.",
+    fix: "Set `devServer.https`, or use the `query` response mode.",
+  },
+  HAMUR_E5114: {
+    title: "oauthHandler with form_post has no origin check that allows the provider",
+    cause:
+      "With the `form_post` response mode the provider posts to the callback route from its own origin, and the route's `originCheck.allow` does not list it, so the post is refused.",
+    fix: "Add the provider's origin to `originCheck.allow` of the callback route in `routeRules`.",
+  },
+  HAMUR_E5115: {
+    title: "requireAccessToken is used without auth.accessTokens.user",
+    messages: ["@hamur/auth: access tokens need auth.accessTokens.user in hamur.config.ts"],
+    cause: "Access tokens belong to a user, and `auth.accessTokens.user` is not set in the config.",
+    fix: "Set `auth.accessTokens.user` to the file that reads the user, or remove the access tokens.",
+  },
+  HAMUR_E5116: {
+    title: "The session user has no id an access token can use",
+    messages: ["@hamur/auth: access tokens need the session user's id, a non-empty string or a number"],
+    cause:
+      "`createAccessToken` stores the token for the session user's `id`, and the user the app put in the session has none that is a non-empty string or a number.",
+    fix: "Put a non-empty string or a number in `id` of the session user.",
+  },
+  HAMUR_E5117: {
+    title: "requireAccessToken is used on a cached or prerendered route",
+    messages: [
+      "@hamur/auth: requireAccessToken cannot be used with cache or prerender: a stored answer is not checked",
+    ],
+    cause:
+      "A cached or prerendered answer is stored once and sent without checking the token of the request that asks for it.",
+    fix: "Remove the cache or prerender rule of the route, or do not require an access token there.",
+  },
+  HAMUR_E5118: {
+    title: "The user session is written in a request with an access token",
+    messages: ["@hamur/auth: a request with an access token has no user session to write"],
+    cause: "A request with an access token has no user session, so there is nothing to write.",
+    fix: "Write the session in a request that has one, or leave the access-token request without a write.",
+  },
+  HAMUR_E5119: {
+    title: "The user session is written in a WebSocket hook",
+    messages: ["@hamur/auth: the user session is read-only in WebSocket hooks; write it in an HTTP request"],
+    cause: "A browser cannot set a cookie from a WebSocket hook, so the session is read-only there.",
+    fix: "Write the session in an HTTP request.",
+  },
+  HAMUR_E5120: {
+    title: "WebAuthn has no rpID in production",
+    messages: ["@hamur/auth: webauthn needs auth.webauthn.rpID or server.allowedHosts in production"],
+    cause:
+      "A passkey is bound to a relying party id, and in production neither `auth.webauthn.rpID` nor `server.allowedHosts` gives one.",
+    fix: "Set `auth.webauthn.rpID`, or list the host in `server.allowedHosts`.",
+  },
+  HAMUR_E5121: {
+    title: "HAMUR_KEY is not set",
+    messages: ["@hamur/auth needs HAMUR_KEY (run hamur create-key --env, or set it in the deployment)"],
+    cause: "`@hamur/auth` seals its cookies and tokens with `HAMUR_KEY`, and the run has none.",
+    fix: "Run `hamur create-key --env` for development, or set `HAMUR_KEY` in the deployment.",
+  },
   HAMUR_E5201: {
     title: "A blob option has an invalid value",
     cause: "A `blob` option has a value the module does not accept. The message names the option.",
@@ -4449,6 +6309,43 @@ export const DIAGNOSTICS = {
     ],
     cause: "The blob driver is `cloudflare-r2` and the wrangler config has no `r2_buckets` entry for its binding.",
     fix: "Add an `r2_buckets` entry with that `binding`.",
+  },
+  HAMUR_E5207: {
+    title: "A blob function got an invalid argument",
+    cause:
+      "A call on the blob store (`put`, `list`, `presign`, `ensureBlob`, `handleMultipartUpload`) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5208: {
+    title: "The s3 blob driver has no setting",
+    cause:
+      "The `s3` driver needs a bucket, an endpoint and keys, and one of them is in neither `blob` nor the environment.",
+    fix: "Set the option the message names under `blob`, or its `S3_` or `AWS_` variable.",
+  },
+  HAMUR_E5209: {
+    title: "The R2 binding of the blob driver is not in env",
+    cause: "The `cloudflare-r2` driver found no value for its binding in the Worker's `env`.",
+    fix: "Declare the binding in `r2_buckets` of the wrangler config, and set `blob.binding` to its name.",
+  },
+  HAMUR_E5210: {
+    title: "handleMultipartUpload needs direct: true on this preset",
+    cause: "The preset limits a request body, so a part of 5 MiB or more cannot pass through the server.",
+    fix: "Set `direct: true` and use the `s3` driver, so the browser sends the parts to the bucket.",
+  },
+  HAMUR_E5211: {
+    title: "handleMultipartUpload with direct: true needs the s3 driver",
+    cause: "Direct uploads are presigned requests to the bucket, and only the `s3` driver signs them.",
+    fix: 'Set `blob.driver` to `"s3"`, or remove `direct: true`.',
+  },
+  HAMUR_E5212: {
+    title: "The preset has no blob driver and blob.driver is not set",
+    cause: "`@hamur/blob` picks a driver for the preset, and this preset has no default.",
+    fix: "Set `blob.driver`.",
+  },
+  HAMUR_E5213: {
+    title: "The cloudflare-r2 blob driver is used in the prerender",
+    cause: "The prerender runs outside Cloudflare, where the `cloudflare-r2` driver cannot run.",
+    fix: "Set `blob.dev` to a driver that runs in the prerender.",
   },
   HAMUR_E5301: {
     title: "content.config.ts is missing",
@@ -5164,6 +7061,97 @@ export const DIAGNOSTICS = {
       "A file of `server/db/factories` is named for a table that the connection's migrations do not create, sits in a folder that is not a connection, or has the same name as another file of its folder. Each line is one problem.",
     fix: "Rename the file to the table, move it to the folder of its connection, or add the migration that creates the table.",
   },
+  HAMUR_E5526: {
+    title: "A db function got an invalid argument",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5527: {
+    title: "A db connector needs an option that is not set",
+    cause: "A connector needs a `path`, a `binding` or a client file, and `db.connections.<name>` gives none.",
+    fix: "Set the option the message names under the connection.",
+  },
+  HAMUR_E5528: {
+    title: "A db connection url reads an env variable that is not set",
+    messages: ['db.connections.<name>.url reads env "<NAME>", which is not set'],
+    cause: '`db.connections.<name>.url` is `env("NAME")`, and the run has no `NAME`.',
+    fix: "Set the variable in the environment.",
+  },
+  HAMUR_E5529: {
+    title: "The app names a database that db.connections does not have",
+    messages: ['No database "<name>": set db.connections.<name> in hamur.config.ts'],
+    cause: "A call asks for a database by a name that is not a key of `db.connections`.",
+    fix: "Set `db.connections.<name>` in `hamur.config.ts`, or use a name it has.",
+  },
+  HAMUR_E5530: {
+    title: "A database client file does not fit the connector",
+    cause:
+      "The file of a `client` connection does not default-export `defineDatabaseClient(...)`, its `query()` returns no `rows` array, or it has no `reserve()` where the call needs one.",
+    fix: "Fix the client as the message says.",
+  },
+  HAMUR_E5531: {
+    title: "A db connection's dialect and url differ",
+    cause: "`db.connections.<name>.dialect` names one dialect and the url's scheme belongs to another.",
+    fix: "Set `dialect` to the one the url's scheme means, or fix the url.",
+  },
+  HAMUR_E5532: {
+    title: "A d1 connection is opened under hamur dev",
+    cause: "`hamur dev` reaches D1 only through the app's wrangler, which it does not run.",
+    fix: "Set `db.connections.<name>.dev` to a `bun-sqlite` connection.",
+  },
+  HAMUR_E5533: {
+    title: "The D1 binding of a connection is not in env",
+    cause: "The `d1` connector found no value for its binding in the Worker's `env`.",
+    fix: "Declare the binding in `d1_databases` of the wrangler config, and set `db.connections.<name>.binding` to its name.",
+  },
+  HAMUR_E5534: {
+    title: "Migrations of a d1 connection are run by the app",
+    messages: ["db.connections.<name> uses d1; run wrangler d1 migrations apply or list"],
+    cause: "D1 migrations are applied by wrangler, so the app does not run them.",
+    fix: "Run `wrangler d1 migrations apply`.",
+  },
+  HAMUR_E5535: {
+    title: "db.transaction is used on d1",
+    messages: [
+      "transaction is not available on the d1 connector: D1 has no interactive transactions; use batch([...])",
+    ],
+    cause: "D1 has no interactive transactions.",
+    fix: "Use `batch([...])`.",
+  },
+  HAMUR_E5536: {
+    title: "A db call is made where its transaction does not allow it",
+    cause:
+      "A call is made inside `db.transaction` on `db` instead of `tx`, on `tx` after the transaction ended, nested, with an un-awaited query, or after a statement aborted the transaction.",
+    fix: "Use the `tx` argument inside the transaction function, and await every query in it.",
+  },
+  HAMUR_E5537: {
+    title: "A database is used after it was closed",
+    messages: ['Database "<name>" is closed'],
+    cause: "A call reached a `Database` whose `close()` already ran.",
+    fix: "Do not use the database after `close()`.",
+  },
+  HAMUR_E5538: {
+    title: "An applied migration was renamed or a new one is numbered below it",
+    cause:
+      "The migrations table holds a file under another name, or a new file is numbered below one that was applied.",
+    fix: "Give the file its old name back, or renumber the new file above the applied ones.",
+  },
+  HAMUR_E5539: {
+    title: "A migration failed",
+    cause: "A statement of a migration was refused by the database, and the migration was rolled back.",
+    fix: "Fix the statement the message shows, then run the migrations again.",
+  },
+  HAMUR_E5540: {
+    title: "A db table has no factory",
+    cause: '`factory("<table>")` was called and its file in `server/db/factories` does not exist.',
+    fix: "Write the file the message names, `server/db/factories/<table>.ts` or `<connection>/<table>.ts`.",
+  },
+  HAMUR_E5541: {
+    title: "A db factory file does not export defineFactory",
+    cause: "The factory file has no default export made by `defineFactory(...)`.",
+    fix: "Export `defineFactory(...)` as the default.",
+  },
   HAMUR_E5601: {
     title: "devtools.enabled is not a boolean",
     messages: ["devtools.enabled must be a boolean (got <show>)"],
@@ -5868,6 +7856,39 @@ export const DIAGNOSTICS = {
     cause: "`mail.dkim` is set, and `mail.transport` is not `smtp`. The HTTP providers and Cloudflare sign themselves.",
     fix: "Remove `mail.dkim` and set up DKIM at the provider, or send through `smtp`.",
   },
+  HAMUR_E6711: {
+    title: "sendMail got an invalid message",
+    cause:
+      "`sendMail` got an address, header, attachment, subject or option it does not accept. The message names the field and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6712: {
+    title: "sendMail names a template that does not exist",
+    cause: "`template` is not the name of a file in `app/mail/`.",
+    fix: "Use a name from the list in the message, or write the template.",
+  },
+  HAMUR_E6713: {
+    title: "@hamur/mail has no transport in this run",
+    messages: ["@hamur/mail has no mail.transport in this run"],
+    cause: "The run has no `mail.transport` and is not one that falls back to `outbox`.",
+    fix: "Set `mail.transport`.",
+  },
+  HAMUR_E6714: {
+    title: "The send_email binding of the Cloudflare mail transport is not in env",
+    cause: "The `cloudflare` transport found no value for its binding in the Worker's `env`.",
+    fix: "Declare the binding in `send_email` of the wrangler config, and set `mail.transport.binding` to its name.",
+  },
+  HAMUR_E6715: {
+    title: "mail.dkim.privateKey is not a PKCS #8 RSA key",
+    messages: ["mail.dkim.privateKey must be a PKCS #8 RSA private key in PEM"],
+    cause: "The key of `mail.dkim` is not a PEM that holds a PKCS #8 RSA private key.",
+    fix: "Give a PKCS #8 RSA private key in PEM.",
+  },
+  HAMUR_E6716: {
+    title: "@hamur/mail/test has no outbox to read",
+    cause: "The test did not run `setup()` of `hamur/test`, so the outbox's folder is unknown.",
+    fix: "Call `setup()` in the file, or run the tests with `hamur/test/preload`.",
+  },
   HAMUR_E6801: {
     title: "A notifications option has an invalid value",
     cause: "A `notifications` option has a value the module does not accept. The message names the option.",
@@ -5929,20 +7950,61 @@ export const DIAGNOSTICS = {
     cause: "A notification has a `database` channel, and the migrations create its table without a column it needs.",
     fix: "Add a migration that gives the table the column, as the `@hamur/notifications` reference lists it.",
   },
+  HAMUR_E6810: {
+    title: "A function of @hamur/notifications got an invalid argument",
+    cause:
+      "`defineNotification`, `listNotifications` or a recipient got a value it does not accept. The message names the call and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6811: {
+    title: "The input of a notification is refused by its schema",
+    cause: "`notify` got an input that the notification's `input` schema does not accept.",
+    fix: "Pass an input that fits the schema. The message names the first issue.",
+  },
+  HAMUR_E6812: {
+    title: "A notification channel gave nothing to send",
+    cause: "The function of a channel returned `undefined`.",
+    fix: "Return the message the channel sends.",
+  },
+  HAMUR_E6813: {
+    title: "A notification function needs the database channel",
+    cause:
+      "A call reads or writes the inbox of a notification, and no notification of the app has the `database` channel.",
+    fix: "Add the `database` channel to the notification that fills the inbox.",
+  },
+  HAMUR_E6814: {
+    title: "The app names a notification that does not exist",
+    cause: "A call names a notification that is no file of the `notifications` folder of `server/`.",
+    fix: "Use a name from the list in the message.",
+  },
+  HAMUR_E6815: {
+    title: "The webhook secret of a recipient is not whsec_ and base64",
+    cause: "A recipient's webhook secret does not start with `whsec_` or its key is not base64.",
+    fix: "Give `whsec_` followed by the base64 of the key.",
+  },
+  HAMUR_E6816: {
+    title: "The webhook URL of a recipient is refused",
+    cause: "The URL is not one a server may call: it is not https, or it points at a private address.",
+    fix: "Use a public https URL.",
+  },
+  HAMUR_E6817: {
+    title: "@hamur/notifications/test has no deliveries to read",
+    cause: "The test did not run `setup()` of `hamur/test`, so the deliveries' folder is unknown.",
+    fix: "Call `setup()` in the file, or run the tests with `hamur/test/preload`.",
+  },
+  HAMUR_E7001: {
+    title: "A package Tailwind needs is not installed",
+    messages: ['@hamur/tailwind needs "<name>" installed in the app'],
+    cause:
+      "The app lists `@hamur/tailwind`, and `tailwindcss`, `@tailwindcss/node` or `@tailwindcss/oxide` does not resolve from its root.",
+    fix: "Run `bun add tailwindcss @tailwindcss/node @tailwindcss/oxide`.",
+  },
+  HAMUR_E7002: {
+    title: "The installed tailwindcss is not version 4",
+    messages: ["@hamur/tailwind needs tailwindcss 4; found <version>"],
+    cause: "The `tailwindcss` that resolves from the app's root is of another major than 4.",
+    fix: "Run `bun add tailwindcss@4`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
 
 export type DiagnosticCode = keyof typeof DIAGNOSTICS
-
-/** An error the app's config, files or command line can cause; its message is `[<at>: ]<code> <text>; see <url>`. */
-export class DiagnosticError extends Error {
-  readonly code: DiagnosticCode
-  readonly text: string
-  readonly at?: string
-  constructor(code: DiagnosticCode, text: string, options?: ErrorOptions & { at?: string }) {
-    const { at, ...rest } = options ?? {}
-    super(at ? `${at}: ${diagnostic(code, text)}` : diagnostic(code, text), rest)
-    this.code = code
-    this.text = text
-    if (at) this.at = at
-  }
-}

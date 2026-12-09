@@ -16,6 +16,8 @@ export function expect(actual: unknown) {
     toBe: (expected: unknown) => assert.equal(actual, expected),
     toEqual: (expected: unknown) => assert.deepEqual(actual, expected),
     toBeUndefined: () => assert.equal(actual, undefined),
+    toStartWith: (expected: string) =>
+      assert.ok(String(actual).startsWith(expected), `${String(actual)} starts with ${expected}`),
     toThrow: (expected?: Expected) => assert.throws(actual as () => unknown, matches(expected)),
     rejects: {
       toThrow: (expected?: Expected) => assert.rejects(actual as Promise<unknown>, matches(expected)),

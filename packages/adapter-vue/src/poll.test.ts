@@ -63,8 +63,8 @@ const nodes = {
 }
 
 describe("usePoll and useOnline", () => {
-  test("usePoll below 1000 ms throws a RangeError", () => {
-    expect(() => usePoll(200)).toThrow(new RangeError("usePoll() needs at least 1000 ms (got 200)"))
+  test("usePoll below 1000 ms throws its code", () => {
+    expect(() => usePoll(200)).toThrow(expect.objectContaining({ code: "HAMUR_E3044" }))
   })
 
   test("on the server usePoll starts nothing and useOnline is true", async () => {

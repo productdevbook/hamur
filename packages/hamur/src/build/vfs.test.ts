@@ -195,6 +195,7 @@ test("a module Hamur writes loads with each import of a file by its path from th
         ...kept,
       ].join("\n"),
       "/app/.hamur/virtual/server/routes.ts",
+      false,
     ),
   ).toBe(
     [
@@ -210,19 +211,19 @@ test("a module Hamur writes loads with each import of a file by its path from th
 
 test("a module Hamur writes that imports no file by its absolute path loads as written; an escaped absolute path is still rewritten", () => {
   const data = `export default {"routes":{"index":{"js":["/_hamur/a.js"]}},"from":"/x","import":"/y"};`
-  expect(relativeImports(data, "/app/.hamur/virtual/server/manifest.ts")).toBe(data)
-  expect(relativeImports(`import("\\/app\\/x.ts");`, "/app/.hamur/virtual/server/routes.ts")).toBe(
+  expect(relativeImports(data, "/app/.hamur/virtual/server/manifest.ts", false)).toBe(data)
+  expect(relativeImports(`import("\\/app\\/x.ts");`, "/app/.hamur/virtual/server/routes.ts", false)).toBe(
     `import("../../../x.ts");`,
   )
 })
 
 test("a comment between from or import( and the absolute specifier does not skip the rewrite", () => {
   const path = "/app/.hamur/virtual/server/a.ts"
-  expect(relativeImports(`const m = import(/* @vite-ignore */ "/app/x.ts");`, path)).toBe(
+  expect(relativeImports(`const m = import(/* @vite-ignore */ "/app/x.ts");`, path, false)).toBe(
     `const m = import(/* @vite-ignore */ "../../../x.ts");`,
   )
-  expect(relativeImports(`export * from // c\n"/app/x.ts";`, path)).toBe(`export * from // c\n"../../../x.ts";`)
-  expect(relativeImports(`import x from /* a */ /* b */ '/app/x.ts';`, path)).toBe(
+  expect(relativeImports(`export * from // c\n"/app/x.ts";`, path, false)).toBe(`export * from // c\n"../../../x.ts";`)
+  expect(relativeImports(`import x from /* a */ /* b */ '/app/x.ts';`, path, false)).toBe(
     `import x from /* a */ /* b */ "../../../x.ts";`,
   )
 })

@@ -24,6 +24,7 @@ const LIBRARY_PACKAGES: Record<string, string> = {
   preact: "preact",
   svelte: "svelte",
   solid: "solid-js",
+  qwik: "@qwik.dev/core",
 }
 
 async function libraryPackage(

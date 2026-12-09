@@ -12,6 +12,7 @@ test("socketKeys reads the top-level keys of the websocket literal with their va
       `{ "ping": 20, idleTimeout: 60, maxBackpressure: 1024 * 1024, compress: true, async message(peer, m) { peer.send({ ping: 1 }); }, close: () => {} }`,
     ),
     "chat",
+    false,
   )
   expect([...keys!]).toEqual([
     ["ping", "20"],
@@ -24,16 +25,18 @@ test("socketKeys reads the top-level keys of the websocket literal with their va
 })
 
 test("socketKeys reads nothing when websocket is not a literal or the definition is not found", () => {
-  expect(socketKeys(define("hooks"), "chat")).toBeUndefined()
-  expect(socketKeys(define("{ ...hooks } as Hooks"), "chat")).toBeUndefined()
-  expect(socketKeys(define("{ ping: 1 }"), "other")).toBeUndefined()
+  expect(socketKeys(define("hooks"), "chat", false)).toBeUndefined()
+  expect(socketKeys(define("{ ...hooks } as Hooks"), "chat", false)).toBeUndefined()
+  expect(socketKeys(define("{ ping: 1 }"), "other", false)).toBeUndefined()
   expect(
-    socketKeys(`export default defineHandler({ route: "/ws", websocket: { ping: 1 } });`, "default")?.get("ping"),
+    socketKeys(`export default defineHandler({ route: "/ws", websocket: { ping: 1 } });`, "default", false)?.get(
+      "ping",
+    ),
   ).toBe("1")
 })
 
 test("socketFraming is json for a written schema, raw without one or with schema: undefined, unset when the build cannot read websocket", () => {
-  const framing = (websocket: string, source = define(websocket)) => socketFraming(socketKeys(source, "chat"))
+  const framing = (websocket: string, source = define(websocket)) => socketFraming(socketKeys(source, "chat", false))
   expect(framing("{ schema: { message: text }, message() {} }")).toBe("json")
   expect(framing("{ schema, message() {} }")).toBe("json")
   expect(framing("{ message() {} }")).toBe("raw")

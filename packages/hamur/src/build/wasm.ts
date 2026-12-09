@@ -6,7 +6,7 @@ import type { HamurContext } from "./context.ts"
 import { createImportReader } from "./import-attributes.ts"
 import { namespaceFile, namespacePath, WASM_DIR } from "./paths.ts"
 import { addQueryImporter } from "./query.ts"
-import { mask, parseImports } from "./source-scan.ts"
+import { jsxOf, mask, parseImports } from "./source-scan.ts"
 import type { BuildTarget } from "./vfs.ts"
 
 export const WASM_NAMESPACE = "hamur-wasm"
@@ -299,7 +299,7 @@ export function wasmPlugin(
         let cached = sources.get(importer)
         if (!cached || cached.mtimeMs !== stat.mtimeMs)
           sources.set(importer, (cached = { mtimeMs: stat.mtimeMs, text: await readFile(importer, "utf8") }))
-        return parseImports(cached.text, mask(cached.text)).some(
+        return parseImports(cached.text, mask(cached.text, { jsx: jsxOf(importer) })).some(
           (statement) =>
             statement.specifier === specifier &&
             !statement.typeOnly &&

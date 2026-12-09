@@ -1,11 +1,13 @@
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
-import { CLIENT_ENTRY_INPUT, noVirtualOutput } from "./manifest.ts"
+import { APP_MODULES_INPUT, CLIENT_ENTRY_INPUT, createManifest, noVirtualOutput } from "./manifest.ts"
 import { createVfs, virtualKey } from "./vfs.ts"
+import { chunkClosure } from "../runtime/chunk-closure.ts"
+import type { RouteRecord } from "../scan/types.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -154,4 +156,113 @@ test("a client build with no output for a virtual entry names the key it looked 
   expect(message).toEndWith(
     `; Bun reported the entry points ${elsewhere} (key ${virtualKey(elsewhere)}), hamur-virtual:#hamur/route-chunks.`,
   )
+})
+
+describe("records of their own files and the chunk table", () => {
+  type Outputs = Bun.BuildMetafile["outputs"]
+  const output = (imports: Array<[string, Bun.ImportKind]>, entryPoint?: string): Outputs[string] => ({
+    bytes: 1,
+    inputs: {},
+    exports: [],
+    imports: imports.map(([path, kind]) => ({ path, kind })),
+    ...(entryPoint ? { entryPoint } : {}),
+  })
+  const page = (name: string): RouteRecord => ({ name, path: `/${name}`, file: `/app/pages/${name}.ts`, children: [] })
+
+  test("on a diamond each record lists its own file, and chunks lists the four edges once", () => {
+    const outputs: Outputs = {
+      "./entry.js": output(
+        [
+          ["./app.js", "import-statement"],
+          ["./a.js", "dynamic-import"],
+        ],
+        CLIENT_ENTRY_INPUT,
+      ),
+      "./app.js": output([], APP_MODULES_INPUT),
+      "./a.js": output(
+        [
+          ["./b.js", "import-statement"],
+          ["./c.js", "import-statement"],
+          ["./entry.js", "import-statement"],
+        ],
+        "/app/pages/a.ts",
+      ),
+      "./b.js": output([["./d.js", "import-statement"]]),
+      "./c.js": output([["./d.js", "import-statement"]]),
+      "./d.js": output([]),
+      "./lazy.js": output([["./d.js", "import-statement"]], "/app/utils/lazy.ts"),
+    }
+    const manifest = createManifest({
+      metafile: { inputs: {}, outputs },
+      routes: [page("a")],
+      publicPath: "/_hamur/",
+    })
+    expect(manifest.app).toEqual({ js: ["/_hamur/app.js"], css: [] })
+    expect(manifest.routes).toEqual({ a: { js: ["/_hamur/a.js"], css: [] } })
+    expect(manifest.chunks).toEqual({
+      urls: ["/_hamur/a.js", "/_hamur/app.js", "/_hamur/b.js", "/_hamur/c.js", "/_hamur/d.js"],
+      imports: [[2, 3], [], [4], [4], []],
+    })
+    expect(chunkClosure(manifest, manifest.routes.a!.js)).toEqual([
+      "/_hamur/d.js",
+      "/_hamur/b.js",
+      "/_hamur/c.js",
+      "/_hamur/a.js",
+    ])
+  })
+
+  /** Each record's list as the manifest held it: its chunk's static closure, dependencies first and the chunk last, without the entry. */
+  function closureOf(outputs: Outputs, entry: string, chunk: string, url: (path: string) => string): string[] {
+    const seen = new Set<string>()
+    const order: string[] = []
+    const visit = (path: string) => {
+      if (seen.has(path) || path === entry) return
+      seen.add(path)
+      for (const dependency of outputs[path]?.imports ?? []) {
+        if (dependency.kind === "import-statement") visit(dependency.path)
+      }
+      order.push(path)
+    }
+    visit(chunk)
+    return order.map(url)
+  }
+
+  for (const seed of [1, 7, 42, 99, 2024])
+    test(`generated graph ${seed}: the walk of each page with the app chunk gives the URLs the closure lists gave, in their order`, () => {
+      let state = seed
+      const random = () => (state = (state * 1103515245 + 12345) % 2147483648) / 2147483648
+      const pick = (count: number) => Math.floor(random() * count)
+      const shared = Array.from({ length: 40 }, (_, at) => `./s${at}.js`)
+      const pages = Array.from({ length: 12 }, (_, at) => `p${at}`)
+      const edges = (count: number) =>
+        Array.from(
+          { length: count },
+          () => [shared[pick(shared.length)]!, "import-statement"] as [string, Bun.ImportKind],
+        )
+      const outputs: Outputs = {
+        "./entry.js": output([["./app.js", "import-statement"], ...edges(2)], CLIENT_ENTRY_INPUT),
+        "./app.js": output(edges(2), APP_MODULES_INPUT),
+      }
+      for (const path of shared)
+        outputs[path] = output([
+          ...edges(pick(3)),
+          ...(random() < 0.1 ? [["./entry.js", "import-statement"] as [string, Bun.ImportKind]] : []),
+        ])
+      for (const name of pages) outputs[`./${name}.js`] = output(edges(pick(5) + 1), `/app/pages/${name}.ts`)
+      const url = (path: string) => `/_hamur/${path.slice(2)}`
+      const manifest = createManifest({
+        metafile: { inputs: {}, outputs },
+        routes: pages.map(page),
+        publicPath: "/_hamur/",
+      })
+      for (const name of pages) {
+        const listed = [
+          ...new Set([
+            ...closureOf(outputs, "./entry.js", "./app.js", url),
+            ...closureOf(outputs, "./entry.js", `./${name}.js`, url),
+          ]),
+        ]
+        expect(chunkClosure(manifest, [...manifest.app!.js, ...manifest.routes[name]!.js])).toEqual(listed)
+      }
+    })
 })

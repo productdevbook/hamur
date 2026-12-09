@@ -10,12 +10,75 @@ export interface EnvRead {
   name: string
 }
 
-const READ = /\bprocess\.env(?:\.([A-Za-z_$][\w$]*)|\[\s*(["'])([^"'\\\n]+)\2\s*\])/g
-const COMMENTS = /\/\*[\s\S]*?\*\/|^[ \t]*\/\/.*$/gm
+const READ = /\bprocess\.env(?:\.([A-Za-z_$][\w$]*)|\[\s*(["'])( +)\2\s*\])/g
+const KEY = /^[^"'\\\n]+$/
 const TYPEOF_PROCESS = /typeof\s+process\b/
 const SERVER_BRANCH = /(?<!!\s*)import\.meta\.server\b/
 
-const blank = (text: string) => text.replace(/[^\n]/g, " ")
+/** `source` with comments and the text of strings and templates blanked, same length; a `${…}` expression of a template stays. */
+function mask(source: string): string {
+  const out = source.split("")
+  const length = source.length
+  const blankRange = (from: number, to: number) => {
+    for (let at = from; at < Math.min(to, length); at++) if (out[at] !== "\n") out[at] = " "
+  }
+  const expressions: number[] = []
+  let i = 0
+  const template = () => {
+    const start = i
+    while (i < length) {
+      const char = source[i]
+      if (char === "\\") i += 2
+      else if (char === "`") {
+        blankRange(start, i)
+        i++
+        return
+      } else if (char === "$" && source[i + 1] === "{") {
+        blankRange(start, i)
+        expressions.push(0)
+        i += 2
+        return
+      } else i++
+    }
+    blankRange(start, length)
+  }
+  while (i < length) {
+    const char = source[i]!
+    const next = source[i + 1]
+    if (char === "/" && next === "*") {
+      const end = source.indexOf("*/", i + 2)
+      const stop = end === -1 ? length : end + 2
+      blankRange(i, stop)
+      i = stop
+    } else if (char === "/" && next === "/" && source[i - 1] !== "\\") {
+      const end = source.indexOf("\n", i)
+      const stop = end === -1 ? length : end
+      blankRange(i, stop)
+      i = stop
+    } else if (char === '"' || char === "'") {
+      let end = i + 1
+      while (end < length && source[end] !== char && source[end] !== "\n") end += source[end] === "\\" ? 2 : 1
+      blankRange(i + 1, end)
+      i = source[end] === char ? end + 1 : end
+    } else if (char === "`") {
+      i++
+      template()
+    } else if (char === "{" && expressions.length > 0) {
+      expressions[expressions.length - 1]!++
+      i++
+    } else if (char === "}" && expressions.length > 0) {
+      if (expressions[expressions.length - 1] === 0) {
+        expressions.pop()
+        i++
+        template()
+      } else {
+        expressions[expressions.length - 1]!--
+        i++
+      }
+    } else i++
+  }
+  return out.join("")
+}
 
 function boundaryBefore(source: string, index: number): number {
   return (
@@ -45,10 +108,12 @@ function guarded(source: string, index: number, server: boolean): boolean {
 
 /** Every `process.env.<NAME>` and `process.env["<NAME>"]` read in `source` other than `NODE_ENV`, with its 1-based line and column; `server` also treats an `import.meta.server` branch as guarded. */
 export function scanEnvReads(source: string, options: { server?: boolean } = {}): Omit<EnvRead, "file">[] {
-  const text = source.replace(COMMENTS, blank)
+  const text = mask(source)
   const reads: Omit<EnvRead, "file">[] = []
   for (const found of text.matchAll(READ)) {
-    const name = found[1] ?? found[3]!
+    const open = found[2] === undefined ? -1 : found.index + found[0].indexOf(found[2], "process.env".length)
+    const name = open === -1 ? found[1]! : source.slice(open + 1, open + 1 + found[3]!.length)
+    if (open !== -1 && !KEY.test(name)) continue
     if (name === "NODE_ENV" || guarded(text, found.index, options.server ?? false)) continue
     const before = text.slice(0, found.index)
     const lineStart = before.lastIndexOf("\n") + 1

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
-import { writeFile } from "node:fs/promises"
+import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { browserDescribe, browserTest, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
@@ -46,6 +46,58 @@ export default function CfKept() {
 }
 `
 
+const FRESH_LOAD = `export const load = () => ({ token: Math.random().toString(36).slice(2) });
+`
+
+const FRESH = `import { useAction, useData, useRoute, useRouter } from "@hamur/adapter-react";
+import { addRow } from "#server";
+
+export default function CfFresh() {
+  const { token } = useData<{ token: string }>();
+  const route = useRoute();
+  const router = useRouter();
+  const save = useAction(addRow);
+  return (
+    <main>
+      <h1>CF fresh</h1>
+      <p>{\`CF token \${token}\`}</p>
+      <p>{\`CF tab \${route.query.tab ?? "none"}\`}</p>
+      <p>{\`CF saved \${save.state ?? "none"}\`}</p>
+      <p>
+        <button type="button" onClick={() => void router.refresh()}>CF refresh</button>
+      </p>
+      <p>
+        <button type="button" onClick={() => void save.run({ title: "cf" })}>CF save</button>
+      </p>
+      <p>
+        <button type="button" onClick={() => void router.push("/cf-fresh?tab=2", { shallow: true })}>CF shallow</button>
+      </p>
+    </main>
+  );
+}
+`
+
+const tokenOn = async (page: Page) => /CF token (\w+)/.exec(await page.text())?.[1]
+const newToken = (page: Page, before: string | undefined) =>
+  page.waitFor(
+    () => tokenOn(page),
+    (token) => token !== undefined && token !== before,
+    "the page's load run again",
+  )
+
+/** The written client chunk that exports `name`: a feature module the navigator loads only when a page asks for it. */
+async function chunkExporting(root: string, name: string): Promise<string> {
+  const dir = join(root, ".output/public/_hamur")
+  for (const file of await readdir(dir)) {
+    if (!file.endsWith(".js")) continue
+    if (new RegExp(`export\\s*\\{[^}]*\\b${name}\\b`).test(await readFile(join(dir, file), "utf8")))
+      return `/_hamur/${file}`
+  }
+  throw new Error(`no client chunk exports ${name}`)
+}
+
+const requested = (page: Page, chunk: string) => page.requests.some((url) => new URL(url).pathname.endsWith(chunk))
+
 const WRAP_VIEW_TRANSITION = `(() => {
   const original = document.startViewTransition.bind(document);
   window.__vtCalls = 0;
@@ -72,13 +124,19 @@ const atPath = (page: Page, path: string) =>
   )
 
 browserDescribe("a feature switched on only at run time loads where the navigator asks and runs", () => {
-  describe("conformance-react · app.viewTransition and app.keepalive off", () => {
+  describe("conformance-react · app.viewTransition, app.keepalive and the app.data refreshes off", () => {
     let server: Awaited<ReturnType<typeof previewChanged>> | undefined
+    let refreshChunk = ""
+    let shallowChunk = ""
     beforeAll(async () => {
       server = await previewChanged("react", "client-features", async (root) => {
         await writeFile(join(root, "app/pages/cf-nav.tsx"), NAV)
         await writeFile(join(root, "app/pages/cf-kept.tsx"), KEPT)
+        await writeFile(join(root, "app/pages/cf-fresh.tsx"), FRESH)
+        await writeFile(join(root, "app/pages/cf-fresh.load.ts"), FRESH_LOAD)
       })
+      refreshChunk = await chunkExporting(server.root, "createRefresh")
+      shallowChunk = await chunkExporting(server.root, "createShallow")
     }, SERVER_TIMEOUT)
     afterAll(() => void server?.stop())
     const target = {
@@ -134,6 +192,61 @@ browserDescribe("a feature switched on only at run time loads where the navigato
         await atPath(page, "/cf-kept")
         await page.waitForText("CF kept")
         expect((await page.text()).split("\n")).toContain("CF count 1")
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      "useRouter().refresh() loads the refresh chunk and runs the page's load again",
+      target,
+      async (page) => {
+        await page.goto("/cf-fresh")
+        await page.waitForPage("CF fresh", "/cf-fresh")
+        const before = await tokenOn(page)
+        expect(requested(page, refreshChunk)).toBe(false)
+        await page.click("CF refresh")
+        await newToken(page, before)
+        expect(requested(page, refreshChunk)).toBe(true)
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      "a function call that refreshes requests the refresh chunk before its answer, and the page's load runs after it",
+      target,
+      async (page) => {
+        await page.goto("/cf-fresh")
+        await page.waitForPage("CF fresh", "/cf-fresh")
+        const before = await tokenOn(page)
+        await page.click("CF save")
+        await page.waitFor(async () => requested(page, refreshChunk), Boolean, "the refresh chunk requested")
+        expect((await page.text()).split("\n")).toContain("CF saved none")
+        await page.waitFor(
+          () => page.text(),
+          (text) => /CF saved \d+/.test(text),
+          "the call's answer",
+        )
+        await newToken(page, before)
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      "navigate(to, { shallow: true }) loads the shallow chunk and shows the new query without a load",
+      target,
+      async (page) => {
+        await page.goto("/cf-fresh")
+        await page.waitForPage("CF fresh", "/cf-fresh")
+        const before = await tokenOn(page)
+        expect(requested(page, shallowChunk)).toBe(false)
+        await page.click("CF shallow")
+        await page.waitForText("CF tab 2")
+        expect(await page.path()).toBe("/cf-fresh")
+        expect(requested(page, shallowChunk)).toBe(true)
+        expect(await tokenOn(page)).toBe(before)
         expect(page.documents).toHaveLength(1)
         expect(page.problems()).toEqual([])
       },

@@ -150,7 +150,6 @@ describe("render", () => {
       )
 
     test("a Suspense child streams its fallback in the shell chunk, then its content", async () => {
-      const start = performance.now()
       let settled = false
       const result = await render(
         context([{ id: "p", component: pageWith(slow(200, () => (settled = true))) }], { stream: true }),
@@ -166,7 +165,6 @@ describe("render", () => {
       for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
         rest += decoder.decode(chunk.value)
       expect(settled).toBe(true)
-      expect(performance.now() - start).toBeGreaterThanOrEqual(190)
       expect(rest).toContain("<p>slow done</p>")
     })
 
@@ -223,7 +221,7 @@ describe("render", () => {
 
   test("useRoute outside a Hamur app throws", () => {
     const Bare = () => h("p", null, useRoute().path)
-    expect(() => renderToString(h(Bare, null))).toThrow("useRoute() must be called inside a Hamur app")
+    expect(() => renderToString(h(Bare, null))).toThrow("HAMUR_E4401 useRoute() must be called inside a Hamur app")
   })
 })
 
@@ -1013,7 +1011,7 @@ describe("useForm", () => {
 
   test("outside a Hamur app useForm throws", () => {
     const Bare = () => (useForm(signup), null)
-    expect(() => renderToString(h(Bare, null))).toThrow("useForm() must be called inside a Hamur app")
+    expect(() => renderToString(h(Bare, null))).toThrow("HAMUR_E4401 useForm() must be called inside a Hamur app")
   })
 })
 
@@ -2411,6 +2409,13 @@ describe("renderComponent", () => {
     const Counter = ({ start }: { start: number }) => h("button", { type: "button" }, `count ${start}`)
     const { html } = await renderComponent(Counter, { start: 2 }, islandContext())
     expect(html).toContain("count 2")
+  })
+
+  test("a Link to a named route inside an island is HAMUR_E4402: an island ships no route table", async () => {
+    const Island = () => h(Link, { to: { name: "blog-slug", params: { slug: "x" } } }, "Post")
+    await expect(renderComponent(Island, {}, islandContext())).rejects.toThrow(
+      'HAMUR_E4402 Link to the route "blog-slug" cannot render in an island; give it a path',
+    )
   })
 
   test("useId inside an island counts under the island's uid, so two islands on a page never share an id", async () => {

@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import { base64Lines } from "../mime.ts"
 import { messageText } from "./client.ts"
 
@@ -20,7 +21,7 @@ async function importKey(pem: string): Promise<CryptoKey> {
     )
     return await crypto.subtle.importKey("pkcs8", der, ALGORITHM, false, ["sign"])
   } catch {
-    throw new Error("mail.dkim.privateKey must be a PKCS #8 RSA private key in PEM")
+    throw new DiagnosticError("HAMUR_E6715", "mail.dkim.privateKey must be a PKCS #8 RSA private key in PEM")
   }
 }
 
