@@ -5,6 +5,7 @@ import type * as AngularLinker from "@angular/compiler-cli/linker"
 import type * as AngularLinkerBabel from "@angular/compiler-cli/linker/babel"
 import type ts from "typescript"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
+import { DiagnosticError } from "hamur/kit"
 import { readDefinition, selectorOf } from "./definition.ts"
 
 const COMPILE_ID = /^(?!.*[\\/]node_modules[\\/]).*\.[cm]?ts$/
@@ -291,7 +292,8 @@ function compilerHost(ng: Angular, options: AngularCli.CompilerOptions, setup: H
     const lang = file ? STYLE_LANG.exec(file)?.[1] : undefined
     if (!file || !lang) return null
     if (!setup.preprocessStyle)
-      throw new Error(
+      throw new DiagnosticError(
+        "HAMUR_E4604",
         `${shown(setup.rootDir, context.containingFile)}: styleUrl "${asWritten(context.containingFile, file)}" needs the @hamur/css module: install @hamur/css and ${PREPROCESSED[lang]} and add "@hamur/css" to modules`,
       )
     const css = await setup.preprocessStyle({ lang, code: data, file })
@@ -394,7 +396,7 @@ async function emitProgram(
     ...errorsOf(ng, program.getNgSemanticDiagnostics(), rootDir),
     ...(check?.(program.getTsProgram()) ?? []),
   ]
-  if (problems.length) throw new Error(problems.map((problem) => problem.line).join("\n"))
+  if (problems.length) throw new DiagnosticError("HAMUR_E4605", problems.map((problem) => problem.line).join("\n"))
   // A load file's `#server` pulls `server/` into the program; its emit must not replace the server files in the client build.
   const server = `${real(join(rootDir, "server"))}${sep}`
   emitOnly(program, (file) => emits(file) && !file.startsWith(server))
@@ -404,7 +406,11 @@ async function emitProgram(
 function readConfig(typescript: typeof ts, file: string): Record<string, unknown> | undefined {
   if (!existsSync(file)) return undefined
   const read = typescript.readConfigFile(file, typescript.sys.readFile)
-  if (read.error) throw new Error(`${file}: ${typescript.flattenDiagnosticMessageText(read.error.messageText, "\n")}`)
+  if (read.error)
+    throw new DiagnosticError(
+      "HAMUR_E4606",
+      `${file}: ${typescript.flattenDiagnosticMessageText(read.error.messageText, "\n")}`,
+    )
   return read.config as Record<string, unknown>
 }
 
@@ -606,7 +612,7 @@ export class AngularDevProgram {
     if (this.failure) throw this.failure
     if (!this.texts.has(path)) return undefined
     const problems = await this.problemsOf(path)
-    if (problems.length) throw new Error(problems.map((problem) => problem.line).join("\n"))
+    if (problems.length) throw new DiagnosticError("HAMUR_E4605", problems.map((problem) => problem.line).join("\n"))
     return this.files.get(path)
   }
 
@@ -865,11 +871,15 @@ const COMPONENT = "@Component"
 async function wrapperSource(ctx: AdapterBuildContext, spec: WrapperSpec): Promise<string> {
   const file = spec.file ?? componentFile(ctx.rootDir, spec.kind, spec.name)
   if (!file)
-    throw new Error(`${spec.name}.${spec.kind}: there is no app/components/**/${spec.name}.${spec.kind}.ts file`)
+    throw new DiagnosticError(
+      "HAMUR_E4607",
+      `${spec.name}.${spec.kind}: there is no app/components/**/${spec.name}.${spec.kind}.ts file`,
+    )
   const emitted = ctx.dev ? await angularDevProgram(ctx).load(real(file)) : (await angularProgram(ctx)).get(real(file))
   const definition = emitted && readDefinition(emitted.code)
   if (!definition)
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E4608",
       `${shown(ctx.rootDir, file)}: a .${spec.kind} component must default-export a class with @Component`,
     )
   const q = JSON.stringify

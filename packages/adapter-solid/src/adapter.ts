@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
 import { clientComponentModule, serverComponentModule } from "hamur/adapter/build"
+import { DiagnosticError } from "hamur/kit"
 import { solidDevBuild, solidHydrationPlugin, solidPlugin } from "./plugin.ts"
 import { svgComponent } from "./svg.ts"
 import { markdownComponent } from "./markdown-page.ts"
@@ -12,7 +13,8 @@ export function assertSolid2(rootDir: string): void {
     version: string
   }
   if (version.split(".")[0] === "2") return
-  throw new Error(
+  throw new DiagnosticError(
+    "HAMUR_E4301",
     `@hamur/adapter-solid supports Solid 2 only: solid-js ${version} is installed in ${rootDir}. Install it with: bun add solid-js@latest @solidjs/web@latest @solidjs/babel-plugin@latest`,
   )
 }

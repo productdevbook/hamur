@@ -67,9 +67,11 @@ test("tailwind: tailwindcss 3 installed fails setup with the version it found", 
         )
       },
     }),
-  ).rejects.toThrow("@hamur/tailwind needs tailwindcss 4; found 3.4.17")
+  ).rejects.toThrow("HAMUR_E7002 @hamur/tailwind needs tailwindcss 4; found 3.4.17")
 }, 120_000)
 
 test("tailwind: tailwindcss not installed fails setup", async () => {
-  await expect(buildFixture("tailwind")).rejects.toThrow('@hamur/tailwind needs "tailwindcss" installed in the app')
+  await expect(buildFixture("tailwind")).rejects.toThrow(
+    'HAMUR_E7001 @hamur/tailwind needs "tailwindcss" installed in the app',
+  )
 }, 120_000)
