@@ -237,7 +237,7 @@ test("init without --framework exits 2 and lists the libraries", async () => {
   const r = await hamur("init", join(root, "new-app"))
   expect(r.code).toBe(2)
   expect(r.stderr).toContain("--framework")
-  expect(r.stderr).toContain("react, vue, preact, svelte, solid, html, angular")
+  expect(r.stderr).toContain("react, vue, preact, svelte, solid, html, angular, qwik")
 })
 
 test("info prints versions, library, preset, modules and paths", async () => {

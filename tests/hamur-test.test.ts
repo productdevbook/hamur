@@ -220,7 +220,7 @@ test("dev: true and the vitest runner take an imported module in overrides.modul
     await expect(
       startTestApp(resolveSetup({ rootDir: modApp.root, dev: true, overrides: { modules: [{ setup() {} }] } })),
     ).rejects.toThrow(
-      "hamur/test: overrides must be JSON for a build in another process; overrides.modules[0] is a module no file exports; export it from a file of its own for a build in another process",
+      "hamur/test: overrides must be JSON for a build in another process; HAMUR_E1291 overrides.modules[0] is a module no file exports; export it from a file of its own for a build in another process",
     )
   } finally {
     await modApp.cleanup()

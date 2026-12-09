@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { diagnostic } from "hamur/server/internal"
 import { chooseDriver } from "./choose.ts"
 
 const r2 = { driver: "cloudflare-r2", binding: "BLOB", base: "" } as const
@@ -8,7 +9,12 @@ test("the prerender takes blob.dev; on cloudflare without it the error names blo
   expect(chooseDriver(false, r2, r2)).toEqual(r2)
   expect(chooseDriver(true, r2, fs)).toEqual(fs)
   expect(() => chooseDriver(true, r2, r2)).toThrow(
-    '@hamur/blob: the "cloudflare-r2" driver cannot run in the prerender (it runs on: cloudflare); set blob.dev',
+    diagnostic(
+      "HAMUR_E5213",
+      '@hamur/blob: the "cloudflare-r2" driver cannot run in the prerender (it runs on: cloudflare); set blob.dev',
+    ),
   )
-  expect(() => chooseDriver(false, null, null)).toThrow("@hamur/blob has no driver for this preset; set blob.driver")
+  expect(() => chooseDriver(false, null, null)).toThrow(
+    diagnostic("HAMUR_E5212", "@hamur/blob has no driver for this preset; set blob.driver"),
+  )
 })

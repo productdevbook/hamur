@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import type { Database, ResolvedConnection, Secret } from "../types.ts"
 import type { ClientLoader, OpenConnector } from "./connector.ts"
 import { createDatabase } from "./database.ts"
@@ -20,7 +21,10 @@ async function secret(name: string, value: Secret | undefined, env: EnvReader): 
   if (value === undefined || typeof value === "string") return value
   const read = await env(value["~env"])
   if (typeof read !== "string" || read === "")
-    throw new Error(`db.connections.${name}.url reads env ${JSON.stringify(value["~env"])}, which is not set`)
+    throw new DiagnosticError(
+      "HAMUR_E5528",
+      `db.connections.${name}.url reads env ${JSON.stringify(value["~env"])}, which is not set`,
+    )
   return read
 }
 
@@ -37,7 +41,8 @@ export function createDatabases(
       const existing = made.get(name)
       if (existing) return existing
       const connection = Object.hasOwn(connections, name) ? connections[name] : undefined
-      if (!connection) throw new Error(`No database "${name}": set db.connections.${name} in hamur.config.ts`)
+      if (!connection)
+        throw new DiagnosticError("HAMUR_E5529", `No database "${name}": set db.connections.${name} in hamur.config.ts`)
       const database = createDatabase(name, connection.dialect, async () => {
         const url = await secret(name, connection.url, env)
         const client = connection.connector === "client" && Object.hasOwn(clients, name) ? clients[name] : undefined

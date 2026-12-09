@@ -1,6 +1,6 @@
 import { defineComponent, h, inject, useId } from "vue"
 import type { PropType } from "vue"
-import { SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
+import { DiagnosticError, SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
 import { AppKey } from "./context.ts"
 
 const isServer = typeof document === "undefined"
@@ -23,7 +23,7 @@ export const ServerIsland = defineComponent({
   },
   setup(props, { slots }) {
     const app = inject(AppKey, null)
-    if (!app) throw new Error("ServerIsland must be rendered inside a Hamur app")
+    if (!app) throw new DiagnosticError("HAMUR_E4104", "ServerIsland must be rendered inside a Hamur app")
     const id = useId()
     if (isServer)
       return renderServerIsland(app, id, props.name, props.props).attributes.then(

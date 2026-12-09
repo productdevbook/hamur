@@ -102,7 +102,7 @@ describe("injectSearch", () => {
   test("outside a Hamur app it throws", () => {
     const bare = Injector.create({ providers: [] })
     expect(() => runInInjectionContext(bare, () => injectSearch())).toThrow(
-      "injectSearch() must be called inside a Hamur app",
+      "HAMUR_E4610 injectSearch() must be called inside a Hamur app",
     )
   })
 })

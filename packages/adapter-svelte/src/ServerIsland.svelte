@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getContext } from "svelte"
   import type { Snippet } from "svelte"
-  import { renderServerIsland, serverIslandProps } from "hamur/adapter"
+  import { DiagnosticError, renderServerIsland, serverIslandProps } from "hamur/adapter"
   import { APP_KEY, PENDING_ISLANDS_KEY } from "./context.ts"
   import type { AppState } from "./context.ts"
   import type { Source } from "./store.ts"
@@ -10,7 +10,7 @@
   let { name, props = {}, fallback }: { name: string; props?: Record<string, unknown>; fallback?: Snippet } = $props()
   const id = $props.id()
   const app = getContext<Source<AppState> | undefined>(APP_KEY)?.get().app
-  if (!app) throw new Error("ServerIsland must be rendered inside a Hamur app")
+  if (!app) throw new DiagnosticError("HAMUR_E4202", "ServerIsland must be rendered inside a Hamur app")
   // While hydrating, the server's element keeps its attributes and Svelte hydrates the fallback it wrote, so the spread is empty.
   const attributes =
     typeof document === "undefined"

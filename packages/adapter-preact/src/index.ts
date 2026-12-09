@@ -64,7 +64,7 @@ import type { $Fetch, FetchCheckedInput, FetchInputField } from "hamur/app"
 import type { StateKey } from "hamur/app"
 import type { HamurEvent } from "hamur/server"
 import type { AppHooks, WebVitalMetric } from "hamur/app"
-import { whenAppReady } from "hamur/adapter"
+import { DiagnosticError, whenAppReady } from "hamur/adapter"
 import {
   layoutSegments,
   IDLE_FORM_STATUS,
@@ -637,7 +637,7 @@ export function useFormStatus(): FormStatus {
 
 export function useForm<I, O>(fn: Handler<I, O>): HandlerForm<I, O> {
   const app = useContext(AppContextContext)
-  if (!app) throw new Error("useForm() must be called inside a Hamur app")
+  if (!app) throw new DiagnosticError("HAMUR_E4401", "useForm() must be called inside a Hamur app")
   const current = useContext(SubmittedContext)
   const submitted = useRef(current)
   submitted.current = current
@@ -707,7 +707,7 @@ export function useRoute<N extends RouteName = never>(): RouteFor<N>
 export function useRoute(): RouteValue
 export function useRoute(name?: string): RouteValue {
   const route = useContext(RouteContext)
-  if (!route) throw new Error("useRoute() must be called inside a Hamur app")
+  if (!route) throw new DiagnosticError("HAMUR_E4401", "useRoute() must be called inside a Hamur app")
   return route
 }
 
@@ -717,28 +717,28 @@ export function useResolvedPath(to: string, { relative }: { relative?: "route" }
 
 export function useRouter(): RouterApi {
   const router = useContext(RouterContext)
-  if (!router) throw new Error("useRouter() must be called inside a Hamur app")
+  if (!router) throw new DiagnosticError("HAMUR_E4401", "useRouter() must be called inside a Hamur app")
   return router
 }
 
 export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoaderData<T> {
   const data = useContext(DataContext)
   const key = useContext(EntryContext)
-  if (key === null) throw new Error("useData() must be called inside a Hamur app")
+  if (key === null) throw new DiagnosticError("HAMUR_E4401", "useData() must be called inside a Hamur app")
   return (data[key] ?? null) as RouteLoaderData<T>
 }
 
 export function useRouteData<N extends RouteDataName>(name: N): RouteDataOf<N> {
   const route = useContext(RouteContext)
   const data = useContext(DataContext)
-  if (!route) throw new Error("useRouteData() must be called inside a Hamur app")
+  if (!route) throw new DiagnosticError("HAMUR_E4401", "useRouteData() must be called inside a Hamur app")
   return routeDataOf(route, data, name) as RouteDataOf<N>
 }
 
 export function useMatches(): MatchedRoute[] {
   const route = useContext(RouteContext)
   const data = useContext(DataContext)
-  if (!route) throw new Error("useMatches() must be called inside a Hamur app")
+  if (!route) throw new DiagnosticError("HAMUR_E4401", "useMatches() must be called inside a Hamur app")
   return useMemo(() => matchesOf(route, data), [route, data])
 }
 
@@ -769,7 +769,7 @@ export function useOutletContext<T = unknown>(): T {
 export function useLayoutSegments(): string[] {
   const route = useContext(RouteContext)
   const entry = useContext(EntryContext)
-  if (!route) throw new Error("useLayoutSegments() must be called inside a Hamur app")
+  if (!route) throw new DiagnosticError("HAMUR_E4401", "useLayoutSegments() must be called inside a Hamur app")
   return useMemo(() => layoutSegments(route, entry), [route, entry])
 }
 
@@ -779,13 +779,13 @@ export function useLayoutSegment(): string | null {
 
 export function useLayout(): { name: string | false; props: Record<string, unknown> } {
   const layout = useContext(LayoutContext)
-  if (!layout) throw new Error("useLayout() must be called inside a Hamur app")
+  if (!layout) throw new DiagnosticError("HAMUR_E4401", "useLayout() must be called inside a Hamur app")
   return layout
 }
 
 export function useMarkdownPage(): RenderEntry["markdownPage"] {
   const page = useContext(MarkdownPageContext)
-  if (page === null) throw new Error("useMarkdownPage() must be called inside a Hamur app")
+  if (page === null) throw new DiagnosticError("HAMUR_E4401", "useMarkdownPage() must be called inside a Hamur app")
   return page
 }
 
@@ -1020,7 +1020,7 @@ export function Announcer() {
 
 export function useApp(): AppContext {
   const app = useContext(AppContextContext)
-  if (!app) throw new Error("useApp() must be called inside a Hamur app")
+  if (!app) throw new DiagnosticError("HAMUR_E4401", "useApp() must be called inside a Hamur app")
   return app
 }
 
@@ -1252,7 +1252,7 @@ export function useSearch<S>(select?: (search: RouteValue["search"]) => S): {
   set: SetSearch
 } {
   const store = useContext(SearchContext)
-  if (!store) throw new Error("useSearch() must be called inside a Hamur app")
+  if (!store) throw new DiagnosticError("HAMUR_E4401", "useSearch() must be called inside a Hamur app")
   const read = () => (select ? select(store.get()) : store.get())
   const latest = useRef(read)
   latest.current = read
@@ -1482,7 +1482,7 @@ function useClientHead(head: Head, input: HeadInput): void {
 
 export function useHead(input: HeadInput): void {
   const head = useContext(HeadContext)
-  if (!head) throw new Error("useHead() must be called inside a Hamur app")
+  if (!head) throw new DiagnosticError("HAMUR_E4401", "useHead() must be called inside a Hamur app")
   if (isServer) useHeadOnServer(head, input)
   else useClientHead(head, input)
 }
@@ -1539,7 +1539,7 @@ export const BodyAttrs: FunctionComponent<HeadAttrsProps> = (props) => {
 export function useServerHead(input: ServerHeadInput): void {
   if (!isServer) return
   const head = useContext(HeadContext)
-  if (!head) throw new Error("useServerHead() must be called inside a Hamur app")
+  if (!head) throw new DiagnosticError("HAMUR_E4401", "useServerHead() must be called inside a Hamur app")
   useHeadOnServer(head, input, { server: true })
 }
 
@@ -1552,7 +1552,7 @@ export function useState<T>(key: string, init?: T | (() => T)): [T, (value: T | 
 export function useState<T>(...args: unknown[]): [T, (value: T | ((previous: T) => T)) => void] {
   const { key, init } = stateArguments(args) as { key: string; init: T | (() => T) | undefined }
   const state = useContext(StateContext)
-  if (!state) throw new Error("useState() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4401", "useState() must be called inside a Hamur app")
   state.use(key, init)
   const [value, setValue] = useLocalState(() => state.get<T>(key) as T)
   useEffect(() => {

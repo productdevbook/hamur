@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { diagnostic } from "hamur/kit"
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { defineHandler, defineMiddleware } from "hamur/server"
@@ -146,7 +147,10 @@ export default { framework: "fake", preset: "bun", modules: [auth] };`,
     expect(seen).toEqual([
       "hello ada",
       "the step wrote",
-      "@hamur/auth: the user session is read-only in WebSocket hooks; write it in an HTTP request",
+      diagnostic(
+        "HAMUR_E5119",
+        "@hamur/auth: the user session is read-only in WebSocket hooks; write it in an HTTP request",
+      ),
     ])
   })
 

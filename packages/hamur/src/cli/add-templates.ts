@@ -1,4 +1,4 @@
-export type Library = "react" | "preact" | "solid" | "vue" | "svelte" | "html" | "angular"
+export type Library = "react" | "preact" | "solid" | "vue" | "svelte" | "html" | "angular" | "qwik"
 
 export const EXTENSIONS: Record<Library, string> = {
   react: "tsx",
@@ -8,6 +8,7 @@ export const EXTENSIONS: Record<Library, string> = {
   svelte: "svelte",
   html: "ts",
   angular: "ts",
+  qwik: "tsx",
 }
 
 const text = (...lines: string[]): string => lines.join("\n") + "\n"
@@ -135,6 +136,22 @@ export function pageSource(library: Library, name: string, loader: boolean): str
         "  )",
         "}",
       )
+    case "qwik":
+      return text(
+        'import { component$ } from "@qwik.dev/core"',
+        `import { ${loader ? "useData, useHead" : "useHead"} } from "@hamur/adapter-qwik"`,
+        "",
+        `export default component$(() => {`,
+        ...(loader
+          ? ["  " + data, "  useHead(() => ({ title: data.value.title }))"]
+          : [`  useHead({ title: ${JSON.stringify(title)} })`]),
+        "  return (",
+        "    <main>",
+        loader ? "      <h1>{data.value.title}</h1>" : `      <h1>${title}</h1>`,
+        "    </main>",
+        "  )",
+        "})",
+      )
     case "angular":
       return text(
         'import { Component } from "@angular/core"',
@@ -232,6 +249,17 @@ export function layoutSource(library: Library, name: string): string {
         "  return <div>{children}</div>",
         "}",
       )
+    case "qwik":
+      return text(
+        'import { component$ } from "@qwik.dev/core"',
+        'import { Outlet } from "@hamur/adapter-qwik"',
+        "",
+        "export default component$(() => (",
+        "  <div>",
+        "    <Outlet />",
+        "  </div>",
+        "))",
+      )
     case "angular":
       return text(
         'import { Component } from "@angular/core"',
@@ -271,6 +299,12 @@ export function componentSource(library: Library, name: string): string {
       return text('<script setup lang="ts"></script>', "", "<template>", `  <div>${component}</div>`, "</template>")
     case "svelte":
       return text('<script lang="ts"></script>', "", `<div>${component}</div>`)
+    case "qwik":
+      return text(
+        'import { component$ } from "@qwik.dev/core"',
+        "",
+        `export default component$(() => <div>${component}</div>)`,
+      )
     case "angular":
       return text(
         'import { Component } from "@angular/core"',
@@ -317,6 +351,24 @@ export function errorSource(library: Library): string {
         "  <p>{error.value?.message}</p>",
         '  <button type="button" onclick={() => void clearError({ redirect: "/" })}>Back home</button>',
         "</main>",
+      )
+    case "qwik":
+      return text(
+        'import { component$ } from "@qwik.dev/core"',
+        `import { clearError, useError } from "${adapter}"`,
+        "",
+        "export default component$(() => {",
+        "  const error = useError()",
+        "  return (",
+        "    <main>",
+        "      <h1>{error.value?.status}</h1>",
+        "      <p>{error.value?.message}</p>",
+        '      <button type="button" onClick$={() => clearError({ redirect: "/" })}>',
+        "        Back home",
+        "      </button>",
+        "    </main>",
+        "  )",
+        "})",
       )
     case "angular":
       return text(

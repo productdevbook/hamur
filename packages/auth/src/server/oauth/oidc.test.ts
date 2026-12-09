@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { signJWT, type JWTPayload } from "hamur/server"
-import { sealFor } from "hamur/server/internal"
+import { diagnostic, sealFor } from "hamur/server/internal"
 import { APP, event, mockAuthTemplates, providerStub, run, start, type Body, type Seen } from "../../../test/oauth.ts"
 import { flowCookie } from "./cookie.ts"
 import type { OAuthOIDCOptions } from "./oidc.ts"
@@ -314,7 +314,7 @@ describe("oauthOIDC against a stub OpenID provider", () => {
 
   test("an issuer that is not an https URL throws when the handler is defined", () => {
     expect(() => oauthOIDC({ issuer: "http://idp.oidc.test", clientId: CLIENT, ...echo })).toThrow(
-      'oauthOIDC issuer must be an https URL (got "http://idp.oidc.test")',
+      diagnostic("HAMUR_E5110", 'oauthOIDC issuer must be an https URL (got "http://idp.oidc.test")'),
     )
   })
 })

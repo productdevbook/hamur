@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { diagnostic } from "hamur/kit"
 import { flowCookie } from "./cookie.ts"
 
 test("the flow cookie is __Host-hamur-oauth-<h> on Path=/, Secure and Lax; hamur-oauth-<h> without Secure only under hamur dev on http; None for form_post", async () => {
@@ -24,7 +25,8 @@ test("the flow cookie is __Host-hamur-oauth-<h> on Path=/, Secure and Lax; hamur
 
 test("a form_post flow under hamur dev on http throws instead of sending a SameSite=None cookie without Secure", async () => {
   await expect(flowCookie({ dev: true, protocol: "http:", route: "/auth/x", formPost: true })).rejects.toThrow(
-    new TypeError(
+    diagnostic(
+      "HAMUR_E5113",
       '@hamur/auth: oauthHandler with responseMode "form_post" needs https under hamur dev: its flow cookie is SameSite=None, which a browser drops without Secure; set devServer.https',
     ),
   )

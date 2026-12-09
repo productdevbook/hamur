@@ -7,7 +7,7 @@ import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics.ts
 import { failureText } from "../packages/hamur/src/cli/output.ts"
 
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
-const libraries = ["react", "vue", "preact", "svelte", "solid", "html", "angular"]
+const libraries = ["react", "vue", "preact", "svelte", "solid", "html", "angular", "qwik"]
 const extensions: Record<string, string> = {
   react: "tsx",
   preact: "tsx",
@@ -16,6 +16,7 @@ const extensions: Record<string, string> = {
   svelte: "svelte",
   html: "ts",
   angular: "ts",
+  qwik: "tsx",
 }
 let parent: string
 

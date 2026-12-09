@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join, relative, sep } from "node:path"
+import { DiagnosticError } from "hamur/kit"
 import { diagnosticLine, optimizerOf } from "./optimize.ts"
 
 const COMPONENT_FILE = /\.[jt]sx$/
@@ -37,7 +38,7 @@ export async function compileLibrary(packageDir: string, from = packageDir): Pro
       sourceMaps: false,
     })
     const errors = output.diagnostics.filter((diagnostic) => diagnostic.category !== "warning")
-    if (errors.length) throw new Error(errors.map(diagnosticLine).join("\n"))
+    if (errors.length) throw new DiagnosticError("HAMUR_E4703", errors.map(diagnosticLine).join("\n"))
     const modules = output.modules.filter((module) => module.segment === null)
     if (modules.length !== 1 || output.modules.length !== 1)
       throw new Error(

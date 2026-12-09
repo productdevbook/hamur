@@ -28,7 +28,7 @@ async function jsFiles(dir: string): Promise<string[]> {
 export async function writeFixedParams(hamur: HamurContext, serverDir: string): Promise<void> {
   const table = hamur.fixedParams
   if (!table || !Object.keys(table).length) return
-  const buildId = await buildIdOf(hamur.manifest)
+  const buildId = hamur.buildId ?? (await buildIdOf(hamur.manifest))
   const dir = join(hamur.options.outputDir, "public", assetsPath(hamur), "params", buildId)
   await mkdir(dir, { recursive: true })
   await Promise.all(
