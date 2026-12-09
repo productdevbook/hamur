@@ -20,6 +20,7 @@ import { useStorage } from "../server/storage/index.ts"
 import { getRequestHeader, getRequestURL, setResponseStatus } from "../server/utils.ts"
 import { setCookie } from "../server/cookie.ts"
 import { useSession } from "../server/session.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { defineHandler, getCallContext, lazyFunction, nameServerFunction } from "./function.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
@@ -286,8 +287,8 @@ test("on the server the import runs the function in process: no fetch, validatio
     "Validation failed",
   ])
   expect(await addTodo("milk").catch((error) => [error.constructor, error.message])).toEqual([
-    TypeError,
-    "todo.ts#addTodo called on the server outside a request; pass { event }",
+    DiagnosticError,
+    diagnostic("HAMUR_E2097", "todo.ts#addTodo called on the server outside a request; pass { event }"),
   ])
   expect([addTodo.id, addTodo.url, addTodo.method]).toEqual([ID, `/_hamur/fn/${ID}`, "POST"])
   expect(fetchSpy).not.toHaveBeenCalled()
@@ -446,7 +447,7 @@ test("ctx.context is typed from the middleware list; a value that is not defineM
   // @ts-expect-error user is not on the context without auth
   defineHandler({ handler: (_: unknown, { context }) => context.user.id })
   expect(() => defineHandler({ middleware: [{ server: async () => 1 }] as never, handler: () => 1 })).toThrow(
-    "middleware[0] of a server function must be defineMiddleware(…)",
+    diagnostic("HAMUR_E2089", "middleware[0] of a server function must be defineMiddleware(…)"),
   )
 })
 
@@ -956,7 +957,9 @@ test("a server part that calls next() twice rejects with next() called more than
   const { post } = app({ [ID]: defineHandler({ middleware: [twice], handler: () => ++runs }) }, { dev: true })
   const response = await post(ID, null)
   expect(response.status).toBe(500)
-  expect(((await body(response)).error as HamurError).message).toBe("next() called more than once")
+  expect(((await body(response)).error as HamurError).message).toBe(
+    diagnostic("HAMUR_E2103", "next() called more than once"),
+  )
   expect(runs).toBe(1)
 })
 
@@ -1283,7 +1286,7 @@ test("noStore in a GET function's cache answers private, no-store and stores not
 test("raw refuses cache at run time", () => {
   expect(() =>
     defineHandler({ method: "GET", route: "/x", raw: true, cache: { maxAge: 1 }, handler: () => 1 }),
-  ).toThrow("raw cannot be used with cache: a raw answer is not stored")
+  ).toThrow(diagnostic("HAMUR_E2092", "raw cannot be used with cache: a raw answer is not stored"))
 })
 
 test("a cached GET function never sees a cookie or authorization unless varies names it, so the cached answer is the anonymous one", async () => {
@@ -1414,14 +1417,18 @@ test("a GET function answers no POST, even same-origin or with a form, and a POS
 })
 
 test("defineHandler refuses cache without GET and batch with GET", () => {
-  expect(() => defineHandler({ cache: { maxAge: 1 }, handler: () => 1 })).toThrow('cache needs method "GET"')
+  expect(() => defineHandler({ cache: { maxAge: 1 }, handler: () => 1 })).toThrow(
+    diagnostic("HAMUR_E2091", 'cache needs method "GET"'),
+  )
   expect(() => defineHandler({ method: "GET" as "POST", batch: true, handler: (inputs: number[]) => inputs })).toThrow(
-    'batch needs method "POST"',
+    diagnostic("HAMUR_E2091", 'batch needs method "POST"'),
   )
 })
 
 test("defineHandler refuses prerender without GET", () => {
-  expect(() => defineHandler({ prerender: true, handler: () => 1 })).toThrow('prerender needs method "GET"')
+  expect(() => defineHandler({ prerender: true, handler: () => 1 })).toThrow(
+    diagnostic("HAMUR_E2091", 'prerender needs method "GET"'),
+  )
   expect(() =>
     defineHandler({ method: "GET", prerender: { inputs: () => [1] }, handler: (n: number) => n }),
   ).not.toThrow()
@@ -1593,7 +1600,9 @@ test("a batch handler that throws fails only the calls that reached it, masked a
   expect(short.map((result) => result.status === "rejected" && (result.reason as HamurError).status)).toEqual(
     Array(10).fill(500),
   )
-  expect(lines.join("\n")).toContain("Batch function weather.ts#getWeather returned 9 results for 10 inputs")
+  expect(lines.join("\n")).toContain(
+    diagnostic("HAMUR_E2104", "Batch function weather.ts#getWeather returned 9 results for 10 inputs"),
+  )
 })
 
 test("the body limit applies to the whole batch, not to each input", async () => {
@@ -1794,7 +1803,10 @@ test("a refusal answers a masked 500, never 400; the log and function:error carr
   handler.hooks.hook("function:error", (error) => void errors.push(error))
   const response = await post(ID, null)
   const { error } = (await body(response)) as { error: HamurError }
-  const message = "posts.ts#getPost returned a value its output schema refuses: Expected a string at post.title"
+  const message = diagnostic(
+    "HAMUR_E2102",
+    "posts.ts#getPost returned a value its output schema refuses: Expected a string at post.title",
+  )
   expect([response.status, error.message]).toEqual([500, "Internal Server Error"])
   expect((errors[0] as Error).message).toBe(message)
   const dev = await app({ [ID]: fn as never }, { dev: true } as never).post(ID, null)
@@ -1829,7 +1841,9 @@ test("a Response, a Blob, a stream and a redirect skip output; each input of a b
 })
 
 test("defineHandler refuses an output that is not a Standard Schema", () => {
-  expect(() => defineHandler({ output: {} as never, handler: () => 1 })).toThrow("output must be a Standard Schema")
+  expect(() => defineHandler({ output: {} as never, handler: () => 1 })).toThrow(
+    diagnostic("HAMUR_E2090", "output must be a Standard Schema"),
+  )
 })
 
 test("a lazy reference carries id, method, url, label and the brand, and loads the definition at its first call", async () => {
@@ -1858,7 +1872,10 @@ test("a Form reading the url of a handler with no endpoint throws, and an in-pro
     async () => fn,
   )
   expect(() => lazy.url).toThrow(
-    "a.ts#a has no endpoint: nothing in the client build reaches it. Import it from client code or give it a route",
+    diagnostic(
+      "HAMUR_E2101",
+      "a.ts#a has no endpoint: nothing in the client build reaches it. Import it from client code or give it a route",
+    ),
   )
   expect(await lazy(undefined, { event: createEvent(new Request("http://localhost/")) })).toBe("ok")
 })
