@@ -6,6 +6,7 @@ import { PAGE } from "../bench/large-app/util.ts"
 import { planLargeApp } from "../bench/large-app/plan.ts"
 import { writeLargeApp } from "../bench/large-app/write.ts"
 import { linkPackages } from "./utils/app.ts"
+import { WHOLE_BUILD } from "../packages/hamur/src/dev/units.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { freePort } from "./utils/ports.ts"
 import { track } from "./utils/processes.ts"
@@ -45,13 +46,17 @@ async function dev(root: string, home: { path: string; marker: string }): Promis
   const origin = `http://127.0.0.1:${port}`
   let output = ""
   const child = track(
-    Bun.spawn([process.execPath, HAMUR, "dev", ".", "--port", String(port), "--host", "127.0.0.1"], {
-      cwd: root,
-      env: cliEnv(),
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-    }),
+    // At debug level the output says why an edit was served by a build of the whole server.
+    Bun.spawn(
+      [process.execPath, HAMUR, "dev", ".", "--port", String(port), "--host", "127.0.0.1", "--log-level", "debug"],
+      {
+        cwd: root,
+        env: cliEnv(),
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+      },
+    ),
   )
   const drain = async (stream: ReadableStream<Uint8Array>) => {
     const decoder = new TextDecoder()
@@ -138,6 +143,15 @@ for (const framework of ["react", "vue"] as const) {
       )
     }
 
+    /** `true` when the edit was served from units, else the debug line that says why the whole server was built. */
+    const servedFromUnits = async () =>
+      (await fromUnits()) ||
+      served!
+        .output()
+        .split("\n")
+        .filter((line) => line.includes(WHOLE_BUILD))
+        .at(-1)
+
     beforeAll(async () => {
       root = await mkdtemp(join(tmpdir(), `hamur-dev-rebuild-${framework}-`))
       fresh = await mkdtemp(join(tmpdir(), `hamur-dev-rebuild-${framework}-fresh-`))
@@ -171,7 +185,7 @@ for (const framework of ["react", "vue"] as const) {
           await edit(plan.edits[kind].file, (text) => text.replace("LA-EDIT:0", token))
           before = await answersAsFresh(before)
           expect(before[paths.indexOf(plan.edits[kind].route)]).toContain(token)
-          expect(await fromUnits()).toBe(true)
+          expect(await servedFromUnits()).toBe(true)
         }
 
         const util = plan.edits.util.file

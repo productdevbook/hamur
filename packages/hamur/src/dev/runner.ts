@@ -120,6 +120,7 @@ import { createClientLoads } from "./client-loads.ts"
 import { createSourceCss } from "./source-css.ts"
 import { createPublicPatches } from "./public-patches.ts"
 import { createSsrWorkers, type DevSocket, type DevSocketData } from "./ssr.ts"
+import { WHOLE_BUILD } from "./units.ts"
 import { createDevVirtual, RELOAD_ENDPOINT, type ReloadSocket, type ReloadSocketData } from "./virtual.ts"
 import { createDevServiceWorker } from "./service-worker.ts"
 import { createDevWorkers } from "./web-workers.ts"
@@ -983,7 +984,9 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     builtAt = Date.now()
     virtual.status("building")
     try {
-      if (!(await ssr.rebuild(doorFailure || ssr.startupError() ? undefined : files))) {
+      const failed = doorFailure || ssr.startupError()
+      if (files && failed) buildLogger("hamur").debug(`${WHOLE_BUILD}: the last server build or start failed`)
+      if (!(await ssr.rebuild(failed ? undefined : files))) {
         virtual.status("failed")
         return false
       }
@@ -1258,7 +1261,19 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       return
     }
     // What a door or a glob reaches, a GraphQL schema and a worker are read when the whole graph is built.
-    const unitEdit = !whole && !doorEdit && !operations && !graphqlIn("serverDir") && !workerEdit && !globs.length
+    const wholeReason = whole
+      ? "a dev:change hook asked for it or rewrote a template"
+      : doorEdit
+        ? "a door changed"
+        : operations || graphqlIn("serverDir")
+          ? "a GraphQL file changed"
+          : workerEdit
+            ? "a worker changed"
+            : globs.length
+              ? "a glob import reaches the file"
+              : undefined
+    if (wholeReason) buildLogger("hamur").debug(`${WHOLE_BUILD}: ${wholeReason}`)
+    const unitEdit = wholeReason === undefined
     if (!(await rebuildServer(server.map((file) => relative(rootDir, file)).join(", "), unitEdit ? server : undefined)))
       return
     if (server.some((file) => changesData(file))) await virtual.refreshData()

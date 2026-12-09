@@ -28,7 +28,7 @@ const stampOf = (info: BigIntStats) => `${info.ino}:${info.mtimeNs}:${info.size}
 export function createClientLoads(wake: () => Promise<string>): ClientLoads {
   const loaded = new Map<string, string>()
   const pending = new Map<string, number>()
-  let lastLoad = 0
+  let lastLoad = -Infinity
   let wakes = 0
   let running: Promise<void> | undefined
 

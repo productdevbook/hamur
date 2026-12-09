@@ -29,6 +29,8 @@ const ASSETS = "assets"
 const COPIES = ".generations"
 /** Copies made once the store is full, so that the next patches link only the files they wrote. */
 const SPARE_COPIES = 2
+/** The start of the debug line that says why an edit is served by a build of the whole server. */
+export const WHOLE_BUILD = "The whole server is built for this edit"
 /** The file of the whole build's entry, the one a generation's process imports. */
 export const ENTRY_UNIT = "index.mjs"
 
@@ -537,25 +539,38 @@ export function createUnitStore(
       const again = missing
       missing = await exclusive(() => store(graph, again, at))
     }
-    if (at !== version || missing.length) return false
-    while (copies.length < SPARE_COPIES) {
+    return at === version && !missing.length
+  }
+
+  /** Makes the copies a full store starts with, each once the client bundler is quiet; a patch that comes first waits for one. */
+  async function spare(): Promise<void> {
+    for (let made = true; made;) {
       await quiet()
-      await exclusive(async () => {
+      made = await exclusive(async () => {
+        if (copies.length >= SPARE_COPIES) return false
         const copy: Copy = { dir: join(dir, COPIES, String(copies.length)), owner: undefined, stale: undefined }
         copies.push(copy)
         await refresh(copy).catch(() => {})
+        return true
       })
     }
-    return at === version
+  }
+
+  /** Logs why the whole server is built for an edit, for `--log-level debug`. */
+  function whole(reason: string): undefined {
+    buildLogger("hamur").debug(`${WHOLE_BUILD}: ${reason}`)
+    return undefined
   }
 
   async function patch(files: string[], owner: string): Promise<string | undefined> {
     const graph = inputs
-    if (!graph || disabled || !ready) return undefined
+    if (!graph) return whole("no server build serves")
+    if (disabled) return whole("the unit store is off")
+    if (!ready) return whole("the unit store is not full yet")
     const keys: string[] = [...failed]
     for (const file of files) {
       const modules = modulesOf.get(file)
-      if (!modules) return undefined
+      if (!modules) return whole(`${file} is not in the last server build`)
       keys.push(...modules)
     }
     const units = unitsTouched(graph, importers, keys)
@@ -573,32 +588,34 @@ export function createUnitStore(
     }
     for (const [key, input] of Object.entries(result.inputs)) {
       const before = graph[key]
-      if (
-        before &&
-        (before.format !== input.format || importSignature(input.imports) !== importSignature(before.imports))
-      )
-        return undefined
+      if (before && before.format !== input.format) return whole(`the format of ${key} changed`)
+      if (before && importSignature(input.imports) !== importSignature(before.imports))
+        return whole(`the imports of ${key} changed`)
     }
     for (const [key, unit] of result.built) {
       const known = records.get(key)
-      if (!known || known.exports.some((name) => !unit.exports.includes(name))) return undefined
+      if (!known) return whole(`the unit store holds no unit of ${key}`)
+      const removed = known.exports.find((name) => !unit.exports.includes(name))
+      if (removed !== undefined) return whole(`${key} no longer exports ${removed}`)
     }
-    if (graph !== inputs) return undefined
+    if (graph !== inputs) return whole("a newer server build came first")
     const unwritten = await write(result.built, result.assets)
     for (const [key, unit] of result.built) {
       if (unwritten.has(key)) records.delete(key)
       else records.set(key, { ...records.get(key)!, exports: unit.exports, sources: sources.get(key) ?? [] })
     }
     // The store lacks these units now, so the whole build that serves the edit is followed by a fill that writes them.
-    if (unwritten.size) return undefined
+    if (unwritten.size) return whole(`${[...unwritten].join(", ")} could not be written`)
     failed.clear()
     try {
       const copy = await freeCopy()
       await mkdir(owner, { recursive: true })
       copy.owner = owner
       return join(copy.dir, ENTRY_UNIT)
-    } catch {
-      return undefined
+    } catch (error) {
+      return whole(
+        `no copy of the unit store could be made (${error instanceof Error ? error.message : String(error)})`,
+      )
     }
   }
 
@@ -628,7 +645,10 @@ export function createUnitStore(
       ready = false
       if (disabled) return
       void sync(graph, at).then(
-        (done) => (ready = done && at === version),
+        (done) => {
+          ready = done && at === version
+          if (ready) void spare()
+        },
         (error: unknown) => {
           disabled = true
           buildLogger("hamur").debug(

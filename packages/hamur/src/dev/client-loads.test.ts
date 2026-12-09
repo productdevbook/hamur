@@ -11,20 +11,19 @@ const loaded = () => {
   return { loads, load: () => load!({ path: import.meta.path, namespace: "file", loader: "ts" } as OnLoadArgs) }
 }
 
-test("quiet resolves at once when the dev bundler has loaded nothing for the time asked", async () => {
+/** Which settles first: `quiet`, or a timer of `ms`. */
+const first = (quiet: Promise<void>, ms: number) =>
+  Promise.race([quiet.then(() => "quiet"), Bun.sleep(ms).then(() => "timer")])
+
+test("quiet resolves before any timer when the dev bundler has loaded nothing", async () => {
   const { loads } = loaded()
-  const start = performance.now()
-  await loads.quiet(2_000)
-  expect(performance.now() - start).toBeLessThan(500)
+  expect(await first(loads.quiet(60_000), 0)).toBe("quiet")
 })
 
-test("quiet waits for the time asked after the last load, and only once", async () => {
+test("quiet waits for the time asked after the last load, and once it passed, resolves before any timer", async () => {
   const { loads, load } = loaded()
   await load()
-  const start = performance.now()
-  await loads.quiet(300)
-  expect(performance.now() - start).toBeGreaterThanOrEqual(250)
-  const again = performance.now()
-  await loads.quiet(300)
-  expect(performance.now() - again).toBeLessThan(250)
+  expect(await first(loads.quiet(60_000), 50)).toBe("timer")
+  await loads.quiet(100)
+  expect(await first(loads.quiet(100), 0)).toBe("quiet")
 })
