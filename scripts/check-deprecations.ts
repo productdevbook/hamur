@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { exitOnRootProblems, rootProblems } from "./lib/roots.ts"
-import { jsdocBlocks, lineOf, mask, sourceFiles } from "./lib/source.ts"
+import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
+import { jsdocBlocks, lineOf, sourceFiles } from "./lib/source.ts"
 
 export interface Violation {
   file: string
@@ -66,7 +67,7 @@ export function checkDeprecations(root: string, pending: readonly string[] = PEN
     if (TEST_FILE.test(name) || name === DEFINITION) continue
     const path = `${SOURCE}/${name}`
     const text = readFileSync(file, "utf8")
-    const blocks = jsdocBlocks(text)
+    const blocks = jsdocBlocks(text, jsxOf(file))
     const hasTag = blocks.some((block) => block.text.includes("@deprecated"))
     if (pending.includes(name)) {
       if (hasTag) seenPending.add(name)
@@ -87,7 +88,7 @@ export function checkDeprecations(root: string, pending: readonly string[] = PEN
       })
     }
 
-    const masked = mask(text, true)
+    const masked = mask(text, { jsx: jsxOf(file), keepStrings: true })
     for (const match of masked.matchAll(CALL)) {
       const line = lineOf(masked, match.index!)
       const arg = /^\s*(["'])([^"'\\\n]*)\1/.exec(masked.slice(match.index! + match[0].length))

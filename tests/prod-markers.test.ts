@@ -846,7 +846,7 @@ describe("dev code read in place is absent from the production client of conform
       })
   })
 
-  test("none of the strings is in the written client JS", async () => {
+  test("none of the strings is in the written client JS, and a browser throw carries its code without the link", async () => {
     root = await mkdtemp(join(tmpdir(), "hamur-dev-strings-react-"))
     await cp(join(FIXTURES, "conformance-react"), root, {
       recursive: true,
@@ -859,6 +859,9 @@ describe("dev code read in place is absent from the production client of conform
     const dir = join(root, ".output/public/_hamur")
     const scripts = (await readdir(dir)).filter((name) => name.endsWith(".js"))
     expect(scripts.length).toBeGreaterThan(0)
+    const all = (await Promise.all(scripts.map((name) => readFile(join(dir, name), "utf8")))).join("\n")
+    expect(all).toContain("HAMUR_E3060")
+    expect(all).not.toContain("/errors/HAMUR_E3060")
     for (const name of scripts) {
       const text = await readFile(join(dir, name), "utf8")
       for (const { module, dev } of DEV_STRINGS)

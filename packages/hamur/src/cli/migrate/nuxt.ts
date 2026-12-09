@@ -593,14 +593,13 @@ function pageMeta(file: SourceFile): FixResult {
       const whole =
         /^[ \t]*$/.test(source.slice(start, call.start)) && eol !== -1 && /^[ \t\r]*$/.test(source.slice(end, eol))
       result.edits.push(whole ? { start, end: eol + 1, text: "" } : { start: call.start, end, text: "" })
-      const body =
-        call.block.lang === "ts"
-          ? `import type { PageMeta } from "hamur/app";\n${imports}\nexport const meta = ${meta} satisfies PageMeta;`
-          : `${imports}${imports ? "\n" : ""}export const meta = ${meta};`
+      const body = call.block.lang.startsWith("ts")
+        ? `import type { PageMeta } from "hamur/app";\n${imports}\nexport const meta = ${meta} satisfies PageMeta;`
+        : `${imports}${imports ? "\n" : ""}export const meta = ${meta};`
       result.edits.push({
         start: element,
         end: element,
-        text: `<script${call.block.lang === "ts" ? ' lang="ts"' : ""}>\n${body}\n</script>\n\n`,
+        text: `<script${call.block.lang === "js" ? "" : ` lang="${call.block.lang}"`}>\n${body}\n</script>\n\n`,
       })
     }
   }

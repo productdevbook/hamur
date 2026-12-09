@@ -55,6 +55,7 @@ browserDescribe("useAction and useFormStatus", () => {
         await Bun.sleep(100)
         expect(functions(page, from)).toHaveLength(1)
         await page.waitForLines([`Todos: ${before + 2}`, "Pending: false"])
+        // real clock: two calls one after the other take at least the sum of their 300 ms; a lower bound cannot fail on a slow runner
         expect(Date.now() - started).toBeGreaterThanOrEqual(600)
         expect((await listed(page)).slice(-2)).toEqual(["first", "second"])
         expect(functions(page, from)).toHaveLength(2)

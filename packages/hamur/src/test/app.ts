@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { createFetch } from "../server/fetch.ts"
 import type { $Fetch, HamurFetchRoutes } from "../shared/fetch.ts"
 import { stripBase } from "../shared/url.ts"
@@ -37,7 +38,11 @@ const LOCAL_ORIGIN = "http://localhost"
 
 function readyOf(served: () => Served | undefined, name: string): Served {
   const found = served()
-  if (!found) throw new Error(`hamur/test: ${name} ran before setup finished; call it inside a test or a hook`)
+  if (!found)
+    throw new DiagnosticError(
+      "HAMUR_E1327",
+      `hamur/test: ${name} ran before setup finished; call it inside a test or a hook`,
+    )
   return found
 }
 
@@ -86,7 +91,10 @@ export function createTestApp(
     url(path = "/") {
       const { origin, baseURL } = readyOf(served, "url")
       if (origin === undefined)
-        throw new Error(`hamur/test: url() needs a port; call setup({ browser: true }) or use server "bun" or "node"`)
+        throw new DiagnosticError(
+          "HAMUR_E1329",
+          `hamur/test: url() needs a port; call setup({ browser: true }) or use server "bun" or "node"`,
+        )
       return new URL(underBase(baseURL, path), origin).href
     },
     fetch: (path, init) => send("fetch", path, init),
@@ -102,7 +110,8 @@ export function createTestApp(
     getServerLogs() {
       const { logs } = readyOf(served, "getServerLogs")
       if (!logs)
-        throw new Error(
+        throw new DiagnosticError(
+          "HAMUR_E1329",
           `hamur/test: getServerLogs() reads a server process; with server "in-process" the server logs to this process`,
         )
       return logs()
@@ -136,7 +145,11 @@ export function clearActiveApp(app: TestApp): void {
 }
 
 function contextOf(name: string): NonNullable<typeof active> {
-  if (!active) throw new Error(`hamur/test: ${name}() found no test app; call setup() at the top of this file`)
+  if (!active)
+    throw new DiagnosticError(
+      "HAMUR_E1327",
+      `hamur/test: ${name}() found no test app; call setup() at the top of this file`,
+    )
   return active
 }
 

@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 export interface State {
   has(key: string): boolean
   get<T = unknown>(key: string): T | undefined
@@ -35,7 +36,10 @@ export function isStateKey(value: unknown): value is StateKey<unknown> {
 export function stateArguments(args: readonly unknown[]): { key: string; init: unknown } {
   if (isStateKey(args[0])) return { key: args[0].key, init: args[0].init }
   if (typeof args[0] === "string") return { key: args[0], init: args[1] }
-  throw new Error('useState() needs a key: useState("name", init) or useState(defineState("name", init))')
+  throw new DiagnosticError(
+    "HAMUR_E3070",
+    'useState() needs a key: useState("name", init) or useState(defineState("name", init))',
+  )
 }
 
 export function createState(initial?: Record<string, unknown>): State {

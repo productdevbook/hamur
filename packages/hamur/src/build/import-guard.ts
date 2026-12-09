@@ -18,6 +18,7 @@ import {
   serverRootOrder,
   type DoorTable,
 } from "./functions.ts"
+import { jsxOf } from "./source-scan.ts"
 import { fromRealPath, namespaceFile, namespacePath, realPath } from "./paths.ts"
 import { ENV_PRIVATE, ENV_PUBLIC } from "./env.ts"
 import { AUTHZ_POLICIES_MODULE } from "./authz.ts"
@@ -936,7 +937,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
         (doors().listed.has(file) || (reason && real && doors().files.has(real)))
       ) {
         const text = readFileSync(file, "utf8")
-        const middleware = middlewareFileCheck(text)
+        const middleware = middlewareFileCheck(text, jsxOf(file))
         if (middleware === true) return undefined
         if (typeof middleware === "number") {
           const line = text.slice(0, middleware).split("\n").length

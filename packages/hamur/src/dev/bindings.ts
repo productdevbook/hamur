@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { HamurEvent } from "../server/event.ts"
@@ -41,7 +42,7 @@ export async function startDevBindings(options: DevBindingsOptions): Promise<Dev
     getPlatformProxy?: (options: Record<string, unknown>) => Promise<DevBindings>
   }
   if (typeof loaded.getPlatformProxy !== "function")
-    throw new Error(`${options.wrangler} does not export getPlatformProxy`)
+    throw new DiagnosticError("HAMUR_E1309", `${options.wrangler} does not export getPlatformProxy`)
   try {
     return await loaded.getPlatformProxy({
       configPath: options.configPath,
@@ -49,7 +50,8 @@ export async function startDevBindings(options: DevBindingsOptions): Promise<Dev
       remoteBindings: false,
     })
   } catch (error) {
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E1309",
       `wrangler's getPlatformProxy failed under Bun: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     )

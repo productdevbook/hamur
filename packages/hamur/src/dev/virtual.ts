@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import type { BunPlugin } from "bun"
 import { mkdirSync, realpathSync, renameSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -106,6 +107,19 @@ const reloadMessage = (stamp?: string): string =>
 export const RELOAD_ENDPOINT = "/_hamur/reload"
 // Pages reload once the files renamed with the client entry have reached Bun's dev bundler; sooner, the page's request rebundles the shell while the old page is alive and Bun warns about the update to index.html.
 const RELOAD_DELAY = 200
+
+/** The text `client.send(name, value)` sends to the page; a name or data the dev channel does not take throws. */
+export function devClientMessage(name: string, value: unknown): string {
+  const problem = devEventNameProblem(name)
+  if (problem) throw new DiagnosticError("HAMUR_E1316", `hamur/kit: ${problem}`)
+  const answer = devEventMessage(name, value)
+  if ("problem" in answer)
+    throw new DiagnosticError(
+      "HAMUR_E1316",
+      `hamur/kit: client.send(${JSON.stringify(name)}): data is not JSON (${answer.problem})`,
+    )
+  return answer.text
+}
 
 /**
  * Bun's dev bundler never re-runs `onLoad` for a namespace module, so in dev `#hamur/<id>` resolves to a real
@@ -519,14 +533,7 @@ export function createDevVirtual(
         return
       }
       const client = {
-        send(name: string, value: unknown) {
-          const problem = devEventNameProblem(name)
-          if (problem) throw new Error(`hamur/kit: ${problem}`)
-          const answer = devEventMessage(name, value)
-          if ("problem" in answer)
-            throw new Error(`hamur/kit: client.send(${JSON.stringify(name)}): data is not JSON (${answer.problem})`)
-          socket.send(answer.text)
-        },
+        send: (name: string, value: unknown) => socket.send(devClientMessage(name, value)),
       }
       for (const handler of [...(kitState(hamur).devChannel.handlers.get(event) ?? [])]) {
         void Promise.resolve()

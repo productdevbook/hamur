@@ -112,9 +112,9 @@ test("a thrown { statusCode: 418 } of another library still gives its status", (
   expect(foreignStatus({ statusCode: 418 })).toBe(418)
 })
 
-test("statusText with CR or LF throws a TypeError", () => {
-  expect(() => createError({ statusText: "a\nb" })).toThrow(TypeError)
-  expect(() => createError({ statusText: "a\rb" })).toThrow(TypeError)
+test("statusText with CR or LF throws its code", () => {
+  expect(() => createError({ statusText: "a\nb" })).toThrow(expect.objectContaining({ code: "HAMUR_E3023" }))
+  expect(() => createError({ statusText: "a\rb" })).toThrow(expect.objectContaining({ code: "HAMUR_E3023" }))
 })
 
 test("toJSON carries statusText only when it differs from the default", () => {

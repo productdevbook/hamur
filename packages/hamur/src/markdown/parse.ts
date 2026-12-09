@@ -82,7 +82,8 @@ export async function parseMarkdownWith(
   highlightLanguages?: HighlightContext["languages"],
 ): Promise<MarkdownDocument> {
   const bun = (globalThis as { Bun?: BunMarkdown }).Bun
-  if (!bun?.markdown || !bun.YAML) throw new Error("parseMarkdown runs at build or on the bun preset")
+  if (!bun?.markdown || !bun.YAML)
+    throw new DiagnosticError("HAMUR_E1320", "parseMarkdown runs at build or on the bun preset")
   const yaml = bun.YAML
   const markdown = bun.markdown
   const parseYaml = (text: string): unknown => yaml.parse(text)

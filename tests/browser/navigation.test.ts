@@ -900,9 +900,10 @@ browserDescribe("K66 · loading indicator, pending state and the pending link", 
           () => page.evaluate<boolean>(`document.getElementById("k66-brief") !== null`),
           Boolean,
           `${library} /k66-brief: h1#k66-brief`,
-          5000,
+          15_000,
         )
         const shownAt = Date.now() - clicked
+        // real clock: pendingMs plus pendingMinMs is the behaviour under test; a lower bound cannot fail on a slow runner
         expect(
           shownAt,
           `${library} /k66-brief: ms from the click to h1#k66-brief (pendingMs 1000 plus pendingMinMs 500)`,

@@ -96,7 +96,7 @@ export interface SourceFile {
   source: string
   /** The code ranges masked with `mask`, a template's comments and styles blanked, everything else as in `source`. */
   masked: string
-  code: Array<{ start: number; end: number; lang: "ts" | "js" }>
+  code: Array<{ start: number; end: number; lang: "ts" | "tsx" | "js" | "jsx" }>
   /** `.vue`, `.svelte` and `.astro` only. */
   template: Array<{ start: number; end: number }>
   /** For a source with `aliases`: each `paths` entry of the form `"@/*": ["./src/*"]` as its prefix (`@/`) and its folder from `dir` (`src`, `""` for `dir` itself). */

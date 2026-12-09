@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { type LoaderModule } from "../app/loader.ts"
 import { parse } from "../shared/serialize.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const manifest = { entry: "/_hamur/e.js", css: [], routes: {} }
 const adapter = {
@@ -34,6 +35,32 @@ const page = async (handler: ReturnType<typeof make>, path = "/") => {
 }
 
 const big = "x".repeat(100 * 1024)
+
+test("a serialization that is not a mode fails the page with its code", async () => {
+  const lines: string[] = []
+  const mod: LoaderModule = { load: () => 1, serialization: "sometimes" as never }
+  const handler = createAppHandler({
+    routes: [
+      {
+        name: "index",
+        path: "/",
+        children: [],
+        component: async () => ({ default: "index" }),
+        loader: async () => mod,
+        sharedLoader: async () => mod,
+      },
+    ],
+    adapter,
+    rootId: "r",
+    manifest,
+    writeLine: (_level, line) => void lines.push(line),
+  })
+  const response = await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))
+  expect(response.status).toBe(500)
+  expect(lines.map((line) => (JSON.parse(line) as { msg: string }).msg)).toContain(
+    diagnostic("HAMUR_E3039", 'serialization of route "index" must be "always", "never" or "auto", got "sometimes"'),
+  )
+})
 
 test("a never route is rendered into the HTML, absent from #__hamur_payload and listed in omitted", async () => {
   const handler = make({ load: () => ({ big }), serialization: "never" })

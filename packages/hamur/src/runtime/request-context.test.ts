@@ -426,6 +426,6 @@ test("useResponseHeader set-cookie appends to the cookies set earlier, and canno
     "theme=dark",
     "lang=tr",
   ])
-  expect(thrown).toBeInstanceOf(TypeError)
+  expect(thrown).toMatchObject({ code: "HAMUR_E3056" })
   expect((thrown as Error).message).toContain("useCookie")
 })
