@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { createHead } from "hamur/adapter"
 import { pushAppHost } from "./app-host.ts"
 
-const RULE = "hamur-app{display:contents}</style>"
+const RULE = "hamur-app:not(hamur-island > hamur-app){display:contents}</style>"
 
 test("the app host style is a server tag with the request's nonce, written once however many times it is pushed", () => {
   const head = createHead({ nonce: "n0nce" })

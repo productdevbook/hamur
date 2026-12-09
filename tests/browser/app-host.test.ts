@@ -20,8 +20,13 @@ async function installBadge(root: string): Promise<void> {
 
 /** Qwik's client starts on the first event, so its page is settled by the load event alone. */
 const APPS = [
-  { fixture: "qwik-build", prepare: installBadge, settles: false },
-  { fixture: "layout-angular", prepare: async () => {}, settles: true },
+  { fixture: "qwik-build", prepare: installBadge, settles: false, rule: "hamur-app{display:contents}" },
+  {
+    fixture: "layout-angular",
+    prepare: async () => {},
+    settles: true,
+    rule: "hamur-app:not(hamur-island > hamur-app){display:contents}",
+  },
 ]
 
 /** Records every `securitypolicyviolation` of the page, from before its first script runs. */
@@ -33,7 +38,7 @@ async function watchViolations(page: Page): Promise<() => Promise<string[]>> {
 }
 
 browserDescribe("<hamur-app> is no box of its own", () => {
-  for (const { fixture, prepare, settles } of APPS) {
+  for (const { fixture, prepare, settles, rule } of APPS) {
     describe(`${fixture} · server.csp with nonces`, () => {
       let server: Awaited<ReturnType<typeof previewFixture>> | undefined
       const target = {
@@ -75,7 +80,7 @@ browserDescribe("<hamur-app> is no box of its own", () => {
         const html = await (await fetch(`${server!.origin}/column`, { headers: { accept: "text/html" } })).text()
         const nonce = /<meta property="csp-nonce" nonce="([^"]+)">/.exec(html)?.[1]
         expect(nonce).toBeDefined()
-        expect(html).toContain(`<style nonce="${nonce}" data-hamur-head="s">hamur-app{display:contents}</style>`)
+        expect(html).toContain(`<style nonce="${nonce}" data-hamur-head="s">${rule}</style>`)
       })
     })
   }
