@@ -15,8 +15,8 @@ export function markdownPlugins(hamur: HamurContext): MarkdownPlugins | undefine
 
 function pluginsOf(entries: MarkdownPluginEntry[]): MarkdownPlugin[] {
   return entries.map((entry) => {
-    const [attacher, options] = Array.isArray(entry) ? entry : [entry, undefined]
+    const [attacher, ...settings] = Array.isArray(entry) ? entry : [entry]
     const specifier = importSource(attacher)?.specifier ?? (attacher.name || "(anonymous)")
-    return { specifier, attacher: attacher as MarkdownPlugin["attacher"], options }
+    return { specifier, attacher: attacher as MarkdownPlugin["attacher"], settings }
   })
 }

@@ -685,13 +685,15 @@ function markdownProblems(value: unknown, problems: string[]): void {
       continue
     }
     entries.forEach((entry: unknown, index) => {
-      const attacher = Array.isArray(entry) && entry.length >= 1 && entry.length <= 2 ? entry[0] : entry
+      const attacher = Array.isArray(entry) && entry.length >= 1 ? entry[0] : entry
       if (typeof attacher === "string")
         problems.push(
           `markdown.${key}[${index}] is ${JSON.stringify(attacher)}, a string; import the plugin and list it: import ${importName(attacher)} from ${JSON.stringify(attacher)}`,
         )
       else if (typeof attacher !== "function")
-        problems.push(`markdown.${key}[${index}] must be an imported plugin or [plugin, options] (got ${show(entry)})`)
+        problems.push(
+          `markdown.${key}[${index}] must be an imported plugin or [plugin, ...options] (got ${show(entry)})`,
+        )
     })
   }
   highlightProblems(value.highlight, problems)

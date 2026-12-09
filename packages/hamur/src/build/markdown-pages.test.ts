@@ -102,10 +102,27 @@ test("frontmatter title and description become the head; the AST is safe inside 
   expect(JSON.parse(value)).toEqual(["root", {}, ["p", {}, ["code", {}, "</script>"]]])
 })
 
-test("meta.head with a frontmatter title fails, naming the file", async () => {
+test("meta.head.title with a frontmatter title fails, naming the file", async () => {
   await expect(page("---\ntitle: T\nmeta:\n  head:\n    title: X\n---\n\n# A\n")).rejects.toThrow(
-    "app/pages/about.md: HAMUR_E1115 set the title in frontmatter title or in meta.head, not both",
+    "app/pages/about.md: HAMUR_E1115 set the title in frontmatter title or in meta.head.title, not both",
   )
+})
+
+test("a meta.head.meta description entry with a frontmatter description fails, naming the file", async () => {
+  const source =
+    "---\ndescription: D\nmeta:\n  head:\n    meta:\n      - name: description\n        content: X\n---\n\n# A\n"
+  await expect(page(source)).rejects.toThrow(
+    "app/pages/about.md: HAMUR_E1115 set the description in frontmatter description or in meta.head.meta, not both",
+  )
+})
+
+test("frontmatter title and description beside meta.head tags and links build, each pushed once", async () => {
+  const { module, seen } = await page(
+    "---\ntitle: T\ndescription: D\nmeta:\n  head:\n    meta:\n      - property: og:type\n        content: website\n    link:\n      - rel: canonical\n        href: https://example.com/about\n---\n\n# A\n",
+  )
+  expect(module).toContain('"property":"og:type"')
+  expect(module).toContain('"rel":"canonical"')
+  expect(markdownPageCode(seen[0]!).head).toBe('{"title":"T","meta":[{"name":"description","content":"D"}]}')
 })
 
 test("frontmatter meta.head with a title keeps the first h1 out of the pushed head", async () => {

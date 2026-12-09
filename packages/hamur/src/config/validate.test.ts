@@ -2419,10 +2419,12 @@ test("build.cssModules is { localsConvention?, generateScopedName? }", () => {
   ])
 })
 
-test("markdown.remarkPlugins and rehypePlugins list imported plugins or [plugin, options]; a string names its import line", () => {
+test("markdown.remarkPlugins and rehypePlugins list imported plugins or [plugin, ...options]; a string names its import line", () => {
   const plugin = () => {}
   expect(
-    validateConfig({ markdown: { remarkPlugins: [plugin, [plugin, { a: 1 }]], rehypePlugins: [[plugin]] } }),
+    validateConfig({
+      markdown: { remarkPlugins: [plugin, [plugin, { a: 1 }]], rehypePlugins: [[plugin], [plugin, 1, { b: 2 }]] },
+    }),
   ).toEqual([])
   expect(validateConfig({ markdown: { remarkPlugins: ["remark-gfm"] } } as never)).toEqual([
     'markdown.remarkPlugins[0] is "remark-gfm", a string; import the plugin and list it: import remarkGfm from "remark-gfm"',
@@ -2431,7 +2433,10 @@ test("markdown.remarkPlugins and rehypePlugins list imported plugins or [plugin,
     'markdown.rehypePlugins[1] is "./plugins/y.ts", a string; import the plugin and list it: import y from "./plugins/y.ts"',
   ])
   expect(validateConfig({ markdown: { rehypePlugins: [plugin, [1, {}]] } } as never)).toEqual([
-    "markdown.rehypePlugins[1] must be an imported plugin or [plugin, options] (got an array)",
+    "markdown.rehypePlugins[1] must be an imported plugin or [plugin, ...options] (got an array)",
+  ])
+  expect(validateConfig({ markdown: { remarkPlugins: [[]] } } as never)).toEqual([
+    "markdown.remarkPlugins[0] must be an imported plugin or [plugin, ...options] (got an array)",
   ])
   expect(validateConfig({ markdown: { rehypePlugins: "rehype-z" } } as never)).toEqual([
     `markdown.rehypePlugins must be an array (got "rehype-z")`,

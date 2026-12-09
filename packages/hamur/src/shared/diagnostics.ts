@@ -2590,10 +2590,14 @@ export const DIAGNOSTICS = {
     fix: "Write `meta` as a YAML mapping of keys and values.",
   },
   HAMUR_E1115: {
-    title: "A Markdown page sets its title twice",
-    messages: ["set the title in frontmatter title or in meta.head, not both"],
-    cause: "A Markdown page sets its title in frontmatter `title` and in `meta.head`.",
-    fix: "Set the title in one place.",
+    title: "A Markdown page sets its title or description twice",
+    messages: [
+      "set the title in frontmatter title or in meta.head.title, not both",
+      "set the description in frontmatter description or in meta.head.meta, not both",
+    ],
+    cause:
+      "A Markdown page sets its title in frontmatter `title` and in `meta.head.title`, or its description in frontmatter `description` and in a `meta.head.meta` entry named `description`.",
+    fix: "Set the title or the description in one place.",
   },
   HAMUR_E1116: {
     title: "Markdown pages need an adapter with markdownComponent",
@@ -4337,6 +4341,15 @@ export const DIAGNOSTICS = {
     cause:
       "The page contains one of the noncharacters U+FDD0 to U+FDD2, which the Markdown pre-pass uses as its own markers.",
     fix: "Remove the character from the page.",
+  },
+  HAMUR_E1349: {
+    title: "A CSS url() names no file of public/",
+    messages: [
+      "url(<path>) names no file of public/; put the file at public<path>, or write a path relative to the stylesheet",
+    ],
+    cause:
+      "A stylesheet's `url()` starts with one `/`, so it names a file served from `public/`, a layer's `public/` or a `publicAssets` entry, and no such file is at that path.",
+    fix: "Put the file at that path in `public/`, or write the path relative to the stylesheet.",
   },
   HAMUR_E2001: {
     title: "A preset breaks the preset contract",

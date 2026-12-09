@@ -99,18 +99,37 @@ test("?inline of a .css file is the bundled, minified CSS with nesting lowered, 
   expect(written).not.toContain("&")
 })
 
+test("?url of a script is its built ES module as <name>-<hash>.js, packages inlined and exports kept, and ?inline is the same text", async () => {
+  const { app, hamur } = await queryApp(
+    `import url from "../lib.ts?url";\nimport text from "../lib.ts?inline";\nexport default () => url + "|" + text;`,
+  )
+  await app.write(
+    "app/lib.ts",
+    `import { helper } from "helper-pkg";\nexport const createPage = (n: number): number => helper(n) + 1;\n`,
+  )
+  await app.write(
+    "node_modules/helper-pkg/package.json",
+    JSON.stringify({ name: "helper-pkg", version: "1.0.0", type: "module", main: "index.js" }),
+  )
+  await app.write("node_modules/helper-pkg/index.js", `export const helper = (n) => n * 2;\n`)
+  await buildOutput(hamur)
+  const dir = join(app.root, ".output/public/_hamur")
+  const files = (await readdir(dir)).filter((file) => /^lib-[a-z0-9]+\.js$/.test(file))
+  expect(files).toHaveLength(1)
+  const built = await Bun.file(join(dir, files[0]!)).text()
+  expect(built).not.toContain("helper-pkg")
+  const module = (await import(join(dir, files[0]!))) as { createPage: (n: number) => number }
+  expect(module.createPage(20)).toBe(41)
+  for (const bundle of await bundles(app.root)) {
+    expect(bundle).toContain(`/_hamur/${files[0]}`)
+    expect(bundle.includes(built) || bundle.includes(JSON.stringify(built).slice(1, -1))).toBe(true)
+  }
+})
+
 test.each([
   [
     `import a from "../a.png?no-inline";`,
     `app/pages/index.ts: "../a.png?no-inline": ?no-inline is not needed: an imported asset is always a URL in Hamur; use ?url or no query`,
-  ],
-  [
-    `import a from "../w.ts?url";`,
-    `app/pages/index.ts: "../w.ts?url": a script has no URL until it is built; use ?worker&url for a worker or worklet, or ?raw for its text`,
-  ],
-  [
-    `import a from "../w.ts?inline";`,
-    `app/pages/index.ts: "../w.ts?inline": a script has no URL until it is built; use ?worker&url for a worker or worklet, or ?raw for its text`,
   ],
   [
     `import a from "../a.svg?raw&url";`,
