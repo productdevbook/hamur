@@ -132,7 +132,7 @@ test("styleUrl in a style language without @hamur/css fails with the CSS pipelin
   await expect(
     Promise.resolve(compileStep(context(root)).transform(scssPage, load(join(root, "app/pages/x.ts")))),
   ).rejects.toThrow(
-    `app/pages/x.ts: styleUrl "./x.scss" needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`,
+    `HAMUR_E4604 app/pages/x.ts: styleUrl "./x.scss" needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`,
   )
 }, 60_000)
 

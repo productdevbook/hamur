@@ -7,6 +7,7 @@ import {
   type NoSerialize,
   type QRL,
   type Signal,
+  Slot,
   component$,
   noSerialize,
   useComputed$,
@@ -24,7 +25,7 @@ import type { AppContext, ClearErrorOptions, ErrorPageProps } from "hamur/app"
 import { clientContext } from "./client-context.ts"
 import { HAMUR_BOUNDARY, HAMUR_ERROR, HAMUR_LEVEL, HAMUR_QWIK } from "./context.ts"
 import { type Context, contextOf } from "./routing.tsx"
-import { caughtBefore, recordCaught } from "./script-free.ts"
+import { caughtBefore, isScriptFree, recordCaught } from "./script-free.ts"
 import { type TreeStep, routeAt, treeAt } from "./store.ts"
 
 /** `clearError` of `hamur/app` as a QRL: on a resumed page it starts the app's client first. */
@@ -204,7 +205,7 @@ const ErrorBoundaryHost = component$((props: ErrorBoundaryProps & { content?: JS
         <Fallback error={error} reset={reset} />
       ))}
     >
-      {props.content}
+      {props.content ?? <Slot />}
     </Catch>
   )
 })
@@ -212,14 +213,17 @@ const ErrorBoundaryHost = component$((props: ErrorBoundaryProps & { content?: JS
 /**
  * Shows `fallback` in place of its children when one of them throws in a render, a task or an event, on the server and in
  * the browser, through Qwik's `Catch`. On a page with no script it renders the fallback in place. A function over a
- * `component$` that gets the children as a prop: Qwik renders a component's unclaimed children anyway, and a fallback
- * rendered in place must not render the children that threw.
+ * `component$`: on a page with no script the children are a prop, as Qwik renders a component's unclaimed children anyway
+ * and a fallback rendered in place must not render the children that threw; elsewhere they are its slot, since a prop is
+ * serialized and a plain function component among the children (`Await`) cannot be.
  */
 export function ErrorBoundary(
   props: ErrorBoundaryProps & { children?: JSXChildren; key?: string | number | null },
 ): JSXOutput {
+  const served = useServerData<Context>("hamur")
   const { children, ...rest } = props
-  return <ErrorBoundaryHost {...rest} content={children} />
+  if (isServer && served && isScriptFree(served)) return <ErrorBoundaryHost {...rest} content={children} />
+  return <ErrorBoundaryHost {...rest}>{children}</ErrorBoundaryHost>
 }
 
 /** The `Catch` of a level whose route has a boundary, keyed by the entry so another page starts with none caught: it notes the error on the server and shows `RouteBoundary`. */

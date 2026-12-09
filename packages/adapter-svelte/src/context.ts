@@ -10,7 +10,7 @@ import type {
   RouteValue,
   RouterApi,
 } from "hamur/adapter"
-import { createRouterApi, type RouterSource } from "hamur/adapter"
+import { DiagnosticError, createRouterApi, type RouterSource } from "hamur/adapter"
 import { routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import { createSource, track } from "./store.ts"
 import type { Source } from "./store.ts"
@@ -73,7 +73,8 @@ export function nextId(ids: Ids): string {
 }
 
 export function detachedHref(to: string | RouteLocation): string {
-  if (typeof to !== "string") throw new Error(`Link to the route "${to.name}" must be rendered inside a Hamur app`)
+  if (typeof to !== "string")
+    throw new DiagnosticError("HAMUR_E4202", `Link to the route "${to.name}" must be rendered inside a Hamur app`)
   return withBase(to, "/")
 }
 
@@ -196,7 +197,10 @@ export function islandSource(
 ): Source<AppState> {
   const href = (to: string | RouteLocation) => {
     if (typeof to !== "string")
-      throw new Error(`Link to the route "${to.name}" cannot render in an island; give it a path`)
+      throw new DiagnosticError(
+        "HAMUR_E4203",
+        `Link to the route "${to.name}" cannot render in an island; give it a path`,
+      )
     return withBase(to, ctx.baseURL)
   }
   const slot = ctx.slots?.default
@@ -222,6 +226,6 @@ export function islandSource(
 
 export function useAppState(name: string): () => AppState {
   const source = getContext<Source<AppState> | undefined>(APP_KEY)
-  if (!source) throw new Error(`${name}() must be called inside a Hamur app`)
+  if (!source) throw new DiagnosticError("HAMUR_E4202", `${name}() must be called inside a Hamur app`)
   return track(source)
 }

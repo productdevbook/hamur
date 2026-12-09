@@ -118,7 +118,7 @@ An app plugin can register one too, for the page payload only. This is `app/plug
 
 @include samples/api/app-payload-plugin.ts
 
-`encode` returns `false` for a value that is not its type. The messages are under [`Transport`](/api-reference/app#transport-definepayloadreducer-definepayloadreviver).
+`encode` returns `false` for a value that is not its type. On the server, `decode` runs on what any client sends as a handler's input, before the handler's `input` schema, so it checks its data and throws for anything else; a throw answers 400 `Invalid function input`. The messages are under [`Transport`](/api-reference/app#transport-definepayloadreducer-definepayloadreviver).
 
 ## Refresh keys
 
