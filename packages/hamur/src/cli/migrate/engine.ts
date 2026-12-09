@@ -1765,17 +1765,18 @@ export function planDiff(plan: Pick<Plan, "changes">): string[] {
   return out
 }
 
-/** Whether `path` resolves outside `real`, through `..` or through a symbolic link of a folder on its way. */
-async function outside(real: string, path: string): Promise<boolean> {
-  const out = (target: string) => {
-    const rel = relative(real, target)
+/** Whether `path` resolves outside `dir`, through `..` or through a symbolic link of a folder on its way. */
+async function outside(dir: string, path: string): Promise<boolean> {
+  const out = (root: string, target: string) => {
+    const rel = relative(root, target)
     return rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)
   }
-  const full = resolve(real, path)
-  if (out(full)) return true
-  for (let at = dirname(full); at !== real && at.startsWith(real); at = dirname(at)) {
+  const full = resolve(dir, path)
+  if (out(dir, full)) return true
+  const real = await realpath(dir).catch(() => dir)
+  for (let at = dirname(full); at !== dir && at.startsWith(dir); at = dirname(at)) {
     const found = await realpath(at).catch(() => undefined)
-    if (found !== undefined) return found !== real && out(found)
+    if (found !== undefined) return found !== real && out(real, found)
   }
   return false
 }
