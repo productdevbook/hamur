@@ -118,6 +118,8 @@ const PRESET_OPTIONS = {
   cloudflare: { preset: "cloudflare", serve: "workerd" },
   vercel: { preset: "vercel" },
   netlify: { preset: "netlify" },
+  standard: { preset: "standard" },
+  "aws-lambda": { preset: "aws-lambda" },
 } satisfies Record<string, FixtureOptions>
 
 type PresetName = keyof typeof PRESET_OPTIONS
@@ -217,6 +219,15 @@ const EXCLUDED: Partial<Record<PresetName, Record<string, string>>> = {
   },
   vercel: BUILDS_STATIC,
   netlify: BUILDS_STATIC,
+  standard: BUILDS_STATIC,
+  "aws-lambda": {
+    ...BUILDS_STATIC,
+    "K67 · (1) /stream sends":
+      "the buffered handler answers once the whole body is read, so no chunk reaches the client early",
+    "K68 · (1) /deferred sends":
+      "the buffered handler answers once the whole body is read, so no chunk reaches the client early",
+    "K77 · signal": "an API Gateway event carries no client connection, so load sees no abort",
+  },
 }
 
 const exclusion = (name: string): string | undefined => {
