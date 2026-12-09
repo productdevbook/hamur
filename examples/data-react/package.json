@@ -13,8 +13,8 @@
     "postinstall": "hamur typegen"
   },
   "dependencies": {
-    "@hamur/adapter-react": "^0.0.4",
-    "hamur": "^0.0.4"
+    "@hamur/adapter-react": "^0.0.5",
+    "hamur": "^0.0.5"
   },
   "devDependencies": {
     "@tanstack/react-query": "^5.108.4",
