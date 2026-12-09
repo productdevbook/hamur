@@ -1,4 +1,5 @@
 import { formValues, isActionFailure, issuePath, type ActionFailure, type FormDataOptions } from "../app/action.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { createError, isHamurError, type HamurError } from "../app/error.ts"
 import { formToObject } from "../app/form.ts"
 import { isRedirect } from "../app/redirect.ts"
@@ -379,38 +380,42 @@ export function defineHandler(
   const state: Internals = { options }
   for (const [index, entry] of (options.middleware ?? []).entries()) {
     if (!isFunctionMiddleware(entry))
-      throw new TypeError(`middleware[${index}] of a server function must be defineMiddleware(…)`)
+      throw new DiagnosticError("HAMUR_E2089", `middleware[${index}] of a server function must be defineMiddleware(…)`)
   }
   if (options.output && typeof options.output["~standard"]?.validate !== "function")
-    throw new TypeError("output must be a Standard Schema")
-  if ("cache" in options && options.cache && options.method !== "GET") throw new TypeError('cache needs method "GET"')
+    throw new DiagnosticError("HAMUR_E2090", "output must be a Standard Schema")
+  if ("cache" in options && options.cache && options.method !== "GET")
+    throw new DiagnosticError("HAMUR_E2091", 'cache needs method "GET"')
   if ("cache" in options && options.cache) {
     keyAllow(options.cache, "defineHandler cache")
     cacheHooks(options.cache, "defineHandler cache")
   }
   if ("prerender" in options && options.prerender && options.method !== "GET")
-    throw new TypeError('prerender needs method "GET"')
+    throw new DiagnosticError("HAMUR_E2091", 'prerender needs method "GET"')
   if (options.batch && (options.method as string | undefined) === "GET")
-    throw new TypeError('batch needs method "POST"')
+    throw new DiagnosticError("HAMUR_E2091", 'batch needs method "POST"')
   if ("authorize" in options) {
     checkAuthorizeKey(options.authorize)
     if (("cache" in options && options.cache) || ("prerender" in options && options.prerender))
-      throw new TypeError("authorize cannot be used with cache or prerender: a stored answer is not checked")
+      throw new DiagnosticError(
+        "HAMUR_E2092",
+        "authorize cannot be used with cache or prerender: a stored answer is not checked",
+      )
   }
   if (options.timeout !== undefined && !isTimeout(options.timeout))
-    throw new TypeError("timeout must be a number of seconds above 0 and at most 86400")
+    throw new DiagnosticError("HAMUR_E2094", "timeout must be a number of seconds above 0 and at most 86400")
   const { route, status, events, raw, errors } = options as HandlerOptions<unknown, unknown>
   if (errors !== undefined) checkErrors(errors)
   if (raw && "cache" in options && options.cache)
-    throw new TypeError("raw cannot be used with cache: a raw answer is not stored")
+    throw new DiagnosticError("HAMUR_E2092", "raw cannot be used with cache: a raw answer is not stored")
   if (route !== undefined && options.batch)
-    throw new TypeError("route cannot be used with batch: a route answers one call")
-  if (status !== undefined && route === undefined) throw new TypeError("status needs route")
-  if (events !== undefined && route === undefined) throw new TypeError("events needs route")
+    throw new DiagnosticError("HAMUR_E2092", "route cannot be used with batch: a route answers one call")
+  if (status !== undefined && route === undefined) throw new DiagnosticError("HAMUR_E2093", "status needs route")
+  if (events !== undefined && route === undefined) throw new DiagnosticError("HAMUR_E2093", "events needs route")
   if (events !== undefined && options.output)
-    throw new TypeError("events cannot be used with output: a route has one success body")
+    throw new DiagnosticError("HAMUR_E2092", "events cannot be used with output: a route has one success body")
   if (status !== undefined && (!Number.isInteger(status) || status < 200 || status > 299))
-    throw new TypeError("status must be an integer from 200 to 299")
+    throw new DiagnosticError("HAMUR_E2095", "status must be an integer from 200 to 299")
   const call = (...args: unknown[]) => (live ? firstValueQuery(() => run(args)) : run(args))
   const run = async (args: unknown[]) => {
     const [input, init] = [args[0], (args[1] as HandlerInit | undefined) ?? {}]
@@ -419,10 +424,11 @@ export function defineHandler(
       const label = state.meta?.label ?? "A server function"
       const task = requestStore()?.task
       if (task !== undefined)
-        throw new TypeError(
+        throw new DiagnosticError(
+          "HAMUR_E2097",
           `${label} was called in task ${JSON.stringify(task)}, which runs outside a request; move the shared code into a function both import`,
         )
-      throw new TypeError(`${label} called on the server outside a request; pass { event }`)
+      throw new DiagnosticError("HAMUR_E2097", `${label} called on the server outside a request; pass { event }`)
     }
     if (live) return memoized(event, state.meta?.id ?? call, stringify(input, "input"), () => firstValue(input, event))
     if (state.meta && isPrerender(event.request))
@@ -505,13 +511,13 @@ function sharedKey(state: Internals, method: string | undefined, input: unknown)
 
 function checkErrors(errors: unknown): void {
   if (typeof errors !== "object" || errors === null || Array.isArray(errors))
-    throw new TypeError("errors must be an object of statuses to Standard Schemas")
+    throw new DiagnosticError("HAMUR_E2096", "errors must be an object of statuses to Standard Schemas")
   for (const [key, schema] of Object.entries(errors)) {
     const status = Number(key)
     if (!/^[1-9]\d*$/.test(key) || status < 400 || status > 599)
-      throw new TypeError(`errors key "${key}" must be a status from 400 to 599`)
+      throw new DiagnosticError("HAMUR_E2096", `errors key "${key}" must be a status from 400 to 599`)
     if (typeof (schema as StandardSchemaV1 | undefined)?.["~standard"]?.validate !== "function")
-      throw new TypeError(`errors[${key}] must be a Standard Schema`)
+      throw new DiagnosticError("HAMUR_E2090", `errors[${key}] must be a Standard Schema`)
   }
 }
 
@@ -546,7 +552,7 @@ export function setMcpEndpoint(make: McpOptions): void {
 }
 
 function mcpOptions(options: McpHandlerOptions): HandlerOptions<unknown, unknown, any> {
-  if (!mcpEndpoint) throw new TypeError("the mcp key needs experimental.mcp: true")
+  if (!mcpEndpoint) throw new DiagnosticError("HAMUR_E1171", "the mcp key needs experimental.mcp: true")
   return mcpEndpoint(options)
 }
 
@@ -554,10 +560,10 @@ function mcpOptions(options: McpHandlerOptions): HandlerOptions<unknown, unknown
 function rpcOptions(options: JsonRpcHandlerOptions): HandlerOptions<unknown, unknown, any> {
   const { route, jsonRpc, websocket, method } = options
   const keys = options as unknown as Record<string, unknown>
-  if (route === undefined) throw new TypeError("jsonRpc needs a route")
-  if (RPC_REFUSED.some((key) => given(keys[key]))) throw new TypeError(RPC_ANSWER)
+  if (route === undefined) throw new DiagnosticError("HAMUR_E2093", "jsonRpc needs a route")
+  if (RPC_REFUSED.some((key) => given(keys[key]))) throw new DiagnosticError("HAMUR_E2092", RPC_ANSWER)
   if (websocket === undefined && method !== undefined && method !== "POST")
-    throw new TypeError('jsonRpc needs method "POST"')
+    throw new DiagnosticError("HAMUR_E2091", 'jsonRpc needs method "POST"')
   const endpoint = jsonRpcEndpoint(rpcMethods(jsonRpc), rpcBatchSize(jsonRpc), callMethod)
   if (websocket === undefined) {
     return {
@@ -567,7 +573,10 @@ function rpcOptions(options: JsonRpcHandlerOptions): HandlerOptions<unknown, unk
     } as unknown as HandlerOptions<unknown, unknown, any>
   }
   if (typeof websocket === "object" && websocket !== null && (websocket as WebSocketHooks).message !== undefined)
-    throw new TypeError("websocket message cannot be used with jsonRpc: the methods answer each message")
+    throw new DiagnosticError(
+      "HAMUR_E2092",
+      "websocket message cannot be used with jsonRpc: the methods answer each message",
+    )
   checkSocket(websocket)
   return socketOptions({
     ...options,
@@ -584,14 +593,19 @@ function rpcMethods(jsonRpc: JsonRpcOptions): Map<string, Handler<unknown, unkno
     methods === null ||
     Array.isArray(methods)
   )
-    throw new TypeError("jsonRpc needs methods: an object of handlers made with defineHandler")
+    throw new DiagnosticError("HAMUR_E2098", "jsonRpc needs methods: an object of handlers made with defineHandler")
   const found = new Map<string, Handler<unknown, unknown>>()
   for (const [name, fn] of Object.entries(methods)) {
     const state = typeof fn === "function" ? internals.get(fn) : undefined
-    if (!state) throw new TypeError(`jsonRpc method ${JSON.stringify(name)} must be a handler made with defineHandler`)
+    if (!state)
+      throw new DiagnosticError(
+        "HAMUR_E2098",
+        `jsonRpc method ${JSON.stringify(name)} must be a handler made with defineHandler`,
+      )
     const own = state.options as unknown as Record<string, unknown>
     if (METHOD_REFUSED.some((key) => given(own[key])))
-      throw new TypeError(
+      throw new DiagnosticError(
+        "HAMUR_E2092",
         `jsonRpc method ${JSON.stringify(name)} cannot have route, raw, websocket, batch, live or jsonRpc`,
       )
     found.set(name, fn as Handler<unknown, unknown>)
@@ -603,7 +617,8 @@ function rpcMethods(jsonRpc: JsonRpcOptions): Map<string, Handler<unknown, unkno
 function rpcBatchSize({ maxBatchSize }: JsonRpcOptions): number {
   if (maxBatchSize === undefined) return MAX_BATCH_SIZE
   if (!Number.isSafeInteger(maxBatchSize) || maxBatchSize < 1)
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E2099",
       `jsonRpc maxBatchSize must be a positive integer (got ${typeof maxBatchSize === "string" ? JSON.stringify(maxBatchSize) : String(maxBatchSize)})`,
     )
   return maxBatchSize
@@ -642,11 +657,13 @@ const LIVE_REFUSED = ["route", "raw", "websocket", "jsonRpc", "batch", "cache", 
 /** A live handler is a `GET` whose async generator answers its own stream. */
 function liveOptions(options: LiveHandlerOptions<unknown, unknown, any>): HandlerOptions<unknown, unknown, any> {
   if (Object.prototype.toString.call(options.handler) !== "[object AsyncGeneratorFunction]")
-    throw new TypeError("live needs handler to be an async generator function (async function*)")
-  if (options.method !== undefined && options.method !== "GET") throw new TypeError('live needs method "GET"')
+    throw new DiagnosticError("HAMUR_E2100", "live needs handler to be an async generator function (async function*)")
+  if (options.method !== undefined && options.method !== "GET")
+    throw new DiagnosticError("HAMUR_E2091", 'live needs method "GET"')
   const keys = options as unknown as Record<string, unknown>
   if (LIVE_REFUSED.some((key) => given(keys[key])))
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E2092",
       "live cannot be used with route, raw, websocket, jsonRpc, batch, cache, prerender, output or form: a live handler answers its own stream",
     )
   return { ...options, method: "GET" } as unknown as HandlerOptions<unknown, unknown, any>
@@ -662,10 +679,11 @@ function socketOptions(options: WebSocketHandlerOptions<any>): HandlerOptions<un
     unknown,
     any
   > & { websocket: WebSocketHooks & WebSocketOptions }
-  if (route === undefined) throw new TypeError("websocket needs a route")
-  if (input || output || events || raw || status !== undefined) throw new TypeError(SOCKET_ANSWER)
-  if (handler) throw new TypeError("websocket cannot be used with handler: a socket has hooks, not an answer")
-  if (method !== undefined && method !== "GET") throw new TypeError('websocket needs method "GET"')
+  if (route === undefined) throw new DiagnosticError("HAMUR_E2093", "websocket needs a route")
+  if (input || output || events || raw || status !== undefined) throw new DiagnosticError("HAMUR_E2092", SOCKET_ANSWER)
+  if (handler)
+    throw new DiagnosticError("HAMUR_E2092", "websocket cannot be used with handler: a socket has hooks, not an answer")
+  if (method !== undefined && method !== "GET") throw new DiagnosticError("HAMUR_E2091", 'websocket needs method "GET"')
   const rule = checkSocket(websocket)
   return {
     ...options,
@@ -711,7 +729,8 @@ export function lazyFunction(
     url: {
       get() {
         if (meta.closed)
-          throw new Error(
+          throw new DiagnosticError(
+            "HAMUR_E2101",
             `${meta.label} has no endpoint: nothing in the client build reaches it. Import it from client code or give it a route`,
           )
         return meta.url
@@ -733,7 +752,7 @@ function sharedList(meta: HandlerBuildMeta | undefined): Promise<readonly Functi
   if (!list) {
     list = load().then((value) => {
       if (!Array.isArray(value) || !value.every(isFunctionMiddleware))
-        throw new TypeError("handlerMiddleware must hold only defineMiddleware(…)")
+        throw new DiagnosticError("HAMUR_E2089", "handlerMiddleware must hold only defineMiddleware(…)")
       return value
     })
     list.catch(() => sharedLists.delete(load))
@@ -767,7 +786,8 @@ async function checkedOutput(value: unknown, { options, meta }: Internals): Prom
   const result = await options.output["~standard"].validate(value)
   if (!result.issues) return result.value
   const [issue] = result.issues
-  throw new Error(
+  throw new DiagnosticError(
+    "HAMUR_E2102",
     `${meta?.label ?? "A server function"} returned a value its output schema refuses: ${issue?.message} at ${issue?.path?.map(pathKey).join(".") || "the root"}`,
   )
 }
@@ -945,7 +965,7 @@ async function middlewareChain(
       }
       let called: Promise<unknown> | undefined
       const next = (more: { context?: Record<string, unknown> } = {}) => {
-        if (called) throw new Error("next() called more than once")
+        if (called) throw new DiagnosticError("HAMUR_E2103", "next() called more than once")
         return (called = step(index + 1, more.context ? { ...context, ...more.context } : context))
       }
       const value = await part({ input, context, event, next })
@@ -992,7 +1012,8 @@ export async function runBatchFunction(
         { event, signal: handlerSignal(event), context: arrived[0]!.context, clientContext },
       )
       if (!Array.isArray(results) || results.length !== arrived.length) {
-        throw new Error(
+        throw new DiagnosticError(
+          "HAMUR_E2104",
           `Batch function ${meta?.label ?? "(unnamed)"} returned ${Array.isArray(results) ? results.length : "no"} results for ${arrived.length} inputs`,
         )
       }

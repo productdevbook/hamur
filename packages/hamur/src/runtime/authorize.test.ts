@@ -22,6 +22,7 @@ import { socketHandlers, type PlatformSocket } from "../server/websocket.ts"
 import { stringify } from "../shared/serialize.ts"
 import { defineHandler, runServerFunction } from "./function.ts"
 import { createAppHandler, type AppHandlerOptions } from "./handler.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const { schema } = resolveSchema([
   parseSchema(
@@ -381,7 +382,7 @@ describe("answers", () => {
       `authorize has no "resources" (it takes: action, resource, context, denyStatus)`,
     )
     expect(define({ method: "GET", cache: { maxAge: 60 }, authorize: rule })).toThrow(
-      "authorize cannot be used with cache or prerender: a stored answer is not checked",
+      diagnostic("HAMUR_E2092", "authorize cannot be used with cache or prerender: a stored answer is not checked"),
     )
   })
 

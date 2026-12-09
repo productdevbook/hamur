@@ -10,6 +10,7 @@ import type { HamurEvent } from "../server/event.ts"
 import type { HamurServer } from "../server/plugin.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import {
   defineErrorHandler,
   defineRenderHandler,
@@ -262,10 +263,13 @@ test("a render handler that throws or returns no Response gives the next answer 
 
 test("defineServer checks error and render are functions", () => {
   expect(() => defineServer({ error: {} as never })).toThrow(
-    "error of server/index.ts must be a function from defineErrorHandler (got object)",
+    diagnostic("HAMUR_E2114", "error of server/index.ts must be a function from defineErrorHandler (got object)"),
   )
   expect(() => defineServer({ render: "x" as never }, "layers/base/server/index.ts")).toThrow(
-    "render of layers/base/server/index.ts must be a function from defineRenderHandler (got string)",
+    diagnostic(
+      "HAMUR_E2114",
+      "render of layers/base/server/index.ts must be a function from defineRenderHandler (got string)",
+    ),
   )
   expect(defineServer({ error: problem, render: stamped })).toEqual({ error: problem, render: stamped })
   defineServer({
