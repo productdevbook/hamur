@@ -33,6 +33,7 @@
     "check:deprecations": "bun scripts/check-deprecations.ts",
     "check:diagnostics": "bun scripts/check-diagnostics.ts",
     "check:skips": "bun scripts/check-skips.ts",
+    "check:clocks": "bun scripts/check-clocks.ts",
     "check:libraries": "bun scripts/check-libraries.ts",
     "check:links": "bun scripts/check-links.ts",
     "check:paths": "bun scripts/check-paths.ts",
@@ -44,7 +45,7 @@
     "format": "bun fmt .",
     "format:check": "bun fmt --check .",
     "lint": "oxlint",
-    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test && bun run check:deps && bun run check:esm && bun run check:api-docs && bun run check:console && bun run check:deprecations && bun run check:diagnostics && bun run check:skips && bun run check:libraries && bun run check:links && bun run check:paths && bun run check:names && bun run check:preset-tiers && bun run check:modules && bun run check:module-types && bun run check:migration-names"
+    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test && bun run check:deps && bun run check:esm && bun run check:api-docs && bun run check:console && bun run check:deprecations && bun run check:diagnostics && bun run check:skips && bun run check:clocks && bun run check:libraries && bun run check:links && bun run check:paths && bun run check:names && bun run check:preset-tiers && bun run check:modules && bun run check:module-types && bun run check:migration-names"
   },
   "devDependencies": {
     "@cedar-policy/cedar-wasm": "4.15.0",

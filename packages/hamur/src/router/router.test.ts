@@ -327,6 +327,7 @@ describe("performance", () => {
       expect(hits).toBe(10_000)
     }
     console.log(`router: 10000 matches over 500 routes took ${best.toFixed(2)} ms (best of 5)`)
+    // real clock: the speed of match over 500 routes is the behaviour under test; the bound is over ten times the best run
     expect(best).toBeLessThan(50)
   })
 
@@ -337,6 +338,7 @@ describe("performance", () => {
     expect(router.match(`/${segment}x.htm`)?.data).toBe("/:a-:b-:c")
     expect(router.match(`/${segment}x.html`)?.params).toEqual({ a: "a", b: "a", c: `${"a-".repeat(9_998)}x` })
     expect(router.match(`/${segment}%0A`)?.params).toEqual({ a: "a", b: "a", c: `${"a-".repeat(9_998)}\n` })
+    // real clock: linear time over a long segment is the behaviour under test; a backtracking match would not finish in the bound
     expect(performance.now() - start).toBeLessThan(500)
   })
 })

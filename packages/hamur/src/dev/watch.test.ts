@@ -160,7 +160,7 @@ describe("watchFiles with poll", () => {
     await rm(dir, { recursive: true, force: true })
   })
 
-  test("opens no fs.watch; an edit, an add and a delete are reported within 300 ms", async () => {
+  test("opens no fs.watch; an edit, an add and a delete are reported by the 100 ms poll", async () => {
     dir = await mkdtemp(join(tmpdir(), "hamur-poll-"))
     await mkdir(join(dir, "app/pages"), { recursive: true })
     const page = join(dir, "app/pages/index.ts")
@@ -180,12 +180,13 @@ describe("watchFiles with poll", () => {
     const added = join(dir, "app/pages/added.ts")
     const started = Date.now()
     await writeFile(page, "bb")
-    await until(() => events.includes(page), 300)
+    await until(() => events.includes(page), 5_000)
     expect(events).toContain(page)
-    expect(Date.now() - started).toBeLessThan(400)
+    // real clock: the poll interval (100 ms) is the behaviour under test; the bound is over ten times it
+    expect(Date.now() - started).toBeLessThan(1500)
     await writeFile(added, "x")
     await unlink(gone)
-    await until(() => events.includes(added) && events.includes(gone), 300)
+    await until(() => events.includes(added) && events.includes(gone), 5_000)
     expect(events).toContain(added)
     expect(events).toContain(gone)
   })

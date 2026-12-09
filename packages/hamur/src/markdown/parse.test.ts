@@ -113,6 +113,7 @@ test("invalid YAML in a frontmatter too long to search line by line names the fi
   const source = `---\ntitle: x\ntags: [a\n${"k: 1\n".repeat(20_000)}---\nBody\n`
   const start = performance.now()
   await expect(parseMarkdown(source, { file: "post.md" })).rejects.toThrow(/^post\.md: HAMUR_E1301 frontmatter: \S/)
+  // real clock: refusing at once instead of searching line by line is the behaviour under test; a line-by-line search would not finish in the bound
   expect(performance.now() - start).toBeLessThan(1000)
 })
 

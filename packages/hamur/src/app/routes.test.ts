@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { holdChunks } from "./chunk.ts"
+import { stepsOf } from "../../../../tests/utils/steps.ts"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -77,12 +78,13 @@ test("queryOf keeps repeated keys as arrays", () => {
   expect(queryOf(new URLSearchParams("a=1&b=2&a=3&a=4"))).toEqual({ a: ["1", "3", "4"], b: "2" })
 })
 
-test("queryOf is linear in the repeats of one name", () => {
-  const params = new URLSearchParams("a&".repeat(20_000))
-  const start = performance.now()
-  const query = queryOf(params)
-  expect(performance.now() - start).toBeLessThan(250)
-  expect(query).toEqual({ a: Array(20_000).fill("") })
+test("queryOf is linear in the repeats of one name", async () => {
+  const params = (count: number) => new URLSearchParams("a&".repeat(count))
+  expect(queryOf(params(20_000))).toEqual({ a: Array(20_000).fill("") })
+  const small = params(2_000)
+  const large = params(20_000)
+  const ratio = (await stepsOf(() => queryOf(large))) / (await stepsOf(() => queryOf(small)))
+  expect(ratio).toBeLessThan(11)
 })
 
 test("queryOf keeps single and empty values and names like Object.prototype members as plain data", () => {

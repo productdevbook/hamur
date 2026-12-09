@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test"
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test"
 import { createAppContext } from "../app/app.ts"
 import { runLoaders } from "../app/loader.ts"
 import { runMiddleware, type Middleware, type MiddlewareRecord } from "../app/middleware.ts"
@@ -46,14 +46,17 @@ test("without installTiming nothing is measured", async () => {
 })
 
 test("a plugin setup and each app hook call are measured on the Hamur track, in the Chrome extensibility format", async () => {
+  let now = 1_000
+  const clock = spyOn(performance, "now").mockImplementation(() => now)
   installTiming()
   const context = app()
-  context.hooks.hook("app:created", () => Bun.sleep(5))
-  await runAppPlugins([{ name: "slow", load: async () => ({ default: () => Bun.sleep(20) }) }], context)
+  context.hooks.hook("app:created", () => void (now += 5))
+  await runAppPlugins([{ name: "slow", load: async () => ({ default: () => void (now += 20) }) }], context)
+  clock.mockRestore()
   expect(names()).toEqual(["hamur:plugin:slow", "hamur:hook:app:created"])
   const [plugin, hook] = marks() as PerformanceMeasure[]
-  expect(plugin!.duration).toBeGreaterThanOrEqual(15)
-  expect(hook!.duration).toBeGreaterThanOrEqual(3)
+  expect(plugin!.duration).toBe(20)
+  expect(hook!.duration).toBe(5)
   expect(plugin!.detail).toMatchObject({
     devtools: { dataType: "track-entry", track: "Hamur" },
     hamur: { kind: "plugin", name: "slow" },
