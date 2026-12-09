@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import { defineTask } from "hamur/server"
 import { applyMigrations, type AppliedMigrations } from "./migrations.ts"
 
@@ -9,7 +10,11 @@ export default defineTask({
     const valid =
       payload === undefined ||
       (typeof payload === "object" && payload !== null && (connection === undefined || typeof connection === "string"))
-    if (!valid) throw new TypeError(`db:migrate takes { connection?: string } (got ${JSON.stringify(payload)})`)
+    if (!valid)
+      throw new DiagnosticError(
+        "HAMUR_E5526",
+        `db:migrate takes { connection?: string } (got ${JSON.stringify(payload)})`,
+      )
     return applyMigrations(ctx.log, connection)
   },
 })

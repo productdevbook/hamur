@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { diagnostic } from "hamur/server/internal"
 import openBunSqlite from "../connectors/bun-sqlite.ts"
 import type { ConnectorOptions } from "./connector.ts"
 import { createDatabases } from "./registry.ts"
@@ -31,7 +32,7 @@ function setup(env: Record<string, unknown> = {}) {
 test("a name the config does not have throws", () => {
   const { databases } = setup()
   expect(() => databases.use("analytics")).toThrow(
-    'No database "analytics": set db.connections.analytics in hamur.config.ts',
+    diagnostic("HAMUR_E5529", 'No database "analytics": set db.connections.analytics in hamur.config.ts'),
   )
 })
 
@@ -49,7 +50,7 @@ test('a url from env("NAME") is read when the connection opens', async () => {
   expect(opened).toEqual([{ name: "remote", dialect: "sqlite", url: "sqlite://:memory:" }])
   const missing = setup()
   await expect(Promise.resolve(missing.databases.use("remote").sql`select 1`)).rejects.toThrow(
-    'db.connections.remote.url reads env "REMOTE_URL", which is not set',
+    diagnostic("HAMUR_E5528", 'db.connections.remote.url reads env "REMOTE_URL", which is not set'),
   )
 })
 

@@ -61,6 +61,18 @@ test("JsonSafe keeps what the route's check passes and names what it refuses", (
   same<Equal<JsonSafe<Tree>, Tree>>()
 })
 
+test("JsonSafe passes an object with name and message and refuses an Error", () => {
+  type Entry = { id: number; name: string; message: string }
+  same<Equal<JsonSafe<{ entry: Entry }>, { entry: Entry }>>()
+  // @ts-expect-error an Error is refused
+  same<Equal<JsonSafe<{ error: Error }>, { error: Error }>>()
+  class QuotaError extends Error {
+    limit = 1
+  }
+  // @ts-expect-error a subclass of Error is refused
+  same<Equal<JsonSafe<{ error: QuotaError }>, { error: QuotaError }>>()
+})
+
 test("a route parameter missing from input refuses the definition", () => {
   const refused = defineHandler({
     method: "GET",

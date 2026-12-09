@@ -2,6 +2,7 @@ import { beforeAll, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { docsEntries } from "./build/docs-loader.ts"
+import { withPresetTier } from "./build/preset-tiers.ts"
 
 const docsSite = import.meta.dir
 const repo = join(docsSite, "../..")
@@ -94,7 +95,9 @@ test("/getting-started.md is the page with its includes resolved, and every cont
 }, 600_000)
 
 test("llms-full.txt holds each listed page once, in the order of llms.txt", async () => {
-  const bodies = new Map((await docsEntries(docsSite)).map((entry) => [entry.path, entry.body.trimEnd()]))
+  const bodies = new Map(
+    (await docsEntries(docsSite)).map((entry) => [entry.path, withPresetTier(entry.body, entry.path).trimEnd()]),
+  )
   const listed = await listedPaths()
   expect(await output("llms-full.txt")).toBe(`${listed.map((path) => bodies.get(path)).join("\n\n---\n\n")}\n`)
 }, 600_000)

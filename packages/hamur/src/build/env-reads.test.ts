@@ -33,6 +33,29 @@ test("a read inside a comment is not a read", () => {
   expect(scanEnvReads(`// process.env.A\n/* process.env.B */\nconst c = 1;`)).toEqual([])
 })
 
+test("text in a string or a template is not a read, and a read in a template expression is", () => {
+  expect(scanEnvReads(`const a = "const url = process.env.API_URL"`)).toEqual([])
+  expect(scanEnvReads(`const a = 'process.env["TOKEN"]' + "a \\" process.env.B"`)).toEqual([])
+  expect(scanEnvReads("const a = `const url = process.env.API_URL\nprocess.env.OTHER`")).toEqual([])
+  expect(scanEnvReads('const a = "// not a comment"; const b = process.env.AFTER')).toEqual([
+    { name: "AFTER", line: 1, column: 41 },
+  ])
+  expect(scanEnvReads("const a = `url ${process.env.API_URL} and ${`inner ${process.env.DEEP}`}`")).toEqual([
+    { name: "API_URL", line: 1, column: 18 },
+    { name: "DEEP", line: 1, column: 54 },
+  ])
+  expect(scanEnvReads("const a = `${{ k: 1 }.k} process.env.TEXT ${process.env.REAL}`")).toEqual([
+    { name: "REAL", line: 1, column: 45 },
+  ])
+})
+
+test("a bracketed read keeps its name after strings are blanked", () => {
+  expect(scanEnvReads(`const a = "process.env.X"; const b = process.env["TOKEN"] + process.env[ 'OTHER' ]`)).toEqual([
+    { name: "TOKEN", line: 1, column: 38 },
+    { name: "OTHER", line: 1, column: 61 },
+  ])
+})
+
 test("findEnvReads reports a read the chunk of its input still holds, and none from a chunk without process.env", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "hamur-env-reads-")))
   try {

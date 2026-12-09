@@ -39,7 +39,7 @@ export interface RunnerOptions extends ConfigFlags {
   reader?: Reader
   /** `--inspect` or `--inspect-brk`: each SSR process runs with Bun's inspector. */
   inspect?: DevInspector
-  /** `--cpu-prof`: each SSR process runs under `bun --cpu-prof` into this folder. */
+  /** `--cpu-prof`: the runner and each SSR process run under `bun --cpu-prof` into this folder. */
   cpuProf?: CpuProf
   overrides?: HamurConfig
   /** `setup({ storage: "memory" })` of `hamur/test`. */

@@ -7,7 +7,7 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { PRESETS } from "./index.ts"
+import { outputLimitOf, PRESETS } from "./index.ts"
 import { presetProblem } from "./define.ts"
 import { formatMiB, limitText, outputLimitWarning } from "./output-limit.ts"
 
@@ -163,4 +163,48 @@ export default definePreset({
     )
     expect(await run("roomy")).toEqual([])
   }, 60_000)
+})
+
+describe("the vercel runtime", () => {
+  const vercelWarnings = async (runtime: "node" | "edge"): Promise<string[]> => {
+    const big = Buffer.from(crypto.getRandomValues(new Uint8Array(2 * MIB))).toString("base64")
+    const app = await createApp(
+      {
+        "app/pages/index.ts": `const big = ${JSON.stringify(big)};\nexport default () => "<pre>" + big + "</pre>";`,
+      },
+      `export default { framework: "fake", preset: "vercel", vercel: { runtime: ${JSON.stringify(runtime)} } };`,
+    )
+    apps.push(app)
+    const records: LogRecord[] = []
+    const remove = addBuildLogSink({ write: (record) => void records.push(record) })
+    try {
+      await build(await createContext({ rootDir: app.root }))
+    } finally {
+      remove()
+    }
+    return records.map((record) => String(record.msg)).filter((msg) => msg.startsWith("HAMUR_W2087"))
+  }
+
+  test("an Edge Function is measured against the Hobby plan's gzip limit, a Node function against its own", () => {
+    expect(outputLimitOf({ preset: "vercel", vercel: { runtime: "edge" } } as never)).toEqual({
+      name: "vercel (Edge Function, Hobby plan)",
+      limits: { serverBytes: MIB, measure: "gzip", source: "https://vercel.com/docs/functions/runtimes/edge" },
+    })
+    for (const vercel of [{ runtime: "node" }, { runtime: "bun" }, undefined])
+      expect(outputLimitOf({ preset: "vercel", vercel } as never)).toEqual({
+        name: "vercel",
+        limits: PRESETS.find((preset) => preset.name === "vercel")!.limits,
+      })
+    expect(outputLimitOf({ preset: "netlify-edge" } as never).limits).toBe(
+      PRESETS.find((preset) => preset.name === "netlify-edge")!.limits,
+    )
+  })
+
+  test("an edge build over 1 MiB gzipped warns with the edge numbers, a node build of the same size does not", async () => {
+    const [warning] = await vercelWarnings("edge")
+    expect(warning).toMatch(
+      /^HAMUR_W2087 The server output is [\d.]+ MiB; vercel \(Edge Function, Hobby plan\) takes at most 1 MiB \(https:\/\/vercel\.com\/docs\/functions\/runtimes\/edge\)\. Largest files: server\/index\.mjs \(/,
+    )
+    expect(await vercelWarnings("node")).toEqual([])
+  }, 120_000)
 })

@@ -4,6 +4,7 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { composeMappings, shiftMappings, type ColumnShift } from "../shared/sourcemap.ts"
 import type { HamurContext } from "./context.ts"
 import type { TraceArgs } from "./trace.ts"
+import type { ChunkGraph } from "../runtime/preload.ts"
 import { asyncDataDir } from "./async-data-handlers.ts"
 import { CLIENT_ENTRY_INPUT } from "./manifest.ts"
 import { fileHash } from "./assets.ts"
@@ -14,8 +15,7 @@ import { memoKey, type ContentMemo, type MemoStep } from "./memo.ts"
 import { appGlobal, chunkPrefix, DEFAULT_APP_ID, globalReference } from "../shared/app-id.ts"
 
 export const entrySpecifier = (appId: string): string => `${chunkPrefix(appId)}entry`
-export const CHUNK_GRAPH_PLACEHOLDER = "__HAMUR_CHUNK_GRAPH__"
-export const DYNAMIC_IMPORTS_PLACEHOLDER = "__HAMUR_DYNAMIC_IMPORTS__"
+export const graphSpecifier = (appId: string): string => `${chunkPrefix(appId)}graph`
 export const MODULE_PRELOAD_ERROR = "build:client:config set modulePreload; Hamur preloads client chunks itself."
 
 export interface Edit {
@@ -222,30 +222,43 @@ export function chunkKey(inputs: string[], rootDir: string, kind = ""): string {
   return sha(kind + paths.sort().join("\n"))
 }
 
-/** Each specifier and the specifiers of its static closure, dependencies first, without the entry and itself. */
+/**
+ * The chunk graph: every chunk's key but the entry's, sorted, and by position the chunks each one imports statically (direct imports, in
+ * the metafile's order) and the chunks `dynamic`, by specifier as `dynamicImports` returns it, lists for it.
+ */
 export function chunkGraph(
   outputs: Bun.BuildMetafile["outputs"],
   specifiers: Map<string, string>,
   entry: string,
-): Record<string, string[]> {
-  const graph: Record<string, string[]> = {}
-  for (const path of [...specifiers.keys()].sort((a, b) => (specifiers.get(a)! < specifiers.get(b)! ? -1 : 1))) {
-    const seen = new Set<string>([path, entry])
-    const order: string[] = []
-    const visit = (from: string) => {
-      for (const dependency of outputs[from]?.imports ?? []) {
-        if (dependency.kind !== "import-statement" || seen.has(dependency.path) || !specifiers.has(dependency.path))
-          continue
-        seen.add(dependency.path)
-        visit(dependency.path)
-        order.push(specifiers.get(dependency.path)!)
-      }
+  dynamic: Record<string, string[]> = {},
+): ChunkGraph {
+  const prefix = specifiers.get(entry)!.slice(0, -"entry".length)
+  const paths = [...specifiers.keys()]
+    .filter((path) => path !== entry)
+    .sort((a, b) => (specifiers.get(a)! < specifiers.get(b)! ? -1 : 1))
+  const keys = paths.map((path) => specifiers.get(path)!.slice(prefix.length))
+  const at = new Map(paths.map((path, position) => [path, position]))
+  const bySpecifier = new Map(paths.map((path, position) => [specifiers.get(path)!, position]))
+  const imports = paths.map((path) => {
+    const edges: number[] = []
+    for (const dependency of outputs[path]?.imports ?? []) {
+      const to = dependency.kind === "import-statement" ? at.get(dependency.path) : undefined
+      if (to !== undefined && !edges.includes(to)) edges.push(to)
     }
-    visit(path)
-    if (order.length) graph[specifiers.get(path)!] = order
+    return edges
+  })
+  const lazy: Record<string, number[]> = {}
+  for (const [specifier, targets] of Object.entries(dynamic)) {
+    const from = bySpecifier.get(specifier)
+    const positions = targets.flatMap((target) => bySpecifier.get(target) ?? [])
+    if (from !== undefined && positions.length) lazy[String(from)] = positions
   }
-  return graph
+  return { keys, imports, dynamic: lazy }
 }
+
+/** The client file that holds `graph`, an ES module whose default export it is. */
+export const chunkGraphModule = (graph: ChunkGraph): string =>
+  `export default JSON.parse(${JSON.stringify(JSON.stringify(graph))});\n`
 
 /** The URLs that `code` loads with `import()` of a string literal. */
 export function dynamicImportURLs(code: string): string[] {
@@ -509,7 +522,6 @@ export async function stableChunks(
         .filter((target) => !handler(target)),
     ]),
   )
-  const graph = chunkGraph(outputs, specifiers, entry)
   const dynamic = dynamicImports(
     outputs,
     written,
@@ -517,13 +529,10 @@ export async function stableChunks(
     entry,
     hamur.appRoot ? realPath(resolve(process.cwd(), hamur.appRoot)) : undefined,
   )
+  const graph = chunkGraphModule(chunkGraph(outputs, specifiers, entry, dynamic))
 
-  const graphLiteral = new RegExp(`(["'\`])${CHUNK_GRAPH_PLACEHOLDER}\\1`, "g")
-  const dynamicLiteral = new RegExp(`(["'\`])${DYNAMIC_IMPORTS_PLACEHOLDER}\\1`, "g")
   const perFile = minifiesIdentifiers(minify)
   const hinted = compileHintFiles ? compileHintChunks(outputs, js, entry, compileHintFiles) : new Set<string>()
-  let placeholders = 0
-  let dynamicPlaceholders = 0
   const files: ChunkFile[] = []
   const bodies = new Map<string, string>()
   interface Prepared {
@@ -540,14 +549,6 @@ export async function stableChunks(
     try {
       const code = codes.get(path)!
       const edits = editor.edits(code)
-      for (const found of code.matchAll(graphLiteral)) {
-        placeholders++
-        edits.push({ start: found.index, end: found.index + found[0].length, text: JSON.stringify(graph) })
-      }
-      for (const found of code.matchAll(dynamicLiteral)) {
-        dynamicPlaceholders++
-        edits.push({ start: found.index, end: found.index + found[0].length, text: JSON.stringify(dynamic) })
-      }
       for (const found of code.matchAll(WORKER_PLACEHOLDER)) {
         const url = workers.get(found[2]!)
         if (url === undefined)
@@ -650,9 +651,7 @@ export async function stableChunks(
     }
     files.push({ path, renamed, text, ...(map ? { map } : {}) })
   }
-  if (placeholders !== 1 || dynamicPlaceholders !== 1)
-    throw new Error("The client build lost the chunk graph placeholder.")
-
+  const graphFile = `${fileHash(graph, salt)}.js`
   const seen = new Map<string, string>()
   for (const file of files) {
     const other = seen.get(file.renamed)
@@ -672,6 +671,7 @@ export async function stableChunks(
       ...(file.map ? [writeFile(join(outdir, `${file.renamed}.map`), JSON.stringify(file.map))] : []),
     ]),
   )
+  await writeFile(join(outdir, graphFile), graph)
 
   const renames = new Map(files.map((file) => [file.path, `./${file.renamed}`]))
   const bytes = new Map(files.map((file) => [file.path, Buffer.byteLength(file.text)]))
@@ -686,12 +686,14 @@ export async function stableChunks(
       })),
     }
   }
+  updated[`./${graphFile}`] = { bytes: Buffer.byteLength(graph), inputs: {}, imports: [], exports: ["default"] }
 
   const importMap: Record<string, string> = {
     [entrySpecifier(hamur.options.appId)]: `${base}${name(renames.get(entry)!)}`,
   }
-  for (const [path, specifier] of [...specifiers].sort(([, a], [, b]) => (a < b ? -1 : 1))) {
-    if (path !== entry) importMap[specifier] = `${base}${name(renames.get(path)!)}`
+  const listed: Array<[string, string]> = [...specifiers, [`./${graphFile}`, graphSpecifier(hamur.options.appId)]]
+  for (const [path, specifier] of listed.sort(([, a], [, b]) => (a < b ? -1 : 1))) {
+    if (path !== entry) importMap[specifier] = `${base}${name(renames.get(path) ?? path)}`
   }
   return { metafile: { ...output.metafile!, outputs: updated }, importMap }
 }

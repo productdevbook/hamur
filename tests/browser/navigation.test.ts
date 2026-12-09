@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { join } from "node:path"
+import { chunkClosure } from "../../packages/hamur/src/runtime/chunk-closure.ts"
+import type { Manifest } from "../../packages/hamur/src/build/context.ts"
 import {
   browserDescribe,
   browserTest,
@@ -455,7 +457,7 @@ browserDescribe("stable client chunks through the import map", () => {
   for (const [library, files] of Object.entries(stablePages)) {
     describe(`${library} · preview`, () => {
       let server: Awaited<ReturnType<typeof previewChanged>>
-      let manifest: { routes: Record<string, { js: string[] }>; importMap: Record<string, string> }
+      let manifest: Manifest & { importMap: Record<string, string> }
       beforeAll(async () => {
         server = await previewChanged(library, "c200", async (root) => {
           await editFile(root, "hamur.config.ts", (source) =>
@@ -492,28 +494,95 @@ browserDescribe("stable client chunks through the import map", () => {
         expect(page.problems()).toEqual([])
       })
 
+      const links = (page: Page) =>
+        page.evaluate<string[]>(
+          `[...document.querySelectorAll('link[rel="modulepreload"]')].map((link) => link.getAttribute("href"))`,
+        )
+      const navigate = (page: Page, path: string) =>
+        page.evaluate(
+          `(() => { const link = document.createElement("a"); link.href = ${JSON.stringify(path)}; document.body.append(link); link.click(); link.remove(); })()`,
+        )
+      const chunkErrors = (page: Page) =>
+        page.evaluate<Array<{ stage?: string }>>(
+          `JSON.parse(sessionStorage.getItem("k49") ?? "[]").filter((entry) => entry.stage !== undefined)`,
+        )
+
       browserTest(
-        "a client navigation adds a modulepreload link for each static dependency of the page chunk",
+        "a client navigation adds a modulepreload link for each chunk of the page chunk's static closure, each once",
         target,
         async (page) => {
           await page.goto("/")
-          const dependencies = manifest.routes["deps-a"]!.js.slice(0, -1)
-          const unloaded = dependencies.filter((url) => !manifest.routes.index!.js.includes(url))
+          const dependencies = chunkClosure(manifest, manifest.routes["deps-a"]!.js).slice(0, -1)
+          const home = chunkClosure(manifest, manifest.routes.index!.js)
+          const unloaded = dependencies.filter((url) => !home.includes(url))
           expect(unloaded.length).toBeGreaterThan(0)
-          const links = () =>
-            page.evaluate<string[]>(
-              `[...document.querySelectorAll('link[rel="modulepreload"]')].map((link) => link.getAttribute("href"))`,
-            )
-          for (const url of unloaded) expect(await links()).not.toContain(url)
-          await page.evaluate(
-            `(() => { const link = document.createElement("a"); link.href = "/deps-a"; document.body.append(link); link.click(); link.remove(); })()`,
-          )
+          for (const url of unloaded) expect(await links(page)).not.toContain(url)
+          await navigate(page, "/deps-a")
           await page.waitForPage("Deps A", "/deps-a")
           await page.waitForText("heavy 5 abc")
-          for (const url of dependencies) expect(await links()).toContain(url)
+          await page.waitFor(
+            () => links(page),
+            (hrefs) => dependencies.every((url) => hrefs.includes(url)),
+            "a modulepreload link for each static dependency of deps-a",
+          )
+          const hrefs = await links(page)
+          for (const url of dependencies) expect(hrefs.filter((href) => href === url)).toHaveLength(1)
+          expect(new Set(hrefs).size).toBe(hrefs.length)
           expect(page.documents).toHaveLength(1)
           expect(await outsideMap(page)).toEqual([])
           expect(page.problems()).toEqual([])
+        },
+      )
+
+      browserTest(
+        "a chunk graph request that fails once reports no chunk error and the navigation completes",
+        target,
+        async (page) => {
+          const graph = manifest.importMap["#hamur-chunk/graph"]!
+          const failing = await page.failRequests(graph, 1)
+          await page.goto("/")
+          await navigate(page, "/deps-a")
+          await page.waitForPage("Deps A", "/deps-a")
+          await page.waitForText("heavy 5 abc")
+          await navigate(page, "/")
+          await page.waitForPage("Home", "/")
+          await navigate(page, "/deps-a")
+          await page.waitForPage("Deps A", "/deps-a")
+          expect(failing.failed()).toBe(1)
+          expect(await chunkErrors(page)).toEqual([])
+          expect(page.documents).toHaveLength(1)
+          expect(page.problems((entry) => entry.url !== undefined && new URL(entry.url).pathname === graph)).toEqual([])
+        },
+      )
+
+      browserTest(
+        "a chunk graph that answers 404 is asked for at most twice, and every navigation completes without a chunk error",
+        target,
+        async (page) => {
+          const graph = manifest.importMap["#hamur-chunk/graph"]!
+          let asked = 0
+          page.session.on("Fetch.requestPaused", (params) => {
+            if (new URL(params.request.url).pathname !== graph)
+              return void page.session.send("Fetch.continueRequest", { requestId: params.requestId }).catch(() => {})
+            asked++
+            void page.session
+              .send("Fetch.fulfillRequest", { requestId: params.requestId, responseCode: 404, body: "" })
+              .catch(() => {})
+          })
+          await page.session.send("Fetch.enable", { patterns: [{ urlPattern: `*${graph}*` }] })
+          await page.goto("/")
+          for (let round = 0; round < 3; round++) {
+            await navigate(page, "/deps-a")
+            await page.waitForPage("Deps A", "/deps-a")
+            await page.waitForText("heavy 5 abc")
+            await navigate(page, "/")
+            await page.waitForPage("Home", "/")
+          }
+          expect(asked).toBeGreaterThan(0)
+          expect(asked).toBeLessThanOrEqual(2)
+          expect(await chunkErrors(page)).toEqual([])
+          expect(page.documents).toHaveLength(1)
+          expect(page.problems((entry) => entry.url !== undefined && new URL(entry.url).pathname === graph)).toEqual([])
         },
       )
 

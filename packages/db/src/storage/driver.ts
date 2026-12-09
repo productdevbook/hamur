@@ -1,4 +1,4 @@
-import { namedDriver } from "hamur/server/internal"
+import { namedDriver, DiagnosticError } from "hamur/server/internal"
 import { outsideTransaction } from "../runtime/database.ts"
 import type { Database, Dialect, Transaction } from "../types.ts"
 
@@ -85,7 +85,7 @@ export function dbStorageDriver(
 ): DbStorageDriver {
   const table = options.table ?? "hamur_storage"
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table))
-    throw new TypeError(`Invalid db storage table name ${JSON.stringify(table)}`)
+    throw new DiagnosticError("HAMUR_E5526", `Invalid db storage table name ${JSON.stringify(table)}`)
   const base = mount === undefined ? "" : `${mount.replace(/[%|]/g, (char) => (char === "%" ? "%25" : "%7C"))}|`
   let ready: Promise<Database> | undefined
   let writes = 0
@@ -162,7 +162,8 @@ export function dbStorageDriver(
     const size = encoder.encode(full).length + (key.endsWith("$") ? 0 : 1)
     if (size > MAX_KEY_BYTES) {
       const shown = key.length > 40 ? `${key.slice(0, 40)}…` : key
-      throw new RangeError(
+      throw new DiagnosticError(
+        "HAMUR_E5526",
         `db storage key ${JSON.stringify(shown)} is too long: ${size} bytes with its mount and a trailing "$", the limit is ${MAX_KEY_BYTES}`,
       )
     }

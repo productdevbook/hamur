@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 const FIRST_NAMES = [
   "Ada",
   "Alan",
@@ -272,7 +273,7 @@ function xoshiro(seed: number): () => number {
 
 function instant(name: string, value: Instant): number {
   const time = value instanceof Date ? value.getTime() : new Date(value).getTime()
-  if (Number.isNaN(time)) throw new TypeError(`fake.date ${name} is not a date`)
+  if (Number.isNaN(time)) throw new DiagnosticError("HAMUR_E5526", `fake.date ${name} is not a date`)
   return time
 }
 
@@ -283,17 +284,19 @@ export function createFake(seed: number): Fake {
   const next = xoshiro(seed)
   const unit = () => next() / 0x100000000
   const int = (min: number, max: number) => {
-    if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) throw new TypeError("fake.int takes integers")
-    if (min > max) throw new TypeError("fake.int min must not exceed max")
+    if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max))
+      throw new DiagnosticError("HAMUR_E5526", "fake.int takes integers")
+    if (min > max) throw new DiagnosticError("HAMUR_E5526", "fake.int min must not exceed max")
     return min + Math.floor(unit() * (max - min + 1))
   }
   const pick = <T>(list: readonly T[]): T => {
-    if (list.length === 0) throw new TypeError("fake.pick needs a non-empty list")
+    if (list.length === 0) throw new DiagnosticError("HAMUR_E5526", "fake.pick needs a non-empty list")
     return list[int(0, list.length - 1)]!
   }
   const word = () => pick(WORDS)
   const words = (k: number) => {
-    if (!Number.isSafeInteger(k) || k < 1) throw new TypeError("fake.words k must be an integer from 1")
+    if (!Number.isSafeInteger(k) || k < 1)
+      throw new DiagnosticError("HAMUR_E5526", "fake.words k must be an integer from 1")
     return Array.from({ length: k }, word).join(" ")
   }
   const sentence = () => `${capitalize(words(int(5, 10)))}.`
@@ -310,8 +313,9 @@ export function createFake(seed: number): Fake {
     paragraph: () => Array.from({ length: int(3, 6) }, sentence).join(" "),
     int,
     float(min, max) {
-      if (!Number.isFinite(min) || !Number.isFinite(max)) throw new TypeError("fake.float takes finite numbers")
-      if (min > max) throw new TypeError("fake.float min must not exceed max")
+      if (!Number.isFinite(min) || !Number.isFinite(max))
+        throw new DiagnosticError("HAMUR_E5526", "fake.float takes finite numbers")
+      if (min > max) throw new DiagnosticError("HAMUR_E5526", "fake.float min must not exceed max")
       return min + unit() * (max - min)
     },
     bool: (p = 0.5) => unit() < p,
@@ -319,7 +323,7 @@ export function createFake(seed: number): Fake {
     date(range) {
       const from = instant("from", range.from)
       const to = instant("to", range.to)
-      if (from > to) throw new TypeError("fake.date from must not be after to")
+      if (from > to) throw new DiagnosticError("HAMUR_E5526", "fake.date from must not be after to")
       return new Date(from + Math.floor(unit() * (to - from + 1)))
     },
     uuid: () => `${hex(8)}-${hex(4)}-4${hex(3)}-${pick(["8", "9", "a", "b"])}${hex(3)}-${hex(12)}`,
@@ -336,7 +340,8 @@ export function fakeSeed(): number {
   const text = env?.[SEED_ENV]
   if (text === undefined || text === "") return 1
   const seed = Number(text)
-  if (!Number.isSafeInteger(seed)) throw new TypeError(`${SEED_ENV} must be an integer (got ${JSON.stringify(text)})`)
+  if (!Number.isSafeInteger(seed))
+    throw new DiagnosticError("HAMUR_E5526", `${SEED_ENV} must be an integer (got ${JSON.stringify(text)})`)
   return seed
 }
 

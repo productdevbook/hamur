@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import { createHash, randomUUID } from "node:crypto"
 import { openAsBlob } from "node:fs"
 import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile, type FileHandle } from "node:fs/promises"
@@ -51,7 +52,7 @@ function fromCursor(cursor: string): string {
       Uint8Array.from(atob(cursor.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0)),
     )
   } catch {
-    throw new TypeError(`Invalid blob list cursor ${JSON.stringify(cursor)}`)
+    throw new DiagnosticError("HAMUR_E5207", `Invalid blob list cursor ${JSON.stringify(cursor)}`)
   }
 }
 
