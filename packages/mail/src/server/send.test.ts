@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { ServerHooks } from "hamur/server"
+import { DiagnosticError, diagnostic } from "hamur/server/internal"
 import { createHooks } from "../../../hamur/src/hooks/index.ts"
 import type { OutgoingMail } from "../transport.ts"
 import type { MailMessage } from "../types.ts"
@@ -57,7 +58,7 @@ async function rejection(promise: Promise<unknown>): Promise<Error> {
 const message = (fields: Record<string, unknown>) => fields as unknown as MailMessage
 
 describe("checks", () => {
-  test("every check throws a TypeError word for word, before the transport", async () => {
+  test("every check throws a coded error word for word, before the transport", async () => {
     const { sendMail, sent } = setup({ templates: ["Welcome", "Reset"] })
     const cases: Array<[Record<string, unknown>, string]> = [
       [{ to: "ada@x.dev", subject: "s" }, "sendMail needs template or html (got neither)"],
@@ -89,11 +90,15 @@ describe("checks", () => {
     ]
     for (const [fields, text] of cases) {
       const error = await rejection(sendMail(message(fields)))
-      expect([error.constructor.name, error.message]).toEqual(["TypeError", text])
+      expect([(error as DiagnosticError).code, (error as DiagnosticError).text]).toEqual([
+        text.startsWith("No mail template") ? "HAMUR_E6712" : "HAMUR_E6711",
+        text,
+      ])
     }
     for (const header of ["to", "cc", "subject", "date", "message-id", "mime-version", "content-transfer-encoding"]) {
       const error = await rejection(sendMail(message({ ...base, headers: { [header]: "x" } })))
-      expect(error.message).toStartWith(`sendMail headers cannot set "${header}"; `)
+      expect((error as DiagnosticError).code).toBe("HAMUR_E6711")
+      expect((error as DiagnosticError).text).toStartWith(`sendMail headers cannot set "${header}"; `)
     }
     expect(sent).toEqual([])
   })
@@ -104,17 +109,17 @@ describe("control characters and line lengths", () => {
     const { sendMail, sent } = setup()
     const error = await rejection(sendMail(message(fields)))
     expect(sent).toEqual([])
-    return [error.constructor.name, error.message]
+    return [(error as DiagnosticError).code, (error as DiagnosticError).text]
   }
 
   test("every C0 control but HTAB, and DEL, is refused in the subject and in a header value", async () => {
     for (const control of ["\x00", "\x0b", "\x0c", "\x1b", "\x7f"]) {
       expect(await thrownBy({ ...base, subject: `a${control}b` })).toEqual([
-        "TypeError",
+        "HAMUR_E6711",
         "sendMail subject holds a line break",
       ])
       expect(await thrownBy({ ...base, headers: { "X-Tag": `a${control}b` } })).toEqual([
-        "TypeError",
+        "HAMUR_E6711",
         'sendMail headers["X-Tag"] holds a line break',
       ])
     }
@@ -132,10 +137,13 @@ describe("control characters and line lengths", () => {
 
   test("a local part over 64 octets or an address over 254 is not an address", async () => {
     const local = `${"a".repeat(65)}@x.dev`
-    expect(await thrownBy({ ...base, to: local })).toEqual(["TypeError", `sendMail to[0] "${local}" is not an address`])
+    expect(await thrownBy({ ...base, to: local })).toEqual([
+      "HAMUR_E6711",
+      `sendMail to[0] "${local}" is not an address`,
+    ])
     const long = `${"a".repeat(60)}@${`${"b".repeat(60)}.`.repeat(3)}${"c".repeat(20)}.dev`
     expect(new TextEncoder().encode(long).length).toBeGreaterThan(254)
-    expect(await thrownBy({ ...base, to: long })).toEqual(["TypeError", `sendMail to[0] "${long}" is not an address`])
+    expect(await thrownBy({ ...base, to: long })).toEqual(["HAMUR_E6711", `sendMail to[0] "${long}" is not an address`])
     const { sendMail } = setup()
     await sendMail(message({ ...base, to: `${"a".repeat(64)}@x.dev` }))
   })
@@ -143,17 +151,17 @@ describe("control characters and line lengths", () => {
   test("a header name over 76 characters, a cid or a content type over 900 is refused", async () => {
     const name = `X-${"n".repeat(75)}`
     expect(await thrownBy({ ...base, headers: { [name]: "v" } })).toEqual([
-      "TypeError",
+      "HAMUR_E6711",
       `sendMail headers["${name}"] is not a header name`,
     ])
     const cid = "c".repeat(901)
     expect(await thrownBy({ ...base, attachments: [{ filename: "a.png", content: "x", cid }] })).toEqual([
-      "TypeError",
+      "HAMUR_E6711",
       `sendMail attachments[0].cid "${cid}" is not a content id`,
     ])
     const contentType = `text/plain; a=${"v".repeat(900)}`
     expect(await thrownBy({ ...base, attachments: [{ filename: "a.txt", content: "x", contentType }] })).toEqual([
-      "TypeError",
+      "HAMUR_E6711",
       `sendMail attachments[0].contentType "${contentType}" is not a content type`,
     ])
     const { sendMail, sent } = setup()
@@ -228,7 +236,7 @@ describe("sending", () => {
       ready.headers = { "X-Bad": "a\r\nBcc: x@evil.dev" }
     })
     expect((await rejection(injected.sendMail(message(base)))).message).toBe(
-      'sendMail headers["X-Bad"] holds a line break',
+      diagnostic("HAMUR_E6711", 'sendMail headers["X-Bad"] holds a line break'),
     )
     expect(injected.sent).toEqual([])
   })
@@ -332,7 +340,7 @@ describe("queue", () => {
     const template = message({ to: "ada@x.dev", subject: "Hi", template: "Welcome" })
     expect((await rejection(sendMail(template, { queue: true }))).message).toBe("props.user is undefined")
     expect((await rejection(sendMail(message({ ...base, to: "ada@" }), { queue: true }))).message).toBe(
-      'sendMail to[0] "ada@" is not an address',
+      diagnostic("HAMUR_E6711", 'sendMail to[0] "ada@" is not an address'),
     )
     expect(queued).toEqual([])
 
@@ -346,10 +354,13 @@ describe("queue", () => {
     )
   })
 
-  test("delay without the queue is a TypeError, not a mail sent now", async () => {
+  test("delay without the queue throws, not a mail sent now", async () => {
     const { sendMail, sent } = setup()
     const error = await rejection(sendMail(message(base), { delay: 60 }))
-    expect([error.constructor.name, error.message]).toEqual(["TypeError", "sendMail delay needs queue: true"])
+    expect([(error as DiagnosticError).code, (error as DiagnosticError).text]).toEqual([
+      "HAMUR_E6711",
+      "sendMail delay needs queue: true",
+    ])
     expect(sent).toEqual([])
   })
 })

@@ -115,6 +115,10 @@ function starterTypechecks(app: SharedStarter) {
         const typecheck = await run(dir, [process.execPath, "run", "typecheck"])
         expect(typecheck.output).toContain("Type check passed")
         expect(typecheck.code).toBe(0)
+        if (library === "qwik")
+          expect(await Bun.file(join(dir, ".hamur/tsconfig.app.json")).json()).toMatchObject({
+            compilerOptions: { jsx: "react-jsx", jsxImportSource: "@qwik.dev/core", moduleResolution: "bundler" },
+          })
         if (library === "angular")
           expect(await Bun.file(join(dir, ".hamur/tsconfig.app.json")).json()).toMatchObject({
             compilerOptions: { noEmit: true },
@@ -133,8 +137,12 @@ function starterTypechecks(app: SharedStarter) {
 
 function wrongComponent(app: SharedStarter) {
   const { library } = app
-  if (library !== "vue" && library !== "svelte" && library !== "angular") return
+  if (library !== "vue" && library !== "svelte" && library !== "angular" && library !== "qwik") return
   const pages = {
+    qwik: [
+      "app/pages/index.tsx",
+      `import { component$ } from "@qwik.dev/core"\n\nexport default component$(() => {\n  const bad: number = "x"\n  return <p>{bad}</p>\n})\n`,
+    ],
     vue: [
       "app/pages/index.vue",
       `<script setup lang="ts">\nconst bad: number = "x";\n</script>\n\n<template><p>{{ bad }}</p></template>\n`,
@@ -148,7 +156,7 @@ function wrongComponent(app: SharedStarter) {
   const [file, source] = pages[library] as [string, string]
   const template = library === "angular"
   app.add({ wrong: { [file]: source }, template })
-  describe("the vue, svelte and angular starters type-check their components", () => {
+  describe("the vue, svelte, angular and qwik starters type-check their components", () => {
     test(`${library}: a wrong type in ${file} fails bun run typecheck and names the file`, async () => {
       const wrong = await app.wrongLines(file, template)
       if (library === "angular") expect(wrong).toContain("error TS2339")
@@ -206,6 +214,7 @@ const hook = (library: string, name: "RuntimeConfig" | "App") => `${library === 
 
 function configShape(app: SharedStarter) {
   const { library } = app
+  if (library === "qwik") return
   const source = (expectError: boolean) =>
     [
       `import { ${hook(library, "RuntimeConfig")} } from "@hamur/adapter-${library}";`,
@@ -237,6 +246,7 @@ function configShape(app: SharedStarter) {
 
 function pluginProvide(app: SharedStarter) {
   const { library } = app
+  if (library === "qwik") return
   const source = (expectError: boolean) =>
     [
       `import { ${hook(library, "App")} } from "@hamur/adapter-${library}";`,
@@ -270,6 +280,7 @@ function pluginProvide(app: SharedStarter) {
 function namedLink(app: SharedStarter) {
   const { library } = app
   const to = (param: string) => `{ name: "blog-slug", params: { ${param}: "x" } }`
+  if (library === "qwik") return
   const jsx = (library: string) => (param: string) =>
     `import { Link } from "@hamur/adapter-${library}";\n\nexport default function Links() {\n  return <Link to={${to(param)}}>Post</Link>;\n}\n`
   const pages: Record<string, { file: string; source(param: string): string }> = {

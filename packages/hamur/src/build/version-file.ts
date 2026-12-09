@@ -38,7 +38,7 @@ export async function writeVersionFile(hamur: HamurContext, time: number): Promi
   if (!hamur.manifest) return undefined
   const dir = join(hamur.options.outputDir, "public")
   await mkdir(dir, { recursive: true })
-  const buildId = await buildIdOf(hamur.manifest)
+  const buildId = hamur.buildId ?? (await buildIdOf(hamur.manifest))
   const epoch = sourceDateEpoch(process.env)
   const written = epoch !== undefined ? epoch * 1000 : await firstTime(hamur.options.cacheDir, buildId, time)
   await writeFile(join(dir, VERSION_FILE), `${JSON.stringify({ buildId, time: written })}\n`)

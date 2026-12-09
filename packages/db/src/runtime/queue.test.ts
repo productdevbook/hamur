@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test"
+import { diagnostic } from "hamur/server/internal"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -59,7 +60,7 @@ test("backoff is 10 s doubled for each failed run, at most 1 h", () => {
 
 test("a table name outside A-Z, a-z, 0-9 and _ is refused", () => {
   expect(() => createQueueTable(() => sqlite(":memory:"), { table: "jobs; drop", maxAttempts: 3 })).toThrow(
-    'Invalid queue table name "jobs; drop"',
+    diagnostic("HAMUR_E5526", 'Invalid queue table name "jobs; drop"'),
   )
 })
 

@@ -69,6 +69,9 @@ describe.each([0, 16384])("one page edit renames one client chunk (minChunkSize 
         expect(others(edited)).toEqual(others(first))
         expect(JSON.parse(JSON.stringify(first.manifest).replaceAll(oldAbout, newAbout))).toEqual(edited.manifest)
         expect(Object.values(edited.manifest.importMap!)).toContain(newAbout)
+        const graph = first.manifest.importMap!["#hamur-chunk/graph"]!
+        expect(first.files.has(graph.split("/").at(-1)!)).toBe(true)
+        expect(edited.manifest.importMap!["#hamur-chunk/graph"]).toBe(graph)
       },
       180_000,
     )

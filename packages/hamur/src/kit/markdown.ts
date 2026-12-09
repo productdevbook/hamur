@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { markdownHighlightHook } from "../build/markdown-pages.ts"
 import { buildLogger } from "../log/index.ts"
 import { tokenizerLanguage } from "../markdown/highlight/languages.ts"
@@ -41,14 +42,21 @@ export function addHighlightLanguage({
 }): void {
   const hamur = useHamur()
   if (typeof name !== "string" || name === "")
-    throw new Error(`addHighlightLanguage: name must be a non-empty string (got ${JSON.stringify(name)})`)
+    throw new DiagnosticError(
+      "HAMUR_E1272",
+      `addHighlightLanguage: name must be a non-empty string (got ${JSON.stringify(name)})`,
+    )
   if (!Array.isArray(aliases) || aliases.some((alias) => typeof alias !== "string" || alias === ""))
-    throw new Error(`addHighlightLanguage: aliases of "${name}" must be an array of non-empty strings`)
-  if (typeof tokenize !== "function") throw new Error(`addHighlightLanguage: "${name}" needs a tokenize function`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      `addHighlightLanguage: aliases of "${name}" must be an array of non-empty strings`,
+    )
+  if (typeof tokenize !== "function")
+    throw new DiagnosticError("HAMUR_E1279", `addHighlightLanguage: "${name}" needs a tokenize function`)
   const state = kitState(hamur)
   for (const taken of [name, ...aliases])
     if (tokenizerLanguage(taken, state.highlightLanguages))
-      throw new Error(`addHighlightLanguage: "${taken}" is already a language`)
+      throw new DiagnosticError("HAMUR_E1274", `addHighlightLanguage: "${taken}" is already a language`)
   state.highlightLanguages.push({
     name,
     aliases,
@@ -59,7 +67,8 @@ export function addHighlightLanguage({
         ...(index < lines.length - 1 ? [{ kind: undefined, text: "\n" }] : []),
       ])
       if (tokens.map((token) => token.text).join("") !== code)
-        throw new Error(
+        throw new DiagnosticError(
+          "HAMUR_E1298",
           `addHighlightLanguage: the tokens of "${name}" must join, with a newline between lines, to the code of the block`,
         )
       return tokens

@@ -1,12 +1,14 @@
 import { afterEach, expect, test } from "bun:test"
+import { realpathSync } from "node:fs"
 import { readdir } from "node:fs/promises"
 import { builtinModules } from "node:module"
-import { join } from "node:path"
+import { dirname, join, resolve, sep } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
 import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { buildServer } from "./server.ts"
+import { virtualName } from "./vfs.ts"
 import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 
 // Every test builds a bundle; bun:test's 5 s default is not enough when the whole suite runs at once.
@@ -519,6 +521,98 @@ test(
     const response = await fetch(`${base}/api/thing`)
     expect(await response.text()).toContain("THING_OK")
     expect(response.status).toBe(200)
+  },
+  LOAD_TIMEOUT,
+)
+
+const NOT_A_PATH = /^[a-z][a-z0-9+.-]*:/i
+
+/** Each `sources` entry of each map below `.output/server`, resolved against the map's folder, that names neither a file nor a virtual module. */
+async function unresolvedSources(root: string): Promise<string[]> {
+  const dir = join(root, ".output/server")
+  const missing: string[] = []
+  for (const file of await maps(root)) {
+    if (file.split(/[\\/]/).includes("node_modules")) continue
+    const map = (await Bun.file(join(dir, file)).json()) as { sources: string[] }
+    for (const source of map.sources) {
+      if (NOT_A_PATH.test(source) && !/^[a-z]:[\\/]/i.test(source)) continue
+      const path = resolve(dirname(join(dir, file)), source)
+      if (virtualName(path) === undefined && !(await Bun.file(path).exists())) missing.push(`${file}: ${source}`)
+    }
+  }
+  return missing
+}
+
+test(
+  "every source of a server chunk's map resolves beside the map",
+  async () => {
+    const { app } = await built({
+      "app/pages/about.load.ts": `export const load = () => ({ about: "about-data" });\n`,
+    })
+    expect((await maps(app.root)).some((file) => file.startsWith(`chunks${sep}`))).toBe(true)
+    expect(await unresolvedSources(app.root)).toEqual([])
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "every source of a build.serverBundles branch's map resolves beside the map",
+  async () => {
+    const { app } = await built(
+      {
+        "app/pages/admin/[id].ts": `export default ({ id }) => "admin " + id;\n`,
+        "app/pages/admin/[id].load.ts": `export const load = () => ({ from: "admin-load" });\n`,
+      },
+      `export default { framework: "fake", preset: "bun", build: { serverBundles: { admin: ["/admin/**"] } } };`,
+    )
+    expect(await maps(app.root)).toContain(join("admin", "index.mjs.map"))
+    expect(await unresolvedSources(app.root)).toEqual([])
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "the server map leaves out the text of #hamur/manifest and keeps the text of #hamur/routes",
+  async () => {
+    const { app } = await built()
+    const map = (await Bun.file(join(app.root, ".output/server/index.mjs.map")).json()) as {
+      sources: string[]
+      sourcesContent: Array<string | null>
+    }
+    const at = map.sources.findIndex((source) => /(^|\/)virtual\/server\/manifest\.[jt]s$/.test(source))
+    expect(at).toBeGreaterThanOrEqual(0)
+    expect(map.sourcesContent[at]).toBeNull()
+    const routes = map.sources.findIndex((source) => /(^|\/)virtual\/server\/routes\.[jt]s$/.test(source))
+    expect(map.sourcesContent[routes]).toContain("about")
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "the stack Bun prints for a page loader in a server chunk names the loader's own path",
+  async () => {
+    const { app } = await built({
+      "app/pages/boom.ts": `export default () => "<h1>boom</h1>";`,
+      "app/pages/boom.load.ts": [
+        "export const load = () => {",
+        '  const error = new Error("loader-boom")',
+        "  console.error(error.stack)",
+        "  throw error",
+        "}",
+        "",
+      ].join("\n"),
+    })
+    const served = await serveOutput(app.root, "bun")
+    servers.push(served)
+    await fetch(`${served.origin}/boom`)
+    const end = Date.now() + 10_000
+    while (!served.output().includes("loader-boom") && Date.now() < end) await Bun.sleep(50)
+    const output = served.output()
+    expect(output).toContain("loader-boom")
+    const real = realpathSync(app.root)
+    const named = [...output.matchAll(/([^\s(]*)app\/pages\/boom\.load\.ts:\d+/g)].map((found) => found[1]!)
+    expect(named.length).toBeGreaterThan(0)
+    for (const prefix of named) expect(resolve(app.root, prefix)).toBeOneOf([app.root, real])
   },
   LOAD_TIMEOUT,
 )

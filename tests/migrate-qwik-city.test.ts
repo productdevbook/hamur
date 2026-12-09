@@ -104,15 +104,13 @@ test("--write --dry-run prints a unified diff and writes nothing", async () => {
   expect(await contents(dir)).toEqual(before)
 })
 
-test("the migrated copy builds, and /, /blog/hello and the endpoint answer", async () => {
+test("the migrated copy builds, and /, /docs (the MDX page), /blog/hello and the endpoint answer", async () => {
   const app = await buildFixture("migrate-qwik-city-in", {
     framework: "qwik",
     prepare: async (root) => {
       const { code, err } = await hamur("migrate", "qwik-city", root, "--write")
       expect([code, err]).toEqual([0, []])
       await writeFile(join(root, "hamur.config.ts"), 'export default { framework: "qwik", preset: "bun" };\n')
-      // The `.mdx` page needs `@mdx-js/mdx`, which a fixture does not install.
-      await rm(join(root, "app/pages/docs/index.mdx"))
     },
   })
   const text = (html: string) => html.replace(/<!--.*?-->/g, "")
@@ -123,6 +121,11 @@ test("the migrated copy builds, and /, /blog/hello and the endpoint answer", asy
     expect(html).toContain("Welcome to the Qwik City app")
     expect(html).toContain("Hello, layout")
     expect(html).toContain('href="/docs"')
+    const docs = await app.fetch("/docs", { headers: { accept: "text/html" } })
+    expect(docs.status).toBe(200)
+    const mdx = text(await docs.text())
+    expect(mdx).toMatch(/<h1\b[^>]*>Docs<\/h1>/)
+    expect(mdx).toContain("Hello, mdx")
     const post = await app.fetch("/blog/hello", { headers: { accept: "text/html" } })
     expect(post.status).toBe(200)
     const body = text(await post.text())

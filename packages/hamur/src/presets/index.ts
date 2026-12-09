@@ -735,6 +735,9 @@ const ALIASES: Record<string, Pick<Preset, "finalize"> & Partial<Pick<Preset, "f
   "cloud-run": { finalize: finalizeCloudRun, features: row("S - S - - S -") },
 }
 
+/** The names of the host aliases of `node`. */
+export const HOST_ALIASES: string[] = Object.keys(ALIASES)
+
 /** The target the server is built for; `vercel.runtime: "bun"` builds the vercel preset for `bun`, `"edge"` for `browser`. */
 export function serverTargetOf(options: Pick<ResolvedConfig, "preset" | "vercel">): Preset["serverTarget"] {
   if (options.preset !== "vercel") return getPreset(options.preset).serverTarget
@@ -743,6 +746,18 @@ export function serverTargetOf(options: Pick<ResolvedConfig, "preset" | "vercel"
     : options.vercel?.runtime === "edge"
       ? "browser"
       : getPreset(options.preset).serverTarget
+}
+
+const VERCEL_EDGE_LIMITS = {
+  name: "vercel (Edge Function, Hobby plan)",
+  limits: { serverBytes: 1 * MIB, measure: "gzip", source: "https://vercel.com/docs/functions/runtimes/edge" },
+} as const satisfies Pick<Preset, "name" | "limits">
+
+/** The name and size limit the build measures the server output against; `vercel.runtime: "edge"` is an Edge Function, which takes far less than the Node and Bun function the preset states. */
+export function outputLimitOf(options: Pick<ResolvedConfig, "preset" | "vercel">): Pick<Preset, "name" | "limits"> {
+  const preset = getPreset(options.preset)
+  if (options.preset === "vercel" && options.vercel?.runtime === "edge") return VERCEL_EDGE_LIMITS
+  return { name: preset.name, limits: preset.limits }
 }
 
 /** The module that wraps the app handler; `vercel.runtime: "bun"` calls `Bun.serve` at load, `"edge"` exports an Edge Function. */

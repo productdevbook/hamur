@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { formatSize } from "../build/report.ts"
 import type { BuildReport } from "../build/route-report.ts"
+import { chunkClosure } from "../runtime/chunk-closure.ts"
 import { linkPackages } from "../../../../tests/utils/app.ts"
 
 const bin = join(import.meta.dir, "../../bin/hamur.ts")
@@ -65,7 +66,14 @@ test("each first-load size is the gzip sum of the route's chunks read from disk"
       route.mode === "script-free"
         ? []
         : ([
-            ...new Set([manifest.entry, ...manifest.app.js, ...(manifest.root?.js ?? []), ...manifest.routes[name].js]),
+            ...new Set([
+              manifest.entry,
+              ...chunkClosure(manifest, [
+                ...manifest.app.js,
+                ...(manifest.root?.js ?? []),
+                ...manifest.routes[name].js,
+              ]),
+            ]),
           ] as string[])
     const expected = (await Promise.all(urls.map((url) => gzipOf(onDisk(url))))).reduce((sum, size) => sum + size, 0)
     expect(route.firstLoad.gzip).toBe(expected)

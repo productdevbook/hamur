@@ -262,6 +262,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     pageFile: (route) => pageComponentFile(hamur, route, "client"),
     islands,
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
+    importMap,
   })
   manifest.importMap = { ...hamur.options.app.importMap, ...importMap, ...cssImportMap(manifest, hamur.options.appId) }
   if (options.build.sri) manifest.integrity = await integrity(metafile, options.build.sri)

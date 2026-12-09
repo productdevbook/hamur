@@ -12,7 +12,7 @@ This makes a React app in the folder `my-app` and installs its packages:
 
 @include samples/init.sh
 
-`--framework` also takes `vue`, `preact`, `svelte`, `solid`, `angular` and `html`.
+`--framework` also takes `vue`, `preact`, `svelte`, `solid`, `angular`, `qwik` and `html`.
 
 ## Run the dev server
 

@@ -828,7 +828,8 @@ const place: NonNullable<MigrationSource["place"]> = (path, to, paths, texts) =>
   return undefined
 }
 
-const ROOT_TEXT = "the root component of Qwik Router; `app/app.tsx` keeps its body around `<Outlet />`"
+const ROOT_TEXT =
+  "the root component of Qwik Router; `app/app.tsx` keeps its body around `<Outlet />`, its `<Head />` is `useHead`, `<body class>` is `bodyAttrs`, a `window:on…$` of `<body>` is `useOnWindow`, and a `body` flex column reaches the core's root element through `app.rootAttrs`"
 
 const removed = (name: string): MigrationRow[] =>
   imports(ROUTER, [{ name, status: "same", hamur: "–", note: "removed: Hamur renders the document" }])
@@ -982,13 +983,13 @@ export const qwikCity: MigrationSource = {
         name: "useLocation",
         hamur: importedFrom("useRoute", QWIK),
         status: "manual",
-        note: '`url.pathname` is `path`, `params` is the same and `isNavigating` is `useNavigation().state !== "idle"`',
+        note: '`url.pathname` is `path`, `params` is the same, `isNavigating` is `useNavigation().state !== "idle"` and `prevUrl` is the last `path` kept in a signal by a `useTask$` that tracks `useRoute().path`',
       },
       {
         name: "useNavigate",
         hamur: importedFrom("useRouter", QWIK),
         status: "manual",
-        note: "`useRouter().navigate`",
+        note: "`useRouter().navigate`; `{ replaceState: true }` is `useRouter().replace(to)`, and a target that changes only the query is `useRouter().replace({ query: (search) => ({ ...search, code }) })`",
       },
       {
         name: "Link",
@@ -1105,7 +1106,7 @@ export const qwikCity: MigrationSource = {
       match: { kind: "import", from: "@tailwindcss/vite" },
       hamur: `${code("@hamur/tailwind")} in ${code("modules")}`,
       status: "same",
-      note: '`import tailwind from "@hamur/tailwind"` and `modules: [tailwind]` in the new `hamur.config.ts`',
+      note: '`import tailwind from "@hamur/tailwind"` and `modules: [tailwind]` in the new `hamur.config.ts`; `modules: ["@hamur/tailwind"]` fails with `HAMUR_E0220`',
       rewrite: { kind: "transform", name: "hamurConfig" },
     },
     {
