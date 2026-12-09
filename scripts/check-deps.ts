@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { relative } from "node:path"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
-import { lineOf, lineOfKey, mask, packageDirs, packageSourceFiles, readPackageJson } from "./lib/source.ts"
+import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
+import { lineOf, lineOfKey, packageDirs, packageSourceFiles, readPackageJson } from "./lib/source.ts"
 
 export interface Violation {
   file: string
@@ -58,8 +59,8 @@ function isAlwaysAllowed(specifier: string): boolean {
   return false
 }
 
-export function importedSpecifiers(text: string): { specifier: string; line: number }[] {
-  const masked = mask(text, false)
+export function importedSpecifiers(text: string, jsx: boolean): { specifier: string; line: number }[] {
+  const masked = mask(text, { jsx })
   const found: { specifier: string; line: number }[] = []
   for (const pattern of IMPORT_PATTERNS) {
     for (const match of masked.matchAll(pattern)) {
@@ -115,7 +116,7 @@ export function checkDeps(root: string): Violation[] {
     for (const file of packageSourceFiles(dir)) {
       const text = readFileSync(file, "utf8")
       const isTest = file.endsWith(".test.ts")
-      for (const { specifier, line } of importedSpecifiers(text)) {
+      for (const { specifier, line } of importedSpecifiers(text, jsxOf(file))) {
         if (ORACLE_ONLY.has(packageName(specifier))) {
           if (!isTest)
             violations.push({ file: relative(root, file), line, detail: `${specifier} (test oracle, tests only)` })

@@ -1,5 +1,5 @@
 import { isDev } from "@qwik.dev/core/build"
-import { setAdapterInstance } from "hamur/adapter"
+import { routeStateOf, setAdapterInstance } from "hamur/adapter"
 import type { ClientContext } from "hamur/adapter"
 import { setClientContext } from "./client-context.ts"
 import { seedHead } from "./head-entries.ts"
@@ -33,6 +33,8 @@ function follow(ctx: ClientContext): void {
  */
 export async function hydrate(ctx: ClientContext): Promise<void> {
   await setAdapterInstance(ctx.app, null)
+  // Records the page load's render mode, which later navigations keep; a resumed page renders nothing that would.
+  routeStateOf({ payload: ctx.payload, app: ctx.app })
   follow(ctx)
   seedHead(ctx.root, ctx.head)
   connectWidgets(ctx, true)

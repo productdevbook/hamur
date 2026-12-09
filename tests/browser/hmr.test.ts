@@ -17,7 +17,7 @@ import {
 /** React Fast Refresh, a Vue template rerender, the preact and solid hot runtimes and the svelte one keep the root's state; html re-renders the root without state. */
 const KEEPS_STATE = ["preact", "react", "solid", "svelte", "vue"]
 /** An inline template is a `.ts` edit, which Angular has no update module for, so the document reloads. */
-const RELOADS_ON_EDIT = ["angular"]
+const RELOADS_ON_EDIT = ["angular", "qwik"]
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x30, 0x30, 0x30, 0x30])
 
 browserDescribe("dev", () => {
@@ -45,7 +45,7 @@ browserDescribe("dev", () => {
       const reloads = RELOADS_ON_EDIT.includes(library)
       browserTest(
         reloads
-          ? "K20 step 6 · angular: editing app/app.ts reloads the document with the edit; deleting it reloads without the root; restoring brings it back"
+          ? `K20 step 6 · ${library}: editing app/${appFile(library)} reloads the document with the edit; deleting it reloads without the root; restoring brings it back`
           : "K20 step 6 · editing app/app hot-updates it; deleting it reloads without the root; restoring brings it back",
         target,
         async (page) => {
@@ -184,6 +184,8 @@ browserDescribe("dev", () => {
         if (library === "svelte") return `<script lang="ts">\n${IMPORTS}</script>\n\n${body}\n`
         if (library === "html")
           return `${IMPORTS}\nexport default (): string => \`<main><h1>${heading}</h1><p>\${label + slow}</p></main>\`;\n`
+        if (library === "qwik")
+          return `import { component$ } from "@qwik.dev/core";\n${IMPORTS}\nexport default component$(() => ${body});\n`
         if (library === "angular")
           return `import { Component } from "@angular/core";\n${IMPORTS}\n@Component({ template: "<main><h1>${heading}</h1><p>{{ text }}</p></main>" })\nexport default class Saved {\n  text = label + slow;\n}\n`
         return `${IMPORTS}\nexport default function Saved() {\n  return ${body};\n}\n`
@@ -286,7 +288,7 @@ browserDescribe("dev", () => {
       const reloads = RELOADS_ON_EDIT.includes(library)
       browserTest(
         reloads
-          ? "a client plugin edit reloads the page once; angular: a page edit reloads it again"
+          ? `a client plugin edit reloads the page once; ${library}: a page edit reloads it again`
           : "a client plugin edit reloads the page once; a page edit makes no document request",
         target,
         async (page) => {
@@ -329,6 +331,7 @@ browserDescribe("dev", () => {
           vue: `<template>\n  <main><h1>Catch-all</h1></main>\n</template>\n`,
           svelte: `<main><h1>Catch-all</h1></main>\n`,
           angular: `import { Component } from "@angular/core";\n\n@Component({ template: "<main><h1>Catch-all</h1></main>" })\nexport default class CatchAll {}\n`,
+          qwik: `import { component$ } from "@qwik.dev/core";\n\nexport default component$(() => <main><h1>Catch-all</h1></main>);\n`,
         }[library] ?? `export default function CatchAll() {\n  return <main><h1>Catch-all</h1></main>;\n}\n`
       const linkToPng = (source: string) =>
         library === "angular"

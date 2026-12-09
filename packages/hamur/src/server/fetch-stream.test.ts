@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
 import { isHamurError } from "../app/error.ts"
 import { createFetch } from "./fetch.ts"
 import { FetchError, type ServerSentEvent } from "../shared/fetch.ts"
@@ -80,16 +80,26 @@ describe("$fetch.stream", () => {
     expect(requests.map((request) => request.headers.get("last-event-id"))).toEqual([null, "5"])
   })
 
-  test("a server that goes away and refuses once is reconnected to, after at least 1000 ms, with Last-Event-ID", async () => {
+  test("a server that goes away and refuses once is reconnected to, after a wait of at least 1000 ms, with Last-Event-ID", async () => {
     const { $fetch, requests } = client((_, index) => {
       if (index === 0) return sse(body(["retry: 0\nid: 1\ndata: a\n\n"]))
       if (index === 1) return Promise.reject(new TypeError("connection refused"))
       return sse(body(["id: 2\ndata: b\n\nevent: end\ndata:\n\n"]))
     })
-    const started = performance.now()
-    const seen = (await collect($fetch.stream("/api/ticks", { retry: 0 }))).map(({ text }) => text)
+    const waits: number[] = []
+    const realSetTimeout = globalThis.setTimeout
+    const timers = spyOn(globalThis, "setTimeout").mockImplementation(((handler: () => void, ms?: number) => {
+      waits.push(ms ?? 0)
+      return realSetTimeout(handler, 0)
+    }) as unknown as typeof setTimeout)
+    let seen: string[]
+    try {
+      seen = (await collect($fetch.stream("/api/ticks", { retry: 0 }))).map(({ text }) => text)
+    } finally {
+      timers.mockRestore()
+    }
     expect(seen).toEqual(["a", "b"])
-    expect(performance.now() - started).toBeGreaterThanOrEqual(990)
+    expect(waits).toContain(1000)
     expect(requests.map((request) => request.headers.get("last-event-id"))).toEqual([null, "1", "1"])
   })
 

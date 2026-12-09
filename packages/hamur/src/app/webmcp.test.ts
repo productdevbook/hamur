@@ -6,6 +6,7 @@ import type { ResolvedRoute } from "../adapter/types.ts"
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "../server/standard-schema.ts"
 import { defineTool, type ToolDefinition, type ToolInputSchema } from "./tool.ts"
 import { installTools, registerPageTools, useTools, type PageToolModules, type ToolRecord } from "./webmcp.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 export type Registered = { tool: Record<string, any>; signal: AbortSignal; options: Record<string, any> }
 export type FakeModelContext = EventTarget & {
@@ -444,7 +445,7 @@ test("a schema without ~standard.jsonSchema fails defineTool, and an issue witho
       inputSchema: { "~standard": { version: 1, vendor: "fake" } } as unknown as StandardJSONSchemaV1,
       execute: () => 1,
     }),
-  ).toThrow('WebMCP tool "x": inputSchema has no ~standard.jsonSchema')
+  ).toThrow(diagnostic("HAMUR_E3074", 'WebMCP tool "x": inputSchema has no ~standard.jsonSchema'))
   const tool = defineTool({
     name: "y",
     description: "d",

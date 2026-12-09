@@ -24,6 +24,7 @@ import {
   findCalls,
   closing,
   identifiers,
+  jsxOf,
   mask,
   members,
   parseImports,
@@ -384,7 +385,7 @@ export function unexportedRoutes(hamur: HamurContext): string[] {
       const code = readFileSync(file, "utf8")
       if (!code.includes(DEFINE) || !/(?<![\w$])route(?![\w$])/.test(code)) continue
       const exported = new Set(table.files.get(file)?.exports.map((row) => row.local ?? row.export))
-      for (const local of definedNames(code)) {
+      for (const local of definedNames(code, jsxOf(file))) {
         if (exported.has(local)) continue
         const route = parseDefinitions(code, shownPath(rootDir, file), [local], hamur.options.experimental.mcp)[0]
           ?.route
@@ -426,7 +427,7 @@ export function missingDoorExport(
   )
   const defined = serverFiles(door.base).find((file) => {
     const code = readFileSync(file, "utf8")
-    return code.includes(DEFINE) && definedNames(code).includes(name)
+    return code.includes(DEFINE) && definedNames(code, jsxOf(file)).includes(name)
   })
   const hint = other?.specifier ?? (defined ? `./${posix(relative(door.base, defined))}` : "./<file>.ts")
   return `${from} imports ${name} from "#server", which ${door.shown} does not export; add it: export { ${name} } from ${q(hint)}`
@@ -466,16 +467,16 @@ export interface AuthorizeLiteral {
   denyStatus?: 403 | 404
 }
 
-const definedNames = (source: string) =>
+const definedNames = (source: string, jsx: boolean) =>
   [
-    ...mask(source).matchAll(
+    ...mask(source, { jsx }).matchAll(
       new RegExp(`(?<![\\w$.])const\\s+([\\w$]+)\\s*(?::[^=]+)?=\\s*(?=${DEFINE}(?![\\w$]))`, "g"),
     ),
   ].map((match) => match[1]!)
 
 /** The definitions `names` of a file, read as `parseFunctionExports` reads an export; the rest of the file is ordinary code. `mcp` is `experimental.mcp`. */
 export function parseDefinitions(source: string, shown: string, names: string[], mcp = false): ParsedFunction[] {
-  const masked = mask(source)
+  const masked = mask(source, { jsx: jsxOf(shown) })
   const calls = findCalls(masked, [DEFINE])
   return names.map((name) =>
     readDefinition(
@@ -495,7 +496,7 @@ export function parseDefinitions(source: string, shown: string, names: string[],
  * `<shown>: export "<name>" is not defined with defineHandler`. Type exports are not runtime exports.
  */
 export function parseFunctionExports(source: string, shown: string): ParsedFunction[] {
-  const masked = mask(source)
+  const masked = mask(source, { jsx: jsxOf(shown) })
   const fail = (message: string): never => {
     throw new ScanError("HAMUR_E1170", message, { at: shown })
   }
@@ -783,7 +784,7 @@ function readDefinition(
   if (prerender && method !== "GET") return fail(`export "${name}": prerender needs method "GET"`)
   if (authorize && (cache || prerender))
     return fail(`export "${name}": authorize cannot be used with cache or prerender: a stored answer is not checked`)
-  if (middleware && (cache || prerender) && listsAccessToken(source, masked, middleware))
+  if (middleware && (cache || prerender) && listsAccessToken(source, masked, middleware, jsxOf(shown)))
     return fail(
       `export "${name}": requireAccessToken cannot be used with cache or prerender: a stored answer is not checked`,
     )
@@ -809,8 +810,8 @@ function readDefinition(
 }
 
 /** Whether the `middleware` expression names the `requireAccessToken` of `@hamur/auth`, under any local name. */
-function listsAccessToken(source: string, masked: string, middleware: string): boolean {
-  const used = identifiers(mask(middleware))
+function listsAccessToken(source: string, masked: string, middleware: string, jsx: boolean): boolean {
+  const used = identifiers(mask(middleware, { jsx }))
   return parseImports(source, masked).some(
     ({ specifier, bindings }) =>
       specifier === "@hamur/auth/middleware" &&
@@ -1032,11 +1033,12 @@ function middlewareImports(
   shown: string,
   parsed: Array<{ export: string; middleware?: string }>,
 ): string[] {
+  const jsx = jsxOf(shown)
   const used = new Set<string>()
   for (const entry of parsed)
-    if (entry.middleware) for (const name of identifiers(mask(entry.middleware))) used.add(name)
+    if (entry.middleware) for (const name of identifiers(mask(entry.middleware, { jsx }))) used.add(name)
   if (!used.size) return []
-  const masked = mask(source)
+  const masked = mask(source, { jsx })
   const topLevel: boolean[] = []
   let depth = 0
   for (let i = 0; i < masked.length; i++) {
@@ -1047,7 +1049,9 @@ function middlewareImports(
   }
   for (const declared of masked.matchAll(DECLARED)) {
     if (!topLevel[declared.index]) continue
-    const owner = parsed.find((entry) => entry.middleware && identifiers(mask(entry.middleware)).has(declared[1]!))
+    const owner = parsed.find(
+      (entry) => entry.middleware && identifiers(mask(entry.middleware, { jsx })).has(declared[1]!),
+    )
     if (owner)
       throw new ScanError(
         "HAMUR_E1173",
@@ -1082,9 +1086,9 @@ function middlewareImports(
  * `export const <name> = defineMiddleware(…);`. Returns `false` for a file that does not use
  * `defineMiddleware`, `true` for one that keeps the rule, or the offset of the first code that breaks it.
  */
-export function middlewareFileCheck(source: string): boolean | number {
+export function middlewareFileCheck(source: string, jsx: boolean): boolean | number {
   if (!/(?<![\w$])defineMiddleware(?![\w$])/.test(source)) return false
-  const masked = mask(source)
+  const masked = mask(source, { jsx })
   const kept: Array<{ start: number; end: number }> = parseImports(source, masked).map(({ start, end }) => ({
     start,
     end,

@@ -1,11 +1,12 @@
 # react-basic
 
-A small Hamur app on React (`@hamur/adapter-react`): pages in `app/pages/` (`.tsx` files), a default layout with links, a page with a `load`, and a handler with a route.
+A small Hamur app on React (`@hamur/adapter-react`): pages in `app/pages/` (`.tsx` files and one `.mdx` file), a default layout with links, a page with a `load`, and a handler with a route.
 
 | URL           | What                                                                                                                                                            |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`           | the home page, with a counter and the current route path                                                                                                        |
 | `/about`      | a static page                                                                                                                                                   |
+| `/notes`      | `notes.mdx`, an MDX page: frontmatter, an `export` and JSX in Markdown; it needs `@mdx-js/mdx`, a dev dependency of this app                                    |
 | `/blog/hello` | `blog/[slug]`: its `load`, `blog/[slug].load.ts`, returns the title and the time it ran, on the server for the first render and in the browser for a navigation |
 | `/api/hello`  | `server/hello.ts`, a handler with a `route`, exported from `server/index.ts`; it answers JSON                                                                   |
 

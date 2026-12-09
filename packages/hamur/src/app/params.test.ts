@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { matchersOf, setParamMatchers } from "./params.ts"
 import { createRouteTable, type LazyRoute } from "./routes.ts"
 import { matchRoute, setRoutePaths } from "./route-paths.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const page = (name: string, path: string, matchers?: Record<string, string>): LazyRoute => ({
   name,
@@ -29,7 +30,7 @@ describe("param matchers", () => {
     setParamMatchers({ integer: { file: "app/params/integer.ts", match: () => ({}) } })
     const table = createRouteTable([page("items-id", "/items/:id", { id: "integer" })])
     expect(() => table.match("/items/1")).toThrow(
-      new TypeError("app/params/integer.ts: match must return a boolean (got object)"),
+      diagnostic("HAMUR_E3045", "app/params/integer.ts: match must return a boolean (got object)"),
     )
     setParamMatchers({ integer: { file: "app/params/integer.ts", match: () => 1 } })
     expect(() => createRouteTable([page("a", "/a/:id", { id: "integer" })]).match("/a/1")).toThrow(
@@ -39,7 +40,10 @@ describe("param matchers", () => {
 
   test("a route naming a matcher nothing registered fails when the table is built", () => {
     expect(() => createRouteTable([page("items-id", "/items/:id", { id: "integer" })])).toThrow(
-      'Unknown param matcher "integer"',
+      diagnostic(
+        "HAMUR_E3046",
+        'Unknown param matcher "integer" for the param "id": #hamur/params did not register it',
+      ),
     )
     expect(matchersOf(undefined)).toBeUndefined()
   })

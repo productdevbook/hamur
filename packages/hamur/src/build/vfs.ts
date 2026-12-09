@@ -3,7 +3,7 @@ import { join, resolve, sep } from "node:path"
 import { importName } from "../config/imports.ts"
 import { buildLogger } from "../log/index.ts"
 import { importPath } from "./paths.ts"
-import { mask } from "./source-scan.ts"
+import { applyEdits, jsxOf, mask, scriptBlocks } from "./source-scan.ts"
 
 export type BuildTarget = "client" | "server"
 /** What a virtual module's source is written for: its id, the path it loads at, and the specifier of a file from there. */
@@ -123,9 +123,9 @@ const doubleQuoted = (quoted: string) =>
   `"${quoted.slice(1, -1).replace(/\\(.)|"/gs, (whole, escaped?: string) => (escaped === undefined ? '\\"' : escaped === "'" ? "'" : whole))}"`
 
 /** `code` with the specifier of each `from "<absolute path>"` and `import("<absolute path>")` written relative to `path`; strings, comments and templates are left alone. */
-export function relativeImports(code: string, path: string): string {
+export function relativeImports(code: string, path: string, jsx: boolean): string {
   if (!MAY_IMPORT_ABSOLUTE.test(code)) return code
-  const masked = mask(code)
+  const masked = mask(code, { jsx })
   let out = ""
   let last = 0
   for (const match of masked.matchAll(IMPORTED)) {
@@ -144,6 +144,23 @@ export function relativeImports(code: string, path: string): string {
     last = close + 1
   }
   return out + code.slice(last)
+}
+
+const SCRIPT_FILE = /\.[cm]?[jt]sx?$/
+const COMPONENT_FILE = /\.(?:svelte|vue|astro)$/
+
+/** `given`, the text of the file at `path`, with its imports relative to `path`: the whole of a script file, only the script blocks of a component file, nothing else. */
+export function relativeFileImports(given: string, path: string): string {
+  if (SCRIPT_FILE.test(path)) return relativeImports(given, path, jsxOf(path))
+  if (!COMPONENT_FILE.test(path)) return given
+  return applyEdits(
+    given,
+    scriptBlocks(given).map(({ start, end, lang }) => ({
+      start,
+      end,
+      text: relativeImports(given.slice(start, end), path, lang !== "ts"),
+    })),
+  )
 }
 
 export function createVfs(options: VfsOptions): Vfs {
@@ -231,7 +248,8 @@ export function createVfs(options: VfsOptions): Vfs {
               if (id === undefined || !sources.has(id)) return undefined
               const loader = vfs.loader(id)
               const text = await vfs.source(id, target, path)
-              const contents = templates.has(id) || !isScript(loader) ? text : relativeImports(text, path)
+              const contents =
+                templates.has(id) || !isScript(loader) ? text : relativeImports(text, path, loader !== "ts")
               checkImports(id, contents, loader)
               await options.onSource?.(id, contents, target, path)
               // The server bundle drops CSS (build/server.ts); a CSS chunk would share its entry's output name.

@@ -79,9 +79,9 @@ function statementEnd(masked: string, from: number): number {
  * The client build drops `entries` and `dynamicParams` from a load file, with the imports only they used,
  * because they run at build. Returns `undefined` when the file exports neither.
  */
-export function removeBuildExports(source: string): string | undefined {
+export function removeBuildExports(source: string, jsx: boolean): string | undefined {
   if (!QUICK.test(source)) return undefined
-  const masked = mask(source)
+  const masked = mask(source, { jsx })
   const edits: Edit[] = []
   for (const match of masked.matchAll(FUNCTION)) {
     const end = functionEnd(masked, match.index + match[0].length)
@@ -112,5 +112,5 @@ export function removeBuildExports(source: string): string | undefined {
   }
   if (!edits.length) return undefined
   const removed = edits.map((edit) => source.slice(edit.start, edit.end)).join("\n")
-  return dropUnusedImports(applyEdits(source, edits), identifiers(removed))
+  return dropUnusedImports(applyEdits(source, edits), identifiers(removed), jsx)
 }

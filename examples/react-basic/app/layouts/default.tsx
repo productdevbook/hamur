@@ -7,7 +7,8 @@ export default function DefaultLayout({ children }: { children?: ReactNode }) {
     <div>
       <header>
         <nav>
-          <Link to="/">Home</Link> <Link to="/about">About</Link> <Link to="/blog/hello">Blog</Link>
+          <Link to="/">Home</Link> <Link to="/about">About</Link> <Link to="/notes">Notes</Link>{" "}
+          <Link to="/blog/hello">Blog</Link>
         </nav>
       </header>
       {children}

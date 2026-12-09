@@ -3,11 +3,11 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type Fixture } from "./app.ts"
 
-/** The text `/keyless` shows for each call without a key: the error it threw. */
+/** The text `/keyless` shows for each call without a key: the code and text of the error it threw, the same on both sides. */
 export const KEYLESS_MESSAGES: Record<string, string> = {
-  state: 'useState() needs a key: useState("name", init) or useState(defineState("name", init))',
-  data: 'useAsyncData() needs a key when its first argument is not a handler: useAsyncData("name", fn)',
-  lazy: 'useLazyAsyncData() needs a key when its first argument is not a handler: useLazyAsyncData("name", fn)',
+  state: 'HAMUR_E3070 useState() needs a key: useState("name", init) or useState(defineState("name", init))',
+  data: 'HAMUR_E3066 useAsyncData() needs a key when its first argument is not a handler: useAsyncData("name", fn)',
+  lazy: 'HAMUR_E3066 useLazyAsyncData() needs a key when its first argument is not a handler: useLazyAsyncData("name", fn)',
 }
 
 const TEXT = /\.(?:[cm]?js|html|json|map|css)$/

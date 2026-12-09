@@ -147,6 +147,7 @@ test("five thousand repeated line ranges over a long block take time for the lin
   const meta = `{${Array(5000).fill("1-99999").join(",")},3,2}`
   const start = performance.now()
   const { ast } = await parseMarkdown(`\`\`\` ${meta}\n${"x\n".repeat(100_000)}\`\`\`\n`, { highlight: false })
+  // real clock: finishing in linear time is the behaviour under test; a quadratic expansion of the ranges would not finish in the bound
   expect(performance.now() - start).toBeLessThan(1000)
   const highlights = (ast[2] as [string, { highlights: number[] }])[1].highlights
   expect(highlights).toHaveLength(99_999)

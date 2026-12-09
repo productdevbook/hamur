@@ -6,6 +6,7 @@ import { dumpHydration, receiveHydration, useHydration } from "./hydration.ts"
 import { definePayloadReducer, definePayloadReviver } from "./payload.ts"
 import type { AppPluginRecord } from "./plugin.ts"
 import { createState } from "./state.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 afterEach(() => setAmbientPayloadTypes(undefined))
 
@@ -45,7 +46,7 @@ test("a key used twice in one app context throws, and two app contexts do not sh
       () => "x",
       () => {},
     ),
-  ).toThrow(new Error('useHydration key "theme" is already used'))
+  ).toThrow(diagnostic("HAMUR_E3029", 'useHydration key "theme" is already used'))
   useHydration(
     b,
     "theme",
@@ -68,7 +69,7 @@ test("a key used twice in one app context throws, and two app contexts do not sh
       () => "c",
       () => {},
     ),
-  ).toThrow('useHydration key "theme" is already used')
+  ).toThrow(diagnostic("HAMUR_E3029", 'useHydration key "theme" is already used'))
 })
 
 test("on the client set receives the payload value once when the plugin runs, and nothing when the key is absent", () => {

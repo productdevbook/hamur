@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, expect, spyOn, test } from "bun:test"
 import { createContext } from "../../../hamur/src/build/context.ts"
 import { runAppPlugins } from "../../../hamur/src/app/plugin.ts"
 import { createAppContext } from "../../../hamur/src/app/app.ts"
@@ -96,22 +96,25 @@ test("pluginsAnswer lists the app plugins in run order and the server plugins wi
   expect(answer.server).toEqual([{ file: "server/p.ts" }, { file: "server/p.ts" }, { file: "server/q.ts" }])
 })
 
-test("an app plugin that awaits Bun.sleep(50) shows a setup time of 50 ms or more, read from the hamur:plugin measure", async () => {
+test("an app plugin whose setup takes 50 ms shows a setup time of 50 ms, read from the hamur:plugin measure", async () => {
   const { registry } = await fixture()
   const answer = (await registry.rpc.get("reader:plugins")!.call(undefined)) as PluginsAnswer
+  let now = 1_000
+  const clock = spyOn(performance, "now").mockImplementation(() => now)
   installTiming()
   const app = createAppContext({ state: createState(), config: { public: {} }, head: createHead() })
   await runAppPlugins(
     [
-      { name: "slow", load: async () => ({ default: () => Bun.sleep(50) }) },
+      { name: "slow", load: async () => ({ default: () => void (now += 50) }) },
       { name: "fast", load: async () => ({ default: () => {} }) },
     ],
     app,
   )
+  clock.mockRestore()
   const rows = pluginRows(answer, marks() as unknown as Parameters<typeof pluginRows>[1])
   const slow = rows.find((row) => row.name === "slow")!
-  expect(slow.ms).toBeGreaterThanOrEqual(49)
-  expect(rows.find((row) => row.name === "fast")!.ms).toBeLessThan(slow.ms!)
+  expect(slow.ms).toBe(50)
+  expect(rows.find((row) => row.name === "fast")!.ms).toBe(0)
   expect(rows.find((row) => row.name === "server-only")!.ms).toBeNull()
   expect(rows.filter((row) => row.kind === "server").map((row) => row.ms)).toEqual([null, null, null])
 })

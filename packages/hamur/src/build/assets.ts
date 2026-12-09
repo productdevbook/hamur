@@ -12,7 +12,7 @@ import { createImportReader, importUses } from "./import-attributes.ts"
 import { publicPath } from "./shared.ts"
 import { parseSvg } from "./svg.ts"
 import type { ChainStep } from "./transform-chain.ts"
-import { relativeImports } from "./vfs.ts"
+import { relativeFileImports } from "./vfs.ts"
 
 export const ASSET_EXTENSIONS = [
   "png",
@@ -107,7 +107,7 @@ export function svgModules(hamur: HamurContext) {
       dir,
       `${basename(file, extname(file))}-${sha256Hex(relative(hamur.options.rootDir, file))}${made.extension}`,
     )
-    const contents = relativeImports(made.contents, path)
+    const contents = relativeFileImports(made.contents, path)
     const written = await readFile(path, "utf8").catch(() => undefined)
     if (written !== contents) {
       await mkdir(dir, { recursive: true })

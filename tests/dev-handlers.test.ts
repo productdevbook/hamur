@@ -189,14 +189,16 @@ test("a watched file outside the app restarts hamur dev; a sibling in its folder
     () => output,
     30_000,
   )
+  const restarts = () => output.split("\n").filter((line) => line.includes("changed; restarting"))
   await writeFile(join(outside, "sibling.txt"), "2")
-  await Bun.sleep(1_500)
-  expect(output).not.toContain("changed; restarting")
   await writeFile(join(outside, "watched.txt"), "2")
   await until(
-    async () => output,
-    (text) => text.includes("watched.txt changed; restarting"),
+    async () => restarts(),
+    (lines) => lines.length > 0,
     "the restart",
     () => output,
   )
+  expect(restarts()).toHaveLength(1)
+  expect(restarts()[0]).toContain("watched.txt")
+  expect(restarts().filter((line) => line.includes("sibling.txt"))).toEqual([])
 }, 90_000)

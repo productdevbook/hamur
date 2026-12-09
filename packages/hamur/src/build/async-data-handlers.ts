@@ -686,7 +686,7 @@ function bindingsOf(statement: ImportStatement, code: string): ImportBinding[] {
   if (!statement.typeOnly) return statement.bindings
   if (!statement.clause) return []
   const synthetic = `import ${code.slice(statement.clause.start, statement.clause.end).replace(/^\s*type\s+/, "")} from "./x";`
-  return (parseImports(synthetic, mask(synthetic))[0]?.bindings ?? []).map((binding) => ({
+  return (parseImports(synthetic, mask(synthetic, { jsx: false }))[0]?.bindings ?? []).map((binding) => ({
     ...binding,
     typeOnly: true,
   }))
@@ -755,7 +755,7 @@ export interface Extracted {
  */
 export function extractAsyncDataHandlers(code: string, options: ExtractOptions): Extracted | undefined {
   if (!code.includes("useAsyncData")) return undefined
-  const masked = mask(code)
+  const masked = mask(code, { jsx: options.loader !== "ts" })
   const statements = parseImports(code, masked)
   const imports = new Set<string>()
   const callees: string[] = []

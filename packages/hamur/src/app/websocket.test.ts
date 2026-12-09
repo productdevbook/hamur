@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, jest, spyOn, test } from "bun:test"
 import { connectWebSocket as connect, reconnectDelay, setSocketRoutes, type WebSocketClient } from "./websocket.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const made: WebSocketClient[] = []
 const connectWebSocket = ((...args: Parameters<typeof connect>) => {
@@ -100,7 +101,9 @@ test("the URL is app.baseURL joined with the path on the page's host, wss: on an
 
 test("without a browser it throws", () => {
   delete (globalThis as Record<string, unknown>).location
-  expect(() => connectWebSocket("/api/chat")).toThrow(new Error("connectWebSocket runs in the browser only"))
+  expect(() => connectWebSocket("/api/chat")).toThrow(
+    diagnostic("HAMUR_E3054", "connectWebSocket runs in the browser only"),
+  )
 })
 
 test("status follows the socket; a send before open waits for it; on returns the remover", () => {

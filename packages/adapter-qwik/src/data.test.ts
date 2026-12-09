@@ -152,20 +152,26 @@ test("a Catch of the app's own that catches after the awaited useAsyncData answe
 })
 
 test("a streamed page that waits on no async data answers at Qwik's first flush, before the rest of its render", async () => {
-  const started = performance.now()
   const response = await fixture.fetch("/no-data", { headers: { accept: "text/html" } })
-  const answered = performance.now() - started
-  const html = await response.text()
-  const done = performance.now() - started
   expect(response.status).toBe(200)
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  let html = ""
+  let before = ""
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    html += decoder.decode(chunk.value, { stream: true })
+    if (!html.includes('id="after-wait"')) before = html
+  }
+  expect(before).not.toBe("")
+  expect(before).toContain("No data page")
   expect(textOf(html, "after-wait")).toBe("After the wait")
-  expect(done - answered).toBeGreaterThan(500)
 })
 
 test("a streamed page whose useAsyncData never settles answers 504 at its route rule's timeout", async () => {
   const started = performance.now()
   const { response, html } = await page("/never")
   expect(response.status).toBe(504)
+  // real clock: the rule's one-second timeout is the behaviour under test; a 504 before it elapsed would be a failure of another kind
   expect(performance.now() - started).toBeGreaterThanOrEqual(900)
   expect(html).not.toContain("Never page")
 })
