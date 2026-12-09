@@ -1431,7 +1431,8 @@ export function createAppHandler({
     ...(manifest.inline ? { inline: manifest.inline } : {}),
     crossOrigin,
   }
-  const importMap = importMapTag(manifest.importMap, undefined, manifest.integrity)
+  const importMapSource = importMapText(manifest.importMap, manifest.integrity)
+  const importMap = importMapTag(importMapSource)
   const buildIntegrity = manifest.integrity
   const headSubresource =
     buildIntegrity &&
@@ -1451,7 +1452,6 @@ export function createAppHandler({
   const fileCsp = csp && headerOnlyPolicy(csp)
   const reportingHeader = csp ? reportingEndpoints(csp) : []
   const fileAnswers = new WeakSet<HamurEvent>()
-  const importMapSource = importMapText(manifest.importMap, manifest.integrity)
   let importMapHash: Promise<string> | undefined
   const triggerText = startTrigger && startTriggerText(startTrigger, manifest.entry, renderBase, appId, rootId)
   let triggerHash: Promise<string> | undefined
@@ -3246,12 +3246,7 @@ export function createAppHandler({
       siteOf(event)?.indexable === false ? [...head.filter((tag) => !ROBOTS_META.test(tag)), NOINDEX_META] : head
     if (bare) return withImportMap(tags, speculationTag)
     return nonce
-      ? withImportMap(
-          tags,
-          nonceMeta(nonce),
-          importMapTag(manifest.importMap, nonce, manifest.integrity),
-          speculationTag,
-        )
+      ? withImportMap(tags, nonceMeta(nonce), importMapTag(importMapSource, nonce), speculationTag)
       : withImportMap(tags, importMap, speculationTag)
   }
 
