@@ -181,7 +181,9 @@ test("a recipient that can have no topic rejects the call before any delivery", 
   const call = createNotify(depsOf(definition))([ada, { ...acme, id: "9".repeat(300) }], "invoice-paid", {
     invoiceId: "1",
   })
-  expect(await messageOf(call)).toStartWith("The topic of a notification recipient is well-formed text of at most 256")
+  expect(await messageOf(call)).toStartWith(
+    "HAMUR_E6810 The topic of a notification recipient is well-formed text of at most 256",
+  )
   expect(queued).toEqual([])
 })
 

@@ -120,7 +120,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
   let closed = false
 
   const connection = (): Promise<Connector> => {
-    if (closing) return Promise.reject(new Error(`Database "${name}" is closed`))
+    if (closing) return Promise.reject(new DiagnosticError("HAMUR_E5537", `Database "${name}" is closed`))
     connector ??= Promise.resolve()
       .then(open)
       .catch((error: unknown) => {

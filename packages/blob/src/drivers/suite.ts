@@ -120,13 +120,11 @@ export function blobSuite(name: string, options: SuiteOptions): void {
         'image/png; a="b,c"',
       ]) {
         await expect(blob.put("t/a", "x", { contentType: type })).rejects.toThrow(
-          new TypeError(
-            `Invalid blob content type ${JSON.stringify(type)}: use one type/subtype with optional ; parameters`,
-          ),
+          `HAMUR_E5207 Invalid blob content type ${JSON.stringify(type)}: use one type/subtype with optional ; parameters; see `,
         )
       }
       await expect(blob.put("t/b.png", new Blob(["x"], { type: "image/png, text/html" }))).rejects.toThrow(
-        'Invalid blob content type "image/png, text/html"',
+        'HAMUR_E5207 Invalid blob content type "image/png, text/html"',
       )
       expect((await blob.put("t/c", "x", { contentType: 'Text/HTML ; Charset=UTF-8; q="a b"' })).contentType).toBe(
         'text/html; charset=UTF-8; q="a b"',

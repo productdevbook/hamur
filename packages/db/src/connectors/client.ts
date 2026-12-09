@@ -53,7 +53,8 @@ export default async function openClient({ name, dialect, client: load }: Connec
     )
   const client = (await factory()) as DatabaseClient
   if (typeof client !== "object" || client === null || typeof client.query !== "function") {
-    const error = new TypeError(
+    const error = new DiagnosticError(
+      "HAMUR_E5530",
       `The database client of ${at} has no query(text, params); return { query, reserve?, end? } from defineDatabaseClient`,
     )
     refused.set(load, error)

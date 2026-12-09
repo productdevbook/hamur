@@ -46,7 +46,9 @@ test("a failing db:migrate reaches task:error; a bad payload or connection is re
   )
   try {
     await startTask("db:migrate", { connection: "other" }, { trigger: "start" })
-    expect(errors).toEqual(['db:migrate start: Migration 0001_bad.sql failed: near "this": syntax error'])
+    expect(errors).toEqual([
+      `db:migrate start: ${diagnostic("HAMUR_E5539", 'Migration 0001_bad.sql failed: near "this": syntax error')}`,
+    ])
   } finally {
     off()
     bundled.other!.pop()
@@ -121,7 +123,7 @@ test("api/db/tables lists the connection's tables and every connection; api/db/r
   ])
   expect(await answered(answerTables(new Request(`${DEV}/tables?connection=analytics`)))).toEqual([
     404,
-    { error: diagnostic("HAMUR_E5529", 'No database "analytics": set db.connections.analytics in hamur.config.ts') },
+    { error: 'No database "analytics": set db.connections.analytics in hamur.config.ts' },
   ])
   expect((await answerTables(new Request(`${DEV}/tables`, { method: "POST" }))).status).toBe(405)
 })
@@ -157,7 +159,7 @@ test("api/db/query runs one statement, caps the rows at 500 and refuses a second
   expect(await answered(query({ sql: "selec 1" }))).toEqual([400, { error: 'near "selec": syntax error' }])
   expect(await answered(query({ sql: "select 1" }, "analytics"))).toEqual([
     404,
-    { error: diagnostic("HAMUR_E5529", 'No database "analytics": set db.connections.analytics in hamur.config.ts') },
+    { error: 'No database "analytics": set db.connections.analytics in hamur.config.ts' },
   ])
   expect(await answered(answerQuery(new Request(`${DEV}/query`, { method: "POST", body: "select 1" })))).toEqual([
     400,

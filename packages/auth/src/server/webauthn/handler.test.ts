@@ -142,7 +142,7 @@ describe("webAuthnRegister and webAuthnAuthenticate", () => {
     expect(() => webAuthnAuthenticate({ onSuccess } as never)).toThrow(
       diagnostic("HAMUR_E5111", "webAuthnAuthenticate needs getCredential"),
     )
-    expect(() => webAuthnRegister({ onSuccess, excludeCredentials: () => [] })).toThrow(
+    expect(() => webAuthnRegister({ onSuccess, excludeCredentials: async () => [] })).toThrow(
       diagnostic(
         "HAMUR_E5111",
         "webAuthnRegister excludeCredentials needs validateUser: an account's credentials are listed only for a userName validateUser accepted",
@@ -161,7 +161,7 @@ describe("webAuthnRegister and webAuthnAuthenticate", () => {
     await expect(optionsStep(handler, { user: { userName: "ada" } })).rejects.toThrow(
       diagnostic("HAMUR_E5112", "webAuthnRegister excludeCredentials must return an array of { id, transports? }"),
     )
-    const handle = registerHandler({ validateUser: () => undefined, getUserHandle: () => "!" })
+    const handle = registerHandler({ validateUser: () => undefined, getUserHandle: async () => "!" })
     await expect(optionsStep(handle, { user: { userName: "ada" } })).rejects.toThrow(
       diagnostic(
         "HAMUR_E5112",
@@ -370,7 +370,8 @@ describe("webAuthnRegister and webAuthnAuthenticate", () => {
 
   test("getUserHandle without validateUser is refused when the handler is made", () => {
     expect(() => webAuthnRegister({ getUserHandle: async () => undefined, onSuccess: () => undefined })).toThrow(
-      new TypeError(
+      diagnostic(
+        "HAMUR_E5111",
         "webAuthnRegister getUserHandle needs validateUser: a user handle is looked up only for a userName validateUser accepted",
       ),
     )
@@ -378,7 +379,8 @@ describe("webAuthnRegister and webAuthnAuthenticate", () => {
 
   test("excludeCredentials without validateUser is refused when the handler is made", () => {
     expect(() => webAuthnRegister({ excludeCredentials: async () => [], onSuccess: () => undefined })).toThrow(
-      new TypeError(
+      diagnostic(
+        "HAMUR_E5111",
         "webAuthnRegister excludeCredentials needs validateUser: an account's credentials are listed only for a userName validateUser accepted",
       ),
     )

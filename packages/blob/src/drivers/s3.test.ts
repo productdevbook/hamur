@@ -116,13 +116,13 @@ test("presign checks expiresIn, the method, the pathname and the type before sig
   }
   expect(await blob.presign("a", { method: "GET", expiresIn: 604800 })).toContain("X-Amz-Expires=604800&")
   await expect(blob.presign("a", { method: "DELETE" as "GET" })).rejects.toThrow(
-    new TypeError('presign method must be "GET" or "PUT" (got "DELETE")'),
+    diagnostic("HAMUR_E5207", 'presign method must be "GET" or "PUT" (got "DELETE")'),
   )
   await expect(blob.presign("a/../b", { method: "GET" })).rejects.toThrow(
     new TypeError('Invalid blob pathname "a/../b"'),
   )
   await expect(blob.presign("a", { method: "PUT", contentType: "image/png, text/html" })).rejects.toThrow(
-    "Invalid blob content type",
+    "HAMUR_E5207 Invalid blob content type",
   )
   await expect(blob.presign("a", { method: "GET", contentType: "text/plain" })).rejects.toThrow(
     diagnostic("HAMUR_E5207", "presign contentType is signed on a PUT only: a GET sends no body"),

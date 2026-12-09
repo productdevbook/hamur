@@ -97,7 +97,8 @@ describe("checks", () => {
     }
     for (const header of ["to", "cc", "subject", "date", "message-id", "mime-version", "content-transfer-encoding"]) {
       const error = await rejection(sendMail(message({ ...base, headers: { [header]: "x" } })))
-      expect(error.message).toStartWith(`sendMail headers cannot set "${header}"; `)
+      expect((error as DiagnosticError).code).toBe("HAMUR_E6711")
+      expect((error as DiagnosticError).text).toStartWith(`sendMail headers cannot set "${header}"; `)
     }
     expect(sent).toEqual([])
   })
@@ -339,7 +340,7 @@ describe("queue", () => {
     const template = message({ to: "ada@x.dev", subject: "Hi", template: "Welcome" })
     expect((await rejection(sendMail(template, { queue: true }))).message).toBe("props.user is undefined")
     expect((await rejection(sendMail(message({ ...base, to: "ada@" }), { queue: true }))).message).toBe(
-      'sendMail to[0] "ada@" is not an address',
+      diagnostic("HAMUR_E6711", 'sendMail to[0] "ada@" is not an address'),
     )
     expect(queued).toEqual([])
 

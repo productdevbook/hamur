@@ -148,14 +148,15 @@ describe("cursorQuery", () => {
   test("a row without an orderBy column throws naming it", () => {
     const query = cursorQuery<Record<string, unknown>>({ limit: 1 }, { orderBy: ORDER })
     expect(() => query.page([{ id: 1 }, { id: 2 }])).toThrow(
-      new TypeError('cursorQuery: the row has no "created_at"; select every orderBy column'),
+      diagnostic("HAMUR_E5526", 'cursorQuery: the row has no "created_at"; select every orderBy column'),
     )
   })
 
   test("a Date key is refused: it keeps milliseconds only", () => {
     const query = cursorQuery<Record<string, unknown>>({ limit: 1 }, { orderBy: [["created_at", "asc"]] })
     expect(() => query.page([{ created_at: new Date(0) }, { created_at: new Date(1) }])).toThrow(
-      new TypeError(
+      diagnostic(
+        "HAMUR_E5526",
         'cursorQuery: "created_at" is a Date, which keeps milliseconds only; end orderBy with a unique column and select the timestamp as text, or order by a column that is not a timestamp',
       ),
     )

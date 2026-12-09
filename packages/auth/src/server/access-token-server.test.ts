@@ -339,7 +339,8 @@ describe("access tokens without auth.accessTokens", () => {
     app = await createApp(
       {
         "app/pages/index.ts": `export default () => "home";`,
-        "server/index.ts": `import { createAccessToken, setUserSession } from "@hamur/auth/server";
+        "server/index.ts": `export { make } from "./make.ts";\n`,
+        "server/make.ts": `import { createAccessToken, setUserSession } from "@hamur/auth/server";
 import { defineHandler } from "hamur/server";
 export const make = defineHandler({
   route: "/make",

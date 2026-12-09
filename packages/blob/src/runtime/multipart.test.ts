@@ -525,7 +525,7 @@ describe("the token", () => {
     const removed = serve(driver, { secret: { runtimeConfig: "uploadSecret" } as never })
     expect(await answer(await post(`${removed.url}/create`, { pathname: "a", size: 1 }))).toEqual([
       500,
-      'handleMultipartUpload secret must be a string or env("NAME")',
+      diagnostic("HAMUR_E5207", 'handleMultipartUpload secret must be a string or env("NAME")'),
     ])
     const short = serve(driver, {}, "bun", 128 * MiB, "short")
     expect(await answer(await post(`${short.url}/create`, { pathname: "a", size: 1 }))).toEqual([

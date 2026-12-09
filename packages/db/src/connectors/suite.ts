@@ -101,7 +101,7 @@ export function connectorSuite(
       const other = dialect === "postgres" ? "sqlite" : "postgres"
       const foreign = createSqlFragment(() => ({ text: "(1 = 1)", values: [] }), other)
       expect(() => db.sql`select v from hamur_suite where v = ${"a"} and ${foreign}`).toThrow(
-        new TypeError(`db.sql value 2 is a SqlFragment made for ${other}; this connection "default" is ${dialect}`),
+        `HAMUR_E5526 db.sql value 2 is a SqlFragment made for ${other}; this connection "default" is ${dialect}; see `,
       )
       const forged = { [Symbol("sqlFragment")]: () => ({ text: "(1 = 1)", values: [] }) }
       expect(() => db.run`delete from hamur_suite where ${forged as never}`).toThrow(
@@ -242,10 +242,9 @@ insert into hamur_exec (v) values ('a; -- not a comment');
           }
           await db.transaction(async () => 1).catch((error: Error) => seen.push(error.message))
         })
-        expect(seen).toEqual([
-          expect.stringMatching(/^HAMUR_E5536 db\.sql was called inside db\.transaction; use the tx argument; see /),
-          expect.stringMatching(/^HAMUR_E5536 transaction cannot be nested; use the tx argument; see /),
-        ])
+        expect(seen.length).toBe(2)
+        expect(seen[0]!).toStartWith("HAMUR_E5536 db.sql was called inside db.transaction; use the tx argument; see ")
+        expect(seen[1]!).toStartWith("HAMUR_E5536 transaction cannot be nested; use the tx argument; see ")
         await other.transaction(async () => {
           expect(await db.first<{ one: number }>`select 1 as one`).toEqual({ one: 1 })
         })
