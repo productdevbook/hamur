@@ -38,7 +38,8 @@ async function main(tarballs: string): Promise<void> {
     // A package that did not change since its release is not packed; the registry serves it from npm.
     const dir = join(REPO, "packages", name === "hamur" ? "hamur" : name.replace("@hamur/", ""))
     const released = (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { version?: unknown }).version
-    if (typeof released !== "string") throw new Error(`${tarballs} has no tarball of ${name}, and ${dir} has no version`)
+    if (typeof released !== "string")
+      throw new Error(`${tarballs} has no tarball of ${name}, and ${dir} has no version`)
     return released
   }
   const parent = realpathSync(mkdtempSync(join(tmpdir(), "hamur-packed-content-qwik-")))
