@@ -4605,10 +4605,6 @@
       "reason": "unreviewed"
     },
     {
-      "message": "NO_BROWSER",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`hamur/test: ${name} ran before setup finished; call it inside a test or a hook`",
       "reason": "unreviewed"
     },
