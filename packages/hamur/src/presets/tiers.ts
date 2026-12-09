@@ -171,8 +171,8 @@ export const PRESET_TIERS: Record<string, PresetTierRow> = {
     tier: "built",
     jobs: ["packages/hamur/src/presets/static-variants.test.ts", "packages/hamur/src/presets/base-url.test.ts"],
   },
-  standard: { tier: "built", jobs: ["packages/hamur/src/presets/standard.test.ts"] },
-  "aws-lambda": { tier: "built", jobs: ["packages/hamur/src/presets/aws-lambda.test.ts"] },
+  standard: { tier: "run", jobs: ["check.yml#conformance", "packages/hamur/src/presets/standard.test.ts"] },
+  "aws-lambda": { tier: "run", jobs: ["check.yml#conformance", "packages/hamur/src/presets/aws-lambda.test.ts"] },
   "node-middleware": { tier: "built", jobs: ["packages/hamur/src/presets/node-middleware.test.ts"] },
   "lambda-edge": {
     tier: "built",
