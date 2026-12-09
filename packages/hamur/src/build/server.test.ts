@@ -572,7 +572,7 @@ test(
 )
 
 test(
-  "the server map leaves out the text of #hamur/manifest and keeps every other source's",
+  "the server map leaves out the text of #hamur/manifest and keeps the text of #hamur/routes",
   async () => {
     const { app } = await built()
     const map = (await Bun.file(join(app.root, ".output/server/index.mjs.map")).json()) as {
@@ -582,8 +582,8 @@ test(
     const at = map.sources.findIndex((source) => /(^|\/)virtual\/server\/manifest\.[jt]s$/.test(source))
     expect(at).toBeGreaterThanOrEqual(0)
     expect(map.sourcesContent[at]).toBeNull()
-    const page = map.sources.findIndex((source) => source.endsWith("app/pages/index.ts"))
-    expect(map.sourcesContent[page]).toContain("<h1>home</h1>")
+    const routes = map.sources.findIndex((source) => /(^|\/)virtual\/server\/routes\.[jt]s$/.test(source))
+    expect(map.sourcesContent[routes]).toContain("about")
   },
   LOAD_TIMEOUT,
 )
