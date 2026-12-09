@@ -762,13 +762,13 @@ test("stream: true is passed to the adapter by default and can be turned off", a
   expect(flags).toEqual([true, false])
 })
 
-/** As `@hamur/adapter-react` renders: the shell, then a `Suspense` child that sets `og:title` and a header as it resolves; with `stream` false it waits for the child first. */
+/** As `@hamur/adapter-react` renders: the shell, then a `Suspense` child that sets `og:title` and a header as it resolves, one event-loop turn after the render returns, whatever the load; with `stream` false it waits for the child first. */
 function suspenseAdapter(flags: boolean[] = []) {
   const encoder = new TextEncoder()
   return {
     render: async (ctx: RenderContext) => {
       flags.push(ctx.stream)
-      const child = new Promise((resolve) => setTimeout(resolve, 5)).then(() => {
+      const child = new Promise((resolve) => setImmediate(() => setImmediate(resolve))).then(() => {
         ctx.head.push({ meta: [{ property: "og:title", content: "Late" }] })
         useResponseHeader(ctx.app, "x-a").set("1")
         return "<p>child</p>"
