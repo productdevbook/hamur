@@ -1,4 +1,5 @@
 import { expect, mock, test } from "bun:test"
+import { diagnostic } from "hamur/server/internal"
 import type { HamurServer } from "hamur/server"
 import { createHooks } from "../../../hamur/src/hooks/index.ts"
 import type { ServerHooks } from "../../../hamur/src/server/plugin.ts"
@@ -45,16 +46,18 @@ test("a failing db:migrate reaches task:error; a bad payload or connection is re
   )
   try {
     await startTask("db:migrate", { connection: "other" }, { trigger: "start" })
-    expect(errors).toEqual(['db:migrate start: Migration 0001_bad.sql failed: near "this": syntax error'])
+    expect(errors).toEqual([
+      `db:migrate start: ${diagnostic("HAMUR_E5539", 'Migration 0001_bad.sql failed: near "this": syntax error')}`,
+    ])
   } finally {
     off()
     bundled.other!.pop()
   }
   await expect(runTask("db:migrate", { connection: "analytics" })).rejects.toThrow(
-    'No database "analytics": set db.connections.analytics in hamur.config.ts',
+    diagnostic("HAMUR_E5529", 'No database "analytics": set db.connections.analytics in hamur.config.ts'),
   )
   await expect(runTask("db:migrate", "default" as never)).rejects.toThrow(
-    'db:migrate takes { connection?: string } (got "default")',
+    diagnostic("HAMUR_E5526", 'db:migrate takes { connection?: string } (got "default")'),
   )
 })
 
@@ -229,5 +232,7 @@ test("the door's plugin applies the migrations before the server answers, and cl
     { id: "0002", name: "more" },
   ])
   await closers.close!()
-  await expect(Promise.resolve(useDatabase().sql`select 1`)).rejects.toThrow('Database "default" is closed')
+  await expect(Promise.resolve(useDatabase().sql`select 1`)).rejects.toThrow(
+    diagnostic("HAMUR_E5537", 'Database "default" is closed'),
+  )
 })

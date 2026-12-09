@@ -35,7 +35,9 @@ import {
   variantKey,
   type KeyAllow,
 } from "./cache-key.ts"
+import { watchForkReads } from "./static-guard.ts"
 import { getRequestURL } from "./utils.ts"
+import { requestHeaders } from "./static-guard.ts"
 import { inFlight, LiveSet, perOwner } from "./in-flight.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -1674,11 +1676,11 @@ export function cacheFork(
   const state = eventInternals(event)
   const headers = new Headers()
   for (const name of state.trustProxy ? [...varies, ...FORWARDED] : varies) {
-    const value = event.request.headers.get(name)
+    const value = requestHeaders(event.request).get(name)
     if (value !== null) headers.set(name, value)
   }
   if (allow?.cookies) {
-    const cookie = allowedCookieHeader(event.request.headers.get("cookie"), allow.cookies)
+    const cookie = allowedCookieHeader(requestHeaders(event.request).get("cookie"), allow.cookies)
     if (cookie) headers.set("cookie", cookie)
   }
   let url = event.url
@@ -1717,6 +1719,13 @@ export function cacheFork(
     cacheFork: true,
     cacheFill: fill,
   })
+  if (isDev && state.cachePattern !== undefined)
+    watchForkReads(fork, {
+      pattern: state.cachePattern,
+      varies,
+      cookies: allow?.cookies ?? [],
+      trustProxy: state.trustProxy === true,
+    })
   const variant = cacheVariantOf(event.context)
   if (variant !== undefined) fork.context.cacheVariant = variant
   linkRequest(fork.request, event)
@@ -2044,7 +2053,7 @@ export function cachedHandler<T>(
 
   async function handler(event: HamurEvent): Promise<Response> {
     if (event.method !== "GET" && event.method !== "HEAD") return toResponse(await inner.handler(event), event)
-    if (event.request.headers.has("range") || isDraftRequest(event) || (await hooks.bypass([event])))
+    if (requestHeaders(event.request).has("range") || isDraftRequest(event) || (await hooks.bypass([event])))
       return withCacheStatus(
         toResponse(await inner.handler(event), event),
         statusHeaderName(options.statusHeader),
@@ -2145,7 +2154,7 @@ export function cachedHandler<T>(
     let headers = value.headers
     if (event.method === "GET" && value.status === 200 && !headers.some(([name]) => name.toLowerCase() === "etag"))
       headers = [...headers, ["etag", await bodyETag(value.body)]]
-    if (value.status === 200 && validatorsMatch(event.request.headers, new Headers(headers)))
+    if (value.status === 200 && validatorsMatch(requestHeaders(event.request), new Headers(headers)))
       return answer(notModifiedResponse(new Headers(headers), event), "REVALIDATED")
     const init = { status: value.status, statusText: value.statusText, headers }
     return answer(new Response(event.method === "HEAD" ? null : (value.body as BodyInit), init), status)

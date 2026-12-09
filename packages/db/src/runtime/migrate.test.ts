@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test"
+import { DiagnosticError, diagnostic } from "hamur/server/internal"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -92,10 +93,13 @@ function migrationSuite(
         (failure: Error) => failure,
       )
       const head = "Migration 0002_add.sql failed: "
-      expect(error?.message).toStartWith(head)
-      expect(error?.message.length).toBeGreaterThan(head.length)
+      expect((error as DiagnosticError).code).toBe("HAMUR_E5539")
+      expect((error as DiagnosticError).text).toStartWith(head)
+      expect((error as DiagnosticError).text.length).toBeGreaterThan(head.length)
       if (dialect === "mysql")
-        expect(error?.message).toEndWith(" (mysql commits DDL one statement at a time; check the database)")
+        expect((error as DiagnosticError).text).toEndWith(
+          " (mysql commits DDL one statement at a time; check the database)",
+        )
       expect((await db.sql<{ id: string }>`select id from _hamur_migrations`).map((row) => row.id)).toEqual(["0001"])
       // MySQL commits each DDL statement, so the file's first statement stays; elsewhere the file's transaction rolled it back.
       if (dialect === "mysql") expect(await db.sql`select id from m_b`).toEqual([])
@@ -125,7 +129,9 @@ function migrationSuite(
       expect(warnings).toEqual([])
       await expect(
         migrate(db, [await migration("0001_init.sql", INIT), await migration("0003_add.sql", ADD)]),
-      ).rejects.toThrow("Migration 0003_add.sql was applied as 0002_add.sql; give it its old name back")
+      ).rejects.toThrow(
+        diagnostic("HAMUR_E5538", "Migration 0003_add.sql was applied as 0002_add.sql; give it its old name back"),
+      )
       expect(await db.sql`select id from m_b`).toEqual([{ id: 1 }])
     })
 

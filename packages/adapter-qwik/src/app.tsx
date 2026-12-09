@@ -1,4 +1,13 @@
-import { $, component$, useConstant, useContextProvider, useOnDocument, useServerData, useStore } from "@qwik.dev/core"
+import {
+  $,
+  component$,
+  untrack,
+  useConstant,
+  useContextProvider,
+  useOnDocument,
+  useServerData,
+  useStore,
+} from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
 import { _getDomContainer, _waitUntilRendered } from "@qwik.dev/core/internal"
 import type { ClientContext, RenderContext } from "hamur/adapter"
@@ -24,7 +33,8 @@ export const HamurQwikApp = component$(() => {
   const ctx = useServerData<RenderContext | ClientContext>("hamur")
   if (!ctx) throw new Error("@hamur/adapter-qwik: HamurQwikApp renders only through the adapter's render or mount")
   const store = useStore(storeOf(ctx))
-  const router = useStore(routerValue(store.navigation.revalidation))
+  // Read once: the root renders only on the server or in `mount`, where `useServerData` has the context.
+  const router = useStore(routerValue(untrack(() => store.navigation.revalidation)))
   useContextProvider(HAMUR_QWIK, store)
   useContextProvider(HAMUR_ROUTER, router)
   useContextProvider(

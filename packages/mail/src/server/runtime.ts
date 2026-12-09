@@ -1,4 +1,5 @@
 /// <reference path="../env.d.ts" />
+import { DiagnosticError } from "hamur/server/internal"
 import { baseURL, dev, reuse, siteUrl, transport, transports } from "#hamur/mail/config"
 import { useLogger, useSiteConfig, withSpan, type HamurEvent } from "hamur/server"
 import type { MailSender } from "../transport.ts"
@@ -9,7 +10,7 @@ let opened: Promise<MailSender> | undefined
 
 function open(): Promise<MailSender> {
   return (opened ??= (async () => {
-    if (!transport) throw new Error("@hamur/mail has no mail.transport in this run")
+    if (!transport) throw new DiagnosticError("HAMUR_E6713", "@hamur/mail has no mail.transport in this run")
     const load = transports[transport.type]
     if (!load) throw new Error(`the ${transport.type} transport is not part of this version of @hamur/mail`)
     return (await load()).default(transport, { reuse })

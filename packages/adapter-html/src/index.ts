@@ -19,7 +19,7 @@ import {
 } from "hamur/app"
 import { markdownPageOf, reportWebVitals, syncedState } from "hamur/app"
 import type { AppHooks, WebVitalMetric } from "hamur/app"
-import { deferPartId, whenAppReady } from "hamur/adapter"
+import { DiagnosticError, deferPartId, whenAppReady } from "hamur/adapter"
 import type { SyncedStateOptions } from "hamur/app"
 import {
   asyncDataArguments,
@@ -556,7 +556,7 @@ export type TimeProps = TimeInput & Record<string, unknown>
 
 export function Time(props: TimeProps): string {
   const current = currentState()
-  if (!current) throw new Error("Time() must be called inside a Hamur app")
+  if (!current) throw new DiagnosticError("HAMUR_E4501", "Time() must be called inside a Hamur app")
   const view = timeView(current.app, current.route.path, props)
   const attributes: Array<[string, unknown]> = [
     ...Object.entries(timeAttributes(props)),
@@ -588,7 +588,7 @@ export function useLoadingIndicator(
   options?: LoadingIndicatorOptions,
 ): LoadingIndicatorState & LoadingIndicatorActions {
   const current = currentState()
-  if (!current) throw new Error("useLoadingIndicator() must be called inside a Hamur app")
+  if (!current) throw new DiagnosticError("HAMUR_E4501", "useLoadingIndicator() must be called inside a Hamur app")
   const store = createLoadingIndicator(current.app, options)
   followNavigation(current.app, current.navigator)
   return {
@@ -630,7 +630,7 @@ export type { RouteAnnouncerProps }
 
 export function RouteAnnouncer(props: RouteAnnouncerProps = {}): string {
   const current = currentState()
-  if (!current) throw new Error("RouteAnnouncer() must be called inside a Hamur app")
+  if (!current) throw new DiagnosticError("HAMUR_E4501", "RouteAnnouncer() must be called inside a Hamur app")
   markAnnouncerRendered()
   const store = createRouteAnnouncer(current.app)
   const key = {}
@@ -657,7 +657,7 @@ export function RouteAnnouncer(props: RouteAnnouncerProps = {}): string {
 
 export function useRouteAnnouncer(): RouteAnnouncerState & RouteAnnouncerActions {
   const current = currentState()
-  if (!current) throw new Error("useRouteAnnouncer() must be called inside a Hamur app")
+  if (!current) throw new DiagnosticError("HAMUR_E4501", "useRouteAnnouncer() must be called inside a Hamur app")
   const store = createRouteAnnouncer(current.app)
   return {
     get message() {
@@ -673,7 +673,7 @@ export function useRouteAnnouncer(): RouteAnnouncerState & RouteAnnouncerActions
 }
 
 export function Announcer(): string {
-  if (!currentState()) throw new Error("Announcer() must be called inside a Hamur app")
+  if (!currentState()) throw new DiagnosticError("HAMUR_E4501", "Announcer() must be called inside a Hamur app")
   markAnnouncerRendered()
   return [
     `<div${attributeString([
@@ -699,7 +699,7 @@ export function useAnnouncer({ politeness = "polite" }: { politeness?: Announcer
 > &
   AnnouncerActions {
   const current = currentState()
-  if (!current) throw new Error("useAnnouncer() must be called inside a Hamur app")
+  if (!current) throw new DiagnosticError("HAMUR_E4501", "useAnnouncer() must be called inside a Hamur app")
   const store = createAnnouncer(current.app)
   return {
     get message() {
@@ -717,7 +717,7 @@ export function useRoute<N extends RouteName = never>(): RouteFor<N>
 export function useRoute(): RouteValue
 export function useRoute(name?: string): RouteValue {
   const route = currentRoute()
-  if (!route) throw new Error("useRoute() must be called inside a Hamur app")
+  if (!route) throw new DiagnosticError("HAMUR_E4501", "useRoute() must be called inside a Hamur app")
   return route
 }
 
@@ -727,13 +727,13 @@ export function useResolvedPath(to: string, { relative }: { relative?: "route" }
 
 export function useRouter(): RouterApi {
   const state = currentState()
-  if (!state) throw new Error("useRouter() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useRouter() must be called inside a Hamur app")
   return routerOf(state.navigator, state.baseURL, state)
 }
 
 export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoaderData<T> {
   const state = currentState()
-  if (!state) throw new Error("useData() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useData() must be called inside a Hamur app")
   const id = state.id
   return (id === undefined ? null : (state.data[id] ?? null)) as RouteLoaderData<T>
 }
@@ -741,7 +741,7 @@ export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoad
 export function useError(): RouteError | undefined
 export function useError(): ErrorPageProps | undefined {
   const state = currentState()
-  if (!state) throw new Error("useError() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useError() must be called inside a Hamur app")
   if (state.boundaryError) return state.boundaryError
   const stored = state.app.error?.get()
   if (stored) return stored
@@ -750,13 +750,13 @@ export function useError(): ErrorPageProps | undefined {
 
 export function useRouteData<N extends RouteDataName>(name: N): RouteDataOf<N> {
   const state = currentState()
-  if (!state) throw new Error("useRouteData() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useRouteData() must be called inside a Hamur app")
   return routeDataOf(state.route, state.data, name) as RouteDataOf<N>
 }
 
 export function useMatches(): MatchedRoute[] {
   const state = currentState()
-  if (!state) throw new Error("useMatches() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useMatches() must be called inside a Hamur app")
   return matchesOf(state.route, state.data)
 }
 
@@ -765,7 +765,7 @@ const warnedSlots = new Set<string>()
 
 export function Outlet({ context, name }: { context?: unknown; name?: string } = {}): string {
   const state = currentState()
-  if (!state) throw new Error("Outlet() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "Outlet() must be called inside a Hamur app")
   const render = (): string => {
     if (name === undefined) {
       if (isDev) noteOutlet(state.id)
@@ -790,13 +790,13 @@ export function Outlet({ context, name }: { context?: unknown; name?: string } =
 
 export function useOutletContext<T = unknown>(): T {
   const state = currentState()
-  if (!state) throw new Error("useOutletContext() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useOutletContext() must be called inside a Hamur app")
   return state.outletValue as T
 }
 
 export function useLayoutSegments(): string[] {
   const state = currentState()
-  if (!state) throw new Error("useLayoutSegments() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useLayoutSegments() must be called inside a Hamur app")
   return layoutSegments(state.route, state.id)
 }
 
@@ -806,13 +806,13 @@ export function useLayoutSegment(): string | null {
 
 export function useLayout(): { name: string | false; props: Record<string, unknown> } {
   const state = currentState()
-  if (!state) throw new Error("useLayout() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useLayout() must be called inside a Hamur app")
   return layoutOf(state.tree)
 }
 
 export function useMarkdownPage(): RenderEntry["markdownPage"] {
   const state = currentState()
-  if (!state) throw new Error("useMarkdownPage() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useMarkdownPage() must be called inside a Hamur app")
   return markdownPageOf(state.tree)
 }
 
@@ -912,13 +912,13 @@ export function DefaultErrorPage({ error }: { error: ErrorPageProps }): string {
 
 export function useApp(): AppContext {
   const state = currentState()
-  if (!state) throw new Error("useApp() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useApp() must be called inside a Hamur app")
   return state.app
 }
 
 export function useId(): string {
   const state = currentState()
-  if (!state) throw new Error("useId() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useId() must be called inside a Hamur app")
   return `s-${state.ids.next++}`
 }
 
@@ -1091,7 +1091,7 @@ export function useBlocker(
 
 export function useNavigation(): NavigationState {
   const state = currentState()
-  if (!state) throw new Error("useNavigation() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useNavigation() must be called inside a Hamur app")
   if (state.completesNavigation) return { state: "idle", pending: false }
   return state.navigator?.get?.() ?? { state: "idle", pending: false }
 }
@@ -1103,7 +1103,7 @@ export function useSearch<S>(select?: (search: RouteValue["search"]) => S): {
   set: SetSearch
 } {
   const state = currentState()
-  if (!state) throw new Error("useSearch() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useSearch() must be called inside a Hamur app")
   const router = useRouter()
   const value = select ? select(state.route.search) : state.route.search
   const set: SetSearch = (change, { replace = true } = {}) => {
@@ -1176,7 +1176,7 @@ const handlerForms = new WeakMap<AppContext, WeakMap<object, HandlerForm<any, an
 
 export function useForm<I, O>(fn: Handler<I, O>): HandlerForm<I, O> {
   const state = currentState()
-  if (!state) throw new Error("useForm() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useForm() must be called inside a Hamur app")
   let byFunction = handlerForms.get(state.app)
   if (!byFunction) handlerForms.set(state.app, (byFunction = new WeakMap()))
   let form = byFunction.get(fn)
@@ -1205,7 +1205,7 @@ export function useAction<I, O>(
   subscribe(listener: () => void): () => void
 } {
   const state = currentState()
-  if (!state) throw new Error("useAction() must be called inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4501", "useAction() must be called inside a Hamur app")
   let byFunction = actions.get(state.app)
   if (!byFunction) actions.set(state.app, (byFunction = new WeakMap()))
   let instances = byFunction.get(fn)
@@ -1247,7 +1247,7 @@ export function useAction<I, O>(
 
 function pushHead(name: string, input: HeadInput, options?: HeadPending["options"]): void {
   const state = currentState()
-  if (!state) throw new Error(`${name}() must be called inside a Hamur app`)
+  if (!state) throw new DiagnosticError("HAMUR_E4501", `${name}() must be called inside a Hamur app`)
   if (!options?.server && typeof document === "undefined") state.app.state?.set(RERUN_STATE_KEY, true)
   if (state.pending) {
     state.pending.push({ input, options })
@@ -1285,7 +1285,7 @@ export function useState<T = unknown>(key: string, init?: T | (() => T)): { valu
 export function useState<T = unknown>(...args: unknown[]): { value: T } {
   const { key, init } = stateArguments(args) as { key: string; init: T | (() => T) | undefined }
   const store = currentState()?.app.state
-  if (!store) throw new Error("useState() must be called inside a Hamur app")
+  if (!store) throw new DiagnosticError("HAMUR_E4501", "useState() must be called inside a Hamur app")
   store.use(key, init)
   return {
     get value() {

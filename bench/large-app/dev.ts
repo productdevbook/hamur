@@ -86,11 +86,20 @@ async function startDev(dir: string, home: PlannedRoute): Promise<{ dev: Dev; co
   }
 }
 
-async function waitHtml(page: TestPage, shown: (html: string) => boolean, ms: number): Promise<boolean> {
+const LEAVING = "__hamurBenchLeaving"
+/** Marks the document so that a reload it starts, which fires `beforeunload` first, is seen from the next read. */
+const WATCH = `(() => { window.${LEAVING} = false; addEventListener("beforeunload", () => { window.${LEAVING} = true }); return true })()`
+const READ = `({ html: document.documentElement.outerHTML, leaving: window.${LEAVING} === true, complete: document.readyState === "complete" })`
+
+/**
+ * Waits until the page shows what `shown` asks in a document that no reload is replacing: a save can update the page
+ * in place and then reload it, and the user sees the edit for good only once that reload has loaded.
+ */
+async function waitPage(page: TestPage, shown: (html: string) => boolean, ms: number): Promise<boolean> {
   const t0 = performance.now()
   while (performance.now() - t0 < ms) {
-    const html = await page.html().catch(() => undefined)
-    if (html !== undefined && shown(html)) return true
+    const read = await page.evaluate<{ html: string; leaving: boolean; complete: boolean }>(READ).catch(() => undefined)
+    if (read && !read.leaving && read.complete && shown(read.html)) return true
     await Bun.sleep(POLL_MS)
   }
   return false
@@ -154,12 +163,14 @@ export async function devRows(
                 continue
               }
               const token = `LA-EDIT:${i}`
+              await page.evaluate(WATCH)
               const start = performance.now()
               await edit.apply(i)
               const hasToken = (html: string) => html.includes(token)
-              const shown = await waitHtml(page, hasToken, HMR_TIMEOUT_MS)
+              const shown = await waitPage(page, hasToken, HMR_TIMEOUT_MS)
               const ms = performance.now() - start
-              const late = !shown && (await waitHtml(page, hasToken, START_TIMEOUT_MS))
+              const late = !shown && (await waitPage(page, hasToken, START_TIMEOUT_MS))
+              await page.evaluate(WATCH)
               await edit.restore()
               if (shown) run.hmr[kind] = ms > HMR_TIMEOUT_MS ? OVER : ms
               else if (late) run.hmr[kind] = OVER
@@ -167,7 +178,7 @@ export async function devRows(
                 failures.push(
                   `HMR ${kind}: ${route} did not show "${token}" within ${(HMR_TIMEOUT_MS + START_TIMEOUT_MS) / 1000} s`,
                 )
-              if (!(await waitHtml(page, (html) => !hasToken(html), START_TIMEOUT_MS)))
+              if (!(await waitPage(page, (html) => !hasToken(html), START_TIMEOUT_MS)))
                 failures.push(
                   `HMR ${kind}: ${route} still showed "${token}" ${START_TIMEOUT_MS / 1000} s after the file was restored`,
                 )
@@ -196,7 +207,7 @@ export async function devRows(
       values.map((value) => cell(value, limit)).join(", ") || "n/a",
     ])
   const lines = [
-    "A fresh copy of the app and a fresh `hamur dev` per run.",
+    "A fresh copy of the app and a fresh `hamur dev` per run. An HMR row runs from the save until the open page shows the edit in a document that no reload is replacing: when the save makes the page reload, the row ends once the reloaded page has loaded with the edit.",
     "",
     row(["Row", "Median ms", "Runs, ms"]),
     row(["---", "---:", "---"]),

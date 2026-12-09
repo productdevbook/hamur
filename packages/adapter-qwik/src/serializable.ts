@@ -1,4 +1,5 @@
 import { _canSerialize } from "@qwik.dev/core/internal"
+import { DiagnosticError } from "hamur/adapter"
 
 const describe = (value: unknown): string => {
   if (typeof value === "function") return "a function"
@@ -38,7 +39,8 @@ export function assertSerializable(payload: unknown, pathname: string): void {
   const { data } = (payload ?? {}) as { data?: unknown }
   const found = find(data, "data")
   if (!found) return
-  throw new Error(
+  throw new DiagnosticError(
+    "HAMUR_E4712",
     `@hamur/adapter-qwik: the data of ${pathname} holds ${found.kind} at ${found.path}, which Qwik cannot serialize into the page; return plain objects, arrays, primitives, Date, URL, Map or Set from the loader`,
   )
 }

@@ -55,7 +55,7 @@ export function partitionRoutes(routes: RouteRecord[], caseSensitive = true): Ro
 export async function writeRouteManifest(hamur: HamurContext): Promise<void> {
   const files = hamur.manifest?.routeManifest
   if (!files) return
-  const buildId = await buildIdOf(hamur.manifest)
+  const buildId = hamur.buildId ?? (await buildIdOf(hamur.manifest))
   const dir = join(hamur.options.outputDir, "public", assetsPath(hamur), "manifest", buildId)
   await mkdir(dir, { recursive: true })
   await Promise.all(

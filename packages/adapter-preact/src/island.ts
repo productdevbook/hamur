@@ -1,7 +1,7 @@
 import { h } from "preact"
 import type { ComponentChild, ComponentType } from "preact"
 import { useContext, useId } from "preact/hooks"
-import { ISLAND_ELEMENT, renderIsland, type IslandOn } from "hamur/adapter"
+import { DiagnosticError, ISLAND_ELEMENT, renderIsland, type IslandOn } from "hamur/adapter"
 import { AppContextContext } from "./context.ts"
 import { settledIsland } from "./island-html.ts"
 
@@ -35,7 +35,7 @@ export function Island<P extends object>({
   persistProps,
 }: IslandProps<P>): ComponentChild {
   const app = useContext(AppContextContext)
-  if (!app) throw new Error("Island must be rendered inside a Hamur app")
+  if (!app) throw new DiagnosticError("HAMUR_E4401", "Island must be rendered inside a Hamur app")
   const id = useId()
   // In the browser an Island only runs inside an island that hydrates, where Preact keeps the inner element's server HTML.
   if (!isServer) return h(ISLAND_ELEMENT, { dangerouslySetInnerHTML: KEPT })

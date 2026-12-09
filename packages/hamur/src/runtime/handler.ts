@@ -114,6 +114,7 @@ import { MalformedPathError } from "../router/index.ts"
 import {
   currentRequestContext,
   noteNoContext,
+  requestStore,
   sharedRequestContext,
   withEvent,
   type NoContextReason,
@@ -310,7 +311,7 @@ import {
   withinDeadline,
 } from "../server/deadline.ts"
 import { getRequestIP, getRequestURL } from "../server/utils.ts"
-import { staticReadMessage, watchHeaders } from "../server/static-guard.ts"
+import { staticReadMessage, watchRequest } from "../server/static-guard.ts"
 import {
   queryProps,
   recordingHead,
@@ -418,6 +419,7 @@ import { isActionFailure } from "../app/action.ts"
 import { FORM_KEY, withoutFormKey } from "../app/form.ts"
 import { pathSegment } from "../app/route-manifest.ts"
 import { buildIdOf } from "./build-id.ts"
+import { chunkClosure } from "./chunk-closure.ts"
 import { BUILD_HEADER } from "../app/app-update.ts"
 import { exposedDecisions, payloadDecisions, withPrincipal } from "../server/authz/expose.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
@@ -570,6 +572,8 @@ export interface AppHandlerOptions {
   /** Config `app.keepalive`: the page entries of a route that keeps its pages carry their keep-alive key from the server render on. */
   keepalive?: KeepAliveOption
   manifest?: Manifest
+  /** `buildId` of `#hamur/manifest`, the build id the build computed from `manifest`; without it the handler computes it. */
+  buildId?: string
   head?: HeadInput
   config?: AppConfigs
   runtimeConfig?: Record<string, unknown>
@@ -1069,19 +1073,25 @@ function routeAssets(manifest: Manifest, chain: LazyRoute[], layout?: string, lo
   ]
   return {
     entry: manifest.entry,
-    js: [...(manifest.app?.js ?? []), ...(manifest.plugins?.js ?? []), ...entries.flatMap((entry) => entry?.js ?? [])],
+    js: chunkClosure(manifest, [
+      ...(manifest.app?.js ?? []),
+      ...(manifest.plugins?.js ?? []),
+      ...entries.flatMap((entry) => entry?.js ?? []),
+    ]),
     css: manifest.css,
     routeCss: entries.flatMap((entry) => entry?.css ?? []),
   }
 }
 
 /** The islands runtime and the chunks an island page rendered, by chunk key; the JS of a `lazy` key waits for its directive. */
-function islandAssets(islands: NonNullable<Manifest["islands"]>, keys: string[], lazy: string[]) {
+function islandAssets(manifest: Manifest, islands: NonNullable<Manifest["islands"]>, keys: string[], lazy: string[]) {
   const chunks = keys.flatMap((key) => islands.chunks[key] ?? [])
   const eager = keys.filter((key) => !lazy.includes(key)).flatMap((key) => islands.chunks[key] ?? [])
   return {
     entry: islands.runtime,
-    js: [...islands.js, ...eager.flatMap((chunk) => chunk.js)],
+    js: chunkClosure(manifest, [islands.runtime, ...islands.js, ...eager.flatMap((chunk) => chunk.js)]).filter(
+      (url) => url !== islands.runtime,
+    ),
     css: chunks.flatMap((chunk) => chunk.css),
   }
 }
@@ -1118,6 +1128,7 @@ export function createAppHandler({
   link,
   keepalive,
   manifest: builtManifest = EMPTY_MANIFEST,
+  buildId: builtId,
   head = {},
   config = { public: {} },
   runtimeConfig = { public: config.public },
@@ -1430,7 +1441,8 @@ export function createAppHandler({
     ...(manifest.inline ? { inline: manifest.inline } : {}),
     crossOrigin,
   }
-  const importMap = importMapTag(manifest.importMap, undefined, manifest.integrity)
+  const importMapSource = importMapText(manifest.importMap, manifest.integrity)
+  const importMap = importMapTag(importMapSource)
   const buildIntegrity = manifest.integrity
   const headSubresource =
     buildIntegrity &&
@@ -1450,7 +1462,6 @@ export function createAppHandler({
   const fileCsp = csp && headerOnlyPolicy(csp)
   const reportingHeader = csp ? reportingEndpoints(csp) : []
   const fileAnswers = new WeakSet<HamurEvent>()
-  const importMapSource = importMapText(manifest.importMap, manifest.integrity)
   let importMapHash: Promise<string> | undefined
   const triggerText = startTrigger && startTriggerText(startTrigger, manifest.entry, renderBase, appId, rootId)
   let triggerHash: Promise<string> | undefined
@@ -2355,7 +2366,7 @@ export function createAppHandler({
       const usedServerIslands = app ? renderedServerIslands(app) : []
       const shipped =
         islands && (islands.keys.length > 0 || usedServerIslands.length > 0) && manifest.islands
-          ? islandAssets(manifest.islands, islands.keys, islands.lazy)
+          ? islandAssets(manifest, manifest.islands, islands.keys, islands.lazy)
           : undefined
       const devIslands =
         dev && islands && islands.keys.length > 0 && !manifest.islands
@@ -3031,16 +3042,31 @@ export function createAppHandler({
     }
 
   const warnedStatic = new Set<string>()
+  const staticWindows = new WeakMap<HamurEvent, StaticWindow>()
 
-  /** While the loads of an `ensureStatic` page run, a read of the request throws on the prerender and warns once in dev. */
-  function guardStatic(event: HamurEvent, chain: LoaderRoute[]): () => void {
+  interface StaticWindow {
+    loads: number
+    views: Set<HamurEvent>
+    files: Set<string>
+    guard: (what: string, stack: string | undefined) => void
+    before: ((what: string, stack: string | undefined) => void) | undefined
+    unwatch: () => void
+  }
+
+  /**
+   * The static guard of an `ensureStatic` page's request: a read of the request throws on the prerender and warns once in dev.
+   * The page chain and its slots load at once on one request, so it guards the event until the last of them ends; a pending
+   * `blocking = false` load keeps only its own view guarded, and a direct read of the request counts only inside that load's context.
+   */
+  function staticWindow(event: HamurEvent): StaticWindow | undefined {
     const state = eventInternals(event)
+    if (state.routeRule?.ensureStatic !== true || !(isPrerender(event.request) || dev)) return undefined
+    const open = staticWindows.get(event)
+    if (open) return open
     const building = isPrerender(event.request)
-    if (state.routeRule?.ensureStatic !== true || !(building || dev)) return () => {}
-    const files = chain.flatMap((route) => ((route as LazyRoute).loaderFile ? [loadFileOf(route)] : []))
-    const before = state.staticGuard
-    state.staticGuard = (what, stack) => {
-      const message = staticReadMessage(files, what, stack)
+    const files = new Set<string>()
+    const guard = (what: string, stack: string | undefined) => {
+      const message = staticReadMessage([...files], what, stack)
       if (building) {
         addStaticRead(event.request, message)
         throw new Error(message)
@@ -3049,16 +3075,72 @@ export function createAppHandler({
       warnedStatic.add(message)
       log.hamur.warn(diagnostic("HAMUR_W2021", message))
     }
-    const { request } = event
-    Object.defineProperty(request, "headers", {
-      value: watchHeaders(request.headers, state.staticGuard),
-      configurable: true,
+    const window: StaticWindow = {
+      loads: 0,
+      views: new Set(),
+      files,
+      guard,
+      before: state.staticGuard,
+      unwatch: () => {},
+    }
+    window.unwatch = watchRequest(event.request, (what, stack) => {
+      if (window.loads > 0 || pendingView(window)) guard(what, stack)
     })
+    staticWindows.set(event, window)
+    return window
+  }
+
+  /** Inside a pending `blocking = false` load; without an async context nothing tells it from the render, so any read while one is pending. */
+  function pendingView(window: StaticWindow): boolean {
+    if (window.views.size === 0) return false
+    if (!requestContext) return true
+    const current = requestStore()?.event
+    return current !== undefined && window.views.has(current)
+  }
+
+  function settleStatic(event: HamurEvent, window: StaticWindow): void {
+    if (window.loads > 0) return
+    const state = eventInternals(event)
+    if (state.staticGuard === window.guard) state.staticGuard = window.before
+    if (window.views.size > 0) return
+    staticWindows.delete(event)
+    window.unwatch()
+  }
+
+  function guardStatic(event: HamurEvent, chain: LoaderRoute[]): () => void {
+    const window = staticWindow(event)
+    if (!window) return () => {}
+    for (const route of chain) if ((route as LazyRoute).loaderFile) window.files.add(loadFileOf(route))
+    if (window.loads++ === 0) eventInternals(event).staticGuard = window.guard
+    let closed = false
     return () => {
-      state.staticGuard = before
-      delete (request as { headers?: Headers }).headers
+      if (closed) return
+      closed = true
+      window.loads--
+      settleStatic(event, window)
     }
   }
+
+  /** `detachedLoad`, whose view stays guarded until the `blocking = false` load settles. */
+  const guardedDetachedLoad =
+    (event: HamurEvent) =>
+    (route: LoaderRoute): DetachedLoad => {
+      const job = detachedLoad(event)(route)
+      const window = staticWindow(event)
+      if (!window) return job
+      const view = job.context.event!
+      if ((route as LazyRoute).loaderFile) window.files.add(loadFileOf(route))
+      eventInternals(view).staticGuard = window.guard
+      window.views.add(view)
+      return {
+        ...job,
+        end(redirected) {
+          window.views.delete(view)
+          settleStatic(event, window)
+          job.end(redirected)
+        },
+      }
+    }
 
   async function loadersOf(
     event: HamurEvent,
@@ -3066,7 +3148,7 @@ export function createAppHandler({
     ctx: BaseLoaderContext,
     extra: Pick<RunLoadersOptions, "shared"> = {},
   ) {
-    const options = { fetchDependency, detached: detachedLoad(event), ...extra }
+    const options = { fetchDependency, detached: guardedDetachedLoad(event), ...extra }
     const release = guardStatic(event, chain)
     try {
       if (!serverTiming) return await runLoaders(chain, ctx, options)
@@ -3174,12 +3256,7 @@ export function createAppHandler({
       siteOf(event)?.indexable === false ? [...head.filter((tag) => !ROBOTS_META.test(tag)), NOINDEX_META] : head
     if (bare) return withImportMap(tags, speculationTag)
     return nonce
-      ? withImportMap(
-          tags,
-          nonceMeta(nonce),
-          importMapTag(manifest.importMap, nonce, manifest.integrity),
-          speculationTag,
-        )
+      ? withImportMap(tags, nonceMeta(nonce), importMapTag(importMapSource, nonce), speculationTag)
       : withImportMap(tags, importMap, speculationTag)
   }
 
@@ -4288,7 +4365,7 @@ export function createAppHandler({
 
   const pageCaches = new Map<string, CachedHandler>()
 
-  const buildId = buildIdOf(builtManifest)
+  const buildId = builtId === undefined ? buildIdOf(builtManifest) : Promise.resolve(builtId)
   const buildIdField = async (): Promise<{ buildId?: string }> => (dev ? {} : { buildId: await buildId })
   const deploymentField = deploymentId ? { deploymentId } : {}
   /** Under an `appId` other than `"hamur"`, the app path the server rendered, where the client starts when the page's address is outside `app.baseURL`. */
@@ -5007,6 +5084,8 @@ export function createAppHandler({
             ruleRequest(request, requestURL, () => getRequestURL(event).hostname),
           )
     eventInternals(event).routeRule = matched.rule
+    if (dev && cachesAnswers(matched.rule))
+      eventInternals(event).cachePattern = matched.matches.findLast((entry) => cachesAnswers(entry.rule))?.pattern
     const state = { negotiated: false }
     let routed: Response
     try {
@@ -6086,7 +6165,7 @@ export function createAppHandler({
       route,
     })
     const documentHead = scripted ? requestHead.render() : withoutPrehydrate(requestHead.render())
-    const assets = { entry: manifest.entry, js: manifest.app?.js ?? [], css: manifest.css }
+    const assets = { entry: manifest.entry, js: chunkClosure(manifest, manifest.app?.js ?? []), css: manifest.css }
     const policy =
       mode &&
       (await documentPolicy(event, mode, nonce, documentHead, scriptHashes ?? [], !scripted, url.pathname, assets))

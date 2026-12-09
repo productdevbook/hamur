@@ -24,6 +24,10 @@ export interface StoreEntry {
   outlets?: Record<string, StoreTree>
   /** The route boundary and not-found component covering the entry, which a render error below it shows. */
   boundary?: RenderEntry["boundary"]
+  /** The page's frontmatter, headings and table of contents when it is a Markdown or MDX page. */
+  markdownPage?: RenderEntry["markdownPage"]
+  /** The entry shows a caught error, its props' `error`, which `useError()` below it returns. */
+  caught?: RenderEntry["caught"]
 }
 
 /** A slot's tree; `route` is set when the slot shows another route than the page (an intercepted one). */
@@ -140,7 +144,10 @@ function treeValue(tree: RenderTree, ctx: StoreSource): StoreTree {
   return { components, route: routeOf({ ...ctx, route: { ...tree.route, state, key, navigationType }, tree }) }
 }
 
-function entryValue({ id, component, props, key, outlets, boundary }: RenderEntry, ctx: StoreSource): StoreEntry {
+function entryValue(
+  { id, component, props, key, outlets, boundary, markdownPage, caught }: RenderEntry,
+  ctx: StoreSource,
+): StoreEntry {
   const { clearError, ...rest } = props ?? {}
   return {
     id,
@@ -149,6 +156,8 @@ function entryValue({ id, component, props, key, outlets, boundary }: RenderEntr
     ...(typeof clearError === "function" ? { clears: true as const } : {}),
     ...(key === undefined ? {} : { key }),
     ...(boundary ? { boundary } : {}),
+    ...(markdownPage ? { markdownPage } : {}),
+    ...(caught ? { caught } : {}),
     ...(outlets
       ? { outlets: Object.fromEntries(Object.entries(outlets).map(([name, slot]) => [name, treeValue(slot, ctx)])) }
       : {}),

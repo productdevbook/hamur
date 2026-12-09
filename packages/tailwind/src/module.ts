@@ -3,7 +3,7 @@ import { readFile, stat } from "node:fs/promises"
 import { dirname, isAbsolute, relative, sep } from "node:path"
 import { pathToFileURL } from "node:url"
 import type { BunPlugin } from "bun"
-import { addBunPlugin, defineModule } from "hamur/kit"
+import { addBunPlugin, defineModule, DiagnosticError } from "hamur/kit"
 import type { Compiler, Scanner, Source, TailwindNode, TailwindOxide } from "./types.ts"
 
 const DIRECTIVES =
@@ -13,7 +13,8 @@ const COMMENT = /\/\*[\s\S]*?\*\//g
 /** Whether a stylesheet is Tailwind's: it imports `tailwindcss` or uses one of its directives. */
 export const usesTailwind = (css: string): boolean => DIRECTIVES.test(css.replace(COMMENT, ""))
 
-const missing = (name: string) => `@hamur/tailwind needs "${name}" installed in the app`
+const missing = (name: string) =>
+  new DiagnosticError("HAMUR_E7001", `@hamur/tailwind needs "${name}" installed in the app`)
 
 function resolveFrom(name: string, rootDir: string): string | undefined {
   try {
@@ -26,16 +27,17 @@ function resolveFrom(name: string, rootDir: string): string | undefined {
 /** The installed `tailwindcss` must be version 4. */
 export function checkTailwindVersion(rootDir: string): string {
   const file = resolveFrom("tailwindcss/package.json", rootDir)
-  if (file === undefined) throw new Error(missing("tailwindcss"))
+  if (file === undefined) throw missing("tailwindcss")
   const { version } = JSON.parse(readFileSync(file, "utf8")) as { version?: unknown }
   const found = typeof version === "string" ? version : "unknown"
-  if (!found.startsWith("4.")) throw new Error(`@hamur/tailwind needs tailwindcss 4; found ${found}`)
+  if (!found.startsWith("4."))
+    throw new DiagnosticError("HAMUR_E7002", `@hamur/tailwind needs tailwindcss 4; found ${found}`)
   return found
 }
 
 async function importFromRoot<T>(name: string, rootDir: string): Promise<T> {
   const file = resolveFrom(name, rootDir)
-  if (file === undefined) throw new Error(missing(name))
+  if (file === undefined) throw missing(name)
   return (await import(pathToFileURL(file).href)) as T
 }
 

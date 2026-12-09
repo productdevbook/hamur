@@ -1,4 +1,5 @@
 /// <reference path="../env.d.ts" />
+import { DiagnosticError } from "hamur/server/internal"
 import { outsideWorker } from "hamur/server"
 import {
   insertId,
@@ -36,7 +37,8 @@ async function workersEnv(name: string, binding: string | undefined): Promise<Re
     return ((await import(specifier)) as { env: Record<string, unknown> }).env
   } catch {
     if (import.meta.dev) {
-      throw new Error(
+      throw new DiagnosticError(
+        "HAMUR_E5532",
         `db.connections.${name} uses d1, which hamur dev reaches only through the app's wrangler; set db.connections.${name}.dev to a bun-sqlite connection`,
       )
     }
@@ -112,10 +114,11 @@ export default async function openD1(
   { name, binding }: ConnectorOptions,
   env: () => Promise<Record<string, unknown>> = () => workersEnv(name, binding),
 ): Promise<Connector> {
-  if (!binding) throw new TypeError("The d1 connector needs a binding")
+  if (!binding) throw new DiagnosticError("HAMUR_E5527", "The d1 connector needs a binding")
   const db = (await env())[binding] as D1Database | undefined
   if (!db || typeof db.prepare !== "function" || typeof db.batch !== "function") {
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E5533",
       `The d1 connector found no D1 binding "${binding}" in env (db.connections.${name}.binding; declare it in d1_databases of the wrangler config)`,
     )
   }
@@ -141,10 +144,13 @@ export default async function openD1(
       )
     },
     async transaction() {
-      throw new Error(TRANSACTION)
+      throw new DiagnosticError("HAMUR_E5535", TRANSACTION)
     },
     async reserve() {
-      throw new Error(`db.connections.${name} uses d1; run wrangler d1 migrations apply or list`)
+      throw new DiagnosticError(
+        "HAMUR_E5534",
+        `db.connections.${name} uses d1; run wrangler d1 migrations apply or list`,
+      )
     },
     async close() {},
   }

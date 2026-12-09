@@ -27,7 +27,7 @@ import {
   type LoadingIndicatorSource,
   type RouterSource,
 } from "hamur/adapter"
-import { routeStateOf } from "hamur/adapter"
+import { DiagnosticError, routeStateOf } from "hamur/adapter"
 
 /** The app state key a server render sets to ask `hydrate` to run the page again: a composable that must act in the browser (`useSyncedState` opens its socket, `usePwa` attaches its listener) sets it. */
 export const RERUN_STATE_KEY = "hamur:rerun"
@@ -188,7 +188,8 @@ function currentOf(ctx: TreeContext): Current {
 }
 
 export function detachedHref(to: string | RouteLocation): string {
-  if (typeof to !== "string") throw new Error(`Link to the route "${to.name}" must be rendered inside a Hamur app`)
+  if (typeof to !== "string")
+    throw new DiagnosticError("HAMUR_E4501", `Link to the route "${to.name}" must be rendered inside a Hamur app`)
   return withBase(to, "/")
 }
 
@@ -388,7 +389,7 @@ export function renderTree(
         if (caught) state.boundaryError = props?.error as ErrorPageProps
         try {
           const output = settle((component as HtmlComponent)(input))
-          if (typeof output !== "string") throw new TypeError(`"${id}" must return a string`)
+          if (typeof output !== "string") throw new DiagnosticError("HAMUR_E4502", `"${id}" must return a string`)
           if (index === markers?.page) return wrap(PAGE_MARKERS, output)
           if (index === markers?.layout) return wrap(LAYOUT_MARKERS, output)
           return output

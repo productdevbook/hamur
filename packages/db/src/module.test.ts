@@ -131,7 +131,7 @@ test(
         { id: 2, title: "'); DROP TABLE todos; --" },
       ])
       expect(await fetch(`${served.origin}/other`).then((response) => response.json())).toEqual({
-        message: 'No database "analytics": set db.connections.analytics in hamur.config.ts',
+        message: diagnostic("HAMUR_E5529", 'No database "analytics": set db.connections.analytics in hamur.config.ts'),
       })
       served.kill("SIGTERM")
       expect(await served.exited).toBe(0)
