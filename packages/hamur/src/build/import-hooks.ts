@@ -435,7 +435,7 @@ export function withImportHooks(plugin: Bun.BunPlugin, hooks: Hooks, side: Build
     ...plugin,
     [CARRIED]: record,
     setup(build) {
-      if ((build as Placed)[PLACED]?.has(record) !== true)
+      if (!((build as Placed)[PLACED] instanceof Set && (build as Placed)[PLACED]!.has(record)))
         for (const own of compileImportHooks(record.hooks, side)) void own.setup(build)
       return plugin.setup(build)
     },
