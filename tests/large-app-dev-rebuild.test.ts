@@ -133,7 +133,9 @@ for (const framework of ["react", "vue"] as const) {
     const fromUnits = async () => {
       const dir = join(root, ".hamur/dev/server")
       const newest = Math.max(...(await readdir(dir)).filter((name) => /^\d+$/.test(name)).map(Number))
-      return (await readFile(join(dir, String(newest), "index.mjs"), "utf8")).includes("/units/index.mjs")
+      return /^import "[^"]*\/units\/[^"]*index\.mjs"/.test(
+        await readFile(join(dir, String(newest), "index.mjs"), "utf8"),
+      )
     }
 
     beforeAll(async () => {

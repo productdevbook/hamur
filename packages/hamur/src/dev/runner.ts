@@ -554,8 +554,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
 
   /** macOS FSEvents reports a save tens of ms late, after Bun's dev bundler (its own watcher) may already have pushed the client update. */
   async function catchUp(page?: string): Promise<void> {
-    if (page !== undefined && spared(page)) return
-    await settled()
+    const held = () => page === undefined || !spared(page)
+    if (held()) await settled()
     const files = [...ssr.inputs].filter((file) => !file.includes("/node_modules/"))
     const times = await Promise.all(
       files.map((file) =>
@@ -571,7 +571,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       noticed.set(file, time)
       watcher?.notify(file)
     })
-    await settled()
+    // A save the watcher had not reported yet is one of the unhandled ones now, and may reach this page.
+    if (held()) await settled()
   }
 
   let shellUrl: URL | undefined

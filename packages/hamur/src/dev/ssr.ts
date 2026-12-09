@@ -487,12 +487,12 @@ export function createSsrWorkers(
     const number = ++count
     const outdir = join(serverDir, String(number))
     const entryFile = join(outdir, "index.mjs")
-    /** Where the process's source maps are: a unit generation's are in the store. */
+    /** Where the process's source maps are: a unit generation's are in its copy of the store. */
     let mapDir = outdir
     let whole = false
     building++
     try {
-      const store = files && (await units?.patch(files))
+      const store = files && (await units?.patch(files, outdir))
       if (store) {
         await mkdir(outdir, { recursive: true })
         await Bun.write(entryFile, `import ${q(store)}\n`)

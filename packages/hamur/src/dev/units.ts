@@ -1,4 +1,4 @@
-import { mkdir, rename, stat, writeFile } from "node:fs/promises"
+import { copyFile, link, mkdir, readdir, rename, rm, stat } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { realPath } from "../build/paths.ts"
@@ -12,9 +12,9 @@ type Import = Inputs[string]["imports"][number]
 
 /**
  * What a module of the last whole server build is in the unit store: `unit`, a file of its own that every importer
- * imports by its name; `runtime`, a CommonJS or JSON file that Bun loads by its path when the server runs; `inline`, a
- * module of another namespace (an asset, a query) or a file that is not a module of its own (a dropped stylesheet),
- * bundled into each unit that imports it.
+ * imports by its name, ESM or, for a CommonJS module, CommonJS; `runtime`, a JSON file that Bun loads by its path when
+ * the server runs; `inline`, a module of another namespace (an asset, a query) or a file that is not a module of its own
+ * (a dropped stylesheet), bundled into each unit that imports it.
  */
 export type UnitKind = "unit" | "runtime" | "inline"
 
@@ -23,6 +23,12 @@ const NAMESPACED = /^[a-z][\w-]*:/i
 const DRIVE = /^[a-z]:[\\/]/i
 const BATCH = 256
 const WRITES = 32
+/** The folder of the files a unit build emits besides its units, in the store and in each copy of it. */
+const ASSETS = "assets"
+/** The folder of the store's copies, one per generation that runs units. */
+const COPIES = ".generations"
+/** Copies made once the store is full, so that the next patches link only the files they wrote. */
+const SPARE_COPIES = 2
 /** The file of the whole build's entry, the one a generation's process imports. */
 export const ENTRY_UNIT = "index.mjs"
 
@@ -31,12 +37,15 @@ const isFileKey = (key: string) => !NAMESPACED.test(key) || DRIVE.test(key)
 export function unitKind(key: string, input: Inputs[string] | undefined): UnitKind {
   if (key.startsWith(VIRTUAL)) return "unit"
   if (!isFileKey(key)) return "inline"
-  if (input?.format === "cjs" || input?.format === "json") return "runtime"
-  return input?.format === "esm" ? "unit" : "inline"
+  if (input?.format === "json") return "runtime"
+  return input?.format === "esm" || input?.format === "cjs" ? "unit" : "inline"
 }
 
-/** The file name of a module's unit: the same for every build of the module, so a unit's importers never change with it. */
-export function unitName(key: string, entry: string): string {
+/**
+ * The file name of a module's unit: the same for every build of the module, so a unit's importers never change with it.
+ * A CommonJS module's unit is a `.cjs` file.
+ */
+export function unitName(key: string, entry: string, format?: string): string {
   if (key === entry) return ENTRY_UNIT
   const path = key.slice(key.startsWith(VIRTUAL) ? VIRTUAL.length : 0).split("?")[0]!
   const stem =
@@ -44,7 +53,7 @@ export function unitName(key: string, entry: string): string {
       .replace(/\.[^.]*$/, "")
       .replace(/[^\w.-]/g, "_")
       .slice(0, 40) || "module"
-  return `${stem}-${Bun.hash(key).toString(36)}.mjs`
+  return `${stem}-${Bun.hash(key).toString(36)}.${format === "cjs" ? "cjs" : "mjs"}`
 }
 
 const targetOf = (entry: Import) => entry.entryPoint ?? entry.path
@@ -55,6 +64,30 @@ export const importSignature = (imports: readonly Import[]) =>
     .map((entry) => `${entry.kind}\0${entry.original ?? entry.path}`)
     .sort()
     .join("\n")
+
+/**
+ * How a unit links each import of its own module and of the modules it bundles: the import as written, the module it
+ * leads to and that module's format and kind. A unit with the same sources links to other files once this changes, as
+ * when a file next to a folder's `index.ts` takes its imports or an import's target turns from CommonJS to ESM.
+ */
+export function linkSignature(inputs: Inputs, key: string): string {
+  const lines: string[] = []
+  const seen = new Set<string>()
+  const queue = [key]
+  while (queue.length) {
+    const at = queue.pop()!
+    if (seen.has(at)) continue
+    seen.add(at)
+    for (const entry of inputs[at]?.imports ?? []) {
+      const target = targetOf(entry)
+      const input = inputs[target]
+      const kind = input === undefined ? "outside" : unitKind(target, input)
+      lines.push(`${at}\0${entry.kind}\0${entry.original ?? entry.path}\0${target}\0${input?.format ?? ""}\0${kind}`)
+      if (kind === "inline") queue.push(target)
+    }
+  }
+  return lines.sort().join("\n")
+}
 
 /** `inputs` of a build that ran in `cwd`, with every file named by its absolute path: the runner changes its directory once. */
 export function absoluteInputs(inputs: Inputs, cwd: string): Inputs {
@@ -153,11 +186,22 @@ interface Built {
   code: string
   map: string | undefined
   exports: string[]
+  format: string | undefined
+}
+
+/** A copy of the store, made of links, that one generation runs. */
+interface Copy {
+  dir: string
+  /** The folder of the generation that runs it: the copy is free once that folder is gone. */
+  owner: string | undefined
+  /** The store's files written since the copy was last brought up to date; `undefined` for every file. */
+  stale: Set<string> | undefined
 }
 
 interface UnitRecord {
   exports: string[]
-  imports: string
+  /** See `linkSignature`. */
+  links: string
   format: string | undefined
   /** Each file the unit was built from, with the stamp it had before the build read it. */
   sources: Array<[string, string]>
@@ -174,12 +218,30 @@ export interface UnitStore {
    */
   lazyRoots(files: string[]): Set<string> | undefined
   /**
-   * Builds again the units the saved `files` reach, with every virtual module, and writes them to the store. Returns the
-   * entry to run, or `undefined` when only a whole build serves the edit: a file the last whole build did not load, an
-   * import added or removed, an export removed, a module's format changed, or a store not complete. Throws the build
-   * error of a file that does not compile; the next patch builds that file's units again with its own.
+   * Builds again the units the saved `files` reach, with every virtual module, writes them to the store, and returns the
+   * entry of a copy of the store for the generation whose folder is `owner`: a generation that still serves keeps loading
+   * its own units, and the copy is used again once `owner` is removed. `undefined` when only a whole build serves the
+   * edit: a file the last whole build did not load, an import added or removed, an export removed, a module's format
+   * changed, a unit that could not be written, or a store not complete. Throws the build error of a file that does not
+   * compile; the next patch builds that file's units again with its own.
    */
-  patch(files: string[]): Promise<string | undefined>
+  patch(files: string[], owner: string): Promise<string | undefined>
+}
+
+const exists = (path: string) =>
+  stat(path).then(
+    () => true,
+    () => false,
+  )
+
+/** Runs `work` on every item, `WRITES` at a time. */
+async function each<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
+  let next = 0
+  await Promise.all(
+    Array.from({ length: WRITES }, async () => {
+      while (next < items.length) await work(items[next++]!)
+    }),
+  )
 }
 
 const stampOf = (file: string) =>
@@ -216,6 +278,7 @@ export function createUnitStore(
   /** Units of a patch that failed, so a later one never serves them as they were before it. */
   const failed = new Set<string>()
   let turn: Promise<unknown> = Promise.resolve()
+  const copies: Copy[] = []
   /** Each importer's imports by kind and specifier, then by specifier alone; filled as a build asks. */
   let lookup = new Map<string, Map<string, Import>>()
 
@@ -251,11 +314,12 @@ export function createUnitStore(
 
   /** Resolves each import as the whole build did; one that leads out of the graph is bundled in. */
   function unitPlugin(graph: Inputs): Bun.BunPlugin {
-    const link = (target: string | undefined, attributes = false) => {
+    const linked = (target: string | undefined, attributes = false) => {
       if (target === undefined) return undefined
       const kind = unitKind(target, graph[target])
       if (kind === "runtime") return { path: target, external: true }
-      if (kind === "unit" && !attributes) return { path: `./${unitName(target, entry)}`, external: true }
+      if (kind === "unit" && !attributes)
+        return { path: `./${unitName(target, entry, graph[target]?.format)}`, external: true }
       return undefined
     }
     return {
@@ -265,23 +329,33 @@ export function createUnitStore(
           if (args.kind === "entry-point-build" || args.kind === "entry-point-run") return undefined
           const from = keyOfImporter(args.importer)
           const found = from === undefined ? undefined : importOf(graph, from, args.path, args.kind)
-          if (!found) return link(unlisted(graph, args.path, args.importer))
+          if (!found) return linked(unlisted(graph, args.path, args.importer))
           if (found.external && found.entryPoint === undefined) return { path: found.path, external: true }
-          return link(targetOf(found), !!found.with)
+          return linked(targetOf(found), !!found.with)
         })
       },
     }
   }
 
-  async function build(graph: Inputs, keys: string[]): Promise<{ built: Map<string, Built>; inputs: Inputs }> {
+  /** Runs `work` after every store write and patch before it: the store has one writer at a time. */
+  function exclusive<T>(work: () => Promise<T>): Promise<T> {
+    const next = turn.then(work)
+    turn = next.catch(() => {})
+    return next
+  }
+
+  async function buildGroup(graph: Inputs, keys: string[], format: "esm" | "cjs") {
     const base = config()
     const output = await runBuild(
       {
         ...base,
         entrypoints: keys.map(specifierOf),
         outdir: undefined,
+        format,
         splitting: false,
-        naming: { entry: "[dir]/[name]-[hash].[ext]" },
+        naming: { entry: "[dir]/[name]-[hash].[ext]", asset: `${ASSETS}/[name]-[hash].[ext]` },
+        // As in the whole build, where every chunk sits next to the `assets` folder: a unit sits at the root of the store.
+        publicPath: "./",
         sourcemap: "inline",
         metafile: true,
         plugins: [unitPlugin(graph), ...(base.plugins ?? [])],
@@ -292,7 +366,12 @@ export function createUnitStore(
     const cwd = process.cwd()
     const metafile = output.metafile!
     const built = new Map<string, Built>()
+    const assets = new Map<string, Blob>()
     for (const artifact of output.outputs) {
+      if (artifact.kind === "asset") {
+        assets.set(artifact.path.replace(/^\.\//, ""), artifact)
+        continue
+      }
       if (artifact.kind !== "entry-point") continue
       const meta = metafile.outputs[artifact.path] ?? metafile.outputs[artifact.path.replace(/^\.\//, "")]
       if (meta?.entryPoint === undefined) continue
@@ -300,31 +379,99 @@ export function createUnitStore(
       const map = encoded === undefined ? undefined : decodeInlineMap(encoded)
       if (map) map.sources = map.sources.map((source) => (isFileKey(source) ? resolve(cwd, source) : source))
       const key = isFileKey(meta.entryPoint) ? resolve(cwd, meta.entryPoint) : meta.entryPoint
-      built.set(key, { code, map: map && JSON.stringify(map), exports: meta.exports })
+      built.set(key, { code, map: map && JSON.stringify(map), exports: meta.exports, format })
     }
-    return { built, inputs: absoluteInputs(metafile.inputs, cwd) }
+    return { built, assets, inputs: absoluteInputs(metafile.inputs, cwd) }
   }
 
-  async function write(built: Map<string, Built>): Promise<void> {
-    await mkdir(dir, { recursive: true })
-    const files: Array<[string, string]> = []
-    for (const [key, unit] of built) {
-      const name = unitName(key, entry)
-      if (unit.map === undefined) files.push([name, unit.code])
-      else files.push([name, `${unit.code}\n//# sourceMappingURL=${name}.map\n`], [`${name}.map`, unit.map])
+  /** Builds the units of `keys`: the CommonJS ones in a CommonJS build, so that `define` and the plugins reach them too. */
+  async function build(graph: Inputs, keys: string[]) {
+    const built = new Map<string, Built>()
+    const assets = new Map<string, Blob>()
+    const inputs: Inputs = {}
+    const cjs = keys.filter((key) => graph[key]?.format === "cjs")
+    const esm = keys.filter((key) => graph[key]?.format !== "cjs")
+    for (const [format, group] of [
+      ["esm", esm],
+      ["cjs", cjs],
+    ] as const) {
+      if (!group.length) continue
+      const result = await buildGroup(graph, group, format)
+      for (const [key, unit] of result.built) built.set(key, unit)
+      for (const [path, asset] of result.assets) assets.set(path, asset)
+      Object.assign(inputs, result.inputs)
     }
-    let next = 0
-    // A generation that serves may load a unit for the first time while another is written: each file appears whole.
-    await Promise.all(
-      Array.from({ length: WRITES }, async () => {
-        while (next < files.length) {
-          const [name, text] = files[next++]!
-          const temporary = join(dir, `.${name}.tmp`)
-          await writeFile(temporary, text)
-          await rename(temporary, join(dir, name))
-        }
-      }),
-    )
+    return { built, assets, inputs }
+  }
+
+  let temporaries = 0
+  /** Writes `text` to `path` through a file of its own name, so that the file appears whole; tries twice. */
+  async function put(path: string, text: string | Blob): Promise<boolean> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const temporary = join(dirname(path), `.${basename(path)}.${++temporaries}.tmp`)
+      try {
+        await Bun.write(temporary, text)
+        await rename(temporary, path)
+        return true
+      } catch {}
+    }
+    return false
+  }
+
+  /** Writes the units and the files they emitted; returns the units, by key, that could not be written. */
+  async function write(built: Map<string, Built>, assets: Map<string, Blob>): Promise<Set<string>> {
+    await mkdir(join(dir, ASSETS), { recursive: true })
+    const files: Array<[string | undefined, string, string | Blob]> = []
+    for (const [path, asset] of assets) files.push([undefined, path, asset])
+    for (const [key, unit] of built) {
+      const name = unitName(key, entry, unit.format)
+      if (unit.map === undefined) files.push([key, name, unit.code])
+      else files.push([key, name, `${unit.code}\n//# sourceMappingURL=${name}.map\n`], [key, `${name}.map`, unit.map])
+    }
+    const unwritten = new Set<string>()
+    let assetsLost = false
+    await each(files, async ([key, name, text]) => {
+      for (const copy of copies) copy.stale?.add(name)
+      if (await put(join(dir, name), text)) return
+      if (key === undefined) assetsLost = true
+      else unwritten.add(key)
+    })
+    return assetsLost ? new Set(built.keys()) : unwritten
+  }
+
+  /** Links into `copy`, which no generation runs, each file of the store written since its last refresh, or every one. */
+  async function refresh(copy: Copy): Promise<void> {
+    let names = copy.stale && [...copy.stale]
+    if (!names) {
+      await rm(copy.dir, { recursive: true, force: true })
+      names = [
+        ...(await readdir(dir)).filter((name) => !name.startsWith(".") && name !== ASSETS),
+        ...(await readdir(join(dir, ASSETS))).filter((name) => !name.startsWith(".")).map((name) => join(ASSETS, name)),
+      ]
+    }
+    await mkdir(join(copy.dir, ASSETS), { recursive: true })
+    await each(names, async (name) => {
+      const from = join(dir, name)
+      const to = join(copy.dir, name)
+      await rm(to, { force: true })
+      await link(from, to).catch(() => copyFile(from, to))
+    })
+    copy.stale = new Set()
+  }
+
+  /** A copy of the store as it is now that no generation runs; a new one when every copy is taken. */
+  async function freeCopy(): Promise<Copy> {
+    let copy: Copy | undefined
+    for (const candidate of copies)
+      if (candidate.owner === undefined || !(await exists(candidate.owner))) {
+        copy = candidate
+        break
+      }
+    if (!copy)
+      copies.push((copy = { dir: join(dir, COPIES, String(copies.length)), owner: undefined, stale: undefined }))
+    copy.owner = undefined
+    await refresh(copy)
+    return copy
   }
 
   const sourceStamps = (graph: Inputs, key: string) =>
@@ -336,7 +483,7 @@ export function createUnitStore(
     const known = records.get(key)
     if (!known || key.startsWith(VIRTUAL)) return false
     const input = graph[key]!
-    if (known.format !== input.format || known.imports !== importSignature(input.imports)) return false
+    if (known.format !== input.format || known.links !== linkSignature(graph, key)) return false
     const files = unitSources(graph, key)
     if (files.length !== known.sources.length || files.some((file, index) => known.sources[index]![0] !== file))
       return false
@@ -344,19 +491,26 @@ export function createUnitStore(
     return stamps.every((stamp, index) => stamp === known.sources[index]![1])
   }
 
-  async function store(graph: Inputs, keys: string[]): Promise<void> {
+  /** Builds and writes the units of `keys` for the graph of `at`, unless a newer graph came first; returns those not written. */
+  async function store(graph: Inputs, keys: string[], at: number): Promise<string[]> {
+    if (at !== version) return []
     const sources = new Map(await Promise.all(keys.map(async (key) => [key, await sourceStamps(graph, key)] as const)))
     const result = await build(graph, keys)
-    await write(result.built)
+    if (at !== version) return []
+    const unwritten = await write(result.built, result.assets)
     for (const [key, unit] of result.built) {
-      const input = graph[key]!
+      if (unwritten.has(key)) {
+        records.delete(key)
+        continue
+      }
       records.set(key, {
         exports: unit.exports,
-        imports: importSignature(input.imports),
-        format: input.format,
+        links: linkSignature(graph, key),
+        format: graph[key]!.format,
         sources: sources.get(key) ?? [],
       })
     }
+    return [...unwritten]
   }
 
   async function sync(graph: Inputs, at: number): Promise<boolean> {
@@ -371,15 +525,31 @@ export function createUnitStore(
     }
     // The entry goes last, so the store's index.mjs exists only once every unit it imports does.
     stale.sort((a, b) => Number(a === entry) - Number(b === entry))
+    let missing: string[] = []
     for (let start = 0; start < stale.length; start += BATCH) {
       await quiet()
       if (at !== version) return false
-      await store(graph, stale.slice(start, start + BATCH))
+      const batch = stale.slice(start, start + BATCH)
+      missing.push(...(await exclusive(() => store(graph, batch, at))))
+    }
+    if (missing.length && at === version) {
+      await quiet()
+      const again = missing
+      missing = await exclusive(() => store(graph, again, at))
+    }
+    if (at !== version || missing.length) return false
+    while (copies.length < SPARE_COPIES) {
+      await quiet()
+      await exclusive(async () => {
+        const copy: Copy = { dir: join(dir, COPIES, String(copies.length)), owner: undefined, stale: undefined }
+        copies.push(copy)
+        await refresh(copy).catch(() => {})
+      })
     }
     return at === version
   }
 
-  async function patch(files: string[]): Promise<string | undefined> {
+  async function patch(files: string[], owner: string): Promise<string | undefined> {
     const graph = inputs
     if (!graph || disabled || !ready) return undefined
     const keys: string[] = [...failed]
@@ -414,11 +584,22 @@ export function createUnitStore(
       if (!known || known.exports.some((name) => !unit.exports.includes(name))) return undefined
     }
     if (graph !== inputs) return undefined
-    await write(result.built)
-    for (const [key, unit] of result.built)
-      records.set(key, { ...records.get(key)!, exports: unit.exports, sources: sources.get(key) ?? [] })
+    const unwritten = await write(result.built, result.assets)
+    for (const [key, unit] of result.built) {
+      if (unwritten.has(key)) records.delete(key)
+      else records.set(key, { ...records.get(key)!, exports: unit.exports, sources: sources.get(key) ?? [] })
+    }
+    // The store lacks these units now, so the whole build that serves the edit is followed by a fill that writes them.
+    if (unwritten.size) return undefined
     failed.clear()
-    return join(dir, ENTRY_UNIT)
+    try {
+      const copy = await freeCopy()
+      await mkdir(owner, { recursive: true })
+      copy.owner = owner
+      return join(copy.dir, ENTRY_UNIT)
+    } catch {
+      return undefined
+    }
   }
 
   return {
@@ -474,10 +655,6 @@ export function createUnitStore(
       }
       return found
     },
-    patch(files) {
-      const next = turn.then(() => patch(files))
-      turn = next.catch(() => {})
-      return next
-    },
+    patch: (files, owner) => exclusive(() => patch(files, owner)),
   }
 }
