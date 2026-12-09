@@ -1,6 +1,6 @@
 import { component$ } from "@qwik.dev/core"
-import { Caught } from "../components/caught.tsx"
-import { Counter } from "../components/counter.tsx"
+import { Caught } from "#app/components/caught.tsx"
+import { Counter } from "#app/components/counter.tsx"
 
 export const meta = { scripts: false }
 

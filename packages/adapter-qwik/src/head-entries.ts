@@ -20,14 +20,10 @@ export function recordServed(head: Head, id: string, input: HeadInput): void {
   map.set(id, input)
 }
 
-/** The input without what JSON cannot carry: a function `titleTemplate` and a script whose `innerHTML` is a function. */
+/** The input without what JSON cannot carry: a script whose `innerHTML` is a function. */
 function carried(input: HeadInput): HeadInput {
-  const { titleTemplate, script, ...rest } = input
-  return {
-    ...rest,
-    ...(typeof titleTemplate === "string" ? { titleTemplate } : {}),
-    ...(script ? { script: script.filter((item) => typeof item.innerHTML !== "function") } : {}),
-  }
+  const { script, ...rest } = input
+  return { ...rest, ...(script ? { script: script.filter((item) => typeof item.innerHTML !== "function") } : {}) }
 }
 
 /** The script that carries the inputs the render's `useHead` calls gave; `""` when there were none. */

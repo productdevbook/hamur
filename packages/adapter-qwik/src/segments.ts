@@ -6,8 +6,10 @@ import { addDevServerHandler, useHamur } from "hamur/kit"
 import {
   builtClient,
   builtPublicPath,
+  clientComponentsOf,
   freshState,
   mappingOf,
+  setClientComponents,
   setMapping,
   setSourceDirs,
   type Segment,
@@ -18,6 +20,7 @@ import { SEGMENT, segmentPath } from "./optimize.ts"
 const NAMESPACE = "hamur-qwik"
 const DEV_MODULE = join(import.meta.dir, "dev.ts")
 const SYMBOL_PATH = /^\/_hamur\/qwik\/(\w+)\.js$/
+const CLIENT_COMPONENTS = /^@hamur\/adapter-qwik\/client-components$/
 const SYMBOL_HEADERS = { "content-type": "text/javascript", "cache-control": "no-store" }
 
 /**
@@ -79,6 +82,15 @@ function manifestModule(ctx: AdapterBuildContext): string {
   return `export const manifest = ${JSON.stringify(manifest ?? { manifestHash: "", mapping: {} })};\nexport const publicPath = ${JSON.stringify(builtPublicPath(ctx.buildDir) ?? "")};\n`
 }
 
+/** Where the registry of the client-only components lives: under `client-components`, where the build resolves an import of a component's file to the file itself. */
+const registryFile = (buildDir: string): string => join(buildDir, "client-components", "registry.js")
+
+/** `name → () => import(file)` of every client-only component, which a page the server rendered uses to load one by the name its markup carries. */
+const registryModule = (buildDir: string): string =>
+  `export default {\n${clientComponentsOf(buildDir)
+    .map(({ name, file }) => `  ${JSON.stringify(name)}: () => import(${JSON.stringify(file)}),\n`)
+    .join("")}};\n`
+
 /** Answers `@qwik.dev/core/build` and `@hamur/adapter-qwik/manifest` in every build, and the segment modules from memory in a client build. */
 export function segmentsPlugin(ctx: AdapterBuildContext): BunPlugin {
   const state = freshState(ctx)
@@ -91,6 +103,19 @@ export function segmentsPlugin(ctx: AdapterBuildContext): BunPlugin {
         path: "manifest",
         namespace: NAMESPACE,
       }))
+      build.onResolve({ filter: CLIENT_COMPONENTS }, () =>
+        server
+          ? { path: "client-components", namespace: NAMESPACE }
+          : { path: registryFile(ctx.buildDir), namespace: "file" },
+      )
+      build.onLoad({ filter: /^client-components$/, namespace: NAMESPACE }, () => ({
+        loader: "js",
+        contents: "export default {};\n",
+      }))
+      if (!server)
+        build.onLoad({ filter: /[\\/]client-components[\\/]registry\.js$/, namespace: "file" }, ({ path }) =>
+          path === registryFile(ctx.buildDir) ? { loader: "js", contents: registryModule(ctx.buildDir) } : undefined,
+        )
       build.onLoad({ filter: /^(?:build|manifest)$/, namespace: NAMESPACE }, ({ path }) => ({
         loader: "js",
         contents:
@@ -118,6 +143,8 @@ export const qwikHooks: NonNullable<Adapter["hooks"]> = {
   "modules:done": () => {
     const { buildDir, srcDir, layers, dev, app } = useHamur().options
     setSourceDirs(buildDir, [srcDir, ...layers.map((layer) => layer.srcDir)])
+    const hamur = useHamur()
+    setClientComponents(buildDir, () => hamur.clientComponents ?? [])
     if (!dev) return
     addDevServerHandler({
       route: "/_hamur/qwik",

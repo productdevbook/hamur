@@ -13,7 +13,8 @@ import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const RUNTIME = join(import.meta.dir, "../runtime/dynamic.ts")
 const SCRIPT = /\.[cm]?[jt]sx?$/
-const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
+const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte|mdx)$/
+const FROM_DISK = /\.(?:[cm]?[jt]sx?|mdx)$/
 const CALL = /\bimport\s*\(/
 const IGNORE = /\/\*\s*@(?:hamur|vite)-ignore\s*\*\//
 const EXTENSION = /\.[A-Za-z0-9]+$/
@@ -120,7 +121,7 @@ export function dynamicImportStep(hamur: HamurContext, target: BuildTarget): Cha
     name: "hamur:dynamic-import",
     files: SCRIPT,
     code: CALL,
-    sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : SCRIPT).test(path),
+    sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : FROM_DISK).test(path),
     transform(code, { path }) {
       const out = rewriteDynamicImports(code, path)
       if (target === "client" && sourceFile(path)) {

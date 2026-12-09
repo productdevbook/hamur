@@ -56,6 +56,59 @@ describe("locateJsx (the source locator)", () => {
     const once = locateJsx(source, FILE)
     expect(locateJsx(once, FILE)).toBe(once)
   })
+
+  test("a component written inside a template literal is left as written", () => {
+    const source = [
+      "const sample = `",
+      "export default function Card() {",
+      '  return <div className="card">Hi</div>',
+      "}",
+      "const Small = () => <b>x</b>",
+      "`",
+      "",
+      "export default function Home() {",
+      '  return <pre id="sample">{sample}</pre>',
+      "}",
+      "",
+    ].join("\n")
+    expect(locateJsx(source, FILE)).toBe(source.replace("<pre", `<pre data-hamur-src="${FILE}:9:10"`))
+  })
+
+  test("a component written inside a comment or a string is left as written", () => {
+    const source = [
+      "/*",
+      "function Old() {",
+      "  return <i>x</i>",
+      "}",
+      "*/",
+      "const text = 'a \\",
+      "function Str() { return <u>x</u> }'",
+      "export default function Page() {",
+      "  return <main />",
+      "}",
+      "",
+    ].join("\n")
+    expect(count(locateJsx(source, FILE))).toBe(1)
+    expect(locateJsx(source, FILE)).toContain(`<main data-hamur-src="${FILE}:9:10" />`)
+  })
+
+  test("code inside a `${}` of a template is still located, the template text around it is not", () => {
+    const source = [
+      "const sample = `a",
+      "${",
+      "function Inner() {",
+      "  return <i>x</i>",
+      "}",
+      "}",
+      "function Text() {",
+      "  return <b>x</b>",
+      "}`",
+      "",
+    ].join("\n")
+    const located = locateJsx(source, FILE)
+    expect(count(located)).toBe(1)
+    expect(located).toContain(`<i data-hamur-src="${FILE}:4:10">`)
+  })
 })
 
 describe("the adapter's transforms", () => {

@@ -256,6 +256,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W0248](/errors/HAMUR_W0248) | A page does not have one h1 |  |
 | [HAMUR_W0249](/errors/HAMUR_W0249) | A noindex page is listed in the sitemap |  |
 | [HAMUR_W0250](/errors/HAMUR_W0250) | npm search is unavailable |  |
+| [HAMUR_E0251](/errors/HAMUR_E0251) | Bun is older than Hamur supports |  |
 
 ## Scan, build and dev (1001 – 1999)
 
@@ -617,6 +618,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W2083](/errors/HAMUR_W2083) | server.http3 is on and the build finds no TLS |  |
 | [HAMUR_E2084](/errors/HAMUR_E2084) | HTTP/3 is on and the server has no TLS |  |
 | [HAMUR_E2085](/errors/HAMUR_E2085) | HTTP/3 is on and the server listens on a Unix socket |  |
+| [HAMUR_E2086](/errors/HAMUR_E2086) | Node is older than the server supports |  |
 
 ## Client and shared app code (3001 – 3999)
 

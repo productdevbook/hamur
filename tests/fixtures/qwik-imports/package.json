@@ -1,0 +1,9 @@
+{
+  "name": "qwik-imports",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*",
+    "#shared/*": "./shared/*"
+  }
+}

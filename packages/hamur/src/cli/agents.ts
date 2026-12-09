@@ -1,19 +1,10 @@
 import { mkdir, readFile, stat } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
+import { ADAPTER_NAMES } from "../adapter/load.ts"
 import { CliError } from "./types.ts"
 
 export const BEGIN = "<!-- hamur:begin -->"
 export const END = "<!-- hamur:end -->"
-
-const LIBRARY_NAMES: Record<string, string> = {
-  react: "React",
-  vue: "Vue",
-  preact: "Preact",
-  svelte: "Svelte",
-  solid: "Solid",
-  html: "HTML",
-  angular: "Angular",
-}
 
 /** The block with its markers, lines joined by `\n`. */
 export function agentsBlock(framework: string, manager: string): string {
@@ -23,7 +14,7 @@ export function agentsBlock(framework: string, manager: string): string {
     "",
     "## Hamur",
     "",
-    `This app runs on Hamur with ${LIBRARY_NAMES[framework] ?? framework} (\`${adapter}\`).`,
+    `This app runs on Hamur with ${ADAPTER_NAMES[framework as keyof typeof ADAPTER_NAMES] ?? framework} (\`${adapter}\`).`,
     "",
     "- Read `node_modules/hamur/docs/agents/hamur.md` first, then the page of your topic in `node_modules/hamur/docs/`. They match the installed version.",
     "- Pages are `app/pages/`, layouts `app/layouts/`, a page's data is its `x.load.ts`, server code is `server/` as `defineHandler`. `app/` holds no server code.",

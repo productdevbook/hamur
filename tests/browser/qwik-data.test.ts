@@ -208,4 +208,41 @@ browserDescribe("qwik · data, state, head and boundaries", () => {
     expect(page.documents.length).toBe(1)
     expect(thrown(page)).toEqual([])
   })
+
+  browserTest(
+    "Retry of a route boundary shows the page once it no longer throws, and the boundary again while it does",
+    target,
+    async (page) => {
+      const token = () => page.evaluate<string>(`document.querySelector("#retry-token")?.textContent ?? ""`)
+      await page.gotoScriptFree("/retry")
+      await page.waitForLines(["Retry page", "useError: none"])
+      await page.click("Break the retry page")
+      await page.waitForLines(["Retry boundary"], ["Retry page"])
+      const first = await page.waitFor(token, Boolean, "the boundary's token")
+
+      await page.click("Retry unmended")
+      await page.waitFor(token, (text) => text !== "" && text !== first, "a new boundary after the page threw again")
+      await page.waitForLines(["Retry boundary"], ["Retry page"])
+
+      await page.click("Mend and retry")
+      await page.waitForLines(["Retry page", "useError: none"], ["Retry boundary"])
+      expect(page.documents.length).toBe(1)
+      expect(thrown(page)).toEqual([])
+    },
+  )
+
+  browserTest(
+    "a string titleTemplate of a parent route stays in the browser's head across a navigation",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/shell/one")
+      await page.waitForLines(["Shell one"])
+      expect(await page.title()).toBe("One | Shell")
+      await page.click("Go to two")
+      await page.waitForLines(["Shell two"], ["Shell one"])
+      await page.waitFor(page.title, (title) => title === "Two | Shell", "the title through the parent's template")
+      expect(page.documents.length).toBe(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
 })

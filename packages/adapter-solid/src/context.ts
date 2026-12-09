@@ -443,7 +443,7 @@ export function Outlet(props: { context?: unknown; name?: string } = {}): unknow
   if (!level) throw new Error("Outlet must be rendered inside a Hamur app")
   const above = useContext(OutletValueContext)
   const owner = () => level.state().components[level.index]
-  if (isDev && props.name === undefined) noteOutlet(owner()?.id)
+  if (isDev && props.name === undefined) noteOutlet(untrack(owner)?.id)
   const last = createMemo(() => level.index >= level.state().components.length - 1)
   const slot = createMemo(() => {
     const name = props.name

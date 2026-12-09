@@ -33,7 +33,7 @@ Focus, keyboard, ARIA and state written once, below the framework, with a thin a
   <a href="https://discord.hamur.dev"><img alt="Discord" src="https://img.shields.io/badge/Discord-join-e8590c?style=flat&labelColor=161616" /></a>
 </p>
 
-A full-stack web framework for Bun, for React, Vue, Preact, Svelte, Solid and plain HTML: file routing, data loading, server handlers, head and SEO, with zero runtime dependencies. It deploys to Bun, Node, Cloudflare Workers or a static host. See what people build with it on the [Showcase](https://showcase.hamur.dev).
+A full-stack web framework for Bun, for React, Vue, Preact, Svelte, Solid, Angular and plain HTML: file routing, data loading, server handlers, head and SEO, with zero runtime dependencies. It deploys to Bun, Node, Cloudflare Workers or a static host. See what people build with it on the [Showcase](https://showcase.hamur.dev).
 
 Claude Code and Codex can move your app to Hamur, answer questions about it, clean the app up after the move and report a bug:
 

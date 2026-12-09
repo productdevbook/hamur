@@ -15,6 +15,7 @@ import {
 
 export type Library = "react" | "vue" | "preact" | "svelte" | "solid" | "html"
 
+// The libraries a module ships tests for: the ones with a mount in @hamur/test-utils or a plain HTML app.
 const LIBRARIES: Library[] = ["react", "vue", "preact", "svelte", "solid", "html"]
 /** Room past `setupTimeout` for the teardown of a start that did not answer, as `setup` leaves. */
 const HOOK_MARGIN_MS = 10_000
