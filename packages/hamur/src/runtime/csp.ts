@@ -17,11 +17,17 @@ const STYLE_SOURCE_DIRECTIVES = ["style-src", "style-src-elem"]
 export interface DocumentSources {
   nonce?: string
   hashes?: readonly string[]
+  /** The hashes of the inline styles the head wrote, for a `style-src` that does not allow `'unsafe-inline'`. */
+  styleHashes?: readonly string[]
   integrity?: readonly string[]
 }
 
 /** The policy text of one document; `meta` leaves out what a `<meta>` policy ignores. */
-export function cspPolicy(csp: ResolvedCsp, { nonce, hashes, integrity }: DocumentSources, meta = false): string {
+export function cspPolicy(
+  csp: ResolvedCsp,
+  { nonce, hashes, styleHashes, integrity }: DocumentSources,
+  meta = false,
+): string {
   const parts: string[] = []
   for (const [name, list] of Object.entries(csp.directives)) {
     if (meta && META_IGNORED_DIRECTIVES.includes(name)) continue
@@ -37,8 +43,10 @@ export function cspPolicy(csp: ResolvedCsp, { nonce, hashes, integrity }: Docume
           values.add("'strict-dynamic'")
         }
       }
-    } else if (STYLE_SOURCE_DIRECTIVES.includes(name) && nonce && !values.has("'unsafe-inline'"))
-      values.add(`'nonce-${nonce}'`)
+    } else if (STYLE_SOURCE_DIRECTIVES.includes(name) && !values.has("'unsafe-inline'")) {
+      if (nonce) values.add(`'nonce-${nonce}'`)
+      else for (const hash of styleHashes ?? []) values.add(hash)
+    }
     parts.push(values.size ? `${name} ${[...values].join(" ")}` : name)
   }
   return parts.join("; ")

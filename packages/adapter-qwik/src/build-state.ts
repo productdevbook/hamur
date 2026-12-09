@@ -58,3 +58,11 @@ export const setClientComponents = (buildDir: string, read: () => Array<{ name: 
 
 export const clientComponentsOf = (buildDir: string): Array<{ name: string; file: string }> =>
   clientComponents.get(buildDir)?.() ?? []
+
+const pageFiles = new Map<string, ReadonlySet<string>>()
+
+/** The files of the route table, recorded by `pages:extend` on the first scan and on each rescan of `hamur dev`. */
+export const setPageFiles = (buildDir: string, files: ReadonlySet<string>): void => void pageFiles.set(buildDir, files)
+
+export const pageFilesOf = (ctx: Pick<AdapterBuildContext, "buildDir">): ReadonlySet<string> | undefined =>
+  pageFiles.get(ctx.buildDir)

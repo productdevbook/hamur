@@ -111,6 +111,10 @@ test("a default-exported component$ gets the segment <file>_<folder>_component_<
   ).toBe(true)
 })
 
+test("a _ component file beside a page, with no default export, builds and renders", () => {
+  expect(html).toContain('id="editor"')
+})
+
 test("the library's .qwik.mjs is split again into segments of its own", () => {
   const library = segments().filter((segment) => segment.origin.endsWith("qwik-badge/dist/badge.qwik.mjs"))
   expect(library.length).toBeGreaterThan(1)

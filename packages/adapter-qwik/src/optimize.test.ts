@@ -5,7 +5,9 @@ import { readFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import type { AdapterBuildContext, TransformContext } from "hamur/adapter"
 import { diagnostic } from "hamur/kit"
-import { setSourceDirs, stateOf } from "./build-state.ts"
+import type { RouteRecord } from "hamur/kit"
+import { setPageFiles, setSourceDirs, stateOf } from "./build-state.ts"
+import { routeFiles } from "./segments.ts"
 import {
   SEGMENT,
   defaultExportFound,
@@ -321,6 +323,69 @@ test("a page, layout, app root or error page whose default export is not a compo
   ).toBe("no error")
 })
 
+test("only the route table's files and a reserved _ file under pages/ are checked as pages", async () => {
+  const root = await app()
+  const app_ = join(root, "app")
+  const plain = `export default function Plain() {\n  return <p>plain</p>\n}\n`
+  setPageFiles(
+    join(root, ".hamur"),
+    routeFiles([{ name: "about", path: "/about", file: join(app_, "pages/about.tsx"), children: [] }]),
+  )
+  expect(await failure(root, "app/pages/about.tsx", plain)).toBe(
+    diagnostic(
+      "HAMUR_E4705",
+      "app/pages/about.tsx: the default export of a Qwik page must be a component$ (found: function)",
+    ),
+  )
+  expect(await failure(root, "app/pages/_Editor.tsx", plain)).toBe("no error")
+  expect(await failure(root, "app/pages/about.test.tsx", plain)).toBe("no error")
+  expect(await failure(root, "app/pages/sub/_template.tsx", plain)).toBe(
+    diagnostic(
+      "HAMUR_E4705",
+      "app/pages/sub/_template.tsx: the default export of a Qwik page must be a component$ (found: function)",
+    ),
+  )
+  expect(await failure(root, "app/pages/_not-found.tsx", plain)).toBe(
+    diagnostic(
+      "HAMUR_E4705",
+      "app/pages/_not-found.tsx: the default export of a Qwik page must be a component$ (found: function)",
+    ),
+  )
+})
+
+test("the route table's files include children, slots, intercepts and the files a record points at", () => {
+  const record = (file: string, rest: Partial<RouteRecord> = {}): RouteRecord => ({
+    name: file,
+    path: `/${file}`,
+    file,
+    children: [],
+    ...rest,
+  })
+  const files = routeFiles([
+    record("/p/a.tsx", {
+      error: "/p/a.error.tsx",
+      children: [record("/p/a/b.tsx")],
+      slots: {
+        modal: {
+          routes: [record("/p/@modal/x.tsx")],
+          default: "/p/@modal/default.tsx",
+          intercepts: [record("/p/@modal/(.)y.tsx")],
+        },
+      },
+    }),
+  ])
+  expect([...files].sort()).toEqual(
+    [
+      "/p/@modal/(.)y.tsx",
+      "/p/@modal/default.tsx",
+      "/p/@modal/x.tsx",
+      "/p/a.error.tsx",
+      "/p/a.tsx",
+      "/p/a/b.tsx",
+    ].sort(),
+  )
+})
+
 test("the default-export reading covers each kind of value", () => {
   expect(defaultExportFound(`export default /*#__PURE__*/ componentQrl(q)`)).toBeUndefined()
   expect(defaultExportFound(`const P = /*#__PURE__*/ componentQrl(q);\nexport { P as default };`)).toBeUndefined()
@@ -331,6 +396,28 @@ test("the default-export reading covers each kind of value", () => {
   expect(defaultExportFound(`export default 4`)).toBe("number")
   expect(defaultExportFound(`export default null`)).toBe("other value")
   expect(defaultExportFound(`export const a = 1`)).toBe("undefined")
+})
+
+test("the default-export reading skips comments, strings and template text, and takes an export after a comment", () => {
+  expect(defaultExportFound(`/** Doc */ export default /*#__PURE__*/ componentQrl(x)`)).toBeUndefined()
+  expect(defaultExportFound(`*/ export default function A() {}`)).toBe("function")
+  expect(
+    defaultExportFound(`const s = "export default 1";\nexport default /*#__PURE__*/ componentQrl(x)`),
+  ).toBeUndefined()
+  expect(
+    defaultExportFound('const s = `a ${`b` + "}"} export default 1`;\nexport default componentQrl(x)'),
+  ).toBeUndefined()
+  expect(defaultExportFound(`export const a = 1 // export default 4`)).toBe("undefined")
+  expect(defaultExportFound(`/* export default 4 */\nexport const a = 1`)).toBe("undefined")
+  expect(defaultExportFound(`const re = /"/; x = a / b;\nexport default 4`)).toBe("number")
+  expect(
+    defaultExportFound(`/** Doc */ const P = /*#__PURE__*/ componentQrl(q);\n/** Doc */ export { P as default };`),
+  ).toBeUndefined()
+  expect(defaultExportFound(`/** Doc */ const P = () => 1;\nexport { P /* x */ as default };`)).toBe("function")
+  expect(
+    defaultExportFound(`/** Doc */ export const P = /*#__PURE__*/ componentQrl(q);\nexport default P;`),
+  ).toBeUndefined()
+  expect(defaultExportFound(`const s = "export { a as default }";\nexport const a = 1`)).toBe("undefined")
 })
 
 test("the dev client registers each segment of a page under its <displayName>_<hash> symbol and reloads when the module is evaluated again", async () => {
