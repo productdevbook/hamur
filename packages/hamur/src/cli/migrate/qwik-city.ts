@@ -12,6 +12,7 @@ import { isPlainObject } from "../../shared/merge.ts"
 import { suggest } from "../../shared/suggest.ts"
 import { exportsOf, sourceFile, specifierQuotes } from "./engine.ts"
 import { capital, code, exported, importedFrom, imports, namesOf, topLevel, used, withoutImports } from "./next.ts"
+import { MENU_READER } from "./qwik-menu.ts"
 import { attributesAt, qwikLinkHref, visible } from "./renames.ts"
 import { CONTINUES_AFTER, CONTINUES_BEFORE, ENDPOINT_METHODS, lift, routeOf } from "./sveltekit.ts"
 import type { FixResult, MigrationRow, MigrationSource, SourceFile } from "./types.ts"
@@ -562,6 +563,11 @@ function hamurConfig(file: SourceFile): FixResult {
   return { edits: [], left: [], files: [{ path: "hamur.config.ts", text }] }
 }
 
+/** The reader of the menus that moved to `app/content/menus/`: Qwik Router's `useContent().menu` as `menuOf(path)`. */
+function menuReader(): FixResult {
+  return { edits: [], left: [], files: [{ path: "app/utils/menu.ts", text: MENU_READER }] }
+}
+
 /** Compiler options `.hamur/tsconfig.json` sets, and those of a build that Hamur does not run. */
 const HAMUR_OPTIONS = new Set([
   "target",
@@ -885,7 +891,17 @@ export const qwikCity: MigrationSource = {
       { note: "a page that names its layout with `@` is `meta.layout` of the page; move it by hand" },
     ),
     ...routes("layout.{tsx,jsx}", ...moveTo({ root: "app/layouts/default.{ext}", below: "app/pages/{path}.{ext}" })),
-    ...routes("menu.md", ...moveTo({ root: "app/content/menus/index.md", below: "app/content/menus/{path}.md" })),
+    ...(["root", "below"] as const).map((place): MigrationRow => ({
+      match: { kind: "file", glob: place === "root" ? "src/routes/menu.md" : "src/routes/**/menu.md" },
+      hamur: code(place === "root" ? "app/content/menus/index.md" : "app/content/menus/{path}.md"),
+      status: "same",
+      note: "`app/utils/menu.ts` is written beside it: `menuOf(path)` gives the `ContentMenu` of the deepest folder of `path` that has a menu",
+      rewrite: {
+        kind: "move",
+        to: place === "root" ? "app/content/menus/index.md" : "app/content/menus/{path}.md",
+        transform: "menuReader",
+      },
+    })),
     {
       match: { kind: "file", glob: V1_ERRORS },
       hamur: code(`delete ${V1_ERRORS}`),
@@ -1027,7 +1043,7 @@ export const qwikCity: MigrationSource = {
         name: "useContent",
         hamur: `${code("useMarkdownPage()")} (${code(QWIK)})`,
         status: "manual",
-        note: "`headings` is the same and `menu` is a `.md` import of the folder's `menu.md`",
+        note: "`headings` is the same; `menu` is `menuOf(path)` of `app/utils/menu.ts`, which `--write` writes when the app has a `menu.md`",
       },
       {
         name: "ErrorBoundary",
@@ -1134,6 +1150,6 @@ export const qwikCity: MigrationSource = {
       note: "MDX runs the plugins of `markdown`; `remarkGfm` is `remark-gfm` listed there and `rehypeAutolinkHeadings` is `markdown.headingLinks`",
     })),
   ],
-  transforms: { layoutSlot, routeLoader, head, endpoint, hamurConfig, tsconfig, linkProps },
+  transforms: { layoutSlot, routeLoader, head, endpoint, hamurConfig, tsconfig, linkProps, menuReader },
   renames: { tilde, linkHref: qwikLinkHref, frontmatterMeta },
 }

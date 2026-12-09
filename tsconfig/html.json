@@ -89,6 +89,7 @@
     "../apps/web/samples/i18n/html",
     "../apps/web/samples/content/*.ts",
     "../apps/web/samples/content/app",
+    "../apps/web/samples/qwik-city",
     "../apps/web/samples/testing/html/test",
     "../apps/web/samples/testing/html/server",
     "../apps/web/samples/testing/html/hamur.config.ts",
