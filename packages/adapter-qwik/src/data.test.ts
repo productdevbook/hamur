@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
+import { diagnostic } from "hamur/kit"
 import { buildFixture, type Fixture } from "../../../tests/utils/app.ts"
 
 let fixture: Fixture
@@ -169,7 +170,10 @@ test("a function titleTemplate throws in the render with the message that names 
   const { response, html } = await page("/title-template")
   expect(response.status).toBe(200)
   expect(textOf(html, "template-error")).toBe(
-    "@hamur/adapter-qwik: useHead({ titleTemplate }) got a function, which the page cannot carry to the browser; use a string with %s",
+    diagnostic(
+      "HAMUR_E4709",
+      "@hamur/adapter-qwik: useHead({ titleTemplate }) got a function, which the page cannot carry to the browser; use a string with %s",
+    ),
   )
   expect(html).not.toContain("| fn")
 })

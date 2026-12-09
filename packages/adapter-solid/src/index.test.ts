@@ -90,6 +90,7 @@ const Missing = await load("Missing")
 const LateResource = await load("LateResource")
 const LateRejection = await load("LateRejection")
 const Teleports = await load("Teleports")
+const PortalWaits = await load("PortalWaits")
 const HandlerCase = await load("HandlerCase")
 const TimeCase = await load("TimeCase")
 const { Extra: TimeExtra } = await import("./test/TimeCase.tsx")
@@ -227,7 +228,7 @@ describe("render", () => {
 
   test("useRoute outside a Hamur app throws", () => {
     expect(() => renderToString(() => createComponent(Bare, {}))).toThrow(
-      "useRoute() must be called inside a Hamur app",
+      "HAMUR_E4302 useRoute() must be called inside a Hamur app",
     )
   })
 })
@@ -2018,6 +2019,22 @@ describe("renderComponent", () => {
     const { html } = await renderComponent(IslandCounter, { start: 2 }, islandContext())
     expect(html).toContain("count 2")
     expect(html).toMatch(/_hk="?i0-/)
+  })
+
+  test("a Link to a named route inside an island is HAMUR_E4303: an island ships no route table", async () => {
+    await expect(Promise.resolve().then(() => renderComponent(NamedLink, {}, islandContext()))).rejects.toThrow(
+      'HAMUR_E4303 Link to the route "blog-slug" cannot render in an island; give it a path',
+    )
+  })
+
+  test("a Portal whose children wait for data on the server is HAMUR_E4304", async () => {
+    const outcome = await Promise.resolve()
+      .then(() => render(context([{ id: "p", component: PortalWaits }])))
+      .then(
+        async (result) => text(result.body),
+        (error: unknown) => (error as Error).message,
+      )
+    expect(outcome).toContain("HAMUR_E4304 A Portal's children render synchronously on the server")
   })
 
   test("the island entry and the server entry meet the island contract", () => {

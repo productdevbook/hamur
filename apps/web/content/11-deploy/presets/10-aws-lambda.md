@@ -41,6 +41,7 @@ No `hamur deploy` command: it exits 1 for this preset. Zip or upload `.output/se
 - Does not run: WebSockets and `server.syncedState`, `server.pubsub`, streamed answers, `server.metrics`, image transforms at run time, Durable Object classes.
 - `tasks.runOnStart` fails the build; rate limits count per instance.
 - With `awsLambda.streaming: true`, streamed answers run (stable).
+- The server output (`.output/server/`) is at most 250 MiB uncompressed ([source](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)); `hamur build` warns above it (`HAMUR_W2087`).
 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).
 

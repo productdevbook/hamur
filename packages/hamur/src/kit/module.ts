@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -140,7 +141,8 @@ export async function modulesToJson(modules: readonly ModuleEntry[], path = "mod
         const ref = { [MODULE_REF]: file, export: name }
         return Array.isArray(raw) ? [ref, raw[1]] : ref
       }
-      throw new Error(
+      throw new DiagnosticError(
+        "HAMUR_E1291",
         `${path}[${index}] is a module no file exports; export it from a file of its own for a build in another process`,
       )
     }),
@@ -189,7 +191,7 @@ function toModule(value: unknown, label: string): HamurModule {
   }
   if (value !== null && typeof value === "object" && (!("setup" in value) || typeof value.setup === "function"))
     return value as HamurModule
-  throw new TypeError(`Module ${label} must be defineModule({ ... }) or a setup function`)
+  throw new DiagnosticError("HAMUR_E1290", `Module ${label} must be defineModule({ ... }) or a setup function`)
 }
 
 interface Loaded {
@@ -234,11 +236,14 @@ const idOf = (module: HamurModule): unknown => module.meta?.name ?? module
 async function loadEntry(hamur: HamurContext, raw: unknown): Promise<{ loaded: Loaded; listed: boolean }> {
   const [value, inline] = Array.isArray(raw) ? raw : [raw, undefined]
   if (typeof value === "string")
-    throw new TypeError(`Module ${JSON.stringify(value)} is a string; import the module and pass it`)
+    throw new DiagnosticError(
+      "HAMUR_E1290",
+      `Module ${JSON.stringify(value)} is a string; import the module and pass it`,
+    )
   const source = importSource(value)
   const module = toModule(value, source?.specifier ?? "(inline module)")
   if ((module.meta?.configKey ?? module.meta?.name) === "authz")
-    throw new Error('module name "authz" is reserved by the core')
+    throw new DiagnosticError("HAMUR_E1273", 'module name "authz" is reserved by the core')
   const install = installOf(hamur)
   const known = install.byId.get(idOf(module))
   if (known) return { loaded: known, listed: true }
@@ -280,7 +285,10 @@ async function readDependencies(hamur: HamurContext, loaded: Loaded, found: Load
     if (!target) {
       if (dep.module === undefined) {
         if (dep.optional) continue
-        throw new Error(`Module "${loaded.label}" needs "${key}"; add it to modules in hamur.config.ts`)
+        throw new DiagnosticError(
+          "HAMUR_E1292",
+          `Module "${loaded.label}" needs "${key}"; add it to modules in hamur.config.ts`,
+        )
       }
       const from = definedIn.get(loaded.module) ?? loaded.file
       if (from !== undefined && moduleFile(dep.module) === undefined) await readImportSources(from)
@@ -305,7 +313,10 @@ function orderOf(roots: Loaded[], skip: (loaded: Loaded) => boolean): Loaded[] {
     if (done.has(loaded) || skip(loaded)) return
     const at = stack.indexOf(loaded)
     if (at >= 0)
-      throw new Error(`Modules depend on each other: ${[...stack.slice(at), loaded].map((m) => m.label).join(" → ")}`)
+      throw new DiagnosticError(
+        "HAMUR_E1293",
+        `Modules depend on each other: ${[...stack.slice(at), loaded].map((m) => m.label).join(" → ")}`,
+      )
     stack.push(loaded)
     for (const link of loaded.links ?? []) visit(link.target)
     stack.pop()
@@ -339,9 +350,13 @@ function checkCompatibility(hamur: HamurContext, loaded: Loaded): void {
   if (!wants) return
   const { framework, preset, dev } = hamur.options
   if (wants.frameworks && !wants.frameworks.includes(framework))
-    throw new Error(`Module "${loaded.label}" supports ${wants.frameworks.join(", ")}; this app uses ${framework}`)
+    throw new DiagnosticError(
+      "HAMUR_E1294",
+      `Module "${loaded.label}" supports ${wants.frameworks.join(", ")}; this app uses ${framework}`,
+    )
   if (wants.presets && !dev && !wants.presets.includes(preset))
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E1294",
       `Module "${loaded.label}" supports the ${wants.presets.join(", ")} preset${wants.presets.length > 1 ? "s" : ""}; this build uses ${preset}`,
     )
   if (wants.hamur && !Bun.semver.satisfies(pkg.version, wants.hamur))
@@ -378,8 +393,10 @@ async function lifecycle(hamur: HamurContext, loaded: Loaded, options: Record<st
       kind === "onInstall" ? module.onInstall?.(hamur) : module.onUpgrade?.(hamur, options, recorded!),
     )
   } catch (error) {
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E1295",
       `Module "${loaded.label}" ${kind} failed: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     )
   }
 }
@@ -400,7 +417,8 @@ async function validate(
   const result = await schema["~standard"].validate(options)
   if (!result.issues) return result.value as Record<string, unknown>
   const root = key ?? loaded.label
-  throw new Error(
+  throw new DiagnosticError(
+    "HAMUR_E1296",
     result.issues
       .map(
         (issue) =>
@@ -508,12 +526,14 @@ async function applyLogSink(hamur: HamurContext): Promise<void> {
   try {
     factory = (await import(Bun.resolveSync(added.src, hamur.options.rootDir))).default
   } catch (error) {
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E1297",
       `hamur/kit: setLogSink: cannot load ${added.shown}: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     )
   }
-  if (typeof factory !== "function") throw new Error(`${added.shown} must default-export defineLogSink(…)`)
+  if (typeof factory !== "function")
+    throw new DiagnosticError("HAMUR_E1297", `${added.shown} must default-export defineLogSink(…)`)
   setBuildLogSink(factory as LogSinkFactory)
 }
 
@@ -553,7 +573,7 @@ export async function installModules(hamur: HamurContext): Promise<{ keys: strin
 export async function installModule(entry: ModuleEntry, inlineOptions?: Record<string, unknown>): Promise<void> {
   const hamur = useHamur()
   if (Object.isFrozen(hamur.options))
-    throw new Error("hamur/kit: installModule() needs the config unfrozen; call it in setup")
+    throw new DiagnosticError("HAMUR_E1270", "hamur/kit: installModule() needs the config unfrozen; call it in setup")
   const { loaded } = await loadEntry(hamur, entry)
   if (loaded.ran) {
     buildLogger("hamur").debug(`Module "${loaded.label}" is already installed`)

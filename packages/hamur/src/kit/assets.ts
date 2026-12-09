@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { statSync } from "node:fs"
 import { copyFile, mkdir, readdir } from "node:fs/promises"
 import { dirname, extname, join, relative, resolve, sep } from "node:path"
@@ -51,7 +52,8 @@ const AFTER_WRITE = new Set(["build:done", "dev:ready", "close"])
 function assertBeforeWrite(fn: string): void {
   const hook = runningHook()?.name
   if (hook && AFTER_WRITE.has(hook))
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E1269",
       `hamur/kit: ${fn}() was called in the "${hook}" hook, after the public files were written; call it by prerender:done`,
     )
 }
@@ -84,15 +86,22 @@ export function addPublicAssets({
   assertNotAfterRead("addPublicAssets")
   const hamur = useHamur()
   if (typeof baseURL !== "string" || !baseURL.startsWith("/") || !baseURL.endsWith("/"))
-    throw new Error(`hamur/kit: addPublicAssets baseURL ${JSON.stringify(baseURL)} must start and end with "/"`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      `hamur/kit: addPublicAssets baseURL ${JSON.stringify(baseURL)} must start and end with "/"`,
+    )
   if (maxAge !== undefined && !(Number.isInteger(maxAge) && maxAge >= 0))
-    throw new Error(`hamur/kit: addPublicAssets maxAge must be a non-negative integer (got ${String(maxAge)})`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      `hamur/kit: addPublicAssets maxAge must be a non-negative integer (got ${String(maxAge)})`,
+    )
   const path = resolve(hamur.options.rootDir, dir)
   let isDirectory = false
   try {
     isDirectory = statSync(path).isDirectory()
   } catch {}
-  if (!isDirectory) throw new Error(`hamur/kit: addPublicAssets dir ${JSON.stringify(dir)} does not exist`)
+  if (!isDirectory)
+    throw new DiagnosticError("HAMUR_E1278", `hamur/kit: addPublicAssets dir ${JSON.stringify(dir)} does not exist`)
   const module = kitState(hamur).currentModule
   assetState(hamur).dirs.push({ dir: path, baseURL, ...(module ? { module } : {}) })
   if (maxAge !== undefined)
@@ -122,7 +131,10 @@ function emit(fn: "emitPublicAsset" | "emitFile", path: string, data: string | U
   const known = emitted.get(path)
   if (known) {
     if (!sameBytes(known.bytes, bytes))
-      throw new Error(`hamur/kit: ${fn} ${JSON.stringify(path)} was emitted twice with different bytes`)
+      throw new DiagnosticError(
+        "HAMUR_E1283",
+        `hamur/kit: ${fn} ${JSON.stringify(path)} was emitted twice with different bytes`,
+      )
     return
   }
   const module = kitState(hamur).currentModule
@@ -132,17 +144,23 @@ function emit(fn: "emitPublicAsset" | "emitFile", path: string, data: string | U
 /** Writes `data` at the fixed public path `path` (below `app.baseURL`, starting with `/`). */
 export function emitPublicAsset(path: string, data: string | Uint8Array): void {
   if (typeof path !== "string" || !path.startsWith("/"))
-    throw new Error(`hamur/kit: emitPublicAsset path ${JSON.stringify(path)} must start with "/"`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      `hamur/kit: emitPublicAsset path ${JSON.stringify(path)} must start with "/"`,
+    )
   const file = resolveStaticPath(path)
   if (file === undefined)
-    throw new Error(`hamur/kit: emitPublicAsset path ${JSON.stringify(path)} is not a publishable file path`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      `hamur/kit: emitPublicAsset path ${JSON.stringify(path)} is not a publishable file path`,
+    )
   emit("emitPublicAsset", `/${file}`, data)
 }
 
 /** Writes `data` as `<name>-<8 hex of SHA-256>.<ext>` below `app.buildAssetsDir` and returns its URL. */
 export async function emitFile({ name, source }: { name: string; source: string | Uint8Array }): Promise<string> {
   if (typeof name !== "string" || name === "" || extname(name) === "")
-    throw new Error(`hamur/kit: emitFile name ${JSON.stringify(name)} needs an extension`)
+    throw new DiagnosticError("HAMUR_E1272", `hamur/kit: emitFile name ${JSON.stringify(name)} needs an extension`)
   const hamur = useHamur()
   const bytes = toBytes(source)
   const fileName = assetName(name, sha256Hex(bytes))
@@ -169,7 +187,8 @@ export async function publicSources(hamur: HamurContext): Promise<Map<string, Pu
   const table = new Map<string, PublicSource>()
   const add = (path: string, source: PublicSource) => {
     const other = table.get(path)
-    if (other) throw new Error(`public file ${path} comes from ${other.label} and from ${source.label}`)
+    if (other)
+      throw new DiagnosticError("HAMUR_E1284", `public file ${path} comes from ${other.label} and from ${source.label}`)
     table.set(path, source)
   }
   for (const publicDir of publicDirs(hamur.options)) {

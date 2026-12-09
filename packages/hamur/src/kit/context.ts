@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { AsyncLocalStorage } from "node:async_hooks"
 import type { HamurContext, HamurHooks, Layout, MiddlewareEntry, AppPlugin } from "../build/context.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
@@ -217,7 +218,7 @@ export const activeHamur = (): HamurContext | undefined => current()?.hamur
 
 export function useHamur(): HamurContext {
   const running = current()
-  if (!running) throw new Error("hamur/kit used outside a module")
+  if (!running) throw new DiagnosticError("HAMUR_E1267", "hamur/kit used outside a module")
   return running.hamur
 }
 
@@ -231,7 +232,8 @@ export function extending(name: keyof HamurHooks): RunningHook | undefined {
 export function assertNotAfterRead(fn: string): void {
   const hook = current()?.hook?.name
   if (hook && AFTER_READ.has(hook)) {
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E1268",
       `hamur/kit: ${fn}() was called in the "${hook}" hook, after server routes were read; call it in setup or in modules:done`,
     )
   }

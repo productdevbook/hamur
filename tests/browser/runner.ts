@@ -26,9 +26,13 @@ export const TEST_TIMEOUT = 60_000
 export const SERVER_TIMEOUT = 120_000
 const RUN_DIR = join("/tmp/hamur-browser", new Date().toISOString().replace(/[:.]/g, "-"))
 
+/** Conformance fixtures the browser suite does not drive yet: qwik's resumed pages run in its own qwik-*.test.ts files. */
+const NOT_IN_BROWSER = new Set(["qwik"])
+
 export const LIBRARIES = readdirSync(FIXTURES)
   .filter((name) => name.startsWith("conformance-"))
   .map((name) => name.slice("conformance-".length))
+  .filter((library) => !NOT_IN_BROWSER.has(library))
   .sort()
 
 /** The libraries `@hamur/<name>` has an entry for (`./<library>` in its exports). */

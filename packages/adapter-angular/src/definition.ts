@@ -1,3 +1,5 @@
+import { DiagnosticError } from "hamur/kit"
+
 /** What a client-only or server-only component's wrapper copies from the real component: its selectors (as the compiler wrote them) and the public names of its inputs. */
 export interface ComponentDefinition {
   /** The text of the `selectors` array, valid JSON. */
@@ -134,7 +136,8 @@ export function selectorOf(selectors: string): string {
           for (const name of rest.slice(i + 1)) text += `.${String(name)}`
           break
         }
-        if (typeof name !== "string") throw new Error(`a selector with :not() cannot be a wrapper: ${selectors}`)
+        if (typeof name !== "string")
+          throw new DiagnosticError("HAMUR_E4609", `a selector with :not() cannot be a wrapper: ${selectors}`)
         const value = rest[i + 1]
         text += value === "" ? `[${name}]` : `[${name}=${JSON.stringify(String(value))}]`
       }
