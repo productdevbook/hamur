@@ -598,9 +598,10 @@ describe("stableChunks", () => {
     const name = url.split("/").at(-1)!
     const code = await read(url)
     expect(code).toEndWith(`//# sourceMappingURL=${url}.map\n`)
+    const graph = manifest.importMap!["#hamur-chunk/graph"]!.split("/").at(-1)!
     expect((await readdir(dir)).filter((file) => file.endsWith(".js.map")).sort()).toEqual(
       (await readdir(dir))
-        .filter((file) => file.endsWith(".js"))
+        .filter((file) => file.endsWith(".js") && file !== graph)
         .map((file) => `${file}.map`)
         .sort(),
     )

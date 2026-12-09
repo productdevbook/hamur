@@ -131,7 +131,7 @@ export interface Manifest {
   /** The islands runtime `#hamur/islands`, and the assets of each island chunk (`islands/Counter`) and directive module (`island-directives/visible`) by key; only when an island page and an island exist. */
   islands?: { runtime: string; js: string[]; chunks: Record<string, { js: string[]; css: string[] }> }
   /**
-   * Every client JS file a record's `js` names and every file those import statically, by URL, sorted, and by position the positions
+   * Every client JS file a record's `js` names and every file those import statically, in chunk specifier order, and by position the positions
    * of the files each one imports statically, direct imports only; the entry is not listed. A record's `js` lists its own files, and
    * `chunkClosure` adds what they import. Absent in dev.
    */

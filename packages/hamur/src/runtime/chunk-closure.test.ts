@@ -41,6 +41,6 @@ test("a chain longer than a call stack is walked", () => {
   const chain = { entry: "", chunks: { urls, imports: urls.map((_, at) => (at + 1 < size ? [at + 1] : [])) } }
   const walked = chunkClosure(chain, [urls[0]!])
   expect(walked).toHaveLength(size)
-  expect(walked[0]).toBe(urls.at(-1))
+  expect(walked[0]).toBe(urls[size - 1]!)
   expect(walked.at(-1)).toBe(urls[0])
 })

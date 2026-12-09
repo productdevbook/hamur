@@ -29,6 +29,8 @@ export interface ManifestOptions {
   islands?: Array<{ key: string; file: string }>
   /** The app plugin files that run in the browser before the app mounts. */
   plugins?: string[]
+  /** The build's import map, URL by chunk specifier; `chunks` lists files in specifier order, so a renamed file keeps its position. */
+  importMap?: Record<string, string>
 }
 
 /** Every record, with the pages and intercepting routes of each slot. */
@@ -51,6 +53,7 @@ export function createManifest({
   pageFile = (route) => route.file,
   islands = [],
   plugins = [],
+  importMap = {},
 }: ManifestOptions): Manifest {
   const outputs = metafile.outputs
   const url = (output: string) => `${publicPath}${output.replace(/^\.\//, "")}`
@@ -167,16 +170,17 @@ export function createManifest({
     named.add(runtime)
     manifest.islands = { runtime: url(runtime), js: [], chunks }
   }
-  if (!stylesOnly) manifest.chunks = chunkTable(outputs, named, entry, url)
+  if (!stylesOnly) manifest.chunks = chunkTable(outputs, named, entry, url, importMap)
   return manifest
 }
 
-/** Every file in `named` and every file they reach through static imports but `entry`, by URL, sorted, with the positions of each one's direct static imports. */
+/** Every file in `named` and every file they reach through static imports but `entry`, in chunk specifier order, with the positions of each one's direct static imports. */
 function chunkTable(
   outputs: Bun.BuildMetafile["outputs"],
   named: Set<string>,
   entry: string,
   url: (path: string) => string,
+  importMap: Record<string, string>,
 ): NonNullable<Manifest["chunks"]> {
   const reached = new Set<string>()
   const queue = [...named]
@@ -187,7 +191,11 @@ function chunkTable(
         reached.add(dependency.path)
         queue.push(dependency.path)
       }
-  const paths = [...reached].sort((a, b) => (url(a) < url(b) ? -1 : url(a) > url(b) ? 1 : 0))
+  const specifiers = new Map(Object.entries(importMap).map(([specifier, at]) => [at, specifier]))
+  const order = new Map([...reached].map((path) => [path, specifiers.get(url(path)) ?? url(path)]))
+  const paths = [...reached].sort((a, b) =>
+    order.get(a)! < order.get(b)! ? -1 : order.get(a)! > order.get(b)! ? 1 : 0,
+  )
   const position = new Map(paths.map((path, at) => [path, at]))
   return {
     urls: paths.map(url),

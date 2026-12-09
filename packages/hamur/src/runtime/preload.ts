@@ -61,7 +61,7 @@ export interface ChunkGraph {
 export function installPreload(
   graph: string,
   crossOrigin: CrossOrigin | false = false,
-  load: (specifier: string) => Promise<{ default: ChunkGraph }> = (specifier) => import(specifier),
+  load: (specifier: string) => Promise<{ default: ChunkGraph }> = (specifier) => import(/* @hamur-ignore */ specifier),
 ): void {
   const prefix = chunkPrefix()
   const handled = new Set<number>()
