@@ -82,7 +82,7 @@ test(
     const broken = await hamur("migrate", app.root)
     expect(broken.code).toBe(1)
     expect(broken.out).toMatch(/^Applied 0001_init \(\d+ ms\)$/)
-    expect(broken.err).toBe('error: Migration 0002_add.sql failed: near "this": syntax error')
+    expect(broken.err).toBe(failureText("HAMUR_E5539", 'Migration 0002_add.sql failed: near "this": syntax error'))
 
     await app.write("server/db/migrations/0002_add.sql", "alter table todos add column tags text;\n")
     await app.write("server/db/migrations/0001_init.sql", `${INIT}-- edited\n`)

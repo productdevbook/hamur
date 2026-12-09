@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import type { Logger } from "hamur/server"
 import type { Delivery, DeliveryRecord, MailMessage, NotificationOptions, Recipient, WebhookTarget } from "../types.ts"
 import type { openTopic } from "./broadcast.ts"
@@ -34,7 +35,8 @@ export async function deliver(
   log: Pick<Logger, "error">,
 ): Promise<Error | undefined> {
   const payload: unknown = await (await deps.load(name))[channel]?.(input, to)
-  if (payload === undefined) throw new TypeError(`${channel}() of the notification gave nothing to send`)
+  if (payload === undefined)
+    throw new DiagnosticError("HAMUR_E6812", `${channel}() of the notification gave nothing to send`)
   await deps.record?.({ name, channel, recipient: { type: to.type, id: to.id }, payload })
   if (channel === "mail") {
     const message = { ...(payload as Omit<MailMessage, "to">), to: to.email! }

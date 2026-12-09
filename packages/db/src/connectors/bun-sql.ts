@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import type { SQL } from "bun"
 import {
   insertId,
@@ -17,7 +18,8 @@ export default async function openBunSql({ name, dialect, url }: ConnectorOption
   const adapter = String(sql.options.adapter ?? "postgres")
   if (ADAPTER[adapter] !== dialect) {
     await sql.close()
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E5531",
       `db.connections.${name} is dialect ${dialect} but its url is ${adapter}:; set db.connections.${name}.dialect`,
     )
   }

@@ -40,8 +40,9 @@ import {
 } from "./protocol.ts"
 
 const post = (message: WorkerMessage) => process.send!(message)
-/** `ssr-process.ts` gets the build's entry as its first argument; the chunks and their maps sit next to it. */
-const chunkDir = process.argv[2] ? dirname(process.argv[2]) : undefined
+/** `ssr-process.ts` gets the generation's entry as its first argument and the folder of the source maps as its second. */
+const generationDir = process.argv[2] ? dirname(process.argv[2]) : undefined
+const chunkDir = process.argv[3] ?? generationDir
 
 const OVERLAY_LOG_LINES = 50
 
@@ -152,7 +153,7 @@ export function listen(
       }).check,
     )
   }
-  const patchFile = chunkDir && join(chunkDir, PUBLIC_PATCH_FILE)
+  const patchFile = generationDir && join(generationDir, PUBLIC_PATCH_FILE)
   if (patchFile && existsSync(patchFile))
     applyPublicPatches(
       [options.runtimeConfig?.public as Record<string, unknown> | undefined, options.config?.public],

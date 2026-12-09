@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import type { DatabaseName, DefaultDatabase, Insert, Row, TableName } from "../index.ts"
 import type { Database, SqlValue } from "../types.ts"
 import type { Factory } from "./define-factory.ts"
@@ -23,7 +24,8 @@ function template(head: string, glue: string, tail: string, slots: number): Temp
 function insertOf(db: Database, table: string, row: Record<string, unknown>) {
   const columns = Object.keys(row).filter((column) => row[column] !== undefined)
   for (const column of columns) {
-    if (!IDENTIFIER.test(column)) throw new TypeError(`factory("${table}"): "${column}" is not a column name`)
+    if (!IDENTIFIER.test(column))
+      throw new DiagnosticError("HAMUR_E5526", `factory("${table}"): "${column}" is not a column name`)
   }
   const into = `INSERT INTO ${quote(db.dialect, [table])}`
   const returning = db.dialect === "mysql" ? "" : " RETURNING *"
@@ -46,7 +48,10 @@ async function insertRows(db: Database, table: string, rows: Array<Record<string
   const ids = (results as Array<{ lastInsertId?: number | string }>).map((result, index) => {
     const id = rows[index]!.id ?? result.lastInsertId
     if (id === undefined || id === null || id === 0)
-      throw new Error(`factory("${table}").create: row ${index + 1} has no id to select it by; give it an id`)
+      throw new DiagnosticError(
+        "HAMUR_E5526",
+        `factory("${table}").create: row ${index + 1} has no id to select it by; give it an id`,
+      )
     return id as SqlValue
   })
   const found = await db.sql<Record<string, unknown>>(
@@ -73,7 +78,7 @@ export function createFactory<T extends TableName<C>, C extends DatabaseName = D
   let made = 0
   const make = (count = 1, overrides?: Overrides<T, C>): Insert<T, C>[] => {
     if (!Number.isSafeInteger(count) || count < 0)
-      throw new TypeError(`factory("${table}") count must be an integer from 0`)
+      throw new DiagnosticError("HAMUR_E5526", `factory("${table}") count must be an integer from 0`)
     return Array.from({ length: count }, () => {
       const n = ++made
       const given = typeof overrides === "function" ? overrides(n) : overrides

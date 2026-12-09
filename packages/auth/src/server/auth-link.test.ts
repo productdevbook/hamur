@@ -1,4 +1,5 @@
 import { beforeEach, expect, mock, test } from "bun:test"
+import { DiagnosticError, diagnostic } from "hamur/server/internal"
 import { event, mockAuthTemplates } from "../../test/oauth.ts"
 import { resolveOptions } from "../options.ts"
 
@@ -64,16 +65,22 @@ test("the app's template gets { url, email, expiresAt }", async () => {
 test("a next outside the app and an unknown purpose throw before anything is sent", async () => {
   for (const next of ["https://evil.example", "//evil.example", "/\\evil.example", "account"]) {
     const error = await failure(sendAuthLink(event("/"), { purpose: "magic-link", email: "ada@example.com", next }))
-    expect(error).toBeInstanceOf(TypeError)
+    expect(error).toBeInstanceOf(DiagnosticError)
     expect(error!.message).toBe(
-      `sendAuthLink next must be an app path such as "/account" (got ${JSON.stringify(next)})`,
+      diagnostic(
+        "HAMUR_E5110",
+        `sendAuthLink next must be an app path such as "/account" (got ${JSON.stringify(next)})`,
+      ),
     )
   }
   const error = await failure(
     sendAuthLink(event("/"), { purpose: "toString" as "magic-link", email: "ada@example.com" }),
   )
   expect(error!.message).toBe(
-    'sendAuthLink purpose must be "magic-link", "verify-email" or "password-reset" (got "toString")',
+    diagnostic(
+      "HAMUR_E5110",
+      'sendAuthLink purpose must be "magic-link", "verify-email" or "password-reset" (got "toString")',
+    ),
   )
   expect(sent).toEqual([])
 })
@@ -91,8 +98,8 @@ test("an email that is not one bare address throws, and no error quotes the addr
     "a\n@x.dev",
   ]) {
     const error = await failure(sendAuthLink(event("/"), { purpose: "magic-link", email: email as string }))
-    expect(error).toBeInstanceOf(TypeError)
-    expect(error!.message).toBe("sendAuthLink email must be one bare address")
+    expect(error).toBeInstanceOf(DiagnosticError)
+    expect(error!.message).toBe(diagnostic("HAMUR_E5110", "sendAuthLink email must be one bare address"))
   }
   expect(sent).toEqual([])
   refuse = ({ to }) => new TypeError(`sendMail to[0] ${JSON.stringify(to)} is not an address`)

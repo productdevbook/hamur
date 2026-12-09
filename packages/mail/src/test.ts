@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import { readdir, readFile, rm } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { useTestContext } from "hamur/test"
@@ -32,7 +33,8 @@ async function outboxDir(options: SentMailOptions | undefined): Promise<string> 
   try {
     return join((await useTestLoader()).hamur.options.buildDir, "mail")
   } catch (error) {
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E6716",
       "@hamur/mail/test: no outbox to read; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
       { cause: error },
     )

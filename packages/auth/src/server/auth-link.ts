@@ -2,7 +2,7 @@
 import { email as configured, loadMail, siteUrl, templates } from "#hamur/auth/email"
 import { baseURL } from "#hamur/auth/guards"
 import { useSiteConfig, type HamurEvent } from "hamur/server"
-import { absoluteUrl, escapeXml } from "hamur/server/internal"
+import { absoluteUrl, escapeXml, DiagnosticError } from "hamur/server/internal"
 import { isAppPath } from "../runtime/targets.ts"
 import type { AuthLinkPurpose } from "../types.ts"
 import { createAuthToken } from "./token.ts"
@@ -62,14 +62,18 @@ export async function sendAuthLink(
 ): Promise<void> {
   const { purpose, email, data, next } = options
   if (!Object.hasOwn(TEXT, purpose))
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E5110",
       `sendAuthLink purpose must be "magic-link", "verify-email" or "password-reset" (got ${JSON.stringify(purpose)})`,
     )
   if (typeof email !== "string" || !email.isWellFormed() || !ADDRESS.test(email))
-    throw new TypeError("sendAuthLink email must be one bare address")
+    throw new DiagnosticError("HAMUR_E5110", "sendAuthLink email must be one bare address")
   if (next !== undefined && !isAppPath(next))
-    throw new TypeError(`sendAuthLink next must be an app path such as "/account" (got ${JSON.stringify(next)})`)
-  if (!loadMail) throw new Error("@hamur/auth: sendAuthLink needs @hamur/mail in modules")
+    throw new DiagnosticError(
+      "HAMUR_E5110",
+      `sendAuthLink next must be an app path such as "/account" (got ${JSON.stringify(next)})`,
+    )
+  if (!loadMail) throw new DiagnosticError("HAMUR_E5107", "@hamur/auth: sendAuthLink needs @hamur/mail in modules")
   const site = useSiteConfig(event)
   const origin = site.url ?? siteUrl
   if (!origin) throw new Error("@hamur/auth: sendAuthLink needs site.url: a mail holds absolute links")

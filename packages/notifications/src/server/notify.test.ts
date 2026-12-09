@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "bun:test"
+import { diagnostic } from "hamur/server/internal"
 import type { StandardSchemaV1 } from "hamur/server"
 import type { DeliveryRecord, MailMessage, NotificationOptions, Recipient, WebhookTarget } from "../types.ts"
 import { createNotify, runDelivery, type NotifyDeps } from "./notify.ts"
@@ -129,7 +130,10 @@ test("without the queue every delivery runs, then the call rejects word for word
 test("input that its schema refuses rejects the call before any delivery", async () => {
   const call = createNotify(depsOf())(ada, "invoice-paid", {})
   expect(await messageOf(call)).toBe(
-    'notify("invoice-paid"): the input is refused by its schema: Expected string at invoiceId',
+    diagnostic(
+      "HAMUR_E6811",
+      'notify("invoice-paid"): the input is refused by its schema: Expected string at invoiceId',
+    ),
   )
   expect(queued).toEqual([])
 })
@@ -177,7 +181,9 @@ test("a recipient that can have no topic rejects the call before any delivery", 
   const call = createNotify(depsOf(definition))([ada, { ...acme, id: "9".repeat(300) }], "invoice-paid", {
     invoiceId: "1",
   })
-  expect(await messageOf(call)).toStartWith("The topic of a notification recipient is well-formed text of at most 256")
+  expect(await messageOf(call)).toStartWith(
+    "HAMUR_E6810 The topic of a notification recipient is well-formed text of at most 256",
+  )
   expect(queued).toEqual([])
 })
 

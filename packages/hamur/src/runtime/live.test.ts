@@ -8,11 +8,14 @@ import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { stringify } from "../shared/serialize.ts"
 import { defineHandler, lazyFunction, nameServerFunction, runServerFunction, streamAnswer } from "./function.ts"
 import { createAppHandler } from "./handler.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const ID = "0123456789abcdef"
 const URL_OF = `/_hamur/fn/${ID}`
-const REFUSED =
-  "live cannot be used with route, raw, websocket, jsonRpc, batch, cache, prerender, output or form: a live handler answers its own stream"
+const REFUSED = diagnostic(
+  "HAMUR_E2092",
+  "live cannot be used with route, raw, websocket, jsonRpc, batch, cache, prerender, output or form: a live handler answers its own stream",
+)
 
 const restores: Array<() => void> = []
 afterEach(() => restores.splice(0).forEach((restore) => restore()))
@@ -116,15 +119,17 @@ test("defineHandler refuses a live handler that is no async generator, has anoth
       },
       ...options,
     } as never)
-  expect(define({ handler: () => 1 })).toThrow("live needs handler to be an async generator function (async function*)")
+  expect(define({ handler: () => 1 })).toThrow(
+    diagnostic("HAMUR_E2100", "live needs handler to be an async generator function (async function*)"),
+  )
   expect(
     define({
       async handler() {
         return 1
       },
     }),
-  ).toThrow("live needs handler to be an async generator function (async function*)")
-  expect(define({ method: "POST" })).toThrow('live needs method "GET"')
+  ).toThrow(diagnostic("HAMUR_E2100", "live needs handler to be an async generator function (async function*)"))
+  expect(define({ method: "POST" })).toThrow(diagnostic("HAMUR_E2091", 'live needs method "GET"'))
   for (const extra of [
     { route: "/ticks" },
     { raw: true },

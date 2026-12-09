@@ -5270,9 +5270,19 @@ describe("the headers export of a load file", () => {
       [],
       "/srv/app/pages/index.load.ts",
     )
-    const response = await html(createAppHandler({ routes: [route], adapter: stringAdapter, rootId: "r" }), "/")
+    const lines: string[] = []
+    const response = await html(
+      createAppHandler({
+        routes: [route],
+        adapter: stringAdapter,
+        rootId: "r",
+        writeLine: (_level, line) => void lines.push(line),
+      }),
+      "/",
+    )
     expect(response.status).toBe(500)
     expect(response.headers.get("set-cookie")).toBeNull()
+    expect(lines.some((line) => line.includes("HAMUR_E2107 headers() of "))).toBe(true)
   })
 
   test("a route boundary stops the chain at the failing route, whose headers gets error and no data", async () => {
@@ -6200,6 +6210,15 @@ describe("ensureStatic", () => {
     expect(lines.filter((text) => text.includes("a static page cannot read the request"))).toEqual([
       "[hamur] " + diagnostic("HAMUR_W2021", message),
     ])
+  })
+
+  test("a read of the request during the prerender fails it with its code", async () => {
+    const { file, loads } = await directLoads()
+    const lines: string[] = []
+    const response = await directHandler(file, loads.get, false, lines).fetch(markPrerender(request()))
+    await response.text()
+    expect(response.status).toBe(500)
+    expect(lines.some((line) => line.includes("HAMUR_E2108 app/pages/x.load.ts reads"))).toBe(true)
   })
 
   test("a load that reads only the url and the method, or nothing, prerenders", async () => {

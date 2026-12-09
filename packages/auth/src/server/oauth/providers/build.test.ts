@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { diagnostic } from "hamur/kit"
 import { build } from "../../../../../hamur/src/build/build.ts"
 import { createContext, type HamurContext } from "../../../../../hamur/src/build/context.ts"
 import {
@@ -127,7 +128,7 @@ export default { framework: "fake", preset: "bun", modules: [auth], auth: { oaut
   test("a preset with no client id answers 500 and logs the missing client id message", async () => {
     const response = await call("/auth/google")
     expect(response.status).toBe(500)
-    await waitForLog("@hamur/auth: oauthGoogle needs auth.oauth.google.clientId")
+    await waitForLog(diagnostic("HAMUR_E5111", "@hamur/auth: oauthGoogle needs auth.oauth.google.clientId"))
   })
 
   test("with no routeRules in the config, apple's form-post callback passes the origin check on its route; a cross-site form post from Apple to another route is refused", async () => {
@@ -159,7 +160,10 @@ export default { framework: "fake", preset: "bun", modules: [auth], auth: { oaut
     const response = await call("/auth/sso")
     expect(response.status).toBe(500)
     await waitForLog(
-      `@hamur/auth: oauthHandler with responseMode "form_post" needs routeRules["/auth/sso"].originCheck.allow to list the provider's origin`,
+      diagnostic(
+        "HAMUR_E5114",
+        `@hamur/auth: oauthHandler with responseMode "form_post" needs routeRules["/auth/sso"].originCheck.allow to list the provider's origin`,
+      ),
     )
   })
 })
