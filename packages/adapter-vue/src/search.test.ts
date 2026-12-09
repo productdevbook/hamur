@@ -79,6 +79,6 @@ describe("useSearch and Link query", () => {
   test("useSearch outside a Hamur app throws", () => {
     expect(() =>
       createSSRApp(defineComponent({ setup: () => (useSearch(), () => null) })).runWithContext(() => useSearch()),
-    ).toThrow("useSearch() must be called inside a Hamur app")
+    ).toThrow("HAMUR_E4104 useSearch() must be called inside a Hamur app")
   })
 })

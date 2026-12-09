@@ -2,7 +2,7 @@ import type { EnvEntry } from "../config/env.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { envTagId } from "../shared/app-id.ts"
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 /** The variables of `app/env.ts` failed validation; the message lists every bad name. */
 export class EnvError extends DiagnosticError {

@@ -8,6 +8,7 @@ import type { HamurConfig } from "../../packages/hamur/src/config/types.ts"
 import { getPreset } from "../../packages/hamur/src/presets/index.ts"
 import { track } from "./processes.ts"
 import { freePort, startOnFreePort } from "./ports.ts"
+import { invokeLambda } from "./lambda.ts"
 import { serveWorkerd } from "./workerd.ts"
 
 const ADAPTER_FILES: Record<string, string> = {
@@ -306,7 +307,9 @@ export async function buildFixture(name: string, options: FixtureOptions = {}): 
           ? globalThis.fetch(new URL(path, served.origin), init)
           : files
             ? files(request())
-            : mod.default.fetch(request())
+            : mod.handler
+              ? invokeLambda(mod.handler, request())
+              : mod.default.fetch(request())
       ) as Promise<Response>
     }
     return {

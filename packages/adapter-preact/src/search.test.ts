@@ -29,7 +29,7 @@ describe("useSearch and Link query", () => {
 
   test("useSearch outside a Hamur app throws", () => {
     const Bare = () => h("p", null, String(useSearch().value))
-    expect(() => renderToString(h(Bare, null))).toThrow("useSearch() must be called inside a Hamur app")
+    expect(() => renderToString(h(Bare, null))).toThrow("HAMUR_E4401 useSearch() must be called inside a Hamur app")
   })
 
   test("Link query writes the updater's result into the href and marks the link for trimming", () => {

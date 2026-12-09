@@ -49,6 +49,7 @@ The build selects it when `VERCEL` is set, unless `--preset`, `preset` or `HAMUR
 - Platform image service: `vercel` (what `provider: "auto"` picks).
 - `scheduledTasks` become Vercel Cron Jobs and need `CRON_SECRET`; `tasks.queue` uses Vercel Queues (beta); `tasks.runOnStart` does not run. The request body limit is 4.5 MB.
 - With `vercel.runtime: "edge"`, private env entries are experimental and storage drivers that need Node or Bun fail the build; with `"bun"`, `server.pubsub` and `tasks.queue` are refused.
+- The server output (`.output/server/`, for the Node and Bun runtimes) is at most 250 MiB uncompressed ([source](https://vercel.com/docs/functions/limitations)); `hamur build` warns above it (`HAMUR_W2087`).
 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).
 

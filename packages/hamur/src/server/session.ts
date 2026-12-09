@@ -6,7 +6,7 @@ import { toBase64Url } from "./crypto/base64url.ts"
 import { aesKey, openText, sealText } from "./crypto/seal.ts"
 import { useLogger, type HamurEvent } from "./event.ts"
 import { parse, stringify } from "../shared/serialize.ts"
-import { assertStaticRead } from "./static-guard.ts"
+import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import { unmountedHint, useStorage } from "./storage/index.ts"
 
 export type SessionData = Record<string, unknown>
@@ -291,7 +291,7 @@ function transport(event: HamurEvent, name: string, cookie: CookieOptions, heade
   return {
     aad: header === undefined ? name : `${name}\nheader:${header}`,
     read: (): string | undefined =>
-      header === undefined ? getChunkedCookie(event, name) : (event.request.headers.get(header) ?? undefined),
+      header === undefined ? getChunkedCookie(event, name) : (requestHeaders(event.request).get(header) ?? undefined),
     put: (value: string, maxAge: number | undefined): SessionHeader =>
       header === undefined
         ? ["set-cookie", serializeCookie(name, value, maxAge === undefined ? cookie : { ...cookie, maxAge })]

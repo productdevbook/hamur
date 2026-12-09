@@ -3,6 +3,7 @@ import { dirname } from "node:path"
 import type { BunPlugin } from "bun"
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
 import type { ClientComponentSource, ServerComponentSource } from "hamur/adapter"
+import { DiagnosticError } from "hamur/kit"
 import { compileStep, hydrationStep, linkStep } from "./compile.ts"
 import { angularHooks } from "./hmr.ts"
 import { markdownComponent } from "./markdown-page.ts"
@@ -31,13 +32,15 @@ const manifestOf = (name: string, from: string): { file: string; manifest: Manif
 export function assertAngular(rootDir: string): void {
   const core = manifestOf("@angular/core", rootDir).manifest.version
   if (core.split(".")[0] !== "22")
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E4601",
       `@hamur/adapter-angular supports Angular 22: @angular/core ${core} is installed in ${rootDir}. Install it with: bun add ${ANGULAR.map((name) => `${name}@^22.3.0`).join(" ")}`,
     )
   for (const name of ANGULAR.slice(1)) {
     const { version } = manifestOf(name, rootDir).manifest
     if (version !== core)
-      throw new Error(
+      throw new DiagnosticError(
+        "HAMUR_E4602",
         `@hamur/adapter-angular needs every @angular package at one version; found @angular/core ${core} and ${name} ${version} in ${rootDir}`,
       )
   }
@@ -50,7 +53,8 @@ export function assertAngular(rootDir: string): void {
     typescript = manifestOf("typescript", rootDir).manifest.version
   }
   if (!Bun.semver.satisfies(typescript, range))
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E4603",
       `@hamur/adapter-angular needs typescript 6.0 for the Angular compiler (its range is "${range}"); typescript ${typescript} is installed in ${rootDir}. Install it with: bun add -d typescript@~6.0.3`,
     )
 }

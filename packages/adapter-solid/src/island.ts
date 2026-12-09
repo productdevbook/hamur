@@ -2,7 +2,7 @@ import { createComponent, createUniqueId, useContext } from "solid-js"
 import type { Component } from "solid-js"
 import { dynamic, isServer } from "@solidjs/web"
 import type { JSX } from "@solidjs/web"
-import { ISLAND_ELEMENT, renderIsland, type IslandOn } from "hamur/adapter"
+import { DiagnosticError, ISLAND_ELEMENT, renderIsland, type IslandOn } from "hamur/adapter"
 import { AppContext } from "./context.ts"
 import { settledIsland } from "./island-html.ts"
 
@@ -27,7 +27,7 @@ export interface IslandProps<P extends Record<string, any>> {
 /** On an island page, `component` rendered as a root of its own inside `<hamur-island>`, hydrated on its own in the browser. */
 export function Island<P extends Record<string, any>>(props: IslandProps<P>): JSX.Element {
   const state = useContext(AppContext)
-  if (!state) throw new Error("Island must be rendered inside a Hamur app")
+  if (!state) throw new DiagnosticError("HAMUR_E4302", "Island must be rendered inside a Hamur app")
   const id = createUniqueId()
   // In the browser an Island only runs inside an island that hydrates: an element with no children keeps the inner element's server HTML.
   if (!isServer) return createComponent(IslandElement, {})
