@@ -305,15 +305,24 @@ test("only the route table's files and a reserved _ file under pages/ are checke
     routeFiles([{ name: "about", path: "/about", file: join(app_, "pages/about.tsx"), children: [] }]),
   )
   expect(await failure(root, "app/pages/about.tsx", plain)).toBe(
-    "app/pages/about.tsx: the default export of a Qwik page must be a component$ (found: function)",
+    diagnostic(
+      "HAMUR_E4705",
+      "app/pages/about.tsx: the default export of a Qwik page must be a component$ (found: function)",
+    ),
   )
   expect(await failure(root, "app/pages/_Editor.tsx", plain)).toBe("no error")
   expect(await failure(root, "app/pages/about.test.tsx", plain)).toBe("no error")
   expect(await failure(root, "app/pages/sub/_template.tsx", plain)).toBe(
-    "app/pages/sub/_template.tsx: the default export of a Qwik page must be a component$ (found: function)",
+    diagnostic(
+      "HAMUR_E4705",
+      "app/pages/sub/_template.tsx: the default export of a Qwik page must be a component$ (found: function)",
+    ),
   )
   expect(await failure(root, "app/pages/_not-found.tsx", plain)).toBe(
-    "app/pages/_not-found.tsx: the default export of a Qwik page must be a component$ (found: function)",
+    diagnostic(
+      "HAMUR_E4705",
+      "app/pages/_not-found.tsx: the default export of a Qwik page must be a component$ (found: function)",
+    ),
   )
 })
 
