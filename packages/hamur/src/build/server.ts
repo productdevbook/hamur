@@ -1,5 +1,5 @@
 import { readdir, readFile, rm, writeFile } from "node:fs/promises"
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { getPreset, runtimeName, serverTargetOf } from "../presets/index.ts"
 import { wasSet } from "../config/explicit.ts"
 import { importsPlugin } from "./imports.ts"
@@ -14,7 +14,7 @@ import { cssModulesPlugin } from "./css-modules.ts"
 import { importScanOf } from "./import-guard.ts"
 import { SOURCE_CONDITION } from "./source-condition.ts"
 import { externalPackages, nativePackages, traceExternals } from "./trace-externals.ts"
-import { realPath } from "./paths.ts"
+import { virtualId } from "./vfs.ts"
 
 /** An app's Durable Object class imports `cloudflare:workers`, a module only workerd has. */
 const workersModules: Bun.BunPlugin = {
@@ -132,9 +132,7 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
   }
   if (target === "browser") await relinkWasm(config.outdir!)
   if (!edge)
-    await hamur.trace.step("server/source-maps", () =>
-      relinkServerMaps(serverOutDir(hamur), hamur.vfs.path("#hamur/manifest", "server")),
-    )
+    await hamur.trace.step("server/source-maps", () => relinkServerMaps(serverOutDir(hamur), "#hamur/manifest"))
   if (branched)
     await Bun.write(join(serverOutDir(hamur), "bundles.json"), `${JSON.stringify(branched.table, null, 2)}\n`)
   return output
@@ -152,14 +150,13 @@ interface ServerMap {
 
 /**
  * Rewrites the `sources` of each map below `outdir` (not under `node_modules`) so that each resolves against the map's own URL
- * (ECMA-426) to the file Bun meant, and writes `null` as the `sourcesContent` of `contentless`. Bun 1.4.5 writes the `sources` of
+ * (ECMA-426) to the file Bun meant, and writes `null` as the `sourcesContent` of the virtual module `contentless` (`#hamur/manifest`). Bun 1.4.5 writes the `sources` of
  * `chunks/<hash>.mjs.map` and of a branch's `<id>/index.mjs.map` relative to `outdir`; a source that is no path stays.
  */
 export async function relinkServerMaps(outdir: string, contentless: string): Promise<void> {
   const files = (await readdir(outdir, { recursive: true }).catch(() => []))
     .map(String)
     .filter((file) => file.endsWith(".map") && !file.split(/[\\/]/).includes("node_modules"))
-  const manifest = realPath(contentless)
   let next = 0
   const work = async () => {
     while (next < files.length) {
@@ -171,11 +168,7 @@ export async function relinkServerMaps(outdir: string, contentless: string): Pro
       map.sources = map.sources.map((source, at) => {
         if (NOT_A_PATH.test(source) && !DRIVE.test(source)) return source
         const file = resolve(outdir, source)
-        if (
-          typeof map.sourcesContent?.[at] === "string" &&
-          basename(file) === basename(manifest) &&
-          realPath(file) === manifest
-        ) {
+        if (typeof map.sourcesContent?.[at] === "string" && virtualId(file) === contentless) {
           map.sourcesContent[at] = null
           changed = true
         }

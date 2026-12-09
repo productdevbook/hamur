@@ -8,6 +8,7 @@ import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp }
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { buildServer } from "./server.ts"
+import { virtualName } from "./vfs.ts"
 import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 
 // Every test builds a bundle; bun:test's 5 s default is not enough when the whole suite runs at once.
@@ -526,7 +527,7 @@ test(
 
 const NOT_A_PATH = /^[a-z][a-z0-9+.-]*:/i
 
-/** Each `sources` entry of each map below `.output/server`, resolved against the map's folder, that names no file. */
+/** Each `sources` entry of each map below `.output/server`, resolved against the map's folder, that names neither a file nor a virtual module. */
 async function unresolvedSources(root: string): Promise<string[]> {
   const dir = join(root, ".output/server")
   const missing: string[] = []
@@ -535,7 +536,8 @@ async function unresolvedSources(root: string): Promise<string[]> {
     const map = (await Bun.file(join(dir, file)).json()) as { sources: string[] }
     for (const source of map.sources) {
       if (NOT_A_PATH.test(source) && !/^[a-z]:[\\/]/i.test(source)) continue
-      if (!(await Bun.file(resolve(dirname(join(dir, file)), source)).exists())) missing.push(`${file}: ${source}`)
+      const path = resolve(dirname(join(dir, file)), source)
+      if (virtualName(path) === undefined && !(await Bun.file(path).exists())) missing.push(`${file}: ${source}`)
     }
   }
   return missing
@@ -577,7 +579,7 @@ test(
       sources: string[]
       sourcesContent: Array<string | null>
     }
-    const at = map.sources.findIndex((source) => /(^|\/)virtual\/server\/manifest\.js$/.test(source))
+    const at = map.sources.findIndex((source) => /(^|\/)virtual\/server\/manifest\.[jt]s$/.test(source))
     expect(at).toBeGreaterThanOrEqual(0)
     expect(map.sourcesContent[at]).toBeNull()
     const page = map.sources.findIndex((source) => source.endsWith("app/pages/index.ts"))
