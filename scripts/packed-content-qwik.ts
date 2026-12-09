@@ -34,8 +34,12 @@ async function main(tarballs: string): Promise<void> {
   const { server, manifests } = serveRegistry(resolve(tarballs))
   const versionOf = (name: string): string => {
     const found = manifests.find((manifest) => manifest.name === name)?.version
-    if (typeof found !== "string") throw new Error(`${tarballs} has no tarball of ${name}`)
-    return found
+    if (typeof found === "string") return found
+    // A package that did not change since its release is not packed; the registry serves it from npm.
+    const dir = join(REPO, "packages", name === "hamur" ? "hamur" : name.replace("@hamur/", ""))
+    const released = (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { version?: unknown }).version
+    if (typeof released !== "string") throw new Error(`${tarballs} has no tarball of ${name}, and ${dir} has no version`)
+    return released
   }
   const parent = realpathSync(mkdtempSync(join(tmpdir(), "hamur-packed-content-qwik-")))
   const dir = join(parent, "app")
