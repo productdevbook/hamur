@@ -1120,7 +1120,7 @@ test("the devtools kit calls check their arguments with their messages", async (
     try {
       call()
     } catch (error) {
-      errors.push((error as Error).message)
+      errors.push((error as { text: string }).text)
     }
   }
   await createContext({
@@ -1445,7 +1445,7 @@ test("startDevProcess checks its arguments, names the module of a duplicate and 
     try {
       call()
     } catch (error) {
-      errors.push((error as Error).message)
+      errors.push((error as { text: string }).text)
     }
   }
   const hamur = await withModule((hamur) => {
@@ -1586,7 +1586,7 @@ test("createResolver().resolvePath applies package.json imports first and names 
             try {
               resolver.resolvePath("#app/lib/missing")
             } catch (error) {
-              errors.push((error as Error).message)
+              errors.push((error as { text: string }).text)
             }
           },
         }),

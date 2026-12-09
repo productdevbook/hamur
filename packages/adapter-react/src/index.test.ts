@@ -202,7 +202,9 @@ describe("render", () => {
 
   test("useRoute outside a Hamur app throws", () => {
     const Bare = () => createElement("p", null, useRoute().path)
-    expect(() => renderToString(createElement(Bare))).toThrow("useRoute() must be called inside a Hamur app")
+    expect(() => renderToString(createElement(Bare))).toThrow(
+      "HAMUR_E4001 useRoute() must be called inside a Hamur app",
+    )
   })
 })
 
@@ -964,7 +966,7 @@ describe("useForm", () => {
 
   test("outside a Hamur app useForm throws", () => {
     const Bare = () => (useForm(signup), null)
-    expect(() => renderToString(createElement(Bare))).toThrow("useForm() must be called inside a Hamur app")
+    expect(() => renderToString(createElement(Bare))).toThrow("HAMUR_E4001 useForm() must be called inside a Hamur app")
   })
 })
 
@@ -2723,5 +2725,19 @@ test("useState, useAsyncData, useLazyAsyncData and createUseAsyncData without a 
   // @ts-expect-error a plain function needs a key first
   expect(() => useShort(async () => 1)).toThrow(
     'useAsyncData() needs a key when its first argument is not a handler: useAsyncData("name", fn)',
+  )
+})
+
+test("a Link to a named route inside an island is HAMUR_E4002: an island ships no route table", async () => {
+  const ctx = {
+    app: makeApp({ state: makeState(), config: { public: {} }, head: makeHead() }),
+    url: new URL("http://localhost/post"),
+    route: route({ name: "post", path: "/post", fullPath: "/post" }),
+    baseURL: "/",
+    idPrefix: "i0",
+  }
+  const Island = () => createElement(Link, { to: { name: "blog-slug", params: { slug: "x" } } }, "Post")
+  await expect(renderComponent(Island, {}, ctx)).rejects.toThrow(
+    'HAMUR_E4002 Link to the route "blog-slug" cannot render in an island; give it a path',
   )
 })

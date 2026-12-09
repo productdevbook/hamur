@@ -277,7 +277,9 @@ describe("render", () => {
   })
 
   test("useRoute outside a Hamur app throws", async () => {
-    await expect(Promise.resolve(renderComponent(Bare))).rejects.toThrow("useRoute() must be called inside a Hamur app")
+    await expect(Promise.resolve(renderComponent(Bare))).rejects.toThrow(
+      "HAMUR_E4202 useRoute() must be called inside a Hamur app",
+    )
   })
 })
 
@@ -2107,5 +2109,22 @@ test("useState, useAsyncData, useLazyAsyncData and createUseAsyncData without a 
   // @ts-expect-error a plain function needs a key first
   expect(() => useShort(async () => 1)).toThrow(
     'useAsyncData() needs a key when its first argument is not a handler: useAsyncData("name", fn)',
+  )
+})
+
+test("a Link to a named route inside an island is HAMUR_E4203: an island ships no route table", async () => {
+  const { islandSource } = await import("./context.ts")
+  const source = islandSource(
+    () => "",
+    {},
+    {
+      app: makeApp({ state: makeState(), config: { public: {} }, head: createHead() }),
+      route: route({ name: "post", path: "/post", fullPath: "/post" }),
+      baseURL: "/",
+      idPrefix: "i0",
+    },
+  )
+  expect(() => source.get().href({ name: "post" } as never)).toThrow(
+    'HAMUR_E4203 Link to the route "post" cannot render in an island; give it a path',
   )
 })

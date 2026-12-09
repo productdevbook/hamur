@@ -1,6 +1,7 @@
 import { createError } from "../../app/error.ts"
 import { getCookie } from "../cookie.ts"
 import { useLogger, type HamurEvent } from "../event.ts"
+import { assertStaticRead, requestHeaders } from "../static-guard.ts"
 import { fromBase64Url, toBase64Url } from "./base64url.ts"
 import { isJWKSOptions, jwksKeys, jwksSource, type JWKSOptions } from "./jwks.ts"
 import {
@@ -281,7 +282,8 @@ export async function verifyJWT<T extends JWTPayload = JWTPayload>(
 }
 
 function bearerToken(event: HamurEvent): string | undefined {
-  const match = /^bearer(?: +(.*))?$/i.exec(event.request.headers.get("authorization")?.trim() ?? "")
+  assertStaticRead(event, 'the header "authorization"')
+  const match = /^bearer(?: +(.*))?$/i.exec(requestHeaders(event.request).get("authorization")?.trim() ?? "")
   return match ? (match[1] ?? "") : undefined
 }
 

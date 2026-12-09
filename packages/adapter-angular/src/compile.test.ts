@@ -64,6 +64,7 @@ export default class Bad {}
   )
   expect(error).toBeInstanceOf(Error)
   const { message } = error as Error
+  expect(message).toStartWith("HAMUR_E4605 ")
   expect(message).toContain("error NG8002")
   expect(message).toContain("app/pages/bad.ts(3,")
   expect(message).not.toContain("\u001b[")
@@ -113,4 +114,39 @@ export class Stub {
   expect(
     await step.transform("export const plain = 1;\n", { id: plain, loader: "js", target: "client", dev: false }),
   ).toBeUndefined()
+}, 60_000)
+
+test("a tsconfig the compiler cannot parse is HAMUR_E4606", async () => {
+  const root = await app({
+    ".hamur/tsconfig.app.json": "{ nope",
+    "app/pages/index.ts": "export default class Index {}\n",
+  })
+  await expect(Promise.resolve().then(() => angularProgram(context(root)))).rejects.toThrow(
+    `HAMUR_E4606 ${join(root, ".hamur/tsconfig.app.json")}:`,
+  )
+}, 60_000)
+
+test("a client component with no file under app/components is HAMUR_E4607", async () => {
+  const root = await app({})
+  const adapter = (await import("./adapter.ts")).default
+  const stub = adapter.clientComponent!.module({ name: "Chart", target: "client" })
+  const id = join(root, ".hamur/client-components/Chart-client.ts")
+  await mkdir(dirname(id), { recursive: true })
+  await writeFile(id, stub.contents)
+  await expect(Promise.resolve(compileStep(context(root)).transform(stub.contents, load(id)))).rejects.toThrow(
+    "HAMUR_E4607 Chart.client: there is no app/components/**/Chart.client.ts file",
+  )
+}, 60_000)
+
+test("a client component file that default-exports no @Component class is HAMUR_E4608", async () => {
+  const root = await app({ "app/components/Chart.client.ts": "export default class Chart {}\n" })
+  const adapter = (await import("./adapter.ts")).default
+  const file = join(root, "app/components/Chart.client.ts")
+  const stub = adapter.clientComponent!.module({ name: "Chart", target: "client", file })
+  const id = join(root, ".hamur/client-components/Chart-client.ts")
+  await mkdir(dirname(id), { recursive: true })
+  await writeFile(id, stub.contents)
+  await expect(Promise.resolve(compileStep(context(root)).transform(stub.contents, load(id)))).rejects.toThrow(
+    "HAMUR_E4608 app/components/Chart.client.ts: a .client component must default-export a class with @Component",
+  )
 }, 60_000)

@@ -26,6 +26,8 @@ export interface StoreEntry {
   boundary?: RenderEntry["boundary"]
   /** The page's frontmatter, headings and table of contents when it is a Markdown or MDX page. */
   markdownPage?: RenderEntry["markdownPage"]
+  /** The entry shows a caught error, its props' `error`, which `useError()` below it returns. */
+  caught?: RenderEntry["caught"]
 }
 
 /** A slot's tree; `route` is set when the slot shows another route than the page (an intercepted one). */
@@ -143,7 +145,7 @@ function treeValue(tree: RenderTree, ctx: StoreSource): StoreTree {
 }
 
 function entryValue(
-  { id, component, props, key, outlets, boundary, markdownPage }: RenderEntry,
+  { id, component, props, key, outlets, boundary, markdownPage, caught }: RenderEntry,
   ctx: StoreSource,
 ): StoreEntry {
   const { clearError, ...rest } = props ?? {}
@@ -155,6 +157,7 @@ function entryValue(
     ...(key === undefined ? {} : { key }),
     ...(boundary ? { boundary } : {}),
     ...(markdownPage ? { markdownPage } : {}),
+    ...(caught ? { caught } : {}),
     ...(outlets
       ? { outlets: Object.fromEntries(Object.entries(outlets).map(([name, slot]) => [name, treeValue(slot, ctx)])) }
       : {}),

@@ -528,6 +528,39 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1264](/errors/HAMUR_E1264) | A policy of an authorizedWhere call has no SQL form |  |
 | [HAMUR_E1265](/errors/HAMUR_E1265) | An MDX page with an adapter that cannot render it |  |
 | [HAMUR_E1266](/errors/HAMUR_E1266) | An MDX page exports meta |  |
+| [HAMUR_E1267](/errors/HAMUR_E1267) | A kit function is called outside a module |  |
+| [HAMUR_E1268](/errors/HAMUR_E1268) | A kit function is called after the server routes were read |  |
+| [HAMUR_E1269](/errors/HAMUR_E1269) | A kit function is called after the public files were written |  |
+| [HAMUR_E1270](/errors/HAMUR_E1270) | A kit function is called after the config is frozen |  |
+| [HAMUR_E1271](/errors/HAMUR_E1271) | A dev-only kit function is called outside hamur dev |  |
+| [HAMUR_E1272](/errors/HAMUR_E1272) | A kit function is given a name of the wrong form |  |
+| [HAMUR_E1273](/errors/HAMUR_E1273) | A kit function is given a name the core reserves |  |
+| [HAMUR_E1274](/errors/HAMUR_E1274) | A kit name is registered twice |  |
+| [HAMUR_E1275](/errors/HAMUR_E1275) | A kit function is given a path of the wrong kind |  |
+| [HAMUR_E1276](/errors/HAMUR_E1276) | A kit function is given an entry that is neither an absolute path nor a package specifier |  |
+| [HAMUR_E1277](/errors/HAMUR_E1277) | A kit entry cannot be resolved |  |
+| [HAMUR_E1278](/errors/HAMUR_E1278) | A directory a kit function names does not exist |  |
+| [HAMUR_E1279](/errors/HAMUR_E1279) | A kit function is given an option of the wrong type or value |  |
+| [HAMUR_E1280](/errors/HAMUR_E1280) | addAdapter names a first-party adapter |  |
+| [HAMUR_E1281](/errors/HAMUR_E1281) | addRouteMiddleware is given an entry it does not take |  |
+| [HAMUR_E1282](/errors/HAMUR_E1282) | A setting that holds one value is set twice |  |
+| [HAMUR_E1283](/errors/HAMUR_E1283) | A public file is emitted twice with different bytes |  |
+| [HAMUR_E1284](/errors/HAMUR_E1284) | A public file comes from two sources |  |
+| [HAMUR_E1285](/errors/HAMUR_E1285) | setGlobalHead is given a titleTemplate function |  |
+| [HAMUR_E1286](/errors/HAMUR_E1286) | A route rule a module or a page sets is not valid |  |
+| [HAMUR_E1287](/errors/HAMUR_E1287) | A route key holds an entry list that replaces another rule |  |
+| [HAMUR_E1288](/errors/HAMUR_E1288) | A dev event has a bad name or data that is not JSON |  |
+| [HAMUR_E1289](/errors/HAMUR_E1289) | A dev runtime config edit holds an unsafe key |  |
+| [HAMUR_E1290](/errors/HAMUR_E1290) | A modules entry is not a module |  |
+| [HAMUR_E1291](/errors/HAMUR_E1291) | A module is exported by no file |  |
+| [HAMUR_E1292](/errors/HAMUR_E1292) | A module needs a module that is not listed |  |
+| [HAMUR_E1293](/errors/HAMUR_E1293) | Modules depend on each other |  |
+| [HAMUR_E1294](/errors/HAMUR_E1294) | A module does not support the app's framework or preset |  |
+| [HAMUR_E1295](/errors/HAMUR_E1295) | A module's onInstall or onUpgrade fails |  |
+| [HAMUR_E1296](/errors/HAMUR_E1296) | A module's options do not pass its schema |  |
+| [HAMUR_E1297](/errors/HAMUR_E1297) | A log sink file does not default-export defineLogSink |  |
+| [HAMUR_E1298](/errors/HAMUR_E1298) | A highlight language's tokens do not join to the code |  |
+| [HAMUR_E1299](/errors/HAMUR_E1299) | addServer is called by a module without a name |  |
 
 ## Server (2001 – 2999)
 
@@ -619,6 +652,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2084](/errors/HAMUR_E2084) | HTTP/3 is on and the server has no TLS |  |
 | [HAMUR_E2085](/errors/HAMUR_E2085) | HTTP/3 is on and the server listens on a Unix socket |  |
 | [HAMUR_E2086](/errors/HAMUR_E2086) | Node is older than the server supports |  |
+| [HAMUR_W2087](/errors/HAMUR_W2087) | The server output is larger than the preset's platform takes |  |
 
 ## Client and shared app code (3001 – 3999)
 
@@ -642,6 +676,13 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W3016](/errors/HAMUR_W3016) | setPageLayout() runs after its route middleware ended |  |
 | [HAMUR_W3017](/errors/HAMUR_W3017) | createError() receives an option that was removed |  |
 
+## @hamur/adapter-react (4001 – 4100)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4001](/errors/HAMUR_E4001) | A React hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4002](/errors/HAMUR_E4002) | A React Link to a named route is rendered in an island |  |
+
 ## @hamur/adapter-vue (4101 – 4200)
 
 | Code | Title | Retired |
@@ -649,12 +690,73 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E4101](/errors/HAMUR_E4101) | A Vue `<style>` block has a lang the adapter does not support |  |
 | [HAMUR_E4102](/errors/HAMUR_E4102) | A Vue `<style>` block needs the @hamur/css module |  |
 | [HAMUR_E4103](/errors/HAMUR_E4103) | A Vue `<style src>` file is not found |  |
+| [HAMUR_E4104](/errors/HAMUR_E4104) | A Vue hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4105](/errors/HAMUR_E4105) | A Vue Link to a named route is rendered in an island |  |
 
 ## @hamur/adapter-svelte (4201 – 4300)
 
 | Code | Title | Retired |
 | --- | --- | --- |
 | [HAMUR_E4201](/errors/HAMUR_E4201) | A Svelte `<style>` block needs the @hamur/css module |  |
+| [HAMUR_E4202](/errors/HAMUR_E4202) | A Svelte hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4203](/errors/HAMUR_E4203) | A Svelte Link to a named route is rendered in an island |  |
+
+## @hamur/adapter-solid (4301 – 4400)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4301](/errors/HAMUR_E4301) | The installed Solid is not Solid 2 |  |
+| [HAMUR_E4302](/errors/HAMUR_E4302) | A Solid hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4303](/errors/HAMUR_E4303) | A Solid Link to a named route is rendered in an island |  |
+| [HAMUR_E4304](/errors/HAMUR_E4304) | A Solid Portal's children wait for data on the server |  |
+
+## @hamur/adapter-preact (4401 – 4500)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4401](/errors/HAMUR_E4401) | A Preact hook or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4402](/errors/HAMUR_E4402) | A Preact Link to a named route is rendered in an island |  |
+
+## @hamur/adapter-html (4501 – 4600)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4501](/errors/HAMUR_E4501) | An html function of Hamur is called outside a Hamur app |  |
+| [HAMUR_E4502](/errors/HAMUR_E4502) | An html component does not return a string |  |
+| [HAMUR_E4503](/errors/HAMUR_E4503) | The html adapter is asked to render a value that is not a component |  |
+
+## @hamur/adapter-angular (4601 – 4700)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4601](/errors/HAMUR_E4601) | An Angular other than major 22 is installed |  |
+| [HAMUR_E4602](/errors/HAMUR_E4602) | The @angular packages are at different versions |  |
+| [HAMUR_E4603](/errors/HAMUR_E4603) | The installed typescript is outside the Angular compiler's range |  |
+| [HAMUR_E4604](/errors/HAMUR_E4604) | An Angular styleUrl needs the @hamur/css module |  |
+| [HAMUR_E4605](/errors/HAMUR_E4605) | The Angular compiler reports problems in the app's components |  |
+| [HAMUR_E4606](/errors/HAMUR_E4606) | A tsconfig file cannot be read |  |
+| [HAMUR_E4607](/errors/HAMUR_E4607) | A client or server component has no file |  |
+| [HAMUR_E4608](/errors/HAMUR_E4608) | A client or server component does not export a @Component class |  |
+| [HAMUR_E4609](/errors/HAMUR_E4609) | A component with a :not() selector cannot be a client or server wrapper |  |
+| [HAMUR_E4610](/errors/HAMUR_E4610) | An Angular inject function or component of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4611](/errors/HAMUR_E4611) | A Angular Link to a named route is rendered in an island |  |
+
+## @hamur/adapter-qwik (4701 – 4800)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E4701](/errors/HAMUR_E4701) | The installed Qwik is outside the supported range |  |
+| [HAMUR_E4702](/errors/HAMUR_E4702) | The app lists @builder.io/qwik, which is Qwik 1 |  |
+| [HAMUR_E4703](/errors/HAMUR_E4703) | The Qwik optimizer reports errors in a file |  |
+| [HAMUR_E4704](/errors/HAMUR_E4704) | A Qwik client file uses server$ |  |
+| [HAMUR_E4705](/errors/HAMUR_E4705) | The default export of a Qwik page, layout or error page is not a component$ |  |
+| [HAMUR_E4706](/errors/HAMUR_E4706) | A Qwik app builds with a single or inline client bundle |  |
+| [HAMUR_E4707](/errors/HAMUR_E4707) | A Qwik hook of Hamur is used outside a Hamur app |  |
+| [HAMUR_E4708](/errors/HAMUR_E4708) | A Qwik Link to a named route is rendered where the app has no route table |  |
+| [HAMUR_E4709](/errors/HAMUR_E4709) | A Qwik useHead() receives a titleTemplate that is a function |  |
+| [HAMUR_E4710](/errors/HAMUR_E4710) | @hamur/adapter-qwik/manifest is imported outside a Hamur build |  |
+| [HAMUR_E4711](/errors/HAMUR_E4711) | Qwik's Catch or Pending is used in a render that sends no script |  |
+| [HAMUR_E4712](/errors/HAMUR_E4712) | A Qwik page's data holds a value Qwik cannot serialize |  |
 
 ## @hamur/alpine (5001 – 5100)
 
@@ -989,3 +1091,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6807](/errors/HAMUR_E6807) | A notification name with other characters |  |
 | [HAMUR_E6808](/errors/HAMUR_E6808) | Notification options the build cannot read |  |
 | [HAMUR_E6809](/errors/HAMUR_E6809) | The notifications table lacks a column |  |
+
+## @hamur/tailwind (7001 – 7100)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E7001](/errors/HAMUR_E7001) | A package Tailwind needs is not installed |  |
+| [HAMUR_E7002](/errors/HAMUR_E7002) | The installed tailwindcss is not version 4 |  |

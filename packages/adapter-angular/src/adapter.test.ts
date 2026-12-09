@@ -74,21 +74,21 @@ test("the adapter object names angular, its contract, .ts, its eight peers, no s
 test("an Angular major other than 22 is one error before any module compiles", async () => {
   const root = await app({ ...good(), "@angular/core": { version: "21.2.4" } })
   expect(() => adapter.plugins!(context(root))).toThrow(
-    `@hamur/adapter-angular supports Angular 22: @angular/core 21.2.4 is installed in ${root}. Install it with: bun add @angular/core@^22.3.0 @angular/common@^22.3.0 @angular/compiler@^22.3.0 @angular/platform-browser@^22.3.0 @angular/platform-server@^22.3.0 @angular/compiler-cli@^22.3.0`,
+    `HAMUR_E4601 @hamur/adapter-angular supports Angular 22: @angular/core 21.2.4 is installed in ${root}. Install it with: bun add @angular/core@^22.3.0 @angular/common@^22.3.0 @angular/compiler@^22.3.0 @angular/platform-browser@^22.3.0 @angular/platform-server@^22.3.0 @angular/compiler-cli@^22.3.0`,
   )
 })
 
 test("@angular packages at different versions are one error naming both", async () => {
   const root = await app({ ...good(), "@angular/platform-server": { version: "22.2.1" } })
   expect(() => adapter.plugins!(context(root))).toThrow(
-    `@hamur/adapter-angular needs every @angular package at one version; found @angular/core 22.3.0 and @angular/platform-server 22.2.1 in ${root}`,
+    `HAMUR_E4602 @hamur/adapter-angular needs every @angular package at one version; found @angular/core 22.3.0 and @angular/platform-server 22.2.1 in ${root}`,
   )
 })
 
 test("a TypeScript outside the compiler's range is one error with the command that installs 6.0", async () => {
   const root = await app({ ...good(), typescript: { version: "7.0.2" } })
   expect(() => adapter.plugins!(context(root))).toThrow(
-    `@hamur/adapter-angular needs typescript 6.0 for the Angular compiler (its range is ">=6.0 <6.1"); typescript 7.0.2 is installed in ${root}. Install it with: bun add -d typescript@~6.0.3`,
+    `HAMUR_E4603 @hamur/adapter-angular needs typescript 6.0 for the Angular compiler (its range is ">=6.0 <6.1"); typescript 7.0.2 is installed in ${root}. Install it with: bun add -d typescript@~6.0.3`,
   )
 })
 
