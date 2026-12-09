@@ -7,6 +7,7 @@ import { setLayoutTarget, setPageLayout, type LayoutChoice } from "./page-layout
 import { createRouteContextValues } from "./route-context.ts"
 import { layoutName, loadLayout, renderTree } from "./routes.ts"
 import { createState } from "./state.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const appContext = () => createAppContext({ state: createState(), config: {} as never, head: {} as never })
 const routeTo = (meta: ResolvedRoute["meta"] = {}): ResolvedRoute => ({
@@ -61,7 +62,7 @@ describe("setPageLayout", () => {
 
   test("on the server it needs app, and after the middleware it changes nothing", async () => {
     expect(() => setPageLayout("guest")).toThrow(
-      "setPageLayout() needs { app } on the server; in route middleware pass ctx",
+      diagnostic("HAMUR_E3019", "setPageLayout() needs { app } on the server; in route middleware pass ctx"),
     )
     const app = appContext()
     const to = routeTo()

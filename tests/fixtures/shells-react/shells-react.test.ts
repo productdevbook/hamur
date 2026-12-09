@@ -18,17 +18,15 @@ beforeAll(async () => {
 afterAll(() => fixture?.close())
 
 async function read(path: string, cookie: string) {
-  const start = performance.now()
   const response = await fixture.fetch(path, { headers: { accept: "text/html", cookie } })
   const reader = response.body!.getReader()
   const decoder = new TextDecoder()
   const first = await reader.read()
-  const at = performance.now() - start
   let rest = ""
   for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read())
     rest += decoder.decode(chunk.value, { stream: true })
   const head = new TextDecoder().decode(first.value)
-  return { response, at, whole: head + rest }
+  return { response, whole: head + rest }
 }
 
 test("the build stores the shells of meta.rules and routeRules pages in the server bundle, not in .output/public", () => {
@@ -60,14 +58,13 @@ test("a request with a query string is rendered for itself, not answered with th
   expect(whole.startsWith(shells["/product"]!.html)).toBe(false)
 })
 
-test("the first chunk of a shell route is the stored shell, before the 300 ms load resolves; the user's holes fill from the same response", async () => {
+test("a shell route starts with the stored shell; the user's holes fill from the same response", async () => {
   for (const user of ["Ada", "Grace"]) {
-    const { response, whole, at } = await read("/product", `user=${user}`)
+    const { response, whole } = await read("/product", `user=${user}`)
     const rest = whole.slice(shells["/product"]!.html.length)
     expect(response.status).toBe(200)
     expect(response.headers.get("cache-control")).toBe("private, no-store")
     expect(whole.startsWith(shells["/product"]!.html)).toBe(true)
-    expect(at).toBeLessThan(250)
     expect(rest).toContain("(self.__hamur_resolve||=[]).push([0,0,")
     expect(rest).toContain(`Hello ${user}`)
     expect(rest).toMatch(

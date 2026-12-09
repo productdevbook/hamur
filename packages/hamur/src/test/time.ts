@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { activeApp } from "./app.ts"
 
 export interface FakeTime {
@@ -27,13 +28,15 @@ function endAtFile(): void {
 
 /** Moves this process's clock with `setSystemTime` of `bun:test`, from `start` or now. */
 export function useFakeTime(start?: Date | number): FakeTime {
-  if (!bunTest) throw new Error("hamur/test: useFakeTime needs bun test")
+  if (!bunTest) throw new DiagnosticError("HAMUR_E1330", "hamur/test: useFakeTime needs bun test")
   const server = activeApp()?.server
   if (server !== undefined && server !== "in-process")
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E1347",
       `hamur/test: useFakeTime moves the clock of this process; the test app runs in a "${server}" process, use server "in-process"`,
     )
-  if (state.clock) throw new Error("hamur/test: useFakeTime is already active; call restore() first")
+  if (state.clock)
+    throw new DiagnosticError("HAMUR_E1347", "hamur/test: useFakeTime is already active; call restore() first")
   const { setSystemTime } = bunTest
   const restore = () => {
     if (state.clock !== clock) return
@@ -46,7 +49,10 @@ export function useFakeTime(start?: Date | number): FakeTime {
     },
     advance(ms) {
       if (typeof ms !== "number" || !(ms >= 0))
-        throw new Error(`hamur/test: advance needs milliseconds of 0 or more (got ${String(ms)})`)
+        throw new DiagnosticError(
+          "HAMUR_E1347",
+          `hamur/test: advance needs milliseconds of 0 or more (got ${String(ms)})`,
+        )
       setSystemTime(Date.now() + ms)
     },
     set(time) {

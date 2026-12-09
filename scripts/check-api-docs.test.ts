@@ -28,7 +28,8 @@ function report(root: string): string[] {
 }
 
 test("reads named, aliased, type and declared exports", () => {
-  const names = exportNames(`
+  const names = exportNames(
+    `
     // export const hidden = 1;
     export { a, type B, c as d };
     export type { E, F as G };
@@ -39,12 +40,14 @@ test("reads named, aliased, type and declared exports", () => {
     export interface K {}
     export type L = string;
     export default function () {}
-  `)
+  `,
+    false,
+  )
   expect(names).toEqual(["B", "E", "G", "J", "K", "L", "Link", "a", "d", "h", "i"].sort())
 })
 
 test("an export star cannot be listed", () => {
-  expect(() => exportNames(`export * from "./a.ts";`)).toThrow("export *")
+  expect(() => exportNames(`export * from "./a.ts";`, false)).toThrow("export *")
 })
 
 test("headings list the names they document", () => {

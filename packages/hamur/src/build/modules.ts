@@ -922,11 +922,28 @@ const FEATURE_FILES: Record<Exclude<keyof ClientFeatures, "routeRules" | "keepAl
   viewTransitions: join(import.meta.dir, "../app/view-transition.ts"),
   keepAlive: join(import.meta.dir, "../app/keepalive.ts"),
   offlineRetry: join(import.meta.dir, "../app/offline-retry.ts"),
+  refresh: join(import.meta.dir, "../app/navigator-refresh.ts"),
+  shallow: join(import.meta.dir, "../app/navigator-shallow.ts"),
+  intercepts: join(import.meta.dir, "../app/navigator-intercept.ts"),
+  pendingComponents: join(import.meta.dir, "../app/navigator-pending.ts"),
 }
 
-/** The features the config turns on, which the entry imports statically; route-rule app options only with a rule that sets one, and always in dev, where a page's `meta.rules` can add one. */
+/** Every route record, with the pages and intercepting routes of each slot. */
+const everyRoute = (routes: RouteRecord[]): RouteRecord[] =>
+  routes.flatMap((route) => [
+    route,
+    ...everyRoute(route.children),
+    ...Object.values(route.slots ?? {}).flatMap((slot) => [...everyRoute(slot.routes), ...everyRoute(slot.intercepts)]),
+  ])
+
+/**
+ * The features the config turns on, which the entry imports statically; route-rule app options only with a rule that
+ * sets one, intercepting routes and pending components only when the route tree has one, and all three always in dev,
+ * where a page's `meta.rules` or a new file can add one.
+ */
 function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
   const { app, experimental, dev } = hamur.options
+  const routes = dev ? [] : everyRoute(hamur.routes)
   return [
     ...(asksTransition(app, {}) ? (["transitions"] as const) : []),
     ...(asksViewTransition(app.viewTransition, undefined, undefined) ? (["viewTransitions"] as const) : []),
@@ -934,6 +951,15 @@ function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
     ...(asksKeepAlive({}, app.keepalive) && hamur.adapter.keepAliveOutlet ? (["keepAliveOutlet"] as const) : []),
     ...(experimental.offlineRetry ? (["offlineRetry"] as const) : []),
     ...(dev || Object.keys(appRules(hamur.routeRules)).length ? (["routeRules"] as const) : []),
+    ...(typeof app.data.refreshOnFocus === "number" ||
+    app.data.refreshOnReconnect ||
+    app.data.staleReload === "background"
+      ? (["refresh"] as const)
+      : []),
+    ...(dev || routes.some((route) => Object.values(route.slots ?? {}).some((slot) => slot.intercepts.length))
+      ? (["intercepts"] as const)
+      : []),
+    ...(dev || routes.some((route) => route.pending) ? (["pendingComponents"] as const) : []),
   ]
 }
 

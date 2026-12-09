@@ -37,6 +37,11 @@ const FILES: Record<string, Record<string, string>> = {
     "app/pages/css-about.ts": `import "../assets/about.css";\nimport { Component } from "@angular/core";\n\nexport const meta = { layout: "styled" };\n\n@Component({ template: ${JSON.stringify(body("CSS about", "class"))} })\nexport default class CssAbout {}\n`,
     "app/pages/css-alt.ts": `import { Component } from "@angular/core";\n\n@Component({ template: ${JSON.stringify(body("CSS alt", "class"))} })\nexport default class CssAlt {}\n`,
   },
+  qwik: {
+    "app/layouts/styled.tsx": `import { component$ } from "@qwik.dev/core";\nimport { Outlet } from "@hamur/adapter-qwik";\nimport "../assets/main.css";\n\nexport default component$(() => <div><Outlet /></div>);\n`,
+    "app/pages/css-about.tsx": `import { component$ } from "@qwik.dev/core";\nimport "../assets/about.css";\n\nexport const meta = { layout: "styled" };\n\nexport default component$(() => ${body("CSS about", "class")});\n`,
+    "app/pages/css-alt.tsx": `import { component$ } from "@qwik.dev/core";\n\nexport default component$(() => ${body("CSS alt", "class")});\n`,
+  },
   html: {
     "app/layouts/styled.ts": `import "../assets/main.css";\nimport type { HtmlProps } from "@hamur/adapter-html";\n\nexport default function Styled({ children }: HtmlProps): string {\n  return \`<div>\${children ?? ""}</div>\`;\n}\n`,
     "app/pages/css-about.ts": `import "../assets/about.css";\n\nexport const meta = { layout: "styled" };\n\nexport default function CssAbout(): string {\n  return \`${body("CSS about", "class")}\`;\n}\n`,

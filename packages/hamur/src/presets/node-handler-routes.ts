@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { relative, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
-import { mask } from "../build/source-scan.ts"
+import { jsxOf, mask } from "../build/source-scan.ts"
 
 const CALL = /(?<![\w$.])fromNodeHandler\s*\(/
 
@@ -13,7 +13,7 @@ export function nodeHandlerRoutes(hamur: HamurContext): string[] {
     let uses = calls.get(fn.file)
     if (uses === undefined) {
       try {
-        uses = CALL.test(mask(readFileSync(fn.file, "utf8")))
+        uses = CALL.test(mask(readFileSync(fn.file, "utf8"), { jsx: jsxOf(fn.file) }))
       } catch {
         uses = false
       }

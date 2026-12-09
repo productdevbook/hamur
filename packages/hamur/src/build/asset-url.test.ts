@@ -17,7 +17,11 @@ const messages: string[] = []
 const url = async (file: string) => `/_hamur/${file.slice(root.length + 1).replace(/[/.]/g, "-")}`
 const hamur = () => ({ options: { rootDir: root } }) as unknown as HamurContext
 const rewrite = (code: string, file = "app/pages/x.ts") =>
-  rewriteAssetUrls(code, join(root, file), { hamur: hamur(), url, warn: (message) => void messages.push(message) })
+  rewriteAssetUrls(code, join(root, file), false, {
+    hamur: hamur(),
+    url,
+    warn: (message) => void messages.push(message),
+  })
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "hamur-asset-url-"))

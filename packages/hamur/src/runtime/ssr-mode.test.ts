@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { loadModules, type LazyRoute, type PageModule } from "../app/routes.ts"
 import { chainSsr } from "./ssr-mode.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 const page = (name: string, meta?: Record<string, unknown>): LazyRoute => ({
   name,
@@ -63,13 +64,22 @@ test("the function form runs per call with the params and query, and may answer 
 
 test("a value or an answer that is not a mode is a TypeError naming the page; a promise answer is not left unhandled", async () => {
   await expect(modes(true, { ssr: "yes" })).rejects.toThrow(
-    new TypeError('meta.ssr of app/pages/p0.ts must be true, false, "data-only" or a function (got "yes")'),
+    new DiagnosticError(
+      "HAMUR_E2118",
+      'meta.ssr of app/pages/p0.ts must be true, false, "data-only" or a function (got "yes")',
+    ),
   )
   await expect(modes(true, { ssr: () => 1 })).rejects.toThrow(
-    new TypeError('meta.ssr of app/pages/p0.ts must return true, false or "data-only" (got number)'),
+    new DiagnosticError(
+      "HAMUR_E2118",
+      'meta.ssr of app/pages/p0.ts must return true, false or "data-only" (got number)',
+    ),
   )
   await expect(modes(true, { ssr: async () => Promise.reject(new Error("late")) })).rejects.toThrow(
-    new TypeError('meta.ssr of app/pages/p0.ts must return true, false or "data-only" (got a Promise)'),
+    new DiagnosticError(
+      "HAMUR_E2118",
+      'meta.ssr of app/pages/p0.ts must return true, false or "data-only" (got a Promise)',
+    ),
   )
   await expect(modes(true, { ssr: () => null })).rejects.toThrow("(got null)")
   const thrown = new Error("from ssr")

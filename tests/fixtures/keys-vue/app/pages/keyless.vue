@@ -6,7 +6,8 @@ const thrown = (call: () => unknown): string => {
     call()
     return ""
   } catch (error) {
-    return (error as Error).message
+    const { code, text } = error as Error & { code: string; text: string }
+    return `${code} ${text}`
   }
 }
 

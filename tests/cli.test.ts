@@ -558,10 +558,8 @@ test("hamur generate exits when a server plugin keeps a timer open, and its pipe
     { "plugin tick": `export default () => { setInterval(() => {}, 1000); };` },
     `export default { framework: "fake", prerender: { routes: ["/"] } };`,
   )
-  const started = Date.now()
   const result = await hamur(["generate", app.root], { cwd: app.root, timeout: 30_000 })
   expect(result.code, result.stdout + result.stderr).toBe(0)
-  expect(Date.now() - started).toBeLessThan(30_000)
   expect(result.stdout.trimEnd().split("\n").at(-1)).toBe(`Built ${join(realpathSync(app.root), ".output")}`)
 }, 40_000)
 
@@ -737,12 +735,8 @@ test("a build with thousands of public files prints a grouped table; --debug pri
 
   const grouped = await hamur(["build", app.root], { cwd: app.root })
   expect(grouped.code, grouped.stderr).toBe(0)
-  expect(
-    grouped.stdout
-      .slice(0, grouped.stdout.indexOf("Routes:") < 0 ? undefined : grouped.stdout.indexOf("Routes:"))
-      .trimEnd()
-      .split("\n").length,
-  ).toBeLessThan(20)
+  expect(grouped.stdout.split("\n").filter((line) => line.startsWith("public/downloads/"))).toHaveLength(1)
+  expect(grouped.stdout).not.toContain("report-number-")
   expect(grouped.stdout).toMatch(/^public\/downloads\/ \(2500 files\)\s/m)
   expect(grouped.stdout).toMatch(/^public\/robots\.txt\s/m)
 

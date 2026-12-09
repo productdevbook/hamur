@@ -1,0 +1,16 @@
+---
+title: Notes
+description: A page written in MDX.
+---
+
+export const topics = ["Pages are files", "MDX is Markdown with JSX"]
+
+# Notes
+
+<ul>
+  {topics.map((topic) => (
+    <li key={topic}>{topic}</li>
+  ))}
+</ul>
+
+Back to the [home page](/).

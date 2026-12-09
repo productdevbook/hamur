@@ -62,12 +62,21 @@ const RULES: Rule[] = [
     tests: [
       "packages/auth/src/server/auth-link-server.test.ts",
       "packages/content/src/build/search.test.ts",
+      "packages/hamur/src/build/source-scan.corpus.test.ts",
       "packages/hamur/src/cli/migrate",
       "packages/hamur/src/presets/output-limit.test.ts",
       "packages/hamur/src/shared/runtimes.test.ts",
     ],
   },
-  { paths: ["examples/**"], skip: OPTIONAL, tests: ["tests/examples.test.ts", "tests/examples-types.test.ts"] },
+  {
+    paths: ["examples/**"],
+    skip: OPTIONAL,
+    tests: [
+      "packages/hamur/src/build/source-scan.corpus.test.ts",
+      "tests/examples.test.ts",
+      "tests/examples-types.test.ts",
+    ],
+  },
   {
     paths: ["bench/large-app/**"],
     skip: allBut("browser"),

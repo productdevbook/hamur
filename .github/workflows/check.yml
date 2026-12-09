@@ -103,6 +103,7 @@ jobs:
       - run: bun run check:diagnostics
       - run: bun run check:libraries
       - run: bun run check:skips
+      - run: bun run check:clocks
       - run: bun run check:links
       - run: bun run check:paths
       - run: bun run check:names
@@ -465,7 +466,7 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - name: Run the createPage webkit tests
-        run: bun test tests/browser/create-page-webkit.test.ts tests/browser/create-page-qwik-webkit.test.ts
+        run: bun test tests/browser/create-page-webkit.test.ts tests/browser/create-page-qwik-webkit.test.ts tests/browser/create-page-reopen.test.ts
 
   # New apps from the packages as a release packs them, outside the workspace, where everything resolves to the sources.
   packed:

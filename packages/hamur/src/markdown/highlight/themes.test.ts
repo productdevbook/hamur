@@ -52,9 +52,9 @@ test("a theme without dark has no dark rules, and each shipped theme has its own
 
 test("an unknown theme name is an error that lists the valid names", () => {
   expect(() => highlightThemeCss({ light: "nord" })).toThrow(
-    "markdown.highlight.theme: nord is not a theme (have: hamur-light, hamur-dark, github-light, github-dark)",
+    "HAMUR_E1319 markdown.highlight.theme: nord is not a theme (have: hamur-light, hamur-dark, github-light, github-dark)",
   )
   expect(() => highlightThemeCss({ light: "hamur-light", dark: "nord" })).toThrow(
-    "markdown.highlight.theme: nord is not a theme",
+    "HAMUR_E1319 markdown.highlight.theme: nord is not a theme",
   )
 })

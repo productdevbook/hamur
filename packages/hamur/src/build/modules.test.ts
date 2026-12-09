@@ -394,7 +394,7 @@ test("app/reroute.ts that exports neither input nor output, or exports load, fai
   )
 })
 
-test("the client entry imports a client feature and hands it to start in features only when the config turns it on; dev always has the route-rule app options", async () => {
+test("the client entry imports a client feature and hands it to start in features only when the config turns it on; dev always has the route-rule app options, intercepting routes and pending components", async () => {
   app = await createApp({ "app/pages/index.ts": "export default () => 'home';\n" })
   const files = [
     "app/transition.ts",
@@ -402,6 +402,10 @@ test("the client entry imports a client feature and hands it to start in feature
     "app/keepalive.ts",
     "app/offline-retry.ts",
     "shared/route-rules.ts",
+    "app/navigator-refresh.ts",
+    "app/navigator-shallow.ts",
+    "app/navigator-intercept.ts",
+    "app/navigator-pending.ts",
   ]
   const off = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
   for (const file of files) expect({ file, imported: off.includes(file) }).toEqual({ file, imported: false })
@@ -410,12 +414,19 @@ test("the client entry imports a client feature and hands it to start in feature
   expect(dev).toContain(
     `import { matchAppRule as routeRulesFeature } from ${JSON.stringify(join(import.meta.dir, "../shared/route-rules.ts"))};`,
   )
-  expect(dev).toContain("  features: { routeRules: { matchAppRule: routeRulesFeature } },\n")
+  expect(dev).toContain(
+    "  features: { routeRules: { matchAppRule: routeRulesFeature }, intercepts: interceptsFeature, pendingComponents: pendingComponentsFeature },\n",
+  )
   const on = await (
     await createContext({
       rootDir: app.root,
       overrides: {
-        app: { pageTransition: { name: "page" }, viewTransition: true, keepalive: true },
+        app: {
+          pageTransition: { name: "page" },
+          viewTransition: true,
+          keepalive: true,
+          data: { refreshOnFocus: 5000 },
+        },
         experimental: { offlineRetry: true },
         routeRules: { "/legal": { scripts: false } },
       },
@@ -426,12 +437,14 @@ test("the client entry imports a client feature and hands it to start in feature
     ["viewTransitions", "view-transition.ts"],
     ["keepAlive", "keepalive.ts"],
     ["offlineRetry", "offline-retry.ts"],
+    ["refresh", "navigator-refresh.ts"],
   ]) {
     expect(on).toContain(`import * as ${name}Feature from ${JSON.stringify(join(import.meta.dir, "../app", file!))};`)
   }
   expect(on).toContain(
-    "  offlineRetry: true,\n  features: { transitions: transitionsFeature, viewTransitions: viewTransitionsFeature, keepAlive: keepAliveFeature, offlineRetry: offlineRetryFeature, routeRules: { matchAppRule: routeRulesFeature } },\n",
+    "  offlineRetry: true,\n  features: { transitions: transitionsFeature, viewTransitions: viewTransitionsFeature, keepAlive: keepAliveFeature, offlineRetry: offlineRetryFeature, routeRules: { matchAppRule: routeRulesFeature }, refresh: refreshFeature },\n",
   )
+  expect(on).not.toContain("navigator-shallow.ts")
   const layoutOnly = await (
     await createContext({
       rootDir: app.root,
@@ -439,6 +452,49 @@ test("the client entry imports a client feature and hands it to start in feature
     })
   ).vfs.source("#hamur/client-entry", "client")
   expect(layoutOnly).toContain("  features: { transitions: transitionsFeature },\n")
+})
+
+test("the client entry imports the navigator's refresh with each config switch that refreshes, and its intercepting routes and pending components only when the route tree has one", async () => {
+  app = await createApp({ "app/pages/index.ts": "export default () => 'home';\n" })
+  const clientEntry = async (rootDir: string, overrides?: Record<string, unknown>) =>
+    (await createContext({ rootDir, ...(overrides ? { overrides } : {}) })).vfs.source("#hamur/client-entry", "client")
+  for (const data of [{ refreshOnFocus: 1000 }, { refreshOnReconnect: true }, { staleReload: "background" }])
+    expect({
+      data,
+      features: (await clientEntry(app.root, { app: { data } })).match(/ {2}features: .*\n/)?.[0],
+    }).toEqual({
+      data,
+      features: "  features: { refresh: refreshFeature },\n",
+    })
+  expect(
+    await clientEntry(app.root, { app: { data: { refreshOnFocus: false, refreshOnReconnect: false } } }),
+  ).not.toContain("features:")
+  await app.cleanup()
+
+  app = await createApp({
+    "app/pages/index.ts": "export default () => 'home';\n",
+    "app/pages/feed.ts": "export default () => 'feed';\n",
+    "app/pages/feed/@modal/default.ts": "export default () => '';\n",
+    "app/pages/feed/@modal/(..)photo/[id].ts": "export default () => 'modal';\n",
+    "app/pages/photo/[id].ts": "export default () => 'photo';\n",
+  })
+  const intercepting = await clientEntry(app.root)
+  expect(intercepting).toContain(
+    `import * as interceptsFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator-intercept.ts"))};`,
+  )
+  expect(intercepting).toContain("  features: { intercepts: interceptsFeature },\n")
+  await app.cleanup()
+
+  app = await createApp({
+    "app/pages/index.ts": "export default () => 'home';\n",
+    "app/pages/docs/slow.ts": "export default () => 'slow';\n",
+    "app/pages/docs/slow.pending.ts": "export default () => 'loading';\n",
+  })
+  const pending = await clientEntry(app.root)
+  expect(pending).toContain(
+    `import * as pendingComponentsFeature from ${JSON.stringify(join(import.meta.dir, "../app/navigator-pending.ts"))};`,
+  )
+  expect(pending).toContain("  features: { pendingComponents: pendingComponentsFeature },\n")
 })
 
 test("a plugin from a package outside the root is named <package name>/<path inside the package>, and no production registry names a file by its absolute path", async () => {

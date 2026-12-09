@@ -12,6 +12,10 @@ export interface ClientFeatures {
   keepAliveOutlet?: object
   offlineRetry?: OfflineRetry
   routeRules?: Pick<typeof import("../shared/route-rules.ts"), "matchAppRule">
+  refresh?: typeof import("./navigator-refresh.ts")
+  shallow?: typeof import("./navigator-shallow.ts")
+  intercepts?: typeof import("./navigator-intercept.ts")
+  pendingComponents?: typeof import("./navigator-pending.ts")
 }
 
 /** The chunks of the features a run-time switch can turn on; the entry imports the same modules statically when the config does. */
@@ -19,6 +23,8 @@ export const FEATURE_CHUNKS = {
   transitions: () => import("./transition.ts"),
   viewTransitions: () => import("./view-transition.ts"),
   keepAlive: () => import("./keepalive.ts"),
+  refresh: () => import("./navigator-refresh.ts"),
+  shallow: () => import("./navigator-shallow.ts"),
 } satisfies { [K in keyof ClientFeatures]?: () => Promise<NonNullable<ClientFeatures[K]>> }
 
 const loading = new WeakMap<ClientFeatures, Map<keyof ClientFeatures, Promise<unknown>>>()

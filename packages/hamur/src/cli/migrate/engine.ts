@@ -17,6 +17,7 @@ import {
   applyEdits,
   closing,
   findCalls,
+  jsxOf,
   mask,
   members,
   parseImports,
@@ -41,6 +42,7 @@ const REMOVED_ALIAS = 'the ~ and @ aliases were removed; add "#app/*": "./app/*"
 const UNKNOWN = "not in the migration table"
 const NOT_LITERAL = "value is not a literal; move it by hand"
 const DOOR = "server/index.ts"
+const UNREADABLE = "its code could not be told apart from its strings and comments; rewrite it by hand"
 
 /** One row of the report, one item of the source in one file. */
 export interface Use {
@@ -87,12 +89,16 @@ type Fix =
   | { kind: "element"; name: string; to: string; from: string; default: boolean }
   | { kind: "binding"; statement: number; binding: ImportBinding; from: string; name?: string; range: number }
   | { kind: "key"; key: Span; member: Span; colon: number; path: string; to: string; object: Holder }
-  | { kind: "move"; to: string }
+  | { kind: "move"; to: string; transform?: string }
   | { kind: "transform"; name: string }
   | { kind: "remove"; member: Span; object: Holder }
   | { kind: "module"; entry: Span; from: string; local: string }
   | { kind: "delete"; span: Span }
   | { kind: "delete-file" }
+
+/** The transform a fix runs: a `transform` fix, or a `move` that also runs one. */
+const transformOf = (fix: Fix | undefined): string | undefined =>
+  fix?.kind === "transform" ? fix.name : fix?.kind === "move" ? fix.transform : undefined
 
 /** An object literal of the config, and the member of the object around it whose value it is. */
 interface Holder {
@@ -136,6 +142,16 @@ const own = (source: string, name: string, from: string): Item =>
   item(source, `\`${name}\` (\`${from}\`)`, "manual", NO_AUTO_IMPORT, true)
 
 const blank = (text: string): string => text.replace(/[^\r\n]/g, " ")
+
+/** Whether the brackets of masked code balance, counted as `closing` counts them. */
+function balanced(masked: string): boolean {
+  let depth = 0
+  for (const c of masked) {
+    if (c === "(" || c === "[" || c === "{") depth++
+    else if ((c === ")" || c === "]" || c === "}") && --depth < 0) return false
+  }
+  return depth === 0
+}
 const nameRegExp = (name: string): string => name.replace(/\$/g, "\\$")
 const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -181,13 +197,13 @@ function markdownCode(source: string): SourceFile["code"] {
     } else if (!fence) {
       if (start === undefined && /^(?:import|export)\s/.test(line)) start = at
       else if (start !== undefined && line.trim() === "") {
-        ranges.push({ start, end: at, lang: "ts" })
+        ranges.push({ start, end: at, lang: "jsx" })
         start = undefined
       }
     }
     at = end + 1
   }
-  if (start !== undefined) ranges.push({ start, end: source.length, lang: "ts" })
+  if (start !== undefined) ranges.push({ start, end: source.length, lang: "jsx" })
   return ranges
 }
 
@@ -197,7 +213,7 @@ function codeRanges(path: string, source: string): SourceFile {
     let masked = ""
     let from = 0
     for (const range of code) {
-      masked += blank(source.slice(from, range.start)) + mask(source.slice(range.start, range.end))
+      masked += blank(source.slice(from, range.start)) + mask(source.slice(range.start, range.end), { jsx: true })
       from = range.end
     }
     return { path, source, masked: masked + blank(source.slice(from)), code, template: [] }
@@ -207,8 +223,8 @@ function codeRanges(path: string, source: string): SourceFile {
     return {
       path,
       source,
-      masked: mask(source),
-      code: [{ start: 0, end: source.length, lang: SCRIPT_LOADERS[script[1]!]!.startsWith("ts") ? "ts" : "js" }],
+      masked: mask(source, { jsx: jsxOf(path) }),
+      code: [{ start: 0, end: source.length, lang: SCRIPT_LOADERS[script[1]!]! }],
       template: [],
     }
   let code: SourceFile["code"]
@@ -228,7 +244,10 @@ function codeRanges(path: string, source: string): SourceFile {
     if (at < source.length) template.push({ start: at, end: source.length })
   }
   const parts = [
-    ...code.map((range) => ({ ...range, text: mask(source.slice(range.start, range.end)) })),
+    ...code.map((range) => ({
+      ...range,
+      text: mask(source.slice(range.start, range.end), { jsx: range.lang !== "ts" }),
+    })),
     ...template.map((range) => ({
       ...range,
       text: source.slice(range.start, range.end).replace(TEMPLATE_NOISE, blank),
@@ -916,7 +935,7 @@ function fileUses(path: string, context: Context): Found[] {
   }
   const fix: Fix | undefined =
     to !== undefined
-      ? { kind: "move", to }
+      ? { kind: "move", to, ...(rewrite?.kind === "move" && rewrite.transform ? { transform: rewrite.transform } : {}) }
       : rewrite?.kind === "transform"
         ? { kind: "transform", name: rewrite.name }
         : rewrite?.kind === "delete"
@@ -1182,8 +1201,7 @@ function fileEdits(
   for (const [name, result] of results) {
     edits.push(...result.edits)
     for (const { at, reason } of result.left)
-      for (const entry of found)
-        if (entry.fix?.kind === "transform" && entry.fix.name === name && entry.at === at) left.set(entry, reason)
+      for (const entry of found) if (transformOf(entry.fix) === name && entry.at === at) left.set(entry, reason)
   }
   const imports = importsOf(file)
   const tags = file.code.map((range) => source.slice(source.lastIndexOf("<script", range.start), range.start))
@@ -1276,7 +1294,7 @@ function fileEdits(
       continue
     }
     const lines = importEdits("", 0, [], new Map(), byFrom).map((edit) => edit.text.trimEnd())
-    const lang = file.code.some((block) => block.lang === "ts") || !file.code.length ? ' lang="ts"' : ""
+    const lang = file.code.some((block) => block.lang.startsWith("ts")) || !file.code.length ? ' lang="ts"' : ""
     edits.push({ start: 0, end: 0, text: `<script setup${lang}>\n${lines.join("\n")}\n</script>\n\n` })
   }
   for (const [range, statements] of imports.entries()) {
@@ -1489,6 +1507,10 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
       continue
     }
     const file = sourceFile(path, text, aliases)
+    if (!file.code.every((range) => balanced(file.masked.slice(range.start, range.end)))) {
+      notRead.push({ path, reason: UNREADABLE })
+      continue
+    }
     found.push(...codeUses(file, context))
     if (path === config) found.push(...configUses(file, context))
     if (leave.some((glob) => glob.match(path)))
@@ -1497,15 +1519,16 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     if (!leave.some((glob) => glob.match(path)))
       for (const [name, rename] of Object.entries(source.renames ?? {})) results.set(`rename:${name}`, rename(file))
     for (const entry of found) {
-      if (entry.fix?.kind !== "transform" || results.has(entry.fix.name)) continue
-      const transform = source.transforms?.[entry.fix.name]
-      if (transform) results.set(entry.fix.name, transform(file))
+      const name = transformOf(entry.fix)
+      if (name === undefined || results.has(name)) continue
+      const transform = source.transforms?.[name]
+      if (transform) results.set(name, transform(file))
     }
     read.set(path, { file, found, results })
   }
   const door: Array<{ name: string; path: string }> = []
   const created: Array<{ path: string; text: string }> = []
-  const doorBlocked = !texts.has(DOOR) && (await lstat(join(dir, DOOR)).catch(() => undefined)) !== undefined
+  const doorBlocked = !read.has(DOOR) && (await lstat(join(dir, DOOR)).catch(() => undefined)) !== undefined
   for (const [path, { found, results }] of read) {
     for (const [name, result] of results) {
       const exported = [
@@ -1516,7 +1539,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
       for (const file of result.files ?? []) {
         if (
           texts.has(file.path) ||
-          created.some((other) => other.path === file.path) ||
+          created.some((other) => other.path === file.path && other.text !== file.text) ||
           (await lstat(join(dir, file.path)).catch(() => undefined)) !== undefined
         ) {
           taken = file.path
@@ -1532,13 +1555,12 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
       if (reason)
         results.set(name, {
           edits: [],
-          left: found
-            .filter((entry) => entry.fix?.kind === "transform" && entry.fix.name === name)
-            .map((entry) => ({ at: entry.at, reason })),
+          left: found.filter((entry) => transformOf(entry.fix) === name).map((entry) => ({ at: entry.at, reason })),
         })
       else {
         door.push(...exported)
-        for (const file of result.files ?? []) created.push({ path: file.path, text: file.text })
+        for (const file of result.files ?? [])
+          if (!created.some((other) => other.path === file.path)) created.push({ path: file.path, text: file.text })
       }
     }
   }
@@ -1746,17 +1768,18 @@ export function planDiff(plan: Pick<Plan, "changes">): string[] {
   return out
 }
 
-/** Whether `path` resolves outside `real`, through `..` or through a symbolic link of a folder on its way. */
-async function outside(real: string, path: string): Promise<boolean> {
-  const out = (target: string) => {
-    const rel = relative(real, target)
+/** Whether `path` resolves outside `dir`, through `..` or through a symbolic link of a folder on its way. */
+async function outside(dir: string, path: string): Promise<boolean> {
+  const out = (root: string, target: string) => {
+    const rel = relative(root, target)
     return rel === "" || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)
   }
-  const full = resolve(real, path)
-  if (out(full)) return true
-  for (let at = dirname(full); at !== real && at.startsWith(real); at = dirname(at)) {
+  const full = resolve(dir, path)
+  if (out(dir, full)) return true
+  const real = await realpath(dir).catch(() => dir)
+  for (let at = dirname(full); at !== dir && at.startsWith(dir); at = dirname(at)) {
     const found = await realpath(at).catch(() => undefined)
-    if (found !== undefined) return found !== real && out(found)
+    if (found !== undefined) return found !== real && out(real, found)
   }
   return false
 }

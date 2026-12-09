@@ -109,6 +109,8 @@ interface Generation {
   runtimeConfigs: Array<{ resolve(config: Record<string, unknown> | undefined): void; reject(error: Error): void }>
   /** The version of the devtools edits it started with (`createPublicPatches`). */
   patchVersion: number
+  /** Settles once its process exited and its folder is removed; every path that ends it shares this one teardown. */
+  ended?: Promise<void>
 }
 
 interface Starting {
@@ -136,6 +138,35 @@ export interface SsrProcessOptions {
 const text = (body: string, status: number) =>
   new Response(body, { status, headers: { "content-type": "text/plain; charset=utf-8" } })
 const toError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)))
+
+/**
+ * The work that writes or removes generation folders: `close()` waits for all of it before it removes their parent.
+ * A folder that cannot be removed is a debug line, never a rejection: the folder is being torn down anyway.
+ */
+export function createGenerationWork(
+  remove: (dir: string) => Promise<void> = (dir) => rm(dir, { recursive: true, force: true }),
+  debug: (line: string) => void = (line) => log().debug(line),
+) {
+  const pending = new Set<Promise<unknown>>()
+  function track<T>(work: Promise<T>): Promise<T> {
+    pending.add(work)
+    const done = () => void pending.delete(work)
+    work.then(done, done)
+    return work
+  }
+  return {
+    track,
+    remove: (dir: string): Promise<void> =>
+      track(
+        remove(dir).catch((error) => {
+          debug(`Could not remove ${dir}: ${toError(error).message}`)
+        }),
+      ),
+    async settled(): Promise<void> {
+      while (pending.size) await Promise.allSettled([...pending])
+    },
+  }
+}
 
 /** What the runner stores on a WebSocket it upgraded for a worker route. */
 export interface DevSocketData {
@@ -442,6 +473,7 @@ export function createSsrWorkers(
   let latestTurn = 0
   let brkSpawned = false
   let closed = false
+  const work = createGenerationWork()
   const { inspector } = processOptions
   const profile = cpuProfArgs(processOptions.cpuProf)
 
@@ -452,21 +484,30 @@ export function createSsrWorkers(
     !generation.starting &&
     !generation.enqueued
 
-  async function end(generation: Generation): Promise<void> {
-    for (const socket of generation.sockets.values()) socket.close(1012, "Server restarting")
-    generation.sockets.clear()
+  function end(generation: Generation): Promise<void> {
     generation.retired = true
-    live.delete(generation)
-    generation.process.kill()
-    const exited = await Promise.race([
-      generation.process.exited.then(() => true),
-      Bun.sleep(END_GRACE_MS).then(() => false),
-    ])
-    if (!exited) {
-      generation.process.kill("SIGKILL")
-      await generation.process.exited
-    }
-    await rm(generation.outdir, { recursive: true, force: true })
+    return dispose(generation)
+  }
+
+  /** Kills the process of `generation`, waits for it to exit, then removes its folder; a second call shares the first. */
+  function dispose(generation: Generation): Promise<void> {
+    return (generation.ended ??= work.track(
+      (async () => {
+        for (const socket of generation.sockets.values()) socket.close(1012, "Server restarting")
+        generation.sockets.clear()
+        live.delete(generation)
+        generation.process.kill()
+        const exited = await Promise.race([
+          generation.process.exited.then(() => true),
+          Bun.sleep(END_GRACE_MS).then(() => false),
+        ])
+        if (!exited) {
+          generation.process.kill("SIGKILL")
+          await generation.process.exited
+        }
+        await work.remove(generation.outdir)
+      })(),
+    ))
   }
 
   /** Stops serving from `generation`, lets it finish its requests for at most 5 s, then ends it. */
@@ -515,7 +556,7 @@ export function createSsrWorkers(
       }
     } catch (error) {
       if (whole) units?.drop()
-      await rm(outdir, { recursive: true, force: true })
+      await work.remove(outdir)
       try {
         await hamur.hooks.callHook("build:error", error)
       } catch (hookError) {
@@ -571,12 +612,12 @@ export function createSsrWorkers(
         )
     } catch (error) {
       unlock?.()
-      await rm(outdir, { recursive: true, force: true })
+      await work.remove(outdir)
       throw error
     }
     if (!child) {
       unlock?.()
-      await rm(outdir, { recursive: true, force: true })
+      await work.remove(outdir)
       return undefined
     }
     if (brk) {
@@ -697,9 +738,7 @@ export function createSsrWorkers(
         onExit = (code) => crashed(generation, code)
       },
       async (error) => {
-        live.delete(generation)
-        generation.process.kill()
-        await rm(outdir, { recursive: true, force: true })
+        await dispose(generation)
         throw error
       },
     )
@@ -831,7 +870,7 @@ export function createSsrWorkers(
   }
 
   async function rebuild(afterQuickCrash = false, files?: string[]): Promise<boolean> {
-    const attempt = spawn(afterQuickCrash, files).then(
+    const attempt = work.track(spawn(afterQuickCrash, files)).then(
       (starting) => (starting ? settle(starting) : false),
       (error) => {
         failure = toError(error)
@@ -960,7 +999,8 @@ export function createSsrWorkers(
     async close() {
       closed = true
       units?.drop()
-      await Promise.all([...live].map(end))
+      for (const generation of [...live]) void end(generation)
+      await work.settled()
       current = undefined
       await rm(serverDir, { recursive: true, force: true })
     },

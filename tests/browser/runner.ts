@@ -26,13 +26,9 @@ export const TEST_TIMEOUT = 60_000
 export const SERVER_TIMEOUT = 120_000
 const RUN_DIR = join("/tmp/hamur-browser", new Date().toISOString().replace(/[:.]/g, "-"))
 
-/** Conformance fixtures the browser suite does not drive yet: qwik's resumed pages run in its own qwik-*.test.ts files. */
-const NOT_IN_BROWSER = new Set(["qwik"])
-
 export const LIBRARIES = readdirSync(FIXTURES)
   .filter((name) => name.startsWith("conformance-"))
   .map((name) => name.slice("conformance-".length))
-  .filter((library) => !NOT_IN_BROWSER.has(library))
   .sort()
 
 /** The libraries `@hamur/<name>` has an entry for (`./<library>` in its exports). */
@@ -41,6 +37,109 @@ export const entryLibraries = (name: string): string[] => {
     exports: Record<string, unknown>
   }
   return LIBRARIES.filter((library) => `./${library}` in exports)
+}
+
+const NOT_EXPORTED = "qwik: @hamur/adapter-qwik exports no "
+const RESUMES = "qwik: resumable, no hydration"
+const NO_FIXTURE = (name: string) => `qwik: there is no ${name}-qwik fixture`
+const OPEN = "qwik: open bug: "
+
+/** The browser tests qwik reads differently or does not have, by the start of a test's or a library's `describe` name, each with its reason. */
+const QWIK_READINGS: Record<string, string> = {
+  "a Form post is one call of saveForm": `${NOT_EXPORTED}useForm or useAction, and Form action={fn} posts the document`,
+  "a client submission goes submitting": `${NOT_EXPORTED}useForm or useAction, so /form shows no run state`,
+  "a native post renders the failure's errors.title": `${NOT_EXPORTED}useAction, so /form shows no handler state`,
+  "K56 · a like posts through an instance": `${NOT_EXPORTED}useForm, so /fetcher's forms have no instance state to show`,
+  "K56 · while two instances post": `${NOT_EXPORTED}useForm, so /fetcher's forms have no instance state to show`,
+  "two instances of one handler keep their own results": `${NOT_EXPORTED}useForm or useAction, so its fixture has no /keyless`,
+  "K56 · /optimistic-run": `${NOT_EXPORTED}useForm or useOptimistic, so its fixture has no /optimistic-run`,
+  "useForm(fn) follows the runs": `${NOT_EXPORTED}useForm, so its fixture has no /optimistic-run`,
+  "K55 · a client Form post of createTodo": `${NOT_EXPORTED}useForm, so /todos shows no run state`,
+  "K55 · an empty client post": `${NOT_EXPORTED}useForm, so /todos cannot show the failure of a post`,
+  "K55 · a Form of removeTodo": `${NOT_EXPORTED}useForm, so /todos cannot show the value of a post`,
+  "K57 ·": `${NOT_EXPORTED}useAction or useFormStatus`,
+  "a form running a handler through the stub": `${NOT_EXPORTED}useAction or useFormStatus`,
+  "the server renders useAction's initial state": `${NOT_EXPORTED}useAction`,
+  "two rapid run calls": `${NOT_EXPORTED}useAction`,
+  "a client submission with an issue": `${NOT_EXPORTED}useForm, so its fixture has no /signup`,
+  "a failed native post renders aria-invalid": `${NOT_EXPORTED}useForm, so its fixture has no /signup`,
+  "each todo form posts to its own instance": `${NOT_EXPORTED}useForm, so its fixture has no /todoforms`,
+  "with JavaScript off a Form action={fn} post": `${NOT_EXPORTED}useAction, so /useaction shows no function state`,
+  "with JavaScript on a Form action={fn}": `${NOT_EXPORTED}useAction, and Form action={fn} posts the document`,
+  "with JavaScript off an invalid post": `${NOT_EXPORTED}useForm, so its fixture has no /signup`,
+  "after a client submission with an issue": `${NOT_EXPORTED}useForm, so its fixture has no /signup`,
+  "K71 ·": `${NOT_EXPORTED}useAsyncData(handler) form for a server function or useAction, so its fixture has no /k71`,
+  "K72 ·": `${NOT_EXPORTED}useAsyncData(handler) form for a server function, so its fixture has no /k72`,
+  "K73 ·": `${NOT_EXPORTED}useAsyncData(handler) form for a server function, so its fixture has no /k73`,
+  "K74 ·": `${NOT_EXPORTED}useAsyncData(handler) form for a server function, so its fixture has no /k74`,
+  "K75 ·": `${NOT_EXPORTED}useAsyncData(handler) form for a server function, so its fixture has no /k75`,
+  "K76 ·": `${NOT_EXPORTED}useAction, so its fixture has no /k76`,
+  "K81 ·": `${NOT_EXPORTED}useAction or useAsyncData(handler) form, so its fixture has no /k81`,
+  "after a rebuild check() resolves true": `${NOT_EXPORTED}useAppUpdate`,
+  "K60 · /k60 ·": `${NOT_EXPORTED}onBeforeRouteLeave, so its fixture has no /k60`,
+  "K65 (4) ·": `${NOT_EXPORTED}useAnnouncer, so its fixture has no /k65-announce`,
+  "K69 ·": `${RESUMES}, so there is no lazy hydration to defer and its fixture has no /k69-lazy`,
+  "K70 ·": `${RESUMES}, so islands have nothing to save and its fixture has no /islands or /server-island`,
+  "/docs-intro's layout reads useMarkdownPage()": `${NOT_EXPORTED}useMarkdownPage, so its fixture has no /docs-intro`,
+  "a MyButtonLink": `${NOT_EXPORTED}useLink, so its fixture has no /use-link`,
+  "the button of a MyButtonLink": `${NOT_EXPORTED}useLink, so its fixture has no /use-link`,
+  "cancel() in onBeforeNavigate": `${NOT_EXPORTED}onBeforeNavigate, so its fixture has no /navhooks`,
+  "onAfterNavigate runs once on hydration": `${NOT_EXPORTED}onAfterNavigate, so its fixture has no /navhooks`,
+  "text typed into a textarea is back": `${NOT_EXPORTED}useSnapshot, so its fixture has no /snapshot`,
+  "K29 · useFetch runs again when its page mounts": `${NOT_EXPORTED}getCachedData option, so its fixture has no /calls-cached`,
+  "K27 · /app-info keeps the app:adapter output": `${NOT_EXPORTED}useRuntimeConfig or useApp, so its /app-info shows the navigation state alone`,
+  "useRuntimeConfig() shows the public value": `${NOT_EXPORTED}useRuntimeConfig`,
+  "K28 · a page that throws while it hydrates": `${RESUMES}: the page's component does not run on load`,
+  "K49 (b) ·": `${RESUMES}: the reloaded page loads no page chunk before an event, so there is no second chunk error`,
+  "conformance-qwik · preview with @hamur/icon": "qwik: @hamur/icon has no qwik entry",
+  'conformance-qwik · dev with icon.provider "none"': "qwik: @hamur/icon has no qwik entry",
+  "conformance-qwik · preview with @hamur/image": "qwik: @hamur/image has no qwik entry",
+  "conformance-qwik · preview with server.syncedState": `${NOT_EXPORTED}useSyncedState`,
+  "two calls within the ttl reload once": "qwik: reload-app-pages.ts writes no qwik page",
+  "useState keeps its value after reloadApp": "qwik: reload-app-pages.ts writes no qwik page",
+  "hydration mismatch report · qwik": `${RESUMES}, so there is no mismatch to report`,
+  "K28 · a page that throws during a client navigation": `${OPEN}a render error in a client navigation shows the root Catch's message, not the error page`,
+  "K32 · the useHead of a child that throws": `${OPEN}the head entry of a component whose render threw on the server stays after the page is left`,
+  "K48 · a client navigation to a prerendered useFetch page": `${OPEN}a client navigation reads the page's payload file twice`,
+  "K68 · qwik · /k68-nav → /deferred": `${OPEN}a client navigation shows the settled value with no fallback first`,
+  "signing out refreshes the page":
+    "qwik: Form action={fn} posts the document, whose answer still renders with the request's session",
+  "K20 step 6 · qwik:": `${OPEN}an edit of the app root reloads the dev page more than once`,
+  "a client plugin edit reloads the page once; qwik:": `${OPEN}an edit reloads the dev page more than once`,
+  "groups-qwik": NO_FIXTURE("groups"),
+  "layout-qwik": NO_FIXTURE("layout"),
+  "svg-qwik": NO_FIXTURE("svg"),
+  "head-loader-qwik": NO_FIXTURE("head-loader"),
+}
+
+/** By library. */
+const READINGS: Record<string, Record<string, string>> = { qwik: QWIK_READINGS }
+
+/** Why `library` does not run the test or `describe` called `name`, or `undefined` when it runs it. */
+export const readingOf = (library: string | undefined, name: string): string | undefined =>
+  library === undefined
+    ? undefined
+    : Object.entries(READINGS[library] ?? {}).find(([prefix]) => name.startsWith(prefix))?.[1]
+
+/** `describe` of one library's block, skipped with its reason when the library reads it differently or does not have it. */
+export function libraryDescribe(library: string, name: string, body: () => void): void {
+  const reading = readingOf(library, name)
+  ;(reading ? describe.skip : describe)(reading ? `${name} [${reading}]` : name, body)
+}
+
+/** qwik: Qwik's `Catch` answers 500 when it catches before the first byte, so the browser logs the document's status. */
+export const caughtBeforeFirstByte =
+  (library: string) =>
+  (entry: ConsoleEntry): boolean =>
+    library === "qwik" && entry.text.includes("the server responded with a status of 500")
+
+/** The scripts the page loaded that hold one of `texts`: a resumed page loads no component's render code before it runs it. */
+export async function scriptsHolding(page: Page, texts: readonly string[]): Promise<string[]> {
+  const scripts = [...new Set(page.requests)].filter(
+    (url) => url.startsWith(page.origin) && new URL(url).pathname.endsWith(".js"),
+  )
+  const sources = await Promise.all(scripts.map((url) => fetch(url).then((response) => response.text())))
+  return scripts.filter((_, index) => texts.some((text) => sources[index]!.includes(text)))
 }
 
 /** Libraries whose app root keeps client state (the html root has none: its count stays `0`). */
@@ -72,8 +171,11 @@ export function runnerEnabled(): boolean {
   return enabled
 }
 
-/** `describe`, skipped with a message when Chrome is missing or the suite runs outside `bun run test:browser`. */
-export function browserDescribe(name: string, body: () => void): void {
+/**
+ * `describe`, skipped with a message when Chrome is missing or the suite runs outside `bun run test:browser`, and with its
+ * reason when it is one `library`'s and the library reads it differently or does not have it.
+ */
+export function browserDescribe(name: string, body: () => void, library?: string): void {
   const reason = !enabled
     ? "run `bun run test:browser`"
     : !CHROME
@@ -83,7 +185,11 @@ export function browserDescribe(name: string, body: () => void): void {
     warned = true
     console.warn(`browser conformance skipped: ${reason}`)
   }
-  ;(reason ? describe.skip : describe)(reason ? `${name} (skipped: ${reason})` : name, body)
+  const reading = reason ? undefined : readingOf(library, name)
+  ;(reason || reading ? describe.skip : describe)(
+    reason ? `${name} (skipped: ${reason})` : reading ? `${name} [${reading}]` : name,
+    body,
+  )
 }
 
 interface Started {
@@ -743,7 +849,12 @@ export function browserTest(
       await page.close()
     }
   }
-  test(name, () => withNetworkRetry(name, once), timeout * 2)
+  const reading = readingOf(
+    LIBRARIES.find((library) => target.label.startsWith(`${library}-`)),
+    name,
+  )
+  if (reading) test.skip(`${name} [${reading}]`, () => withNetworkRetry(name, once))
+  else test(name, () => withNetworkRetry(name, once), timeout * 2)
 }
 
 export async function editFile(root: string, file: string, edit: (source: string) => string): Promise<void> {

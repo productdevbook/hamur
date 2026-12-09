@@ -10,6 +10,7 @@ import {
   type PayloadTypes,
 } from "../shared/serialize.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 const registered = new WeakMap<AppContext, PayloadTypes>()
 
@@ -41,8 +42,9 @@ function register<K extends "reducers" | "revivers">(
 ): void {
   assertPayloadTypeName(name)
   const own = payloadTypesOf(app)[kind] as Map<string, unknown>
-  if (own.has(name) || isTransportType(name)) throw new Error(`payload type "${name}" is already registered`)
-  if (typeof fn !== "function") throw new TypeError(`payload type "${name}" needs a function`)
+  if (own.has(name) || isTransportType(name))
+    throw new DiagnosticError("HAMUR_E3047", `payload type "${name}" is already registered`)
+  if (typeof fn !== "function") throw new DiagnosticError("HAMUR_E3048", `payload type "${name}" needs a function`)
   own.set(name, fn)
 }
 

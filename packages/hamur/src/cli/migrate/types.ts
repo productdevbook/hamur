@@ -26,7 +26,8 @@ export type Rewrite =
   | { kind: "import"; from: string; name?: string; below?: true }
   | { kind: "add-import"; from: string }
   | { kind: "key"; to: string }
-  | { kind: "move"; to: string }
+  /** `transform` also runs over the file, for the files it creates. */
+  | { kind: "move"; to: string; transform?: string }
   /** A `file` row's file: `--write` deletes it. */
   | { kind: "delete" }
   | { kind: "transform"; name: string }
@@ -95,7 +96,7 @@ export interface SourceFile {
   source: string
   /** The code ranges masked with `mask`, a template's comments and styles blanked, everything else as in `source`. */
   masked: string
-  code: Array<{ start: number; end: number; lang: "ts" | "js" }>
+  code: Array<{ start: number; end: number; lang: "ts" | "tsx" | "js" | "jsx" }>
   /** `.vue`, `.svelte` and `.astro` only. */
   template: Array<{ start: number; end: number }>
   /** For a source with `aliases`: each `paths` entry of the form `"@/*": ["./src/*"]` as its prefix (`@/`) and its folder from `dir` (`src`, `""` for `dir` itself). */

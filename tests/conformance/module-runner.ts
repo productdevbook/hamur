@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
+import { jsxOf } from "../../packages/hamur/src/build/source-scan.ts"
 import { addModule } from "../../packages/hamur/src/cli/config-edit.ts"
 import type { HamurConfig } from "../../packages/hamur/src/config/types.ts"
 import { buildFixture, type Fixture } from "../utils/app.ts"
@@ -159,7 +160,7 @@ export function moduleFixture(
     config: def.config,
     prepare: async (root) => {
       const config = join(root, "hamur.config.ts")
-      await writeFile(config, addModule(await readFile(config, "utf8"), def.module))
+      await writeFile(config, addModule(await readFile(config, "utf8"), def.module, jsxOf(config)))
       if (def.fixtureDeps) await linkFixtureDeps(root, def.fixtureDeps)
       for (const [path, content] of Object.entries(written)) {
         await mkdir(dirname(join(root, path)), { recursive: true })

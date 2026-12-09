@@ -5,6 +5,7 @@ import { createError } from "./error.ts"
 import { createForm, nameOf } from "./form-fields.ts"
 import { formToObject } from "./form.ts"
 import type { Handler } from "./server-function.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -128,7 +129,7 @@ test("a failure for one instance gives the others no issues and no values", () =
 test("a result without the key lands on the form without one, and an empty key is refused", () => {
   const form = formOf(failure())
   expect(form.fields.title!.as("text")["aria-invalid"]).toBe("true")
-  expect(() => form.for("")).toThrow("form.for() key must not be empty")
+  expect(() => form.for("")).toThrow(diagnostic("HAMUR_E3024", "form.for() key must not be empty"))
 })
 
 test("the fields proxy is stable, ignores symbols and promise probing, and reads nested paths", () => {
@@ -255,7 +256,7 @@ test("for(key) is the store of useAction(fn, { instance: key }): a run there mov
   expect(form.for(7).result).toBeUndefined()
   expect(seen.length).toBeGreaterThan(0)
   stop()
-  expect(() => form.for("")).toThrow("form.for() key must not be empty")
+  expect(() => form.for("")).toThrow(diagnostic("HAMUR_E3024", "form.for() key must not be empty"))
 })
 
 test("a fail() is the result and a Form post reaches the store of its instance", async () => {

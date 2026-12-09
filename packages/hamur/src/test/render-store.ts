@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { resolve } from "node:path"
 
@@ -29,5 +30,8 @@ export function testTarget(): LoaderTarget {
   const target = process.env.HAMUR_TEST_TARGET
   if (target === undefined || target === "" || target === "server") return "server"
   if (target === "client") return "client"
-  throw new Error(`hamur/test: HAMUR_TEST_TARGET must be "server" or "client" (got ${JSON.stringify(target)})`)
+  throw new DiagnosticError(
+    "HAMUR_E1337",
+    `hamur/test: HAMUR_TEST_TARGET must be "server" or "client" (got ${JSON.stringify(target)})`,
+  )
 }

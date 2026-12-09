@@ -113,6 +113,69 @@ test("a page that throws after the first flush shows its _error in place, with t
   expect(html).toMatch(/<script\b[^>]*>qErr\(\d+\)<\/script>/)
 })
 
+test("a streamed page that sets 404 after the useAsyncData it awaits answers 404 with its not-found text", async () => {
+  const { response, html } = await page("/missing/nowhere")
+  expect(response.status).toBe(404)
+  expect(textOf(html, "entry")).toBe("No entry at this path")
+  expect(textOf(html, "filler").length).toBeGreaterThan(20_000)
+})
+
+test("the same streamed page answers 200 when its useAsyncData finds the entry", async () => {
+  const { response, html } = await page("/missing/found")
+  expect(response.status).toBe(200)
+  expect(textOf(html, "entry")).toBe("Found entry")
+  expect(textOf(html, "filler").length).toBeGreaterThan(20_000)
+})
+
+test("a streamed page that throws a 404 after the useAsyncData it awaits shows its _error with 404", async () => {
+  const { response, html } = await page("/missing-throw")
+  expect(response.status).toBe(404)
+  expect(textOf(html, "boundary")).toBe("Boundary 404 at /missing-throw")
+  expect(html).not.toContain('id="entry"')
+})
+
+test("a streamed page under a layout with its own useAsyncData answers 404 when the page's data is missing", async () => {
+  const missing = await page("/catalog/nowhere")
+  expect(missing.response.status).toBe(404)
+  expect(textOf(missing.html, "catalog-menu")).toBe("Menu: Books, Records")
+  expect(textOf(missing.html, "entry")).toBe("No catalog entry at this path")
+  const found = await page("/catalog/books")
+  expect(found.response.status).toBe(200)
+  expect(textOf(found.html, "entry")).toBe("Books entry")
+})
+
+test("a Catch of the app's own that catches after the awaited useAsyncData answers 500", async () => {
+  const { response, html } = await page("/app-catch-late")
+  expect(response.status).toBe(500)
+  expect(html).toContain("App fallback: ")
+  expect(textOf(html, "filler").length).toBeGreaterThan(20_000)
+})
+
+test("a streamed page that waits on no async data answers at Qwik's first flush, before the rest of its render", async () => {
+  const response = await fixture.fetch("/no-data", { headers: { accept: "text/html" } })
+  expect(response.status).toBe(200)
+  const reader = response.body!.getReader()
+  const decoder = new TextDecoder()
+  let html = ""
+  let before = ""
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    html += decoder.decode(chunk.value, { stream: true })
+    if (!html.includes('id="after-wait"')) before = html
+  }
+  expect(before).not.toBe("")
+  expect(before).toContain("No data page")
+  expect(textOf(html, "after-wait")).toBe("After the wait")
+})
+
+test("a streamed page whose useAsyncData never settles answers 504 at its route rule's timeout", async () => {
+  const started = performance.now()
+  const { response, html } = await page("/never")
+  expect(response.status).toBe(504)
+  // real clock: the rule's one-second timeout is the behaviour under test; a 504 before it elapsed would be a failure of another kind
+  expect(performance.now() - started).toBeGreaterThanOrEqual(900)
+  expect(html).not.toContain("Never page")
+})
+
 test("a redirect caught by a level's Catch still answers the redirect", async () => {
   const { response } = await page("/go")
   expect(response.status).toBe(302)

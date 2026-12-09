@@ -3,6 +3,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import type * as QwikOptimizer from "@qwik.dev/core/optimizer"
 import type { Diagnostic, Optimizer, TransformModulesOptions } from "@qwik.dev/core/optimizer"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
+import { dropDevOnly } from "hamur/adapter/build"
 import { DiagnosticError, useLogger } from "hamur/kit"
 import { sourceDirsOf, stateOf } from "./build-state.ts"
 
@@ -238,7 +239,8 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
     filter: { id: optimizeFilter(ctx) },
     async transform(code, { id }) {
       const library = QWIK_LIBRARY.test(id)
-      const replaced = withExperiments(code)
+      const source = ctx.dev || library ? code : dropDevOnly(code, "@hamur/adapter-qwik", "markup")
+      const replaced = withExperiments(source)
       if (!library && (CORE_DIST.test(id) || (!JSX_FILE.test(id) && !QWIK_CALL.test(replaced))))
         return replaced === code ? null : replaced
       const given = asGiven([ctx.rootDir, ...sourceDirsOf(ctx)], id)

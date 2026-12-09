@@ -12,6 +12,7 @@ import {
 } from "./server-component.ts"
 import { createState } from "./state.ts"
 import { parse } from "../shared/serialize.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const realFetch = globalThis.fetch
 const realParser = (globalThis as { DOMParser?: unknown }).DOMParser
@@ -55,7 +56,7 @@ test("a prop the serializer refuses fails with its name, children fail before an
     'Prop "onClick" of Highlight.server cannot be serialized',
   )
   expect(() => serverComponentProps("CodeHighlight", { code: "x", onClick: () => {} }, true)).toThrow(
-    "CodeHighlight.server takes no children; pass data as props",
+    diagnostic("HAMUR_E3065", "CodeHighlight.server takes no children; pass data as props"),
   )
 })
 
@@ -88,6 +89,22 @@ test("the server HTML is read by uid on the first take, once, and taken once", (
   expect(takeServerHTML(app, "b")).toBe("<pre>two</pre>")
   expect(queries).toBe(1)
   expect(takeServerHTML(appAt(), "a")).toBeUndefined()
+})
+
+test("elements of one uid hand their HTML out one by one in document order, then nothing", () => {
+  const app = appAt()
+  const elements = [
+    { uid: "a", innerHTML: "<pre>first</pre>" },
+    { uid: "b", innerHTML: "<pre>other</pre>" },
+    { uid: "a", innerHTML: "<pre>second</pre>" },
+  ]
+  readServerHTML(app, {
+    querySelectorAll: () => elements.map(({ uid, innerHTML }) => ({ getAttribute: () => uid, innerHTML })),
+  } as unknown as ParentNode)
+  expect(takeServerHTML(app, "a")).toBe("<pre>first</pre>")
+  expect(takeServerHTML(app, "a")).toBe("<pre>second</pre>")
+  expect(takeServerHTML(app, "a")).toBeUndefined()
+  expect(takeServerHTML(app, "b")).toBe("<pre>other</pre>")
 })
 
 test("a short props text is a GET below baseURL, a long one a POST with the text as the body", async () => {

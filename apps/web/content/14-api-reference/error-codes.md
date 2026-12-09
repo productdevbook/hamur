@@ -257,6 +257,12 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W0249](/errors/HAMUR_W0249) | A noindex page is listed in the sitemap |  |
 | [HAMUR_W0250](/errors/HAMUR_W0250) | npm search is unavailable |  |
 | [HAMUR_E0251](/errors/HAMUR_E0251) | Bun is older than Hamur supports |  |
+| [HAMUR_E0252](/errors/HAMUR_E0252) | An option of server.graphql has the wrong type |  |
+| [HAMUR_E0253](/errors/HAMUR_E0253) | server.graphql.path is not a path |  |
+| [HAMUR_E0254](/errors/HAMUR_E0254) | The GraphQL and OpenAPI endpoints share a path |  |
+| [HAMUR_E0255](/errors/HAMUR_E0255) | A value of server.graphql is out of range |  |
+| [HAMUR_E0256](/errors/HAMUR_E0256) | The GraphQL document limit is above the body limit |  |
+| [HAMUR_E0257](/errors/HAMUR_E0257) | A GraphQL cost key is not a schema coordinate |  |
 
 ## Scan, build and dev (1001 – 1999)
 
@@ -561,6 +567,55 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1297](/errors/HAMUR_E1297) | A log sink file does not default-export defineLogSink |  |
 | [HAMUR_E1298](/errors/HAMUR_E1298) | A highlight language's tokens do not join to the code |  |
 | [HAMUR_E1299](/errors/HAMUR_E1299) | addServer is called by a module without a name |  |
+| [HAMUR_E1300](/errors/HAMUR_E1300) | Markdown nests too deep |  |
+| [HAMUR_E1301](/errors/HAMUR_E1301) | A Markdown frontmatter is not valid YAML |  |
+| [HAMUR_E1302](/errors/HAMUR_E1302) | An adapter cannot be found |  |
+| [HAMUR_E1303](/errors/HAMUR_E1303) | An adapter has another contract than this Hamur |  |
+| [HAMUR_E1304](/errors/HAMUR_E1304) | An adapter does not export what defineAdapter returns |  |
+| [HAMUR_E1305](/errors/HAMUR_E1305) | An adapter is not the one the config selects |  |
+| [HAMUR_E1306](/errors/HAMUR_E1306) | The packages an adapter needs are not installed |  |
+| [HAMUR_E1307](/errors/HAMUR_E1307) | experimental.islands.libraries lists a library that cannot render islands |  |
+| [HAMUR_E1308](/errors/HAMUR_E1308) | Two island libraries compile the same file extension |  |
+| [HAMUR_E1309](/errors/HAMUR_E1309) | The wrangler binding proxy cannot start |  |
+| [HAMUR_E1310](/errors/HAMUR_E1310) | The dev certificate is being written by another process |  |
+| [HAMUR_E1311](/errors/HAMUR_E1311) | A dev handler returned something that is not a response |  |
+| [HAMUR_E1312](/errors/HAMUR_E1312) | The --qr code cannot be made |  |
+| [HAMUR_E1313](/errors/HAMUR_E1313) | The inspector port is in use |  |
+| [HAMUR_E1314](/errors/HAMUR_E1314) | createDevMiddleware did not start under the generated config |  |
+| [HAMUR_E1315](/errors/HAMUR_E1315) | devServer.https is not a certificate setting |  |
+| [HAMUR_E1316](/errors/HAMUR_E1316) | A dev event cannot be sent to the page |  |
+| [HAMUR_E1317](/errors/HAMUR_E1317) | A page's frontmatter cannot be read |  |
+| [HAMUR_E1318](/errors/HAMUR_E1318) | The markdown:highlight hook returned a value Hamur cannot place |  |
+| [HAMUR_E1319](/errors/HAMUR_E1319) | markdown.highlight.theme is not a theme |  |
+| [HAMUR_E1320](/errors/HAMUR_E1320) | parseMarkdown runs where Bun's Markdown parser is missing |  |
+| [HAMUR_E1321](/errors/HAMUR_E1321) | A Markdown plugin left a node the Markdown AST has no form for |  |
+| [HAMUR_E1322](/errors/HAMUR_E1322) | A component in a Markdown page is written wrongly |  |
+| [HAMUR_E1323](/errors/HAMUR_E1323) | The props of a component in a Markdown page are not a mapping |  |
+| [HAMUR_E1324](/errors/HAMUR_E1324) | A code fence's line list is not numbers and ranges |  |
+| [HAMUR_E1325](/errors/HAMUR_E1325) | A server file's method is not an HTTP method |  |
+| [HAMUR_E1326](/errors/HAMUR_E1326) | A server file's route is not a route |  |
+| [HAMUR_E1327](/errors/HAMUR_E1327) | A hamur/test function runs before the test app is ready |  |
+| [HAMUR_E1328](/errors/HAMUR_E1328) | setup is called twice in one test file |  |
+| [HAMUR_E1329](/errors/HAMUR_E1329) | A test app function does not fit the server mode |  |
+| [HAMUR_E1330](/errors/HAMUR_E1330) | A hamur/test function needs bun test |  |
+| [HAMUR_E1331](/errors/HAMUR_E1331) | vitest runs hamur/test without globals |  |
+| [HAMUR_E1332](/errors/HAMUR_E1332) | A browser backend cannot be used |  |
+| [HAMUR_E1333](/errors/HAMUR_E1333) | No browser is installed for the browser tests |  |
+| [HAMUR_E1334](/errors/HAMUR_E1334) | The browser did not start |  |
+| [HAMUR_E1335](/errors/HAMUR_E1335) | A step in the browser failed or timed out |  |
+| [HAMUR_E1336](/errors/HAMUR_E1336) | A page is used after it was closed |  |
+| [HAMUR_E1337](/errors/HAMUR_E1337) | A setup option of hamur/test is not valid |  |
+| [HAMUR_E1338](/errors/HAMUR_E1338) | The preset cannot serve the test app |  |
+| [HAMUR_E1339](/errors/HAMUR_E1339) | The test app's process failed |  |
+| [HAMUR_E1340](/errors/HAMUR_E1340) | An argument of registerEndpoint, mockEvent or callHandler is not valid |  |
+| [HAMUR_E1341](/errors/HAMUR_E1341) | A component or route path does not resolve |  |
+| [HAMUR_E1342](/errors/HAMUR_E1342) | A test route does not start with a slash |  |
+| [HAMUR_E1343](/errors/HAMUR_E1343) | A route stub is not valid |  |
+| [HAMUR_E1344](/errors/HAMUR_E1344) | A render helper is called with something it cannot render |  |
+| [HAMUR_E1345](/errors/HAMUR_E1345) | The test preload serves another app |  |
+| [HAMUR_E1346](/errors/HAMUR_E1346) | A module fixture cannot be built |  |
+| [HAMUR_E1347](/errors/HAMUR_E1347) | The fake clock cannot be used here |  |
+| [HAMUR_E1348](/errors/HAMUR_E1348) | A Markdown page holds a character Hamur reserves |  |
 
 ## Server (2001 – 2999)
 
@@ -654,6 +709,39 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2086](/errors/HAMUR_E2086) | Node is older than the server supports |  |
 | [HAMUR_W2087](/errors/HAMUR_W2087) | The server output is larger than the preset's platform takes |  |
 | [HAMUR_W2088](/errors/HAMUR_W2088) | A cached render reads what the cache fork drops |  |
+| [HAMUR_E2089](/errors/HAMUR_E2089) | A middleware list holds something defineMiddleware did not make |  |
+| [HAMUR_E2090](/errors/HAMUR_E2090) | An option that takes a schema is given something that is not a Standard Schema |  |
+| [HAMUR_E2091](/errors/HAMUR_E2091) | A handler option needs a method the handler does not have |  |
+| [HAMUR_E2092](/errors/HAMUR_E2092) | Two options of a handler cannot be used together |  |
+| [HAMUR_E2093](/errors/HAMUR_E2093) | A handler option needs a route |  |
+| [HAMUR_E2094](/errors/HAMUR_E2094) | A handler's timeout is not a number of seconds |  |
+| [HAMUR_E2095](/errors/HAMUR_E2095) | A handler's status is not a success status |  |
+| [HAMUR_E2096](/errors/HAMUR_E2096) | A handler's errors option is not an object of statuses to schemas |  |
+| [HAMUR_E2097](/errors/HAMUR_E2097) | A handler is called outside a request |  |
+| [HAMUR_E2098](/errors/HAMUR_E2098) | The methods of jsonRpc are not handlers |  |
+| [HAMUR_E2099](/errors/HAMUR_E2099) | The maxBatchSize of jsonRpc is not a positive integer |  |
+| [HAMUR_E2100](/errors/HAMUR_E2100) | A live handler is not an async generator function |  |
+| [HAMUR_E2101](/errors/HAMUR_E2101) | A handler has no endpoint to give |  |
+| [HAMUR_E2102](/errors/HAMUR_E2102) | A handler returned a value its output schema refuses |  |
+| [HAMUR_E2103](/errors/HAMUR_E2103) | A middleware calls next() more than once |  |
+| [HAMUR_E2104](/errors/HAMUR_E2104) | A batch handler returned the wrong number of results |  |
+| [HAMUR_E2105](/errors/HAMUR_E2105) | A server handler file does not export a defineHandler value |  |
+| [HAMUR_E2106](/errors/HAMUR_E2106) | The adapter cannot render an island |  |
+| [HAMUR_E2107](/errors/HAMUR_E2107) | A headers function sets a cookie |  |
+| [HAMUR_E2108](/errors/HAMUR_E2108) | A static page reads the request and the prerender fails |  |
+| [HAMUR_E2109](/errors/HAMUR_E2109) | A rewrite points outside the app's base URL |  |
+| [HAMUR_E2110](/errors/HAMUR_E2110) | A stage of the pipeline ran twice for one request |  |
+| [HAMUR_E2111](/errors/HAMUR_E2111) | The fetch of defineServer did not answer a Response |  |
+| [HAMUR_E2112](/errors/HAMUR_E2112) | A plugins entry of defineServer is not a plugin |  |
+| [HAMUR_E2113](/errors/HAMUR_E2113) | A middleware with a client part is listed in middleware of defineServer |  |
+| [HAMUR_E2114](/errors/HAMUR_E2114) | The error, render or fetch of defineServer is not a function |  |
+| [HAMUR_E2115](/errors/HAMUR_E2115) | A new URL() asset has no file for its name |  |
+| [HAMUR_E2116](/errors/HAMUR_E2116) | The page has no root element for the app |  |
+| [HAMUR_E2117](/errors/HAMUR_E2117) | refresh() is called with a handler that is not a GET |  |
+| [HAMUR_E2118](/errors/HAMUR_E2118) | A page's meta.ssr is not a rendering mode |  |
+| [HAMUR_E2119](/errors/HAMUR_E2119) | HAMUR_APP_BASE_URL is not a path |  |
+| [HAMUR_E2120](/errors/HAMUR_E2120) | HAMUR_ORIGIN is not an origin |  |
+| [HAMUR_E2121](/errors/HAMUR_E2121) | HAMUR_APP_CDN_URL is not an absolute URL |  |
 
 ## Client and shared app code (3001 – 3999)
 
@@ -676,6 +764,63 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3015](/errors/HAMUR_E3015) | A navigation target's scheme is not in app.linkProtocols |  |
 | [HAMUR_W3016](/errors/HAMUR_W3016) | setPageLayout() runs after its route middleware ended |  |
 | [HAMUR_W3017](/errors/HAMUR_W3017) | createError() receives an option that was removed |  |
+| [HAMUR_E3018](/errors/HAMUR_E3018) | fail() is given a status outside 400–499 |  |
+| [HAMUR_E3019](/errors/HAMUR_E3019) | A function needs the app context on the server |  |
+| [HAMUR_E3020](/errors/HAMUR_E3020) | A readonly cookie is set |  |
+| [HAMUR_E3021](/errors/HAMUR_E3021) | A signed cookie is set in the browser |  |
+| [HAMUR_E3022](/errors/HAMUR_E3022) | A dev event has a name or data Hamur cannot send |  |
+| [HAMUR_E3023](/errors/HAMUR_E3023) | createError() is given a statusText with a line break |  |
+| [HAMUR_E3024](/errors/HAMUR_E3024) | form.for() is given an empty key |  |
+| [HAMUR_E3025](/errors/HAMUR_E3025) | A GraphQL mutation or subscription is sent with GET |  |
+| [HAMUR_E3026](/errors/HAMUR_E3026) | A head attribute has an invalid name |  |
+| [HAMUR_E3027](/errors/HAMUR_E3027) | head.apply() has no document |  |
+| [HAMUR_E3028](/errors/HAMUR_E3028) | A time option is not a number of milliseconds |  |
+| [HAMUR_E3029](/errors/HAMUR_E3029) | A useHydration key is used twice |  |
+| [HAMUR_E3030](/errors/HAMUR_E3030) | An island's props or options cannot be serialized |  |
+| [HAMUR_E3031](/errors/HAMUR_E3031) | An island's on is not a directive Hamur has |  |
+| [HAMUR_E3032](/errors/HAMUR_E3032) | An island's media is not a media query string |  |
+| [HAMUR_E3033](/errors/HAMUR_E3033) | An island's persist options are not valid |  |
+| [HAMUR_E3034](/errors/HAMUR_E3034) | An island is rendered on a fully hydrated page |  |
+| [HAMUR_E3035](/errors/HAMUR_E3035) | An island component is outside app/islands/ |  |
+| [HAMUR_E3036](/errors/HAMUR_E3036) | An island with children has on="only" |  |
+| [HAMUR_E3037](/errors/HAMUR_E3037) | Two islands of a page share a persist id |  |
+| [HAMUR_E3038](/errors/HAMUR_E3038) | An island's library is not in experimental.islands.libraries |  |
+| [HAMUR_E3039](/errors/HAMUR_E3039) | A page's serialization export is not a mode |  |
+| [HAMUR_E3040](/errors/HAMUR_E3040) | A navigation names a route that does not exist |  |
+| [HAMUR_E3041](/errors/HAMUR_E3041) | A route middleware is not a function |  |
+| [HAMUR_E3042](/errors/HAMUR_E3042) | The history state cannot be kept |  |
+| [HAMUR_E3043](/errors/HAMUR_E3043) | A viewTransition option is not a boolean or { types } |  |
+| [HAMUR_E3044](/errors/HAMUR_E3044) | usePoll() is given an interval it cannot run |  |
+| [HAMUR_E3045](/errors/HAMUR_E3045) | A param matcher does not return a boolean |  |
+| [HAMUR_E3046](/errors/HAMUR_E3046) | A param names a matcher that is not registered |  |
+| [HAMUR_E3047](/errors/HAMUR_E3047) | A payload type name is already registered |  |
+| [HAMUR_E3048](/errors/HAMUR_E3048) | A payload type is registered without a function |  |
+| [HAMUR_E3049](/errors/HAMUR_E3049) | An app plugin does not export a plugin |  |
+| [HAMUR_E3050](/errors/HAMUR_E3050) | Two app plugins have one name |  |
+| [HAMUR_E3051](/errors/HAMUR_E3051) | An app plugin depends on a plugin that is not registered |  |
+| [HAMUR_E3052](/errors/HAMUR_E3052) | App plugins depend on each other |  |
+| [HAMUR_E3053](/errors/HAMUR_E3053) | An app plugin provides a key the app context already has |  |
+| [HAMUR_E3054](/errors/HAMUR_E3054) | A function that runs in the browser only is called on the server |  |
+| [HAMUR_E3055](/errors/HAMUR_E3055) | A serverOnly or clientOnly function is called on the other side |  |
+| [HAMUR_E3056](/errors/HAMUR_E3056) | A set-cookie response header is removed |  |
+| [HAMUR_E3057](/errors/HAMUR_E3057) | A route context is created twice |  |
+| [HAMUR_E3058](/errors/HAMUR_E3058) | A route context has no value |  |
+| [HAMUR_E3059](/errors/HAMUR_E3059) | navigate({ query }) is called with no page on screen |  |
+| [HAMUR_E3060](/errors/HAMUR_E3060) | A page, layout, template or not-found module has no default export |  |
+| [HAMUR_E3061](/errors/HAMUR_E3061) | A page's params or search export is not a Standard Schema |  |
+| [HAMUR_E3062](/errors/HAMUR_E3062) | A page's search schema does not output an object |  |
+| [HAMUR_E3063](/errors/HAMUR_E3063) | A page's meta.validate is not a function or returns the wrong type |  |
+| [HAMUR_E3064](/errors/HAMUR_E3064) | defineSearchCodec is given something that is not a codec |  |
+| [HAMUR_E3065](/errors/HAMUR_E3065) | A server component is given children |  |
+| [HAMUR_E3066](/errors/HAMUR_E3066) | A function that takes a handler or a key is given neither |  |
+| [HAMUR_E3067](/errors/HAMUR_E3067) | A Form action is not a POST handler |  |
+| [HAMUR_E3068](/errors/HAMUR_E3068) | A sendContext is larger than the limit |  |
+| [HAMUR_E3069](/errors/HAMUR_E3069) | A server island is rendered that the page does not list |  |
+| [HAMUR_E3070](/errors/HAMUR_E3070) | useState() is called without a key |  |
+| [HAMUR_E3071](/errors/HAMUR_E3071) | Time is given a date it cannot read |  |
+| [HAMUR_E3072](/errors/HAMUR_E3072) | Time is given a relativeInterval it cannot use |  |
+| [HAMUR_E3073](/errors/HAMUR_E3073) | transitionName() is given something that is not a CSS identifier |  |
+| [HAMUR_E3074](/errors/HAMUR_E3074) | A WebMCP tool's inputSchema has no JSON Schema |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 

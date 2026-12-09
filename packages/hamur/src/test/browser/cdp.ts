@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../../shared/diagnostics.ts"
 import { rmSync } from "node:fs"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -119,6 +120,8 @@ export class CDPSession {
 }
 
 export interface Chrome {
+  /** The browser's DevTools WebSocket URL. */
+  url: string
   connection: CDPConnection
   output(): string
   close(): Promise<void>
@@ -144,6 +147,10 @@ export async function launchChrome(executable: string, timeout = 20_000): Promis
       "--disable-component-update",
       "--disable-sync",
       "--mute-audio",
+      // Every test page is a tab, and a tab behind another gets no animation frames to settle on.
+      "--disable-renderer-backgrounding",
+      "--disable-background-timer-throttling",
+      "--disable-backgrounding-occluded-windows",
       // A static SPA opened from file:// loads its module scripts from file://, which Chrome refuses without it.
       "--allow-file-access-from-files",
       ...(process.platform === "linux" ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
@@ -156,17 +163,23 @@ export async function launchChrome(executable: string, timeout = 20_000): Promis
     forgetProfile()
   }
   let connection: CDPConnection
+  let url: string | undefined
   try {
     const end = Date.now() + timeout
-    let url: string | undefined
     while (!url) {
       url = /DevTools listening on (ws:\/\/\S+)/.exec(child.output())?.[1]
       if (url) break
       const code = child.exitCode()
       if (code !== null)
-        throw new Error(`Chrome exited with ${code} before printing its DevTools URL:\n${child.output()}`)
+        throw new DiagnosticError(
+          "HAMUR_E1334",
+          `Chrome exited with ${code} before printing its DevTools URL:\n${child.output()}`,
+        )
       if (Date.now() > end)
-        throw new Error(`Chrome did not print its DevTools URL within ${timeout} ms:\n${child.output()}`)
+        throw new DiagnosticError(
+          "HAMUR_E1334",
+          `Chrome did not print its DevTools URL within ${timeout} ms:\n${child.output()}`,
+        )
       await sleep(25)
     }
     connection = await CDPConnection.connect(url)
@@ -179,6 +192,7 @@ export async function launchChrome(executable: string, timeout = 20_000): Promis
     throw error
   }
   return {
+    url: url!,
     connection,
     output: () => child.output(),
     close: async () => {
@@ -284,13 +298,13 @@ export async function openCdpPage(chrome: Chrome, width: number, height: number)
         offs.push(off)
       })
       const result = await session.send("Page.navigate", { url })
-      if (result.errorText) throw new Error(`${url}: ${result.errorText}`)
+      if (result.errorText) throw new DiagnosticError("HAMUR_E1335", `${url}: ${result.errorText}`)
       await loaded
     },
     evaluate,
     async click(selector) {
       const box = (await evaluate(BOX(selector))) as { x: number; y: number } | null
-      if (!box) throw new Error(`${selector} left the document before the click`)
+      if (!box) throw new DiagnosticError("HAMUR_E1335", `${selector} left the document before the click`)
       await session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: box.x, y: box.y })
       await mouse("mousePressed", box.x, box.y, 1)
       await mouse("mouseReleased", box.x, box.y, 0)

@@ -1,5 +1,6 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "../server/standard-schema.ts"
 import { toRecord } from "../shared/entries.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 /** How the search of a URL becomes a value and back; `app/search.ts` default-exports one made by `defineSearchCodec`. */
 export interface SearchCodec {
@@ -9,7 +10,7 @@ export interface SearchCodec {
 
 export function defineSearchCodec(codec: SearchCodec): SearchCodec {
   if (typeof codec?.parse !== "function" || typeof codec?.stringify !== "function") {
-    throw new TypeError("defineSearchCodec needs { parse(search), stringify(value) }")
+    throw new DiagnosticError("HAMUR_E3064", "defineSearchCodec needs { parse(search), stringify(value) }")
   }
   return codec
 }
