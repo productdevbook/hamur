@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite"
+import { diagnostic } from "hamur/server/internal"
 import { afterEach, expect, test } from "bun:test"
 import { join } from "node:path"
 import { build } from "../../../hamur/src/build/build.ts"
@@ -184,7 +185,10 @@ test(
     const served = await serveOutput(app.root, "bun")
     try {
       expect(await fetch(`${served.origin}/missing`).then((response) => response.json())).toEqual({
-        message: 'No factory for "posts" in db "default"; write server/db/factories/posts.ts',
+        message: diagnostic(
+          "HAMUR_E5540",
+          'No factory for "posts" in db "default"; write server/db/factories/posts.ts',
+        ),
       })
       const rows = (await fetch(`${served.origin}/create`, { method: "POST" }).then((response) =>
         response.json(),

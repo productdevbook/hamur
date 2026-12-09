@@ -119,7 +119,9 @@ export async function inProcess(hamur: HamurContext, name: string, payload: unkn
       `http://localhost${hamur.options.app.baseURL.replace(/\/+$/, "")}${TASKS_PATH}/${name}`,
       payload,
     )
-    return (await ssr.fetch(new Request(url, init), ""))!
+    const answer = (await ssr.fetch(new Request(url, init), ""))!
+    // the body streams from the worker process, which `close` below ends
+    return answer.body === null ? answer : new Response(await answer.arrayBuffer(), answer)
   } finally {
     await ssr.close()
     await rm(dir, { recursive: true, force: true })

@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 
 const INTERNAL =
@@ -107,4 +108,59 @@ export function staticReadMessage(files: readonly string[], what: string, stack:
 /** Called by every read of the cookie, a header, the session and the client address; does nothing unless the handler guards this event's loads. */
 export function assertStaticRead(event: HamurEvent, what: string): void {
   eventInternals(event).staticGuard?.(what, new Error().stack)
+}
+
+export interface ForkReads {
+  pattern: string
+  varies: readonly string[]
+  cookies: readonly string[]
+  trustProxy: boolean
+}
+
+const GEO_HEADERS = ["cf-ipcountry", "x-nf-geo", "x-vercel-ip-country"]
+const warnedForks = new Set<string>()
+
+/** Whether a read of `what` on a cache fork gets nothing because the fork drops it. */
+function dropped(what: string, { varies, cookies, trustProxy }: ForkReads): boolean {
+  const header = /^the header ("(?:[^"\\]|\\.)*")$/.exec(what)
+  if (header) {
+    const name = (JSON.parse(header[1]!) as string).toLowerCase()
+    if (name === "cookie") return !cookies.length && !varies.includes(name)
+    return !varies.includes(name) && !(trustProxy && (name === "x-forwarded-host" || name === "x-forwarded-proto"))
+  }
+  const cookie = /^the cookie ("(?:[^"\\]|\\.)*")$/.exec(what)
+  if (cookie) return !varies.includes("cookie") && !cookies.includes(JSON.parse(cookie[1]!) as string)
+  if (what === "the session") return !varies.includes("cookie")
+  if (what === "the user agent") return !varies.includes("user-agent")
+  if (what === "the request geolocation") return !GEO_HEADERS.some((name) => varies.includes(name))
+  return what === "the client address"
+}
+
+/**
+ * In dev, a read of the request on a cache fork that the fork drops (a cookie, a header, the session, the client address, the
+ * user agent, the geolocation) warns once per route rule and read. Hamur's own reads, which the fork's key and render make, do not.
+ */
+export function watchForkReads(fork: HamurEvent, reads: ForkReads): void {
+  const read = (named: string, stack: string | undefined) => {
+    const what = named.startsWith("the header ") ? named.toLowerCase() : named
+    if (!dropped(what, reads) || calledFromInternals(stack)) return
+    const key = `${reads.pattern}\0${what}`
+    if (warnedForks.has(key)) return
+    warnedForks.add(key)
+    const rule = `routeRules[${JSON.stringify(reads.pattern)}].cache.varies`
+    fork.log
+      .child({ name: "hamur" })
+      .warn(
+        diagnostic(
+          "HAMUR_W2088",
+          `${reads.pattern} read ${what} in a cached render, which drops it; list it in ${rule} or read it outside the cached render`,
+        ),
+      )
+  }
+  eventInternals(fork).staticGuard = (what, stack) => {
+    const lines = (stack ?? "").split("\n")
+    lines.splice(2, 1)
+    read(what, lines.join("\n"))
+  }
+  watchRequest(fork.request, read)
 }

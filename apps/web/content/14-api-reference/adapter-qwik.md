@@ -120,6 +120,10 @@ Renders `<form data-hamur-form>` around its content with no handler of its own, 
 
 `useLayout()` is a signal of the layout the page renders in and its props, `{ name: false, props: {} }` without one. `useLayoutSegments()` is a signal of the path segments below the level the component renders in, outermost first; `useLayoutSegment()` of the first of them, or `null`.
 
+### `useMarkdownPage`, `MarkdownPage`
+
+`useMarkdownPage(): Readonly<{ value: MarkdownPage | undefined }>` is a read-only store of the `markdownPage` of the Markdown or MDX page on screen, `{ frontmatter, headings, toc }`, for a layout or template that renders a table of contents. `value` is `undefined` on a page that is neither, and follows client navigations; read `value` in the render, or track it in `useTask$`. Outside an app it throws `useMarkdownPage() must be called inside a Hamur app`. `MarkdownPage` stands for `{ frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] }`.
+
 ### `useMatches`, `useRouteData`
 
 `useMatches()` is a signal of `route.matched`, outermost first, each with its `params` and the `data` of its loader. `useRouteData(name)` is a signal of the loader data of route `name` while it is matched, else `undefined`.
@@ -159,6 +163,8 @@ A `component$` rendering `<time>` with the `datetime` attribute, `data-locale` a
 `MarkdownRenderer({ value, components?, raw? })` renders a Markdown AST (a node, a list of nodes or a document, which renders its `ast`) as Qwik elements; an app path link is a `Link`, and a component node is its component in `components`, which is keyed by the kebab-case Markdown name (`alert`, `my-card`) or by `Prose<Tag>` for a prose component. A component gets the node's props as written, its content as children and each named slot as a child with `q:slot="<name>"`, which its `<Slot name="<name>" />` shows. `raw` writes the inner HTML of `html` nodes; without it they are left out. It is a plain function you call in a `component$`: a function in `components` or `raw` cannot be a prop Qwik serializes.
 
 A Markdown page (`app/pages/**/*.md`) default-exports a `component$` that calls `useHead` with its title and description and renders its AST through `MarkdownRenderer`; the files of `app/components/content/` it names are its components, and a component that is a `component$` resumes like any other. An SVG file imported with `?component` is a `component$` of its sanitised markup that takes `title`, `class` and the other attributes of `<svg>`, and gives each copy its own ids.
+
+An MDX page (`app/pages/**/*.mdx`) compiles to JSX that the same optimizer step compiles as it does a `.tsx` file, so it default-exports a `component$` that calls `useHead` with its title and description and renders the compiled `MDXContent`. A `component$` it imports, a spread (`{...properties.x}`) and the components of `app/mdx-components.tsx` (or `.jsx`) work as in a `.tsx` page: a `component$` in `useMDXComponents()` that replaces `pre` resumes, with its signals and `useVisibleTask$`. A rehype plugin that sets `style` on an element sees CSS-case keys (`background-color`).
 
 ### `@hamur/adapter-qwik/component/server`, `@hamur/adapter-qwik/component/client`
 
