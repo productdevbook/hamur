@@ -2,7 +2,7 @@ import { type FunctionComponent, jsx } from "@qwik.dev/core"
 import { isDev } from "@qwik.dev/core/build"
 import { type RenderToStreamOptions, renderToStream } from "@qwik.dev/core/server"
 import { manifest, publicPath } from "@hamur/adapter-qwik/manifest"
-import { appGlobal, cspHash } from "hamur/adapter"
+import { appGlobal, cspHash, setAdapterInstance } from "hamur/adapter"
 import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/adapter"
 import { HamurQwikApp } from "./app.tsx"
 import { pushAppHost } from "./app-host.ts"
@@ -134,6 +134,7 @@ function toStream(ctx: RenderContext, head: string): Promise<ReadableStream<Uint
 
 /** The page in a `hamur-app` container that resumes through the inline qwikloader, after the script defining the chunk importer. */
 export async function render(ctx: RenderContext): Promise<RenderResult> {
+  await setAdapterInstance(ctx.app, null)
   assertSerializable(ctx.payload, ctx.url.pathname)
   pushAppHost(ctx.head, true)
   if (ctx.route.meta.scripts === false) {

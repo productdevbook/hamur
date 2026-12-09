@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { readFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import type { AdapterBuildContext, TransformContext } from "hamur/adapter"
+import { diagnostic } from "hamur/kit"
 import type { RouteRecord } from "hamur/kit"
 import { setPageFiles, setSourceDirs, stateOf } from "./build-state.ts"
 import { routeFiles } from "./segments.ts"
@@ -148,7 +149,7 @@ test("a root given through a symlink, as macOS gives /tmp, sees its files by the
     () => "no error",
     (error: unknown) => (error as Error).message,
   )
-  expect(refused).toStartWith("app/pages/index.tsx: the default export of a Qwik page")
+  expect(refused).toStartWith("HAMUR_E4705 app/pages/index.tsx: the default export of a Qwik page")
 })
 
 test("__EXPERIMENTAL__ reads become true for catchBoundary and pendingBoundary and false for any other name", () => {
@@ -241,7 +242,10 @@ export default component$(() => {
 `,
     ),
   ).toBe(
-    "app/pages/bad.tsx: error C02: Reference to identifier 'local' can not be used inside a Qrl($) scope because it's a function",
+    diagnostic(
+      "HAMUR_E4703",
+      "app/pages/bad.tsx: error C02: Reference to identifier 'local' can not be used inside a Qrl($) scope because it's a function",
+    ),
   )
 })
 
@@ -253,7 +257,7 @@ const hello = server$(() => "hi")
 export const Hello = component$(() => <button onClick$={() => hello()}>x</button>)
 `
   expect(await failure(root, "app/components/x.tsx", code)).toBe(
-    "app/components/x.tsx: server$ is Qwik Router's; call a handler through #server instead",
+    diagnostic("HAMUR_E4704", "app/components/x.tsx: server$ is Qwik Router's; call a handler through #server instead"),
   )
   expect(await failure(root, "app/components/x.tsx", code, "server")).toBe("no error")
 })
@@ -262,12 +266,23 @@ test("a page, layout, app root or error page whose default export is not a compo
   const root = await app()
   expect(
     await failure(root, "app/pages/about.tsx", `export default function About() {\n  return <p>about</p>\n}\n`),
-  ).toBe("app/pages/about.tsx: the default export of a Qwik page must be a component$ (found: function)")
+  ).toBe(
+    diagnostic(
+      "HAMUR_E4705",
+      "app/pages/about.tsx: the default export of a Qwik page must be a component$ (found: function)",
+    ),
+  )
   expect(await failure(root, "app/layouts/docs.tsx", `export default { title: "docs" }\n`)).toBe(
-    "app/layouts/docs.tsx: the default export of a Qwik layout must be a component$ (found: object)",
+    diagnostic(
+      "HAMUR_E4705",
+      "app/layouts/docs.tsx: the default export of a Qwik layout must be a component$ (found: object)",
+    ),
   )
   expect(await failure(root, "app/app.tsx", `export const x = 1\n`)).toBe(
-    "app/app.tsx: the default export of a Qwik app root must be a component$ (found: undefined)",
+    diagnostic(
+      "HAMUR_E4705",
+      "app/app.tsx: the default export of a Qwik app root must be a component$ (found: undefined)",
+    ),
   )
   expect(
     await failure(

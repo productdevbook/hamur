@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test"
 import { cspHash } from "hamur/adapter"
-import { defineModule } from "hamur/kit"
+import { defineModule, diagnostic } from "hamur/kit"
 import { buildFixture, type Fixture } from "../../../tests/utils/app.ts"
 import { mappingOf } from "./build-state.ts"
 import { executedScripts, executes } from "./scripts.ts"
@@ -228,7 +228,22 @@ test("a component rendered alone passes with a Catch that caught nothing, and is
   const caught = await nonced.json<{ html?: string; error?: string }>("/api/component?throws=1")
   expect(caught.html).toBeUndefined()
   expect(caught.error).toBe(
-    "Qwik's Catch or Pending in a component rendered alone needs its inline script, which such output does not send; use ErrorBoundary or Await of @hamur/adapter-qwik",
+    diagnostic(
+      "HAMUR_E4711",
+      "Qwik's Catch or Pending in a component rendered alone needs its inline script, which such output does not send; use ErrorBoundary or Await of @hamur/adapter-qwik",
+    ),
+  )
+})
+
+test("a component rendered alone has no app: a hook is HAMUR_E4707, a Link to a named route HAMUR_E4708", async () => {
+  const route = await nonced.json<{ html?: string; error?: string }>("/api/component?alone=route")
+  expect(route.error).toBe(diagnostic("HAMUR_E4707", "useRoute() must be called inside a Hamur app"))
+  const link = await nonced.json<{ html?: string; error?: string }>("/api/component?alone=link")
+  expect(link.error).toBe(
+    diagnostic(
+      "HAMUR_E4708",
+      '@hamur/adapter-qwik: the route "about" cannot be linked to where the app has no route table',
+    ),
   )
 })
 

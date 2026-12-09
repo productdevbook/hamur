@@ -115,6 +115,7 @@ import { MalformedPathError } from "../router/index.ts"
 import {
   currentRequestContext,
   noteNoContext,
+  requestStore,
   sharedRequestContext,
   withEvent,
   type NoContextReason,
@@ -311,7 +312,7 @@ import {
   withinDeadline,
 } from "../server/deadline.ts"
 import { getRequestIP, getRequestURL } from "../server/utils.ts"
-import { staticReadMessage, watchHeaders } from "../server/static-guard.ts"
+import { staticReadMessage, watchRequest } from "../server/static-guard.ts"
 import {
   queryProps,
   recordingHead,
@@ -3032,16 +3033,31 @@ export function createAppHandler({
     }
 
   const warnedStatic = new Set<string>()
+  const staticWindows = new WeakMap<HamurEvent, StaticWindow>()
 
-  /** While the loads of an `ensureStatic` page run, a read of the request throws on the prerender and warns once in dev. */
-  function guardStatic(event: HamurEvent, chain: LoaderRoute[]): () => void {
+  interface StaticWindow {
+    loads: number
+    views: Set<HamurEvent>
+    files: Set<string>
+    guard: (what: string, stack: string | undefined) => void
+    before: ((what: string, stack: string | undefined) => void) | undefined
+    unwatch: () => void
+  }
+
+  /**
+   * The static guard of an `ensureStatic` page's request: a read of the request throws on the prerender and warns once in dev.
+   * The page chain and its slots load at once on one request, so it guards the event until the last of them ends; a pending
+   * `blocking = false` load keeps only its own view guarded, and a direct read of the request counts only inside that load's context.
+   */
+  function staticWindow(event: HamurEvent): StaticWindow | undefined {
     const state = eventInternals(event)
+    if (state.routeRule?.ensureStatic !== true || !(isPrerender(event.request) || dev)) return undefined
+    const open = staticWindows.get(event)
+    if (open) return open
     const building = isPrerender(event.request)
-    if (state.routeRule?.ensureStatic !== true || !(building || dev)) return () => {}
-    const files = chain.flatMap((route) => ((route as LazyRoute).loaderFile ? [loadFileOf(route)] : []))
-    const before = state.staticGuard
-    state.staticGuard = (what, stack) => {
-      const message = staticReadMessage(files, what, stack)
+    const files = new Set<string>()
+    const guard = (what: string, stack: string | undefined) => {
+      const message = staticReadMessage([...files], what, stack)
       if (building) {
         addStaticRead(event.request, message)
         throw new Error(message)
@@ -3050,16 +3066,72 @@ export function createAppHandler({
       warnedStatic.add(message)
       log.hamur.warn(diagnostic("HAMUR_W2021", message))
     }
-    const { request } = event
-    Object.defineProperty(request, "headers", {
-      value: watchHeaders(request.headers, state.staticGuard),
-      configurable: true,
+    const window: StaticWindow = {
+      loads: 0,
+      views: new Set(),
+      files,
+      guard,
+      before: state.staticGuard,
+      unwatch: () => {},
+    }
+    window.unwatch = watchRequest(event.request, (what, stack) => {
+      if (window.loads > 0 || pendingView(window)) guard(what, stack)
     })
+    staticWindows.set(event, window)
+    return window
+  }
+
+  /** Inside a pending `blocking = false` load; without an async context nothing tells it from the render, so any read while one is pending. */
+  function pendingView(window: StaticWindow): boolean {
+    if (window.views.size === 0) return false
+    if (!requestContext) return true
+    const current = requestStore()?.event
+    return current !== undefined && window.views.has(current)
+  }
+
+  function settleStatic(event: HamurEvent, window: StaticWindow): void {
+    if (window.loads > 0) return
+    const state = eventInternals(event)
+    if (state.staticGuard === window.guard) state.staticGuard = window.before
+    if (window.views.size > 0) return
+    staticWindows.delete(event)
+    window.unwatch()
+  }
+
+  function guardStatic(event: HamurEvent, chain: LoaderRoute[]): () => void {
+    const window = staticWindow(event)
+    if (!window) return () => {}
+    for (const route of chain) if ((route as LazyRoute).loaderFile) window.files.add(loadFileOf(route))
+    if (window.loads++ === 0) eventInternals(event).staticGuard = window.guard
+    let closed = false
     return () => {
-      state.staticGuard = before
-      delete (request as { headers?: Headers }).headers
+      if (closed) return
+      closed = true
+      window.loads--
+      settleStatic(event, window)
     }
   }
+
+  /** `detachedLoad`, whose view stays guarded until the `blocking = false` load settles. */
+  const guardedDetachedLoad =
+    (event: HamurEvent) =>
+    (route: LoaderRoute): DetachedLoad => {
+      const job = detachedLoad(event)(route)
+      const window = staticWindow(event)
+      if (!window) return job
+      const view = job.context.event!
+      if ((route as LazyRoute).loaderFile) window.files.add(loadFileOf(route))
+      eventInternals(view).staticGuard = window.guard
+      window.views.add(view)
+      return {
+        ...job,
+        end(redirected) {
+          window.views.delete(view)
+          settleStatic(event, window)
+          job.end(redirected)
+        },
+      }
+    }
 
   async function loadersOf(
     event: HamurEvent,
@@ -3067,7 +3139,7 @@ export function createAppHandler({
     ctx: BaseLoaderContext,
     extra: Pick<RunLoadersOptions, "shared"> = {},
   ) {
-    const options = { fetchDependency, detached: detachedLoad(event), ...extra }
+    const options = { fetchDependency, detached: guardedDetachedLoad(event), ...extra }
     const release = guardStatic(event, chain)
     try {
       if (!serverTiming) return await runLoaders(chain, ctx, options)

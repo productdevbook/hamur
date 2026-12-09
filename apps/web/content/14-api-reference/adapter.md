@@ -165,15 +165,18 @@ sanitizeSvg('<path d="M0 0h24" onclick="x()"/><script>x()</script>')
 // [{ tag: "path", attrs: { d: "M0 0h24" }, children: [] }]
 ```
 
-### `diagnosticURL`, `DiagnosticCode`
+### `diagnosticURL`, `DiagnosticCode`, `DiagnosticError`
 
 `diagnosticURL(code)` is the docs page of a diagnostic code, `https://server.hamur.dev/errors/<code>`; `DiagnosticCode` is the union of every code. An adapter's built-in error page links it under the message when the error has a `code`, behind `import.meta.dev`, so a production client holds neither the link nor the URL.
 
+`DiagnosticError` is the class of `hamur/kit`, for an error an adapter's hook or component throws because of the app's code, on the server and in the browser. Its message is `[<at>: ]<code> <text>; see <url>`, and `[<at>: ]<code> <text>` in a production client, which holds no docs URL; `code`, `text` and `at` are the same everywhere. A client bundle that imports it holds none of Hamur's table of codes.
+
 ```ts
-import { diagnosticURL } from "hamur/adapter"
+import { DiagnosticError, diagnosticURL } from "hamur/adapter"
 
 diagnosticURL("HAMUR_E3015")
 // "https://server.hamur.dev/errors/HAMUR_E3015"
+throw new DiagnosticError("HAMUR_E4001", "useRoute() must be called inside a Hamur app")
 ```
 
 ### `svgCode`, `SvgCode`

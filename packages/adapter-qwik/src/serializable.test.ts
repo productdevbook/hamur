@@ -21,7 +21,7 @@ test("plain data, Date, URL, Map and nested arrays pass, and so does a payload w
 
 test("a class instance names the page, its place in the data and its class", () => {
   expect(() => assertSerializable({ data: { home: { items: [{ price: new Money(1) }] } } }, "/shop")).toThrow(
-    "@hamur/adapter-qwik: the data of /shop holds an instance of Money at data.home.items[0].price, which Qwik cannot serialize into the page; return plain objects, arrays, primitives, Date, URL, Map or Set from the loader",
+    "HAMUR_E4712 @hamur/adapter-qwik: the data of /shop holds an instance of Money at data.home.items[0].price, which Qwik cannot serialize into the page; return plain objects, arrays, primitives, Date, URL, Map or Set from the loader",
   )
 })
 
