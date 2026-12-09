@@ -625,7 +625,8 @@ test(
     expect(crossed.length).toBe(1)
     const server = await Array.fromAsync(new Bun.Glob("**/*.mjs").scan(join(root, ".output/server")))
     const texts = await Promise.all(server.map((file) => Bun.file(join(root, ".output/server", file)).text()))
-    expect(texts.some((text) => text.includes('label: "Hash"'))).toBe(true)
+    expect(texts.some((text) => /label:\s*"Hash"/.test(text))).toBe(true)
+    expect(texts.some((text) => text.includes('"islands/Counter"'))).toBe(true)
   },
   TIMEOUT,
 )

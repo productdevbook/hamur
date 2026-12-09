@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readFileSync, realpathSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path"
 import type { HamurContext } from "./context.ts"
 import { DiagnosticError } from "../shared/diagnostics.ts"
@@ -48,7 +48,7 @@ const PROBES = [
   "#app/x",
   "@scope/pkg",
   "node:fs",
-  "x?raw",
+  "pkg/x?raw",
   "~/x",
   "a.css",
 ]
@@ -204,6 +204,14 @@ function targetOf(value: unknown): string | undefined {
 
 const slashed = (path: string) => path.split(sep).join("/")
 
+const realOf = (path: string) => {
+  try {
+    return realpathSync(path)
+  } catch {
+    return path
+  }
+}
+
 /** The `imports` spellings of `files` under one package root: each exact key whose target is one of them, each `*` key with the file's path below its `./` target. */
 export function importSpellings(root: string, imports: Record<string, unknown>, files: readonly string[]): string[] {
   const spellings: string[] = []
@@ -212,11 +220,16 @@ export function importSpellings(root: string, imports: Record<string, unknown>, 
     if (target === undefined || !target.startsWith("./")) continue
     const star = key.indexOf("*")
     if (star === -1) {
-      const place = resolve(root, target)
+      const given = resolve(root, target)
+      const places = new Set([given, realOf(given)])
       if (
-        files.some(
-          (file) =>
-            file === place || withoutExtension(file) === place || (dirname(file) === place && stemOf(file) === "index"),
+        files.some((file) =>
+          [...places].some(
+            (place) =>
+              file === place ||
+              withoutExtension(file) === place ||
+              (dirname(file) === place && stemOf(file) === "index"),
+          ),
         )
       )
         spellings.push(key)
@@ -229,20 +242,22 @@ export function importSpellings(root: string, imports: Record<string, unknown>, 
     if (targetStar === -1) continue
     const head = resolve(root, target.slice(0, targetStar))
     const tail = target.slice(targetStar + 1)
-    const base = target.slice(0, targetStar).endsWith("/") ? `${head}${sep}` : head
-    for (const file of files) {
-      if (!file.startsWith(base)) continue
-      let middle = slashed(file.slice(base.length))
-      if (tail) {
-        if (!middle.endsWith(tail)) continue
-        spellings.push(`${prefix}${middle.slice(0, middle.length - tail.length)}${suffix}`)
-        continue
+    const folder = target.slice(0, targetStar).endsWith("/")
+    for (const base of new Set([head, realOf(head)].map((path) => (folder ? `${path}${sep}` : path)))) {
+      for (const file of files) {
+        if (!file.startsWith(base)) continue
+        let middle = slashed(file.slice(base.length))
+        if (tail) {
+          if (!middle.endsWith(tail)) continue
+          spellings.push(`${prefix}${middle.slice(0, middle.length - tail.length)}${suffix}`)
+          continue
+        }
+        spellings.push(`${prefix}${middle}${suffix}`)
+        middle = withoutExtension(middle)
+        spellings.push(`${prefix}${middle}${suffix}`)
+        if (middle === "index") continue
+        if (middle.endsWith("/index")) spellings.push(`${prefix}${middle.slice(0, -"/index".length)}${suffix}`)
       }
-      spellings.push(`${prefix}${middle}${suffix}`)
-      middle = withoutExtension(middle)
-      spellings.push(`${prefix}${middle}${suffix}`)
-      if (middle === "index") continue
-      if (middle.endsWith("/index")) spellings.push(`${prefix}${middle.slice(0, -"/index".length)}${suffix}`)
     }
   }
   return spellings
@@ -334,7 +349,9 @@ function dispatch(entries: readonly CompiledHook[], args: Bun.OnResolveArgs, fro
 }
 
 const union = (patterns: RegExp[]) =>
-  new RegExp(patterns.map((pattern) => `(?:${pattern.source})`).join("|"), patterns[0]!.flags)
+  patterns.length === 1
+    ? patterns[0]!
+    : new RegExp(patterns.map((pattern) => `(?:${pattern.source})`).join("|"), patterns[0]!.flags)
 
 /**
  * The hooks of one build side as the fewest `onResolve` registrations that keep their order: each maximal run of consecutive

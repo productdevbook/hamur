@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { HamurContext } from "./context.ts"
@@ -91,6 +91,25 @@ test("importSpellings writes the exact and the * keys of package.json imports", 
       "#door",
     ].sort(),
   )
+})
+
+test("importSpellings reads a target that goes through a symlink as the real file the scan lists", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "import-spellings-")))
+  try {
+    await mkdir(join(dir, "linked-package/src"), { recursive: true })
+    await mkdir(join(dir, "node_modules"), { recursive: true })
+    await symlink(join(dir, "linked-package"), join(dir, "node_modules/pkg"))
+    const file = join(dir, "linked-package/src/internal.ts")
+    await writeFile(file, "")
+    const spellings = importSpellings(
+      dir,
+      { "#int": "./node_modules/pkg/src/internal.ts", "#all/*": "./node_modules/pkg/src/*" },
+      [file],
+    )
+    expect(spellings.sort()).toEqual(["#all/internal", "#all/internal.ts", "#int"])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test("importTargets names a relative import, an index folder, an imports key and a layer's key; a bare specifier is not expanded", async () => {
