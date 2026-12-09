@@ -1187,10 +1187,10 @@ describe("forms and handler calls", () => {
     expect(probe.calls).toEqual(["update"])
   })
 
-  test("a string action with method post throws the core's TypeError", async () => {
+  test("a string action with method post throws the core's coded error", async () => {
     const error = await failure("form-post")
-    expect(error).toBeInstanceOf(TypeError)
-    expect((error as Error).message).toBe(
+    expect(error).toMatchObject({ code: "HAMUR_E3067" })
+    expect((error as Error).message).toContain(
       "Form posts through a handler: Form action={fn}; use a plain <form> for another URL",
     )
   })
@@ -1351,10 +1351,8 @@ describe("client parts", () => {
   test("transitionName is the style of a view transition name, and refuses what is no CSS identifier", async () => {
     const { transitionName } = await import("./client-parts.ts")
     expect(transitionName("fade")).toEqual({ "view-transition-name": "fade" })
-    expect(() => transitionName("not valid")).toThrow(
-      new TypeError('transitionName("not valid") is not a CSS identifier'),
-    )
-    expect(() => transitionName("none")).toThrow(TypeError)
+    expect(() => transitionName("not valid")).toThrow(expect.objectContaining({ code: "HAMUR_E3073" }))
+    expect(() => transitionName("none")).toThrow(expect.objectContaining({ code: "HAMUR_E3073" }))
   })
 
   test("outside an injection context each one throws NG0203 naming it", async () => {

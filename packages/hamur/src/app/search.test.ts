@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { postsSearch, schemaOf, type Query } from "../../../../tests/utils/search.ts"
 import { isHamurError } from "./error.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { toResolvedRoute, resolveSearch, type LazyRoute, type PageModule } from "./routes.ts"
 
 async function resolve(path: string, modules: PageModule[]) {

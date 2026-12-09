@@ -57,16 +57,9 @@ test("a serialization that is not a mode fails the page with its code", async ()
   })
   const response = await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))
   expect(response.status).toBe(500)
-  expect(
-    lines.some((line) =>
-      line.includes(
-        diagnostic(
-          "HAMUR_E3039",
-          'serialization of route "index" must be "always", "never" or "auto", got "sometimes"',
-        ),
-      ),
-    ),
-  ).toBe(true)
+  expect(lines.map((line) => (JSON.parse(line) as { msg: string }).msg)).toContain(
+    diagnostic("HAMUR_E3039", 'serialization of route "index" must be "always", "never" or "auto", got "sometimes"'),
+  )
 })
 
 test("a never route is rendered into the HTML, absent from #__hamur_payload and listed in omitted", async () => {
