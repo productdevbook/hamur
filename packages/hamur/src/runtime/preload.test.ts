@@ -188,8 +188,8 @@ describe("loading the chunk graph", () => {
     expect(links()).toEqual(["/_hamur/a.js", "/_hamur/c.js"])
   })
 
-  test("a failed import of the graph throws nothing, and the next call imports it again and walks what was asked", async () => {
-    const links = page(["a", "b"])
+  test("a failed import of the graph throws nothing and drops the calls it kept; the next call imports it again", async () => {
+    const links = page(["a", "b", "c"])
     const calls: string[] = []
     const rejections: unknown[] = []
     const onRejection = (reason: unknown) => void rejections.push(reason)
@@ -198,9 +198,9 @@ describe("loading the chunk graph", () => {
       installPreload(GRAPH, false, async (specifier) => {
         calls.push(specifier)
         if (calls.length === 1) throw new TypeError("Failed to fetch dynamically imported module")
-        return { default: graph }
+        return { default: graphOf({ page: ["a", "b"], solo: ["c"] }) }
       })
-      expect(() => globalThis.__hamur_preload!("#hamur-chunk/other")).not.toThrow()
+      expect(() => globalThis.__hamur_preload!("#hamur-chunk/solo")).not.toThrow()
       await settle()
       expect(links()).toEqual([])
       expect(calls).toHaveLength(1)
@@ -212,6 +212,32 @@ describe("loading the chunk graph", () => {
     } finally {
       process.off("unhandledRejection", onRejection)
     }
+  })
+
+  test("a graph that fails twice is imported no more, and later calls keep nothing", async () => {
+    const links = page(["a", "b"])
+    const calls: string[] = []
+    installPreload(GRAPH, false, async (specifier) => {
+      calls.push(specifier)
+      throw new TypeError("404")
+    })
+    for (let round = 0; round < 4; round++) {
+      globalThis.__hamur_preload!("#hamur-chunk/page")
+      globalThis.__hamur_prefetch!()
+      await settle()
+    }
+    expect(calls).toEqual([GRAPH, GRAPH])
+    expect(links()).toEqual([])
+  })
+
+  test("a static import cycle back to a chunk preloaded before still gives that chunk its link, as its closure lists it", async () => {
+    const links = page(["a", "x", "y"])
+    installPreload(GRAPH, false, loader(graphOf({ x: ["a"], a: ["x"], y: ["a"] })).load)
+    globalThis.__hamur_preload!("#hamur-chunk/x")
+    await settle()
+    expect(links()).toEqual(["/_hamur/a.js"])
+    globalThis.__hamur_preload!("#hamur-chunk/y")
+    expect(links()).toEqual(["/_hamur/a.js", "/_hamur/x.js"])
   })
 })
 
@@ -270,6 +296,20 @@ describe("__hamur_prefetch", () => {
     expect(prefetched.map(({ href, attributes }) => ({ href, attributes }))).toEqual([
       { href: "/_hamur/lazy.js", attributes: { crossorigin: "anonymous" } },
       { href: "/_hamur/dep.js", attributes: { crossorigin: "anonymous" } },
+    ])
+  })
+
+  test("calls made while the graph loads run in their order: a prefetch before a preload does not see the preload's chunk", async () => {
+    const added = fakePage()
+    install(false, dynamic)
+    globalThis.__hamur_prefetch!()
+    globalThis.__hamur_preload!("#hamur-chunk/page")
+    await settle()
+    expect(added.filter((link) => link.rel === "prefetch")).toEqual([])
+    globalThis.__hamur_prefetch!()
+    expect(added.filter((link) => link.rel === "prefetch").map((link) => link.href)).toEqual([
+      "/_hamur/lazy.js",
+      "/_hamur/dep.js",
     ])
   })
 

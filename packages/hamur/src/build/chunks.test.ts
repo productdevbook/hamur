@@ -362,8 +362,8 @@ describe("the walked chunk graph against each chunk's closure", () => {
     return added.map((link) => `${link.rel} #hamur-chunk/${link.href}`)
   }
 
-  /** A seeded app graph of `size` chunks: static imports only toward later chunks, so it has no cycle; some import the entry. */
-  function generated(seed: number, size: number) {
+  /** A seeded app graph of `size` chunks: static imports toward later chunks, and with `cyclic` some back to earlier ones; some import the entry. */
+  function generated(seed: number, size: number, cyclic = false) {
     let state = seed
     const random = () => (state = (state * 1103515245 + 12345) % 2147483648) / 2147483648
     const pick = (count: number) => Math.floor(random() * count)
@@ -377,6 +377,7 @@ describe("the walked chunk graph against each chunk's closure", () => {
       const later = size - at - 1
       for (let count = later ? pick(Math.min(later, 5) + 1) : 0; count > 0; count--)
         imports.push({ path: paths[at + 1 + pick(later)]!, kind: "import-statement" })
+      if (cyclic && at > 0 && random() < 0.3) imports.push({ path: paths[pick(at)]!, kind: "import-statement" })
       if (random() < 0.1) imports.push({ path: "./entry.js", kind: "import-statement" })
       if (random() < 0.2) imports.push({ path: paths[pick(size)]!, kind: "dynamic-import" })
       outputs[path] = { bytes: 1, inputs: {}, exports: [], imports }
@@ -399,6 +400,14 @@ describe("the walked chunk graph against each chunk's closure", () => {
   for (const seed of [1, 2, 3, 5, 8, 13, 21, 34, 55, 89])
     test(`generated graph ${seed}: the same links in the same order as the closure lists made`, async () => {
       const { outputs, specifiers, dynamic, calls } = generated(seed, 20 + seed * 3)
+      const listed = listedLinks(closures(outputs, specifiers, "./entry.js"), dynamic, calls)
+      expect(listed.length).toBeGreaterThan(0)
+      expect(await walkedLinks(chunkGraph(outputs, specifiers, "./entry.js", dynamic), calls)).toEqual(listed)
+    })
+
+  for (const seed of [4, 6, 10, 15, 27, 42])
+    test(`generated graph ${seed} with import cycles: the same links in the same order as the closure lists made`, async () => {
+      const { outputs, specifiers, dynamic, calls } = generated(seed, 20 + seed * 3, true)
       const listed = listedLinks(closures(outputs, specifiers, "./entry.js"), dynamic, calls)
       expect(listed.length).toBeGreaterThan(0)
       expect(await walkedLinks(chunkGraph(outputs, specifiers, "./entry.js", dynamic), calls)).toEqual(listed)

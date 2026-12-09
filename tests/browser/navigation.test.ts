@@ -555,6 +555,37 @@ browserDescribe("stable client chunks through the import map", () => {
         },
       )
 
+      browserTest(
+        "a chunk graph that answers 404 is asked for at most twice, and every navigation completes without a chunk error",
+        target,
+        async (page) => {
+          const graph = manifest.importMap["#hamur-chunk/graph"]!
+          let asked = 0
+          page.session.on("Fetch.requestPaused", (params) => {
+            if (new URL(params.request.url).pathname !== graph)
+              return void page.session.send("Fetch.continueRequest", { requestId: params.requestId }).catch(() => {})
+            asked++
+            void page.session
+              .send("Fetch.fulfillRequest", { requestId: params.requestId, responseCode: 404, body: "" })
+              .catch(() => {})
+          })
+          await page.session.send("Fetch.enable", { patterns: [{ urlPattern: `*${graph}*` }] })
+          await page.goto("/")
+          for (let round = 0; round < 3; round++) {
+            await navigate(page, "/deps-a")
+            await page.waitForPage("Deps A", "/deps-a")
+            await page.waitForText("heavy 5 abc")
+            await navigate(page, "/")
+            await page.waitForPage("Home", "/")
+          }
+          expect(asked).toBeGreaterThan(0)
+          expect(asked).toBeLessThanOrEqual(2)
+          expect(await chunkErrors(page)).toEqual([])
+          expect(page.documents).toHaveLength(1)
+          expect(page.problems((entry) => entry.url !== undefined && new URL(entry.url).pathname === graph)).toEqual([])
+        },
+      )
+
       browserTest("a dynamic import() in a page loads through the import map", target, async (page) => {
         await page.goto("/dyn")
         await page.waitFor(

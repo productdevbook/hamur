@@ -53,10 +53,14 @@ export interface ChunkGraph {
   dynamic: Record<string, number[]>
 }
 
+/** A failed import of the chunk graph is tried again at a later call, up to this many imports in all. */
+const GRAPH_ATTEMPTS = 2
+
 /**
  * `__<appId>_preload(specifier)` adds a `modulepreload` link for each chunk in the specifier's static closure, dependencies first, each
  * once per document; `__<appId>_import(promise, specifier)` preloads the same way and reports a chunk error of `promise`. Both, and
- * `__<appId>_prefetch`, import the chunk graph `graph` at their first call and keep what they were asked until it is there.
+ * `__<appId>_prefetch`, import the chunk graph `graph` at their first call and keep their calls, in order, until it is there; when the
+ * import fails the kept calls are dropped.
  */
 export function installPreload(
   graph: string,
@@ -68,11 +72,12 @@ export function installPreload(
   const requested = new Set<number>()
   const scanned = new Set<number>()
   const prefetched = new Set<number>()
+  const walkedRoots = new Set<number>()
   let nonce: string | null | undefined
   let loaded: { graph: ChunkGraph; index: Map<string, number> } | undefined
   let loading = false
-  const queued: string[] = []
-  let prefetchQueued = false
+  let attempts = 0
+  const queued: Array<() => void> = []
   map = undefined
 
   /** Calls `add` for each chunk `root` reaches through static imports and `seen` lacks, dependencies first, and adds it to `seen`. */
@@ -114,8 +119,15 @@ export function installPreload(
     const at = specifier.startsWith(prefix) ? index.get(specifier.slice(prefix.length)) : undefined
     if (at === undefined) return
     if (String(at) in graph.dynamic && !scanned.has(at)) requested.add(at)
+    if (walkedRoots.has(at)) return
+    walkedRoots.add(at)
     nonce ??= document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce || null
-    walk(graph.imports, at, handled, (dependency) => append(dependency, "modulepreload"))
+    // A cycle can lead back to a root walked before, so `handled` is no bound for the walk.
+    walk(graph.imports, at, new Set(), (dependency) => {
+      if (handled.has(dependency)) return
+      handled.add(dependency)
+      append(dependency, "modulepreload")
+    })
   }
   const walkPrefetch = (): void => {
     const { graph } = loaded!
@@ -132,29 +144,28 @@ export function installPreload(
       }
     }
   }
-  const start = (): void => {
+  const later = (call: () => void): void => {
+    if (attempts >= GRAPH_ATTEMPTS && !loading) return
+    queued.push(call)
     if (loading) return
     loading = true
+    attempts++
     load(graph).then(
       (module) => {
         const value = module.default
         loaded = { graph: value, index: new Map(value.keys.map((key, at) => [key, at])) }
-        for (const specifier of queued.splice(0)) walkPreload(specifier)
-        if (prefetchQueued) {
-          prefetchQueued = false
-          walkPrefetch()
-        }
+        for (const run of queued.splice(0)) run()
       },
       () => {
         loading = false
+        queued.length = 0
       },
     )
   }
   const preload = (specifier: string): void => {
     if (typeof document === "undefined") return
     if (loaded) return walkPreload(specifier)
-    queued.push(specifier)
-    start()
+    later(() => walkPreload(specifier))
   }
   const globals = globalThis as Record<string, unknown>
   globals[appGlobal("_preload")] = preload
@@ -165,7 +176,6 @@ export function installPreload(
   globals[appGlobal("_prefetch")] = () => {
     if (typeof document === "undefined") return
     if (loaded) return walkPrefetch()
-    prefetchQueued = true
-    start()
+    later(walkPrefetch)
   }
 }
