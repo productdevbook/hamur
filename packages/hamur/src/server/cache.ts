@@ -35,6 +35,7 @@ import {
   variantKey,
   type KeyAllow,
 } from "./cache-key.ts"
+import { watchForkReads } from "./static-guard.ts"
 import { getRequestURL } from "./utils.ts"
 import { requestHeaders } from "./static-guard.ts"
 import { inFlight, LiveSet, perOwner } from "./in-flight.ts"
@@ -1718,6 +1719,13 @@ export function cacheFork(
     cacheFork: true,
     cacheFill: fill,
   })
+  if (isDev && state.cachePattern !== undefined)
+    watchForkReads(fork, {
+      pattern: state.cachePattern,
+      varies,
+      cookies: allow?.cookies ?? [],
+      trustProxy: state.trustProxy === true,
+    })
   const variant = cacheVariantOf(event.context)
   if (variant !== undefined) fork.context.cacheVariant = variant
   linkRequest(fork.request, event)
