@@ -1,5 +1,5 @@
 import { copyFile, link, mkdir, readdir, rename, rm, stat } from "node:fs/promises"
-import { basename, dirname, isAbsolute, join, resolve } from "node:path"
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { realPath } from "../build/paths.ts"
 import { runBuild } from "../build/shared.ts"
@@ -272,6 +272,9 @@ export function createUnitStore(
   let eager = new Map<string, string[]>()
   /** A saved file's own module and the modules of other namespaces made from it, by the file as the watcher names it. */
   let modulesOf = new Map<string, string[]>()
+  /** The units built from a file in the build folder, which a plugin may write again from a saved file as a build starts. */
+  let generated: string[] = []
+  const buildDirs = [...new Set([hamur.options.buildDir, realPath(hamur.options.buildDir)])].map((path) => path + sep)
   const records = new Map<string, UnitRecord>()
   let version = 0
   /** The store holds every unit of the graph: the background build of this graph has ended. */
@@ -331,8 +334,9 @@ export function createUnitStore(
           if (args.kind === "entry-point-build" || args.kind === "entry-point-run") return undefined
           const from = keyOfImporter(args.importer)
           const found = from === undefined ? undefined : importOf(graph, from, args.path, args.kind)
-          if (!found) return linked(unlisted(graph, args.path, args.importer))
-          if (found.external && found.entryPoint === undefined) return { path: found.path, external: true }
+          // Bun's metafile names an import that tree shaking dropped as external; a unit keeps every export, so it needs the import.
+          if (!found || (found.external && found.entryPoint === undefined))
+            return linked(unlisted(graph, args.path, args.importer))
           return linked(targetOf(found), !!found.with)
         })
       },
@@ -575,16 +579,25 @@ export function createUnitStore(
     }
     const units = unitsTouched(graph, importers, keys)
     for (const key of Object.keys(graph)) if (key.startsWith(VIRTUAL)) units.add(key)
-    const keysBuilt = [...units]
-    const sources = new Map(
-      await Promise.all(keysBuilt.map(async (key) => [key, await sourceStamps(graph, key)] as const)),
-    )
-    let result: Awaited<ReturnType<typeof build>>
-    try {
-      result = await build(graph, keysBuilt)
-    } catch (error) {
-      for (const key of units) if (!key.startsWith(VIRTUAL)) failed.add(key)
-      throw error
+    const sources = new Map<string, Array<[string, string]>>()
+    const built = async (keys: string[]) => {
+      await Promise.all(keys.map(async (key) => sources.set(key, await sourceStamps(graph, key))))
+      try {
+        return await build(graph, keys)
+      } catch (error) {
+        for (const key of keys) if (!key.startsWith(VIRTUAL)) failed.add(key)
+        throw error
+      }
+    }
+    const result = await built([...units])
+    // As the build started, a plugin may have written a module in the build folder again from a saved file (a Markdown page).
+    const late: string[] = []
+    for (const key of generated) if (!units.has(key) && !(await current(graph, key))) late.push(key)
+    if (late.length) {
+      const more = await built(late)
+      for (const [key, unit] of more.built) result.built.set(key, unit)
+      for (const [path, asset] of more.assets) result.assets.set(path, asset)
+      Object.assign(result.inputs, more.inputs)
     }
     for (const [key, input] of Object.entries(result.inputs)) {
       const before = graph[key]
@@ -632,6 +645,13 @@ export function createUnitStore(
       failed.clear()
       importers = importersOf(graph)
       eager = importersOf(graph, false)
+      generated = [
+        ...unitsTouched(
+          graph,
+          importers,
+          Object.keys(graph).filter((key) => isFileKey(key) && buildDirs.some((path) => key.startsWith(path))),
+        ),
+      ]
       modulesOf = new Map()
       for (const key of Object.keys(graph)) {
         if (key.startsWith(VIRTUAL)) continue
