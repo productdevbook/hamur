@@ -4,6 +4,8 @@ export interface FunctionPage {
   redirectHold?(signal?: AbortSignal): ((to: string) => boolean) | undefined
   /** Asked as a call is made; for a call of a shared load, where the status of its value answer goes (the route's status of that navigation). */
   statusNote?(signal?: AbortSignal): ((status: number) => void) | undefined
+  /** Called as a call whose `refresh` is true is sent: starts loading the refresh feature, so the refresh after its answer does not wait for the chunk. */
+  loadRefresh?(): void
 }
 
 const primed = new Map<string, unknown>()

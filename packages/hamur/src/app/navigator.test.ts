@@ -19,6 +19,10 @@ import { createHead, type Head, type HeadDocument, type HeadInput } from "./head
 import type { AppHooks } from "./hooks.ts"
 import { CHUNK_FAILED_MESSAGE, RELOAD_KEY, holdChunks, setChunkErrors, type ChunkErrorInfo } from "./chunk.ts"
 import { FEATURE_CHUNKS } from "./features.ts"
+import * as refreshFeature from "./navigator-refresh.ts"
+import * as shallowFeature from "./navigator-shallow.ts"
+import * as interceptsFeature from "./navigator-intercept.ts"
+import * as pendingFeature from "./navigator-pending.ts"
 import { setFunctionPage } from "./function-page.ts"
 import { createFixedSource } from "./fixed-params.ts"
 import {
@@ -163,10 +167,19 @@ const withLoads = (routes: LazyRoute[], fetcher: NavigatorOptions["fetch"]): Laz
       : {}),
   }))
 
+/** The navigator's parts the entry imports when the config or the route tree asks; a test leaves one out by passing it `undefined`. */
+const NAVIGATOR_PARTS = {
+  refresh: refreshFeature,
+  shallow: shallowFeature,
+  intercepts: interceptsFeature,
+  pendingComponents: pendingFeature,
+}
+
 const makeNavigator = (options: Omit<NavigatorOptions, "app"> & { app?: AppContext }) => {
   const made = createNavigator({
     app: testApp(),
     ...options,
+    features: { ...NAVIGATOR_PARTS, ...options.features },
     routes: options.fetch ? withLoads(options.routes, options.fetch) : options.routes,
   })
   setFunctionPage(functionPageOf(made))
@@ -4880,6 +4893,74 @@ test("a refresh during a navigation adds no data request; a navigation during a 
   expect(updates.map((u) => u.route)).toEqual(["plain"])
 })
 
+describe("the navigator's refresh and shallow navigation load when asked, without the entry installing them", () => {
+  /** Counts the loads of `name`'s chunk while `run` runs. */
+  async function counted(name: "refresh" | "shallow", run: (loads: () => number) => Promise<void>): Promise<void> {
+    const original = FEATURE_CHUNKS[name]
+    let loads = 0
+    FEATURE_CHUNKS[name] = (() => (loads++, original())) as never
+    try {
+      await run(() => loads)
+    } finally {
+      FEATURE_CHUNKS[name] = original as never
+    }
+  }
+
+  test("refresh() loads the refresh chunk once and runs the page's loads, as with the feature installed", () =>
+    counted("refresh", async (loads) => {
+      const { sent, updates, onTodos, navigator } = actionSetup(() => routesAnswer({ todos: { items: ["fresh"] } }), {
+        features: { refresh: undefined },
+      })
+      await onTodos()
+      expect(loads()).toBe(0)
+      await navigator.refresh()
+      expect(loads()).toBe(1)
+      expect(sent).toHaveLength(1)
+      expect(updates.at(-1)!.data).toEqual({ todos: { items: ["fresh"] } })
+      await navigator.refresh()
+      expect(loads()).toBe(1)
+      expect(sent).toHaveLength(2)
+    }))
+
+  test("refresh(key) loads the chunk and re-runs only the routes on screen with that dependency", () =>
+    counted("refresh", async (loads) => {
+      const { requests, navigator } = setup(async () => routesAnswer({ slow: {} }), {
+        features: { refresh: undefined },
+      })
+      await navigator.navigate("/slow")
+      requests.length = 0
+      await navigator.refresh("nothing-depends-on-this")
+      expect(loads()).toBe(1)
+      expect(requests).toHaveLength(0)
+    }))
+
+  test("navigate(to, { shallow: true }) loads the shallow chunk and updates the page on screen with no request", () =>
+    counted("shallow", async (loads) => {
+      const { updates, requests, navigator } = setup(async () => routesAnswer({}), { features: { shallow: undefined } })
+      await navigator.navigate("/plain")
+      requests.length = 0
+      await navigator.navigate("/plain?tab=2", { shallow: true })
+      expect(loads()).toBe(1)
+      expect(requests).toEqual([])
+      expect(updates.at(-1)).toEqual({ route: "plain", data: {}, path: "/plain" })
+      expect(navigator.currentRoute.fullPath).toBe("/plain?tab=2")
+    }))
+
+  test("a shallow chunk that fails to load loads the URL as a document", () =>
+    quiet(async () => {
+      const original = FEATURE_CHUNKS.shallow
+      FEATURE_CHUNKS.shallow = flaky(undefined as never, 2) as unknown as typeof original
+      try {
+        const { navigator } = setup(async () => routesAnswer({}), { features: { shallow: undefined } })
+        await navigator.navigate("/plain")
+        await navigator.navigate("/plain?tab=2", { shallow: true })
+        expect(assigned).toEqual(["http://localhost/plain?tab=2"])
+      } finally {
+        FEATURE_CHUNKS.shallow = original
+      }
+    }))
+})
+
 test('revalidation is "loading" on the state while refresh() runs, and absent once it ends or is aborted', async () => {
   let holdData = false
   const { states, navigator, onTodos } = actionSetup((request) =>
@@ -8872,7 +8953,12 @@ describe("intercepting routes and route masks", () => {
     slots: { modal: { routes: [], default: async () => ({ default: "modal-default" }), intercepts: [modal] } },
   }
 
-  function open(path: string, route: ResolvedRoute, routes: LazyRoute[] = [feed, photo, page("photos", "/photos")]) {
+  function open(
+    path: string,
+    route: ResolvedRoute,
+    routes: LazyRoute[] = [feed, photo, page("photos", "/photos")],
+    features?: NavigatorOptions["features"],
+  ) {
     browserReplaceState.call(history, history.state, "", path)
     // A new document: the fake removeEventListener keeps a destroyed navigator's listeners.
     windowListeners.clear()
@@ -8884,6 +8970,7 @@ describe("intercepting routes and route masks", () => {
       route,
       baseURL: "/",
       payload: { route: route.name, data: {}, state: {}, config: {}, serverRendered: true },
+      ...(features ? { features } : {}),
       adapter: {
         update: (ctx) =>
           void updates.push({
@@ -8924,6 +9011,15 @@ describe("intercepting routes and route masks", () => {
     expect(updates.at(-1)!.route).toBe("feed")
     expect(updates.at(-1)!.outlet!.components.map((entry) => entry.id)).toEqual(["feed@modal-photo-id"])
     expect((history.state as { hamurKey: string }).hamurKey).toBe(photoEntry.hamurKey)
+  })
+
+  test("without the intercepts feature, /photo/1 from /feed renders the photo page itself", async () => {
+    const { updates, navigator } = open("/feed", at("feed", "/feed"), undefined, { intercepts: undefined })
+    await navigator.navigate("/photo/1")
+    expect(pathname()).toBe("/photo/1")
+    expect(navigator.currentRoute.name).toBe("photo-id")
+    expect(updates.at(-1)!.route).toBe("photo-id")
+    expect((history.state as { hamurBackground?: string }).hamurBackground).toBeUndefined()
   })
 
   test("a navigation that is not intercepted clears the slot", async () => {
@@ -10760,6 +10856,41 @@ describe("link pending marks", () => {
     finish()
     await done
     expect(added.clean).toBe(true)
+  })
+
+  test("without the pending-components feature a navigation still turns pending true and paints no pending tree", async () => {
+    const updates: string[] = []
+    let finish = () => {}
+    const finished = new Promise<void>((resolve) => (finish = resolve))
+    const shell: LazyRoute = {
+      ...page("shell", "/shell"),
+      children: [
+        page("shell-a", "/shell/a"),
+        {
+          ...page("shell-held", "/shell/held"),
+          hasLoader: true,
+          sharedLoader: async () => ({ load: () => finished.then(() => ({})) }),
+          pending: async () => ({ default: "Pending" }),
+        },
+      ],
+    }
+    const app = open(
+      {
+        routes: [page("index", "/"), shell],
+        navigation: { pendingMs: 30, pendingMinMs: 0 },
+        features: { pendingComponents: undefined },
+      },
+      updates,
+    )
+    await app.navigate("/shell/a")
+    updates.length = 0
+    const done = app.navigate("/shell/held")
+    await until(() => app.get().pending)
+    await Bun.sleep(30)
+    expect(updates.some((ids) => ids.includes("shell-held:pending"))).toBe(false)
+    finish()
+    await done
+    expect(updates.at(-1)).toContain("shell-held")
   })
 
   test("a rewritten route is pending under the URL asked for", async () => {

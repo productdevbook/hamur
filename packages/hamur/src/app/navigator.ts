@@ -230,6 +230,11 @@ import {
   type ClientFeatures,
 } from "./features.ts"
 import { trustedHTML } from "./trusted.ts"
+import type { NavigatorHost } from "./navigator-host.ts"
+import type { Refresh } from "./navigator-refresh.ts"
+import type { Shallow } from "./navigator-shallow.ts"
+import type { ShowIntercept } from "./navigator-intercept.ts"
+import type { ShowPending } from "./navigator-pending.ts"
 import type { KeepAlive } from "./keepalive.ts"
 import { KEEP_ALIVE_BASE, type KeepAliveOption } from "./keepalive-key.ts"
 import { cspNonce, linkTakesNonce, setAssetAttributes, type AssetAttributes } from "../shared/csp.ts"
@@ -478,7 +483,7 @@ interface PendingGate {
 const validMs = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0
 
 /** What a navigation starts for its pending component: the place of the first page not on screen, the component's chunk, and `pending` turning true. */
-interface PendingStart {
+export interface PendingStart {
   screen: PaintedPage
   at: number
   component: Promise<unknown>
@@ -486,7 +491,7 @@ interface PendingStart {
 }
 
 /** The page tree `update` got last: its route names, params and meta; the pending place is cut against it. */
-interface PaintedPage {
+export interface PaintedPage {
   names: string[]
   params: ResolvedRoute["params"]
   meta: ResolvedRoute["meta"]
@@ -542,7 +547,7 @@ const isLocation = (value: unknown): value is RouteLocation =>
   typeof value === "object" && value !== null && typeof (value as { name?: unknown }).name === "string"
 
 /** One navigation from its `go` to its end; `to` is set once its route is resolved. */
-interface Attempt {
+export interface Attempt {
   nav: Navigation
   to?: ResolvedRoute
   from: ResolvedRoute
@@ -570,7 +575,7 @@ interface Attempt {
 }
 
 /** The page records on screen, their modules, the route they were rendered for and its query. */
-interface HookChain {
+export interface HookChain {
   records: LazyRoute[]
   modules: PageModule[]
   route: ResolvedRoute
@@ -691,13 +696,13 @@ export function functionPageOf(navigator: Navigator): FunctionPage | undefined {
 }
 
 /** An intercepting chain and the slot of the page on screen it shows in. */
-interface Intercepted {
+export interface Intercepted {
   owner: string
   slot: string
   match: TableMatch
 }
 
-interface GoOptions extends NavigateOptions {
+export interface GoOptions extends NavigateOptions {
   /** Keeps no route's data: a redirect from `refresh()`. */
   fresh?: boolean
   /** `goto` unless set; a pop is always `popstate`. */
@@ -723,7 +728,7 @@ function urlEncoded(formData: FormData): URLSearchParams {
   return params
 }
 
-interface EntryState {
+export interface EntryState {
   hamurKey?: string
   hamurIndex?: number
   hamurScroll?: { x: number; y: number; containers?: ScrollPosition["containers"] }
@@ -767,7 +772,7 @@ const isBare = (state: Record<string, unknown> | undefined) =>
 const sameState = (a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined) =>
   a === b || (isBare(a) && isBare(b))
 
-type EntryType = NonNullable<ResolvedRoute["navigationType"]>
+export type EntryType = NonNullable<ResolvedRoute["navigationType"]>
 
 const entryState = (state: unknown): EntryState => (state && typeof state === "object" ? (state as EntryState) : {})
 const newKey = () => Math.random().toString(36).slice(2)
@@ -2080,10 +2085,10 @@ export function createNavigator({
     void repaint(() => id !== counter || destroyed, shownPayload).catch((error) => logClient("error", error))
   }
 
-  /** Started with a navigation to `match`; `undefined` when its first page not on the painted page has no pending component, or the screen shows an error. */
+  /** Started with a navigation to `match`; `undefined` without the pending-components feature, when its first page not on the painted page has no pending component, or the screen shows an error. */
   function startPending(match: TableMatch, gate: PendingGate): PendingStart | undefined {
     const screen = paintedPage
-    if (!screen || errorPageRendered) return undefined
+    if (!features.pendingComponents || !screen || errorPageRendered) return undefined
     const value = (params: ResolvedRoute["params"], name: string) => JSON.stringify(params[name] ?? null)
     const at = match.chain.findIndex(
       (record, index) =>
@@ -2155,69 +2160,6 @@ export function createNavigator({
       const timer = setTimeout(done, wait)
       signal.addEventListener("abort", done, { once: true })
     })
-  }
-
-  /** Paints the pending tree once `PENDING_MS` passed and its chunks loaded, while `live()`; the layout must be the one on screen. */
-  async function showPending(
-    { screen: shown, at, component, elapsed }: PendingStart,
-    id: number,
-    match: TableMatch,
-    modules: PageModule[],
-    route: ResolvedRoute,
-    live: () => boolean,
-  ): Promise<void> {
-    try {
-      if (layoutName(route.meta, layouts) !== layoutName(shown.meta, layouts)) return
-    } catch {
-      return
-    }
-    const above = match.chain.slice(0, at)
-    const css = cssURL?.(`pending/${match.chain[at]!.name}`)
-    let loaded: [
-      unknown,
-      ResolvedLayout | undefined,
-      unknown,
-      (Covering | undefined)[],
-      unknown[],
-      Element[] | undefined,
-      void,
-    ]
-    try {
-      loaded = await Promise.all([
-        component,
-        loadLayout(route.meta, layouts),
-        loadAppRoot(appRootOf(appRoot, route.meta)),
-        loadBoundaries(above),
-        loadTemplates(above),
-        css ? addStyles(id, [css]) : undefined,
-        elapsed,
-      ])
-    } catch {
-      return
-    }
-    const [pending, layout, rootComponent, boundaries, templates, added] = loaded
-    const screen = currentRoute
-    if (pending === undefined || !screen || !live()) return void (added && dropStyles(id, added))
-    shownDuringUpdate = undefined
-    try {
-      const painted = runUpdate({
-        url: pageURL(),
-        route: screen,
-        tree: pendingTree(match, modules, layout, rootComponent, boundaries, templates, route, at, pending),
-        payload: shownPayload,
-        head: app.head,
-        app,
-        navigator,
-        baseURL: contextBase,
-        href: contextHref,
-        root,
-        setRootHTML,
-      })
-      if (painted) void Promise.resolve(painted).catch((error) => logClient("error", error))
-    } catch (error) {
-      logClient("error", error)
-    }
-    shownDuringUpdate = undefined
   }
 
   function cancelPending(): void {
@@ -2938,103 +2880,6 @@ export function createNavigator({
     return match && match.chain.at(-1)!.name === currentRoute.name && sameParams(match.params, currentRoute.params)
       ? match
       : undefined
-  }
-
-  /** New query and hash for the page on screen, through the adapter's `update`, without middleware, loaders, hooks, requests or scroll. */
-  async function shallow(
-    id: number,
-    url: URL,
-    match: NonNullable<ReturnType<typeof matchPath>>,
-    commit?: () => void,
-    cancel?: (route: ResolvedRoute) => Promise<boolean>,
-    failed?: (error: unknown) => void,
-    done?: () => void,
-    direction?: string,
-    record?: Attempt,
-  ): Promise<void> {
-    const stale = () => id !== counter
-    const reload = (error: unknown) => {
-      if (stale()) return
-      logClient("error", error)
-      loadDocument(url.href)
-    }
-    let modules: PageModule[]
-    let route: ResolvedRoute
-    let extras: [ResolvedLayout | undefined, unknown, (Covering | undefined)[], unknown[], LoadedSlot[]]
-    let loadHeads: HeadInput[] = []
-    try {
-      await resumeShown(record)
-      modules = await loadModules(match.chain)
-      route = await resolveSearch(toResolvedRoute(url, match, modules), modules)
-      const [layout, rootComponent, boundaries, templates, slots] = await Promise.all([
-        loadLayout(route.meta, layouts),
-        loadAppRoot(appRootOf(appRoot, route.meta)),
-        loadBoundaries(match.chain),
-        loadTemplates(match.chain),
-        loadSlots(match),
-        direction ? featuresFor(route, undefined) : undefined,
-      ])
-      extras = [layout, rootComponent, boundaries, templates, slots]
-      loadHeads = await screenHeads(match, route, url, (shownPayload.data ?? {}) as Record<string, unknown>)
-    } catch (error) {
-      return reload(error)
-    }
-    if (stale() || (cancel && (await cancel(route))) || stale()) return
-    commit?.()
-    shallowEntries.set(key, loadedPage)
-    route = withEntry(route)
-    const previous = currentRoute
-    if (route.fullPath === currentRoute?.fullPath && sameState(route.state, currentRoute.state) && !interception) {
-      currentRoute = route
-      return done?.()
-    }
-    currentRoute = route
-    if (pageOf(url.href) !== rendered) shownPayload = withoutFormState(shownPayload)
-    rendered = pageOf(url.href)
-    shownDuringUpdate = undefined
-    const headChanged = syncHead(url, [...metaHeads(route), ...loadHeads], false, match.chain.at(-1)?.files)
-    interception = undefined
-    try {
-      const tree = outlets(
-        renderTree(match, modules, extras[0], extras[1], extras[2], extras[3], route),
-        match,
-        extras[4],
-        route,
-        (shownPayload.data ??= {}) as Record<string, unknown>,
-      )
-      const view = direction ? viewTransitionFor(route, previous, {}) : undefined
-      let painting: Promise<void> | undefined
-      const paintOnce = () =>
-        (painting ??= (async () => {
-          const painted = runUpdate({
-            url,
-            route,
-            tree,
-            payload: shownPayload,
-            head: app.head,
-            app,
-            navigator,
-            baseURL: contextBase,
-            href: contextHref,
-            root,
-            setRootHTML,
-          })
-          if (painted) await painted
-        })())
-      if (view) features.viewTransitions!.startViewTransition(document, paintOnce, view.types, direction!)
-      await paintOnce()
-    } catch (error) {
-      const deliberate = error === shownDuringUpdate
-      shownDuringUpdate = undefined
-      failed?.(error)
-      appError(error, "render")
-      if (!deliberate) logRenderFailure(error)
-      if (!showErrorPage(error, url)) loadDocument(url.href)
-      return
-    }
-    if (headChanged) (app.head as Partial<Head> | undefined)?.apply?.()
-    done?.()
-    routeHooks({ records: match.chain, modules, route, search: url.search })
   }
 
   async function navigate(
@@ -3880,7 +3725,7 @@ export function createNavigator({
     })
     if (staleNames.size) {
       for (const name of staleNames) marks.set(name, ++markCount)
-      void (rerunning ??= runMarked()).catch((error) => logClient("error", error))
+      void withRefresh((part) => part.rerunMarked()).catch((error) => logClient("error", error))
     }
     if (file) {
       // State outlives the page, so the build's is left out and `useState` runs its `init` here.
@@ -4115,95 +3960,12 @@ export function createNavigator({
     else void go(shown.href, {}, true, pop)
   }
 
-  /** The intercepting route of `match` from the page on screen, whose chain holds the route's owner. */
+  /** The intercepting route of `match` from the page on screen, whose chain holds the route's owner; `undefined` without the intercepts feature. */
   function interceptOf(match: TableMatch): Intercepted | undefined {
-    if (errorPageRendered || !currentRoute) return undefined
+    if (!features.intercepts || errorPageRendered || !currentRoute) return undefined
     const screen = matchPath(pageURL().pathname)
     const found = screen && matchIntercept(screen.chain, match.path)
     return found && { owner: screen.chain[found.owner]!.name, slot: found.name, match: found.match }
-  }
-
-  /**
-   * A navigation to `url` that keeps the page on screen and puts the intercepting chain in its owner's slot, with
-   * `route` the intercepted route; its `load`s run here. A pop (`pop`) writes no entry; a failure loads `url` as a document.
-   */
-  async function showIntercept(
-    id: number,
-    url: URL,
-    target: Intercepted,
-    record: Attempt,
-    options: GoOptions,
-    pop: EntryState | undefined,
-    current: AbortController,
-  ): Promise<void> {
-    const stale = () => current.signal.aborted || id !== counter || destroyed
-    const { match } = target
-    const context = createRouteContextValues()
-    const leave = (error?: unknown) => {
-      if (stale()) return
-      if (error !== undefined) {
-        record.error = toPageError(error)
-        navigationError(error, "navigation", record.to)
-        logShownError(error)
-      }
-      unloading = true
-      return pop ? loadDocument(entries.location, "reload") : loadDocument(url.href)
-    }
-    const follow = (next: string) => {
-      record.done = true
-      if (attempt === record) attempt = undefined
-      return void go(next, { replace: pop !== undefined || options.replace, type: "goto", parent: record }, false)
-    }
-    setState({
-      state: "loading",
-      to: `${url.pathname}${url.search}${url.hash}`,
-      type: record.nav.type,
-      from: record.from,
-      complete: record.nav.complete,
-    })
-    let tree: RenderTree
-    let loaded: Record<string, unknown>
-    try {
-      const modules = await loadModules(match.chain)
-      const route = (record.to = record.nav.to = await resolveSearch(toResolvedRoute(url, match, modules), modules))
-      if (stale()) return
-      if (!pop && (beforeNavigate(record) || (await blocked(record, stale, undefined))))
-        return void (stale() || settle(record, { failure: { type: "cancelled" } }))
-      let redirect = await runMiddleware(middleware, modules, route, currentRoute, { state: app.state, app, context })
-      for (const { fn } of redirect === undefined ? [...guards] : []) {
-        const answer = await fn(route, record.from)
-        if (answer === false) redirect = false
-        else if (typeof answer === "string" || isLocation(answer)) redirect = redirectTo(answer)
-        if (redirect !== undefined) break
-      }
-      if (stale()) return
-      if (redirect === false) return void settle(record, { failure: { type: "cancelled" } })
-      if (isRewrite(redirect)) return leave()
-      if (redirect) return follow(assertSameOrigin(resolveRedirect(redirect, named, baseURL), base).to)
-      const [boundaries, templates] = await Promise.all([loadBoundaries(match.chain), loadTemplates(match.chain)])
-      const data = await localData(match.chain, url, route, new Set(), () => undefined, current.signal, context)
-      if (data.type === "redirect") return stale() ? undefined : follow(appTarget(data.to, true))
-      if (data.type !== "data") return leave(data.type === "error" ? data.error : undefined)
-      loaded = data.data
-      tree = { ...renderTree(match, modules, undefined, undefined, boundaries, templates, route), route }
-      await addStyles(id, targetCss(match.chain, undefined))
-    } catch (error) {
-      return leave(error)
-    }
-    if (stale()) return
-    navigated = true
-    if (pop) {
-      key = pop.hamurKey ?? key
-      index = pop.hamurIndex ?? index
-      entryType = "pop"
-    } else writeEntry(url.href, options.replace, options.state, { hamurBackground: rendered })
-    interception = { owner: target.owner, slot: target.slot, tree, data: loaded }
-    currentRoute = withEntry(currentRoute!)
-    if (!(await repaint(stale, shownPayload))) return
-    record.committed = true
-    setState({ state: "idle" })
-    afterNavigate(record.nav)
-    settle(record, { commit: true })
   }
 
   /** `visible` is a visible or render link's prefetch: the chunks and, within the page's count, the payload file; never a `load`. */
@@ -4555,230 +4317,12 @@ export function createNavigator({
     await Promise.all(keys.map((name) => store?.refreshHook(name)?.()))
   }
 
-  /** Refreshes every live entry but the ones the load just committed primed. */
-  async function refreshAsync(): Promise<void> {
-    if (!app.asyncData) return
-    const keys = app.asyncData.hookedKeys().filter((key) => !primedKeys.has(key))
-    primedKeys.clear()
-    await refreshHooks(keys).catch((error) => logClient("error", error))
-  }
-
-  /** The named entries of `refresh(target, input)`; one a component no longer holds a hook for re-runs its own handler. */
-  async function refreshEntries(target: string | readonly string[] | HandlerReference, input: unknown): Promise<void> {
-    const store = app.asyncData
-    if (!store) return
-    const keys = typeof target === "function" ? asyncDataKeys(store, target, input) : [target].flat()
-    await Promise.all(keys.map((key) => (store.refreshHook(key) ?? (() => store.refresh(key)))()))
-  }
-
-  /**
-   * Runs `run` now, or once no page work runs. It does not wait for a running navigation: a route middleware or a guard
-   * that awaits this would wait on itself.
-   */
-  function whenSettled(run: () => Promise<void>, ready?: () => void): Promise<void> {
-    if (settled()) return run()
-    void untilSettled()
-      .then(() => {
-        ready?.()
-        return destroyed || errorPageRendered ? undefined : run()
-      })
-      .catch((error) => logClient("error", error))
-    return Promise.resolve()
-  }
-
-  /**
-   * Runs the `load` files of the page on screen, or reads its payload file on static output, unless every route
-   * with a load keeps its data by `shouldRefresh`, and commits it in place. `only` names the routes to run: every
-   * other one is kept, and `shouldRefresh` is not asked.
-   */
-  async function revalidate(
-    stale: () => boolean,
-    signal: AbortSignal,
-    only?: ReadonlySet<string>,
-    automatic = false,
-  ): Promise<boolean> {
-    primedKeys.clear()
-    const url = pageURL()
-    const match = matchPath(url.pathname)
-    const route = currentRoute
-    if (!match || !route) return false
-    let chain = loaderChain(match.chain, route.meta)
-    const marked = markCount
-    let kept = new Set<string>()
-    let modules: Map<LazyRoute, PageModule>
-    const keptOf = (records: LazyRoute[]) => {
-      const out = new Set<string>()
-      for (const record of records) {
-        if (!record.hasLoader) continue
-        if (only) {
-          if (!only.has(record.name)) out.add(record.name)
-        } else if (
-          askPage(modules.get(record), { currentUrl: url, nextUrl: url, defaultShouldRefresh: true }) === false &&
-          Object.hasOwn((shownPayload.data ?? {}) as object, record.name)
-        )
-          out.add(record.name)
-      }
-      return out
-    }
-    try {
-      modules = await pageModules(chain)
-      if (stale()) return false
-      kept = keptOf(chain)
-    } catch (error) {
-      if (!stale()) pageFailed(error)
-      return false
-    }
-    const fromFile = isPrerenderedData()
-    if (!fromFile && !chain.some((record) => record.hasLoader && !kept.has(record.name))) {
-      if (!only) clearDirty(kept, marked)
-      if (only || automatic) return true
-      // A page with no load still renders again, so what its components read outside the payload (the locale) shows
-      const startTime = now()
-      pageHook("page:start", route, { refresh: true, action: "refresh", startTime })
-      if (!(await repaint(stale, { ...shownPayload }))) return false
-      pageHook("page:finish", route, { refresh: true, action: "refresh", startTime, duration: now() - startTime })
-      return true
-    }
-    const context = createRouteContextValues()
-    if (!fromFile) {
-      let target: HamurRedirect | HamurRewrite | false | undefined
-      let next: HamurRedirect | undefined
-      try {
-        target = await runMiddleware(
-          middleware,
-          match.chain.map((record) => modules.get(record)!),
-          route,
-          route,
-          { state: app.state, app, context },
-        )
-        if (isRewrite(target)) {
-          loadDocument(entries.location)
-          return false
-        }
-        if (target) next = assertSameOrigin(resolveRedirect(target, named, baseURL), base)
-      } catch (error) {
-        if (!stale()) pageFailed(error)
-        return false
-      }
-      if (stale() || target === false) return false
-      if (next) {
-        await go(next.to, { replace: true, fresh: true, ...(next.document ? { document: true } : {}) }, false)
-        return false
-      }
-      const chosen = loaderChain(match.chain, route.meta)
-      if (chosen.length !== chain.length || chosen[0] !== chain[0]) {
-        chain = chosen
-        kept = keptOf(chain)
-      }
-    }
-    const startTime = now()
-    pageHook("page:start", route, { refresh: true, action: "refresh", startTime })
-    let data: DataResult
-    const sent = now()
-    const sentMark = markCount
-    try {
-      const held = (shownPayload.data ?? {}) as Record<string, unknown>
-      data = fromFile
-        ? await fetchData(payloadURL(baseURL, match.path), signal, fetcher, "no-store", readPart)
-        : await localData(chain, url, route, kept, (name) => held[name], signal, context)
-    } catch (error) {
-      if (stale()) return false
-      if (automatic) {
-        networkFailures++
-        logClient("warn", error)
-        return false
-      }
-      appError(error, "navigation")
-      logShownError(error)
-      loadDocument(url.href)
-      return false
-    }
-    if (stale()) return false
-    if (data.type === "reload" && browser) {
-      reloadApp({ path: url.href })
-      return false
-    }
-    if (data.type === "reload" || data.type === "rewrite") {
-      loadDocument(data.type === "rewrite" ? entries.location : url.href)
-      return false
-    }
-    if (data.type === "redirect") {
-      let next
-      try {
-        next = appTarget(data.to, true)
-      } catch (error) {
-        pageFailed(error)
-        return false
-      }
-      await go(next, { replace: true, fresh: true, ...(data.document ? { document: true } : {}) }, false)
-      return false
-    }
-    if (data.type === "error") {
-      pageFailed(data.error)
-      return false
-    }
-    const previous = (shownPayload.data ?? {}) as Record<string, unknown>
-    const next = { ...data.data }
-    for (const name of kept) {
-      if (name in previous) next[name] = previous[name]
-      else delete next[name]
-    }
-    const primed = !fromFile && data.async && Object.keys(data.async).length && app.asyncData ? data.async : undefined
-    const hydration = {}
-    if (primed) {
-      hydratingFor ??= hydration
-      app.asyncData!.restore(primed, sent)
-      for (const key of Object.keys(primed)) primedKeys.add(key)
-    }
-    const { status } = data
-    const deps = data.deps ?? {}
-    const { urlReads } = data
-    const repainted = await repaint(stale, { ...shownPayload, data: next, status }, () => {
-      commitRoutes(chain, match.params, url.search, (name) => !kept.has(name), deps, marked, {
-        data: next,
-        ...(urlReads ? { urlReads } : {}),
-        sent,
-        sentMark,
-        gcTime: cacheTimes(route.meta).gcTime,
-        ...(status !== undefined ? { status } : {}),
-      })
-      if (!only) clearDirty(kept, marked)
-    })
-    endHydration(hydration)
-    if (!repainted) return false
-    pageHook("page:finish", route, { refresh: true, action: "refresh", startTime, duration: now() - startTime })
-    return true
-  }
-
   const waiters = new Set<() => void>()
-  const primedKeys = new Set<string>()
-
-  /** Resolves once no navigation or refresh runs. */
-  function untilSettled(): Promise<void> {
-    return new Promise((resolve) => {
-      const check = () => {
-        if (!settled() && !destroyed) return
-        waiters.delete(check)
-        resolve()
-      }
-      waiters.add(check)
-      check()
-    })
+  const functionPage: FunctionPage = {
+    redirectHold,
+    statusNote,
+    loadRefresh: () => void withRefresh(async () => {}).catch(noop),
   }
-
-  const functionPage: FunctionPage = { redirectHold, statusNote }
-  let refreshing: Promise<void> | undefined
-  /** True until the microtask after `refreshing` started: calls made in that tick share it, a later one may stand for a mutation that finished after it read its data. */
-  let refreshOpen = false
-  /** The one refresh that follows the running one. */
-  let refreshNext: Promise<void> | undefined
-  /** A refresh of the live entries waits for the running navigation. */
-  let refreshAfterPage = false
-  let rerunning: Promise<void> | undefined
-  /** A `refresh(key)` no poll tick, focus or reconnect started came since the last run of the marked routes began. */
-  let rerunByUser = false
-  /** Automatic refreshes that failed, so a focus run that failed lets the next focus try again. */
-  let networkFailures = 0
 
   /** Drops the cache entries with a dependency `test` matches and marks the routes on screen that have one; true when it marked any. */
   function markChanged(test: (dependency: string) => boolean): boolean {
@@ -4793,121 +4337,23 @@ export function createNavigator({
     return matched
   }
 
-  /** `refresh(key)` tests asked while page work ran: a navigation's routes have their dependencies only once it commits, and a load that started before the call must not stay on screen. */
-  const laterTests: Array<(dependency: string) => boolean> = []
-
-  /** Marks the routes on screen with a matching dependency and re-runs them once no other page work runs. */
-  function rerun(test: (dependency: string) => boolean): Promise<void> {
-    if (destroyed) return Promise.resolve()
-    dataCache.clear()
-    const busy = state.state !== "idle"
-    if (busy) laterTests.push(test)
-    if (!markChanged(test) && !busy) return Promise.resolve()
-    if (!isAutomatic()) rerunByUser = true
-    return (rerunning ??= runMarked())
-  }
-
-  /** The marked routes of the chain on screen. */
-  function markedOnScreen(): Set<string> {
-    const names = new Set<string>()
-    if (destroyed || errorPageRendered) return names
-    for (const name of marks.keys()) if (name in shownDeps || name in shownLoads) names.add(name)
-    return names
-  }
-
-  /**
-   * Runs the marked routes as `refresh()` runs the page: after any navigation or refresh, and again after one that
-   * interrupted it, until no route on screen is marked. A mark is dropped by any commit that ran its route, so the loop
-   * also ends when other work loaded them.
-   */
-  async function runMarked(): Promise<void> {
-    for (;;) {
-      await untilSettled()
-      if (!settled() && !destroyed) continue
-      for (const test of laterTests.splice(0)) markChanged(test)
-      const only = markedOnScreen()
-      if (!only.size) {
-        rerunning = undefined
-        return
-      }
-      const id = nextId()
-      controller?.abort()
-      const current = (controller = new AbortController())
-      const stale = () => current.signal.aborted || id !== counter || destroyed
-      const marked = markCount
-      const automatic = !rerunByUser
-      rerunByUser = false
-      setState({ state: "idle", revalidation: "loading" })
-      try {
-        await revalidate(stale, current.signal, only, automatic)
-      } finally {
-        if (id === counter && state.revalidation) setState({ state: "idle" })
-      }
-      // A run that was not interrupted ends its marks even when it failed: the error page or a document load replaced the page.
-      if (!stale()) for (const name of only) if ((marks.get(name) ?? 0) <= marked) marks.delete(name)
-    }
-  }
-
   function refresh(target?: string | readonly string[] | HandlerReference, input?: unknown): Promise<void> {
     if (!destroyed && typeof target !== "function")
       void app.hooks
         ?.callHook("app:data:refresh", target === undefined ? undefined : [target as string | readonly string[]].flat())
         .catch((error) => logClient("error", error))
-    return refreshRun(target, input)
+    return withRefresh((part) => part.refresh(target, input))
   }
 
-  function refreshRun(target?: string | readonly string[] | HandlerReference, input?: unknown): Promise<void> {
-    if (typeof target === "string" || typeof target === "function" || Array.isArray(target)) {
-      if (destroyed || errorPageRendered) return Promise.resolve()
-      const entries = whenSettled(() => refreshEntries(target as string | readonly string[] | HandlerReference, input))
-      if (typeof target === "function") return entries
-      const changed = [target as string | readonly string[]].flat().map(stringMatcher)
-      return Promise.all([rerun((dependency) => changed.some((test) => test(dependency))), entries]).then(noop)
-    }
-    if (destroyed) return Promise.resolve()
-    if (errorPageRendered) {
-      dropAll()
-      return Promise.resolve()
-    }
-    if (state.state !== "idle") {
-      dropAll()
-      if (refreshAfterPage) return Promise.resolve()
-      refreshAfterPage = true
-      return whenSettled(refreshAsync, () => {
-        refreshAfterPage = false
-      })
-    }
-    if (refreshing && !refreshOpen) {
-      return (refreshNext ??= refreshing
-        .catch(() => {})
-        .then(() => {
-          refreshNext = undefined
-          return refreshRun()
-        }))
-    }
+  /** Runs `run` with the refresh feature, loaded first when the entry did not install it; a call made under `automatically` stays automatic. */
+  function withRefresh(run: (part: Refresh) => Promise<void>): Promise<void> {
+    const installed = features.refresh
+    if (installed) return run((refreshPart ??= installed.createRefresh(host)))
     const automatic = isAutomatic()
-    if (refreshing) return refreshing
-    refreshOpen = true
-    queueMicrotask(() => void (refreshOpen = false))
-    refreshing = (async () => {
-      const id = nextId()
-      controller?.abort()
-      const current = (controller = new AbortController())
-      const stale = () => current.signal.aborted || id !== counter
-      setState({ state: "idle", revalidation: "loading" })
-      dropAll()
-      markDirty(++markCount)
-      let loaded = false
-      try {
-        loaded = (await revalidate(stale, current.signal, undefined, automatic)) && !stale()
-      } finally {
-        if (id === counter && state.revalidation) setState({ state: "idle" })
-      }
-      if (loaded) await refreshAsync()
-    })().finally(() => {
-      refreshing = undefined
+    return featureOf(features, "refresh", FEATURE_CHUNKS.refresh).then((module) => {
+      const part = (refreshPart ??= module.createRefresh(host))
+      return automatic ? automatically(() => run(part)) : run(part)
     })
-    return refreshing
   }
 
   function listen<K extends keyof DocumentEventMap>(type: K, handler: (event: DocumentEventMap[K]) => void): void {
@@ -4928,33 +4374,252 @@ export function createNavigator({
     return element instanceof HTMLAnchorElement ? element : undefined
   }
 
-  const focusWindow = dataOptions.refreshOnFocus
-  let focusedAt = -Infinity
-  if (typeof focusWindow === "number") {
-    listen("visibilitychange", () => {
-      if (
-        document.visibilityState === "hidden" ||
-        state.state !== "idle" ||
-        !isOnline() ||
-        now() - focusedAt < focusWindow
-      )
-        return
-      focusedAt = now()
-      const failures = networkFailures
-      void automatically(refreshRun)
-        .then(() => {
-          if (networkFailures !== failures) focusedAt = -Infinity
-        })
-        .catch((error) => logClient("error", error))
-    })
+  let refreshPart: Refresh | undefined
+  let shallowPart: Shallow | undefined
+  let interceptPart: ShowIntercept | undefined
+  let pendingPart: ShowPending | undefined
+  const host: NavigatorHost = {
+    app,
+    features,
+    get navigator() {
+      return navigator
+    },
+    layouts,
+    appRoot,
+    root,
+    setRootHTML,
+    contextBase,
+    contextHref,
+    cssURL,
+    middleware,
+    guards,
+    entries,
+    named,
+    baseURL,
+    base,
+    fetcher,
+    readPart,
+    browser,
+    dom,
+    dataOptions,
+    cleanups,
+    shallowEntries,
+    marks,
+    waiters,
+    dataCache,
+    get counter() {
+      return counter
+    },
+    get destroyed() {
+      return destroyed
+    },
+    get errorPageRendered() {
+      return errorPageRendered
+    },
+    get state() {
+      return state
+    },
+    get shownDeps() {
+      return shownDeps
+    },
+    get shownLoads() {
+      return shownLoads
+    },
+    get loadedPage() {
+      return loadedPage
+    },
+    get currentRoute() {
+      return currentRoute
+    },
+    set currentRoute(value) {
+      currentRoute = value
+    },
+    get shownPayload() {
+      return shownPayload
+    },
+    set shownPayload(value) {
+      shownPayload = value
+    },
+    get markCount() {
+      return markCount
+    },
+    set markCount(value) {
+      markCount = value
+    },
+    get controller() {
+      return controller
+    },
+    set controller(value) {
+      controller = value
+    },
+    get hydratingFor() {
+      return hydratingFor
+    },
+    set hydratingFor(value) {
+      hydratingFor = value
+    },
+    get rendered() {
+      return rendered
+    },
+    set rendered(value) {
+      rendered = value
+    },
+    get interception() {
+      return interception
+    },
+    set interception(value) {
+      interception = value
+    },
+    get shownDuringUpdate() {
+      return shownDuringUpdate
+    },
+    set shownDuringUpdate(value) {
+      shownDuringUpdate = value
+    },
+    get key() {
+      return key
+    },
+    set key(value) {
+      key = value
+    },
+    get index() {
+      return index
+    },
+    set index(value) {
+      index = value
+    },
+    get entryType() {
+      return entryType
+    },
+    set entryType(value) {
+      entryType = value
+    },
+    get navigated() {
+      return navigated
+    },
+    set navigated(value) {
+      navigated = value
+    },
+    get attempt() {
+      return attempt
+    },
+    set attempt(value) {
+      attempt = value
+    },
+    get unloading() {
+      return unloading
+    },
+    set unloading(value) {
+      unloading = value
+    },
+    now,
+    logClient,
+    appTarget,
+    assertSameOrigin,
+    resolveRedirect,
+    isRewrite,
+    redirectTo,
+    isLocation,
+    fetchData,
+    payloadURL,
+    isPrerenderedData,
+    reloadApp,
+    createRouteContextValues,
+    runMiddleware,
+    asyncDataKeys,
+    isAutomatic,
+    automatically,
+    isOnline,
+    toPageError,
+    logShownError,
+    logRenderFailure,
+    layoutName,
+    loadLayout,
+    loadAppRoot,
+    appRootOf,
+    loadBoundaries,
+    loadTemplates,
+    loadSlots,
+    resolveSearch,
+    toResolvedRoute,
+    renderTree,
+    metaHeads,
+    pendingTree,
+    askPage,
+    stringMatcher,
+    sameState,
+    withoutFormState,
+    settled,
+    pageURL,
+    pageOf,
+    matchPath,
+    loaderChain,
+    pageModules,
+    loadModules,
+    resumeShown,
+    pageFailed,
+    clearDirty,
+    markDirty,
+    markChanged,
+    dropAll,
+    pageHook,
+    repaint,
+    loadDocument,
+    go,
+    localData,
+    appError,
+    commitRoutes,
+    cacheTimes,
+    endHydration,
+    refreshHooks,
+    nextId,
+    setState,
+    listen,
+    featuresFor,
+    screenHeads,
+    withEntry,
+    syncHead,
+    outlets,
+    viewTransitionFor,
+    runUpdate,
+    showErrorPage,
+    routeHooks,
+    navigationError,
+    beforeNavigate,
+    blocked,
+    settle,
+    addStyles,
+    dropStyles,
+    targetCss,
+    writeEntry,
+    afterNavigate,
   }
-  if (dom && dataOptions.refreshOnReconnect) {
-    const onOnline = () => {
-      if (state.state === "idle") void automatically(refreshRun).catch((error) => logClient("error", error))
-    }
-    addEventListener("online", onOnline)
-    cleanups.push(() => removeEventListener("online", onOnline))
+
+  /** The shallow feature for `navigate(to, { shallow: true })`, a pop between two entries of the page on screen and an app's own `pushState`, loaded first when the entry did not install it; a failed load of its chunk loads `url` as a document. */
+  function shallow(...args: Parameters<Shallow>): Promise<void> {
+    const installed = features.shallow
+    if (installed) return (shallowPart ??= installed.createShallow(host))(...args)
+    const [id, url] = args
+    return featureOf(features, "shallow", FEATURE_CHUNKS.shallow).then(
+      (module) => (shallowPart ??= module.createShallow(host))(...args),
+      (error: unknown) => {
+        if (id !== counter) return
+        logClient("error", error)
+        loadDocument(url.href)
+      },
+    )
   }
+
+  function showIntercept(...args: Parameters<ShowIntercept>): Promise<void> {
+    return (interceptPart ??= features.intercepts!.createIntercept(host))(...args)
+  }
+
+  function showPending(...args: Parameters<ShowPending>): Promise<void> {
+    return (pendingPart ??= features.pendingComponents!.createPending(host))(...args)
+  }
+
+  if (dom && (typeof dataOptions.refreshOnFocus === "number" || dataOptions.refreshOnReconnect))
+    void withRefresh(async () => {}).catch((error) => logClient("error", error))
 
   /** The held page modules of `chain`, with their folder configs; `undefined` when one is not held. */
   function heldModules(chain: LazyRoute[]): PageModule[] | undefined {
