@@ -3577,6 +3577,260 @@ export const DIAGNOSTICS = {
       "An `.mdx` page has a line `export const meta`. The build writes an MDX page's `meta` from its frontmatter, as for a Markdown page.",
     fix: "Move `layout` and the keys of `meta` into the frontmatter (`layout: wide`, `meta:` with the keys under it) and remove the export.",
   },
+  HAMUR_E1267: {
+    title: "A kit function is called outside a module",
+    messages: ["hamur/kit used outside a module"],
+    cause:
+      "A function of `hamur/kit` runs where no module or hook is running, for example at the top level of a file or in a callback after `setup` returned.",
+    fix: "Call it in a module's `setup` or in a hook, or keep the context with `useHamur()` in `setup` and run the work through it.",
+  },
+  HAMUR_E1268: {
+    title: "A kit function is called after the server routes were read",
+    messages: [
+      'hamur/kit: <function>() was called in the "<hook>" hook, after server routes were read; call it in setup or in modules:done',
+    ],
+    cause:
+      "A kit function that adds server routes, rules or files runs in a hook that comes after the build read them, so its addition would be lost.",
+    fix: "Call it in `setup` or in the `modules:done` hook.",
+  },
+  HAMUR_E1269: {
+    title: "A kit function is called after the public files were written",
+    messages: [
+      'hamur/kit: <function>() was called in the "<hook>" hook, after the public files were written; call it by prerender:done',
+    ],
+    cause:
+      "`emitPublicAsset` or `emitFile` runs in `build:done`, `dev:ready` or `close`, after the public files were written, so the file would be lost.",
+    fix: "Call it by the `prerender:done` hook.",
+  },
+  HAMUR_E1270: {
+    title: "A kit function is called after the config is frozen",
+    messages: ["hamur/kit: <function>() needs the config unfrozen; call it in setup"],
+    cause:
+      "`addAdapter`, `updateRuntimeConfig`, `setGlobalHead` or `installModule` runs in a hook after `setup`, when the config is frozen.",
+    fix: "Call it in the module's `setup`.",
+  },
+  HAMUR_E1271: {
+    title: "A dev-only kit function is called outside hamur dev",
+    messages: ["hamur/kit: <function> works in hamur dev only"],
+    cause:
+      "`setDevRuntimeConfig` or `resetDevRuntimeConfig` runs in a build, a preview or a test, where no dev server holds the runtime config.",
+    fix: "Call it only when `hamur.options.dev` is true.",
+  },
+  HAMUR_E1272: {
+    title: "A kit function is given a name of the wrong form",
+    messages: ["hamur/kit: <function> name <name> must match <pattern>"],
+    cause:
+      "A name a kit function registers (a tool, transform, server assets, island directive, task, devtools entry, dev process, adapter or highlight language) is empty or not in the form that function takes.",
+    fix: "Write the name in the form the message gives.",
+  },
+  HAMUR_E1273: {
+    title: "A kit function is given a name the core reserves",
+    messages: ["hamur/kit: <function> name <name> is reserved"],
+    cause:
+      "The name is one the core uses itself: the `hamur:` prefix of a transform, `server` for server assets, a built-in island directive, a reserved devtools function prefix or the module name `authz`.",
+    fix: "Choose another name.",
+  },
+  HAMUR_E1274: {
+    title: "A kit name is registered twice",
+    messages: [
+      "hamur/kit: <function> <name> is added twice",
+      "hamur/kit: <function> name <name> is already registered by <module>",
+    ],
+    cause: "Two calls, or two modules, register the same name with the same kit function. A name stands for one entry.",
+    fix: "Register the name once, or give each entry its own name.",
+  },
+  HAMUR_E1275: {
+    title: "A kit function is given a path of the wrong kind",
+    messages: ["hamur/kit: <function> <argument> must be an absolute .ts path"],
+    cause:
+      "A file a kit function takes (a tool, task, door or GraphQL file) is not an absolute path, or has an extension the function does not read.",
+    fix: "Pass an absolute path with the extension the message names, for example one made with `createResolver(import.meta.url).resolve(...)`.",
+  },
+  HAMUR_E1276: {
+    title: "A kit function is given an entry that is neither an absolute path nor a package specifier",
+    messages: ["hamur/kit: <function> <argument> must be an absolute path or a package specifier"],
+    cause: "A log sink, adapter or island directive entry is a relative path or an empty string.",
+    fix: "Pass an absolute path, or a package specifier the app can resolve.",
+  },
+  HAMUR_E1277: {
+    title: "A kit entry cannot be resolved",
+    messages: [
+      "hamur/kit: resolvePath(<id>) from <dir>: <error>",
+      "Island directive <name>: entry <entry> does not resolve from <rootDir>",
+    ],
+    cause: "A path or specifier a kit function takes does not resolve from the app's root or the resolver's directory.",
+    fix: "Fix the path, or install the package the specifier names.",
+  },
+  HAMUR_E1278: {
+    title: "A directory a kit function names does not exist",
+    messages: ["hamur/kit: <function> dir <dir> does not exist"],
+    cause:
+      "The `dir` given to `addPublicAssets` or `addServerAssets` is not a directory, counting from the app's root.",
+    fix: "Create the directory, or fix the path.",
+  },
+  HAMUR_E1279: {
+    title: "A kit function is given an option of the wrong type or value",
+    messages: ["hamur/kit: <function> <option> must be <what> (got <value>)"],
+    cause:
+      "An option of a kit function has a type or a value the function does not take. The message names the function, the option and what it takes.",
+    fix: "Pass the value the message names.",
+  },
+  HAMUR_E1280: {
+    title: "addAdapter names a first-party adapter",
+    messages: ["hamur/kit: addAdapter name <name> is a first-party adapter; install @hamur/adapter-<name>"],
+    cause: "A module registers an adapter under the name of one Hamur ships.",
+    fix: "Install the first-party adapter, or give the adapter another name.",
+  },
+  HAMUR_E1281: {
+    title: "addRouteMiddleware is given an entry it does not take",
+    messages: [
+      "hamur/kit: addRouteMiddleware takes { path, global: true }; export a middleware for some pages from the module's package and import it in the page",
+    ],
+    cause:
+      "`addRouteMiddleware` is called without `global: true`. A module's middleware for some pages is not registered by the kit.",
+    fix: "Pass `{ path, global: true }`, or export the middleware from the module's package and import it in the page.",
+  },
+  HAMUR_E1282: {
+    title: "A setting that holds one value is set twice",
+    messages: [
+      "hamur/kit: a style preprocessor is already set by <module>",
+      "hamur/kit: setLogSink: the log sink is set twice, by module <a> (<file>) and module <b> (<file>)",
+    ],
+    cause:
+      "Two modules, or the config and a module, set the style preprocessor or the log sink. The build uses one of each.",
+    fix: "Set it from one place.",
+  },
+  HAMUR_E1283: {
+    title: "A public file is emitted twice with different bytes",
+    messages: ["hamur/kit: <function> <path> was emitted twice with different bytes"],
+    cause: "`emitPublicAsset` or `emitFile` writes the same path twice, and the data differs.",
+    fix: "Emit the file once, or give the two files different names.",
+  },
+  HAMUR_E1284: {
+    title: "A public file comes from two sources",
+    messages: ["public file <path> comes from <source> and from <source>"],
+    cause: "The same public path is written by two of `public/`, an `addPublicAssets` directory and an emitted file.",
+    fix: "Remove one source or rename its file.",
+  },
+  HAMUR_E1285: {
+    title: "setGlobalHead is given a titleTemplate function",
+    messages: [
+      "hamur/kit: setGlobalHead: app.head.titleTemplate must be a string in hamur.config.ts; use useHead({ titleTemplate }) for a function",
+    ],
+    cause: "`setGlobalHead` receives `titleTemplate` as a function. The config holds a string only.",
+    fix: "Pass a string, or call `useHead({ titleTemplate })` in a component for a function.",
+  },
+  HAMUR_E1286: {
+    title: "A route rule a module or a page sets is not valid",
+    messages: ["hamur/kit: addRouteRules: <problem>", "<problem> (from meta.rules of <file>)"],
+    cause:
+      "A rule given to `addRouteRules`, or the `meta.rules` of a page, is not one the build reads. The message names the pattern and the problem.",
+    fix: "Fix the rule as the message says.",
+  },
+  HAMUR_E1287: {
+    title: "A route key holds an entry list that replaces another rule",
+    messages: [
+      "routeRules[<pattern>] is an entry list in <file>, which replaces the <key> that <file> sets on the same key; a list does not merge, so put the conditional entries under a method key",
+    ],
+    cause:
+      "One source writes the rules of a pattern as a list of entries and another sets an access key on the same pattern. A list does not merge with an object.",
+    fix: "Put the conditional entries under a method key such as `GET /path`.",
+  },
+  HAMUR_E1288: {
+    title: "A dev event has a bad name or data that is not JSON",
+    messages: ["hamur/kit: <problem>", "hamur/kit: useDevChannel().send(<event>): data is not JSON (<problem>)"],
+    cause:
+      "The name of an event of `useDevChannel()` does not have the form `<module>:<event>` or starts with `hamur:`, `bun:` or `vite:`, or the data of `send` or `setDevRuntimeConfig` cannot be written as JSON.",
+    fix: "Name the event `<module>:<event>` and send data that `JSON.stringify` keeps whole.",
+  },
+  HAMUR_E1289: {
+    title: "A dev runtime config edit holds an unsafe key",
+    messages: [
+      "hamur/kit: setDevRuntimeConfig path <path> may not hold the key <key>",
+      "hamur/kit: setDevRuntimeConfig(<path>): value may not hold the key <key>",
+    ],
+    cause: "The path or the value of `setDevRuntimeConfig` holds `__proto__`, `constructor` or `prototype`.",
+    fix: "Rename the key.",
+  },
+  HAMUR_E1290: {
+    title: "A modules entry is not a module",
+    messages: [
+      "Module <label> must be defineModule({ ... }) or a setup function",
+      "Module <name> is a string; import the module and pass it",
+    ],
+    cause:
+      "An entry of `modules` is a string, or an object that is neither `defineModule({ \u2026 })` nor a `setup` function.",
+    fix: "Import the module and pass the value, or wrap a setup function with `defineModule`.",
+  },
+  HAMUR_E1291: {
+    title: "A module is exported by no file",
+    messages: [
+      "<path>[<index>] is a module no file exports; export it from a file of its own for a build in another process",
+    ],
+    cause:
+      "A module in `modules` is defined inline in a file that does not export it, so a build in another process cannot import it again.",
+    fix: "Export the module from a file of its own and import it in the config.",
+  },
+  HAMUR_E1292: {
+    title: "A module needs a module that is not listed",
+    messages: ["Module <name> needs <key>; add it to modules in hamur.config.ts"],
+    cause:
+      "A module lists a dependency in `moduleDependencies` that has no `module` to install and is not in `modules`.",
+    fix: "Add the dependency to `modules` in `hamur.config.ts`, or have the dependency give its `module`.",
+  },
+  HAMUR_E1293: {
+    title: "Modules depend on each other",
+    messages: ["Modules depend on each other: <a> \u2192 <b> \u2192 <a>"],
+    cause: "The `moduleDependencies` of two or more modules form a cycle.",
+    fix: "Remove one of the dependencies in the cycle.",
+  },
+  HAMUR_E1294: {
+    title: "A module does not support the app's framework or preset",
+    messages: [
+      "Module <name> supports <frameworks>; this app uses <framework>",
+      "Module <name> supports the <presets> preset; this build uses <preset>",
+    ],
+    cause: "The `compatibility` of the module does not list the app's `framework`, or the build's `preset`.",
+    fix: "Remove the module, or build with a framework and preset it supports.",
+  },
+  HAMUR_E1295: {
+    title: "A module's onInstall or onUpgrade fails",
+    messages: ["Module <name> onInstall failed: <error>", "Module <name> onUpgrade failed: <error>"],
+    cause:
+      "The `onInstall` or `onUpgrade` hook of a module threw while `hamur dev` ran it. The message ends with the error.",
+    fix: "Fix the error the message ends with.",
+  },
+  HAMUR_E1296: {
+    title: "A module's options do not pass its schema",
+    messages: ["Invalid options for module <name>: <path>: <issue>"],
+    cause: "The options in the config, inline or from a dependent do not pass the `schema` of the module.",
+    fix: "Fix the option at the path the message names.",
+  },
+  HAMUR_E1297: {
+    title: "A log sink file does not default-export defineLogSink",
+    messages: [
+      "hamur/kit: setLogSink: cannot load <file>: <error>",
+      "<file> must default-export defineLogSink(\u2026)",
+    ],
+    cause:
+      "The file given to `setLogSink` cannot be imported, or its default export is not the function `defineLogSink(\u2026)` returns.",
+    fix: "Make the file default-export `defineLogSink(\u2026)`.",
+  },
+  HAMUR_E1298: {
+    title: "A highlight language's tokens do not join to the code",
+    messages: [
+      "addHighlightLanguage: the tokens of <name> must join, with a newline between lines, to the code of the block",
+    ],
+    cause:
+      "The `tokenize` function of a language returned tokens whose text, with a newline between lines, differs from the code it was given.",
+    fix: "Return every character of the code in a token.",
+  },
+  HAMUR_E1299: {
+    title: "addServer is called by a module without a name",
+    messages: ["addServer(file) needs meta.name in defineModule"],
+    cause: "A module calls `addServer` and its `defineModule` has no `meta.name`, which names the door.",
+    fix: "Set `meta.name` in `defineModule`.",
+  },
   HAMUR_E2001: {
     title: "A preset breaks the preset contract",
     messages: ['Preset "<name>" <the problem found>'],

@@ -528,6 +528,39 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1264](/errors/HAMUR_E1264) | A policy of an authorizedWhere call has no SQL form |  |
 | [HAMUR_E1265](/errors/HAMUR_E1265) | An MDX page with an adapter that cannot render it |  |
 | [HAMUR_E1266](/errors/HAMUR_E1266) | An MDX page exports meta |  |
+| [HAMUR_E1267](/errors/HAMUR_E1267) | A kit function is called outside a module |  |
+| [HAMUR_E1268](/errors/HAMUR_E1268) | A kit function is called after the server routes were read |  |
+| [HAMUR_E1269](/errors/HAMUR_E1269) | A kit function is called after the public files were written |  |
+| [HAMUR_E1270](/errors/HAMUR_E1270) | A kit function is called after the config is frozen |  |
+| [HAMUR_E1271](/errors/HAMUR_E1271) | A dev-only kit function is called outside hamur dev |  |
+| [HAMUR_E1272](/errors/HAMUR_E1272) | A kit function is given a name of the wrong form |  |
+| [HAMUR_E1273](/errors/HAMUR_E1273) | A kit function is given a name the core reserves |  |
+| [HAMUR_E1274](/errors/HAMUR_E1274) | A kit name is registered twice |  |
+| [HAMUR_E1275](/errors/HAMUR_E1275) | A kit function is given a path of the wrong kind |  |
+| [HAMUR_E1276](/errors/HAMUR_E1276) | A kit function is given an entry that is neither an absolute path nor a package specifier |  |
+| [HAMUR_E1277](/errors/HAMUR_E1277) | A kit entry cannot be resolved |  |
+| [HAMUR_E1278](/errors/HAMUR_E1278) | A directory a kit function names does not exist |  |
+| [HAMUR_E1279](/errors/HAMUR_E1279) | A kit function is given an option of the wrong type or value |  |
+| [HAMUR_E1280](/errors/HAMUR_E1280) | addAdapter names a first-party adapter |  |
+| [HAMUR_E1281](/errors/HAMUR_E1281) | addRouteMiddleware is given an entry it does not take |  |
+| [HAMUR_E1282](/errors/HAMUR_E1282) | A setting that holds one value is set twice |  |
+| [HAMUR_E1283](/errors/HAMUR_E1283) | A public file is emitted twice with different bytes |  |
+| [HAMUR_E1284](/errors/HAMUR_E1284) | A public file comes from two sources |  |
+| [HAMUR_E1285](/errors/HAMUR_E1285) | setGlobalHead is given a titleTemplate function |  |
+| [HAMUR_E1286](/errors/HAMUR_E1286) | A route rule a module or a page sets is not valid |  |
+| [HAMUR_E1287](/errors/HAMUR_E1287) | A route key holds an entry list that replaces another rule |  |
+| [HAMUR_E1288](/errors/HAMUR_E1288) | A dev event has a bad name or data that is not JSON |  |
+| [HAMUR_E1289](/errors/HAMUR_E1289) | A dev runtime config edit holds an unsafe key |  |
+| [HAMUR_E1290](/errors/HAMUR_E1290) | A modules entry is not a module |  |
+| [HAMUR_E1291](/errors/HAMUR_E1291) | A module is exported by no file |  |
+| [HAMUR_E1292](/errors/HAMUR_E1292) | A module needs a module that is not listed |  |
+| [HAMUR_E1293](/errors/HAMUR_E1293) | Modules depend on each other |  |
+| [HAMUR_E1294](/errors/HAMUR_E1294) | A module does not support the app's framework or preset |  |
+| [HAMUR_E1295](/errors/HAMUR_E1295) | A module's onInstall or onUpgrade fails |  |
+| [HAMUR_E1296](/errors/HAMUR_E1296) | A module's options do not pass its schema |  |
+| [HAMUR_E1297](/errors/HAMUR_E1297) | A log sink file does not default-export defineLogSink |  |
+| [HAMUR_E1298](/errors/HAMUR_E1298) | A highlight language's tokens do not join to the code |  |
+| [HAMUR_E1299](/errors/HAMUR_E1299) | addServer is called by a module without a name |  |
 
 ## Server (2001 – 2999)
 
