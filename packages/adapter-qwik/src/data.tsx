@@ -200,10 +200,11 @@ function asyncData<T, D>(
     bind(app, key, result)
     followed.value = key
   }
+  const ready = result as QwikAsyncData<unknown, unknown>
   if (options.server === false && options.immediate !== false)
     useVisibleTask$(
       () => {
-        if (result.status === "idle") void result.refresh()
+        if (ready.status === "idle") void ready.refresh()
       },
       { strategy: "document-ready" },
     )
@@ -214,7 +215,7 @@ function asyncData<T, D>(
     bind(client.app, key, result)
     cleanup(() => unbind(result, key))
   })
-  return result as QwikAsyncData<T, D>
+  return ready as QwikAsyncData<T, D>
 }
 
 /**
