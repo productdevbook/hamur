@@ -157,7 +157,11 @@ export function createGenerationWork(
   return {
     track,
     remove: (dir: string): Promise<void> =>
-      track(remove(dir).catch((error) => debug(`Could not remove ${dir}: ${toError(error).message}`))),
+      track(
+        remove(dir).catch((error) => {
+          debug(`Could not remove ${dir}: ${toError(error).message}`)
+        }),
+      ),
     async settled(): Promise<void> {
       while (pending.size) await Promise.allSettled([...pending])
     },
