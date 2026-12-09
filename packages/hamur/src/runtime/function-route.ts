@@ -1,5 +1,6 @@
 import { createError } from "../app/error.ts"
 import type { HamurRedirect } from "../app/redirect.ts"
+import type { IsError } from "../app/serialized.ts"
 import { readBodyBytes } from "../server/body.ts"
 import type { HamurEvent } from "../server/event.ts"
 import type { ValidationIssue } from "../server/handler.ts"
@@ -67,7 +68,7 @@ type JsonRefusal<T, D extends number = 8> = [D] extends [never]
                       ? NotJson<"an instance of WeakMap or WeakSet">
                       : T extends RegExp
                         ? NotJson<"an instance of RegExp">
-                        : T extends Error
+                        : IsError<T> extends true
                           ? NotJson<"an instance of Error">
                           : T extends ArrayBuffer | ArrayBufferView
                             ? NotJson<"an instance of a binary view">
