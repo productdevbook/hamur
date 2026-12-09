@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { createSqlFragment, sqlFragment } from "hamur/server/internal"
+import { createSqlFragment, diagnostic, sqlFragment } from "hamur/server/internal"
 import type { Dialect } from "../types.ts"
 import { compile } from "./query.ts"
 
@@ -37,7 +37,7 @@ test("a fragment made for one dialect refuses another, numbering the value from 
   const pg = createSqlFragment(() => ({ text: "(a = $1)", values: [1] }), "postgres")
   const { strings, values } = tag`select * from t where b = ${2} and ${pg}`
   expect(() => compile("sql", "default", "sqlite", strings, values)).toThrow(
-    new TypeError('db.sql value 2 is a SqlFragment made for postgres; this connection "default" is sqlite'),
+    diagnostic("HAMUR_E5526", 'db.sql value 2 is a SqlFragment made for postgres; this connection "default" is sqlite'),
   )
   expect(compile("sql", "default", "postgres", tag`select ${pg}`.strings, [pg]).text).toBe("select (a = $1)")
 })

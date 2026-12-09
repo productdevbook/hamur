@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test"
 import { join } from "node:path"
-import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { buildFixture, createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
-import { createContext } from "../build/context.ts"
+import { createContext, type Manifest } from "../build/context.ts"
+import * as buildIds from "./build-id.ts"
 import type { AppContext } from "../app/app.ts"
 import { definePayloadReducer } from "../app/payload.ts"
 import { createError, forbidden, notFound, unauthorized } from "../app/error.ts"
@@ -27,7 +28,7 @@ import { memoryDriver } from "../server/storage/drivers/memory.ts"
 import { mountStorage } from "../server/storage/index.ts"
 import type { LogRecord } from "../log/index.ts"
 import type { HamurServer } from "../server/plugin.ts"
-import { cachedHandler, invalidateRouteCache } from "../server/cache.ts"
+import { cachedHandler, defineCachedFunction, invalidateRouteCache } from "../server/cache.ts"
 import { $fetch, createFetch } from "../server/fetch.ts"
 import { FetchError } from "../shared/fetch.ts"
 import { isStreamBody, NOOP_SPAN, withSpan } from "../server/telemetry/trace.ts"
@@ -42,6 +43,12 @@ import { getRequestHeader, getRequestIP, setHeader, setResponseStatus, useGlobal
 import { eventHandler, isBufferedBody, isReadyBody } from "../server/handler.ts"
 import { keepImports } from "../shared/memo-import.ts"
 import { getCookie, setCookie } from "../server/cookie.ts"
+import { getChunkedCookie } from "../server/chunked-cookie.ts"
+import { requireBasicAuth } from "../server/crypto/basic-auth.ts"
+import { requireBearerToken } from "../server/crypto/bearer.ts"
+import { requireJWT } from "../server/crypto/jwt.ts"
+import { accepts } from "../server/request-guards.ts"
+import { getRequestFingerprint } from "../server/fingerprint.ts"
 import { csrf } from "../server/csrf.ts"
 import { useSession } from "../server/session.ts"
 import { parse } from "../shared/serialize.ts"
@@ -755,13 +762,13 @@ test("stream: true is passed to the adapter by default and can be turned off", a
   expect(flags).toEqual([true, false])
 })
 
-/** As `@hamur/adapter-react` renders: the shell, then a `Suspense` child that sets `og:title` and a header as it resolves; with `stream` false it waits for the child first. */
+/** As `@hamur/adapter-react` renders: the shell, then a `Suspense` child that sets `og:title` and a header as it resolves, one event-loop turn after the render returns, whatever the load; with `stream` false it waits for the child first. */
 function suspenseAdapter(flags: boolean[] = []) {
   const encoder = new TextEncoder()
   return {
     render: async (ctx: RenderContext) => {
       flags.push(ctx.stream)
-      const child = new Promise((resolve) => setTimeout(resolve, 5)).then(() => {
+      const child = new Promise((resolve) => setImmediate(() => setImmediate(resolve))).then(() => {
         ctx.head.push({ meta: [{ property: "og:title", content: "Late" }] })
         useResponseHeader(ctx.app, "x-a").set("1")
         return "<p>child</p>"
@@ -6082,6 +6089,244 @@ describe("ensureStatic", () => {
         diagnostic("HAMUR_W2021", 'app/pages/x.load.ts reads the cookie "x"; a static page cannot read the request'),
     ])
   })
+
+  const LOADS = [
+    "const keep = (value) => ({ value: String(value) })",
+    'export const get = ({ event }) => keep(event.request.headers.get("X-Tenant"))',
+    'export const has = ({ event }) => keep(event.request.headers.has("x-tenant"))',
+    "export const entries = ({ event }) => keep([...event.request.headers.entries()])",
+    "export const keys = ({ event }) => keep([...event.request.headers.keys()])",
+    "export const values = ({ event }) => keep([...event.request.headers.values()])",
+    "export const forEach = ({ event }) => keep(event.request.headers.forEach(() => {}))",
+    "export const iteration = ({ event }) => keep(Object.fromEntries(event.request.headers))",
+    "export const getSetCookie = ({ event }) => keep(event.request.headers.getSetCookie())",
+    "export const clone = ({ event }) => keep(event.request.clone().url)",
+    "export const copy = ({ event }) => keep(new Request(event.request).url)",
+    "export const url = ({ event }) => keep(new URL(event.request.url).pathname + event.request.method)",
+    "export const nothing = () => ({ ok: true })",
+    "const wait = (ms) => new Promise((done) => setTimeout(done, ms))",
+    'export const late = async ({ event }) => { await wait(40); return keep(event.request.headers.get("x-tenant")) }',
+    "export const slow = async () => { await wait(40); return { ok: true } }",
+    "export const quick = async () => { await wait(10); return { ok: true } }",
+    "export const lib = ({ event }) => keep(user(event.request))",
+    'export const me = async ({ fetch }) => keep(await fetch("/api/me").catch(() => null))',
+    'import { user } from "../../node_modules/auth-lib/index.js"',
+    'export const tail = ({ event }) => event.request.headers.get("x-tenant")',
+    "export const guarded = (check) => async ({ event }) => { await check(event); return { ok: true } }",
+  ].join("\n")
+  const directLoads = async () => {
+    const app = await createApp({
+      "app/pages/x.load.ts": LOADS,
+      "node_modules/auth-lib/index.js":
+        'export const user = (request) => {\n  const cookie = request.headers.get("cookie")\n  return cookie\n}',
+    })
+    apps.push(app)
+    const file = join(app.root, "app/pages/x.load.ts")
+    return { file, loads: (await import(file)) as Record<string, Mod["load"]> }
+  }
+  const directHandler = (
+    file: string,
+    load: Mod["load"],
+    dev = false,
+    lines: string[] = [],
+    options: {
+      blocking?: false
+      slot?: Mod["load"]
+      render?: (ctx: RenderContext) => Promise<{ body: string }>
+      trustProxy?: true
+      noContext?: true
+    } = {},
+  ) => {
+    const page: LazyRoute = { ...route(load), loaderFile: file }
+    if (options.blocking === false) {
+      const mod: Mod = { load, blocking: false }
+      page.loader = page.sharedLoader = async () => mod
+    }
+    if (options.slot) page.slots = { side: { routes: [{ ...route(options.slot), name: "x@side", loaderFile: file }] } }
+    return createAppHandler({
+      routes: [page],
+      ...(options.noContext ? {} : { asyncContext: () => new AsyncLocalStorage<RequestStore>() }),
+      server: { asyncContext: !options.noContext, ...(options.trustProxy ? { trustProxy: true } : {}) },
+      adapter: options.render ? { render: options.render } : adapter,
+      rootId: "r",
+      manifest: ENTRY_MANIFEST,
+      routeRules: { "/x": { ensureStatic: true } },
+      dev,
+      writeLine: (_level, line) => void lines.push(line),
+    })
+  }
+  const prerendered = async (handler: ReturnType<typeof directHandler>, headers: Record<string, string> = {}) => {
+    const asked = markPrerender(new Request("http://localhost/x", { headers: { accept: "text/html", ...headers } }))
+    const list = collectStaticReads(asked)
+    const response = await handler.fetch(asked)
+    await response.text()
+    return { status: response.status, list }
+  }
+  const warned = async (
+    handler: ReturnType<typeof directHandler>,
+    lines: string[],
+    headers: Record<string, string> = {},
+  ) => {
+    await (
+      await handler.fetch(new Request("http://localhost/x", { headers: { accept: "text/html", ...headers } }))
+    ).text()
+    return lines.filter((text) => text.includes("a static page cannot read the request"))
+  }
+  const READ = (what: string, at: string) =>
+    `app/pages/x.load.ts reads ${what}; a static page cannot read the request (at ${at})`
+
+  test.each([
+    ["get", 2, 'the header "x-tenant"'],
+    ["has", 3, 'the header "x-tenant"'],
+    ["entries", 4, "the request headers"],
+    ["keys", 5, "the request headers"],
+    ["values", 6, "the request headers"],
+    ["forEach", 7, "the request headers"],
+    ["iteration", 8, "the request headers"],
+    ["getSetCookie", 9, 'the header "set-cookie"'],
+    ["clone", 10, "the request"],
+    ["copy", 11, "the request headers"],
+  ] as const)("a load's own %s of event.request fails the prerender and warns in dev", async (name, line, what) => {
+    const { file, loads } = await directLoads()
+    const message = `app/pages/x.load.ts reads ${what}; a static page cannot read the request (at ${name} app/pages/x.load.ts:${line})`
+    const asked = markPrerender(request())
+    const list = collectStaticReads(asked)
+    const response = await directHandler(file, loads[name]).fetch(asked)
+    await response.text()
+    expect(response.status).toBe(500)
+    expect(list).toEqual([message])
+    const lines: string[] = []
+    expect((await directHandler(file, loads[name], true, lines).fetch(request())).status).toBe(200)
+    expect(lines.filter((text) => text.includes("a static page cannot read the request"))).toEqual([
+      "[hamur] " + diagnostic("HAMUR_W2021", message),
+    ])
+  })
+
+  test("a load that reads only the url and the method, or nothing, prerenders", async () => {
+    const { file, loads } = await directLoads()
+    for (const name of ["url", "nothing"]) {
+      const asked = markPrerender(request())
+      const list = collectStaticReads(asked)
+      expect((await directHandler(file, loads[name]).fetch(asked)).status).toBe(200)
+      expect(list).toEqual([])
+    }
+  })
+
+  test("a slot load that reads after the page's loads ended still counts", async () => {
+    const { file, loads } = await directLoads()
+    const message = READ('the header "x-tenant"', "app/pages/x.load.ts:15")
+    expect((await prerendered(directHandler(file, loads.quick, false, [], { slot: loads.late }))).list).toEqual([
+      message,
+    ])
+    const lines: string[] = []
+    expect(await warned(directHandler(file, loads.quick, true, lines, { slot: loads.late }), lines)).toEqual([
+      "[hamur] " + diagnostic("HAMUR_W2021", message),
+    ])
+  })
+
+  test("the guard ends with the last of the page and slot loads, so the render reads freely", async () => {
+    const { file, loads } = await directLoads()
+    const render = async (ctx: RenderContext) => ({ body: `<p>${getCookie(ctx.app.event!, "theme") ?? ""}</p>` })
+    const built = await prerendered(directHandler(file, loads.quick, false, [], { slot: loads.slow, render }))
+    expect(built).toEqual({ status: 200, list: [] })
+  })
+
+  test("a blocking = false load that reads after its first await still counts", async () => {
+    const { file, loads } = await directLoads()
+    const message = READ('the header "x-tenant"', "app/pages/x.load.ts:15")
+    expect((await prerendered(directHandler(file, loads.late, false, [], { blocking: false }))).list).toEqual([message])
+    const lines: string[] = []
+    expect(await warned(directHandler(file, loads.late, true, lines, { blocking: false }), lines)).toEqual([
+      "[hamur] " + diagnostic("HAMUR_W2021", message),
+    ])
+  })
+
+  test("a blocking = false load still pending while the page renders leaves the render's reads alone", async () => {
+    const { file, loads } = await directLoads()
+    const render = async (ctx: RenderContext) => ({ body: `<p>${getCookie(ctx.app.event!, "theme") ?? ""}</p>` })
+    const built = await prerendered(directHandler(file, loads.slow, false, [], { blocking: false, render }))
+    expect(built).toEqual({ status: 200, list: [] })
+  })
+
+  test("a load whose read is a tail call, which Bun drops from the stack, still counts", async () => {
+    const { file, loads } = await directLoads()
+    expect((await prerendered(directHandler(file, loads.tail))).list).toEqual([
+      expect.stringContaining('app/pages/x.load.ts reads the header "x-tenant"; a static page cannot read the request'),
+    ])
+  })
+
+  test("without an async context a pending blocking = false load's direct read still counts", async () => {
+    const { file, loads } = await directLoads()
+    const built = await prerendered(directHandler(file, loads.late, false, [], { blocking: false, noContext: true }))
+    expect(built.list).toEqual([READ('the header "x-tenant"', "app/pages/x.load.ts:15")])
+  })
+
+  test("a cached function a load calls reads only the headers its fork copies, which is not a read for the visitor", async () => {
+    mountStorage("static-guard-cache", memoryDriver())
+    const getPosts = defineCachedFunction(async () => ({ posts: 1 }), { maxAge: 60, base: "static-guard-cache" })
+    const { file } = await directLoads()
+    const built = await prerendered(
+      directHandler(file, () => getPosts(), false, [], { trustProxy: true }),
+      {
+        "x-forwarded-host": "a.example",
+        "x-forwarded-proto": "https",
+      },
+    )
+    expect(built).toEqual({ status: 200, list: [] })
+  })
+
+  test.each([
+    [
+      "requireBasicAuth",
+      (event: HamurEvent) => requireBasicAuth(event, { username: "u", password: "p" }),
+      'the header "authorization"',
+    ],
+    [
+      "requireBearerToken",
+      (event: HamurEvent) => requireBearerToken(event, { token: "t" }),
+      'the header "authorization"',
+    ],
+    [
+      "requireJWT",
+      (event: HamurEvent) => requireJWT(event, { key: "k".repeat(32), algorithms: ["HS256"] }),
+      'the header "authorization"',
+    ],
+    ["getChunkedCookie", (event: HamurEvent) => getChunkedCookie(event, "big"), 'the cookie "big"'],
+    ["accepts", (event: HamurEvent) => accepts(event, "language", ["en"]), 'the header "accept-language"'],
+    [
+      "getRequestFingerprint",
+      (event: HamurEvent) => getRequestFingerprint(event, { ip: false, userAgent: true }),
+      'the header "user-agent"',
+    ],
+  ] as const)("%s called from an app's load counts", async (_name, check, what) => {
+    const { file, loads } = await directLoads()
+    const guarded = loads.guarded as unknown as (check: (event: HamurEvent) => unknown) => Mod["load"]
+    const built = await prerendered(directHandler(file, guarded(check)), { authorization: "Bearer t", cookie: "big=1" })
+    expect(built.list).toEqual([
+      expect.stringContaining(`app/pages/x.load.ts reads ${what}; a static page cannot read the request`),
+    ])
+  })
+
+  test("a library under node_modules that reads the cookie for a load counts", async () => {
+    const { file, loads } = await directLoads()
+    const message = READ('the header "cookie"', "lib app/pages/x.load.ts:18")
+    expect((await prerendered(directHandler(file, loads.lib))).list).toEqual([message])
+  })
+
+  test("ctx.fetch forwarding the visitor's cookie or authorization counts", async () => {
+    const { file, loads } = await directLoads()
+    const forwarded = async (header: string, value: string) =>
+      (await prerendered(directHandler(file, loads.me), { [header]: value })).list
+    expect(await forwarded("cookie", "sid=1")).toEqual([
+      expect.stringContaining('app/pages/x.load.ts reads the header "cookie"; a static page cannot read the request'),
+    ])
+    expect(await forwarded("authorization", "Bearer t")).toEqual([
+      expect.stringContaining(
+        'app/pages/x.load.ts reads the header "authorization"; a static page cannot read the request',
+      ),
+    ])
+    expect(await forwarded("x-other", "1")).toEqual([])
+  })
 })
 
 describe("server.etag and validators", () => {
@@ -6677,4 +6922,117 @@ describe("a resumable adapter's document", () => {
     expect(text).toContain('<script type="module" src="/_hamur/e.js"></script>')
     expect(text).not.toContain("__hamur_start")
   })
+})
+
+describe("preloads walked from manifest.chunks", () => {
+  /** A record's list as the manifest held it before `chunks`: each file's static closure, dependencies first and the file last, without the entry. */
+  const listedOf = (manifest: Manifest, js: string[]) => {
+    const { urls, imports } = manifest.chunks!
+    const order: string[] = []
+    for (const url of js) {
+      const seen = new Set<number>()
+      const visit = (at: number) => {
+        if (seen.has(at)) return
+        seen.add(at)
+        for (const to of imports[at]!) visit(to)
+        order.push(urls[at]!)
+      }
+      const at = urls.indexOf(url)
+      if (at === -1) order.push(url)
+      else visit(at)
+    }
+    return order
+  }
+
+  test("every route of basic-react preloads, in its document and its early hints, the URLs and the order the closure lists gave", async () => {
+    const fixture = await buildFixture("basic-react", { config: { server: { earlyHints: true } } })
+    try {
+      const manifest = (await Bun.file(join(fixture.root, ".output/server/manifest.json")).json()) as Manifest
+      expect(manifest.chunks!.urls.length).toBeGreaterThan(Object.keys(manifest.routes).length)
+      for (const [name, record] of Object.entries(manifest.routes)) expect(record.js, name).toHaveLength(1)
+      for (const [name, path] of [
+        ["index", "/"],
+        ["about", "/about"],
+      ] as const) {
+        const expected = [
+          ...new Set([
+            manifest.entry,
+            ...listedOf(manifest, manifest.app!.js),
+            ...listedOf(manifest, manifest.root?.js ?? []),
+            ...listedOf(manifest, manifest.routes[name]!.js),
+          ]),
+        ]
+        expect(expected.length).toBeGreaterThan(2)
+        const response = await fixture.fetch(path, { headers: { accept: "text/html" } })
+        const hints = (response.headers.get("link") ?? "")
+          .split(", ")
+          .filter((link) => link.includes("rel=modulepreload"))
+          .map((link) => link.slice(1, link.indexOf(">")))
+        expect(preloadsOf(await response.text())).toEqual(expected)
+        expect(hints).toEqual(expected)
+      }
+    } finally {
+      await fixture.close()
+    }
+  }, 180_000)
+
+  test("a URL a build:manifest hook added to two records is preloaded once, with no imports", async () => {
+    const handler = createAppHandler({
+      routes: [route("index", "/")],
+      adapter: { render: async () => ({ body: "page" }) } as never,
+      rootId: "r",
+      manifest: {
+        entry: "/_hamur/e.js",
+        css: [],
+        app: { js: ["/_hamur/app.js", "/extra.js"], css: [] },
+        routes: { index: { js: ["/extra.js", "/_hamur/index.js"], css: [] } },
+        chunks: { urls: ["/_hamur/app.js", "/_hamur/index.js", "/_hamur/shared.js"], imports: [[2], [2], []] },
+      },
+    })
+    const html = await (
+      await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))
+    ).text()
+    expect(preloadsOf(html)).toEqual([
+      "/_hamur/e.js",
+      "/_hamur/shared.js",
+      "/_hamur/app.js",
+      "/extra.js",
+      "/_hamur/index.js",
+    ])
+  })
+
+  test("a handler given the build's buildId never hashes the manifest, and the payload carries that id", async () => {
+    const hashed = spyOn(buildIds, "buildIdOf")
+    try {
+      const handler = createAppHandler({
+        routes: [route("index", "/")],
+        adapter: { render: async () => ({ body: "page" }) } as never,
+        rootId: "r",
+        manifest: { entry: "/_hamur/e.js", css: [], routes: { index: { js: [], css: [] } } },
+        buildId: "0123456789abcdef",
+      })
+      const html = await (
+        await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))
+      ).text()
+      expect(html).toMatch(/buildId\W+0123456789abcdef/)
+      expect(hashed).not.toHaveBeenCalled()
+    } finally {
+      hashed.mockRestore()
+    }
+  })
+
+  test("a production build's payload, version file and payload list carry the id of the manifest the build wrote", async () => {
+    const fixture = await buildFixture("basic-react")
+    try {
+      const manifest = await Bun.file(join(fixture.root, ".output/server/manifest.json")).json()
+      const id = await buildIds.buildIdOf(manifest)
+      const html = await (await fixture.fetch("/", { headers: { accept: "text/html" } })).text()
+      expect(html.match(/buildId\W+([0-9a-f]{16})/)?.[1]).toBe(id)
+      expect((await Bun.file(join(fixture.root, ".output/public/_version.json")).json()).buildId).toBe(id)
+      expect((await Bun.file(join(fixture.root, ".output/public/_payloads.json")).json()).buildId).toBe(id)
+      expect(await Bun.file(join(fixture.root, ".output/server/index.mjs")).text()).toContain(`"${id}"`)
+    } finally {
+      await fixture.close()
+    }
+  }, 180_000)
 })

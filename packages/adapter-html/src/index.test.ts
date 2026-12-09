@@ -178,7 +178,7 @@ describe("render", () => {
   })
 
   test("useRoute outside a Hamur app throws", () => {
-    expect(() => useRoute()).toThrow("useRoute() must be called inside a Hamur app")
+    expect(() => useRoute()).toThrow("HAMUR_E4501 useRoute() must be called inside a Hamur app")
   })
 
   test("an entry key changes nothing in the output, since html renders the whole page again", async () => {
@@ -196,7 +196,9 @@ describe("render", () => {
 
   test("a component that does not return a string fails", async () => {
     const Bad = (() => 42) as never
-    await expect(render(context([{ id: "bad", component: Bad }]))).rejects.toThrow('"bad" must return a string')
+    await expect(render(context([{ id: "bad", component: Bad }]))).rejects.toThrow(
+      'HAMUR_E4502 "bad" must return a string',
+    )
   })
 })
 
@@ -738,7 +740,7 @@ describe("useForm", () => {
   })
 
   test("outside a Hamur app useForm throws", () => {
-    expect(() => useForm(signup)).toThrow("useForm() must be called inside a Hamur app")
+    expect(() => useForm(signup)).toThrow("HAMUR_E4501 useForm() must be called inside a Hamur app")
   })
 })
 
@@ -2797,10 +2799,10 @@ describe("renderComponent", () => {
 
   test("a component that returns no string fails", async () => {
     await expect(renderComponent(() => 1, {})).rejects.toThrow(
-      "renderComponent of the html adapter: the component must return a string",
+      "HAMUR_E4502 renderComponent of the html adapter: the component must return a string",
     )
     await expect(renderComponent({}, {})).rejects.toThrow(
-      "renderComponent of the html adapter takes a function returning a string, or an object with a render function",
+      "HAMUR_E4503 renderComponent of the html adapter takes a function returning a string, or an object with a render function",
     )
   })
 

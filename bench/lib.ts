@@ -377,7 +377,12 @@ export async function clientBytes(
     const text = await readFile(file, "utf8")
     const twin = byCode.get(trimmed(text))
     if (!twin) throw new Error(`${file} has no file with the same code among the files of ${mapped}`)
-    const map = JSON.parse(await readFile(`${twin}.map`, "utf8")) as { sources: string[]; mappings: string }
+    // The chunk graph file is data the build writes itself, with no source map.
+    const map = (
+      (await Bun.file(`${twin}.map`).exists())
+        ? JSON.parse(await readFile(`${twin}.map`, "utf8"))
+        : { sources: [], mappings: "" }
+    ) as { sources: string[]; mappings: string }
     const base = dirname(twin)
     const rows = attribute(text, map, (source) =>
       sourceKey(source.includes("hamur-virtual:") ? source : resolve(base, source), root),

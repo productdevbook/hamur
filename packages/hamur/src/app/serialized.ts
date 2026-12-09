@@ -57,6 +57,9 @@ type IsTransported<T> = Transported extends infer M
     : never
   : never
 
+/** An `Error` or a subclass: `stack` is a member of the class, a plain object with `name` and `message` has none, and the serializer tells them apart by `instanceof Error`. */
+export type IsError<T> = T extends Error ? ("stack" extends keyof T ? true : false) : false
+
 type Key<K> = K extends string | number ? K : never
 /** The path of a member; at the last counted level it becomes `…` and stays, so a recursive type maps on with one cached instantiation. */
 type At<P extends string, D extends number, S extends string> = D extends 0 ? "…" : `${P}${S}`
@@ -93,7 +96,7 @@ type SerializedData<T, P extends string, D extends number> = T extends Primitive
             ? Set<SerializedValue<V, At<P, Depths[D], ".<set value>">, Depths[D]>>
             : T extends HamurError<infer E>
               ? Error & { status: number; data: SerializedValue<E, At<P, Depths[D], ".data">, Depths[D]> }
-              : T extends Error
+              : IsError<T> extends true
                 ? Error
                 : T extends ActionFailure<infer E>
                   ? ActionFailure<SerializedValue<E, At<P, Depths[D], ".data">, Depths[D]>>
@@ -114,7 +117,8 @@ type SerializedData<T, P extends string, D extends number> = T extends Primitive
 /**
  * What the serializer gives back for `T` (payload, handler call, `useAsyncData`); a value it throws on is a
  * `NotSerializable` naming its path. A type registered in `app/transport.ts` is kept. A class instance with data fields only
- * cannot be told from a plain object and passes; the serializer throws on it at run time.
+ * cannot be told from a plain object and passes; the serializer throws on it at run time. An object type is `Error` only
+ * when it has the `stack` member of one, so a row with `name` and `message` stays an object.
  */
 export type Serialized<T> = SerializedValue<T, "data", Fresh>
 
@@ -197,7 +201,7 @@ type JsonValue<T, P extends string, D extends number> = unknown extends T
                       ? NotSerializable<JsonRefusal<P, "an instance of WeakMap or WeakSet">>
                       : T extends RegExp
                         ? NotSerializable<JsonRefusal<P, "an instance of RegExp">>
-                        : T extends Error
+                        : IsError<T> extends true
                           ? NotSerializable<JsonRefusal<P, "an instance of Error">>
                           : T extends ArrayBuffer | ArrayBufferView
                             ? NotSerializable<JsonRefusal<P, "an instance of a binary view">>

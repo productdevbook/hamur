@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { diagnostic } from "hamur/kit"
 import { env } from "hamur"
 import { signJWT, verifyJWT } from "hamur/server"
 import { setEnvValues } from "../../../../../hamur/src/runtime/env.ts"
@@ -245,7 +246,9 @@ describe("each preset's authorize URL, default scopes and user mapping", () => {
     TEMPLATES.github = {}
     try {
       const error = await run(make(echo), event("/auth/github"))
-      expect((error as Error).message).toBe("@hamur/auth: oauthGitHub needs auth.oauth.github.clientId")
+      expect((error as Error).message).toBe(
+        diagnostic("HAMUR_E5111", "@hamur/auth: oauthGitHub needs auth.oauth.github.clientId"),
+      )
       setEnvValues({})
       const unset = await run(make({ ...echo, clientId: env("GH_ID") }), event("/auth/github"))
       expect((unset as Error).message).toBe(
@@ -282,7 +285,7 @@ describe("each preset's authorize URL, default scopes and user mapping", () => {
     ]
     for (const [name, options, message] of refusals) {
       const { make } = await load(name)
-      expect(() => make({ ...echo, ...options })).toThrow(new TypeError(message))
+      expect(() => make({ ...echo, ...options })).toThrow(diagnostic("HAMUR_E5110", message))
     }
     type Takes<F extends (options: never) => unknown, K extends string> = K extends keyof Parameters<F>[0]
       ? true

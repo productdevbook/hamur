@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { diagnostic } from "hamur/server/internal"
 import openBunSql from "../connectors/bun-sql.ts"
 import openBunSqlite from "../connectors/bun-sqlite.ts"
 import type { Connector } from "../runtime/connector.ts"
@@ -39,7 +40,9 @@ const users = defineFactory(((n: number, fake: Fake) => ({
 test("defineFactory returns a factory that isFactory knows, and takes only a function", () => {
   expect(isFactory(users)).toBe(true)
   expect(isFactory({ make: () => ({}) })).toBe(false)
-  expect(() => defineFactory("x" as never)).toThrow("defineFactory takes a function (n, fake) => row")
+  expect(() => defineFactory("x" as never)).toThrow(
+    diagnostic("HAMUR_E5526", "defineFactory takes a function (n, fake) => row"),
+  )
 })
 
 function suite(label: string, dialect: Dialect, open: () => Connector | Promise<Connector>, skip?: string) {

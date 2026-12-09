@@ -1,6 +1,6 @@
 import { existsSync, writeFileSync } from "node:fs"
-import { rm } from "node:fs/promises"
-import { join, resolve } from "node:path"
+import { mkdir, rm } from "node:fs/promises"
+import { dirname, join, resolve } from "node:path"
 import { authzEntry } from "../build/authz.ts"
 import { importsPlugin } from "../build/imports.ts"
 import type { HamurContext } from "../build/context.ts"
@@ -58,8 +58,10 @@ import {
   type WorkerResponse,
 } from "./protocol.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { createUnitStore } from "./units.ts"
 
 const ENTRY = "#hamur/dev-server-entry"
+const QUIET_CHECK_MS = 100
 const LISTEN = join(import.meta.dir, "worker.ts")
 const APP_SIDE = join(import.meta.dir, "../server/app-side.ts")
 const LOADER = join(import.meta.dir, "ssr-process.ts")
@@ -72,13 +74,17 @@ const CRASH_LOOP_MS = 1_000
 const INSPECTOR_HANDOVER_MS = 5_000
 /** Longer than the 3 s an SSR process gives its `close` hooks; a process paused at a breakpoint never runs its SIGTERM handler. */
 const END_GRACE_MS = 4_000
+/** Chunks of a relayed body the runner holds before it stops asking the SSR process for more. */
+const BODY_HIGH_WATER_MARK = 4
 export const NOT_READY = "The server is not ready after 10 s; a server plugin or a top-level await may never settle"
 
 interface Generation {
   number: number
   outdir: string
   process: Bun.Subprocess
-  pending: Map<number, (response: WorkerResponse) => void>
+  pending: Map<number, (response: WorkerResponse, body: BodyInit | null) => void>
+  /** Bodies that follow their answer, fed by the worker's `{ id, chunk }` messages until its `{ id, end }`; `pulled` settles the pull waiting for one. */
+  bodies: Map<number, { controller: ReadableStreamDefaultController<Uint8Array>; pulled?: () => void }>
   /** Relayed WebSockets: they keep a retired generation alive until they close. */
   sockets: Map<number, DevSocket>
   retired: boolean
@@ -120,6 +126,11 @@ export interface SsrProcessOptions {
   cpuProf?: CpuProf
   /** Called with each answer's URL and its render error, `undefined` for one without (`get_errors`). */
   onRender?: (url: string, error: WorkerResponse["error"]) => void
+  /**
+   * Keeps a unit store beside each whole build, from which an edit's generation builds only what the edit reaches;
+   * `quiet` resolves when its background build may take the thread.
+   */
+  units?: { quiet: () => Promise<void> }
 }
 
 const text = (body: string, status: number) =>
@@ -144,11 +155,14 @@ export type DevUpgrade = (data: DevSocketData, headers: [string, string][]) => b
 export interface SsrWorkers {
   /** Files in the last server bundle's graph. */
   inputs: Set<string>
+  /** See `UnitStore.lazyRoots`. */
+  lazyRoots(files: string[]): Set<string> | undefined
   /**
    * Builds a new generation and swaps it in; the previous one ends after its in-flight requests. False when the
-   * generation was not ready after 10 s (it is swapped in when it gets ready) or a newer one replaced it first.
+   * generation was not ready after 10 s (it is swapped in when it gets ready) or a newer one replaced it first. With the
+   * saved `files`, the generation runs the unit store with the units they reach built again, when the store can serve them.
    */
-  rebuild(): Promise<boolean>
+  rebuild(files?: string[]): Promise<boolean>
   /** The resolved runtime config, public and private, of the generation that serves; `undefined` when none does or it exited first; rejects after `RUNTIME_CONFIG_TIMEOUT_MS` without an answer. */
   runtimeConfig(): Promise<Record<string, unknown> | undefined>
   /** Each server hook's calls and total time in the generation that serves; `undefined` when none does or it exited first. */
@@ -402,6 +416,25 @@ export function createSsrWorkers(
   const servingWaiters: Array<{ resolve: () => void; reject: (error: Error) => void }> = []
   const inputs = new Set<string>()
   const appPath = fromRealPath([hamur.options.rootDir, ...hamur.options.layers.map((layer) => layer.rootDir)])
+  /** Server builds running: the unit store's background build waits for none. */
+  let building = 0
+  const unitsOption = processOptions.units
+  const units = unitsOption
+    ? createUnitStore(
+        hamur,
+        join(serverDir, "units"),
+        ENTRY,
+        () => ssrBuildConfig(hamur, serverDir, first, assetUrl),
+        appPath,
+        async () => {
+          for (;;) {
+            await unitsOption.quiet()
+            if (!building) return
+            await Bun.sleep(QUIET_CHECK_MS)
+          }
+        },
+      )
+    : undefined
   const live = new Set<Generation>()
   /** Settles when the last process started under the inspector is spawned: two processes cannot hold its port. */
   let handover: Promise<void> = Promise.resolve()
@@ -413,7 +446,11 @@ export function createSsrWorkers(
   const profile = cpuProfArgs(processOptions.cpuProf)
 
   const idle = (generation: Generation) =>
-    generation.pending.size === 0 && generation.sockets.size === 0 && !generation.starting && !generation.enqueued
+    generation.pending.size === 0 &&
+    generation.bodies.size === 0 &&
+    generation.sockets.size === 0 &&
+    !generation.starting &&
+    !generation.enqueued
 
   async function end(generation: Generation): Promise<void> {
     for (const socket of generation.sockets.values()) socket.close(1012, "Server restarting")
@@ -454,14 +491,30 @@ export function createSsrWorkers(
   }
 
   /** `undefined` when the generation is dropped before its process starts: `close()` ran, or a newer one took or wants the inspector port. */
-  async function spawn(afterQuickCrash = false): Promise<Starting | undefined> {
+  async function spawn(afterQuickCrash = false, files?: string[]): Promise<Starting | undefined> {
     const number = ++count
     const outdir = join(serverDir, String(number))
-    const config = ssrBuildConfig(hamur, outdir, first, assetUrl)
-    let output: Bun.BuildOutput
+    const entryFile = join(outdir, "index.mjs")
+    /** Where the process's source maps are: a unit generation's are in its copy of the store. */
+    let mapDir = outdir
+    let whole = false
+    building++
     try {
-      output = await runBuild(config, "server", hamur)
+      const store = files && (await units?.patch(files, outdir))
+      if (store) {
+        await mkdir(outdir, { recursive: true })
+        await Bun.write(entryFile, `import ${q(store)}\n`)
+        mapDir = dirname(store)
+      } else {
+        whole = true
+        const output = await runBuild(ssrBuildConfig(hamur, outdir, first, assetUrl), "server", hamur)
+        const graph = output.metafile?.inputs ?? {}
+        inputs.clear()
+        for (const file of Object.keys(graph)) inputs.add(appPath(resolve(file)))
+        units?.adopt(graph)
+      }
     } catch (error) {
+      if (whole) units?.drop()
       await rm(outdir, { recursive: true, force: true })
       try {
         await hamur.hooks.callHook("build:error", error)
@@ -471,10 +524,10 @@ export function createSsrWorkers(
         )
       }
       throw error
+    } finally {
+      building--
     }
 
-    inputs.clear()
-    for (const file of Object.keys(output.metafile?.inputs ?? {})) inputs.add(appPath(resolve(file)))
     const patches = publicPatches()
     if (patches.entries.length) await Bun.write(join(outdir, PUBLIC_PATCH_FILE), JSON.stringify(patches.entries))
 
@@ -497,7 +550,8 @@ export function createSsrWorkers(
             ...inspect,
             `--config=${join(devDir, "bunfig.toml")}`,
             LOADER,
-            join(outdir, "index.mjs"),
+            entryFile,
+            mapDir,
           ],
           {
             cwd: hamur.options.rootDir,
@@ -534,6 +588,7 @@ export function createSsrWorkers(
       outdir,
       process: child,
       pending: new Map(),
+      bodies: new Map(),
       sockets: new Map(),
       retired: false,
       exited: false,
@@ -553,6 +608,23 @@ export function createSsrWorkers(
     const started = new Promise<void>((ready, fail) => {
       onExit = (code) => fail(new Error(`The server process exited with code ${code} before it was ready`))
       onMessage = (data) => {
+        if ("chunk" in data) {
+          const body = generation.bodies.get(data.id)
+          if (!body) return
+          body.controller.enqueue(data.chunk)
+          body.pulled?.()
+          return
+        }
+        if ("end" in data) {
+          const body = generation.bodies.get(data.id)
+          if (!body) return
+          generation.bodies.delete(data.id)
+          if (data.failed === undefined) body.controller.close()
+          else body.controller.error(new Error(data.failed))
+          body.pulled?.()
+          if (generation.retired && idle(generation)) void end(generation)
+          return
+        }
         if ("log" in data) {
           // each SSR process warns at its first seal; this `hamur dev` prints it once
           if (data.log.msg === diagnostic("HAMUR_W2008", APP_KEY_PROCESS_WARNING)) {
@@ -615,7 +687,7 @@ export function createSsrWorkers(
         if (!resolveResponse) return
         generation.answered = true
         generation.pending.delete(data.id)
-        resolveResponse(data)
+        resolveResponse(data, data.body === undefined ? followingBody(generation, data.id) : data.body)
         if (generation.retired && idle(generation)) void end(generation)
       }
     })
@@ -636,10 +708,14 @@ export function createSsrWorkers(
 
   function crashed(generation: Generation, code: number | null): void {
     const message = `The server process exited with code ${code}`
-    const body = new TextEncoder().encode(message).buffer as ArrayBuffer
     for (const [id, done] of generation.pending)
-      done({ id, status: 500, headers: [["content-type", "text/plain; charset=utf-8"]], body })
+      done({ id, status: 500, headers: [["content-type", "text/plain; charset=utf-8"]] }, message)
     generation.pending.clear()
+    for (const body of generation.bodies.values()) {
+      body.controller.error(new Error(message))
+      body.pulled?.()
+    }
+    generation.bodies.clear()
     if (generation.retired) return
     if (generation !== current) return void log().error(message)
     current = undefined
@@ -653,6 +729,40 @@ export function createSsrWorkers(
     }
     log().error(`${message}; restarting it`)
     rebuild(quick).catch((error) => buildLogger().error(toError(error).message))
+  }
+
+  /** The body of answer `id`, read from the worker one chunk per pull; a client that goes away cancels it in the worker. */
+  function followingBody(generation: Generation, id: number): ReadableStream<Uint8Array> {
+    return new ReadableStream<Uint8Array>(
+      {
+        start(controller) {
+          generation.bodies.set(id, { controller })
+        },
+        pull() {
+          const body = generation.bodies.get(id)
+          if (!body || generation.exited) return
+          return new Promise<void>((pulled) => {
+            body.pulled = () => {
+              body.pulled = undefined
+              pulled()
+            }
+            generation.process.send({ pullResponse: id } satisfies RunnerMessage)
+          })
+        },
+        cancel: () => leaveBody(generation, id),
+      },
+      { highWaterMark: BODY_HIGH_WATER_MARK },
+    )
+  }
+
+  /** Drops the body of answer `id` for a client that went away and cancels it in the worker. */
+  function leaveBody(generation: Generation, id: number): void {
+    const body = generation.bodies.get(id)
+    if (!body) return
+    generation.bodies.delete(id)
+    body.pulled?.()
+    if (!generation.exited) generation.process.send({ cancelResponse: id } satisfies RunnerMessage)
+    if (generation.retired && idle(generation)) void end(generation)
   }
 
   /** Marks `generation` retired and resolves once its schedules stopped (its `{ retired: true }`) or it exited. */
@@ -720,8 +830,8 @@ export function createSsrWorkers(
     return false
   }
 
-  async function rebuild(afterQuickCrash = false): Promise<boolean> {
-    const attempt = spawn(afterQuickCrash).then(
+  async function rebuild(afterQuickCrash = false, files?: string[]): Promise<boolean> {
+    const attempt = spawn(afterQuickCrash, files).then(
       (starting) => (starting ? settle(starting) : false),
       (error) => {
         failure = toError(error)
@@ -741,7 +851,8 @@ export function createSsrWorkers(
 
   return {
     inputs,
-    rebuild: () => rebuild(),
+    lazyRoots: (files) => units?.lazyRoots(files),
+    rebuild: (files) => rebuild(false, files),
     hooks() {
       const generation = current
       if (!generation || generation.exited) return Promise.resolve(undefined)
@@ -809,8 +920,8 @@ export function createSsrWorkers(
         build: [...buildWarnings()],
         ...(address === undefined ? {} : { address }),
       }
-      const response = await new Promise<WorkerResponse>((done) => {
-        generation.pending.set(id, done)
+      const [response, answer] = await new Promise<[WorkerResponse, BodyInit | null]>((done) => {
+        generation.pending.set(id, (...answered) => done(answered))
         generation.process.send(message)
       })
       if (response.upgrade) {
@@ -819,8 +930,13 @@ export function createSsrWorkers(
         post(generation, { socket, event: "close", code: 1006, reason: "" })
         return new Response("WebSocket upgrade failed", { status: 400 })
       }
+      if (answer instanceof ReadableStream) {
+        const leave = () => leaveBody(generation, id)
+        if (request.signal.aborted) leave()
+        else request.signal.addEventListener("abort", leave, { once: true })
+      }
       processOptions.onRender?.(request.url, response.error)
-      return new Response(request.method === "HEAD" ? null : response.body, {
+      return new Response(request.method === "HEAD" ? null : answer, {
         status: response.status,
         headers: response.headers,
       })
@@ -843,6 +959,7 @@ export function createSsrWorkers(
     },
     async close() {
       closed = true
+      units?.drop()
       await Promise.all([...live].map(end))
       current = undefined
       await rm(serverDir, { recursive: true, force: true })

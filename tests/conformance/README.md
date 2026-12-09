@@ -5,7 +5,7 @@ against it through `buildFixture`; K13–K14 are browser steps in `BROWSER.md`.
 Library names: `react`, `vue`, `preact`, `svelte`, `solid`, `html`. A new fixture needs its own test file
 `conformance-<library>.test.ts`, two lines that call the suite, so that the libraries run in parallel.
 
-`CONFORMANCE_PRESET=bun|node|static|cloudflare|vercel|netlify` runs the same checks on one preset (`cloudflare` needs `workerd`
+`CONFORMANCE_PRESET=bun|node|static|cloudflare|vercel|netlify|standard|aws-lambda` runs the same checks on one preset (`cloudflare` needs `workerd`
 on `PATH`); CI runs every fixture on every preset. A check a preset cannot run is
 listed in the `EXCLUDED` table of `suite.ts` with its reason, and shows as a skipped test that names it.
 

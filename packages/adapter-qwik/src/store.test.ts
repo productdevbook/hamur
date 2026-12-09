@@ -157,3 +157,20 @@ test("writeInto compares by value and type: a Date is not its ISO string, a bigi
   writeInto(target, { state: { at: at.toISOString(), big: 2n, list: [1, { n: 1 }] } })
   expect((target.state as { big: unknown }).big).toBe(2n)
 })
+
+test("a page entry keeps its markdownPage in the store and a layout entry has none", () => {
+  const markdownPage = { frontmatter: { title: "A" }, headings: [{ depth: 1, id: "a", text: "A" }], toc: [] }
+  const value = storeValue({
+    baseURL: "/",
+    payload: {},
+    route: page("/a"),
+    tree: {
+      components: [
+        { id: "layout:default", component: "Layout" },
+        { id: "a", component: "Page", markdownPage },
+      ],
+    },
+  } as never)
+  expect(value.tree[0]).not.toHaveProperty("markdownPage")
+  expect(value.tree[1]!.markdownPage).toEqual(markdownPage)
+})

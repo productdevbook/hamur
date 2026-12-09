@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import { Database as SQLite, type SQLQueryBindings } from "bun:sqlite"
 import { mkdirSync } from "node:fs"
 import { dirname, resolve } from "node:path"
@@ -13,7 +14,7 @@ import {
 
 /** `Database` of `bun:sqlite` on `path` (against the working directory, its directory created), WAL unless in memory. */
 export default function openBunSqlite({ path }: ConnectorOptions): Connector {
-  if (!path) throw new TypeError("The bun-sqlite connector needs a path")
+  if (!path) throw new DiagnosticError("HAMUR_E5527", "The bun-sqlite connector needs a path")
   const memory = path === ":memory:"
   const file = memory ? path : resolve(path)
   if (!memory) mkdirSync(dirname(file), { recursive: true })

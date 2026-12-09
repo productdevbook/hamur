@@ -2,6 +2,7 @@ import { createError } from "../app/error.ts"
 import { parseAcceptHeader, safeRelativePath, type AcceptEntry } from "../shared/static.ts"
 import type { HandlerMethod } from "../runtime/function.ts"
 import type { HamurEvent } from "./event.ts"
+import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import { getRequestURL, sendRedirect } from "./utils.ts"
 
 const HEADERS = { type: "accept", language: "accept-language", encoding: "accept-encoding" } as const
@@ -36,7 +37,8 @@ export function accepts(
   supported: string[],
   fallback?: string,
 ): string | undefined {
-  const header = event.request.headers.get(HEADERS[kind])
+  assertStaticRead(event, `the header ${JSON.stringify(HEADERS[kind])}`)
+  const header = requestHeaders(event.request).get(HEADERS[kind])
   if (header === null) return supported[0] ?? fallback
   if (header.trim() === "") {
     // RFC 9110 §12.5.3: an empty Accept-Encoding asks for no content coding.

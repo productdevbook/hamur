@@ -1008,9 +1008,9 @@ function useLayout(): { name: string | false; props: Record<string, unknown> }
 function useMarkdownPage(): { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] } | undefined
 ```
 
-|                           | React                       | Preact                      | Vue                                      | Solid                                 | Svelte                                          | html                        |
-| ------------------------- | --------------------------- | --------------------------- | ---------------------------------------- | ------------------------------------- | ----------------------------------------------- | --------------------------- |
-| `useMarkdownPage` returns | `MarkdownPage \| undefined` | `MarkdownPage \| undefined` | `ComputedRef<MarkdownPage \| undefined>` | `Accessor<MarkdownPage \| undefined>` | `{ readonly value: MarkdownPage \| undefined }` | `MarkdownPage \| undefined` |
+|                           | React                       | Preact                      | Vue                                      | Solid                                 | Svelte                                          | Qwik                                            | html                        |
+| ------------------------- | --------------------------- | --------------------------- | ---------------------------------------- | ------------------------------------- | ----------------------------------------------- | ----------------------------------------------- | --------------------------- |
+| `useMarkdownPage` returns | `MarkdownPage \| undefined` | `MarkdownPage \| undefined` | `ComputedRef<MarkdownPage \| undefined>` | `Accessor<MarkdownPage \| undefined>` | `{ readonly value: MarkdownPage \| undefined }` | `{ readonly value: MarkdownPage \| undefined }` | `MarkdownPage \| undefined` |
 
 `MarkdownPage` stands for `{ frontmatter, headings, toc }`. In Angular, `injectMarkdownPage()` returns a signal of it, as the table of the Angular section shows.
 

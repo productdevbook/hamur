@@ -115,6 +115,8 @@ function sourceOf(match: Match): string {
       return match.glob
     case "directive":
       return JSON.stringify(match.name)
+    case "query":
+      return `?${match.name}`
     default:
       return match.name
   }
@@ -265,7 +267,11 @@ export async function collect(
         if (!skip.has(name) && !name.startsWith(".") && (path !== "" || !skip.has(`/${name}`)))
           await visit(path === "" ? name : `${path}/${name}`, false)
     } else if (stats.isFile() && (named || extensions.has(extname(path))) && path !== REPORT) files.push(path)
-    else if (stats.isFile() && source.assets?.extensions.includes(extname(path))) {
+    else if (
+      stats.isFile() &&
+      path !== REPORT &&
+      (source.assets?.extensions.includes(extname(path)) || source.assets?.extensions.includes("*"))
+    ) {
       const to = source.assets.to(path)
       if (to !== undefined) {
         assets.set(path, to)
@@ -281,7 +287,7 @@ export async function collect(
     break
   }
   await visit("package.json", true)
-  for (const entry of source.dirs) await visit(entry, false)
+  for (const entry of source.dirs) await visit(entry, true)
   return { files, notRead, config, assets }
 }
 
@@ -395,6 +401,16 @@ function sideOf(path: string, context: Context): "app" | "server" | undefined {
   return "app"
 }
 
+/** The names of an `import type { … }` statement, as they are imported. */
+function typeOnlyNames(source: string, statement: ImportStatement): string[] {
+  if (!statement.typeOnly || !statement.clause) return []
+  const named = /\{([^{}]*)\}/.exec(source.slice(statement.clause.start, statement.clause.end))?.[1] ?? ""
+  return named
+    .split(",")
+    .map((part) => /^\s*([A-Za-z_$][\w$]*)/.exec(part)?.[1])
+    .filter((name): name is string => name !== undefined)
+}
+
 /** The top-level imports of each code range of `file`, with offsets in the file. */
 export function importsOf(file: SourceFile): ImportStatement[][] {
   return file.code.map((range) =>
@@ -495,6 +511,9 @@ function codeUses(file: SourceFile, context: Context): Found[] {
         found.push({ item: item(statement.specifier, `\`#app/${alias[1]}\``, "manual", REMOVED_ALIAS, false), at })
         continue
       }
+      const query = /\?([^?&=/]+)$/.exec(statement.specifier)?.[1]
+      for (const row of rows)
+        if (row.match.kind === "query" && row.match.name === query) found.push({ item: itemOf(row), at })
       const matching = rows.filter(
         (row) =>
           row.match.kind === "import" &&
@@ -512,6 +531,15 @@ function codeUses(file: SourceFile, context: Context): Found[] {
       const rowOf = (name?: string) => matching.find((row) => row.match.kind === "import" && row.match.name === name)
       const owned = specifiers.test(statement.specifier)
       if (!statement.bindings.length) {
+        const transformed = typeOnlyNames(file.source, statement).flatMap((name) => {
+          const named = rowOf(name)
+          return named?.rewrite?.kind === "transform" ? [{ row: named, transform: named.rewrite.name }] : []
+        })
+        if (transformed.length) {
+          for (const { row, transform } of transformed)
+            found.push({ item: itemOf(row, row.note, true), at, fix: { kind: "transform", name: transform } })
+          continue
+        }
         const row = rowOf()
         const transform = row?.rewrite?.kind === "transform" ? row.rewrite.name : undefined
         if (row || owned)
@@ -877,7 +905,14 @@ function fileUses(path: string, context: Context): Found[] {
     const hamur = `\`${placed.to}\``
     if (placed.left !== undefined)
       return [{ item: { ...itemOf(row, placed.left, false), hamur, status: "manual" }, at: 0 }]
-    return [{ item: { ...itemOf(row), hamur }, at: 0, fix: { kind: "move", to: placed.to } }]
+    const status = placed.status ?? row.status
+    return [
+      {
+        item: { ...itemOf(row, placed.note ?? row.note, true), hamur, status },
+        at: 0,
+        fix: { kind: "move", to: placed.to },
+      },
+    ]
   }
   const fix: Fix | undefined =
     to !== undefined
@@ -1311,8 +1346,39 @@ export function specifierQuotes(file: SourceFile): number[] {
   return [...new Set(quotes)]
 }
 
-/** `text`, written for `path`, with its relative imports naming the same files from `to`, after the moves in `names`. */
-function withRelativeImports(text: string, path: string, to: string, names: Map<string, string>): string {
+const SCRIPT_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs"]
+
+interface Aliased {
+  alias: NonNullable<MigrationSource["alias"]>
+  /** Every file that moves, from its path to its new path. */
+  moved: Map<string, string>
+}
+
+/** The specifier of `alias` that names the file `specifier` named before the moves: the file itself, its path without the extension, or a folder's `index` file. */
+function aliasTarget(specifier: string, { alias, moved }: Aliased): string | undefined {
+  const original = `${alias.dir}/${specifier.slice(alias.prefix.length)}`
+  let target = moved.get(original)
+  if (target === undefined) {
+    const ext = SCRIPT_EXTENSIONS.find((each) => moved.has(`${original}${each}`))
+    const found = ext === undefined ? undefined : moved.get(`${original}${ext}`)
+    if (found !== undefined && STEM.test(found)) target = found.replace(STEM, "")
+  }
+  if (target === undefined) {
+    const ext = SCRIPT_EXTENSIONS.find((each) => moved.has(`${original}/index${each}`))
+    if (ext !== undefined) target = moved.get(`${original}/index${ext}`)
+  }
+  if (target === undefined || !target.startsWith(`${alias.to}/`)) return undefined
+  return `${alias.prefix}${target.slice(alias.to.length + 1)}`
+}
+
+/** `text`, written for `path`, with its relative imports naming the same files from `to`, after the moves in `names`, and the specifiers of `aliased` naming the files' new paths. */
+function withRelativeImports(
+  text: string,
+  path: string,
+  to: string,
+  names: Map<string, string>,
+  aliased?: Aliased,
+): string {
   const file = sourceFile(to, text)
   const { masked } = file
   const edits: Edit[] = []
@@ -1322,6 +1388,11 @@ function withRelativeImports(text: string, path: string, to: string, names: Map<
     const query = written.indexOf("?")
     const specifier = query === -1 ? written : written.slice(0, query)
     const suffix = query === -1 ? "" : written.slice(query)
+    if (aliased && specifier.startsWith(aliased.alias.prefix)) {
+      const next = aliasTarget(specifier, aliased)
+      if (next !== undefined && next !== specifier) edits.push({ start: quote + 1, end, text: `${next}${suffix}` })
+      continue
+    }
     if (!/^\.\.?(?:\/|$)/.test(specifier) || GENERATED.test(specifier)) continue
     const target = posix.join(posix.dirname(path), specifier)
     const moved = names.get(target)
@@ -1499,6 +1570,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     } else targets.add(to)
   }
   const names = movedNames(new Map([...moves, ...assets]))
+  const aliased = source.alias && { alias: source.alias, moved: new Map([...moves, ...assets]) }
   const places = new Map<string, { path: string; line: (at: number) => number }>()
   for (const [path, { file, found, results }] of read) {
     const before = texts.get(path)!
@@ -1513,7 +1585,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
       const text = applyEdits(before, edits)
       const line = lineAt(text)
       places.set(path, { path: to, line: (at) => (at === 0 ? 1 : line(shifted(at, edits))) })
-      after = moves.size ? withRelativeImports(text, path, to, names) : text
+      after = moves.size ? withRelativeImports(text, path, to, names, aliased) : text
     }
     if (path === DOOR && door.length) after = `${after}${after.endsWith("\n") || !after ? "" : "\n"}${doorLines(door)}`
     if (to !== path || after !== before) changes.push({ path, to, before, after })
@@ -1523,7 +1595,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     changes.push({
       path: file.path,
       to: file.path,
-      after: withRelativeImports(file.text, file.path, file.path, names),
+      after: withRelativeImports(file.text, file.path, file.path, names, aliased),
     })
   const manifest = texts.get("package.json")
   const imported = manifest === undefined ? undefined : withAppImports(manifest)

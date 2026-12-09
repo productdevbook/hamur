@@ -151,6 +151,8 @@ export interface EventInternals {
   routeRule?: RouteRule
   /** `routeRule` as `getRouteRules` gives it, made on the first read. */
   frozenRouteRule?: Readonly<RouteRule>
+  /** In dev, the pattern of the route rule that caches this request's answer; its cache fork warns about the reads it drops. */
+  cachePattern?: string
   /** Set while the loads of an `ensureStatic` page run; a read of the request calls it, and it throws at build. */
   staticGuard?: (what: string, stack: string | undefined) => void
   /** What `getCallContext` answers, set by the app handler. */

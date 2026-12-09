@@ -24,7 +24,14 @@ import type {
   VNode,
 } from "vue"
 import type { AppContext, ClearErrorOptions, ErrorPageProps, ErrorStore, Head, State } from "hamur/app"
-import { APP_ROOT_ID, createRouterApi, layoutOf, routeBoundary, type RouterSource } from "hamur/adapter"
+import {
+  DiagnosticError,
+  APP_ROOT_ID,
+  createRouterApi,
+  layoutOf,
+  routeBoundary,
+  type RouterSource,
+} from "hamur/adapter"
 import type { RenderEntry } from "hamur/adapter"
 import type { KeptOutlet } from "./keepalive.ts"
 import { Guard, RouteBoundary } from "./route-boundary.ts"
@@ -82,7 +89,8 @@ export const LayoutKey: InjectionKey<ComputedRef<ReturnType<typeof layoutOf>>> =
 export const MarkdownPageKey: InjectionKey<ComputedRef<RenderEntry["markdownPage"]>> = Symbol("hamur-markdown-page")
 
 export function detachedHref(to: string | RouteLocation): string {
-  if (typeof to !== "string") throw new Error(`Link to the route "${to.name}" must be rendered inside a Hamur app`)
+  if (typeof to !== "string")
+    throw new DiagnosticError("HAMUR_E4104", `Link to the route "${to.name}" must be rendered inside a Hamur app`)
   return withBase(to, "/")
 }
 
@@ -378,7 +386,10 @@ export function createIslandRoot(
 ): HamurRoot & { setProps(props: Record<string, unknown>): Promise<void> } {
   const href = (to: string | RouteLocation) => {
     if (typeof to !== "string")
-      throw new Error(`Link to the route "${to.name}" cannot render in an island; give it a path`)
+      throw new DiagnosticError(
+        "HAMUR_E4105",
+        `Link to the route "${to.name}" cannot render in an island; give it a path`,
+      )
     return withBase(to, ctx.baseURL)
   }
   const slot = ctx.slots?.default

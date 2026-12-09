@@ -50,7 +50,7 @@ export async function serviceWorkerManifest(
   const base = baseURL.replace(/\/+$/, "")
   const outDir = join(options.outputDir, "public")
   const assets = assetsPath(hamur)
-  const buildId = await buildIdOf(hamur.manifest)
+  const buildId = hamur.buildId ?? (await buildIdOf(hamur.manifest))
 
   const metadata = new Set(scanMetadataImages(hamur).map((image) => basename(image.url)))
   const hashed = (await listFiles(clientOutDir(hamur))).filter(
