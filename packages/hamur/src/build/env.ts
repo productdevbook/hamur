@@ -10,7 +10,7 @@ import { EnvError, readEnv } from "../runtime/env.ts"
 import type { HamurContext } from "./context.ts"
 import { sourceDirs } from "./layers.ts"
 import { realPath } from "./paths.ts"
-import { closing, findCalls, mask, members } from "./source-scan.ts"
+import { closing, findCalls, jsxOf, mask, members } from "./source-scan.ts"
 import { typeImportPath } from "./typegen.ts"
 import { virtualId } from "./vfs.ts"
 
@@ -86,7 +86,7 @@ function flag(code: string, key: string, name: string, shown: string): boolean {
 
 /** The names, `public`, `static` and a literal `description` of `export default defineEnv({ … })`. */
 export function readEnvDeclarations(source: string, file: string, shown: string): EnvDeclaration[] {
-  const masked = mask(source)
+  const masked = mask(source, { jsx: jsxOf(file) })
   const literal = new ConfigError(
     "HAMUR_E1136",
     `${shown} must default-export defineEnv({ ... }) with an object literal`,

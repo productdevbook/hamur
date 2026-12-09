@@ -190,9 +190,9 @@ function assertMiddlewareCalled(
  * a file whose `server` part uses `hamur/server` names (`rateLimit`) passes the guard once the part and its imports are gone.
  * A file that holds more than imports and `defineMiddleware` is left as it is: the guard refuses it.
  */
-function middlewareFromApp(source: string): string | undefined {
+function middlewareFromApp(source: string, jsx: boolean): string | undefined {
   if (!source.includes(SERVER_ENTRY) || !/(?<![\w$])defineMiddleware(?![\w$])/.test(source)) return undefined
-  const masked = mask(source)
+  const masked = mask(source, { jsx })
   const edits: Edit[] = []
   for (const statement of parseImports(source, masked)) {
     if (statement.specifier !== SERVER_ENTRY || statement.typeOnly || !statement.clause) continue
@@ -210,7 +210,7 @@ function middlewareFromApp(source: string): string | undefined {
       text: [from(moved, APP_ENTRY), ...(kept.length ? [from(kept, SERVER_ENTRY)] : [])].join(" "),
     })
   }
-  return edits.length && middlewareFileCheck(source) === true ? applyEdits(source, edits) : undefined
+  return edits.length && middlewareFileCheck(source, jsx) === true ? applyEdits(source, edits) : undefined
 }
 
 /**
@@ -219,14 +219,19 @@ function middlewareFromApp(source: string): string | undefined {
  * references any more is removed. Returns `undefined` when nothing changes. A module that exports a helper of `hamur/app`
  * again is an error: the calls in the modules that import it are out of the rewrite's sight.
  */
-export function rewriteCallSites(original: string, target: BuildTarget, file = "a module"): string | undefined {
-  const source = target === "client" ? (middlewareFromApp(original) ?? original) : original
-  return rewriteHelpers(source, target, file) ?? (source === original ? undefined : source)
+export function rewriteCallSites(
+  original: string,
+  target: BuildTarget,
+  jsx: boolean,
+  file = "a module",
+): string | undefined {
+  const source = target === "client" ? (middlewareFromApp(original, jsx) ?? original) : original
+  return rewriteHelpers(source, target, jsx, file) ?? (source === original ? undefined : source)
 }
 
-function rewriteHelpers(source: string, target: BuildTarget, file: string): string | undefined {
+function rewriteHelpers(source: string, target: BuildTarget, jsx: boolean, file: string): string | undefined {
   if (!source.includes(APP_ENTRY)) return undefined
-  const masked = mask(source)
+  const masked = mask(source, { jsx })
   const found = bindings(source, masked)
   const hidden = reexported(source, masked, found)
   if (hidden.length) {
@@ -270,25 +275,25 @@ function rewriteHelpers(source: string, target: BuildTarget, file: string): stri
       for (const name of identifiers(source.slice(call.start, call.close + 1))) dropped.add(name)
   }
   if (!edits.length) return undefined
-  return dropUnusedImports(applyEdits(source, edits), dropped)
+  return dropUnusedImports(applyEdits(source, edits), dropped, jsx)
 }
 
 /**
  * A package module that the client build loads and that calls `defineMiddleware` of `hamur/app` keeps
  * the same rule as an app's middleware file, and loses its `server` members the same way.
  */
-export function rewritePackageMiddleware(source: string, file: string): string | undefined {
+export function rewritePackageMiddleware(source: string, file: string, jsx: boolean): string | undefined {
   if (!source.includes("defineMiddleware") || !source.includes(APP_ENTRY)) return undefined
-  const found = bindings(source, mask(source))
+  const found = bindings(source, mask(source, { jsx }))
   if (![...found.names.values()].includes("defineMiddleware") && !found.namespaces.size) return undefined
-  const check = middlewareFileCheck(source)
+  const check = middlewareFileCheck(source, jsx)
   if (check === false) return undefined
   if (typeof check === "number") {
     throw new Error(
       `${file}:${lineOf(source, check)}: a package module that client code imports and that defines function middleware may hold only imports and \`export const <name> = defineMiddleware({ server, client })\`; ${MIDDLEWARE_RULE}`,
     )
   }
-  return rewriteCallSites(source, "client", file)
+  return rewriteCallSites(source, "client", jsx, file)
 }
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
@@ -302,9 +307,10 @@ export interface CallSiteScope {
   serverHead?: string
 }
 
-function withoutServerHead(contents: string, scope: CallSiteScope, path: string): string {
-  const head = scope.serverHead === undefined ? contents : (removeServerHead(contents, scope.serverHead) ?? contents)
-  return scope.target === "client" && isLoadFile(path) ? (removeBuildExports(head) ?? head) : head
+function withoutServerHead(contents: string, scope: CallSiteScope, path: string, jsx: boolean): string {
+  const head =
+    scope.serverHead === undefined ? contents : (removeServerHead(contents, scope.serverHead, jsx) ?? contents)
+  return scope.target === "client" && isLoadFile(path) ? (removeBuildExports(head, jsx) ?? head) : head
 }
 
 function scopeDirs(scope: CallSiteScope): string[] {
@@ -375,10 +381,11 @@ export function callSiteStep(scope: CallSiteScope): ChainStep {
       if (loaded || MDX.test(path)) return inScope(path)
       return SCRIPT.test(path) && (inScope(path) || !!owned?.(path))
     },
-    transform(code, { path }) {
-      if (!inScope(path)) return rewritePackageMiddleware(code, path)
-      const head = withoutServerHead(code, scope, path)
-      return rewriteCallSites(head, scope.target, shownPath(scope.rootDirs[0]!, path)) ?? head
+    transform(code, { path, loader }) {
+      const jsx = loader !== "ts"
+      if (!inScope(path)) return rewritePackageMiddleware(code, path, jsx)
+      const head = withoutServerHead(code, scope, path, jsx)
+      return rewriteCallSites(head, scope.target, jsx, shownPath(scope.rootDirs[0]!, path)) ?? head
     },
   }
 }

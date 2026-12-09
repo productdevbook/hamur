@@ -7,29 +7,15 @@ import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { Adapter } from "../adapter/types.ts"
 import type { HamurContext } from "./context.ts"
-import { relativeImports, type BuildTarget } from "./vfs.ts"
+import { relativeFileImports, type BuildTarget } from "./vfs.ts"
 import { isIslandPage, islandPageFile } from "./islands.ts"
 import { importPath } from "./paths.ts"
 import { mdxMarkdownPage, type MdxMarkdownPage } from "./mdx.ts"
 import { isMdxPage } from "../scan/markdown-pages.ts"
 
-const SCRIPT_FILE = /\.[cm]?[jt]sx?$/
-const COMPONENT_FILE = /\.(?:svelte|vue|astro)$/
-const SCRIPT_BLOCK = /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/g
-
-/** `given` with its imports relative to `path`: the whole of a script file, only the script blocks of a component file, nothing else. */
-function relativeTo(given: string, path: string): string {
-  if (SCRIPT_FILE.test(path)) return relativeImports(given, path)
-  if (!COMPONENT_FILE.test(path)) return given
-  return given.replace(
-    SCRIPT_BLOCK,
-    (_, open: string, body: string, close: string) => open + relativeImports(body, path) + close,
-  )
-}
-
 /** Writes `contents` to `path` when the file holds something else, through a renamed temporary file, so a compile plugin reads it whole. */
 export function writeGenerated(path: string, given: string): string {
-  const contents = relativeTo(given, path)
+  const contents = relativeFileImports(given, path)
   let written: string | undefined
   try {
     written = readFileSync(path, "utf8")

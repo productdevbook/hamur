@@ -1,6 +1,7 @@
 import { join, resolve } from "node:path"
 import { findConfigFile, loadConfig } from "../../config/load.ts"
 import { importName } from "../../config/imports.ts"
+import { jsxOf } from "../../build/source-scan.ts"
 import { addModule } from "../config-edit.ts"
 import { FIRST_PARTY_MODULES, findFirstPartyModule, moduleRange } from "../modules.ts"
 import { dependencySpans, registryJson, registryURL, unifiedDiff } from "../upgrade.ts"
@@ -51,7 +52,11 @@ const importLine = (specifier: string): string =>
   "import " + importName(specifier) + " from " + JSON.stringify(specifier)
 
 /** `source` (a `hamur.config.ts`, or `undefined` without one) with each target in `modules`, and the lines that say what was done or must be done by hand. */
-export function addToModules(source: string | undefined, targets: Target[]): { next: string; lines: string[] } {
+export function addToModules(
+  source: string | undefined,
+  targets: Target[],
+  jsx: boolean,
+): { next: string; lines: string[] } {
   let next = source ?? ""
   const lines: string[] = []
   for (const target of targets) {
@@ -61,7 +66,7 @@ export function addToModules(source: string | undefined, targets: Target[]): { n
     }
     let edited: string
     try {
-      edited = addModule(next, target.package)
+      edited = addModule(next, target.package, jsx)
     } catch (error) {
       if (!(error instanceof CliError)) throw error
       lines.push(importLine(target.package).replace("import", "Import") + " and list it in modules in hamur.config.ts")
@@ -124,7 +129,7 @@ async function add(
 
   const configFile = await findConfigFile(root)
   const source = configFile ? await Bun.file(configFile).text() : ""
-  const { next, lines } = addToModules(configFile ? source : undefined, targets)
+  const { next, lines } = addToModules(configFile ? source : undefined, targets, configFile ? jsxOf(configFile) : false)
 
   if (values["dry-run"] === true) {
     if (configFile) for (const line of unifiedDiff("hamur.config.ts", source, next)) out.line(line)
