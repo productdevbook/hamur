@@ -91,6 +91,22 @@ test("the server HTML is read by uid on the first take, once, and taken once", (
   expect(takeServerHTML(appAt(), "a")).toBeUndefined()
 })
 
+test("elements of one uid hand their HTML out one by one in document order, then nothing", () => {
+  const app = appAt()
+  const elements = [
+    { uid: "a", innerHTML: "<pre>first</pre>" },
+    { uid: "b", innerHTML: "<pre>other</pre>" },
+    { uid: "a", innerHTML: "<pre>second</pre>" },
+  ]
+  readServerHTML(app, {
+    querySelectorAll: () => elements.map(({ uid, innerHTML }) => ({ getAttribute: () => uid, innerHTML })),
+  } as unknown as ParentNode)
+  expect(takeServerHTML(app, "a")).toBe("<pre>first</pre>")
+  expect(takeServerHTML(app, "a")).toBe("<pre>second</pre>")
+  expect(takeServerHTML(app, "a")).toBeUndefined()
+  expect(takeServerHTML(app, "b")).toBe("<pre>other</pre>")
+})
+
 test("a short props text is a GET below baseURL, a long one a POST with the text as the body", async () => {
   const asked: Array<{ url: string; method: string; body?: string }> = []
   globalThis.fetch = (async (input: string, init: RequestInit = {}) => {
