@@ -1186,8 +1186,7 @@ function fileEdits(
   for (const [name, result] of results) {
     edits.push(...result.edits)
     for (const { at, reason } of result.left)
-      for (const entry of found)
-        if (entry.fix?.kind === "transform" && entry.fix.name === name && entry.at === at) left.set(entry, reason)
+      for (const entry of found) if (transformOf(entry.fix) === name && entry.at === at) left.set(entry, reason)
   }
   const imports = importsOf(file)
   const tags = file.code.map((range) => source.slice(source.lastIndexOf("<script", range.start), range.start))
