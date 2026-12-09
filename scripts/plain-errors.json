@@ -933,7 +933,7 @@
       "reason": "unreviewed"
     },
     {
-      "message": "The client build produced no output for #hamur/client-entry.",
+      "message": "noVirtualOutput(output.metafile!, CLIENT_ENTRY_INPUT)",
       "reason": "unreviewed"
     },
     {
@@ -947,7 +947,7 @@
   ],
   "packages/hamur/src/build/client-bundle.ts": [
     {
-      "message": "The client build produced no output for #hamur/client-entry.",
+      "message": "noVirtualOutput(metafile, CLIENT_ENTRY_INPUT)",
       "reason": "unreviewed"
     },
     {
@@ -1161,11 +1161,11 @@
   ],
   "packages/hamur/src/build/manifest.ts": [
     {
-      "message": "The client build produced no output for #hamur/client-entry.",
+      "message": "noVirtualOutput(metafile, CLIENT_ENTRY_INPUT)",
       "reason": "unreviewed"
     },
     {
-      "message": "The client build produced no chunk for #hamur/app-modules.",
+      "message": "noVirtualOutput(metafile, APP_MODULES_INPUT)",
       "reason": "unreviewed"
     },
     {

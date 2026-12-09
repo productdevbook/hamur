@@ -4,6 +4,7 @@ import type { DocumentFile, RouteRecord } from "./types.ts"
 import { ScanError } from "./pages.ts"
 import { parseDocumentTemplate } from "../shared/document-template.ts"
 import { pageSourceOf } from "./markdown-pages.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 const DOCUMENT_NAME = /^[a-z][a-z0-9-]*$/
 const DOCUMENT_KEY = /\bdocument\s*:\s*(["'`])([^"'`]+)\1/g
@@ -28,7 +29,7 @@ export async function scanDocuments({ documentsDir, rootDir }: ScanDocumentsOpti
     if (!entry.isFile() || !entry.name.endsWith(".html") || entry.name.startsWith(".")) continue
     const name = entry.name.slice(0, -".html".length)
     const file = join(documentsDir, entry.name)
-    const shown = rootDir ? relative(rootDir, file) : file
+    const shown = slashPath(rootDir ? relative(rootDir, file) : file)
     if (!DOCUMENT_NAME.test(name))
       throw new ScanError("HAMUR_E1112", `a document name must match ${DOCUMENT_NAME}`, { at: shown })
     const source = await Bun.file(file).text()
@@ -49,11 +50,15 @@ export async function unknownDocuments(
   const warnings: string[] = []
   const visit = async (records: RouteRecord[]) => {
     for (const route of records) {
-      const source = pageSourceOf(route.file, await Bun.file(route.file).text(), relative(rootDir, route.file))
+      const source = pageSourceOf(
+        route.file,
+        await Bun.file(route.file).text(),
+        slashPath(relative(rootDir, route.file)),
+      )
       for (const match of source.matchAll(DOCUMENT_KEY)) {
         if (!known.has(match[2]!))
           warnings.push(
-            `Page ${relative(rootDir, route.file)} uses document "${match[2]}", which is not in app/documents`,
+            `Page ${slashPath(relative(rootDir, route.file))} uses document "${match[2]}", which is not in app/documents`,
           )
       }
       await visit(route.children)

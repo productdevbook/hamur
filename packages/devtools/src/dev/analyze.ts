@@ -27,7 +27,10 @@ export class AnalyzeError extends Error {
   }
 }
 
-export const RUN_ID = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+/** A run's id, its file name: the ISO time with `-` for `:`, which Windows does not allow in a name, or with `:` as older runs were saved. */
+export const RUN_ID = /^\d{4}-\d{2}-\d{2}T\d{2}(?:-\d{2}-\d{2}|:\d{2}:\d{2})\.\d{3}Z$/
+
+const fileTime = (iso: string) => iso.replaceAll(":", "-")
 
 const isReport = (value: unknown): value is DevAnalyzeReport => {
   const report = value as DevAnalyzeReport | null
@@ -86,7 +89,7 @@ export function createAnalyzer({
   async function save(): Promise<AnalyzeAnswer> {
     const report = await build()
     if (!report) throw new AnalyzeError("The analyze build runs only under hamur dev", 503)
-    const id = now().toISOString()
+    const id = fileTime(now().toISOString())
     await mkdir(root, { recursive: true })
     await writeFile(join(root, `${id}.json`), `${JSON.stringify({ client: report.client, routes: report.routes })}\n`)
     return answer(id, report)
@@ -104,7 +107,7 @@ export function createAnalyzer({
       const ids = names
         .filter((name) => name.endsWith(".json") && RUN_ID.test(name.slice(0, -5)))
         .map((name) => name.slice(0, -5))
-      ids.sort().reverse()
+      ids.sort((a, b) => (fileTime(a) < fileTime(b) ? 1 : fileTime(a) > fileTime(b) ? -1 : 0))
       const rows = await Promise.all(
         ids.map(async (id): Promise<AnalyzeListRow | undefined> => {
           const report = await load(id).catch(() => undefined)

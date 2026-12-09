@@ -2,6 +2,7 @@ import { readdir } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { exportedNames, ScanError } from "./pages.ts"
 import type { ParamMatcherEntry } from "./types.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 const MATCHER_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 const MATCHER_FILE = /^(.+?)\.(?:ts|mts|js|mjs)$/
@@ -15,7 +16,7 @@ export interface ScanParamsOptions {
 
 /** The `app/params/<name>.ts` files, each checked to export `match`, read with nothing imported. */
 export async function scanParams({ paramsDirs, rootDir }: ScanParamsOptions): Promise<ParamMatcherEntry[]> {
-  const shown = (file: string) => (rootDir ? relative(rootDir, file) : file)
+  const shown = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
   const found = new Map<string, ParamMatcherEntry>()
   for (const dir of paramsDirs) {
     let entries

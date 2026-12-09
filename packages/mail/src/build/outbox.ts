@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
+import { byTime } from "../transports/outbox.ts"
 
 /** The `.json` the outbox writes next to each `.eml`. */
 export interface OutboxRecord {
@@ -31,11 +32,9 @@ const names = (dir: string): Promise<string[]> => readdir(dir).catch(() => [])
 
 /** The outbox newest first. */
 export async function listOutbox(dir: string): Promise<MailSummary[]> {
-  const stems = (await names(dir))
-    .filter((file) => file.endsWith(".json"))
-    .map((file) => file.slice(0, -".json".length))
-    .sort()
-    .reverse()
+  const stems = byTime(
+    (await names(dir)).filter((file) => file.endsWith(".json")).map((file) => file.slice(0, -".json".length)),
+  ).reverse()
   const summaries = await Promise.all(
     stems.map(async (name): Promise<MailSummary | undefined> => {
       try {

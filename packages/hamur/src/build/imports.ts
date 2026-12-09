@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { isPlainObject } from "../shared/merge.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 /** The conditions a target object is read with: Bun runs the build, and every Hamur bundle is ESM. */
 const CONDITIONS = new Set(["bun", "node", "import", "default"])
@@ -191,7 +192,7 @@ export function importsPlugin(rootDir: string): Bun.BunPlugin {
       })
       build.onResolve({ filter: /^~[^/]/ }, ({ path, importer, kind }) => {
         if (kind !== "import-rule") return undefined
-        const from = rootDir && importer ? relative(rootDir, importer) : importer
+        const from = rootDir && importer ? slashPath(relative(rootDir, importer)) : importer
         throw new Error(`${from}: remove the ~ from "${path}"`)
       })
       build.onResolve({ filter: /^#/ }, ({ path, importer, kind }) => {

@@ -3,6 +3,7 @@ import { transpiledScripts } from "./page-meta.ts"
 import { ScanError } from "./pages.ts"
 import { tokenize, type Token } from "./tokens.ts"
 import type { PageToolEntry, RouteRecord, ToolEntry } from "./types.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 const scanner = new Bun.Transpiler({ loader: "js" })
 
@@ -82,7 +83,7 @@ export async function scanPageTools({
   for (const route of recordsOf(routes)) {
     if (seen.has(route.name) || route.serverOnly || route.hydrate === "islands") continue
     seen.add(route.name)
-    const shown = relative(rootDir, route.file)
+    const shown = slashPath(relative(rootDir, route.file))
     const codes = transpiledScripts(route.file, await Bun.file(route.file).text(), shown).filter((code) =>
       scanner.scan(code).exports.includes("tools"),
     )
@@ -91,9 +92,13 @@ export async function scanPageTools({
     for (const name of codes.flatMap((code) => literalNames(tokenize(code)))) {
       const app = tools.find((tool) => tool.name === name)
       if (app)
-        throw new ScanError("HAMUR_E1120", `page tool "${name}" has the name of ${relative(rootDir, app.path)}`, {
-          at: shown,
-        })
+        throw new ScanError(
+          "HAMUR_E1120",
+          `page tool "${name}" has the name of ${slashPath(relative(rootDir, app.path))}`,
+          {
+            at: shown,
+          },
+        )
       if (names.includes(name)) throw new ScanError("HAMUR_E1121", `two page tools named "${name}"`, { at: shown })
       names.push(name)
     }

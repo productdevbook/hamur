@@ -6,7 +6,7 @@ import { shiftMappings } from "../shared/sourcemap.ts"
 import { fileHash } from "./assets.ts"
 import { applyEdits, editShifts, WORKER_PLACEHOLDER, withoutTrailer, type Edit } from "./chunks.ts"
 import type { HamurContext, Manifest } from "./context.ts"
-import { CLIENT_ENTRY_INPUT } from "./manifest.ts"
+import { CLIENT_ENTRY_INPUT, noVirtualOutput } from "./manifest.ts"
 import { fromRealPath } from "./paths.ts"
 import { assetsPath, publicPath } from "./shared.ts"
 import { urlWorkerFiles } from "./workers.ts"
@@ -25,7 +25,7 @@ function entryOutput(metafile: Bun.BuildMetafile): string {
   const path = Object.keys(metafile.outputs).find(
     (key) => key.endsWith(".js") && metafile.outputs[key]!.entryPoint === CLIENT_ENTRY_INPUT,
   )
-  if (!path) throw new Error("The client build produced no output for #hamur/client-entry.")
+  if (!path) throw new Error(noVirtualOutput(metafile, CLIENT_ENTRY_INPUT))
   return path
 }
 

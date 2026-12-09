@@ -30,6 +30,7 @@ import { layerName } from "../config/layers.ts"
 import { FIRST_PARTY_ADAPTERS, UNPUBLISHED_ADAPTERS } from "../adapter/load.ts"
 import { activeHamur, assertNotAfterRead, extending, kitState, useHamur, type TypeContext } from "./context.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 export { useHamur }
 
@@ -793,7 +794,7 @@ export function reportPageRules(hamur: HamurContext): void {
   const walk = (routes: RouteRecord[]) => {
     for (const route of routes) {
       if (route.rules) {
-        const shown = relative(hamur.options.rootDir, route.file)
+        const shown = slashPath(relative(hamur.options.rootDir, route.file))
         const { redirect: _redirect, ...own } = route
         for (const pattern of Object.keys(pageRules([{ ...own, children: [] }], hamur.options.rootDir))) {
           const problem = routeRuleProblems(
