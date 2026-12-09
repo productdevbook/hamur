@@ -10,7 +10,7 @@ const THROW_SERVER = `(() => { throw new Error("clientOnly() function called on 
 
 test("mask blanks comments, strings, templates and regular expressions but keeps code and offsets", () => {
   const source = 'const a = serverOnly(/* ) */ ")"); // )\nconst b = `x${f(`)`)}y)`; const c = /\\)[)]/.test(d);'
-  const masked = mask(source)
+  const masked = mask(source, { jsx: false })
   expect(masked.length).toBe(source.length)
   expect(masked).toContain("serverOnly(")
   expect(masked).toContain("f(")
@@ -19,7 +19,9 @@ test("mask blanks comments, strings, templates and regular expressions but keeps
 
 test("mask keeps line breaks and gives one space per UTF-16 unit it blanks, up to an unclosed string at the end", () => {
   const source = 'f("ab", \'c\') /* x\ny */ g(`t${h}u`) // z\r\nk = /r[/]e/.x; m = "😀"; n = "open'
-  expect(mask(source)).toBe('f("  ", \' \')     \n     g(` ${h} `)     \r\nk = /     /.x; m = "  "; n = "    ')
+  expect(mask(source, { jsx: false })).toBe(
+    'f("  ", \' \')     \n     g(` ${h} `)     \r\nk = /     /.x; m = "  "; n = "    ',
+  )
 })
 
 test("serverOnly in the client build becomes a throwing function and its imports are dropped", () => {
@@ -30,7 +32,7 @@ test("serverOnly in the client build becomes a throwing function and its imports
     `export const q = serverOnly(async () => db.query(keep));`,
     ``,
   ].join("\n")
-  const out = rewriteCallSites(source, "client")!
+  const out = rewriteCallSites(source, "client", false)!
   expect(out).toBe([``, ``, ``, `export const q = ${THROW_BROWSER};`, ``].join("\n"))
 })
 
@@ -42,7 +44,7 @@ test("a name used elsewhere keeps its import, and an import clause loses only th
     `export const b = shared;`,
     `export const c = useRoute;`,
   ].join("\n")
-  const out = rewriteCallSites(source, "client")!
+  const out = rewriteCallSites(source, "client", false)!
   expect(out).toContain(`import { useRoute } from "hamur/app";`)
   expect(out).toContain(`import { shared } from "./db.ts";`)
   expect(out).not.toContain("db.query")
@@ -52,7 +54,7 @@ test("a name used elsewhere keeps its import, and an import clause loses only th
     `export const a = serverOnly(() => db.query());`,
     `export const b = db.size;`,
   ].join("\n")
-  expect(rewriteCallSites(both, "client")).toContain(`import { db } from "./db.ts";`)
+  expect(rewriteCallSites(both, "client", false)).toContain(`import { db } from "./db.ts";`)
 })
 
 test("side-effect imports and type imports stay", () => {
@@ -63,7 +65,7 @@ test("side-effect imports and type imports stay", () => {
     `import { db } from "./db.ts";`,
     `export const a = serverOnly((): Row => db.query());`,
   ].join("\n")
-  const out = rewriteCallSites(source, "client")!
+  const out = rewriteCallSites(source, "client", false)!
   expect(out).toContain(`import "./polyfill.ts";`)
   expect(out).toContain(`import type { Row } from "./db.ts";`)
   expect(out).not.toContain(`import { db }`)
@@ -75,10 +77,10 @@ test("the build's own side is left alone", () => {
     `export const a = serverOnly(() => 1);`,
     `export const b = clientOnly(() => 2);`,
   ].join("\n")
-  const client = rewriteCallSites(source, "client")!
+  const client = rewriteCallSites(source, "client", false)!
   expect(client).toContain(`export const a = ${THROW_BROWSER};`)
   expect(client).toContain(`export const b = clientOnly(() => 2);`)
-  const server = rewriteCallSites(source, "server")!
+  const server = rewriteCallSites(source, "server", false)!
   expect(server).toContain(`export const a = serverOnly(() => 1);`)
   expect(server).toContain(`export const b = ${THROW_SERVER};`)
 })
@@ -89,22 +91,26 @@ test("renamed imports, TypeScript type arguments and nested calls", () => {
     `import { db } from "./db.ts";`,
     `export const a = so<string>(() => so(() => db.query()));`,
   ].join("\n")
-  expect(rewriteCallSites(source, "client")).toBe([``, ``, `export const a = ${THROW_BROWSER};`].join("\n"))
+  expect(rewriteCallSites(source, "client", false)).toBe([``, ``, `export const a = ${THROW_BROWSER};`].join("\n"))
 })
 
 test("a function of the same name that does not come from hamur/app, and a method call, are left alone", () => {
   expect(
-    rewriteCallSites(`import { serverOnly } from "./mine.ts";\nexport const a = serverOnly(() => 1);`, "client"),
+    rewriteCallSites(`import { serverOnly } from "./mine.ts";\nexport const a = serverOnly(() => 1);`, "client", false),
   ).toBeUndefined()
   expect(
-    rewriteCallSites(`import { serverOnly } from "hamur/app";\nexport const a = other.serverOnly(() => 1);`, "client"),
+    rewriteCallSites(
+      `import { serverOnly } from "hamur/app";\nexport const a = other.serverOnly(() => 1);`,
+      "client",
+      false,
+    ),
   ).toBeUndefined()
-  expect(rewriteCallSites(`export const a = serverOnly(() => 1);`, "client")).toBeUndefined()
+  expect(rewriteCallSites(`export const a = serverOnly(() => 1);`, "client", false)).toBeUndefined()
 })
 
 test("strings, comments and templates inside the call do not end it", () => {
   const source = `import { serverOnly } from "hamur/app";\nimport { db } from "./db.ts";\nexport const a = serverOnly(() => db.q(")", /* ) */ \`\${f(")")})\`, /\\)/));\nexport const b = 1;`
-  expect(rewriteCallSites(source, "client")).toBe(`\n\nexport const a = ${THROW_BROWSER};\nexport const b = 1;`)
+  expect(rewriteCallSites(source, "client", false)).toBe(`\n\nexport const a = ${THROW_BROWSER};\nexport const b = 1;`)
 })
 
 test("isomorphic keeps the value of the build's side, for every member shape", () => {
@@ -112,26 +118,29 @@ test("isomorphic keeps the value of the build's side, for every member shape", (
   const value = rewriteCallSites(
     `${head}export const f = isomorphic({ server: () => a(), client: () => b() });`,
     "client",
+    false,
   )!
   expect(value).toBe(`\n\nimport { b } from "./b.ts";\nexport const f = (() => b());`)
   const shorthand = rewriteCallSites(
     `${head}const client = () => b();\nexport const f = isomorphic({ server: a, client });`,
     "client",
+    false,
   )!
   expect(shorthand).toContain(`export const f = (client);`)
   expect(shorthand).not.toContain(`import { a }`)
   const method = rewriteCallSites(
     `${head}export const f = isomorphic({ async server(x) { return a(x); }, client(x) { return b(x); } });`,
     "server",
+    false,
   )!
   expect(method).toContain(`export const f = (async function (x) { return a(x); });`)
   expect(method).not.toContain(`import { b }`)
-  expect(rewriteCallSites(`${head}export const f = isomorphic(impl);`, "client")).toBeUndefined()
+  expect(rewriteCallSites(`${head}export const f = isomorphic(impl);`, "client", false)).toBeUndefined()
 })
 
 test("the rewritten module is valid", () => {
   const source = `import { serverOnly, isomorphic } from "hamur/app";\nimport { db } from "./db.ts";\nexport const a = serverOnly(() => db.query());\nexport const f = isomorphic({ server: () => 1, client: () => 2 });`
-  const out = rewriteCallSites(source, "client")!
+  const out = rewriteCallSites(source, "client", false)!
   expect(() => new Bun.Transpiler({ loader: "ts" }).transformSync(out)).not.toThrow()
 })
 
@@ -162,14 +171,14 @@ test("a namespace import of hamur/app is rewritten like a named one", () => {
     `export const a = app . serverOnly(() => db.query());`,
     `export const b = app.clientOnly(() => 1);`,
   ].join("\n")
-  const out = rewriteCallSites(source, "client")!
+  const out = rewriteCallSites(source, "client", false)!
   expect(out).toContain(`export const a = ${THROW_BROWSER};`)
   expect(out).toContain(`export const b = app.clientOnly(() => 1);`)
   expect(out).toContain(`import * as app from "hamur/app";`)
   expect(out).not.toContain("db.query")
   expect(out).not.toContain(`import { db }`)
   expect(
-    rewriteCallSites(`import * as app from "hamur/app";\nexport const a = app.serverOnly(() => 1);`, "client"),
+    rewriteCallSites(`import * as app from "hamur/app";\nexport const a = app.serverOnly(() => 1);`, "client", false),
   ).not.toContain("import * as app")
 })
 
@@ -182,18 +191,18 @@ test("exporting a helper of hamur/app again is an error that names the file", ()
     `import { clientOnly } from "hamur/app";\nexport { clientOnly };`,
     `import * as app from "hamur/app";\nexport { app };`,
   ]) {
-    expect(() => rewriteCallSites(source, "client", "app/utils/sides.ts"), source).toThrow(
+    expect(() => rewriteCallSites(source, "client", false, "app/utils/sides.ts"), source).toThrow(
       /^app\/utils\/sides\.ts exports .* of "hamur\/app" again/,
     )
   }
-  expect(rewriteCallSites(`export { redirect } from "hamur/app";`, "client", "x.ts")).toBeUndefined()
-  expect(rewriteCallSites(`export { serverOnly } from "./mine.ts";`, "client", "x.ts")).toBeUndefined()
+  expect(rewriteCallSites(`export { redirect } from "hamur/app";`, "client", false, "x.ts")).toBeUndefined()
+  expect(rewriteCallSites(`export { serverOnly } from "./mine.ts";`, "client", false, "x.ts")).toBeUndefined()
 })
 
 test("a slash after a postfix ++ or -- is a division, not a regular expression", () => {
   for (const operator of ["++", "--"]) {
     const source = `import { serverOnly } from "hamur/app";\nimport { s } from "./s.ts";\nlet i = 0; const m = i${operator} / 2; const f = serverOnly(() => s());\nexport { m, f };`
-    const out = rewriteCallSites(source, "client")!
+    const out = rewriteCallSites(source, "client", false)!
     expect(out).toContain(`const f = ${THROW_BROWSER};`)
     expect(out).not.toContain("import { s }")
   }
@@ -214,7 +223,7 @@ test("the runtime helpers behave per side when the build did not rewrite the cal
 
 test("a request step passed as a function leaves the client build whole", () => {
   const source = `import { defineMiddleware } from "hamur/app";\nimport { read } from "./secret.ts";\nexport const step = defineMiddleware(async ({ event }) => read(event));\n`
-  const out = rewriteCallSites(source, "client")!
+  const out = rewriteCallSites(source, "client", false)!
   expect(out).toContain("defineMiddleware({})")
   expect(out).not.toContain("secret")
 })

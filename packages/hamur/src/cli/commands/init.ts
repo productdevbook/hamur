@@ -2,6 +2,7 @@ import { lstat, mkdir, readdir } from "node:fs/promises"
 import { basename, dirname, join, relative, resolve, sep } from "node:path"
 import pkg from "../../../package.json" with { type: "json" }
 import { realPath } from "../../build/paths.ts"
+import { jsxOf } from "../../build/source-scan.ts"
 import { detectFramework } from "../../config/detect.ts"
 import { CONFIG_FILE_NAMES } from "../../config/load.ts"
 import {
@@ -426,7 +427,11 @@ function addModules(files: Map<string, Uint8Array>, targets: Target[]): string[]
         " to dependencies yourself",
     )
   const configName = CONFIG_FILE_NAMES.find((name) => files.has(name))
-  const edit = addToModules(configName ? new TextDecoder().decode(files.get(configName)) : undefined, targets)
+  const edit = addToModules(
+    configName ? new TextDecoder().decode(files.get(configName)) : undefined,
+    targets,
+    configName ? jsxOf(configName) : false,
+  )
   if (configName) files.set(configName, new TextEncoder().encode(edit.next))
   return [...lines, ...edit.lines]
 }

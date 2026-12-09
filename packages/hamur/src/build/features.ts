@@ -8,8 +8,8 @@ const IMPORT = /bun:bundle/
 const FLAG = /^\s*(["'])([^"'\\\n]*)\1\s*$/
 
 /** `feature("X")` of `bun:bundle` as `true` or `false`, and the import gone; `undefined` when the module does not import it. */
-export function foldFeatures(code: string, flags: ReadonlySet<string>): string | undefined {
-  const masked = mask(code)
+export function foldFeatures(code: string, flags: ReadonlySet<string>, jsx: boolean): string | undefined {
+  const masked = mask(code, { jsx })
   const imports = parseImports(code, masked).filter(
     (statement) => statement.specifier === "bun:bundle" && !statement.typeOnly,
   )
@@ -44,6 +44,6 @@ export function featuresStep(hamur: HamurContext): ChainStep {
     files: SCRIPT,
     code: IMPORT,
     sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : SCRIPT).test(path),
-    transform: (code) => foldFeatures(code, flags),
+    transform: (code, { loader }) => foldFeatures(code, flags, loader !== "ts"),
   }
 }

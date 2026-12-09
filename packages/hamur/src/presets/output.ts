@@ -6,7 +6,7 @@ import hamurPackage from "../../package.json" with { type: "json" }
 import { wranglerConfigPath } from "../dev/bindings.ts"
 import type { HamurContext } from "../build/context.ts"
 import { doorTable, serverExports } from "../build/functions.ts"
-import { mask, parseImports } from "../build/source-scan.ts"
+import { jsxOf, mask, parseImports } from "../build/source-scan.ts"
 import { scheduledTaskTable } from "../build/tasks.ts"
 import { parseCron } from "../server/cron.ts"
 import { hasCopiedServerAssets } from "../build/server-assets.ts"
@@ -241,7 +241,7 @@ function readsTopics(options: ResolvedConfig): boolean {
       if (relative(dir, file).split(sep).includes("node_modules")) continue
       const source = readFileSync(file, "utf8")
       if (!TOPIC_READERS.some((name) => source.includes(name))) continue
-      const masked = mask(source)
+      const masked = mask(source, { jsx: jsxOf(file) })
       const imported = parseImports(source, masked).some(
         (statement) =>
           statement.specifier === "hamur/server" &&

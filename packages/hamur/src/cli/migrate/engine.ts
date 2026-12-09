@@ -17,6 +17,7 @@ import {
   applyEdits,
   closing,
   findCalls,
+  jsxOf,
   mask,
   members,
   parseImports,
@@ -41,6 +42,7 @@ const REMOVED_ALIAS = 'the ~ and @ aliases were removed; add "#app/*": "./app/*"
 const UNKNOWN = "not in the migration table"
 const NOT_LITERAL = "value is not a literal; move it by hand"
 const DOOR = "server/index.ts"
+const UNREADABLE = "its code could not be told apart from its strings and comments; rewrite it by hand"
 
 /** One row of the report, one item of the source in one file. */
 export interface Use {
@@ -136,6 +138,16 @@ const own = (source: string, name: string, from: string): Item =>
   item(source, `\`${name}\` (\`${from}\`)`, "manual", NO_AUTO_IMPORT, true)
 
 const blank = (text: string): string => text.replace(/[^\r\n]/g, " ")
+
+/** Whether the brackets of masked code balance, counted as `closing` counts them. */
+function balanced(masked: string): boolean {
+  let depth = 0
+  for (const c of masked) {
+    if (c === "(" || c === "[" || c === "{") depth++
+    else if ((c === ")" || c === "]" || c === "}") && --depth < 0) return false
+  }
+  return depth === 0
+}
 const nameRegExp = (name: string): string => name.replace(/\$/g, "\\$")
 const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -181,13 +193,13 @@ function markdownCode(source: string): SourceFile["code"] {
     } else if (!fence) {
       if (start === undefined && /^(?:import|export)\s/.test(line)) start = at
       else if (start !== undefined && line.trim() === "") {
-        ranges.push({ start, end: at, lang: "ts" })
+        ranges.push({ start, end: at, lang: "jsx" })
         start = undefined
       }
     }
     at = end + 1
   }
-  if (start !== undefined) ranges.push({ start, end: source.length, lang: "ts" })
+  if (start !== undefined) ranges.push({ start, end: source.length, lang: "jsx" })
   return ranges
 }
 
@@ -197,7 +209,7 @@ function codeRanges(path: string, source: string): SourceFile {
     let masked = ""
     let from = 0
     for (const range of code) {
-      masked += blank(source.slice(from, range.start)) + mask(source.slice(range.start, range.end))
+      masked += blank(source.slice(from, range.start)) + mask(source.slice(range.start, range.end), { jsx: true })
       from = range.end
     }
     return { path, source, masked: masked + blank(source.slice(from)), code, template: [] }
@@ -207,8 +219,8 @@ function codeRanges(path: string, source: string): SourceFile {
     return {
       path,
       source,
-      masked: mask(source),
-      code: [{ start: 0, end: source.length, lang: SCRIPT_LOADERS[script[1]!]!.startsWith("ts") ? "ts" : "js" }],
+      masked: mask(source, { jsx: jsxOf(path) }),
+      code: [{ start: 0, end: source.length, lang: SCRIPT_LOADERS[script[1]!]! }],
       template: [],
     }
   let code: SourceFile["code"]
@@ -228,7 +240,10 @@ function codeRanges(path: string, source: string): SourceFile {
     if (at < source.length) template.push({ start: at, end: source.length })
   }
   const parts = [
-    ...code.map((range) => ({ ...range, text: mask(source.slice(range.start, range.end)) })),
+    ...code.map((range) => ({
+      ...range,
+      text: mask(source.slice(range.start, range.end), { jsx: range.lang !== "ts" }),
+    })),
     ...template.map((range) => ({
       ...range,
       text: source.slice(range.start, range.end).replace(TEMPLATE_NOISE, blank),
@@ -1276,7 +1291,7 @@ function fileEdits(
       continue
     }
     const lines = importEdits("", 0, [], new Map(), byFrom).map((edit) => edit.text.trimEnd())
-    const lang = file.code.some((block) => block.lang === "ts") || !file.code.length ? ' lang="ts"' : ""
+    const lang = file.code.some((block) => block.lang.startsWith("ts")) || !file.code.length ? ' lang="ts"' : ""
     edits.push({ start: 0, end: 0, text: `<script setup${lang}>\n${lines.join("\n")}\n</script>\n\n` })
   }
   for (const [range, statements] of imports.entries()) {
@@ -1489,6 +1504,10 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
       continue
     }
     const file = sourceFile(path, text, aliases)
+    if (!file.code.every((range) => balanced(file.masked.slice(range.start, range.end)))) {
+      notRead.push({ path, reason: UNREADABLE })
+      continue
+    }
     found.push(...codeUses(file, context))
     if (path === config) found.push(...configUses(file, context))
     if (leave.some((glob) => glob.match(path)))
@@ -1505,7 +1524,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
   }
   const door: Array<{ name: string; path: string }> = []
   const created: Array<{ path: string; text: string }> = []
-  const doorBlocked = !texts.has(DOOR) && (await lstat(join(dir, DOOR)).catch(() => undefined)) !== undefined
+  const doorBlocked = !read.has(DOOR) && (await lstat(join(dir, DOOR)).catch(() => undefined)) !== undefined
   for (const [path, { found, results }] of read) {
     for (const [name, result] of results) {
       const exported = [
