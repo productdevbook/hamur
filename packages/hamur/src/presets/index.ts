@@ -745,6 +745,18 @@ export function serverTargetOf(options: Pick<ResolvedConfig, "preset" | "vercel"
       : getPreset(options.preset).serverTarget
 }
 
+const VERCEL_EDGE_LIMITS = {
+  name: "vercel (Edge Function, Hobby plan)",
+  limits: { serverBytes: 1 * MIB, measure: "gzip", source: "https://vercel.com/docs/functions/runtimes/edge" },
+} as const satisfies Pick<Preset, "name" | "limits">
+
+/** The name and size limit the build measures the server output against; `vercel.runtime: "edge"` is an Edge Function, which takes far less than the Node and Bun function the preset states. */
+export function outputLimitOf(options: Pick<ResolvedConfig, "preset" | "vercel">): Pick<Preset, "name" | "limits"> {
+  const preset = getPreset(options.preset)
+  if (options.preset === "vercel" && options.vercel?.runtime === "edge") return VERCEL_EDGE_LIMITS
+  return { name: preset.name, limits: preset.limits }
+}
+
 /** The module that wraps the app handler; `vercel.runtime: "bun"` calls `Bun.serve` at load, `"edge"` exports an Edge Function. */
 export function entryOf(options: Pick<ResolvedConfig, "preset" | "vercel">): string {
   if (options.preset !== "vercel") return getPreset(options.preset).entry

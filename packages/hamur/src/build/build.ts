@@ -13,6 +13,7 @@ import {
   checkPreset,
   getPreset,
   hasEdgeRule,
+  outputLimitOf,
   presetContext,
   presetSource,
   runtimeName,
@@ -443,7 +444,10 @@ async function runSteps(
     const finalize = preset.finalize
     if (finalize)
       await trace.step("output/finalize", async () => finalize(await presetContext(hamur, prerendered.pages)))
-    if (preset.limits) await trace.step("output/limit", () => warnOutputLimit(preset, options.outputDir))
+    if (preset.limits)
+      await trace.step("output/limit", () =>
+        warnOutputLimit({ ...preset, ...outputLimitOf(options) }, options.outputDir),
+      )
     if (checkPass) await checkLinksPass(hamur, preset, debug)
     if (preset.prerender) await rm(serverOutDir(hamur), { recursive: true, force: true })
   })
