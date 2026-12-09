@@ -6,7 +6,7 @@ import { run, type Io } from "../packages/hamur/src/cli/index.ts"
 import { buildFixture } from "./utils/app.ts"
 
 const FIXTURE = join(import.meta.dir, "fixtures/migrate-qwik-city-in")
-const SUMMARY = /^hamur migrate qwik-city: \d+ uses in 15 files: \d+ same, \d+ manual, \d+ none$/
+const SUMMARY = /^hamur migrate qwik-city: \d+ uses in 16 files: \d+ same, \d+ manual, \d+ none$/
 const made: string[] = []
 
 async function copy(): Promise<string> {
@@ -100,7 +100,7 @@ test("--write --dry-run prints a unified diff and writes nothing", async () => {
     ]),
   )
   expect(out.at(-2)).toMatch(/^would hamur migrate qwik-city: /)
-  expect(out.at(-1)).toMatch(/^would rewrite 10 files, move 10, delete 1; \d+ uses are left to do$/)
+  expect(out.at(-1)).toMatch(/^would rewrite 11 files, move 11, delete 1; \d+ uses are left to do$/)
   expect(await contents(dir)).toEqual(before)
 })
 

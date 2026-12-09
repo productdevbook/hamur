@@ -87,12 +87,16 @@ type Fix =
   | { kind: "element"; name: string; to: string; from: string; default: boolean }
   | { kind: "binding"; statement: number; binding: ImportBinding; from: string; name?: string; range: number }
   | { kind: "key"; key: Span; member: Span; colon: number; path: string; to: string; object: Holder }
-  | { kind: "move"; to: string }
+  | { kind: "move"; to: string; transform?: string }
   | { kind: "transform"; name: string }
   | { kind: "remove"; member: Span; object: Holder }
   | { kind: "module"; entry: Span; from: string; local: string }
   | { kind: "delete"; span: Span }
   | { kind: "delete-file" }
+
+/** The transform a fix runs: a `transform` fix, or a `move` that also runs one. */
+const transformOf = (fix: Fix | undefined): string | undefined =>
+  fix?.kind === "transform" ? fix.name : fix?.kind === "move" ? fix.transform : undefined
 
 /** An object literal of the config, and the member of the object around it whose value it is. */
 interface Holder {
@@ -916,7 +920,7 @@ function fileUses(path: string, context: Context): Found[] {
   }
   const fix: Fix | undefined =
     to !== undefined
-      ? { kind: "move", to }
+      ? { kind: "move", to, ...(rewrite?.kind === "move" && rewrite.transform ? { transform: rewrite.transform } : {}) }
       : rewrite?.kind === "transform"
         ? { kind: "transform", name: rewrite.name }
         : rewrite?.kind === "delete"
@@ -1497,9 +1501,10 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     if (!leave.some((glob) => glob.match(path)))
       for (const [name, rename] of Object.entries(source.renames ?? {})) results.set(`rename:${name}`, rename(file))
     for (const entry of found) {
-      if (entry.fix?.kind !== "transform" || results.has(entry.fix.name)) continue
-      const transform = source.transforms?.[entry.fix.name]
-      if (transform) results.set(entry.fix.name, transform(file))
+      const name = transformOf(entry.fix)
+      if (name === undefined || results.has(name)) continue
+      const transform = source.transforms?.[name]
+      if (transform) results.set(name, transform(file))
     }
     read.set(path, { file, found, results })
   }
@@ -1516,7 +1521,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
       for (const file of result.files ?? []) {
         if (
           texts.has(file.path) ||
-          created.some((other) => other.path === file.path) ||
+          created.some((other) => other.path === file.path && other.text !== file.text) ||
           (await lstat(join(dir, file.path)).catch(() => undefined)) !== undefined
         ) {
           taken = file.path
@@ -1532,13 +1537,12 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
       if (reason)
         results.set(name, {
           edits: [],
-          left: found
-            .filter((entry) => entry.fix?.kind === "transform" && entry.fix.name === name)
-            .map((entry) => ({ at: entry.at, reason })),
+          left: found.filter((entry) => transformOf(entry.fix) === name).map((entry) => ({ at: entry.at, reason })),
         })
       else {
         door.push(...exported)
-        for (const file of result.files ?? []) created.push({ path: file.path, text: file.text })
+        for (const file of result.files ?? [])
+          if (!created.some((other) => other.path === file.path)) created.push({ path: file.path, text: file.text })
       }
     }
   }
