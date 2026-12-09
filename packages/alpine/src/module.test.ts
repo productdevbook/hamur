@@ -39,9 +39,13 @@ test("another adapter fails the build with the compatibility message", async () 
 })
 
 test("a missing entrypoint fails at setup", async () => {
-  expect(await failure(await appOf("html", ', alpine: { entrypoint: "./app/alpine.ts" }'))).toBe(
-    diagnostic("HAMUR_E5002", 'alpine.entrypoint "./app/alpine.ts" does not exist'),
-  )
+  const app = await appOf("html", ', alpine: { entrypoint: "./app/alpine.ts" }')
+  const error = await createContext({ rootDir: app.root }).catch((e: unknown) => e)
+  expect(error).toMatchObject({
+    code: "HAMUR_E5002",
+    text: 'alpine.entrypoint "./app/alpine.ts" does not exist',
+    message: diagnostic("HAMUR_E5002", 'alpine.entrypoint "./app/alpine.ts" does not exist'),
+  })
 })
 
 test("an entrypoint that exists passes, and the app builds its template", async () => {

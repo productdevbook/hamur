@@ -718,7 +718,7 @@ test("a schema issue fails the build naming configKey and path, and setup does n
 test("every schema issue is a line of the error", async () => {
   const { root } = await app({ "modules/m.ts": schemaModule() }, schemaConfig(`{ x: "a" }`))
   const error = await createContext({ rootDir: root }).catch((e: Error) => e)
-  expect((error as { text: string }).text).toBe(
+  expect((error as unknown as { text: string }).text).toBe(
     'Invalid options for module "myModule": myModule.x: Expected number\nInvalid options for module "myModule": myModule.y: Expected number',
   )
 })
