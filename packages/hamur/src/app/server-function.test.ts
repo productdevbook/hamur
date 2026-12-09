@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { asyncDataArguments } from "./server-function.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const handler = (() => 1) as () => number
 Object.defineProperty(handler, Symbol.for("hamur.function"), { value: true })
@@ -27,13 +28,22 @@ describe("asyncDataArguments", () => {
 
   test("a plain function without a key throws, named for the function", () => {
     expect(() => asyncDataArguments("useAsyncData", [fetcher])).toThrow(
-      'useAsyncData() needs a key when its first argument is not a handler: useAsyncData("name", fn)',
+      diagnostic(
+        "HAMUR_E3066",
+        'useAsyncData() needs a key when its first argument is not a handler: useAsyncData("name", fn)',
+      ),
     )
     expect(() => asyncDataArguments("useAsyncData", [fetcher, { lazy: true }])).toThrow(
-      'useAsyncData() needs a key when its first argument is not a handler: useAsyncData("name", fn)',
+      diagnostic(
+        "HAMUR_E3066",
+        'useAsyncData() needs a key when its first argument is not a handler: useAsyncData("name", fn)',
+      ),
     )
     expect(() => asyncDataArguments("useLazyAsyncData", [fetcher])).toThrow(
-      'useLazyAsyncData() needs a key when its first argument is not a handler: useLazyAsyncData("name", fn)',
+      diagnostic(
+        "HAMUR_E3066",
+        'useLazyAsyncData() needs a key when its first argument is not a handler: useLazyAsyncData("name", fn)',
+      ),
     )
   })
 })

@@ -1459,7 +1459,7 @@ script.addEventListener("load", () => console.log("widget ready"))
 
 ### `serverOnly`, `clientOnly`, `isomorphic`
 
-`serverOnly(fn)` returns `fn` on the server; in the browser the build rewrites the call to a function that throws `serverOnly() function called in the browser`. `clientOnly(fn)` is the mirror: it throws `clientOnly() function called on the server` on the server. `isomorphic({ server, client })` is the `server` value on the server and the `client` value in the browser, written as an object literal so the build keeps only one of the two. After the rewrite, every import that nothing references any more is removed, so `db` in `serverOnly(() => db.query())` is not in the client bundle. A call the build did not see (a call from a package, an `isomorphic` argument that is not an object literal) does the same at run time and keeps its imports.
+`serverOnly(fn)` returns `fn` on the server; in the browser the build rewrites the call to a function that throws `HAMUR_E3055 serverOnly() function called in the browser`. `clientOnly(fn)` is the mirror: it throws `HAMUR_E3055 clientOnly() function called on the server` on the server. `isomorphic({ server, client })` is the `server` value on the server and the `client` value in the browser, written as an object literal so the build keeps only one of the two. After the rewrite, every import that nothing references any more is removed, so `db` in `serverOnly(() => db.query())` is not in the client bundle. A call the build did not see (a call from a package, an `isomorphic` argument that is not an object literal) does the same at run time and keeps its imports.
 
 ```ts
 function serverOnly<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R

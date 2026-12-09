@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { stepsOf } from "../../../../tests/utils/steps.ts"
 import type { StandardSchemaV1 } from "./standard-schema.ts"
 import { isIncompleteBody, readBody, readBodyBytes, readFormData, readValidatedBody } from "./body.ts"
 import { deleteCookie, getCookie, setCookie } from "./cookie.ts"
@@ -40,11 +41,11 @@ describe("query and params", () => {
     })
   })
 
-  test("getQuery is linear in the repeats of one name", () => {
-    const start = performance.now()
-    const query = getQuery(event(undefined, `http://localhost/x?${"a&".repeat(20_000)}`))
-    expect(performance.now() - start).toBeLessThan(250)
-    expect(query).toEqual({ a: Array(20_000).fill("") })
+  test("getQuery is linear in the repeats of one name", async () => {
+    const query = (count: number) => getQuery(event(undefined, `http://localhost/x?${"a&".repeat(count)}`))
+    expect(query(20_000)).toEqual({ a: Array(20_000).fill("") })
+    const ratio = (await stepsOf(() => query(20_000))) / (await stepsOf(() => query(2_000)))
+    expect(ratio).toBeLessThan(11)
   })
 
   test("getQuery keeps single and empty values and names like Object.prototype members as plain data", () => {
@@ -109,25 +110,35 @@ describe("readBody", () => {
   })
 
   test("urlencoded with 80 000 repeats of one name is linear", async () => {
-    const e = post("a&".repeat(80_000), "application/x-www-form-urlencoded")
-    await readBodyBytes(e)
-    const start = performance.now()
-    const body = (await readBody(e)) as { a: string[] }
-    expect(performance.now() - start).toBeLessThan(1000)
+    const urlencoded = async (count: number) => {
+      const e = post("a&".repeat(count), "application/x-www-form-urlencoded")
+      await readBodyBytes(e)
+      return e
+    }
+    const large = await urlencoded(80_000)
+    const small = await urlencoded(8_000)
+    const ratio = (await stepsOf(() => readBody(large))) / (await stepsOf(() => readBody(small)))
+    expect(ratio).toBeLessThan(11)
+    const body = (await readBody(large)) as { a: string[] }
     expect(body.a.length).toBe(80_000)
     expect(body.a.every((value) => value === "")).toBe(true)
   })
 
   test("multipart with 15 000 parts of one name is linear", async () => {
-    const form = new FormData()
-    for (let i = 0; i < 15_000; i++) form.append("a", String(i))
-    const e = createEvent(new Request("http://localhost/", { method: "POST", body: form }), {
-      maxBodySize: 8 * 1024 * 1024,
-    })
-    await readBodyBytes(e)
-    const start = performance.now()
-    const body = (await readBody(e)) as { a: string[] }
-    expect(performance.now() - start).toBeLessThan(500)
+    const multipart = async (count: number) => {
+      const form = new FormData()
+      for (let i = 0; i < count; i++) form.append("a", String(i))
+      const e = createEvent(new Request("http://localhost/", { method: "POST", body: form }), {
+        maxBodySize: 8 * 1024 * 1024,
+      })
+      await readBodyBytes(e)
+      return e
+    }
+    const large = await multipart(15_000)
+    const small = await multipart(1_500)
+    const ratio = (await stepsOf(() => readBody(large))) / (await stepsOf(() => readBody(small)))
+    expect(ratio).toBeLessThan(11)
+    const body = (await readBody(large)) as { a: string[] }
     expect(body.a.length).toBe(15_000)
     expect(body.a[14_999]).toBe("14999")
   })

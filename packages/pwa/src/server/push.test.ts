@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, describe, expect, setSystemTime, test } from "bun:test"
 import { toBase64Url } from "hamur/server/internal"
 import { bytes, decryptPush, ecdhPrivateKey, readVapid, RFC, SUBSCRIPTION } from "../../test/push.ts"
 import { encryptPayload, importPublicKey, MAX_PAYLOAD, RECORD_SIZE } from "./encrypt.ts"
@@ -92,10 +92,13 @@ describe("sendPush against a push service", () => {
     })
   })
   afterAll(() => server.stop(true))
+  afterEach(() => setSystemTime())
 
   test("201: the body decrypts with the subscription's private key, the headers carry ttl, urgency, topic and aes128gcm, and the VAPID JWT verifies", async () => {
     seen.length = 0
-    const before = Math.floor(Date.now() / 1000)
+    const now = new Date("2026-11-04T12:00:00Z")
+    setSystemTime(now)
+    const before = now.getTime() / 1000
     expect(
       await sendPush(subscription(201), RFC.plaintext, { ...LOCAL, vapid, ttl: 60, urgency: "high", topic: "news" }),
     ).toEqual({ status: 201, gone: false })
@@ -117,8 +120,7 @@ describe("sendPush against a push service", () => {
     expect(read.header).toEqual({ alg: "ES256", typ: "JWT" })
     expect(read.claims).toMatchObject({ aud: server.url.origin, sub: "mailto:push@example.com" })
     const exp = read.claims.exp as number
-    expect(exp - before).toBeGreaterThanOrEqual(12 * 3600)
-    expect(exp - Math.floor(Date.now() / 1000)).toBeLessThanOrEqual(12 * 3600)
+    expect(exp - before).toBe(12 * 3600)
   })
 
   test("the JWT does not verify with another public key", async () => {

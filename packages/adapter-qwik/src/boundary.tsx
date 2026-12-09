@@ -16,6 +16,7 @@ import {
   useContextProvider,
   useServerData,
   useStore,
+  useTask$,
 } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
 import { publicError, routeBoundary } from "hamur/adapter"
@@ -145,7 +146,8 @@ interface RouteBoundaryProps {
 
 /**
  * The render error a level caught, shown by the route boundary or not-found component covering it; any other is thrown on to the
- * boundary above. Its `clearError` also resets the level's `Catch`, which keeps showing its fallback for the same entry otherwise.
+ * boundary above. The level's `Catch`, which keeps showing its fallback for the same entry otherwise, is reset once the store
+ * holds another tree: the one `clearError` loads, so the page renders with its fresh data.
  */
 export const RouteBoundary = component$((props: RouteBoundaryProps) => {
   const ctx = contextOf(useServerData<Context>("hamur"))
@@ -158,17 +160,13 @@ export const RouteBoundary = component$((props: RouteBoundaryProps) => {
   const caught = entry && routeBoundary(ctx as RenderContext | ClientContext, entry as RenderEntry, error)
   if (!caught) throw error
   scope.value = caught.error
-  const Boundary = caught.component as Component<Record<string, unknown>>
+  const failed = useConstant(() => app.tree)
   const reset = props.reset
-  const retry = reset
-    ? $(async (options?: ClearErrorOptions) => {
-        // Qwik's reset finds its container through the caller's invoke context, which the first await leaves.
-        const resetting = reset()
-        await clearError(options)
-        await resetting
-      })
-    : clearError
-  return <Boundary error={caught.error} clearError={retry} />
+  useTask$(({ track }) => {
+    if (track(() => app.tree) !== failed) void reset?.()
+  })
+  const Boundary = caught.component as Component<Record<string, unknown>>
+  return <Boundary error={caught.error} clearError={clearError} />
 })
 
 /** The props of an `ErrorBoundary`'s `fallback`: the error Qwik's `Catch` shows (masked on the server) and `reset`, a QRL. */

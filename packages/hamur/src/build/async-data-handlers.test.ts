@@ -125,7 +125,7 @@ describe("analyzeHandler", () => {
 })
 
 describe("maybeShadowed", () => {
-  const shadowed = (code: string, name: string) => maybeShadowed(mask(code), name, [])
+  const shadowed = (code: string, name: string) => maybeShadowed(mask(code, { jsx: false }), name, [])
   test("a declaration, a parameter or a bare mention may bind the name; a call, a member read and a property do not", () => {
     expect(shadowed("const URL = 1;", "URL")).toBe(true)
     expect(shadowed("function f(URL) {}", "URL")).toBe(true)

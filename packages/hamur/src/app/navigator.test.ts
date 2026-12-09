@@ -58,6 +58,7 @@ import { setReroute, type Reroute } from "../shared/reroute.ts"
 import type { Middleware, MiddlewareRecord } from "./middleware.ts"
 import { setPageLayout } from "./page-layout.ts"
 import { createRouteContext } from "./route-context.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { createActionRunner } from "./action-runner.ts"
 import { takeServerHTML } from "./server-component.ts"
 import type { Handler } from "./server-function.ts"
@@ -5609,7 +5610,9 @@ describe("the router API", () => {
       query: {},
       hash: "",
     })
-    expect(() => navigator.resolve({ name: "missing" } as never)).toThrow('No route named "missing"')
+    expect(() => navigator.resolve({ name: "missing" } as never)).toThrow(
+      diagnostic("HAMUR_E3040", 'No route named "missing"'),
+    )
     expect(() => navigator.resolve({ name: "users-id" } as never)).toThrow('Route "users-id" needs the param "id"')
     expect(updates).toEqual([])
   })

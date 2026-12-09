@@ -1,11 +1,11 @@
-import { afterAll, beforeAll, describe, expect } from "bun:test"
-import { browserDescribe, browserTest, LIBRARIES, previewFixture, SERVER_TIMEOUT } from "./runner.ts"
+import { afterAll, beforeAll, expect } from "bun:test"
+import { browserDescribe, browserTest, LIBRARIES, libraryDescribe, previewFixture, SERVER_TIMEOUT } from "./runner.ts"
 
 const MISMATCH = /mismatch|hydrat/i
 
 browserDescribe("an intercepted route renders over the list", () => {
   for (const library of LIBRARIES) {
-    describe(`groups-${library}`, () => {
+    libraryDescribe(library, `groups-${library}`, () => {
       let server: Awaited<ReturnType<typeof previewFixture>> | undefined
       const target = { label: `${library}-c520`, origin: () => server!.origin, output: () => server?.output() ?? "" }
 

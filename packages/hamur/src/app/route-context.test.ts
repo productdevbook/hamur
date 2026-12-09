@@ -4,6 +4,7 @@ import { parse } from "../shared/serialize.ts"
 import type { LoaderContext } from "./loader.ts"
 import type { Middleware } from "./middleware.ts"
 import { callSiteFile, claimName, createRouteContext, createRouteContextValues } from "./route-context.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 class User {
   constructor(
@@ -57,7 +58,7 @@ test("a route without the middleware gets the key's default; a key without one t
   expect(seen).toBeNull()
   expect(response.status).toBe(500)
   const values = createRouteContextValues()
-  expect(() => values.get(strictContext)).toThrow(new Error('No value for route context "strict"'))
+  expect(() => values.get(strictContext)).toThrow(diagnostic("HAMUR_E3058", 'No value for route context "strict"'))
   const user = new User("lin", "t")
   values.set(strictContext, user)
   expect(values.get(strictContext)).toBe(user)
@@ -88,7 +89,9 @@ test("in dev a second key with one name from another file throws; the same file 
   claimName("dup", first, true)
   claimName("dup", callSiteFile(v8("/app/context.ts?v=4", 9)), true)
   claimName("dup", undefined, true)
-  expect(() => claimName("dup", "/app/other.ts", true)).toThrow(new Error('Route context "dup" is created twice'))
+  expect(() => claimName("dup", "/app/other.ts", true)).toThrow(
+    diagnostic("HAMUR_E3057", 'Route context "dup" is created twice'),
+  )
   expect(() => claimName("dup", "/app/other.ts", false)).not.toThrow()
 })
 

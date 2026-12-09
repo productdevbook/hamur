@@ -3,6 +3,7 @@ import type { AppContext } from "./app.ts"
 import type { MiddlewareContext } from "./middleware.ts"
 import { logClient } from "./client-log.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 export interface LayoutChoice {
   name: string | false
@@ -62,7 +63,11 @@ export function setPageLayout(
   }
   const options = second as { props?: Record<string, unknown>; app?: AppContext }
   const app = options.app ?? target?.app
-  if (!app) throw new Error("setPageLayout() needs { app } on the server; in route middleware pass ctx")
+  if (!app)
+    throw new DiagnosticError(
+      "HAMUR_E3019",
+      "setPageLayout() needs { app } on the server; in route middleware pass ctx",
+    )
   const choice = { name, props: third.props ?? options.props ?? {} }
   const open = runs.get(app)
   if (open?.length) open.at(-1)!.choice = choice

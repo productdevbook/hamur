@@ -9,6 +9,7 @@ import {
   subscribeOnline,
 } from "./online.ts"
 import { OFFLINE_RETRY, retryOffline } from "./offline-retry.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 type Listener = (event?: unknown) => void
 const g = globalThis as Record<string, unknown>
@@ -65,9 +66,11 @@ afterEach(() => {
 })
 
 test("pollInterval and startPoll refuse an interval below 1000 ms with the RangeError usePoll() throws", () => {
-  expect(() => pollInterval(200)).toThrow(new RangeError("usePoll() needs at least 1000 ms (got 200)"))
-  expect(() => startPoll(999, () => {})).toThrow(RangeError)
-  expect(() => pollInterval(Number.NaN)).toThrow("usePoll() needs at least 1000 ms (got NaN)")
+  expect(() => pollInterval(200)).toThrow(diagnostic("HAMUR_E3044", "usePoll() needs at least 1000 ms (got 200)"))
+  expect(() => startPoll(999, () => {})).toThrow(expect.objectContaining({ code: "HAMUR_E3044" }))
+  expect(() => pollInterval(Number.NaN)).toThrow(
+    diagnostic("HAMUR_E3044", "usePoll() needs at least 1000 ms (got NaN)"),
+  )
   expect(pollInterval(1000)).toBe(1000)
 })
 

@@ -35,23 +35,29 @@ test("a name registered twice, or already in #hamur/transport, throws; a bad nam
   const app = appContext()
   definePayloadReducer(app, "Money", () => false)
   expect(() => definePayloadReducer(app, "Money", () => false)).toThrow(
-    new Error('payload type "Money" is already registered'),
+    diagnostic("HAMUR_E3047", 'payload type "Money" is already registered'),
   )
   definePayloadReviver(app, "Money", (data) => data)
   expect(() => definePayloadReviver(app, "Money", (data) => data)).toThrow(
-    new Error('payload type "Money" is already registered'),
+    diagnostic("HAMUR_E3047", 'payload type "Money" is already registered'),
   )
   setTransport([["app/transport.ts", { Decimal: { encode: () => false, decode: (data) => data } }]])
   expect(() => definePayloadReducer(appContext(), "Decimal", () => false)).toThrow(
-    new Error('payload type "Decimal" is already registered'),
+    diagnostic("HAMUR_E3047", 'payload type "Decimal" is already registered'),
   )
   expect(() => definePayloadReviver(appContext(), "Decimal", (data) => data)).toThrow(
-    new Error('payload type "Decimal" is already registered'),
+    diagnostic("HAMUR_E3047", 'payload type "Decimal" is already registered'),
   )
   expect(() => definePayloadReducer(app, "x y", () => false)).toThrow(
     new TypeError('payload type name "x y" must match /^[A-Za-z_$][\\w$]*$/'),
   )
   expect(() => definePayloadReviver(app, "__proto__!", (data) => data)).toThrow(TypeError)
+})
+
+test("a payload type registered without a function fails with its code", () => {
+  expect(() => definePayloadReducer(appContext(), "Fn", "x" as never)).toThrow(
+    diagnostic("HAMUR_E3048", 'payload type "Fn" needs a function'),
+  )
 })
 
 test("the dev client's missing-reviver note is logged once per name", () => {

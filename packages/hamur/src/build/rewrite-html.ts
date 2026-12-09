@@ -5,7 +5,7 @@ import type { HamurContext } from "./context.ts"
 import { sourceFile } from "./env-reads.ts"
 import { DEFINE } from "./door.ts"
 import { fromRealPath } from "./paths.ts"
-import { findCalls, mask, parseImports } from "./source-scan.ts"
+import { findCalls, jsxOf, mask, parseImports } from "./source-scan.ts"
 
 /** The runtimes with a global `HTMLRewriter`; a static build prerenders on bun and ships no server. */
 export const hasRewriter = (preset: string): boolean => ["bun", "cloudflare", "static"].includes(runtimeName(preset))
@@ -49,7 +49,7 @@ export function rewriteHTMLProblems(hamur: HamurContext, metafile: Bun.BuildMeta
     seen.add(file)
     const source = readFileSync(file, "utf8")
     if (!source.includes("rewriteHTML")) continue
-    const masked = mask(source)
+    const masked = mask(source, { jsx: jsxOf(file) })
     const locals = rewriteNames(source, masked)
     if (!locals.length) continue
     const shown = shownPath(hamur.options.rootDir, fromRealPath([hamur.options.rootDir])(file))
