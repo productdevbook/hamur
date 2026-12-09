@@ -202,6 +202,8 @@ The request functions of `hamur/app`, read from the render: on the server the re
 
 `setResponseStatus(status, text?)` and `useResponseHeader(name)` (`[value, set]`) set the server's answer while it has not started, and do nothing in the browser. `HttpStatusCode` (`code`, `text`) and `HttpHeader` (`name`, `value`) do the same from the render and render nothing.
 
+A streamed answer starts at Qwik's first flush. When the render waits there on a `useAsyncData` or `useFetch` entry that is not `lazy`, it starts once that entry settled and Qwik wrote again, so the status, head and caught errors that follow the data still set it: a catch-all page whose entry is missing calls `setResponseStatus(404)` or throws `createError({ status: 404 })` after the await and answers 404. A page that waits on no async data answers at the first flush; one whose entry never settles answers nothing until a route rule's `timeout` ends it with 504.
+
 ### `ErrorBoundary`, `ErrorBoundaryProps`, `ErrorBoundaryFallbackProps`
 
 `<ErrorBoundary fallback={Fallback}>` shows the `component$` `fallback` in place of its children when one of them throws in a render, a task or an event, on the server and in the browser, through Qwik's `Catch`. The fallback gets `error` and `reset`, a QRL that renders the children again. On the server `error` is masked as the error page masks it, and a boundary that catches before the first byte answers with its error's status (a `createError` status, else `500`); on a page with `meta.scripts: false` the fallback renders in place with no script.

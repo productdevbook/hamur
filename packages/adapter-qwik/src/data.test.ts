@@ -113,6 +113,46 @@ test("a page that throws after the first flush shows its _error in place, with t
   expect(html).toMatch(/<script\b[^>]*>qErr\(\d+\)<\/script>/)
 })
 
+test("a streamed page that sets 404 after the useAsyncData it awaits answers 404 with its not-found text", async () => {
+  const { response, html } = await page("/missing/nowhere")
+  expect(response.status).toBe(404)
+  expect(textOf(html, "entry")).toBe("No entry at this path")
+  expect(textOf(html, "filler").length).toBeGreaterThan(20_000)
+})
+
+test("the same streamed page answers 200 when its useAsyncData finds the entry", async () => {
+  const { response, html } = await page("/missing/found")
+  expect(response.status).toBe(200)
+  expect(textOf(html, "entry")).toBe("Found entry")
+  expect(textOf(html, "filler").length).toBeGreaterThan(20_000)
+})
+
+test("a streamed page that throws a 404 after the useAsyncData it awaits shows its _error with 404", async () => {
+  const { response, html } = await page("/missing-throw")
+  expect(response.status).toBe(404)
+  expect(textOf(html, "boundary")).toBe("Boundary 404 at /missing-throw")
+  expect(html).not.toContain('id="entry"')
+})
+
+test("a streamed page that waits on no async data answers at Qwik's first flush, before the rest of its render", async () => {
+  const started = performance.now()
+  const response = await fixture.fetch("/no-data", { headers: { accept: "text/html" } })
+  const answered = performance.now() - started
+  const html = await response.text()
+  const done = performance.now() - started
+  expect(response.status).toBe(200)
+  expect(textOf(html, "after-wait")).toBe("After the wait")
+  expect(done - answered).toBeGreaterThan(500)
+})
+
+test("a streamed page whose useAsyncData never settles answers 504 at its route rule's timeout", async () => {
+  const started = performance.now()
+  const { response, html } = await page("/never")
+  expect(response.status).toBe(504)
+  expect(performance.now() - started).toBeGreaterThanOrEqual(900)
+  expect(html).not.toContain("Never page")
+})
+
 test("a redirect caught by a level's Catch still answers the redirect", async () => {
   const { response } = await page("/go")
   expect(response.status).toBe(302)
