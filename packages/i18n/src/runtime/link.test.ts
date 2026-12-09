@@ -4,7 +4,7 @@ import { resolveLinkTarget } from "hamur/adapter"
 import { localizeRoutes } from "../build/routes.ts"
 import { resolveOptions } from "../options.ts"
 import type { I18nOptions } from "../types.ts"
-import { i18nLinkResolver } from "./link.ts"
+import { i18nLinkResolver, serverRouteMatcher } from "./link.ts"
 import { createI18nRuntime, forApp } from "./locale.ts"
 
 const records = [
@@ -47,7 +47,7 @@ async function serverAt(input: I18nOptions, path: string, event?: { context: Rec
   const app = appContext(event)
   const runtime = forApp(runtimeOf(input), app, true)
   await app.hooks.callHook("page:start", { path, name: null, params: {}, query: {}, hash: "" } as never)
-  addLinkResolver(app, i18nLinkResolver(runtime))
+  addLinkResolver(app, i18nLinkResolver(runtime, serverRouteMatcher([])))
   return (to: string, props: Record<string, unknown> = {}, external?: boolean) =>
     resolveLinkTarget(app, to, props, undefined, external)
 }
@@ -82,7 +82,7 @@ test("on the default locale's page a link stays unprefixed, and the client follo
   expect(link("/about").to).toBe("/about")
   const app = appContext()
   const runtime = forApp(runtimeOf({ locales, defaultLocale: "en", pages }), app, false, { path: "/ar/hawl" })
-  addLinkResolver(app, i18nLinkResolver(runtime))
+  addLinkResolver(app, i18nLinkResolver(runtime, serverRouteMatcher([])))
   expect(resolveLinkTarget(app, "/about", {}).to).toBe("/ar/hawl")
   await app.hooks.callHook("page:start", { path: "/fr", name: null, params: {}, query: {}, hash: "" } as never)
   expect(resolveLinkTarget(app, "/about", {}).to).toBe("/fr/a-propos")
@@ -129,7 +129,7 @@ test("a path that already names a locale stays, as a language switcher writes it
   const runtime = forApp(runtimeOf(input), app, true)
   const route = { path: "/fr/a-propos", name: "about___fr", params: {}, query: {}, hash: "" }
   await app.hooks.callHook("page:start", route as never)
-  addLinkResolver(app, i18nLinkResolver(runtime))
+  addLinkResolver(app, i18nLinkResolver(runtime, serverRouteMatcher([])))
   expect(resolveLinkTarget(app, runtime.switchLocalePath(route, "ar"), {}).to).toBe("/ar/hawl")
   expect(resolveLinkTarget(app, "/about", {}).to).toBe("/fr/a-propos")
 })
@@ -145,7 +145,7 @@ test("with a catch-all page, files and server routes stay as written while a pag
     true,
   )
   await app.hooks.callHook("page:start", { path: "/fr", name: null, params: {}, query: {}, hash: "" } as never)
-  addLinkResolver(app, i18nLinkResolver(runtime, ["/auth/login", "/feeds/:name", "/hooks/**:_?"]))
+  addLinkResolver(app, i18nLinkResolver(runtime, serverRouteMatcher(["/auth/login", "/feeds/:name", "/hooks/**:_?"])))
   const link = (to: string) => resolveLinkTarget(app, to, {}).to
   for (const to of [
     "/robots.txt",
@@ -169,4 +169,27 @@ test("an empty locale, as vue gives a bare <Link locale>, is the page's locale",
   const link = await serverAt({ locales, defaultLocale: "en", pages }, "/fr")
   expect(link("/about", { locale: "" })).toEqual({ to: "/fr/a-propos", props: {} })
   expect(link("/ar/hawl", { locale: "" }).to).toBe("/ar/hawl")
+})
+
+test("resolvers made from one matcher each leave server routes, files and /_hamur as written and localize a page", async () => {
+  const matcher = serverRouteMatcher(["/auth/login", "/feeds/:name"])
+  const resolverOn = async (path: string) => {
+    const app = appContext()
+    const runtime = forApp(
+      runtimeOf({ locales, defaultLocale: "en", pages }, [
+        ...records,
+        { name: "slug", path: "/**:slug", file: "[...slug].tsx", children: [] },
+      ]),
+      app,
+      true,
+    )
+    await app.hooks.callHook("page:start", { path, name: null, params: {}, query: {}, hash: "" } as never)
+    addLinkResolver(app, i18nLinkResolver(runtime, matcher))
+    return (to: string) => resolveLinkTarget(app, to, {}).to
+  }
+  for (const link of [await resolverOn("/fr"), await resolverOn("/ar")]) {
+    for (const to of ["/auth/login", "/feeds/news", "/logo.svg", "/_hamur/x"]) expect(link(to)).toBe(to)
+  }
+  expect((await resolverOn("/fr"))("/about")).toBe("/fr/a-propos")
+  expect((await resolverOn("/ar"))("/about")).toBe("/ar/hawl")
 })

@@ -178,7 +178,9 @@ test(
     const code = await child.exited
     const output = (await new Response(child.stdout).text()) + (await new Response(child.stderr).text())
     expect(code).not.toBe(0)
-    expect(output).toContain("@hamur/auth: webauthn needs auth.webauthn.rpID or server.allowedHosts in production")
+    expect(output).toContain(
+      diagnostic("HAMUR_E5120", "@hamur/auth: webauthn needs auth.webauthn.rpID or server.allowedHosts in production"),
+    )
   },
   TIMEOUT,
 )

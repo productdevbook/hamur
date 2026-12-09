@@ -1,4 +1,4 @@
-import { optionalRun, parsePattern, splitPath, type MixedPart, type PatternOptions } from "./pattern.ts"
+import { fillMixed, parsePattern, splitPath, type MixedPart, type PatternOptions } from "./pattern.ts"
 
 export class MalformedPathError extends Error {
   readonly status = 400
@@ -52,7 +52,9 @@ interface Leaf<T> {
 
 interface MixedChild<T> {
   key: string
-  regex: RegExp
+  parts: MixedPart[]
+  /** The segment's text with its optional param left out; `undefined` without one. */
+  absent: string | undefined
   literalLength: number
   /** A segment with an optional param ranks after those with required ones. */
   optional: boolean
@@ -85,10 +87,6 @@ function createNode<T>(): Node<T> {
     catchAll: undefined,
     optionalCatchAll: undefined,
   }
-}
-
-function escapeRegex(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&")
 }
 
 const matcherIds = new WeakMap<ParamMatcher, number>()
@@ -124,32 +122,105 @@ function insertRanked<I extends { matcher: ParamMatcher | undefined }>(list: I[]
   list.splice(firstPlain === -1 ? list.length : firstPlain, 0, item)
 }
 
-function mixedRegex(parts: MixedPart[], fold: boolean): RegExp {
-  const at = parts.findIndex((p) => typeof p !== "string" && p.optional)
-  const { side, run }: ReturnType<typeof optionalRun> = at === -1 ? { side: "after", run: "" } : optionalRun(parts, at)
-  const source = parts
-    .map((p, index) => {
-      if (typeof p === "string") {
-        if (at === -1 || index !== at + (side === "after" ? 1 : -1)) return escapeRegex(p)
-        return escapeRegex(side === "after" ? p.slice(run.length) : p.slice(0, p.length - run.length))
-      }
-      if (!p.optional) return "(.+?)"
-      return side === "after" ? `(?:(.+?)${escapeRegex(run)})?` : `(?:${escapeRegex(run)}(.+?))?`
-    })
-    .join("")
-  return new RegExp(`^${source}$`, fold ? "di" : "")
+/** A code unit as a regex with the `i` flag and without `u` compares it, so folding never changes a literal's length. */
+function canonical(unit: number): number {
+  const upper = String.fromCharCode(unit).toUpperCase()
+  if (upper.length !== 1) return unit
+  const code = upper.charCodeAt(0)
+  return unit >= 128 && code < 128 ? unit : code
 }
 
-/** `segment` with the text outside the captures of `match` lower-cased. */
-function foldedSegment(segment: string, match: RegExpExecArray): string {
+function literalAt(segment: string, text: string, at: number, fold: boolean): boolean {
+  if (at < 0 || at + text.length > segment.length) return false
+  if (!fold) return segment.startsWith(text, at)
+  for (let i = 0; i < text.length; i++) {
+    const unit = segment.charCodeAt(at + i)
+    const own = text.charCodeAt(i)
+    if (unit !== own && canonical(unit) !== canonical(own)) return false
+  }
+  return true
+}
+
+/**
+ * The span of each param of `parts` in `segment`, each as short as the rest of the segment allows, which is what a lazy
+ * `(.+?)` per param gives; in time linear in the segment, where a backtracking regex takes a power of it.
+ */
+function paramSpans(parts: MixedPart[], segment: string, fold: boolean): Array<[number, number]> | undefined {
+  const length = segment.length
+  const first = parts[0]
+  const last = parts[parts.length - 1]
+  if (typeof first === "string" && !literalAt(segment, first, 0, fold)) return undefined
+  if (typeof last === "string" && !literalAt(segment, last, length - last.length, fold)) return undefined
+  // fits[j][at] is 1 when parts j.. match the segment from `at` to its end.
+  const fits: Uint8Array[] = new Array(parts.length + 1)
+  fits[parts.length] = new Uint8Array(length + 2)
+  fits[parts.length]![length] = 1
+  for (let j = parts.length - 1; j >= 0; j--) {
+    const part = parts[j]!
+    const next = fits[j + 1]!
+    const own = new Uint8Array(length + 2)
+    if (typeof part === "string") {
+      for (let at = 0; at + part.length <= length; at++)
+        if (next[at + part.length] && literalAt(segment, part, at, fold)) own[at] = 1
+    } else {
+      let any = 0
+      for (let at = length - 1; at >= 0; at--) {
+        any |= next[at + 1]!
+        own[at] = any
+      }
+    }
+    fits[j] = own
+  }
+  if (!fits[0]![0]) return undefined
+  const spans: Array<[number, number]> = []
+  let at = 0
+  for (let j = 0; j < parts.length; j++) {
+    const part = parts[j]!
+    if (typeof part === "string") {
+      at += part.length
+      continue
+    }
+    let end = at + 1
+    while (!fits[j + 1]![end]) end++
+    spans.push([at, end])
+    at = end
+  }
+  return spans
+}
+
+/** The span of each param, `undefined` for an optional one left out; `undefined` when the segment does not match. */
+function matchMixed<T>(
+  child: MixedChild<T>,
+  segment: string,
+  fold: boolean,
+): Array<[number, number] | undefined> | undefined {
+  const spans = paramSpans(child.parts, segment, fold)
+  const absent = child.absent
+  if (spans || absent === undefined) return spans
+  return segment.length === absent.length && literalAt(segment, absent, 0, fold) ? [undefined] : undefined
+}
+
+/** `text` lower-cased code unit by code unit, a unit kept where lower-casing would change its length or its match. */
+function lowered(text: string): string {
+  let out = ""
+  for (let i = 0; i < text.length; i++) {
+    const unit = text.charCodeAt(i)
+    const lower = String.fromCharCode(unit).toLowerCase()
+    out += lower.length === 1 && canonical(lower.charCodeAt(0)) === canonical(unit) ? lower : String.fromCharCode(unit)
+  }
+  return out
+}
+
+/** `segment` with the text outside the param spans lower-cased. */
+function foldedSegment(segment: string, spans: ReadonlyArray<[number, number] | undefined>): string {
   let folded = ""
   let at = 0
-  for (const span of match.indices!.slice(1)) {
+  for (const span of spans) {
     if (!span) continue
-    folded += segment.slice(at, span[0]).toLowerCase() + segment.slice(span[0], span[1])
+    folded += lowered(segment.slice(at, span[0])) + segment.slice(span[0], span[1])
     at = span[1]
   }
-  return folded + segment.slice(at).toLowerCase()
+  return folded + lowered(segment.slice(at))
 }
 
 export function createRouter<T>({ caseSensitive = true, ...syntax }: RouterOptions = {}): Router<T> {
@@ -186,10 +257,13 @@ export function createRouter<T>({ caseSensitive = true, ...syntax }: RouterOptio
           node.mixed ??= []
           let child = node.mixed.find((m) => m.key === key)
           if (!child) {
+            const { parts } = segment
+            const optional = parts.some((p) => typeof p !== "string" && p.optional === true)
             child = {
               key,
-              regex: mixedRegex(segment.parts, fold),
-              optional: segment.parts.some((p) => typeof p !== "string" && p.optional === true),
+              parts,
+              absent: optional ? fillMixed(parts, () => undefined) : undefined,
+              optional,
               literalLength: segment.parts.reduce<number>((sum, p) => sum + (typeof p === "string" ? p.length : 0), 0),
               matchers,
               node: createNode(),
@@ -281,13 +355,14 @@ export function createRouter<T>({ caseSensitive = true, ...syntax }: RouterOptio
 
     if (node.mixed && segment !== "") {
       for (const child of node.mixed) {
-        const m = child.regex.exec(segment)
-        if (!m) continue
-        if (child.matchers.some((matcher, i) => matcher && m[i + 1] !== undefined && !matcher(m[i + 1]!))) continue
+        const spans = matchMixed(child, segment, fold)
+        if (!spans) continue
+        const values = spans.map((span) => span && segment.slice(span[0], span[1]))
+        if (child.matchers.some((matcher, i) => matcher && values[i] !== undefined && !matcher(values[i]!))) continue
         const depth = captured.length
-        for (let i = 1; i < m.length; i++) captured.push(m[i])
+        captured.push(...values)
         if (fold) {
-          const text = foldedSegment(segment, m)
+          const text = foldedSegment(segment, spans)
           folded[index] = text === segment ? undefined : text
         }
         const found = walk(child.node, segments, index + 1, captured, folded)

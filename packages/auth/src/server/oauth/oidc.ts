@@ -7,7 +7,7 @@ import {
   type Secret,
   type HamurEvent,
 } from "hamur/server"
-import { timingSafeEqual } from "hamur/server/internal"
+import { timingSafeEqual, DiagnosticError } from "hamur/server/internal"
 import {
   createOAuthHandler,
   noAnswer,
@@ -232,11 +232,12 @@ async function verifyIDToken(
 /** The body of a raw `GET` handler that signs in with any OpenID provider through its discovery document; `user` is the verified ID token's claims. */
 export function oauthOIDC(options: OAuthOIDCOptions): (input: unknown, ctx: HandlerContext) => Promise<unknown> {
   const { issuer } = options
-  if (!isHttps(issuer)) throw new TypeError(`oauthOIDC issuer must be an https URL (got ${JSON.stringify(issuer)})`)
+  if (!isHttps(issuer))
+    throw new DiagnosticError("HAMUR_E5110", `oauthOIDC issuer must be an https URL (got ${JSON.stringify(issuer)})`)
   if (options.scope !== undefined && !isStrings(options.scope))
-    throw new TypeError("oauthOIDC scope must be an array of strings")
+    throw new DiagnosticError("HAMUR_E5110", "oauthOIDC scope must be an array of strings")
   if (options.audiences !== undefined && !isStrings(options.audiences))
-    throw new TypeError("oauthOIDC audiences must be an array of strings")
+    throw new DiagnosticError("HAMUR_E5110", "oauthOIDC audiences must be an array of strings")
   const given = options.scope ?? ["openid", "profile", "email"]
   const scope = given.includes("openid") ? given : ["openid", ...given]
   const audiences = options.audiences ?? []

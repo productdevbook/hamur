@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import type { DatabaseName, DefaultDatabase, Insert, TableName } from "../index.ts"
 import type { Fake } from "./fake.ts"
 
@@ -12,7 +13,8 @@ const defined = new WeakSet<object>()
 export function defineFactory<T extends TableName<C>, C extends DatabaseName = DefaultDatabase>(
   make: (n: number, fake: Fake) => Insert<T, C>,
 ): Factory<T, C> {
-  if (typeof make !== "function") throw new TypeError("defineFactory takes a function (n, fake) => row")
+  if (typeof make !== "function")
+    throw new DiagnosticError("HAMUR_E5526", "defineFactory takes a function (n, fake) => row")
   const factory = Object.freeze({ make })
   defined.add(factory)
   return factory

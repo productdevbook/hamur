@@ -1,4 +1,4 @@
-import { pinnedFetch, readSecret, reasonPhrase, urlProblem } from "hamur/server/internal"
+import { pinnedFetch, readSecret, reasonPhrase, urlProblem, DiagnosticError } from "hamur/server/internal"
 import type { WebhookTarget } from "../types.ts"
 
 const TIMEOUT = 10_000
@@ -12,7 +12,7 @@ function keyOf(secret: string): Uint8Array<ArrayBuffer> {
     const bytes = secret.startsWith(PREFIX) ? atob(secret.slice(PREFIX.length)) : ""
     if (bytes !== "") return Uint8Array.from(bytes, (char) => char.charCodeAt(0))
   } catch {}
-  throw new Error("the webhook secret must be whsec_ followed by the base64 of the key")
+  throw new DiagnosticError("HAMUR_E6815", "the webhook secret must be whsec_ followed by the base64 of the key")
 }
 
 /** The `webhook-signature` of Standard Webhooks: HMAC-SHA256 of `<id>.<timestamp>.<body>`. */
@@ -46,7 +46,7 @@ export async function postWebhook(
   { send = pinnedFetch() ?? fetch, now = Date.now }: { send?: Send; now?: () => number } = {},
 ): Promise<void> {
   const problem = urlProblem(target.url)
-  if (problem !== undefined) throw new Error(`the webhook URL is refused: ${problem}`)
+  if (problem !== undefined) throw new DiagnosticError("HAMUR_E6816", `the webhook URL is refused: ${problem}`)
   const timestamp = Math.floor(now() / 1000)
   const signature = await signWebhook(readSecret(target.secret, "the webhook channel's secret"), id, timestamp, body)
   let response: Response

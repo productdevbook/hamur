@@ -51,6 +51,8 @@ BENCH_MACHINE="Namespace 16 vCPU / 32 GB, Linux x64" bun bench/run.ts all --read
 
 **`large-app`** measures Hamur alone, in React and in Vue, on a generated app of 45,000 files. It measures build rows (cold, warm and after edits), dev rows and SSR rows. Command: `bun bench/run.ts large-app` (`--framework react` or `--framework vue` runs one).
 
+**`bench/brotli.ts`** is a stand-alone script, not a scenario of `run.ts`: it measures `brotliCompressSync` (the call `encode.ts` makes) for HTML and JSON bodies of 10, 50 and 200 KB at brotli qualities 3 to 9 and `BROTLI_PARAM_LGWIN` 16 to 22, one child process per row, and prints CPU time per call, peak RSS and output bytes. Command: `bun bench/brotli.ts`. Run it alone on an otherwise idle machine.
+
 <!-- frameworks:start -->
 
 ## Frameworks

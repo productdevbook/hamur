@@ -5,6 +5,7 @@ import type { ClientComponentSource } from "hamur/adapter"
 import { serverComponentModule } from "hamur/adapter/build"
 import { DiagnosticError } from "hamur/kit"
 import { markdownComponent } from "./markdown-page.ts"
+import { mdx } from "./mdx-page.ts"
 import { optimizeStep } from "./optimize.ts"
 import { qwikHooks, segmentsPlugin } from "./segments.ts"
 import { svgComponent } from "./svg.ts"
@@ -72,6 +73,7 @@ export default defineAdapter({
   resumes: true,
   svgComponent,
   markdownComponent,
+  mdx,
   serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-qwik/component") },
   clientComponent: { module: clientComponentModule },
 })

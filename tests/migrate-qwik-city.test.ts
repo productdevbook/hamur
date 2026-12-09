@@ -6,7 +6,7 @@ import { run, type Io } from "../packages/hamur/src/cli/index.ts"
 import { buildFixture } from "./utils/app.ts"
 
 const FIXTURE = join(import.meta.dir, "fixtures/migrate-qwik-city-in")
-const SUMMARY = /^hamur migrate qwik-city: \d+ uses in 15 files: \d+ same, \d+ manual, \d+ none$/
+const SUMMARY = /^hamur migrate qwik-city: \d+ uses in 16 files: \d+ same, \d+ manual, \d+ none$/
 const made: string[] = []
 
 async function copy(): Promise<string> {
@@ -100,19 +100,17 @@ test("--write --dry-run prints a unified diff and writes nothing", async () => {
     ]),
   )
   expect(out.at(-2)).toMatch(/^would hamur migrate qwik-city: /)
-  expect(out.at(-1)).toMatch(/^would rewrite 10 files, move 10, delete 1; \d+ uses are left to do$/)
+  expect(out.at(-1)).toMatch(/^would rewrite 11 files, move 11, delete 1; \d+ uses are left to do$/)
   expect(await contents(dir)).toEqual(before)
 })
 
-test("the migrated copy builds, and /, /blog/hello and the endpoint answer", async () => {
+test("the migrated copy builds, and /, /docs (the MDX page), /blog/hello and the endpoint answer", async () => {
   const app = await buildFixture("migrate-qwik-city-in", {
     framework: "qwik",
     prepare: async (root) => {
       const { code, err } = await hamur("migrate", "qwik-city", root, "--write")
       expect([code, err]).toEqual([0, []])
       await writeFile(join(root, "hamur.config.ts"), 'export default { framework: "qwik", preset: "bun" };\n')
-      // The `.mdx` page needs `@mdx-js/mdx`, which a fixture does not install.
-      await rm(join(root, "app/pages/docs/index.mdx"))
     },
   })
   const text = (html: string) => html.replace(/<!--.*?-->/g, "")
@@ -123,6 +121,11 @@ test("the migrated copy builds, and /, /blog/hello and the endpoint answer", asy
     expect(html).toContain("Welcome to the Qwik City app")
     expect(html).toContain("Hello, layout")
     expect(html).toContain('href="/docs"')
+    const docs = await app.fetch("/docs", { headers: { accept: "text/html" } })
+    expect(docs.status).toBe(200)
+    const mdx = text(await docs.text())
+    expect(mdx).toMatch(/<h1\b[^>]*>Docs<\/h1>/)
+    expect(mdx).toContain("Hello, mdx")
     const post = await app.fetch("/blog/hello", { headers: { accept: "text/html" } })
     expect(post.status).toBe(200)
     const body = text(await post.text())
