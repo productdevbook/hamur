@@ -123,11 +123,13 @@ export function readServerHTML(app: AppContext, root: ParentNode): void {
   unread.set(app, root)
 }
 
-function serverHTMLUnder(root: ParentNode): Map<string, string> {
-  const found = new Map<string, string>()
+function serverHTMLUnder(root: ParentNode): Map<string, string[]> {
+  const found = new Map<string, string[]>()
   for (const element of root.querySelectorAll("hamur-component[uid]")) {
     const uid = element.getAttribute("uid")!
-    if (!found.has(uid)) found.set(uid, element.innerHTML)
+    const list = found.get(uid)
+    if (list) list.push(element.innerHTML)
+    else found.set(uid, [element.innerHTML])
   }
   return found
 }
@@ -156,7 +158,8 @@ export function setServerPageHTML(app: AppContext, route: string, html: string):
 }
 
 /**
- * The server HTML of the wrapper with this `uid`, once: a wrapper mounted later fetches its HTML. A server-only page (`name`
+ * The server HTML of the wrapper with this `uid`, once per element of that `uid` in document order: a wrapper mounted after the
+ * list is empty fetches its HTML. A server-only page (`name`
  * `page:<route>`) takes the markup its last document gave, every time it mounts, and never fetches.
  */
 export function takeServerHTML(app: AppContext, uid: string, name?: string): string | TrustedHTML | undefined {
@@ -167,9 +170,8 @@ export function takeServerHTML(app: AppContext, uid: string, name?: string): str
   }
   const page = name?.startsWith(PAGE) ? pages.get(app)?.get(name) : undefined
   if (page !== undefined) return trustedHTML(page)
-  const html = app.serverHTML?.get(uid)
+  const html = app.serverHTML?.get(uid)?.shift()
   if (html === undefined) return undefined
-  app.serverHTML!.delete(uid)
   if (name?.startsWith(PAGE)) setServerPageHTML(app, name.slice(PAGE.length), html)
   return trustedHTML(html)
 }
