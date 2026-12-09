@@ -37,6 +37,7 @@ No `hamur deploy` command: it exits 1 for this preset. Zip `.output/server/`, pu
 
 - Does not run: WebSockets and `server.syncedState`, `server.pubsub`, streamed answers, `server.metrics`, image transforms at run time, private `app/env.ts` entries read at run time, Durable Object classes.
 - CloudFront takes at most 1 MB, headers and body together, from an origin-request function; a larger answer becomes a 502.
+- The server output (`.output/server/`, counted by the gzip size of each file) is at most 50 MiB compressed ([source](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html)); `hamur build` warns above it (`HAMUR_W2087`).
 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).
 

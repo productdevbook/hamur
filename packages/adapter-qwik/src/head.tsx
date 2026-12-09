@@ -1,6 +1,6 @@
 import { component$, useId, useServerData, useTask$ } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
-import { sanitizeHead, seoMetaToHead } from "hamur/adapter"
+import { DiagnosticError, sanitizeHead, seoMetaToHead } from "hamur/adapter"
 import type { HeadInput, HeadSafeInput, SeoMetaInput } from "hamur/app"
 import { clientContext, startedClientContext } from "./client-context.ts"
 import { entriesOf, recordServed } from "./head-entries.ts"
@@ -29,7 +29,7 @@ function addHead(input: HeadInput | (() => HeadInput)): void {
     })
   })
   const value = typeof input === "function" ? input() : input
-  if (typeof value.titleTemplate === "function") throw new Error(TEMPLATE_FUNCTION)
+  if (typeof value.titleTemplate === "function") throw new DiagnosticError("HAMUR_E4709", TEMPLATE_FUNCTION)
   const ctx = served ?? startedClientContext()
   if (!ctx) throw clientContext()
   if (!("head" in ctx)) return

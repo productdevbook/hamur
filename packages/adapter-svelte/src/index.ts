@@ -1,7 +1,7 @@
 /// <reference path="./webmcp.d.ts" />
 import { getContext, onDestroy, onMount, untrack } from "svelte"
 import type { AppHooks, WebVitalMetric } from "hamur/app"
-import { whenAppReady } from "hamur/adapter"
+import { DiagnosticError, whenAppReady } from "hamur/adapter"
 import { reportWebVitals, syncedState } from "hamur/app"
 import type { SyncedStateOptions } from "hamur/app"
 import { createSubscriber } from "svelte/reactivity"
@@ -846,7 +846,7 @@ export function useSyncedState<T>(key: string, initial: T, options: SyncedStateO
 
 export function useId(): string {
   const ids = getContext<Ids | undefined>(IDS_KEY)
-  if (!ids) throw new Error("useId() must be called inside a Hamur app")
+  if (!ids) throw new DiagnosticError("HAMUR_E4202", "useId() must be called inside a Hamur app")
   return nextId(ids)
 }
 

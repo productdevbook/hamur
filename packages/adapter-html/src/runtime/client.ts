@@ -1,5 +1,6 @@
 import type { AppContext, HeadEntry } from "hamur/app"
 import {
+  DiagnosticError,
   createAnnouncer,
   createLoadingIndicator,
   createRouteAnnouncer,
@@ -333,7 +334,7 @@ const shown = new WeakMap<AppContext, Map<string, Shown>>()
 export function serverComponent(name: string): (props?: Record<string, unknown>) => string {
   return (props = {}) => {
     const state = currentState()
-    if (!state) throw new Error(`${name}.server must be rendered inside a Hamur app`)
+    if (!state) throw new DiagnosticError("HAMUR_E4501", `${name}.server must be rendered inside a Hamur app`)
     const { app } = state
     const text = isPage(name) ? "" : serverComponentProps(name, props)
     const uid = serverComponentId(name, text)

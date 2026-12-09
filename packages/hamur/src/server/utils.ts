@@ -5,7 +5,7 @@ import { appTarget, isExternal } from "../shared/url.ts"
 import { withOrigin } from "../shared/public-url.ts"
 import { validated, type Validate, type ValueCheck } from "./body.ts"
 import { eventInternals, type RequestIPOptions, type HamurEvent } from "./event.ts"
-import { assertStaticRead } from "./static-guard.ts"
+import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 import type { StandardSchemaV1 } from "./standard-schema.ts"
 
 /** Query parameters as own properties, so `__proto__`, `constructor` or `toString` are plain data. */
@@ -31,13 +31,13 @@ export function getRouterParam(event: HamurEvent, name: string): string | string
 
 export function getRequestHeader(event: HamurEvent, name: string): string | undefined {
   assertStaticRead(event, `the header ${JSON.stringify(name)}`)
-  return event.request.headers.get(name) ?? undefined
+  return requestHeaders(event.request).get(name) ?? undefined
 }
 
 /** All request headers by lower-case name; repeated values are joined by `, `. */
 export function getRequestHeaders(event: HamurEvent): Record<string, string> {
   assertStaticRead(event, "the request headers")
-  return Object.fromEntries(event.request.headers)
+  return Object.fromEntries(requestHeaders(event.request))
 }
 
 /** Response headers; values with CR, LF or NUL throw (Fetch `Headers` validation). */
@@ -98,7 +98,7 @@ export function getRequestIP(event: HamurEvent, options?: RequestIPOptions): str
   if (!Number.isInteger(trustedHops) || trustedHops < 1 || trustedHops > 10)
     throw new TypeError("trustedHops must be an integer from 1 to 10")
   if (options.xForwardedFor) {
-    const entries = (event.request.headers.get("x-forwarded-for") ?? "")
+    const entries = (requestHeaders(event.request).get("x-forwarded-for") ?? "")
       .split(",")
       .map((entry) => entry.trim())
       .filter(Boolean)
@@ -144,9 +144,9 @@ export function getRequestURL(event: HamurEvent): URL {
   const state = eventInternals(event)
   if (state.origin) return withOrigin(url, state.origin)
   if (!state.trustProxy) return url
-  const proto = firstEntry(event.request.headers.get("x-forwarded-proto"))?.toLowerCase()
+  const proto = firstEntry(requestHeaders(event.request).get("x-forwarded-proto"))?.toLowerCase()
   if (proto === "http" || proto === "https") url.protocol = `${proto}:`
-  const host = firstEntry(event.request.headers.get("x-forwarded-host"))
+  const host = firstEntry(requestHeaders(event.request).get("x-forwarded-host"))
   if (host && HOST.test(host) && listedHost(host, state.allowedHosts)) {
     url.host = host
     if (!/:\d+$/.test(host)) url.port = ""

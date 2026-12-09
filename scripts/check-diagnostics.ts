@@ -35,6 +35,8 @@ const HUNDREDS: Array<[string, number]> = [
   ["adapter-solid", 4301],
   ["adapter-preact", 4401],
   ["adapter-html", 4501],
+  ["adapter-angular", 4601],
+  ["adapter-qwik", 4701],
   ["alpine", 5001],
   ["auth", 5101],
   ["blob", 5201],
@@ -54,6 +56,8 @@ const HUNDREDS: Array<[string, number]> = [
   ["vite-compat", 6601],
   ["mail", 6701],
   ["notifications", 6801],
+  ["fumadocs", 6901],
+  ["tailwind", 7001],
 ]
 
 /** A block's numbers run from `from` with no gap. */

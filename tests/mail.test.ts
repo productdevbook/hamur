@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { mkdir, readdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
+import { diagnostic } from "../packages/hamur/src/shared/diagnostic-link.ts"
 import mail from "../packages/mail/src/index.ts"
 import { buildFixture, type Fixture } from "./utils/app.ts"
 
@@ -194,7 +195,7 @@ for (const library of LIBRARIES) {
     if (library === "html") {
       test("useRoute() throws: the html adapter renders a component outside its page tree", async () => {
         expect(await (await app.fetch("/mail/task?template=Route")).text()).toBe(
-          "useRoute() must be called inside a Hamur app",
+          diagnostic("HAMUR_E4501", "useRoute() must be called inside a Hamur app"),
         )
       })
     } else {
