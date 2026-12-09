@@ -1983,10 +1983,6 @@
       "reason": "unreviewed"
     },
     {
-      "message": "The client build lost the chunk graph placeholder.",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`Two client chunks share the name ${file.renamed}: ${name(other)}, ${name(file.path)}`",
       "reason": "unreviewed"
     }

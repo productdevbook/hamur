@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test"
 import { join } from "node:path"
-import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { buildFixture, createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
-import { createContext } from "../build/context.ts"
+import { createContext, type Manifest } from "../build/context.ts"
+import * as buildIds from "./build-id.ts"
 import type { AppContext } from "../app/app.ts"
 import { definePayloadReducer } from "../app/payload.ts"
 import { createError, forbidden, notFound, unauthorized } from "../app/error.ts"
@@ -6921,4 +6922,117 @@ describe("a resumable adapter's document", () => {
     expect(text).toContain('<script type="module" src="/_hamur/e.js"></script>')
     expect(text).not.toContain("__hamur_start")
   })
+})
+
+describe("preloads walked from manifest.chunks", () => {
+  /** A record's list as the manifest held it before `chunks`: each file's static closure, dependencies first and the file last, without the entry. */
+  const listedOf = (manifest: Manifest, js: string[]) => {
+    const { urls, imports } = manifest.chunks!
+    const order: string[] = []
+    for (const url of js) {
+      const seen = new Set<number>()
+      const visit = (at: number) => {
+        if (seen.has(at)) return
+        seen.add(at)
+        for (const to of imports[at]!) visit(to)
+        order.push(urls[at]!)
+      }
+      const at = urls.indexOf(url)
+      if (at === -1) order.push(url)
+      else visit(at)
+    }
+    return order
+  }
+
+  test("every route of basic-react preloads, in its document and its early hints, the URLs and the order the closure lists gave", async () => {
+    const fixture = await buildFixture("basic-react", { config: { server: { earlyHints: true } } })
+    try {
+      const manifest = (await Bun.file(join(fixture.root, ".output/server/manifest.json")).json()) as Manifest
+      expect(manifest.chunks!.urls.length).toBeGreaterThan(Object.keys(manifest.routes).length)
+      for (const [name, record] of Object.entries(manifest.routes)) expect(record.js, name).toHaveLength(1)
+      for (const [name, path] of [
+        ["index", "/"],
+        ["about", "/about"],
+      ] as const) {
+        const expected = [
+          ...new Set([
+            manifest.entry,
+            ...listedOf(manifest, manifest.app!.js),
+            ...listedOf(manifest, manifest.root?.js ?? []),
+            ...listedOf(manifest, manifest.routes[name]!.js),
+          ]),
+        ]
+        expect(expected.length).toBeGreaterThan(2)
+        const response = await fixture.fetch(path, { headers: { accept: "text/html" } })
+        const hints = (response.headers.get("link") ?? "")
+          .split(", ")
+          .filter((link) => link.includes("rel=modulepreload"))
+          .map((link) => link.slice(1, link.indexOf(">")))
+        expect(preloadsOf(await response.text())).toEqual(expected)
+        expect(hints).toEqual(expected)
+      }
+    } finally {
+      await fixture.close()
+    }
+  }, 180_000)
+
+  test("a URL a build:manifest hook added to two records is preloaded once, with no imports", async () => {
+    const handler = createAppHandler({
+      routes: [route("index", "/")],
+      adapter: { render: async () => ({ body: "page" }) } as never,
+      rootId: "r",
+      manifest: {
+        entry: "/_hamur/e.js",
+        css: [],
+        app: { js: ["/_hamur/app.js", "/extra.js"], css: [] },
+        routes: { index: { js: ["/extra.js", "/_hamur/index.js"], css: [] } },
+        chunks: { urls: ["/_hamur/app.js", "/_hamur/index.js", "/_hamur/shared.js"], imports: [[2], [2], []] },
+      },
+    })
+    const html = await (
+      await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))
+    ).text()
+    expect(preloadsOf(html)).toEqual([
+      "/_hamur/e.js",
+      "/_hamur/shared.js",
+      "/_hamur/app.js",
+      "/extra.js",
+      "/_hamur/index.js",
+    ])
+  })
+
+  test("a handler given the build's buildId never hashes the manifest, and the payload carries that id", async () => {
+    const hashed = spyOn(buildIds, "buildIdOf")
+    try {
+      const handler = createAppHandler({
+        routes: [route("index", "/")],
+        adapter: { render: async () => ({ body: "page" }) } as never,
+        rootId: "r",
+        manifest: { entry: "/_hamur/e.js", css: [], routes: { index: { js: [], css: [] } } },
+        buildId: "0123456789abcdef",
+      })
+      const html = await (
+        await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))
+      ).text()
+      expect(html).toMatch(/buildId\W+0123456789abcdef/)
+      expect(hashed).not.toHaveBeenCalled()
+    } finally {
+      hashed.mockRestore()
+    }
+  })
+
+  test("a production build's payload, version file and payload list carry the id of the manifest the build wrote", async () => {
+    const fixture = await buildFixture("basic-react")
+    try {
+      const manifest = await Bun.file(join(fixture.root, ".output/server/manifest.json")).json()
+      const id = await buildIds.buildIdOf(manifest)
+      const html = await (await fixture.fetch("/", { headers: { accept: "text/html" } })).text()
+      expect(html.match(/buildId\W+([0-9a-f]{16})/)?.[1]).toBe(id)
+      expect((await Bun.file(join(fixture.root, ".output/public/_version.json")).json()).buildId).toBe(id)
+      expect((await Bun.file(join(fixture.root, ".output/public/_payloads.json")).json()).buildId).toBe(id)
+      expect(await Bun.file(join(fixture.root, ".output/server/index.mjs")).text()).toContain(`"${id}"`)
+    } finally {
+      await fixture.close()
+    }
+  }, 180_000)
 })
