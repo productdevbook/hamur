@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import {
   childrenOf,
   headingDepth,
@@ -223,7 +224,11 @@ function checkNesting(tree: unknown, file: string | undefined): void {
     }
     if (typeof node !== "object" || node === null || !("props" in node)) continue
     if (depth > MAX_NESTING)
-      throw new Error(`${file ? `${file}: ` : ""}Markdown nests more than ${MAX_NESTING} elements deep`)
+      throw new DiagnosticError(
+        "HAMUR_E1300",
+        `Markdown nests more than ${MAX_NESTING} elements deep`,
+        file ? { at: file } : undefined,
+      )
     stack.push([(node as { props?: { children?: unknown } }).props?.children, depth + 1])
   }
 }

@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../../packages/hamur/src/shared/diagnostic-link.ts"
 import { parseMarkdown, renderMarkdownAst, type ParseMarkdownOptions } from "../../packages/hamur/src/markdown/index.ts"
 import { MARKDOWN_TAGS } from "../../packages/hamur/src/markdown/walk.ts"
 import { DEFAULT_LINK_PROTOCOLS, linkScheme } from "../../packages/hamur/src/shared/url.ts"
@@ -248,7 +249,8 @@ fuzz("markdown", {
       document = await parseMarkdown(source, { ...options, file: "post.md" })
     } catch (error) {
       // Every error parseMarkdown documents starts with the file it is given.
-      if (error instanceof Error && error.constructor === Error && error.message.startsWith("post.md:")) return
+      const documented = error instanceof DiagnosticError || (error instanceof Error && error.constructor === Error)
+      if (documented && error.message.startsWith("post.md:")) return
       throw error
     }
     const html = renderMarkdownAst(document.ast, { html: options.html === true })

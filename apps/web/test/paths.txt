@@ -594,6 +594,8 @@
 /errors/HAMUR_E1297
 /errors/HAMUR_E1298
 /errors/HAMUR_E1299
+/errors/HAMUR_E1300
+/errors/HAMUR_E1301
 /errors/HAMUR_E2001
 /errors/HAMUR_E2002
 /errors/HAMUR_E2003

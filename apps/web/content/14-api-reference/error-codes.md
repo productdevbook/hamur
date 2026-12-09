@@ -561,6 +561,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1297](/errors/HAMUR_E1297) | A log sink file does not default-export defineLogSink |  |
 | [HAMUR_E1298](/errors/HAMUR_E1298) | A highlight language's tokens do not join to the code |  |
 | [HAMUR_E1299](/errors/HAMUR_E1299) | addServer is called by a module without a name |  |
+| [HAMUR_E1300](/errors/HAMUR_E1300) | Markdown nests too deep |  |
+| [HAMUR_E1301](/errors/HAMUR_E1301) | A Markdown frontmatter is not valid YAML |  |
 
 ## Server (2001 – 2999)
 
