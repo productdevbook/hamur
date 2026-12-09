@@ -48,7 +48,7 @@ export const slow = defineHandler({
     event.request.signal.addEventListener("abort", () => (state.aborted = true), { once: true });
     await new Promise((resolve) => setTimeout(resolve, 1500));
     const body = new ReadableStream({
-      pull: (controller) => new Promise((resolve) => setTimeout(() => resolve(controller.enqueue(new TextEncoder().encode("data: tick\\n\\n"))), 100)),
+      pull: (controller) => new Promise((resolve) => setTimeout(() => resolve(state.cancelled || controller.enqueue(new TextEncoder().encode("data: tick\\n\\n"))), 100)),
       cancel: () => void (state.cancelled = true),
     });
     return new Response(body, { headers: { "content-type": "text/event-stream" } });
