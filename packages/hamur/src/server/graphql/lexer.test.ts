@@ -151,7 +151,6 @@ describe("lexer: strings", () => {
     [String.raw`"\x"`, "Invalid character escape sequence"],
     ['"abc', "Unterminated string."],
     ['"a\nb"', "Unterminated string."],
-    ['"a\u0001"', "Invalid character within String: U+0001."],
     ['"\uD83D"', "Invalid character within String"],
   ])("%s is invalid", (source, message) => {
     expect(failure(source).message).toContain(message)
@@ -159,6 +158,11 @@ describe("lexer: strings", () => {
 
   test("a tab is allowed in a string", () => {
     expect(values('"a\tb"')).toEqual(["a\tb"])
+  })
+
+  test("any Unicode scalar value, a control character too, is allowed in a string, a block string and a comment", () => {
+    expect(values('"a\u0000\u0001\u007f" """b\u0001"""')).toEqual(["a\u0000\u0001\u007f", "b\u0001"])
+    expect(kinds("a # \u0000\u0001\nb")).toEqual(["Name", "Name"])
   })
 })
 

@@ -304,6 +304,43 @@ describe("the large app", () => {
   })
 })
 
+describe("the fuzz run", () => {
+  const { workflow } = workflows.find(({ file }) => file === "fuzz.yml")!
+  const check = workflows.find(({ file }) => file === "check.yml")!.workflow
+  const job = workflow.jobs.fuzz! as Job & { "timeout-minutes": number }
+
+  test("runs by hand and on Sundays, never for a pull request or a push", () => {
+    const on = workflow.on as Record<string, unknown>
+    expect(Object.keys(on).sort()).toEqual(["schedule", "workflow_dispatch"])
+    expect(on.schedule).toEqual([{ cron: "0 5 * * 0" }])
+    expect(Object.keys((on.workflow_dispatch as { inputs: object }).inputs)).toEqual(["runs", "seed"])
+  })
+
+  test("reads the repository and nothing else, and runs 100,000 inputs per target from a seed of its own", () => {
+    expect(workflow.permissions).toEqual({ contents: "read" })
+    expect(Object.keys(workflow.jobs)).toEqual(["fuzz"])
+    expect(readsSecret(workflow)).toBe(false)
+    expect(job.env).toEqual({
+      HAMUR_FUZZ_RUNS: "${{ inputs.runs || '100000' }}",
+      HAMUR_FUZZ_SEED: "${{ inputs.seed || github.run_id }}",
+    })
+    expect(job.steps.flatMap(({ run }) => run ?? [])).toEqual([
+      "bun install --frozen-lockfile",
+      "bun test --parallel=4 tests/fuzz",
+    ])
+  })
+
+  test("uses the actions that check.yml pins, and keeps the corpus of a run that failed or was cut off", () => {
+    const pinned = (steps: Step[], name: string) =>
+      steps.flatMap(({ uses }) => (uses?.startsWith(`${name}@`) ? uses : []))
+    for (const name of ["actions/checkout", "oven-sh/setup-bun", "actions/upload-artifact"])
+      expect(pinned(job.steps, name), name).toEqual([pinned(check.jobs.browser!.steps, name)[0]!])
+    const upload = job.steps.find(({ uses }) => uses?.startsWith("actions/upload-artifact@"))!
+    expect(upload.if).toBe("failure() || cancelled()")
+    expect(upload.with).toMatchObject({ path: "tests/fuzz/corpus/", "include-hidden-files": true })
+  })
+})
+
 describe("the benchmark README", () => {
   const { workflow } = workflows.find(({ file }) => file === "bench-readme.yml")!
   const check = workflows.find(({ file }) => file === "check.yml")!.workflow

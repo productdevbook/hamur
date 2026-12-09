@@ -19,6 +19,7 @@ import {
   type Stage,
 } from "./index.ts"
 import type { PipelineFetch } from "./stages.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const page = (name: string, path: string): LazyRoute => ({
   name,
@@ -227,6 +228,16 @@ test("a cross-origin form POST to a stage of its own is refused as the default c
   ).toBe("taken")
 })
 
+test("a fetch that answers something other than a Response fails the request with its code", async () => {
+  const { get, lines } = setup((() => "text") as unknown as PipelineFetch)
+  expect((await get("/", html)).status).toBe(500)
+  expect(
+    lines.some((line) =>
+      line.includes(diagnostic("HAMUR_E2111", "defineServer fetch must answer a Response (got string)")),
+    ),
+  ).toBe(true)
+})
+
 test("a built-in stage entered twice in one pass is refused, and the handler runs once", async () => {
   let runs = 0
   const counted = rawRoutes([
@@ -237,11 +248,15 @@ test("a built-in stage entered twice in one pass is refused, and the handler run
   })
   expect((await twice.get("/api/x", json)).status).toBe(500)
   expect(runs).toBe(1)
-  expect(twice.lines.some((line) => line.includes("staticFiles() ran twice for one request"))).toBe(true)
+  expect(
+    twice.lines.some((line) => line.includes(diagnostic("HAMUR_E2110", "staticFiles() ran twice for one request"))),
+  ).toBe(true)
   const rules = setup(pipeline(routeRules(), routeRules(), serverRoutes(), notFound()), { serverRoutes: counted })
   expect((await rules.get("/api/x", json)).status).toBe(500)
   expect(runs).toBe(1)
-  expect(rules.lines.some((line) => line.includes("routeRules() ran twice for one request"))).toBe(true)
+  expect(
+    rules.lines.some((line) => line.includes(diagnostic("HAMUR_E2110", "routeRules() ran twice for one request"))),
+  ).toBe(true)
 })
 
 test("without serverRoutes() a configured web manifest warns too", async () => {

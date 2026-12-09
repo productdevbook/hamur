@@ -6,6 +6,7 @@ import { dropPrimedReads } from "../app/function-page.ts"
 import { redirect } from "../app/redirect.ts"
 import { defineMiddleware, serverFunctionStub, type Handler } from "../app/server-function.ts"
 import { createError } from "../app/error.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { defineHandler, nameServerFunction } from "./function.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
@@ -380,7 +381,9 @@ test("refresh refuses a POST handler by name", async () => {
   })
   const { send } = app({ [LIST_ID]: other, [ACT_ID]: act })
   await send(ACT_ID)
-  expect(seen).toEqual([new TypeError(`refresh() takes a GET handler; posts.ts#${LIST_ID} is POST`)])
+  expect(seen).toEqual([
+    new DiagnosticError("HAMUR_E2117", `refresh() takes a GET handler; posts.ts#${LIST_ID} is POST`),
+  ])
 })
 
 /** The stub's `fetch`, each answer sent when the test says. */
