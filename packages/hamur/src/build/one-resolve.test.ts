@@ -569,7 +569,7 @@ test(
 const BEFORE_GUARD = new Set(["hamur-import-hooks", "hamur-import-map-externals", "hamur-env"])
 
 test(
-  'over the same tree written with #app/ specifiers and a stylesheet\'s @import "#app/x.css", no #app/ specifier crosses a Hamur onResolve',
+  "over the same tree written with #app/ specifiers and a stylesheet's @import \"#app/x.css\", no #app/ specifier crosses a Hamur onResolve of the client build, and the server's guard sees them",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "hamur-one-resolve-"))
     roots.push(root)
@@ -593,10 +593,15 @@ test(
     await linkPackages(root)
     const hamur = await createContext({ rootDir: root })
     const { crossings } = await countCrossings(() => build(hamur))
+    const client = new Set(
+      crossings.filter((crossing) => crossing.plugin === "hamur-virtual-client").map((crossing) => crossing.build),
+    )
+    expect(client.size).toBeGreaterThan(0)
     const crossed = crossings.filter(
       (crossing) => crossing.hook === "onResolve" && HAMUR.test(crossing.plugin) && crossing.path.startsWith("#app/"),
     )
-    expect(crossed).toEqual([])
+    expect(crossed.filter((crossing) => client.has(crossing.build))).toEqual([])
+    expect(crossed.some((crossing) => crossing.path === "#app/tree/C0")).toBe(true)
     const css = await Array.fromAsync(new Bun.Glob("**/*.css").scan(join(root, ".output/public")))
     const texts = await Promise.all(css.map((file) => Bun.file(join(root, ".output/public", file)).text()))
     expect(texts.some((text) => text.includes("imported-through-app"))).toBe(true)

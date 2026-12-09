@@ -104,6 +104,14 @@ function dropList(hamur: HamurContext | undefined, label: string): string[] {
 /** Every candidate of the list sets `"sideEffects": false` in its latest release, so Bun's automatic mode already covers it. */
 const BUILTIN_OPTIMIZE_IMPORTS: string[] = []
 
+/** `plugins` with their import hooks merged into the fewest registrations, each `{ files }` written from the app's files. */
+export const placedHooks = (
+  hamur: HamurContext,
+  plugins: readonly Bun.BunPlugin[],
+  side: BuildTarget,
+): Bun.BunPlugin[] =>
+  placeImportHooks(plugins, side, (targets: ImportTargets) => new RegExp(importTargets(hamur, targets.files, side)))
+
 /**
  * One `Bun.build`; with `step` it is that step of the build trace, and under `--trace` the plugins of a client or server
  * build have their callbacks timed.
@@ -117,7 +125,6 @@ export async function runBuild(
   const hooks = hamur ? carriedHooks(config.plugins ?? []) : []
   if (!hamur || !hooks.length) return traceBuild(config, label, hamur, step)
   const side: BuildTarget = label === "server" ? "server" : "client"
-  const expand = (targets: ImportTargets) => new RegExp(importTargets(hamur, targets.files, side))
   const before = hooks.map((hook) => [...hookCounts(hook)])
   const counts = () =>
     hooks.map((hook, at): HookCounts => {
@@ -128,7 +135,7 @@ export async function runBuild(
   const args: TraceArgs = {}
   try {
     return await traceBuild(
-      { ...config, plugins: placeImportHooks(config.plugins ?? [], side, expand) },
+      { ...config, plugins: placedHooks(hamur, config.plugins ?? [], side) },
       label,
       hamur,
       step,

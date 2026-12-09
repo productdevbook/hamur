@@ -431,8 +431,10 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       ...(target === "server" || hamur.adapter?.clientComponent ? [`.*\\.client(?:\\.[^./\\\\]+)?$`] : []),
       ...(files.length ? [importTargets(hamur, files, target)] : []),
     ]
+    // The server sees every `#` specifier: a file it refuses by importer may be loaded first through an allowed import, and no list of spellings covers every `imports` target.
+    const hashed = target === "server" ? "#" : "#server(?:/|$)|#hamur/"
     return new RegExp(
-      `^(?:#server(?:/|$)|#hamur/|node:|bun:|.*\\.server(?:\\.[^./\\\\]+)?$|${[...named, ...redirected].join("|")})`,
+      `^(?:${hashed}|node:|bun:|.*\\.server(?:\\.[^./\\\\]+)?$|${[...named, ...redirected].join("|")})`,
       "i",
     )
   }

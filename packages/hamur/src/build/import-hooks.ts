@@ -221,7 +221,7 @@ export function importSpellings(root: string, imports: Record<string, unknown>, 
     const star = key.indexOf("*")
     if (star === -1) {
       const given = resolve(root, target)
-      const places = new Set([given, realOf(given)])
+      const places = new Set([given, realOf(given), join(realOf(dirname(given)), basename(given))])
       if (
         files.some((file) =>
           [...places].some(
@@ -412,15 +412,22 @@ const CARRIED = Symbol("hamur.importHooks")
 const PLACED = Symbol("hamur.importHooksPlaced")
 
 type Carrier = Bun.BunPlugin & { [CARRIED]?: HookRecord }
-type Placed = Bun.BunPlugin & { [PLACED]?: ReadonlySet<HookRecord> }
+type Placed = Bun.PluginBuilder & { [PLACED]?: ReadonlySet<HookRecord> }
 
-/** Whether the `Bun.build` that set up `build` already holds `record`'s hooks in a merged registration. */
-const placedIn = (build: Bun.PluginBuilder, record: HookRecord) =>
-  (build.config?.plugins ?? []).some((plugin) => (plugin as Placed)[PLACED]?.has(record) === true)
+/** `build` that also names the records whose hooks a placed registration holds; read through any proxy a wrapper puts around it. */
+function placedBuilder(build: Bun.PluginBuilder, records: ReadonlySet<HookRecord>): Bun.PluginBuilder {
+  return new Proxy(build, {
+    get(target, key) {
+      if (key === PLACED) return records
+      const value = Reflect.get(target, key)
+      return typeof value === "function" ? value.bind(target) : value
+    },
+  })
+}
 
 /**
  * `plugin` with `hooks` as its `onResolve`s: `placeImportHooks` merges them with the hooks of the plugins next to it; a build
- * that does not place them (Bun's dev bundler) gets them from the plugin's own `setup`, compiled alone.
+ * that does not place them gets them from the plugin's own `setup`, compiled alone.
  */
 export function withImportHooks(plugin: Bun.BunPlugin, hooks: Hooks, side: BuildTarget = "client"): Bun.BunPlugin {
   const record = recordOf(hooks, side)
@@ -428,7 +435,8 @@ export function withImportHooks(plugin: Bun.BunPlugin, hooks: Hooks, side: Build
     ...plugin,
     [CARRIED]: record,
     setup(build) {
-      if (!placedIn(build, record)) for (const own of compileImportHooks(record.hooks, side)) void own.setup(build)
+      if ((build as Placed)[PLACED]?.has(record) !== true)
+        for (const own of compileImportHooks(record.hooks, side)) void own.setup(build)
       return plugin.setup(build)
     },
   } as Carrier
@@ -445,6 +453,7 @@ export const carriedHooks = (plugins: readonly Bun.BunPlugin[]): ImportHook[] =>
 /**
  * `plugins` with the hooks of each run of consecutive plugins that carry import hooks compiled by `compileImportHooks` and
  * registered before the run: no plugin between two hooks of a run registers an `onResolve` of its own, so Bun's order holds.
+ * The hooks are read and compiled at the first `setup`, as a carrier reads its own.
  */
 export function placeImportHooks(
   plugins: readonly Bun.BunPlugin[],
@@ -456,12 +465,24 @@ export function placeImportHooks(
   const flush = () => {
     if (!run.length) return
     const records = new Set(run.map((plugin) => plugin[CARRIED]!))
-    const compiledRun = compileImportHooks(
-      [...records].flatMap((record) => record.hooks),
-      side,
-      expand,
+    let compiledRun: Bun.BunPlugin[] | undefined
+    out.push(
+      {
+        name: "hamur-import-hooks",
+        setup(build) {
+          const compiled = (compiledRun ??= compileImportHooks(
+            [...records].flatMap((record) => record.hooks),
+            side,
+            expand,
+          ))
+          for (const plugin of compiled) void plugin.setup(build)
+        },
+      },
+      ...run.map(({ [CARRIED]: _carried, ...plugin }): Bun.BunPlugin => ({
+        ...plugin,
+        setup: (build) => plugin.setup(placedBuilder(build, records)),
+      })),
     )
-    out.push(...compiledRun.map((plugin): Placed => ({ ...plugin, [PLACED]: records })), ...run)
     run = []
   }
   for (const plugin of plugins) {

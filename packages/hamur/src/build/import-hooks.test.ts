@@ -10,7 +10,9 @@ import {
   idleHookLine,
   importSpellings,
   importTargets,
+  placeImportHooks,
   triePattern,
+  withImportHooks,
   type ImportHook,
 } from "./import-hooks.ts"
 
@@ -93,7 +95,7 @@ test("importSpellings writes the exact and the * keys of package.json imports", 
   )
 })
 
-test("importSpellings reads a target that goes through a symlink as the real file the scan lists", async () => {
+test("importSpellings reads a target that goes through a symlink, with or without its extension, as the real file the scan lists", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "import-spellings-")))
   try {
     await mkdir(join(dir, "linked-package/src"), { recursive: true })
@@ -103,10 +105,14 @@ test("importSpellings reads a target that goes through a symlink as the real fil
     await writeFile(file, "")
     const spellings = importSpellings(
       dir,
-      { "#int": "./node_modules/pkg/src/internal.ts", "#all/*": "./node_modules/pkg/src/*" },
+      {
+        "#int": "./node_modules/pkg/src/internal.ts",
+        "#bare": "./node_modules/pkg/src/internal",
+        "#all/*": "./node_modules/pkg/src/*",
+      },
       [file],
     )
-    expect(spellings.sort()).toEqual(["#all/internal", "#all/internal.ts", "#int"])
+    expect(spellings.sort()).toEqual(["#all/internal", "#all/internal.ts", "#bare", "#int"])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -214,6 +220,30 @@ test("resolve runs only when kind and importer pass, and each hook counts matche
   expect(await callback(args("#y", { kind: "import-rule", importer: "/app/a.ts" }))).toEqual({ path: "/y" })
   expect(hookCounts(css)).toEqual([4, 1, 1])
   expect(hookCounts(later)).toEqual([3, 3, 1])
+})
+
+test("placed hooks register once with { files } expanded, through a wrapper's proxy and a builder without config, as hamur dev's client bundler sets them up", () => {
+  const carrier = withImportHooks(
+    { name: "loads", setup: (build) => void build.onLoad({ filter: /\.css$/ }, () => undefined) },
+    [hook("files", { files: ["/app/app/real.css"] }, "/app/app/swapped.css")],
+  )
+  const wrapped: Bun.BunPlugin = {
+    ...carrier,
+    setup: (build) =>
+      carrier.setup(
+        new Proxy(build, {
+          get(target, key) {
+            const value = Reflect.get(target, key)
+            return typeof value === "function" ? value.bind(target) : value
+          },
+        }),
+      ),
+  }
+  const placed = placeImportHooks([wrapped], "client", () => /^\.\.\/real\.css$/)
+  expect(registrations(placed).map(({ filter }) => String(filter))).toEqual(["/^\\.\\.\\/real\\.css$/"])
+  expect(resolveThrough(placed, args("../real.css"))).toEqual({ path: "/app/app/swapped.css" })
+  expect(placeImportHooks(placed, "client", () => /(?!)/)).toEqual(placed)
+  expect(registrations([wrapped]).length).toBe(1)
 })
 
 test("the idle hook line comes at 1,000 crossings and under 1 % answered", () => {
