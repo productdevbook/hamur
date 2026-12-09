@@ -75,7 +75,7 @@ function strippedETags(header: string, coding: string): string[] {
   )
 }
 
-function compressSync(bytes: Uint8Array, coding: CompressCoding): Uint8Array {
+export function compressSync(bytes: Uint8Array, coding: CompressCoding): Uint8Array {
   if (coding === "gzip") return zlib.gzipSync(bytes)
   if (coding === "deflate") return zlib.deflateSync(bytes)
   if (coding === "zstd") return zstdSync!(bytes)
