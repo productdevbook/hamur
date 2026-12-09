@@ -81,6 +81,37 @@ test("a shared file with precompressed variants, a file a route rule matches, or
   expect(Object.keys(routes)).toEqual(["/_hamur/entry-1.js"])
 })
 
+test("with server.compress, a file of the threshold or more is answered from memory as the handler's compression would answer it", async () => {
+  const shared = {
+    "_hamur/big-1.js": "x".repeat(2000),
+    "_hamur/small-2.js": "y".repeat(10),
+    "_hamur/font-3.woff2": "z".repeat(2000),
+  }
+  const paths = await publicDir(shared, 0)
+  const routes = staticRoutes(option(paths, Object.keys(shared)), fallback, { threshold: 1024, encodings: ["gzip"] })
+  const ask = (path: string, headers: Record<string, string> = {}, method = "GET") =>
+    (routes[path]![method as "GET"] as (request: Request) => Promise<Response>)(
+      new Request(`http://localhost${path}`, { method, headers }),
+    )
+  const plain = await ask("/_hamur/big-1.js")
+  expect([plain.status, plain.headers.get("content-encoding"), (await plain.text()).length]).toEqual([200, null, 2000])
+  const gzipped = await ask("/_hamur/big-1.js", { "accept-encoding": "gzip, br" })
+  const etag = plain.headers.get("etag")!
+  expect([gzipped.status, gzipped.headers.get("content-encoding"), gzipped.headers.get("vary")]).toEqual([
+    200,
+    "gzip",
+    "Accept-Encoding",
+  ])
+  expect(gzipped.headers.get("etag")).toBe(`${etag.slice(0, -1)}-gzip"`)
+  expect(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await gzipped.arrayBuffer())))).toBe("x".repeat(2000))
+  const refused = await ask("/_hamur/big-1.js", { "accept-encoding": "br" })
+  expect(refused.headers.get("content-encoding")).toBeNull()
+  const revalidated = await ask("/_hamur/big-1.js", { "accept-encoding": "gzip", "if-none-match": etag })
+  expect(revalidated.status).toBe(304)
+  expect(routes["/_hamur/small-2.js"]!.GET).toBeInstanceOf(Response)
+  expect(routes["/_hamur/font-3.woff2"]!.GET).toBeInstanceOf(Response)
+})
+
 test("server.staticRoutesMax counts the shared files in their order; 0 or no files registers none", async () => {
   const shared = { "_hamur/entry-1.js": "1234", "_hamur/app-2.js": "123456", "_hamur/app-3.js": "12" }
   const paths = await publicDir(shared, 0)
@@ -112,4 +143,28 @@ test("the shared client files are the entry, then the JS and CSS of the app modu
     "_hamur/app.css",
   ])
   expect(sharedClientFiles({ entry: "", css: [], routes: {} }, "_hamur/")).toEqual([])
+})
+
+test("the shared client files include the chunks the app modules, the plugins and app/app import statically", () => {
+  const url = (name: string) => `/_hamur/${name}`
+  const manifest: Manifest = {
+    publicPath: "/_hamur/",
+    entry: url("entry.js"),
+    css: [url("app.css")],
+    app: { js: [url("modules.js")], css: [] },
+    root: { js: [url("root.js")], css: [] },
+    routes: { index: { js: [url("page.js")], css: [] } },
+    chunks: {
+      urls: [url("modules.js"), url("page.js"), url("react.js"), url("root.js"), url("util.js")],
+      imports: [[4, 2], [2], [], [4], []],
+    },
+  }
+  expect(sharedClientFiles(manifest, "_hamur/")).toEqual([
+    "_hamur/entry.js",
+    "_hamur/util.js",
+    "_hamur/react.js",
+    "_hamur/modules.js",
+    "_hamur/root.js",
+    "_hamur/app.css",
+  ])
 })

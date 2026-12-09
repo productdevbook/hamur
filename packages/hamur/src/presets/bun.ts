@@ -131,7 +131,7 @@ export function serveBun(handler: AppHandler, options: EntryOptions, main: boole
     startPubsub({ url: pubsubUrl(options.pubsub, env), channelPrefix: options.pubsub.channelPrefix, connect: bunRedis })
   const start = () => {
     const { port, hostname, ...rest } = config
-    const routes = options.staticRoutes ? staticRoutes(options.staticRoutes, served.fetch) : {}
+    const routes = options.staticRoutes ? staticRoutes(options.staticRoutes, served.fetch, options.compress) : {}
     let server: Bun.Server<SocketBinding>
     try {
       server = bind({
@@ -188,7 +188,7 @@ export function entryExports(
       const tls = resolveHttps(env, options.https)
       const protocols = resolveProtocols(env, options, { tls, unix: undefined })
       const hostname = host ?? (env.HOST || undefined)
-      const routes = options.staticRoutes ? staticRoutes(options.staticRoutes, served.fetch) : {}
+      const routes = options.staticRoutes ? staticRoutes(options.staticRoutes, served.fetch, options.compress) : {}
       const server = bind({
         port: port ?? (Number(env.PORT) || 3000),
         ...(hostname ? { hostname } : {}),

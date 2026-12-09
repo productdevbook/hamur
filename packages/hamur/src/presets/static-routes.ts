@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { createRouteRules, type RouteRuleTable } from "../shared/route-rules.ts"
-import { staticHeaders } from "../shared/static.ts"
+import { answerFile, staticHeaders } from "../shared/static.ts"
 import type { Manifest } from "../build/context.ts"
+import type { CompressOptions } from "../config/types.ts"
+import { chunkClosure } from "../runtime/chunk-closure.ts"
 import type { PublicAssets } from "./public-assets.ts"
 import type { SocketBinding } from "../server/websocket.ts"
+import { COMPRESSIBLE, compressing } from "./encode.ts"
 
 /** What the bun entry needs to register the shared client files as `Bun.serve` `routes`. */
 export interface StaticRoutesOption {
@@ -43,13 +46,14 @@ function readTable(file: URL): PublicAssets["files"] {
 }
 
 /**
- * The shared client files of a build, by path below the public directory: the client entry, then the JS and the CSS of the app
- * modules, the browser plugins and `app/app`, then the global CSS, each once. A URL outside `publicPath` is left out.
+ * The shared client files of a build, by path below the public directory: the client entry, then the JS, with the files it imports
+ * statically, and the CSS of the app modules, the browser plugins and `app/app`, then the global CSS, each once. A URL outside `publicPath` is left out.
  */
 export function sharedClientFiles(manifest: Manifest, assetsPath: string): string[] {
   const publicPath = manifest.publicPath ?? ""
   const urls = [manifest.entry]
-  for (const group of [manifest.app, manifest.plugins, manifest.root]) if (group) urls.push(...group.js, ...group.css)
+  for (const group of [manifest.app, manifest.plugins, manifest.root])
+    if (group) urls.push(...chunkClosure(manifest, group.js), ...group.css)
   urls.push(...manifest.css)
   const files = new Set<string>()
   for (const url of urls)
@@ -61,9 +65,14 @@ export function sharedClientFiles(manifest: Manifest, assetsPath: string): strin
  * A prebuilt `Response` per shared client file, as the handler's static step would answer a `GET`, up to `max` bytes in total in
  * the order of `files`; every other file stays on the handler. A file outside the assets directory or the table, a file with
  * precompressed variants, an audio or video file, a file a route rule can match, a file whose size is not the table's and a path
- * Bun would read as a pattern stay on the handler too, as does every method but `GET` and `HEAD`.
+ * Bun would read as a pattern stay on the handler too, as does every method but `GET` and `HEAD`. With `compress`, a file the
+ * handler would compress is answered from memory through the same compression, a `Range`, a `304` and `HEAD` as the handler's.
  */
-export function staticRoutes(option: StaticRoutesOption, fallback: Fallback): StaticRoutes {
+export function staticRoutes(
+  option: StaticRoutesOption,
+  fallback: Fallback,
+  compress?: false | CompressOptions,
+): StaticRoutes {
   const routes: StaticRoutes = {}
   if (option.max <= 0 || !option.files.length) return routes
   const rules = option.rules && Object.keys(option.rules).length ? createRouteRules(option.rules) : undefined
@@ -107,7 +116,20 @@ export function staticRoutes(option: StaticRoutesOption, fallback: Fallback): St
     headers.set("content-length", String(asset.size))
     for (const [name, value] of Object.entries(option.securityHeaders)) if (!headers.has(name)) headers.set(name, value)
     const response = new Response(bytes, { headers })
-    const methods: Partial<Record<Bun.Serve.HTTPMethod, Response | Fallback>> = { GET: response, HEAD: response }
+    const compressed =
+      compress && asset.size >= compress.threshold && COMPRESSIBLE.test(headers.get("content-type") ?? "")
+    const compressedAnswer = compress
+      ? compressing(
+          {
+            fetch: (request) =>
+              answerFile(request, { size: asset.size, mtimeMs: 0, open: () => bytes }, new Headers(headers)),
+          },
+          compress,
+        )
+      : undefined
+    const answer: Response | Fallback =
+      compressed && compressedAnswer ? (request) => compressedAnswer.fetch(request) : response
+    const methods: Partial<Record<Bun.Serve.HTTPMethod, Response | Fallback>> = { GET: answer, HEAD: answer }
     for (const method of METHODS) methods[method] = fallback
     routes[`${prefix}${path}`] = methods
   }

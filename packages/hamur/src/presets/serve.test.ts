@@ -1170,12 +1170,18 @@ describe("hashed assets as Bun.serve routes", () => {
       const handled = await answer("handler", path)
       expect([path, routed.status]).toEqual([path, 200])
       expect(routed).toEqual(handled)
-      expect(Object.fromEntries(routed.headers)).toMatchObject({
+      const sent = Object.fromEntries(routed.headers)
+      expect(sent).toMatchObject({
         "cache-control": "public, max-age=31536000, immutable",
-        "content-length": String(routed.body.length),
         "x-content-type-options": "nosniff",
       })
-      expect(Object.fromEntries(routed.headers).etag).toMatch(/^"[0-9a-f]+-[0-9a-f]{16}"$/)
+      if (sent["content-encoding"]) {
+        expect([sent["content-encoding"], sent.vary]).toEqual(["zstd", "Accept-Encoding"])
+        expect(sent.etag).toMatch(/^"[0-9a-f]+-[0-9a-f]{16}-zstd"$/)
+      } else {
+        expect(sent["content-length"]).toBe(String(routed.body.length))
+        expect(sent.etag).toMatch(/^"[0-9a-f]+-[0-9a-f]{16}"$/)
+      }
     }
   })
 

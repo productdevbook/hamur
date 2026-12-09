@@ -6,7 +6,7 @@ import type { CompressCoding, CompressOptions } from "../config/types.ts"
 import { isBufferedBody, isReadyBody } from "../server/handler.ts"
 import type { AppHandler } from "./bun.ts"
 
-const COMPRESSIBLE =
+export const COMPRESSIBLE =
   /^(text\/|application\/(javascript|x-javascript|json|ld\+json|manifest\+json|xml|x-ndjson|wasm|vnd\.ms-fontobject|[\w.-]+\+(json|xml))|image\/(svg\+xml|x-icon|vnd\.microsoft\.icon)|font\/(ttf|otf))/
 const NO_BODY = new Set([101, 204, 205, 206, 304])
 
