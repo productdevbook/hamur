@@ -95,7 +95,7 @@ describe("hamur init", () => {
 
       const home = await get("/")
       expect(home.status).toBe(200)
-      expect(await home.text()).toContain(`<h1>${library}-app</h1>`)
+      expect(await home.text()).toMatch(new RegExp(`<h1[^>]*>${library}-app</h1>`))
 
       const post = await get("/blog/hello")
       expect(post.status).toBe(200)
