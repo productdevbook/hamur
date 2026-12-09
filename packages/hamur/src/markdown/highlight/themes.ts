@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../../shared/diagnostics.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import type { TokenKind } from "./tokens.ts"
 
 /** `markdown.highlight.theme`: the shipped theme for light schemes and, optionally, for dark ones. */

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { diagnostic } from "hamur/server/internal"
 import { ensureBlob } from "./ensure.ts"
 
 const file = (size: number, type: string) => new Blob([new Uint8Array(size)], { type })
@@ -52,7 +53,9 @@ test("types take a MIME type or a top-level type; parameters and case are ignore
 })
 
 test("without maxSize or types, or with a wrong size, it is a TypeError", () => {
-  expect(() => ensureBlob(file(1, "image/png"), {})).toThrow(new TypeError("ensureBlob needs maxSize or types"))
+  expect(() => ensureBlob(file(1, "image/png"), {})).toThrow(
+    diagnostic("HAMUR_E5207", "ensureBlob needs maxSize or types"),
+  )
   expect(() => ensureBlob(file(1, "image/png"), { maxSize: "8 mb" as never })).toThrow(
     'ensureBlob maxSize must be a number of bytes or a size such as "8MB" (got "8 mb")',
   )

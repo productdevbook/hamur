@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import {
   childrenOf,
   headingDepth,
@@ -65,6 +65,8 @@ const MARK = `\n\n${INLINE_CLOSE}\n\n`
 const WORD = /[\p{L}\p{N}]+/gu
 const REFERENCES = new Map<string, string>()
 const ABSOLUTE = /^(?:[a-z][a-z\d+.-]*:|\/|#)/i
+/** Nested lists and quotes have no limit in `Bun.markdown`; the AST is read by recursion, which a deeper tree overflows. */
+const MAX_NESTING = 1000
 
 /** Parses Markdown into the Markdown AST and the fields derived from it; runs where `Bun.markdown` exists. */
 export function parseMarkdown(source: string, options: ParseMarkdownOptions = {}): Promise<MarkdownDocument> {
@@ -123,7 +125,11 @@ export async function parseMarkdownWith(
     inline: (index: number) => inlineNodes(index),
     lines,
   }
-  const segment = (text: string): MdNode[] => walk(markdown.react(text, MARKERS, bunOptions), context)
+  const segment = (text: string): MdNode[] => {
+    const tree = markdown.react(text, MARKERS, bunOptions)
+    checkNesting(tree, options.file)
+    return walk(tree, context)
+  }
   const definitions = scanned.definitions
   const carry = definitions !== "" && scanned.parts.some((part) => typeof part !== "string")
   const inlineNodes = (index: number): MdNode[] => {
@@ -207,6 +213,25 @@ export async function parseMarkdownWith(
   }
   if (options.headingLinks) addHeadingLinks(ast, options.headingLinks, options.headingLinkDepth ?? HEADING_LINK_DEPTH)
   return document
+}
+
+function checkNesting(tree: unknown, file: string | undefined): void {
+  const stack: Array<[node: unknown, depth: number]> = [[tree, 0]]
+  while (stack.length > 0) {
+    const [node, depth] = stack.pop()!
+    if (Array.isArray(node)) {
+      for (const child of node) stack.push([child, depth])
+      continue
+    }
+    if (typeof node !== "object" || node === null || !("props" in node)) continue
+    if (depth > MAX_NESTING)
+      throw new DiagnosticError(
+        "HAMUR_E1300",
+        `Markdown nests more than ${MAX_NESTING} elements deep`,
+        file ? { at: file } : undefined,
+      )
+    stack.push([(node as { props?: { children?: unknown } }).props?.children, depth + 1])
+  }
 }
 
 /** An `a` whose `href` is absolute `http(s)` with another origin than `siteUrl` (any, without it) gets `target` and `rel`. */

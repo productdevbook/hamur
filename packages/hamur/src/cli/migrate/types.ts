@@ -26,7 +26,8 @@ export type Rewrite =
   | { kind: "import"; from: string; name?: string; below?: true }
   | { kind: "add-import"; from: string }
   | { kind: "key"; to: string }
-  | { kind: "move"; to: string }
+  /** `transform` also runs over the file, for the files it creates. */
+  | { kind: "move"; to: string; transform?: string }
   /** A `file` row's file: `--write` deletes it. */
   | { kind: "delete" }
   | { kind: "transform"; name: string }

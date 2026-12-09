@@ -7,7 +7,7 @@ import loaders, { routes as routeLoaders } from "#hamur/i18n/loaders"
 import { aliases, copies, domains, missing, routes, server as serverRoutes } from "#hamur/i18n/routes"
 import { serverCatalog } from "./catalog-loader.ts"
 import { applyLocaleHead, commitLocaleHead } from "./head.ts"
-import { i18nLinkResolver } from "./link.ts"
+import { i18nLinkResolver, serverRouteMatcher } from "./link.ts"
 import { createI18nRuntime, forApp, loadRuntime, readsRequestLocale, routeBaseName } from "./locale.ts"
 import { loadAllMessages, messageStore, preloadCatalog, preloadMessages } from "./messages.ts"
 
@@ -25,6 +25,7 @@ const i18n = createI18nRuntime({
   missing,
   ...(domains ? { domains } : {}),
 })
+const serverMatcher = serverRouteMatcher(serverRoutes)
 messageStore.install(loaders, chunks, routeLoaders)
 
 export default definePlugin(async (app) => {
@@ -64,6 +65,6 @@ export default definePlugin(async (app) => {
     applyLocaleHead(app, route)
   })
   app.hooks.hook("page:finish", () => commitLocaleHead(app))
-  if (options.localizeLinks) addLinkResolver(app, i18nLinkResolver(runtime, serverRoutes))
+  if (options.localizeLinks) addLinkResolver(app, i18nLinkResolver(runtime, serverMatcher))
   return { provide: { i18n: runtime } }
 })

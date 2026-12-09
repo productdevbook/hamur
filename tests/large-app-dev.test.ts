@@ -78,7 +78,7 @@ for (const framework of ["react", "vue"] as const) {
       await rm(root, { recursive: true, force: true })
     })
 
-    for (const kind of ["leaf", "util"] as const)
+    for (const kind of ["leaf", "util", "layout"] as const)
       test(
         `an edit of the ${kind} file reaches the page the server renders and the client bundle`,
         async () => {

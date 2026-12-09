@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 export interface SplitFrontmatter {
   frontmatter: Record<string, unknown>
   /** The source with the frontmatter lines blanked, so line numbers stay those of the file. */
@@ -32,10 +32,12 @@ export function splitFrontmatter(
   try {
     value = parseYaml(yaml)
   } catch (error) {
+    const line = errorLine(yaml, parseYaml)
+    const where = line === undefined ? file : at(file, line + 1).slice(0, -2)
     throw new DiagnosticError(
-      "HAMUR_E1317",
+      "HAMUR_E1301",
       `frontmatter: ${(error as Error).message}`,
-      atOf(at(file, errorLine(yamlLines, parseYaml) + 1)),
+      where ? { at: where } : undefined,
     )
   }
   if (value === null || value === undefined) value = {}
@@ -60,13 +62,27 @@ export function splitFrontmatter(
   }
 }
 
-/** Bun.YAML's errors carry no position: the failing line is the one after the longest prefix that parses. */
-function errorLine(lines: string[], parseYaml: (text: string) => unknown): number {
+/** The most text the search for an error's line may parse, summed over the prefixes it tries. */
+const SEARCH_BUDGET = 4_000_000
+
+/**
+ * Bun.YAML's errors carry no position: the failing line is the one after the longest prefix that parses. Whether a
+ * prefix parses is not monotone (one ending inside a `[` list fails), so every prefix is tried; `undefined` when that
+ * would parse more than `SEARCH_BUDGET` characters.
+ */
+function errorLine(yaml: string, parseYaml: (text: string) => unknown): number | undefined {
+  const ends: number[] = []
+  let total = 0
+  for (let at = yaml.indexOf("\n"); at !== -1; at = yaml.indexOf("\n", at + 1)) {
+    ends.push(at)
+    total += at
+    if (total > SEARCH_BUDGET) return undefined
+  }
   let parsed = 0
-  for (let count = 1; count < lines.length; count++) {
+  for (const [index, end] of ends.entries()) {
     try {
-      parseYaml(lines.slice(0, count).join("\n"))
-      parsed = count
+      parseYaml(yaml.slice(0, end))
+      parsed = index + 1
     } catch {}
   }
   return parsed + 1

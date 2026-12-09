@@ -23,6 +23,7 @@ import type { LazyServerRoute } from "./routes.ts"
 import type { StandardSchemaV1 } from "./standard-schema.ts"
 import { MAX_QUEUED_MESSAGES, socketHandlers, type PlatformSocket } from "./websocket.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 const numbers: StandardSchemaV1<{ a: number; b: number }> = {
   "~standard": {
@@ -309,8 +310,8 @@ describe("jsonRpc definition errors", () => {
     "jsonRpc cannot be used with handler, input, output, raw, status, events, cache, prerender, batch or live: its methods answer"
   const schema = { "~standard": { version: 1, vendor: "test", validate: (value: unknown) => ({ value }) } }
 
-  test("each misuse throws a TypeError with its message", () => {
-    expect(define({ jsonRpc: { methods } })).toThrow(new TypeError("jsonRpc needs a route"))
+  test("each misuse throws a coded error with its message", () => {
+    expect(define({ jsonRpc: { methods } })).toThrow(new DiagnosticError("HAMUR_E2093", "jsonRpc needs a route"))
     for (const key of [
       { handler: () => 1 },
       { input: schema },
@@ -323,14 +324,16 @@ describe("jsonRpc definition errors", () => {
       { batch: true },
       { live: true },
     ]) {
-      expect(define({ route: "/rpc", jsonRpc: { methods }, ...key })).toThrow(new TypeError(ANSWER))
+      expect(define({ route: "/rpc", jsonRpc: { methods }, ...key })).toThrow(
+        new DiagnosticError("HAMUR_E2092", ANSWER),
+      )
     }
     for (const method of ["GET", "PUT"])
       expect(define({ route: "/rpc", method, jsonRpc: { methods } })).toThrow(
-        new TypeError('jsonRpc needs method "POST"'),
+        new DiagnosticError("HAMUR_E2091", 'jsonRpc needs method "POST"'),
       )
     expect(define(methodsOf({ add: () => 1 }))).toThrow(
-      new TypeError('jsonRpc method "add" must be a handler made with defineHandler'),
+      new DiagnosticError("HAMUR_E2098", 'jsonRpc method "add" must be a handler made with defineHandler'),
     )
     const socket = defineHandler({ route: "/ws", websocket: {} })
     const routed = defineHandler({ route: "/x", handler: () => 1 })
@@ -338,7 +341,10 @@ describe("jsonRpc definition errors", () => {
     const batched = defineHandler({ batch: true, handler: (inputs: unknown[]) => inputs })
     for (const fn of [socket, routed, raw, batched, rpc])
       expect(define(methodsOf({ add: fn }))).toThrow(
-        new TypeError('jsonRpc method "add" cannot have route, raw, websocket, batch, live or jsonRpc'),
+        new DiagnosticError(
+          "HAMUR_E2092",
+          'jsonRpc method "add" cannot have route, raw, websocket, batch, live or jsonRpc',
+        ),
       )
     for (const [size, shown] of [
       [0, "0"],
@@ -347,11 +353,14 @@ describe("jsonRpc definition errors", () => {
       ["5", '"5"'],
     ] as const) {
       expect(define({ route: "/rpc", jsonRpc: { methods, maxBatchSize: size } })).toThrow(
-        new TypeError(`jsonRpc maxBatchSize must be a positive integer (got ${shown})`),
+        new DiagnosticError("HAMUR_E2099", `jsonRpc maxBatchSize must be a positive integer (got ${shown})`),
       )
     }
     expect(define({ route: "/rpc/ws", websocket: { message() {} }, jsonRpc: { methods } })).toThrow(
-      new TypeError("websocket message cannot be used with jsonRpc: the methods answer each message"),
+      new DiagnosticError(
+        "HAMUR_E2092",
+        "websocket message cannot be used with jsonRpc: the methods answer each message",
+      ),
     )
     expect(define({ route: "/rpc/ws", websocket: { orign: "any" }, jsonRpc: { methods } })).toThrow(
       'websocket key "orign" is not a key',

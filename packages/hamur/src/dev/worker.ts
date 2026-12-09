@@ -40,8 +40,9 @@ import {
 } from "./protocol.ts"
 
 const post = (message: WorkerMessage) => process.send!(message)
-/** `ssr-process.ts` gets the build's entry as its first argument; the chunks and their maps sit next to it. */
-const chunkDir = process.argv[2] ? dirname(process.argv[2]) : undefined
+/** `ssr-process.ts` gets the generation's entry as its first argument and the folder of the source maps as its second. */
+const generationDir = process.argv[2] ? dirname(process.argv[2]) : undefined
+const chunkDir = process.argv[3] ?? generationDir
 
 const OVERLAY_LOG_LINES = 50
 
@@ -152,7 +153,7 @@ export function listen(
       }).check,
     )
   }
-  const patchFile = chunkDir && join(chunkDir, PUBLIC_PATCH_FILE)
+  const patchFile = generationDir && join(generationDir, PUBLIC_PATCH_FILE)
   if (patchFile && existsSync(patchFile))
     applyPublicPatches(
       [options.runtimeConfig?.public as Record<string, unknown> | undefined, options.config?.public],
@@ -227,6 +228,8 @@ export function listen(
     void Promise.race([stopped, Bun.sleep(3000)]).finally(() => process.exit(0))
   })
   const sockets = new Map<number, PlatformSocket>()
+  /** The body of each answer still being relayed, by request id: `pull` reads it once, `cancel` drops it. */
+  const bodies = new Map<number, { pull(): Promise<void>; cancel(): void }>()
   const command = (message: SocketCommand) => post(message)
 
   function relayed(socket: number, data: SocketBinding): PlatformSocket {
@@ -239,7 +242,13 @@ export function listen(
 
   async function request(data: WorkerRequest): Promise<void> {
     const proxy = await bindings
-    const request = new Request(data.url, { method: data.method, headers: data.headers, body: data.body })
+    const gone = new AbortController()
+    const request = new Request(data.url, {
+      method: data.method,
+      headers: data.headers,
+      body: data.body,
+      signal: gone.signal,
+    })
     const store: { tags: string; error?: unknown } = { tags: data.clientTags }
     let upgrade: WorkerResponse["upgrade"]
     const platform = {
@@ -275,21 +284,46 @@ export function listen(
       }
     }
     if (id) response = await withRequestIdMeta(response, id)
-    const body = await response.arrayBuffer()
     const message: WorkerResponse = {
       id: data.id,
       status: response.status,
       headers: [...response.headers],
-      body,
       ...(upgrade ? { upgrade } : {}),
       ...(error ? { error } : {}),
     }
+    const body = upgrade || data.method === "HEAD" ? null : response.body
+    if (!body) {
+      void response.body?.cancel().catch(() => {})
+      post({ ...message, body: null })
+      return
+    }
+    const reader = body.getReader()
+    bodies.set(data.id, {
+      async pull() {
+        try {
+          const { done, value } = await reader.read()
+          if (!done) return void post({ id: data.id, chunk: value })
+          bodies.delete(data.id)
+          post({ id: data.id, end: true })
+        } catch (thrown) {
+          bodies.delete(data.id)
+          post({ id: data.id, end: true, failed: thrown instanceof Error ? thrown.message : String(thrown) })
+        }
+      },
+      cancel() {
+        bodies.delete(data.id)
+        gone.abort()
+        void reader.cancel().catch(() => {})
+      },
+    })
     post(message)
   }
 
   watchEnqueued((enqueued) => post({ enqueued }))
   const scheduler = devSchedules(schedules)
   process.on("message", async (data: RunnerMessage) => {
+    if ("pullResponse" in data) return bodies.get(data.pullResponse)?.pull()
+    if ("cancelResponse" in data) return bodies.get(data.cancelResponse)?.cancel()
     if ("cancelTaskRun" in data) {
       const cancelled = cancelTaskRun(data.cancelTaskRun)
       taskRuns.flush()

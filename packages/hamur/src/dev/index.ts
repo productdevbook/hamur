@@ -18,6 +18,7 @@ import { CLEAR_TERMINAL, openTarget } from "./shortcuts.ts"
 import { devCertDir, usesDevCertificate } from "./tls.ts"
 import { devKeyWarnedFile } from "./ssr.ts"
 import { completeDevLock, removeDevLock, takeDevLock, type DevLock } from "./lock.ts"
+import { cpuProfArgs } from "../cli/cpu-prof.ts"
 import {
   createDevToken,
   DEPENDENCY_FILES,
@@ -281,7 +282,7 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
           const port = options.port === 0 && url !== undefined ? Number(new URL(url).port) : options.port
           const inspect = options.inspect && brkSpawned ? { ...options.inspect, brk: false } : options.inspect
           if (stopping) return 0
-          child = Bun.spawn([process.execPath, `--config=${bunfig}`, RUNNER], {
+          child = Bun.spawn([process.execPath, ...cpuProfArgs(options.cpuProf), `--config=${bunfig}`, RUNNER], {
             cwd: rootDir,
             env: {
               ...env,

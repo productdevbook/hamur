@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../../shared/diagnostics.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { childrenOf, type MdElement, type MdNode, type MdRoot } from "../ast.ts"
 import { atOf } from "../frontmatter.ts"
 import type { MarkdownOptions } from "../options.ts"

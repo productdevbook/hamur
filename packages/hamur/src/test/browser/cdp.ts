@@ -120,6 +120,8 @@ export class CDPSession {
 }
 
 export interface Chrome {
+  /** The browser's DevTools WebSocket URL. */
+  url: string
   connection: CDPConnection
   output(): string
   close(): Promise<void>
@@ -145,6 +147,10 @@ export async function launchChrome(executable: string, timeout = 20_000): Promis
       "--disable-component-update",
       "--disable-sync",
       "--mute-audio",
+      // Every test page is a tab, and a tab behind another gets no animation frames to settle on.
+      "--disable-renderer-backgrounding",
+      "--disable-background-timer-throttling",
+      "--disable-backgrounding-occluded-windows",
       // A static SPA opened from file:// loads its module scripts from file://, which Chrome refuses without it.
       "--allow-file-access-from-files",
       ...(process.platform === "linux" ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
@@ -157,9 +163,9 @@ export async function launchChrome(executable: string, timeout = 20_000): Promis
     forgetProfile()
   }
   let connection: CDPConnection
+  let url: string | undefined
   try {
     const end = Date.now() + timeout
-    let url: string | undefined
     while (!url) {
       url = /DevTools listening on (ws:\/\/\S+)/.exec(child.output())?.[1]
       if (url) break
@@ -186,6 +192,7 @@ export async function launchChrome(executable: string, timeout = 20_000): Promis
     throw error
   }
   return {
+    url: url!,
     connection,
     output: () => child.output(),
     close: async () => {

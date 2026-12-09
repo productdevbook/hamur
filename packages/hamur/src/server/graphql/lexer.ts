@@ -172,19 +172,13 @@ export function createLexer(source: string, options: LexerOptions = {}): Lexer {
     lineStart = pos
   }
 
+  /** A string or comment holds any Unicode scalar value, control characters too; only a lone surrogate is invalid. */
   function checkCharacter(context: string) {
     const c = source.charCodeAt(pos)
-    if ((c < 0x20 && c !== 9) || isLowSurrogate(c)) {
+    if (isLowSurrogate(c) || (isHighSurrogate(c) && !isLowSurrogate(source.charCodeAt(pos + 1)))) {
       fail(`Invalid character within ${context}: ${describeChar(source, pos)}.`, pos)
     }
-    if (isHighSurrogate(c)) {
-      if (!isLowSurrogate(source.charCodeAt(pos + 1))) {
-        fail(`Invalid character within ${context}: ${describeChar(source, pos)}.`, pos)
-      }
-      pos += 2
-    } else {
-      pos++
-    }
+    pos += isHighSurrogate(c) ? 2 : 1
   }
 
   function readDigits() {

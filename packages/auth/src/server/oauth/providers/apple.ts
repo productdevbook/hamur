@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import { signJWT, type HandlerContext, type JWTPayload, type Secret } from "hamur/server"
 import { APPLE_ORIGIN } from "./catalog.ts"
 import { idTokenClaims, presetHandler, type OAuthPreset, type OAuthPresetBaseOptions } from "./preset.ts"
@@ -30,7 +31,10 @@ async function importPrivateKey(pem: string): Promise<CryptoKey> {
   try {
     der = Uint8Array.from(atob(body), (char) => char.charCodeAt(0))
   } catch {
-    throw new TypeError("@hamur/auth: oauthApple privateKey must be a PKCS #8 PEM key (the .p8 file)")
+    throw new DiagnosticError(
+      "HAMUR_E5110",
+      "@hamur/auth: oauthApple privateKey must be a PKCS #8 PEM key (the .p8 file)",
+    )
   }
   return crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"])
 }

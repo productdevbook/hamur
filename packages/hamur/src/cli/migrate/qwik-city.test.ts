@@ -133,8 +133,8 @@ test("--write on migrate-qwik-city-in gives migrate-qwik-city-out byte for byte"
     err: (line) => err.push(line),
   })
   expect([code, err]).toEqual([0, []])
-  expect(out[0]).toMatch(/^hamur migrate qwik-city: \d+ uses in 15 files: \d+ same, \d+ manual, \d+ none$/)
-  expect(out[1]).toMatch(/^Rewrote 10 files, moved 10, deleted 1; \d+ uses are left to do \(hamur-migration\.md\)$/)
+  expect(out[0]).toMatch(/^hamur migrate qwik-city: \d+ uses in 16 files: \d+ same, \d+ manual, \d+ none$/)
+  expect(out[1]).toMatch(/^Rewrote 11 files, moved 11, deleted 1; \d+ uses are left to do \(hamur-migration\.md\)$/)
   const written = await files(dir)
   expect(written["hamur-migration.md"]).toContain("| done |")
   delete written["hamur-migration.md"]
@@ -155,6 +155,7 @@ test("a route moves under app/pages with its folders, a layout becomes the defau
   })
   const { changes } = await planApp(dir, qwikCity)
   expect(Object.fromEntries(changes.map((change) => [change.path, change.to]))).toEqual({
+    "app/utils/menu.ts": "app/utils/menu.ts",
     "src/components/button.tsx": "app/components/button.tsx",
     "src/routes/(app)/dash/index.jsx": "app/pages/(app)/dash/index.jsx",
     "src/routes/docs/[...rest]/index.tsx": "app/pages/docs/[...rest]/index.tsx",
@@ -165,6 +166,23 @@ test("a route moves under app/pages with its folders, a layout becomes the defau
     "src/routes/layout.tsx": "app/layouts/default.tsx",
     "src/routes/menu.md": "app/content/menus/index.md",
   })
+})
+
+test("a menu.md writes app/utils/menu.ts once, with the text of the sample, and an app that has the file keeps it", async () => {
+  const sample = await Bun.file(join(ROOT, "apps/web/samples/qwik-city/menu.ts")).text()
+  const dir = await tree({ "src/routes/menu.md": "# A\n", "src/routes/docs/menu.md": "# B\n" })
+  const { changes } = await planApp(dir, qwikCity)
+  expect(changes.filter((change) => change.path === "app/utils/menu.ts").map((change) => change.after)).toEqual([
+    sample,
+  ])
+  const taken = await tree({ "src/routes/menu.md": "# A\n", "app/utils/menu.ts": "export const mine = 1\n" })
+  const kept = await planApp(taken, qwikCity)
+  expect(kept.changes.filter((change) => change.path === "app/utils/menu.ts")).toEqual([])
+  expect(kept.migration.uses.find((use) => use.path === "src/routes/menu.md")?.note).toBe(
+    "app/utils/menu.ts already exists; move it by hand",
+  )
+  const none = await planApp(await tree({ "src/routes/index.tsx": "" }), qwikCity)
+  expect(none.changes.some((change) => change.path === "app/utils/menu.ts")).toBe(false)
 })
 
 test("a named layout, a page that names its layout, a plugin and the root component are reported and not moved", async () => {
@@ -706,4 +724,9 @@ test("a loader takes the type declarations it uses into its handler, and one tha
   ).toBe(
     "the loader reads `import.meta.glob`, whose paths are relative to the page and which, for `.mdx` files, pulls every page into the handler; write the handler by hand",
   )
+})
+
+test("the menu reader that --write writes is the text of the type-checked sample", async () => {
+  const sample = await Bun.file(join(ROOT, "apps/web/samples/qwik-city/menu.ts")).text()
+  expect((await import("./qwik-menu.ts")).MENU_READER).toBe(sample)
 })

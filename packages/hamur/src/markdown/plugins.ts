@@ -1,5 +1,5 @@
-import { DiagnosticError } from "../shared/diagnostics.ts"
-import { childrenOf, type MdElement, type MdNode, type MdProps, type MdRoot } from "./ast.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { childrenOf, textOf, type MdElement, type MdNode, type MdProps, type MdRoot } from "./ast.ts"
 import { atOf } from "./frontmatter.ts"
 import { fenceMeta, preProps } from "./walk.ts"
 
@@ -375,7 +375,11 @@ function mdastToNode(node: UnistNode): MdNode {
       const meta = typeof node.meta === "string" && node.meta !== "" ? node.meta : undefined
       return element(
         "pre",
-        preProps(typeof node.lang === "string" ? node.lang : "", meta === undefined ? undefined : fenceMeta(meta)),
+        preProps(
+          typeof node.lang === "string" ? node.lang : "",
+          meta === undefined ? undefined : fenceMeta(meta),
+          value,
+        ),
         [value ? ["code", {}, value] : ["code", {}]],
       )
     }
@@ -532,7 +536,10 @@ function preFromHast(node: UnistNode, properties: Record<string, unknown>): MdEl
   }
   return [
     "pre",
-    { ...preProps(language, meta === undefined ? undefined : fenceMeta(meta)), ...propsFromHast(properties) },
+    {
+      ...preProps(language, meta === undefined ? undefined : fenceMeta(meta), children.map(textOf).join("")),
+      ...propsFromHast(properties),
+    },
     ...children,
   ]
 }

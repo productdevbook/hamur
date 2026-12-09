@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
+import { diagnostic } from "hamur/server/internal"
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -35,4 +36,20 @@ test("a missing outbox is empty", async () => {
   const dir = join(await outbox(), "none")
   expect(await sentMail({ dir })).toEqual([])
   await clearSentMail({ dir })
+})
+
+test("sentMail outside a test app throws HAMUR_E6716", async () => {
+  const target = process.env.HAMUR_TEST_TARGET
+  process.env.HAMUR_TEST_TARGET = "none"
+  try {
+    await expect(sentMail()).rejects.toThrow(
+      diagnostic(
+        "HAMUR_E6716",
+        "@hamur/mail/test: no outbox to read; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
+      ),
+    )
+  } finally {
+    if (target === undefined) delete process.env.HAMUR_TEST_TARGET
+    else process.env.HAMUR_TEST_TARGET = target
+  }
 })

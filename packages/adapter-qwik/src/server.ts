@@ -82,9 +82,18 @@ async function toText(ctx: RenderContext, extra: Partial<RenderToStreamOptions> 
   return html
 }
 
+/** The keys of the async data entries running now, but a `lazy` entry's. */
+const runningData = (ctx: RenderContext): string[] =>
+  ctx.app.asyncData
+    .keys()
+    .filter((key) => ctx.app.asyncData.get(key)?.status === "pending" && !ctx.app.asyncData.isLazy(key))
+
 /**
- * The body as a stream once Qwik flushed for the first time. A render that fails before it, or whose error no boundary
- * shows before it, throws here, so the core answers with its error page or the redirect; Qwik's further output is dropped.
+ * The body as a stream from Qwik's first write, held while the render waits on async data: the status and the boundaries
+ * the data leads to (a catch-all page that finds no entry) still set the answer. A write while the data it held for still
+ * runs means the render does not wait on that data, and ends the hold. A render that fails before the answer, or whose error
+ * no boundary shows before it, throws here, so the core answers with its error page or the redirect; Qwik's further output
+ * is dropped.
  */
 function toStream(ctx: RenderContext, head: string): Promise<ReadableStream<Uint8Array>> {
   const encoder = new TextEncoder()
@@ -95,36 +104,54 @@ function toStream(ctx: RenderContext, head: string): Promise<ReadableStream<Uint
       if (head) opened.enqueue(encoder.encode(head))
     },
   })
+  const { transformError, ...rest } = options(ctx)
   return new Promise((resolve, reject) => {
-    let flushed = false
+    let answered = false
     let failed: { error: unknown } | undefined
+    let held: string[] = []
+    let waited: string[] = []
+    let caught = false
+    const answer = () => {
+      failed = settleCaught(ctx, caught)
+      if (failed) return reject(failed.error)
+      answered = true
+      for (const chunk of held) controller.enqueue(encoder.encode(chunk))
+      held = []
+      resolve(body)
+    }
     renderToStream(jsx(HamurQwikApp as FunctionComponent<Record<string, unknown>>, {}), {
-      ...options(ctx),
+      ...rest,
+      // Qwik calls it on the server only to render a `Catch`'s fallback, so it marks a caught error as it happens.
+      transformError(error) {
+        caught = true
+        return transformError?.(error)
+      },
       onBeforeFirstFlush({ hasCaughtError }) {
-        failed = settleCaught(ctx, hasCaughtError)
-        if (failed) reject(failed.error)
+        caught ||= hasCaughtError
       },
       stream: {
         write(chunk) {
           if (failed) return
-          controller.enqueue(encoder.encode(chunk))
-          if (!flushed) {
-            flushed = true
-            resolve(body)
-          }
+          if (answered) return controller.enqueue(encoder.encode(chunk))
+          held.push(chunk)
+          if (waited.some((key) => ctx.app.asyncData.get(key)?.status === "pending")) return answer()
+          // Qwik renders a component again before its wait on the data ends, so a write follows what the settled data led to.
+          waited = runningData(ctx)
+          if (!waited.length) answer()
         },
       },
     }).then(
-      () => {
+      ({ hasCaughtError = false }) => {
+        caught ||= hasCaughtError
+        if (!answered && !failed) answer()
         if (failed) return
         const seed = headSeed(ctx.head)
         if (seed) controller.enqueue(encoder.encode(seed))
         controller.close()
-        resolve(body)
       },
       (error: unknown) => {
         if (failed) return
-        if (!flushed) return reject(error)
+        if (!answered) return reject(error)
         controller.error(error)
       },
     )

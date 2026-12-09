@@ -1,5 +1,5 @@
 import type { MdProps } from "./ast.ts"
-import { DiagnosticError } from "../shared/diagnostics.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { at, atOf } from "./frontmatter.ts"
 import { FENCE_MARK, INLINE_CLOSE, INLINE_OPEN, MARKDOWN_TAGS, fenceMeta, type FenceMeta } from "./walk.ts"
 

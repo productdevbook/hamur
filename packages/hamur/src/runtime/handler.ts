@@ -478,7 +478,7 @@ import {
 } from "../server/websocket.ts"
 import { BATCH_HEADER, CONTEXT_HEADER, MAX_BATCH, type Handler } from "../app/server-function.ts"
 import { chainSsr, type SsrMode } from "./ssr-mode.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
 import {
   assetTags,
   documentClose,
@@ -854,7 +854,8 @@ function createServerLog(
       if (options.logSink && !customMade) {
         customMade = true
         const { factory, src } = options.logSink
-        if (typeof factory !== "function") throw new TypeError(`${src} must default-export defineLogSink(…)`)
+        if (typeof factory !== "function")
+          throw new DiagnosticError("HAMUR_E1297", `${src} must default-export defineLogSink(…)`)
         route.set(factory({ level: logger.level, format, defaultSink: format === false ? undefined : sink }))
       }
       const requestLog = resolveRequestLog(server.requestLog ?? options.dev, env.HAMUR_REQUEST_LOG)
@@ -1800,7 +1801,8 @@ export function createAppHandler({
     }
     at(event, "function")
     const fn = await entry.load()
-    if (!isServerFunction(fn)) throw new TypeError(`${entry.label} is not defined with defineHandler`)
+    if (!isServerFunction(fn))
+      throw new DiagnosticError("HAMUR_E2105", `${entry.label} is not defined with defineHandler`)
     const { options } = functionInternals(fn)
     try {
       assertBodyType(event, FORM_TYPES)
@@ -2237,7 +2239,8 @@ export function createAppHandler({
         }
         if (islandPage) {
           if (!adapter.renderComponent)
-            throw new Error(
+            throw new DiagnosticError(
+              "HAMUR_E2106",
               `The ${adapterName ?? "app's"} adapter exports no renderComponent from its server entry, which island pages need`,
             )
           const file = typeof islandPage.file === "string" ? islandPage.file : islandPage.name
@@ -2993,7 +2996,8 @@ export function createAppHandler({
         }),
       )
       if (result.has("set-cookie"))
-        throw new TypeError(
+        throw new DiagnosticError(
+          "HAMUR_E2107",
           `headers() of ${loadFileOf(route)} returned set-cookie; set a cookie with setCookie in the handler`,
         )
       for (const [name, value] of result) target.set(name, value)
@@ -3069,7 +3073,7 @@ export function createAppHandler({
       const message = staticReadMessage([...files], what, stack)
       if (building) {
         addStaticRead(event.request, message)
-        throw new Error(message)
+        throw new DiagnosticError("HAMUR_E2108", message)
       }
       if (warnedStatic.has(message)) return
       warnedStatic.add(message)
@@ -3616,7 +3620,8 @@ export function createAppHandler({
     try {
       at(event, "function")
       const fn = (await route.handler()).default
-      if (!isServerFunction(fn)) throw new TypeError(`${route.file ?? route.path} is not defined with defineHandler`)
+      if (!isServerFunction(fn))
+        throw new DiagnosticError("HAMUR_E2105", `${route.file ?? route.path} is not defined with defineHandler`)
       const { options, meta } = functionInternals(fn)
       if (dev && !checkedRoutes.has(route)) {
         checkHandlerRoute(route, options.input)
@@ -3743,7 +3748,8 @@ export function createAppHandler({
         throw createError({ status: 405 })
       }
       const fn = await entry.load()
-      if (!isServerFunction(fn)) throw new TypeError(`${entry.label} is not defined with defineHandler`)
+      if (!isServerFunction(fn))
+        throw new DiagnosticError("HAMUR_E2105", `${entry.label} is not defined with defineHandler`)
       const { options } = functionInternals(fn)
       const answered = async (): Promise<Response> => {
         if (
@@ -5334,7 +5340,7 @@ export function createAppHandler({
       }
       const target = new URL(`${url.origin}${baseURL.replace(/\/+$/, "")}${path}`)
       if (target.origin !== url.origin || stripBase(target.pathname, baseURL) === undefined)
-        throw new TypeError(`rewrite target ${path} resolves outside app.baseURL ${baseURL}`)
+        throw new DiagnosticError("HAMUR_E2109", `rewrite target ${path} resolves outside app.baseURL ${baseURL}`)
       const hasBody = request.method !== "GET" && request.method !== "HEAD" && request.body !== null
       const next = carryMarks(
         request,
@@ -5772,14 +5778,15 @@ export function createAppHandler({
       }
       const ranStages = new Set<StageName>()
       const unbind = bindSteps(event, (name, next) => {
-        if (ranStages.has(name)) throw new Error(`${name}() ran twice for one request`)
+        if (ranStages.has(name)) throw new DiagnosticError("HAMUR_E2110", `${name}() ran twice for one request`)
         ranStages.add(name)
         return stages[name](next)
       })
       try {
         const answer = await run(request, { event, waitUntil: (promise) => event.waitUntil(promise) })
         if (!(answer instanceof Response))
-          throw new TypeError(
+          throw new DiagnosticError(
+            "HAMUR_E2111",
             `defineServer fetch must answer a Response (got ${answer === null ? "null" : typeof answer})`,
           )
         return answer

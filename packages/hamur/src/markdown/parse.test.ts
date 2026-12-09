@@ -92,7 +92,28 @@ test("GFM autolinks get their scheme", async () => {
 
 test("invalid frontmatter YAML fails with the file and the line in the file", async () => {
   const source = "---\ntitle: x\ntags: [a\nnext: 1\n---\nBody\n"
-  await expect(parseMarkdown(source, { file: "post.md" })).rejects.toThrow(/^post\.md:3: HAMUR_E1317 frontmatter: \S/)
+  await expect(parseMarkdown(source, { file: "post.md" })).rejects.toThrow(/^post\.md:3: HAMUR_E1301 frontmatter: \S/)
+})
+
+test("invalid YAML after a multi-line list names its own line", async () => {
+  const yaml = [
+    ...Array.from({ length: 120 }, (_, i) => `k${i}: 1`),
+    "tags: [",
+    ...Array.from({ length: 8 }, (_, i) => `  t${i},`),
+    "]",
+    ...Array.from({ length: 119 }, (_, i) => `m${i}: 1`),
+    "bad: [x",
+  ]
+  await expect(parseMarkdown(`---\n${yaml.join("\n")}\n---\nBody\n`, { file: "post.md" })).rejects.toThrow(
+    /^post\.md:251: HAMUR_E1301 frontmatter: \S/,
+  )
+})
+
+test("invalid YAML in a frontmatter too long to search line by line names the file alone, at once", async () => {
+  const source = `---\ntitle: x\ntags: [a\n${"k: 1\n".repeat(20_000)}---\nBody\n`
+  const start = performance.now()
+  await expect(parseMarkdown(source, { file: "post.md" })).rejects.toThrow(/^post\.md: HAMUR_E1301 frontmatter: \S/)
+  expect(performance.now() - start).toBeLessThan(1000)
 })
 
 test("frontmatter that is not a mapping, not closed, or cyclic fails", async () => {
@@ -157,4 +178,12 @@ test("externalLinks false leaves links as written", async () => {
   expect((ast[2] as [string, unknown, [string, Record<string, unknown>]])[2][1]).toEqual({
     href: "https://example.com/y",
   })
+})
+
+test("Markdown nested deeper than the AST can be read is an error that names the file, not a stack overflow", async () => {
+  await expect(parseMarkdown(`${"- ".repeat(3000)}a`, { file: "post.md" })).rejects.toThrow(
+    "post.md: HAMUR_E1300 Markdown nests more than 1000 elements deep; see https://server.hamur.dev/errors/HAMUR_E1300",
+  )
+  await expect(parseMarkdown(`${"> ".repeat(1001)}a`)).rejects.toThrow("Markdown nests more than 1000 elements deep")
+  expect((await parseMarkdown(`${"> ".repeat(400)}a`)).ast.length).toBe(3)
 })
