@@ -1,3 +1,4 @@
+import { isUiFolder } from "../../scripts/lib/source.ts"
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join, sep } from "node:path"
@@ -177,7 +178,7 @@ export async function linkPackages(root: string): Promise<void> {
   const link = (target: string, path: string) => symlink(target, path).catch(() => {})
   await link(join(REPO, "packages/hamur"), join(modules, "hamur"))
   for (const dir of await readdir(join(REPO, "packages"))) {
-    if (dir === "hamur") continue
+    if (dir === "hamur" || isUiFolder(join(REPO, "packages", dir))) continue
     if (!dir.startsWith("adapter-")) {
       await link(join(REPO, "packages", dir), join(modules, "@hamur", dir))
       continue

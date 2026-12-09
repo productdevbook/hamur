@@ -1,0 +1,25 @@
+{
+  "extends": "../../tsconfig/ui-base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["es2023", "dom"],
+    "composite": false,
+    "types": ["node"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "isolatedDeclarations": false,
+    "declaration": false,
+    "declarationMap": false,
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true
+  },
+  // React and the framework-free modules. Vue is checked by vue-tsc (tsconfig.vue.json), Solid by
+  // tsconfig.solid.json, Svelte by svelte-check (tsconfig.svelte.json), Angular by
+  // ngc (tsconfig.angular.json).
+  "include": ["registry.ts", "styles", "scripts", "react", "test", "*.mts"],
+  "exclude": ["test/vue", "test/svelte", "test/solid", "test/angular"],
+  // `@hamur/ui-react` sources import `@base-ui/utils`, checked against its declarations as in
+  // packages/ui-react (`tsc -b` builds them).
+  "references": [{ "path": "../ui-utils/tsconfig.build.json" }]
+}

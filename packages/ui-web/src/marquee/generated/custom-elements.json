@@ -1,0 +1,270 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/marquee/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-marquee",
+          "attributes": [
+            {
+              "name": "playing",
+              "fieldName": "playing",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The default of `playing`."
+            },
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The motion axis."
+            },
+            {
+              "name": "reverse",
+              "fieldName": "reverse",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the content moves toward the inline end (or the block end) instead of the start."
+            },
+            {
+              "name": "speed",
+              "fieldName": "speed",
+              "type": {
+                "text": "number"
+              },
+              "default": "50",
+              "description": "The speed of the motion, in CSS pixels per second."
+            },
+            {
+              "name": "loop-count",
+              "fieldName": "loopCount",
+              "type": {
+                "text": "number"
+              },
+              "default": "null",
+              "description": "The passes before the motion ends; `Infinity` loops forever and `0` stays still."
+            },
+            {
+              "name": "overflow-only",
+              "fieldName": "overflowOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the content moves only while it does not fit in the Viewport."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "playing",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "The current value; a write changes it with no `playingchange` event. Whether the motion is on. To render an uncontrolled marquee, use `defaultPlaying` instead."
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The motion axis.",
+              "attribute": "orientation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "reverse",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the content moves toward the inline end (or the block end) instead of the start.",
+              "attribute": "reverse",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "speed",
+              "type": {
+                "text": "number"
+              },
+              "default": "50",
+              "description": "The speed of the motion, in CSS pixels per second.",
+              "attribute": "speed",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "loopCount",
+              "type": {
+                "text": "number"
+              },
+              "default": "null",
+              "description": "The passes before the motion ends; `Infinity` loops forever and `0` stays still.",
+              "attribute": "loop-count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onLoopComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called after each pass, with the number of passes run."
+            },
+            {
+              "kind": "field",
+              "name": "onComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called once when a finite `loopCount` has run."
+            },
+            {
+              "kind": "field",
+              "name": "overflowOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the content moves only while it does not fit in the Viewport.",
+              "attribute": "overflow-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The PlayControl's names, in English by default."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `play()`, `pause()` and `restart()`."
+            },
+            {
+              "kind": "field",
+              "name": "renderer",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "playingchange",
+              "type": {
+                "text": "CustomEvent<{ value: boolean; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `playing` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "PlayControl",
+          "tagName": "hamur-marquee-play-control",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Viewport",
+          "tagName": "hamur-marquee-viewport",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Content",
+          "tagName": "hamur-marquee-content",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-marquee",
+          "declaration": {
+            "name": "Root",
+            "module": "src/marquee/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-marquee-play-control",
+          "declaration": {
+            "name": "PlayControl",
+            "module": "src/marquee/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-marquee-viewport",
+          "declaration": {
+            "name": "Viewport",
+            "module": "src/marquee/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-marquee-content",
+          "declaration": {
+            "name": "Content",
+            "module": "src/marquee/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

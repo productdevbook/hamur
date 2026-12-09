@@ -1,0 +1,12 @@
+{
+  "name": "@hamur/ui-tooling",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@base-ui/monorepo-tests": "workspace:*",
+    "@types/node": "26.6.5",
+    "oxfmt": "0.75.0",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  }
+}

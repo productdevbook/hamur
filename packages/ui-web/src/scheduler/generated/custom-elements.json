@@ -1,0 +1,1255 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/scheduler/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-scheduler",
+          "attributes": [
+            {
+              "name": "slot-duration",
+              "fieldName": "slotDuration",
+              "type": {
+                "text": "number"
+              },
+              "default": "30",
+              "description": "The minutes of a slot."
+            },
+            {
+              "name": "snap-duration",
+              "fieldName": "snapDuration",
+              "type": {
+                "text": "number"
+              },
+              "default": "15",
+              "description": "The minutes a drag snaps to."
+            },
+            {
+              "name": "large-step",
+              "fieldName": "largeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "60",
+              "description": "The minutes of a large keyboard step."
+            },
+            {
+              "name": "default-event-duration",
+              "fieldName": "defaultEventDuration",
+              "type": {
+                "text": "number"
+              },
+              "default": "60",
+              "description": "The minutes of an event placed by a click."
+            },
+            {
+              "name": "min-time",
+              "fieldName": "minTime",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"00:00\"",
+              "description": "The first time of the day shown."
+            },
+            {
+              "name": "max-time",
+              "fieldName": "maxTime",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"24:00\"",
+              "description": "The last time of the day shown."
+            },
+            {
+              "name": "scroll-to-time",
+              "fieldName": "scrollToTime",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time scrolled into view on mount."
+            },
+            {
+              "name": "agenda-days",
+              "fieldName": "agendaDays",
+              "type": {
+                "text": "number"
+              },
+              "default": "7",
+              "description": "The days of the agenda."
+            },
+            {
+              "name": "fixed-weeks",
+              "fieldName": "fixedWeeks",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether every month shows six weeks."
+            },
+            {
+              "name": "locale",
+              "fieldName": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale."
+            },
+            {
+              "name": "first-day-of-week",
+              "fieldName": "firstDayOfWeek",
+              "type": {
+                "text": "number"
+              },
+              "description": "The first day of the week, 0 (Sunday) to 6."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the events cannot be moved."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "long-press-delay",
+              "fieldName": "longPressDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "250",
+              "description": "The touch hold before a drag."
+            },
+            {
+              "name": "today",
+              "fieldName": "today",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of today."
+            },
+            {
+              "name": "now",
+              "fieldName": "now",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date and time of now."
+            },
+            {
+              "name": "time-zone",
+              "fieldName": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone of today and now."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "view",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"week\"",
+              "description": "The current value; a write changes it with no `viewchange` event. The view."
+            },
+            {
+              "kind": "field",
+              "name": "date",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `datechange` event. The anchor of the range shown (`YYYY-MM-DD`)."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The selected range, `null` for none."
+            },
+            {
+              "kind": "field",
+              "name": "events",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The events, never written: a move or a resize is a request through `onEventChange`."
+            },
+            {
+              "kind": "field",
+              "name": "onEventChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called once per gesture, at the drop."
+            },
+            {
+              "kind": "field",
+              "name": "slotDuration",
+              "type": {
+                "text": "number"
+              },
+              "default": "30",
+              "description": "The minutes of a slot.",
+              "attribute": "slot-duration",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "snapDuration",
+              "type": {
+                "text": "number"
+              },
+              "default": "15",
+              "description": "The minutes a drag snaps to.",
+              "attribute": "snap-duration",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "largeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "60",
+              "description": "The minutes of a large keyboard step.",
+              "attribute": "large-step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "defaultEventDuration",
+              "type": {
+                "text": "number"
+              },
+              "default": "60",
+              "description": "The minutes of an event placed by a click.",
+              "attribute": "default-event-duration",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minTime",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"00:00\"",
+              "description": "The first time of the day shown.",
+              "attribute": "min-time",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxTime",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"24:00\"",
+              "description": "The last time of the day shown.",
+              "attribute": "max-time",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "scrollToTime",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time scrolled into view on mount.",
+              "attribute": "scroll-to-time",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "agendaDays",
+              "type": {
+                "text": "number"
+              },
+              "default": "7",
+              "description": "The days of the agenda.",
+              "attribute": "agenda-days",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "fixedWeeks",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether every month shows six weeks.",
+              "attribute": "fixed-weeks",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale.",
+              "attribute": "locale",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "firstDayOfWeek",
+              "type": {
+                "text": "number"
+              },
+              "description": "The first day of the week, 0 (Sunday) to 6.",
+              "attribute": "first-day-of-week",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "isSlotUnavailable",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a range cannot be selected or dropped on."
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the events cannot be moved.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "longPressDelay",
+              "type": {
+                "text": "number"
+              },
+              "default": "250",
+              "description": "The touch hold before a drag.",
+              "attribute": "long-press-delay",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "today",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of today.",
+              "attribute": "today",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "now",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date and time of now.",
+              "attribute": "now",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone of today and now.",
+              "attribute": "time-zone",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts the scheduler adds."
+            }
+          ],
+          "events": [
+            {
+              "name": "viewchange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `view` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "datechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `date` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-scheduler-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Heading",
+          "tagName": "hamur-scheduler-heading",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "PrevButton",
+          "tagName": "hamur-scheduler-prev-button",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "NextButton",
+          "tagName": "hamur-scheduler-next-button",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "TodayButton",
+          "tagName": "hamur-scheduler-today-button",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Grid",
+          "tagName": "hamur-scheduler-grid",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "GridHeader",
+          "tagName": "hamur-scheduler-grid-header",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "GridBody",
+          "tagName": "hamur-scheduler-grid-body",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "GridRow",
+          "tagName": "hamur-scheduler-grid-row",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "HeaderCell",
+          "tagName": "hamur-scheduler-header-cell",
+          "attributes": [
+            {
+              "name": "date",
+              "fieldName": "date",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of the column, in the time grid."
+            },
+            {
+              "name": "weekday",
+              "fieldName": "weekday",
+              "type": {
+                "text": "number"
+              },
+              "description": "The weekday of the column, in the month grid."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "date",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of the column, in the time grid.",
+              "attribute": "date",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "weekday",
+              "type": {
+                "text": "number"
+              },
+              "description": "The weekday of the column, in the month grid.",
+              "attribute": "weekday",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "RowHeader",
+          "tagName": "hamur-scheduler-row-header",
+          "attributes": [
+            {
+              "name": "time",
+              "fieldName": "time",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time of the row, on the hour’s first row."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "time",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time of the row, on the hour’s first row.",
+              "attribute": "time",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Slot",
+          "tagName": "hamur-scheduler-slot",
+          "attributes": [
+            {
+              "name": "start",
+              "fieldName": "start",
+              "type": {
+                "text": "string"
+              },
+              "description": "The start of a timed slot."
+            },
+            {
+              "name": "date",
+              "fieldName": "date",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of an all-day or month slot."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "start",
+              "type": {
+                "text": "string"
+              },
+              "description": "The start of a timed slot.",
+              "attribute": "start",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "date",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of an all-day or month slot.",
+              "attribute": "date",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Event",
+          "tagName": "hamur-scheduler-event",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the event cannot be moved."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "event",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The event to draw."
+            },
+            {
+              "kind": "field",
+              "name": "segment",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The segment of the event this part draws."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the event cannot be moved.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onAction",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the event is activated."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "MoveHandle",
+          "tagName": "hamur-scheduler-move-handle",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "event",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The event whose handle this is."
+            },
+            {
+              "kind": "field",
+              "name": "segment",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The segment of the event drawn by the Event this handle follows."
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ResizeHandle",
+          "tagName": "hamur-scheduler-resize-handle",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            },
+            {
+              "name": "edge",
+              "fieldName": "edge",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "description": "The edge of the event the handle resizes."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "event",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The event whose handle this is."
+            },
+            {
+              "kind": "field",
+              "name": "segment",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The segment of the event drawn by the Event this handle follows."
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "edge",
+              "type": {
+                "text": "\"start\" | \"end\""
+              },
+              "description": "The edge of the event the handle resizes.",
+              "attribute": "edge",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Placeholder",
+          "tagName": "hamur-scheduler-placeholder",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "NowIndicator",
+          "tagName": "hamur-scheduler-now-indicator",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "MoreButton",
+          "tagName": "hamur-scheduler-more-button",
+          "attributes": [
+            {
+              "name": "date",
+              "fieldName": "date",
+              "type": {
+                "text": "string"
+              },
+              "description": "The day whose hidden events the button stands for."
+            },
+            {
+              "name": "count",
+              "fieldName": "count",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of hidden events."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "date",
+              "type": {
+                "text": "string"
+              },
+              "description": "The day whose hidden events the button stands for.",
+              "attribute": "date",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "count",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of hidden events.",
+              "attribute": "count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Agenda",
+          "tagName": "hamur-scheduler-agenda",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "AgendaDay",
+          "tagName": "hamur-scheduler-agenda-day",
+          "attributes": [
+            {
+              "name": "date",
+              "fieldName": "date",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of the day."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "date",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of the day.",
+              "attribute": "date",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "AgendaHeading",
+          "tagName": "hamur-scheduler-agenda-heading",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Empty",
+          "tagName": "hamur-scheduler-empty",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler",
+          "declaration": {
+            "name": "Root",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-heading",
+          "declaration": {
+            "name": "Heading",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-prev-button",
+          "declaration": {
+            "name": "PrevButton",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-next-button",
+          "declaration": {
+            "name": "NextButton",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-today-button",
+          "declaration": {
+            "name": "TodayButton",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-grid",
+          "declaration": {
+            "name": "Grid",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-grid-header",
+          "declaration": {
+            "name": "GridHeader",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-grid-body",
+          "declaration": {
+            "name": "GridBody",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-grid-row",
+          "declaration": {
+            "name": "GridRow",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-header-cell",
+          "declaration": {
+            "name": "HeaderCell",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-row-header",
+          "declaration": {
+            "name": "RowHeader",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-slot",
+          "declaration": {
+            "name": "Slot",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-event",
+          "declaration": {
+            "name": "Event",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-move-handle",
+          "declaration": {
+            "name": "MoveHandle",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-resize-handle",
+          "declaration": {
+            "name": "ResizeHandle",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-placeholder",
+          "declaration": {
+            "name": "Placeholder",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-now-indicator",
+          "declaration": {
+            "name": "NowIndicator",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-more-button",
+          "declaration": {
+            "name": "MoreButton",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-agenda",
+          "declaration": {
+            "name": "Agenda",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-agenda-day",
+          "declaration": {
+            "name": "AgendaDay",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-agenda-heading",
+          "declaration": {
+            "name": "AgendaHeading",
+            "module": "src/scheduler/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-scheduler-empty",
+          "declaration": {
+            "name": "Empty",
+            "module": "src/scheduler/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

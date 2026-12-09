@@ -1,0 +1,48 @@
+{
+  "account": "productdevbook",
+  "page": "https://github.com/sponsors/productdevbook",
+  "sponsors": [
+    {
+      "login": "MatthiasZepper",
+      "name": "Matthias Zepper",
+      "avatar": "https://avatars.githubusercontent.com/u/6963520?u=f067c0ec290716984270fe0ea913241e62ce40c2&v=4",
+      "url": "https://github.com/MatthiasZepper",
+      "org": false
+    },
+    {
+      "login": "hudgeon",
+      "name": "Doug Hudgeon",
+      "avatar": "https://avatars.githubusercontent.com/u/4327239?u=529a4fb96c592206e65de5e425872a4e6234f873&v=4",
+      "url": "https://github.com/hudgeon",
+      "org": false
+    },
+    {
+      "login": "planmanager",
+      "name": "PLANFRED GmbH",
+      "avatar": "https://avatars.githubusercontent.com/u/1764420?v=4",
+      "url": "https://github.com/planmanager",
+      "org": true
+    },
+    {
+      "login": "ddloophq",
+      "name": "DDLoop HQ",
+      "avatar": "https://avatars.githubusercontent.com/u/110884490?v=4",
+      "url": "https://github.com/ddloophq",
+      "org": true
+    },
+    {
+      "login": "smtplabs",
+      "name": "Email Testing for Developers - SMTP Labs, Inc.",
+      "avatar": "https://avatars.githubusercontent.com/u/89388475?v=4",
+      "url": "https://github.com/smtplabs",
+      "org": true
+    },
+    {
+      "login": "jasonvanguard",
+      "name": "Jason Poulin",
+      "avatar": "https://avatars.githubusercontent.com/u/55339225?u=f97b60c098d906196b497c389286eb674d8f1e46&v=4",
+      "url": "https://github.com/jasonvanguard",
+      "org": false
+    }
+  ]
+}

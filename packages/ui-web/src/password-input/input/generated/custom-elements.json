@@ -1,0 +1,123 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/password-input/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-password-input-input",
+          "attributes": [
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "auto-complete",
+              "fieldName": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"current-password\"",
+              "description": "The `autocomplete` token list. Use `'new-password'` on sign-up and password change forms."
+            },
+            {
+              "name": "auto-capitalize",
+              "fieldName": "autoCapitalize",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocapitalize` hint for virtual keyboards."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the input element."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The value of the input. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoComplete",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"current-password\"",
+              "description": "The `autocomplete` token list. Use `'new-password'` on sign-up and password change forms.",
+              "attribute": "auto-complete",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoCapitalize",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocapitalize` hint for virtual keyboards.",
+              "attribute": "auto-capitalize",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "spellCheck",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "false",
+              "description": "Whether the browser checks the spelling of the value."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-password-input-input",
+          "declaration": {
+            "name": "Root",
+            "module": "src/password-input/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

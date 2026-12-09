@@ -1,0 +1,47 @@
+{
+  "$comment": "Quarantined test files (BN-344): they still gate, but run after every other job of scripts/ui/test-all.ts, alone, with --maxWorkers=1 and every browser slot held. Each entry needs the issue that tracks its flake.",
+  "files": [
+    {
+      "suite": "neutral-vue",
+      "env": "chromium",
+      "file": "tests/ui-upstream/react/src/toast/viewport/ToastViewport.test.tsx",
+      "issue": 358,
+      "reason": "Upstream's 'keeps timers paused when a hovered toast is clicked while nothing had focus' adds a toast with timeout={300} and then sends a real click through the browser's input channel; under CPU load the click takes longer than 300 ms, the toast closes first and the click waits for a detached element until the 10 s timeout (as-built/358.md)"
+    },
+    {
+      "suite": "neutral-svelte",
+      "env": "chromium",
+      "file": "tests/ui-upstream/react/src/toast/viewport/ToastViewport.test.tsx",
+      "issue": 358,
+      "reason": "Upstream's 'keeps timers paused when a hovered toast is clicked while nothing had focus' adds a toast with timeout={300} and then sends a real click through the browser's input channel; under CPU load the click takes longer than 300 ms, the toast closes first and the click waits for a detached element until the 10 s timeout (as-built/358.md)"
+    },
+    {
+      "suite": "neutral-angular",
+      "env": "chromium",
+      "file": "tests/ui-upstream/react/src/toast/viewport/ToastViewport.test.tsx",
+      "issue": 358,
+      "reason": "Upstream's 'keeps timers paused when a hovered toast is clicked while nothing had focus' adds a toast with timeout={300} and then sends a real click through the browser's input channel; under CPU load the click takes longer than 300 ms, the toast closes first and the click waits for a detached element until the 10 s timeout (as-built/358.md)"
+    },
+    {
+      "suite": "neutral-solid",
+      "env": "chromium",
+      "file": "tests/ui-upstream/react/src/toast/viewport/ToastViewport.test.tsx",
+      "issue": 358,
+      "reason": "Upstream's 'keeps timers paused when a hovered toast is clicked while nothing had focus' adds a toast with timeout={300} and then sends a real click through the browser's input channel; under CPU load the click takes longer than 300 ms, the toast closes first and the click waits for a detached element until the 10 s timeout (as-built/358.md)"
+    },
+    {
+      "suite": "neutral-svelte",
+      "env": "chromium",
+      "file": "tests/ui-upstream/react/src/dialog/root/DialogRoot.test.tsx",
+      "issue": 364,
+      "reason": "Upstream's 'waits for a restarted enter animation to finish' (contained, detached and multiple detached triggers) opens a dialog with a 50 ms animation and then sends a real click to swap the animation; under CPU load the click takes longer than 50 ms, the first animation completes and onOpenChangeComplete has fired once before the assertion that it has not fired (as-built/364.md)"
+    },
+    {
+      "suite": "neutral-vue",
+      "env": "chromium",
+      "file": "tests/ui-upstream/react/src/collapsible/panel/CollapsiblePanel.test.tsx",
+      "issue": 364,
+      "reason": "Upstream's 'still animates on close and reopen after being initially open' counts running animations right after a reopen and sees none under CPU load, 2 of 36 runs with three browsers on one machine (as-built/364.md)"
+    }
+  ]
+}

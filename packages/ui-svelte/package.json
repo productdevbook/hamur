@@ -1,0 +1,56 @@
+{
+  "name": "@hamur/ui-svelte",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "author": "productdevbook",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/productdevbook/hamur.git",
+    "directory": "packages/ui-svelte"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "svelte": "./src/index.ts",
+  "exports": {
+    ".": {
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./primitive": {
+      "svelte": "./src/primitive-api.ts",
+      "default": "./src/primitive-api.ts"
+    },
+    "./*": {
+      "svelte": "./src/*/index.ts",
+      "default": "./src/*/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "svelte-package --input src --output dist && bun ../../scripts/ui/release/finalize.ts",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "dependencies": {
+    "@base-ui/utils": "workspace:*",
+    "@floating-ui/dom": "^1.8.0",
+    "@floating-ui/utils": "^0.2.12",
+    "@hamur/ui-core": "workspace:*",
+    "@hamur/ui-dom": "workspace:*",
+    "esm-env": "1.2.2"
+  },
+  "devDependencies": {
+    "@hamur/ui-behavior-tests": "workspace:*",
+    "@sveltejs/package": "3.0.2",
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/user-event": "14.6.8",
+    "@types/node": "26.6.5",
+    "svelte": "5.57.2",
+    "svelte-check": "4.7.7",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vite": "8.3.5"
+  },
+  "peerDependencies": {
+    "svelte": "^5.57.0"
+  }
+}

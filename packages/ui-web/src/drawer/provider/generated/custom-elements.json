@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/drawer/provider/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-drawer-provider",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Indent",
+          "tagName": "hamur-drawer-provider-indent",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "IndentBackground",
+          "tagName": "hamur-drawer-provider-indent-background",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-drawer-provider",
+          "declaration": {
+            "name": "Root",
+            "module": "src/drawer/provider/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-drawer-provider-indent",
+          "declaration": {
+            "name": "Indent",
+            "module": "src/drawer/provider/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-drawer-provider-indent-background",
+          "declaration": {
+            "name": "IndentBackground",
+            "module": "src/drawer/provider/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

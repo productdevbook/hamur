@@ -1,0 +1,32 @@
+// The docs site on hamur.dev, in place of the showcase (owner, 2026-11-04); ui.productdevbook.com
+// stays a route so old links keep working. Same worker name, D1 database and migrations as
+// `apps/ui-showcase/wrangler.jsonc`, and the showcase's own worker (the /api/* endpoints) unchanged; only the assets are the docs site's
+// prerendered `build/client`. A path that is not a file gets `404.html` (the SPA fallback, copied
+// by `bun run build`), whose router shows the not-found page.
+{
+  "name": "component-showcase",
+  "main": "../ui-showcase/worker/index.ts",
+  "compatibility_date": "2026-09-19",
+  "assets": {
+    "directory": "./build/client",
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"],
+  },
+  "routes": [
+    { "pattern": "hamur.dev", "custom_domain": true },
+    { "pattern": "ui.productdevbook.com", "custom_domain": true },
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "component-showcase",
+      "database_id": "e55bc7cf-7304-4cd5-92ad-5972bb9fa4ab",
+      "migrations_dir": "../ui-showcase/worker/migrations",
+    },
+  ],
+}

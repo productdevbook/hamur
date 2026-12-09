@@ -1,0 +1,512 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/timer/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-timer",
+          "attributes": [
+            {
+              "name": "mode",
+              "fieldName": "mode",
+              "type": {
+                "text": "\"countdown\" | \"stopwatch\""
+              },
+              "default": "\"countdown\"",
+              "description": "Whether the timer shows the time left or the time elapsed."
+            },
+            {
+              "name": "duration",
+              "fieldName": "duration",
+              "type": {
+                "text": "number"
+              },
+              "description": "A countdown's length, or a stopwatch's limit, in milliseconds."
+            },
+            {
+              "name": "auto-start",
+              "fieldName": "autoStart",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the timer starts once after mount."
+            },
+            {
+              "name": "interval",
+              "fieldName": "interval",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "The step of the shown time, in milliseconds."
+            },
+            {
+              "name": "largest-unit",
+              "fieldName": "largestUnit",
+              "type": {
+                "text": "\"weeks\" | \"days\" | \"hours\" | \"minutes\" | \"seconds\""
+              },
+              "default": "\"days\"",
+              "description": "The largest unit the time is balanced into: `'hours'` shows 50:00:00 for two days and two\nhours."
+            },
+            {
+              "name": "overtime",
+              "fieldName": "overtime",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the time keeps counting past its end."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "mode",
+              "type": {
+                "text": "\"countdown\" | \"stopwatch\""
+              },
+              "default": "\"countdown\"",
+              "description": "Whether the timer shows the time left or the time elapsed.",
+              "attribute": "mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "duration",
+              "type": {
+                "text": "number"
+              },
+              "description": "A countdown's length, or a stopwatch's limit, in milliseconds.",
+              "attribute": "duration",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "target",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An instant to count down to on the wall clock; runs from mount."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The run: the milliseconds run before `startedAt`, and the wall-clock start of the current\nrun (`null` when not running). To render an uncontrolled timer, use `defaultValue` instead."
+            },
+            {
+              "kind": "field",
+              "name": "autoStart",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the timer starts once after mount.",
+              "attribute": "auto-start",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "interval",
+              "type": {
+                "text": "number"
+              },
+              "default": "1000",
+              "description": "The step of the shown time, in milliseconds.",
+              "attribute": "interval",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "largestUnit",
+              "type": {
+                "text": "\"weeks\" | \"days\" | \"hours\" | \"minutes\" | \"seconds\""
+              },
+              "default": "\"days\"",
+              "description": "The largest unit the time is balanced into: `'hours'` shows 50:00:00 for two days and two\nhours.",
+              "attribute": "largest-unit",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "overtime",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the time keeps counting past its end.",
+              "attribute": "overtime",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Shown times, in milliseconds, at which the status region says the time."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The locale of the digits, the separators and the unit words. Defaults to the user's runtime\nlocale."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts, in English by default: the Triggers' names and the announcements."
+            },
+            {
+              "kind": "field",
+              "name": "now",
+              "type": {
+                "text": "Function"
+              },
+              "description": "The clock, read on every tick and action."
+            },
+            {
+              "kind": "field",
+              "name": "onTick",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called on each change of the shown time while the page is visible."
+            },
+            {
+              "kind": "field",
+              "name": "onComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called once per run when the time reaches its end."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `start()`, `pause()`, `resume()`, `toggle()`, `reset()`,\n`restart()`, `add(ms)`, `getTime()` and `getValue()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Label",
+          "tagName": "hamur-timer-label",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Value",
+          "tagName": "hamur-timer-value",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ValueSpoken",
+          "tagName": "hamur-timer-value-spoken",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ValueDrawn",
+          "tagName": "hamur-timer-value-drawn",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Segment",
+          "tagName": "hamur-timer-segment",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "unit",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The unit the segment shows."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SegmentLabel",
+          "tagName": "hamur-timer-segment-label",
+          "attributes": [
+            {
+              "name": "unit-display",
+              "fieldName": "unitDisplay",
+              "type": {
+                "text": "\"long\" | \"short\" | \"narrow\""
+              },
+              "default": "\"long\"",
+              "description": "The length of the word: \"minutes\", \"min\" or \"m\"."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "unit",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The unit the label names."
+            },
+            {
+              "kind": "field",
+              "name": "unitDisplay",
+              "type": {
+                "text": "\"long\" | \"short\" | \"narrow\""
+              },
+              "default": "\"long\"",
+              "description": "The length of the word: \"minutes\", \"min\" or \"m\".",
+              "attribute": "unit-display",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Separator",
+          "tagName": "hamur-timer-separator",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trigger",
+          "tagName": "hamur-timer-trigger",
+          "attributes": [
+            {
+              "name": "amount",
+              "fieldName": "amount",
+              "type": {
+                "text": "number"
+              },
+              "default": "60000",
+              "description": "The milliseconds an `add` button adds."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable when disabled."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "action",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "What the button does: `toggle` starts, pauses, resumes or restarts by status."
+            },
+            {
+              "kind": "field",
+              "name": "amount",
+              "type": {
+                "text": "number"
+              },
+              "default": "60000",
+              "description": "The milliseconds an `add` button adds.",
+              "attribute": "amount",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable when disabled.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-timer-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-timer",
+          "declaration": {
+            "name": "Root",
+            "module": "src/timer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-timer-label",
+          "declaration": {
+            "name": "Label",
+            "module": "src/timer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-timer-value",
+          "declaration": {
+            "name": "Value",
+            "module": "src/timer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-timer-value-spoken",
+          "declaration": {
+            "name": "ValueSpoken",
+            "module": "src/timer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-timer-value-drawn",
+          "declaration": {
+            "name": "ValueDrawn",
+            "module": "src/timer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-timer-segment",
+          "declaration": {
+            "name": "Segment",
+            "module": "src/timer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-timer-segment-label",
+          "declaration": {
+            "name": "SegmentLabel",
+            "module": "src/timer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-timer-separator",
+          "declaration": {
+            "name": "Separator",
+            "module": "src/timer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-timer-trigger",
+          "declaration": {
+            "name": "Trigger",
+            "module": "src/timer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-timer-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/timer/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

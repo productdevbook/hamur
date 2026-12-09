@@ -1,0 +1,58 @@
+{
+  "points": [
+    {
+      "id": "first",
+      "label": "First run",
+      "commit": "de365ce2113d84b4cd1b3b7741905c84c73c6957",
+      "note": "The first baseline of bun scripts/ui/test-all.ts, every suite in its own process."
+    },
+    {
+      "id": "m1",
+      "label": "M1 · Solid base",
+      "commit": "98543509c99992614d776a2a9156ae6a6b3a17bc",
+      "note": "Records #186, the last M1 item, and the first clean parity run."
+    },
+    {
+      "id": "m2",
+      "label": "M2 · Simple parts",
+      "commit": "2c40608248e49436d1c73f5ab1a61669f9d5b0b1",
+      "note": "Records M2 batch 3 after its Vue, Svelte and Angular baselines."
+    },
+    {
+      "id": "m3",
+      "label": "M3 · Form controls",
+      "commit": "22b291eff936d89fbe0bb19042a4ee018ce8d24d",
+      "note": "The Angular baseline with the M3 batch 2 ports, the last of M3."
+    },
+    {
+      "id": "m4",
+      "label": "M4 · Composites",
+      "commit": "adb1698c69705256faa4204806a8e11ff6f9f163",
+      "note": "The Angular M4 baseline, the last of M4."
+    },
+    {
+      "id": "m5",
+      "label": "M5 · Overlays",
+      "commit": "4dbf4aa685ef3791706755ff07d1199bdb9ee2f6",
+      "note": "The Svelte baseline with the M5 ports, the last of M5."
+    },
+    {
+      "id": "m6",
+      "label": "M6 · Selection",
+      "commit": "74b28b8b0cba92b2a12600373d937719f9d5378e",
+      "note": "The Svelte baseline with the M6 ports, the last of M6."
+    },
+    {
+      "id": "m7",
+      "label": "M7 · Server rendering",
+      "commit": "557dd739f08ce4e78e549ba1ef48e83c553b1169",
+      "note": "The baseline after server rendering in Vue, Svelte and Angular and the parity fixes."
+    },
+    {
+      "id": "solid-dialog",
+      "label": "Solid · Dialog",
+      "commit": "a97046ec432e8cdc531312d372f42e306c01edea",
+      "note": "M9 in progress: Solid with Switch, Field, Fieldset, Form, Dialog and AlertDialog."
+    }
+  ]
+}

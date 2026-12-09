@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
+import { isUiFolder } from "../../../../scripts/lib/source.ts"
 import { SCRIPT_LOADERS } from "../scan/pages.ts"
 import { jsxOf, mask } from "./source-scan.ts"
 
@@ -76,7 +77,9 @@ function problem(file: string): string | undefined {
 }
 
 const ROOTS = [
-  ...readdirSync(join(ROOT, "packages")).flatMap((name) => [`packages/${name}/src`, `packages/${name}/bin`]),
+  ...readdirSync(join(ROOT, "packages"))
+    .filter((name) => !isUiFolder(join(ROOT, "packages", name)))
+    .flatMap((name) => [`packages/${name}/src`, `packages/${name}/bin`]),
   "apps/web/samples",
   "apps/playground",
   "examples",

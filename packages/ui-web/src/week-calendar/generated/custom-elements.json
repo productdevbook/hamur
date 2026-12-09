@@ -1,0 +1,704 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/week-calendar/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-week-calendar",
+          "attributes": [
+            {
+              "name": "min",
+              "fieldName": "min",
+              "type": {
+                "text": "string"
+              },
+              "description": "The earliest date a chosen week can start on."
+            },
+            {
+              "name": "max",
+              "fieldName": "max",
+              "type": {
+                "text": "string"
+              },
+              "description": "The latest date a chosen week can start on."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the selection."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must choose a week before submitting a form."
+            },
+            {
+              "name": "locale",
+              "fieldName": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale of the names, digits and week rule."
+            },
+            {
+              "name": "week-rule",
+              "fieldName": "weekRule",
+              "type": {
+                "text": "\"locale\" | \"iso\""
+              },
+              "default": "\"locale\"",
+              "description": "The week numbering: the locale's, or ISO 8601."
+            },
+            {
+              "name": "first-day-of-week",
+              "fieldName": "firstDayOfWeek",
+              "type": {
+                "text": "number"
+              },
+              "description": "The first day of the week, 0 (Sunday) to 6 (Saturday)."
+            },
+            {
+              "name": "minimal-days",
+              "fieldName": "minimalDays",
+              "type": {
+                "text": "number"
+              },
+              "description": "The days of a new year the first week must hold, 1 to 7."
+            },
+            {
+              "name": "default-visible-month",
+              "fieldName": "defaultVisibleMonth",
+              "type": {
+                "text": "string"
+              },
+              "description": "The visible month when initially rendered."
+            },
+            {
+              "name": "fixed-weeks",
+              "fieldName": "fixedWeeks",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether every month shows six weeks."
+            },
+            {
+              "name": "today",
+              "fieldName": "today",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of today."
+            },
+            {
+              "name": "time-zone",
+              "fieldName": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone that decides what today is, when `today` is not given."
+            },
+            {
+              "name": "disallow-empty-selection",
+              "fieldName": "disallowEmptySelection",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the selected week cannot be deselected."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The selected week, as any date in it; `null` for none."
+            },
+            {
+              "kind": "field",
+              "name": "min",
+              "type": {
+                "text": "string"
+              },
+              "description": "The earliest date a chosen week can start on.",
+              "attribute": "min",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "max",
+              "type": {
+                "text": "string"
+              },
+              "description": "The latest date a chosen week can start on.",
+              "attribute": "max",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "isWeekDisabled",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a week is disabled."
+            },
+            {
+              "kind": "field",
+              "name": "isWeekUnavailable",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a week can be focused but not chosen."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the selection.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must choose a week before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale of the names, digits and week rule.",
+              "attribute": "locale",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "weekRule",
+              "type": {
+                "text": "\"locale\" | \"iso\""
+              },
+              "default": "\"locale\"",
+              "description": "The week numbering: the locale's, or ISO 8601.",
+              "attribute": "week-rule",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "firstDayOfWeek",
+              "type": {
+                "text": "number"
+              },
+              "description": "The first day of the week, 0 (Sunday) to 6 (Saturday).",
+              "attribute": "first-day-of-week",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minimalDays",
+              "type": {
+                "text": "number"
+              },
+              "description": "The days of a new year the first week must hold, 1 to 7.",
+              "attribute": "minimal-days",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "visibleMonth",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The visible month. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "defaultVisibleMonth",
+              "type": {
+                "text": "string"
+              },
+              "description": "The visible month when initially rendered.",
+              "attribute": "default-visible-month",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onVisibleMonthChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the visible month changes."
+            },
+            {
+              "kind": "field",
+              "name": "fixedWeeks",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether every month shows six weeks.",
+              "attribute": "fixed-weeks",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "today",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of today.",
+              "attribute": "today",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone that decides what today is, when `today` is not given.",
+              "attribute": "time-zone",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "highlightedWeek",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The week that holds focus, as any date in it."
+            },
+            {
+              "kind": "field",
+              "name": "onHighlightChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the focused week changes."
+            },
+            {
+              "kind": "field",
+              "name": "disallowEmptySelection",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the selected week cannot be deselected.",
+              "attribute": "disallow-empty-selection",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts the calendar adds."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "PrevButton",
+          "tagName": "hamur-week-calendar-prev-button",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "NextButton",
+          "tagName": "hamur-week-calendar-next-button",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Heading",
+          "tagName": "hamur-week-calendar-heading",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Grid",
+          "tagName": "hamur-week-calendar-grid",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "GridHeader",
+          "tagName": "hamur-week-calendar-grid-header",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "WeekNumberHeaderCell",
+          "tagName": "hamur-week-calendar-week-number-header-cell",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "HeaderCell",
+          "tagName": "hamur-week-calendar-header-cell",
+          "attributes": [
+            {
+              "name": "weekday",
+              "fieldName": "weekday",
+              "type": {
+                "text": "number"
+              },
+              "description": "The weekday of the column: 0 is Sunday, 6 is Saturday."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "weekday",
+              "type": {
+                "text": "number"
+              },
+              "description": "The weekday of the column: 0 is Sunday, 6 is Saturday.",
+              "attribute": "weekday",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "GridBody",
+          "tagName": "hamur-week-calendar-grid-body",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "GridRow",
+          "tagName": "hamur-week-calendar-grid-row",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Row",
+          "tagName": "hamur-week-calendar-row",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The week's first day, `2026-11-08`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The week's first day, `2026-11-08`.",
+              "attribute": "value",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "WeekNumber",
+          "tagName": "hamur-week-calendar-week-number",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Cell",
+          "tagName": "hamur-week-calendar-cell",
+          "attributes": [
+            {
+              "name": "date",
+              "fieldName": "date",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of the cell."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "date",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of the cell.",
+              "attribute": "date",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Day",
+          "tagName": "hamur-week-calendar-day",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-week-calendar-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar",
+          "declaration": {
+            "name": "Root",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-prev-button",
+          "declaration": {
+            "name": "PrevButton",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-next-button",
+          "declaration": {
+            "name": "NextButton",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-heading",
+          "declaration": {
+            "name": "Heading",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-grid",
+          "declaration": {
+            "name": "Grid",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-grid-header",
+          "declaration": {
+            "name": "GridHeader",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-week-number-header-cell",
+          "declaration": {
+            "name": "WeekNumberHeaderCell",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-header-cell",
+          "declaration": {
+            "name": "HeaderCell",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-grid-body",
+          "declaration": {
+            "name": "GridBody",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-grid-row",
+          "declaration": {
+            "name": "GridRow",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-row",
+          "declaration": {
+            "name": "Row",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-week-number",
+          "declaration": {
+            "name": "WeekNumber",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-cell",
+          "declaration": {
+            "name": "Cell",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-day",
+          "declaration": {
+            "name": "Day",
+            "module": "src/week-calendar/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-week-calendar-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/week-calendar/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,908 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/media-player/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-media-player",
+          "attributes": [
+            {
+              "name": "volume",
+              "fieldName": "volume",
+              "type": {
+                "text": "number"
+              },
+              "description": "The volume, from 0 to 1."
+            },
+            {
+              "name": "default-volume",
+              "fieldName": "defaultVolume",
+              "type": {
+                "text": "number"
+              },
+              "description": "The volume written once on mount."
+            },
+            {
+              "name": "playback-rate",
+              "fieldName": "playbackRate",
+              "type": {
+                "text": "number"
+              },
+              "description": "The playback rate."
+            },
+            {
+              "name": "default-playback-rate",
+              "fieldName": "defaultPlaybackRate",
+              "type": {
+                "text": "number"
+              },
+              "description": "The playback rate written on mount."
+            },
+            {
+              "name": "default-current-time",
+              "fieldName": "defaultCurrentTime",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The time, in seconds, the media starts at once its metadata loads."
+            },
+            {
+              "name": "seek-step",
+              "fieldName": "seekStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "5",
+              "description": "The seconds the arrow keys seek by."
+            },
+            {
+              "name": "volume-step",
+              "fieldName": "volumeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.05",
+              "description": "The volume the arrow keys change by."
+            },
+            {
+              "name": "keyboard-shortcuts",
+              "fieldName": "keyboardShortcuts",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the keyboard shortcuts work while focus is within the Root."
+            },
+            {
+              "name": "idle-timeout",
+              "fieldName": "idleTimeout",
+              "type": {
+                "text": "number"
+              },
+              "default": "2000",
+              "description": "The milliseconds without activity after which the Root is idle while playing."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "volume",
+              "type": {
+                "text": "number"
+              },
+              "description": "The volume, from 0 to 1.",
+              "attribute": "volume",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "defaultVolume",
+              "type": {
+                "text": "number"
+              },
+              "description": "The volume written once on mount.",
+              "attribute": "default-volume",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onVolumeChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the volume changes."
+            },
+            {
+              "kind": "field",
+              "name": "muted",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Whether the media is muted."
+            },
+            {
+              "kind": "field",
+              "name": "defaultMuted",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Whether the media starts muted."
+            },
+            {
+              "kind": "field",
+              "name": "onMutedChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the media is muted or unmuted."
+            },
+            {
+              "kind": "field",
+              "name": "playbackRate",
+              "type": {
+                "text": "number"
+              },
+              "description": "The playback rate.",
+              "attribute": "playback-rate",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "defaultPlaybackRate",
+              "type": {
+                "text": "number"
+              },
+              "description": "The playback rate written on mount.",
+              "attribute": "default-playback-rate",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onPlaybackRateChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the playback rate changes."
+            },
+            {
+              "kind": "field",
+              "name": "textTrack",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The id of the shown caption or subtitle track; `null` for none."
+            },
+            {
+              "kind": "field",
+              "name": "defaultTextTrack",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The track shown once the tracks are known."
+            },
+            {
+              "kind": "field",
+              "name": "onTextTrackChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the shown track changes."
+            },
+            {
+              "kind": "field",
+              "name": "onTextTracksChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the list of caption and subtitle tracks changes."
+            },
+            {
+              "kind": "field",
+              "name": "onPlayingChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when playback starts or stops."
+            },
+            {
+              "kind": "field",
+              "name": "onCurrentTimeChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the current time changes."
+            },
+            {
+              "kind": "field",
+              "name": "onFullscreenChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the Root enters or leaves fullscreen."
+            },
+            {
+              "kind": "field",
+              "name": "onPictureInPictureChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the media enters or leaves picture-in-picture."
+            },
+            {
+              "kind": "field",
+              "name": "onDurationChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the duration changes."
+            },
+            {
+              "kind": "field",
+              "name": "onPlayError",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when `play()` is rejected."
+            },
+            {
+              "kind": "field",
+              "name": "onError",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the media fails to load or play."
+            },
+            {
+              "kind": "field",
+              "name": "defaultCurrentTime",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "The time, in seconds, the media starts at once its metadata loads.",
+              "attribute": "default-current-time",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "seekStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "5",
+              "description": "The seconds the arrow keys seek by.",
+              "attribute": "seek-step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "volumeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.05",
+              "description": "The volume the arrow keys change by.",
+              "attribute": "volume-step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "keyboardShortcuts",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the keyboard shortcuts work while focus is within the Root.",
+              "attribute": "keyboard-shortcuts",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "idleTimeout",
+              "type": {
+                "text": "number"
+              },
+              "default": "2000",
+              "description": "The milliseconds without activity after which the Root is idle while playing.",
+              "attribute": "idle-timeout",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The locale of the times and percentages. Defaults to the user's runtime locale."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts, in English by default."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Media",
+          "tagName": "hamur-media-player-media",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Controls",
+          "tagName": "hamur-media-player-controls",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "PlayButton",
+          "tagName": "hamur-media-player-play-button",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SeekButton",
+          "tagName": "hamur-media-player-seek-button",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled."
+            },
+            {
+              "name": "amount",
+              "fieldName": "amount",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The seconds a press seeks by: negative back, positive forward."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "amount",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The seconds a press seeks by: negative back, positive forward.",
+              "attribute": "amount",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "MuteButton",
+          "tagName": "hamur-media-player-mute-button",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "CaptionsButton",
+          "tagName": "hamur-media-player-captions-button",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "PictureInPictureButton",
+          "tagName": "hamur-media-player-picture-in-picture-button",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "FullscreenButton",
+          "tagName": "hamur-media-player-fullscreen-button",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while disabled.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SeekBuffered",
+          "tagName": "hamur-media-player-seek-buffered",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Time",
+          "tagName": "hamur-media-player-time",
+          "attributes": [
+            {
+              "name": "type",
+              "fieldName": "type",
+              "type": {
+                "text": "\"current\" | \"duration\" | \"remaining\""
+              },
+              "default": "\"current\"",
+              "description": "Which time to show: the current time, the duration, or the time remaining."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "\"current\" | \"duration\" | \"remaining\""
+              },
+              "default": "\"current\"",
+              "description": "Which time to show: the current time, the duration, or the time remaining.",
+              "attribute": "type",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "TimeSpoken",
+          "tagName": "hamur-media-player-time-spoken",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "TimeDrawn",
+          "tagName": "hamur-media-player-time-drawn",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Error",
+          "tagName": "hamur-media-player-error",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-media-player-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player",
+          "declaration": {
+            "name": "Root",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-media",
+          "declaration": {
+            "name": "Media",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-controls",
+          "declaration": {
+            "name": "Controls",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-play-button",
+          "declaration": {
+            "name": "PlayButton",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-seek-button",
+          "declaration": {
+            "name": "SeekButton",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-mute-button",
+          "declaration": {
+            "name": "MuteButton",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-captions-button",
+          "declaration": {
+            "name": "CaptionsButton",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-picture-in-picture-button",
+          "declaration": {
+            "name": "PictureInPictureButton",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-fullscreen-button",
+          "declaration": {
+            "name": "FullscreenButton",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-seek-buffered",
+          "declaration": {
+            "name": "SeekBuffered",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-time",
+          "declaration": {
+            "name": "Time",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-time-spoken",
+          "declaration": {
+            "name": "TimeSpoken",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-time-drawn",
+          "declaration": {
+            "name": "TimeDrawn",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-error",
+          "declaration": {
+            "name": "Error",
+            "module": "src/media-player/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-media-player-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/media-player/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

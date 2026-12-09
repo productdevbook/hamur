@@ -1,0 +1,43 @@
+<script lang="ts">
+  import type { ClassValue } from 'svelte/elements'
+  import {
+    Popover as PopoverPrimitive,
+    type PopoverPopupProps,
+    type PopoverPositionerProps,
+  } from '@hamur/ui-svelte/popover'
+  import {
+    popoverContentClassName,
+    popoverContentPositionerClassName,
+  } from '../../styles/popover.ts'
+  import { cn } from '../../styles/utils.ts'
+
+  let {
+    ref = $bindable(null),
+    class: className,
+    align = 'center',
+    alignOffset = 0,
+    side = 'bottom',
+    sideOffset = 4,
+    ...restProps
+  }: PopoverPopupProps &
+    Pick<PopoverPositionerProps, 'align' | 'alignOffset' | 'side' | 'sideOffset'> & {
+      class?: ClassValue
+    } = $props()
+</script>
+
+<PopoverPrimitive.Portal>
+  <PopoverPrimitive.Positioner
+    {align}
+    {alignOffset}
+    {side}
+    {sideOffset}
+    class={popoverContentPositionerClassName}
+  >
+    <PopoverPrimitive.Popup
+      bind:ref
+      data-slot="popover-content"
+      class={cn(popoverContentClassName, className)}
+      {...restProps}
+    />
+  </PopoverPrimitive.Positioner>
+</PopoverPrimitive.Portal>

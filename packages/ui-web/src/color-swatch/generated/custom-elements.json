@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/color-swatch/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-color-swatch",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "color",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The color, any CSS color string, or `null` for no color."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The color name words and the name of no color."
+            },
+            {
+              "kind": "field",
+              "name": "getColorName",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Names the color in place of the generated name."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The locale of the transparency percentage."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-color-swatch",
+          "declaration": {
+            "name": "Root",
+            "module": "src/color-swatch/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

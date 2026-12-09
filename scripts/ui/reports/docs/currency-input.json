@@ -1,0 +1,1481 @@
+{
+  "component": "CurrencyInput",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/currency-input/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/currency-input/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/currency-input/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/currency-input/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/currency-input/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/currency-input/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Input",
+      "export": "CurrencyInputInput",
+      "description": "The text input that shows the amount formatted while the user types. It is the field's\nlabelled control; its value is the Root's.\nRenders an `<input>` element.",
+      "props": [
+        {
+          "name": "type",
+          "type": "\"text\"",
+          "default": "'text'",
+          "required": false,
+          "description": "The input's type. Any other value than `'text'` renders `'text'`, since the caret is placed\nwith the selection API.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "type",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "type",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "type",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "type",
+              "via": "input"
+            },
+            "solid": {
+              "name": "type",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "inputMode",
+          "type": "\"none\" | \"search\" | \"text\" | \"tel\" | \"url\" | \"email\" | \"numeric\" | \"decimal\"",
+          "default": null,
+          "required": false,
+          "description": "The virtual keyboard to show. Derived from the device, the precision and whether negatives\nare allowed when not given.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "inputMode",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inputMode",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "inputMode",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "inputMode",
+              "via": "input"
+            },
+            "solid": {
+              "name": "inputMode",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "autoComplete",
+          "type": "React.HTMLInputAutoCompleteAttribute",
+          "default": "'off'",
+          "required": false,
+          "description": "The `autocomplete` hint, such as `'transaction-amount'`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "autoComplete",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "autoComplete",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "autoComplete",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "autoComplete",
+              "via": "input"
+            },
+            "solid": {
+              "name": "autoComplete",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "autoCorrect",
+          "type": "string",
+          "default": "'off'",
+          "required": false,
+          "description": "The `autocorrect` hint for virtual keyboards.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "autoCorrect",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "autoCorrect",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "autoCorrect",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "autoCorrect",
+              "via": "input"
+            },
+            "solid": {
+              "name": "autoCorrect",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "spellCheck",
+          "type": "Booleanish",
+          "default": "false",
+          "required": false,
+          "description": "Whether the browser checks the spelling of the value.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "spellCheck",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "spellCheck",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "spellCheck",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "spellCheck",
+              "via": "input"
+            },
+            "solid": {
+              "name": "spellCheck",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CurrencyInputInputState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CurrencyInputInputState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CurrencyInputInputState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-negative",
+          "description": "Present when the value is below zero."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the currency input is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the currency input is readonly."
+        },
+        {
+          "name": "data-required",
+          "description": "Present when the currency input is required."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the currency input is in a valid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the currency input is in an invalid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the currency input has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the currency input's value has changed (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the currency input has a value."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the input is focused."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "CurrencyInputRoot",
+      "description": "Groups the currency input and its symbol, holds the amount, and renders the hidden input the\nform submits.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "currency",
+          "type": "string",
+          "default": null,
+          "required": true,
+          "description": "The ISO 4217 code of the currency, such as `'USD'`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "currency",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "currency",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "currency",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "currency",
+              "via": "input"
+            },
+            "solid": {
+              "name": "currency",
+              "via": "prop"
+            },
+            "web": {
+              "name": "currency",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "locale",
+          "type": "Intl.LocalesArgument",
+          "default": null,
+          "required": false,
+          "description": "The locale that formats the amount. Defaults to the runtime's locale.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "locale",
+              "via": "input"
+            },
+            "solid": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "web": {
+              "name": "locale",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "format",
+          "type": "CurrencyInputFormat",
+          "default": null,
+          "required": false,
+          "description": "`Intl.NumberFormat` options: `currencyDisplay`, `currencySign`, `useGrouping`,\n`minimumFractionDigits`, `maximumFractionDigits` and `roundingMode`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "format",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "format",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "format",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "format",
+              "via": "input"
+            },
+            "solid": {
+              "name": "format",
+              "via": "prop"
+            },
+            "web": {
+              "name": "format",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "currencyPlacement",
+          "type": "CurrencyInputPlacement",
+          "default": "'inline'",
+          "required": false,
+          "description": "Whether the currency text is part of the input's text, or drawn by `CurrencyInput.Symbol`\noutside it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "currencyPlacement",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "currencyPlacement",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "currencyPlacement",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "currencyPlacement",
+              "via": "input"
+            },
+            "solid": {
+              "name": "currencyPlacement",
+              "via": "prop"
+            },
+            "web": {
+              "name": "currency-placement",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "string | null",
+          "default": null,
+          "required": false,
+          "description": "The amount as a canonical decimal string, `null` when empty.\nThis is the controlled counterpart of `defaultValue`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "string | null",
+          "default": "null",
+          "required": false,
+          "description": "The amount when the component is initially rendered, and the amount a form reset restores.\nThis is the uncontrolled counterpart of `value`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: string | null, eventDetails: CurrencyInputRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired when the amount changes. `eventDetails.formattedValue` holds the formatted\ntext.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "onValueCommitted",
+          "type": "((value: string | null, eventDetails: CurrencyInputRootCommitEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired when the input loses focus after the user changed the amount.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueCommitted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueCommitted",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueCommitted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueCommitted",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueCommitted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onValueCommitted",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueInvalid",
+          "type": "((value: string, eventDetails: CurrencyInputRootInvalidEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired when typed, pasted or dropped text is refused. The `value` argument is the\ntext with the data put in at the selection.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueInvalid",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueInvalid",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueInvalid",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueInvalid",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueInvalid",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onValueInvalid",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "min",
+          "type": "string | number",
+          "default": null,
+          "required": false,
+          "description": "The smallest valid amount. The form reports `rangeUnderflow` below it; nothing is clamped.\nA minimum of zero or more refuses the minus sign.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "min",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "min",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "min",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "min",
+              "via": "input"
+            },
+            "solid": {
+              "name": "min",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "max",
+          "type": "string | number",
+          "default": null,
+          "required": false,
+          "description": "The largest valid amount. The form reports `rangeOverflow` above it; nothing is clamped.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "max",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "max",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "max",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "max",
+              "via": "input"
+            },
+            "solid": {
+              "name": "max",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "formatOnBlur",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the input shows the plain amount while focused and the formatted text otherwise.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "formatOnBlur",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "formatOnBlur",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "formatOnBlur",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "formatOnBlur",
+              "via": "input"
+            },
+            "solid": {
+              "name": "formatOnBlur",
+              "via": "prop"
+            },
+            "web": {
+              "name": "format-on-blur",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "fixedDecimalEntry",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether typed digits fill the amount from its last fraction digit, so typing `1` `0` `2` `5`\ngives `10.25`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "fixedDecimalEntry",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "fixedDecimalEntry",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "fixedDecimalEntry",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "fixedDecimalEntry",
+              "via": "input"
+            },
+            "solid": {
+              "name": "fixedDecimalEntry",
+              "via": "prop"
+            },
+            "web": {
+              "name": "fixed-decimal-entry",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the field when a form is submitted.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "form",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The `id` of the `form` element the hidden input belongs to.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "form",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "form",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "form",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "form",
+              "via": "input"
+            },
+            "solid": {
+              "name": "form",
+              "via": "prop"
+            },
+            "web": {
+              "name": "form",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user must enter a value before submitting a form.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "required",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "required",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "required",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "required",
+              "via": "input"
+            },
+            "solid": {
+              "name": "required",
+              "via": "prop"
+            },
+            "web": {
+              "name": "required",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user should be unable to change the value.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "read-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "inputRef",
+          "type": "React.Ref<HTMLInputElement>",
+          "default": null,
+          "required": false,
+          "description": "A ref to the hidden input that holds the form value.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "inputRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CurrencyInputRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CurrencyInputRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CurrencyInputRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-currency-input",
+      "dataAttributes": [
+        {
+          "name": "data-negative",
+          "description": "Present when the value is below zero."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the currency input is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the currency input is readonly."
+        },
+        {
+          "name": "data-required",
+          "description": "Present when the currency input is required."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the currency input is in a valid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the currency input is in an invalid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the currency input has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the currency input's value has changed (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the currency input has a value."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the input is focused."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Symbol",
+      "export": "CurrencyInputSymbol",
+      "description": "The currency text drawn outside the input when `currencyPlacement` is `'outside'`, with the\nside the locale puts it on. Hidden from assistive technology.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CurrencyInputSymbolState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CurrencyInputSymbolState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CurrencyInputSymbolState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-currency-input-symbol",
+      "dataAttributes": [
+        {
+          "name": "data-side",
+          "description": "Indicates the side of the amount the locale puts the currency on, in logical order."
+        },
+        {
+          "name": "data-negative",
+          "description": "Present when the value is below zero."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the currency input is disabled."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the input is focused."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [
+    {
+      "name": "format",
+      "description": ""
+    },
+    {
+      "name": "formatCurrencyInput",
+      "description": ""
+    },
+    {
+      "name": "getCurrencyFractionDigits",
+      "description": ""
+    },
+    {
+      "name": "getFractionDigits",
+      "description": ""
+    },
+    {
+      "name": "parse",
+      "description": ""
+    },
+    {
+      "name": "parseCurrencyInput",
+      "description": ""
+    }
+  ],
+  "parity": [
+    {
+      "id": "angular:Input:value:extra",
+      "message": "angular Input declares `value`, which React does not",
+      "allowed": "The Angular Input declares `value` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:defaultValue:extra",
+      "message": "angular Input declares `defaultValue`, which React does not",
+      "allowed": "The Angular Input declares `defaultValue` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:name:extra",
+      "message": "angular Input declares `name`, which React does not",
+      "allowed": "The Angular Input declares `name` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:required:extra",
+      "message": "angular Input declares `required`, which React does not",
+      "allowed": "The Angular Input declares `required` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:disabled:extra",
+      "message": "angular Input declares `disabled`, which React does not",
+      "allowed": "The Angular Input declares `disabled` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:min:extra",
+      "message": "angular Input declares `min`, which React does not",
+      "allowed": "The Angular Input declares `min` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:max:extra",
+      "message": "angular Input declares `max`, which React does not",
+      "allowed": "The Angular Input declares `max` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:step:extra",
+      "message": "angular Input declares `step`, which React does not",
+      "allowed": "The Angular Input declares `step` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:pattern:extra",
+      "message": "angular Input declares `pattern`, which React does not",
+      "allowed": "The Angular Input declares `pattern` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:minLength:extra",
+      "message": "angular Input declares `minLength`, which React does not",
+      "allowed": "The Angular Input declares `minLength` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:maxLength:extra",
+      "message": "angular Input declares `maxLength`, which React does not",
+      "allowed": "The Angular Input declares `maxLength` as an input only so that a Root prop put on the Input is caught: it is never written to the element and warns once at mount (row 22), where React and the other adapters see it among the element's attributes (docs/design/log/currency-input.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "web:Input",
+      "message": "web has no Input part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:inputRef:missing",
+      "message": "web Root lacks `inputRef`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "web:Control:extra",
+      "message": "web has a Control part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

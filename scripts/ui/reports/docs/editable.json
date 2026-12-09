@@ -1,0 +1,1998 @@
+{
+  "component": "Editable",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/editable/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/editable/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/editable/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/editable/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/editable/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/editable/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "CancelTrigger",
+      "export": "EditableCancelTrigger",
+      "description": "A button that ends the edit without a commit, rendered while editing. Pressing it keeps focus in the Input until it acts. Named \"Cancel\" and the Field label.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EditableCancelTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EditableCancelTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EditableCancelTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-editable-cancel-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the trigger is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "EditTrigger",
+      "export": "EditableEditTrigger",
+      "description": "A button that starts an edit, rendered while not editing. While it is mounted it is the component's tab stop, and the Preview leaves the tab order. Named \"Edit\" and the Field label.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EditableEditTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EditableEditTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EditableEditTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-editable-edit-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the trigger is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Input",
+      "export": "EditableInput",
+      "description": "The text field that edits the value, rendered while editing in place of the Preview. Enter\ncommits and Escape cancels; `render={<textarea />}` makes it multiline, where Ctrl+Enter or\nCmd+Enter commits.\nRenders an `<input>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EditableInputState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EditableInputState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EditableInputState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-editable-input",
+      "dataAttributes": [
+        {
+          "name": "data-editing",
+          "description": "Present while the Input is shown."
+        },
+        {
+          "name": "data-empty",
+          "description": "Present when the value is empty."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the component is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the component is read-only."
+        },
+        {
+          "name": "data-required",
+          "description": "Present when the value may not be empty."
+        },
+        {
+          "name": "data-autoresize",
+          "description": "Present when the Input is sized to its content."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is valid."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is invalid."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the value has changed."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when focus has left the component."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the value is not empty."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present while focus is inside the component."
+        },
+        {
+          "name": "data-rejected",
+          "description": "Present from a refused commit until the text changes."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Preview",
+      "export": "EditablePreview",
+      "description": "The value shown as a button that starts an edit, or the placeholder while the value is empty.\nRendered while not editing. With `activationMode=\"none\"` it is plain text.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EditablePreviewState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EditablePreviewState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EditablePreviewState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `true` if the rendered element is a native button.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-editable-preview",
+      "dataAttributes": [
+        {
+          "name": "data-editing",
+          "description": "Present while the Input is shown."
+        },
+        {
+          "name": "data-empty",
+          "description": "Present when the value is empty."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the component is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the component is read-only."
+        },
+        {
+          "name": "data-required",
+          "description": "Present when the value may not be empty."
+        },
+        {
+          "name": "data-autoresize",
+          "description": "Present when the Input is sized to its content."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is valid."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is invalid."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the value has changed."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when focus has left the component."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the value is not empty."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present while focus is inside the component."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "EditableRoot",
+      "description": "Groups all parts of the editable: a text shown as a button that turns into a text field to\nedit it in place. Renders a `<div>` element with the hidden inputs, followed by the status\nregion.",
+      "props": [
+        {
+          "name": "value",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The committed text. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The committed text when the component is initially rendered. Use when uncontrolled.\nDefaults to `''`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: string, eventDetails: EditableRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called once per commit that changes the text. `eventDetails.cancel()` refuses\nthe commit and keeps the edit open.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "inputValue",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The text in the Input while editing. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "inputValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inputValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "inputValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "inputValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "inputValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "inputValue",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onInputValueChange",
+          "type": "((inputValue: string, eventDetails: EditableRootInputValueChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the text in the Input changes, and with the value when an edit\nstarts. `eventDetails.cancel()` keeps the previous text.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onInputValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inputValueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onInputValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "inputValueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onInputValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "inputvaluechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "editing",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the Input is shown. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "editing",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "editing",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "editing",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "editing",
+              "via": "input"
+            },
+            "solid": {
+              "name": "editing",
+              "via": "prop"
+            },
+            "web": {
+              "name": "editing",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultEditing",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the Input is shown when the component is initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultEditing",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultEditing",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultEditing",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultEditing",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultEditing",
+              "via": "prop"
+            },
+            "web": {
+              "name": "editing",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onEditingChange",
+          "type": "((editing: boolean, eventDetails: EditableRootEditingChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when an edit starts or ends. `eventDetails.cancel()` keeps the current\nstate.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onEditingChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "editingChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onEditingChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "editingChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onEditingChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "editingchange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "activationMode",
+          "type": "EditableActivationMode",
+          "default": "'click'",
+          "required": false,
+          "description": "What starts an edit from the Preview: a click, a double-click, focus, or nothing (only the\nEditTrigger). Enter and Space start one in every mode but `'none'`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "activationMode",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "activationMode",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "activationMode",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "activationMode",
+              "via": "input"
+            },
+            "solid": {
+              "name": "activationMode",
+              "via": "prop"
+            },
+            "web": {
+              "name": "activation-mode",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "submitMode",
+          "type": "EditableSubmitMode",
+          "default": "'both'",
+          "required": false,
+          "description": "What commits the draft: Enter, focus leaving the component, both, or neither (only the\nSubmitTrigger).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "submitMode",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "submitMode",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "submitMode",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "submitMode",
+              "via": "input"
+            },
+            "solid": {
+              "name": "submitMode",
+              "via": "prop"
+            },
+            "web": {
+              "name": "submit-mode",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "selectOnFocus",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the text is selected when an edit starts; otherwise the caret goes to the end.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "selectOnFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "selectOnFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "selectOnFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "selectOnFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "selectOnFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "select-on-focus",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The Preview's text while the value is empty, and the Input's `placeholder` unless it sets\nits own.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "placeholder",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "placeholder",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "placeholder",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "placeholder",
+              "via": "input"
+            },
+            "solid": {
+              "name": "placeholder",
+              "via": "prop"
+            },
+            "web": {
+              "name": "placeholder",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "autoResize",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the Input is sized to its content.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "autoResize",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "autoResize",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "autoResize",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "autoResize",
+              "via": "input"
+            },
+            "solid": {
+              "name": "autoResize",
+              "via": "prop"
+            },
+            "web": {
+              "name": "auto-resize",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "finalFocus",
+          "type": "boolean | React.RefObject<HTMLElement | null> | (() => HTMLElement | null | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Where focus goes after an edit ends by a key, a trigger or `actionsRef`: `true` the Preview\nor the EditTrigger, `false` nowhere, or an element. Defaults to `true`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "finalFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "finalFocus",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.\nMerged with the `disabled` of `Field.Root`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user should be unable to start an edit. The Preview stays focusable and the\nvalue is submitted.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "read-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the value may not be empty.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "required",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "required",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "required",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "required",
+              "via": "input"
+            },
+            "solid": {
+              "name": "required",
+              "via": "prop"
+            },
+            "web": {
+              "name": "required",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the field when a form is submitted.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "form",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the form that owns the hidden inputs.\nUseful when the component is rendered outside the form.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "form",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "form",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "form",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "form",
+              "via": "input"
+            },
+            "solid": {
+              "name": "form",
+              "via": "prop"
+            },
+            "web": {
+              "name": "form",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<EditableRootActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to start, commit or cancel an edit from the app.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<EditableLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts, in English by default: the triggers' names and the refusal announcement.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: EditableRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EditableRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EditableRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          },
+          {
+            "name": "update:inputValue",
+            "reason": "v-model of `inputValue`"
+          },
+          {
+            "name": "update:editing",
+            "reason": "v-model of `editing`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-editable",
+      "dataAttributes": [
+        {
+          "name": "data-editing",
+          "description": "Present while the Input is shown."
+        },
+        {
+          "name": "data-empty",
+          "description": "Present when the value is empty."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the component is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the component is read-only."
+        },
+        {
+          "name": "data-required",
+          "description": "Present when the value may not be empty."
+        },
+        {
+          "name": "data-autoresize",
+          "description": "Present when the Input is sized to its content."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the field is valid."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is invalid."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the value has changed."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when focus has left the component."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the value is not empty."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present while focus is inside the component."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "SubmitTrigger",
+      "export": "EditableSubmitTrigger",
+      "description": "A button that commits the draft, rendered while editing. Pressing it keeps focus in the Input until it acts. Named \"Save\" and the Field label.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: EditableSubmitTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, EditableSubmitTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: EditableSubmitTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-editable-submit-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the trigger is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "vue:Root:defaultInputValue:extra",
+      "message": "vue Root declares `defaultInputValue`, which React does not",
+      "allowed": "The Vue Root declares a `default` prop for each controlled option of the primitive; `inputValue` is one. React and the Vue Root before the primitive leave `defaultInputValue` out; it is the primitive's option, not part of the component's API.",
+      "tracked": null
+    },
+    {
+      "id": "svelte:Root:defaultInputValue:extra",
+      "message": "svelte Root declares `defaultInputValue`, which React does not",
+      "allowed": "The Svelte Root is generated from the primitive, whose controlled `inputValue` has a `defaultInputValue` beside it; the draft always starts from the value when an edit starts, so the React mirror takes none.",
+      "tracked": null
+    },
+    {
+      "id": "web:Status:extra",
+      "message": "web has a Status part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

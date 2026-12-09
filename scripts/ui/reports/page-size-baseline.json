@@ -1,0 +1,194 @@
+{
+  "reference": "c38f3b1d0",
+  "targets": {
+    "dialog": 0.3,
+    "form": 0.1,
+    "page": 0.05
+  },
+  "goals": {
+    "vue": {
+      "dialog": {
+        "gzip": 41946,
+        "decision": "215"
+      }
+    }
+  },
+  "columns": {
+    "next-react": {
+      "dialog": {
+        "old": {
+          "min": 106076,
+          "gzip": 30133
+        },
+        "ceiling": {
+          "min": 133643,
+          "gzip": 38845
+        }
+      },
+      "form": {
+        "old": {
+          "min": 290967,
+          "gzip": 83979
+        },
+        "ceiling": {
+          "min": 378997,
+          "gzip": 109069
+        }
+      },
+      "page": {
+        "old": {
+          "min": 767576,
+          "gzip": 207998
+        },
+        "ceiling": {
+          "min": 807520,
+          "gzip": 222028
+        }
+      }
+    },
+    "vue": {
+      "dialog": {
+        "old": {
+          "min": 95892,
+          "gzip": 26345
+        },
+        "ceiling": {
+          "min": 143414,
+          "gzip": 41882
+        }
+      },
+      "form": {
+        "old": {
+          "min": 291365,
+          "gzip": 80646
+        },
+        "ceiling": {
+          "min": 387837,
+          "gzip": 112782
+        }
+      },
+      "page": {
+        "old": {
+          "min": 782341,
+          "gzip": 204834
+        },
+        "ceiling": {
+          "min": 815151,
+          "gzip": 225845
+        }
+      }
+    },
+    "svelte": {
+      "dialog": {
+        "old": {
+          "min": 107424,
+          "gzip": 29047
+        },
+        "ceiling": {
+          "min": 143827,
+          "gzip": 40913
+        }
+      },
+      "form": {
+        "old": {
+          "min": 318789,
+          "gzip": 86529
+        },
+        "ceiling": {
+          "min": 405360,
+          "gzip": 112889
+        }
+      },
+      "page": {
+        "old": {
+          "min": 854595,
+          "gzip": 215169
+        },
+        "ceiling": {
+          "min": 878600,
+          "gzip": 228428
+        }
+      }
+    },
+    "angular": {
+      "dialog": {
+        "old": {
+          "min": 111014,
+          "gzip": 29927
+        },
+        "ceiling": {
+          "min": 155125,
+          "gzip": 43606
+        }
+      },
+      "form": {
+        "old": {
+          "min": 333307,
+          "gzip": 88963
+        },
+        "ceiling": {
+          "min": 446316,
+          "gzip": 120115
+        }
+      },
+      "page": {
+        "old": {
+          "min": 886909,
+          "gzip": 216668
+        },
+        "ceiling": {
+          "min": 980321,
+          "gzip": 238796
+        }
+      }
+    },
+    "solid": {
+      "dialog": {
+        "old": {
+          "min": 100422,
+          "gzip": 28436
+        },
+        "ceiling": {
+          "min": 139848,
+          "gzip": 40716
+        }
+      },
+      "form": {
+        "old": {
+          "min": 290390,
+          "gzip": 83178
+        },
+        "ceiling": {
+          "min": 381842,
+          "gzip": 110469
+        }
+      },
+      "page": {
+        "old": {
+          "min": 751330,
+          "gzip": 203219
+        },
+        "ceiling": {
+          "min": 800403,
+          "gzip": 220740
+        }
+      }
+    }
+  },
+  "accepted": [
+    {
+      "decision": "204",
+      "column": "angular",
+      "set": "dialog",
+      "from": 47263,
+      "to": 47763
+    },
+    {
+      "decision": "204",
+      "column": "solid",
+      "set": "dialog",
+      "from": 43402,
+      "to": 43964
+    }
+  ]
+}

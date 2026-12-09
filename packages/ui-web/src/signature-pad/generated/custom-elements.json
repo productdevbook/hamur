@@ -1,0 +1,490 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/signature-pad/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-signature-pad",
+          "attributes": [
+            {
+              "name": "min-stroke-width",
+              "fieldName": "minStrokeWidth",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The ink width in CSS pixels at pressure 0."
+            },
+            {
+              "name": "max-stroke-width",
+              "fieldName": "maxStrokeWidth",
+              "type": {
+                "text": "number"
+              },
+              "default": "3",
+              "description": "The ink width in CSS pixels at pressure 1."
+            },
+            {
+              "name": "format",
+              "fieldName": "format",
+              "type": {
+                "text": "\"png\" | \"jpeg\" | \"webp\" | \"svg\" | \"json\""
+              },
+              "default": "\"png\"",
+              "description": "What the hidden input submits."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the strokes."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a signature is required before submitting a form."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The strokes. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The strokes when the component is initially rendered. Use when uncontrolled."
+            },
+            {
+              "kind": "field",
+              "name": "onValueChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called once per stroke, Clear, Undo, Redo, shortcut and reset."
+            },
+            {
+              "kind": "field",
+              "name": "minStrokeWidth",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The ink width in CSS pixels at pressure 0.",
+              "attribute": "min-stroke-width",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxStrokeWidth",
+              "type": {
+                "text": "number"
+              },
+              "default": "3",
+              "description": "The ink width in CSS pixels at pressure 1.",
+              "attribute": "max-stroke-width",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "\"png\" | \"jpeg\" | \"webp\" | \"svg\" | \"json\""
+              },
+              "default": "\"png\"",
+              "description": "What the hidden input submits.",
+              "attribute": "format",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the strokes.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a signature is required before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to clear, undo, redo and export from the app."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts: the role description, the state texts, the buttons' names and the announcements."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Control",
+          "tagName": "hamur-signature-pad-control",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "StateText",
+          "tagName": "hamur-signature-pad-state-text",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Strokes",
+          "tagName": "hamur-signature-pad-strokes",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Guide",
+          "tagName": "hamur-signature-pad-guide",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Clear",
+          "tagName": "hamur-signature-pad-clear",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while unavailable, so focus stays on it after a press."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while unavailable, so focus stays on it after a press.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Undo",
+          "tagName": "hamur-signature-pad-undo",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while unavailable, so focus stays on it after a press."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while unavailable, so focus stays on it after a press.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Redo",
+          "tagName": "hamur-signature-pad-redo",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while unavailable, so focus stays on it after a press."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while unavailable, so focus stays on it after a press.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-signature-pad-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-signature-pad",
+          "declaration": {
+            "name": "Root",
+            "module": "src/signature-pad/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-signature-pad-control",
+          "declaration": {
+            "name": "Control",
+            "module": "src/signature-pad/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-signature-pad-state-text",
+          "declaration": {
+            "name": "StateText",
+            "module": "src/signature-pad/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-signature-pad-strokes",
+          "declaration": {
+            "name": "Strokes",
+            "module": "src/signature-pad/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-signature-pad-guide",
+          "declaration": {
+            "name": "Guide",
+            "module": "src/signature-pad/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-signature-pad-clear",
+          "declaration": {
+            "name": "Clear",
+            "module": "src/signature-pad/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-signature-pad-undo",
+          "declaration": {
+            "name": "Undo",
+            "module": "src/signature-pad/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-signature-pad-redo",
+          "declaration": {
+            "name": "Redo",
+            "module": "src/signature-pad/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-signature-pad-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/signature-pad/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

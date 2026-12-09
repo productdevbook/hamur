@@ -1,0 +1,15 @@
+{
+  "name": "@hamur/docs-gen",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen": "bun gen.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "oxc-parser": "0.150.0",
+    "svelte": "5.57.2",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  }
+}

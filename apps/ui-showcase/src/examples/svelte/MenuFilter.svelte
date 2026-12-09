@@ -1,0 +1,169 @@
+<script lang="ts">
+  import { Menu } from '@hamur/ui-svelte/menu'
+
+  const sharingOptions = [
+    'Email',
+    'Messages',
+    'AirDrop',
+    'Copy link',
+    'Invite collaborators',
+    'Publish to web',
+    'Send a copy',
+  ]
+  const folderOptions = ['Desktop', 'Documents', 'Downloads', 'Projects', 'Archive', 'Shared', 'Trash']
+  const exportOptions = [
+    'PDF document',
+    'Word document',
+    'Plain text',
+    'Rich text',
+    'Markdown',
+    'HTML page',
+    'Image',
+  ]
+  const sortOptions = [
+    ['date', 'Date modified'],
+    ['name', 'Name'],
+    ['size', 'Size'],
+  ]
+
+  // The submenus sit 4px off their trigger, and line up with the parent popup's padding.
+  const offset = ({ side }: { side: string }) => (side === 'top' || side === 'bottom' ? 4 : -4)
+</script>
+
+{#snippet caretDown()}
+  <svg class="caret" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+    <path d="M12 6H4l4 4.5z" />
+  </svg>
+{/snippet}
+
+{#snippet clearIcon()}
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
+    <path d="m3.5 3.5 9 9m0-9-9 9" />
+  </svg>
+{/snippet}
+
+{#snippet checkIcon()}
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
+    <path d="m2.5 8.5 4 4 7-9" />
+  </svg>
+{/snippet}
+
+{#snippet filterableSubmenu(
+  label: string,
+  inputLabel: string,
+  placeholder: string,
+  emptyText: string,
+  options: string[],
+)}
+  <Menu.FilterProvider>
+    <Menu.SubmenuRoot>
+      <Menu.SubmenuTrigger class="menu-item">{label}</Menu.SubmenuTrigger>
+      <Menu.Portal>
+        <Menu.Positioner sideOffset={offset} alignOffset={offset}>
+          <Menu.Popup class="menu menu-filter">
+            <div class="menu-filter-field">
+              <Menu.Input class="menu-filter-input" aria-label={inputLabel} {placeholder} />
+              <Menu.Clear class="menu-filter-clear">
+                {@render clearIcon()}
+              </Menu.Clear>
+            </div>
+            <Menu.Empty class="menu-filter-empty">{emptyText}</Menu.Empty>
+            <Menu.List class="menu-filter-list">
+              {#each options as option (option)}
+                <Menu.Item class="menu-item">{option}</Menu.Item>
+              {/each}
+            </Menu.List>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.SubmenuRoot>
+  </Menu.FilterProvider>
+{/snippet}
+
+<Menu.FilterProvider>
+  <Menu.Root>
+    <Menu.Trigger class="button">Actions {@render caretDown()}</Menu.Trigger>
+    <Menu.Portal>
+      <Menu.Positioner sideOffset={8} align="start">
+        <Menu.Popup class="menu menu-filter">
+          <div class="menu-filter-field">
+            <Menu.Input class="menu-filter-input" aria-label="Filter actions" placeholder="e.g. Save" />
+            <Menu.Clear class="menu-filter-clear">
+              {@render clearIcon()}
+            </Menu.Clear>
+          </div>
+          <Menu.Empty class="menu-filter-empty">No actions found.</Menu.Empty>
+          <Menu.List class="menu-filter-list">
+            <Menu.Group class="menu-filter-section">
+              <Menu.GroupLabel class="menu-label">File</Menu.GroupLabel>
+              <Menu.Item class="menu-item">New file</Menu.Item>
+              <Menu.Item class="menu-item">Open file</Menu.Item>
+              <Menu.Item class="menu-item">Save</Menu.Item>
+              <Menu.Item class="menu-item">Save as</Menu.Item>
+              <Menu.Item class="menu-item">Duplicate</Menu.Item>
+              <Menu.Item class="menu-item">Rename</Menu.Item>
+            </Menu.Group>
+            <Menu.Group class="menu-filter-section">
+              <Menu.Separator class="menu-separator" />
+              <Menu.GroupLabel class="menu-label">Organize</Menu.GroupLabel>
+              {@render filterableSubmenu(
+                'Move to folder',
+                'Filter folders',
+                'e.g. Projects',
+                'No folders found.',
+                folderOptions,
+              )}
+              <Menu.SubmenuRoot>
+                <Menu.SubmenuTrigger class="menu-item">Share</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner sideOffset={offset} alignOffset={offset}>
+                    <Menu.Popup class="menu menu-filter">
+                      <Menu.List class="menu-filter-list">
+                        {#each sharingOptions as option (option)}
+                          <Menu.Item class="menu-item">{option}</Menu.Item>
+                        {/each}
+                      </Menu.List>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+              {@render filterableSubmenu(
+                'Export',
+                'Filter export formats',
+                'e.g. PDF',
+                'No export formats found.',
+                exportOptions,
+              )}
+              <Menu.Item class="menu-item">Download a copy</Menu.Item>
+              <Menu.Item class="menu-item">Delete</Menu.Item>
+            </Menu.Group>
+            <Menu.RadioGroup class="menu-filter-section" defaultValue="date">
+              <Menu.Separator class="menu-separator" />
+              <Menu.GroupLabel class="menu-label">Sort by</Menu.GroupLabel>
+              {#each sortOptions as [value, label] (value)}
+                <Menu.RadioItem class="menu-choice" {value}>
+                  <Menu.RadioItemIndicator class="menu-choice-indicator">
+                    {@render checkIcon()}
+                  </Menu.RadioItemIndicator>
+                  <span class="menu-choice-text">{label}</span>
+                </Menu.RadioItem>
+              {/each}
+            </Menu.RadioGroup>
+            <Menu.Group class="menu-filter-section">
+              <Menu.Separator class="menu-separator" />
+              <Menu.GroupLabel class="menu-label">View</Menu.GroupLabel>
+              {#each ['Show details', 'Show sidebar', 'Keep available offline'] as label, index (label)}
+                <Menu.CheckboxItem class="menu-choice" defaultChecked={index === 0}>
+                  <Menu.CheckboxItemIndicator class="menu-choice-indicator">
+                    {@render checkIcon()}
+                  </Menu.CheckboxItemIndicator>
+                  <span class="menu-choice-text">{label}</span>
+                </Menu.CheckboxItem>
+              {/each}
+            </Menu.Group>
+          </Menu.List>
+        </Menu.Popup>
+      </Menu.Positioner>
+    </Menu.Portal>
+  </Menu.Root>
+</Menu.FilterProvider>

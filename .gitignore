@@ -3,3 +3,8 @@ node_modules
 .output
 dist
 dist-publish
+test-results/
+*.tsbuildinfo
+/.vitest/
+/coverage/
+scripts/ui/reports/flaky.json

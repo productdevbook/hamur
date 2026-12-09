@@ -1,0 +1,501 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/transfer-list/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-transfer-list",
+          "attributes": [
+            {
+              "name": "reorderable",
+              "fieldName": "reorderable",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the chosen items can be reordered."
+            },
+            {
+              "name": "allow-drag",
+              "fieldName": "allowDrag",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether items can be dragged between the two Lists."
+            },
+            {
+              "name": "move-on-double-click",
+              "fieldName": "moveOnDoubleClick",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a double click on an item moves it to the other List."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to select or move items."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must choose at least one item before submitting a form."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden inputs."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "items",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Every item of the transfer list, on either side. The available List shows the items that\nare not in the value, in this order."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The chosen items, in their order."
+            },
+            {
+              "kind": "field",
+              "name": "itemToStringLabel",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Converts an item to the text it is announced, filtered and matched by typeahead with."
+            },
+            {
+              "kind": "field",
+              "name": "itemToStringValue",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Converts an item to the string submitted with a form."
+            },
+            {
+              "kind": "field",
+              "name": "isItemEqualToValue",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Custom comparison logic used to determine if an item matches a value entry."
+            },
+            {
+              "kind": "field",
+              "name": "isItemDisabled",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether an item is disabled: it cannot be selected, moved or dragged."
+            },
+            {
+              "kind": "field",
+              "name": "filter",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether an item matches a Filter's query."
+            },
+            {
+              "kind": "field",
+              "name": "reorderable",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the chosen items can be reordered.",
+              "attribute": "reorderable",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "allowDrag",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether items can be dragged between the two Lists.",
+              "attribute": "allow-drag",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "moveOnDoubleClick",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a double click on an item moves it to the other List.",
+              "attribute": "move-on-double-click",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to select or move items.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must choose at least one item before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden inputs.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "inputRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to access the hidden input that carries `required`."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts of the announcements and of the Actions’ default names."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Source",
+          "tagName": "hamur-transfer-list-source",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Target",
+          "tagName": "hamur-transfer-list-target",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Label",
+          "tagName": "hamur-transfer-list-label",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Filter",
+          "tagName": "hamur-transfer-list-filter",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The query. Use when controlled."
+            },
+            {
+              "name": "default-value",
+              "fieldName": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "The query when the component is initially rendered. Use when uncontrolled."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The query. Use when controlled.",
+              "attribute": "value",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "The query when the component is initially rendered. Use when uncontrolled.",
+              "attribute": "default-value",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onValueChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the query changes."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Empty",
+          "tagName": "hamur-transfer-list-empty",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Action",
+          "tagName": "hamur-transfer-list-action",
+          "attributes": [
+            {
+              "name": "action",
+              "fieldName": "action",
+              "type": {
+                "text": "\"moveToTarget\" | \"moveAllToTarget\" | \"moveToSource\" | \"moveAllToSource\" | \"moveUp\" | \"moveDown\""
+              },
+              "description": "What the Action does on press."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while it cannot act."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "action",
+              "type": {
+                "text": "\"moveToTarget\" | \"moveAllToTarget\" | \"moveToSource\" | \"moveAllToSource\" | \"moveUp\" | \"moveDown\""
+              },
+              "description": "What the Action does on press.",
+              "attribute": "action",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while it cannot act.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-transfer-list-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-transfer-list",
+          "declaration": {
+            "name": "Root",
+            "module": "src/transfer-list/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-transfer-list-source",
+          "declaration": {
+            "name": "Source",
+            "module": "src/transfer-list/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-transfer-list-target",
+          "declaration": {
+            "name": "Target",
+            "module": "src/transfer-list/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-transfer-list-label",
+          "declaration": {
+            "name": "Label",
+            "module": "src/transfer-list/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-transfer-list-filter",
+          "declaration": {
+            "name": "Filter",
+            "module": "src/transfer-list/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-transfer-list-empty",
+          "declaration": {
+            "name": "Empty",
+            "module": "src/transfer-list/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-transfer-list-action",
+          "declaration": {
+            "name": "Action",
+            "module": "src/transfer-list/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-transfer-list-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/transfer-list/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,453 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/month-field/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-month-field",
+          "attributes": [
+            {
+              "name": "min",
+              "fieldName": "min",
+              "type": {
+                "text": "string"
+              },
+              "description": "The earliest valid month; a date is read as its month, a year as its January."
+            },
+            {
+              "name": "max",
+              "fieldName": "max",
+              "type": {
+                "text": "string"
+              },
+              "description": "The latest valid month; a date is read as its month, a year as its December."
+            },
+            {
+              "name": "auto-complete",
+              "fieldName": "autoComplete",
+              "type": {
+                "text": "\"off\" | \"bday\" | \"cc-exp\""
+              },
+              "default": "\"off\"",
+              "description": "`bday` or `cc-exp` gives the segments those autocomplete tokens."
+            },
+            {
+              "name": "locale",
+              "fieldName": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale of the segment order, literals, digits and day periods."
+            },
+            {
+              "name": "force-leading-zeros",
+              "fieldName": "forceLeadingZeros",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the day, month and hour show a leading zero. The locale's pattern by default."
+            },
+            {
+              "name": "placeholder-value",
+              "fieldName": "placeholderValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "The value an empty segment takes on its first Up or Down press."
+            },
+            {
+              "name": "today",
+              "fieldName": "today",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of today, for the starting point of an empty date segment."
+            },
+            {
+              "name": "time-zone",
+              "fieldName": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone that decides what today is, when `today` is not given."
+            },
+            {
+              "name": "auto-advance",
+              "fieldName": "autoAdvance",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether focus moves to the next segment when the typed number is complete."
+            },
+            {
+              "name": "segment-role",
+              "fieldName": "segmentRole",
+              "type": {
+                "text": "\"spinbutton\" | \"textbox\""
+              },
+              "default": "\"spinbutton\"",
+              "description": "The role of the segments."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must fill in the field before submitting a form."
+            },
+            {
+              "name": "invalid",
+              "fieldName": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the field is invalid. The segments get `aria-invalid`."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The month, `null` for none."
+            },
+            {
+              "kind": "field",
+              "name": "min",
+              "type": {
+                "text": "string"
+              },
+              "description": "The earliest valid month; a date is read as its month, a year as its January.",
+              "attribute": "min",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "max",
+              "type": {
+                "text": "string"
+              },
+              "description": "The latest valid month; a date is read as its month, a year as its December.",
+              "attribute": "max",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "isMonthUnavailable",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether a month cannot be chosen."
+            },
+            {
+              "kind": "field",
+              "name": "autoComplete",
+              "type": {
+                "text": "\"off\" | \"bday\" | \"cc-exp\""
+              },
+              "default": "\"off\"",
+              "description": "`bday` or `cc-exp` gives the segments those autocomplete tokens.",
+              "attribute": "auto-complete",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onIncompleteChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Called with the numbers of every segment while no complete value exists."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"en-US\"",
+              "description": "The BCP 47 locale of the segment order, literals, digits and day periods.",
+              "attribute": "locale",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "forceLeadingZeros",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the day, month and hour show a leading zero. The locale's pattern by default.",
+              "attribute": "force-leading-zeros",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "placeholderValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "The value an empty segment takes on its first Up or Down press.",
+              "attribute": "placeholder-value",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "today",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date of today, for the starting point of an empty date segment.",
+              "attribute": "today",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "timeZone",
+              "type": {
+                "text": "string"
+              },
+              "description": "The time zone that decides what today is, when `today` is not given.",
+              "attribute": "time-zone",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoAdvance",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether focus moves to the next segment when the typed number is complete.",
+              "attribute": "auto-advance",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "segmentRole",
+              "type": {
+                "text": "\"spinbutton\" | \"textbox\""
+              },
+              "default": "\"spinbutton\"",
+              "description": "The role of the segments.",
+              "attribute": "segment-role",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts the field adds: the segment names, the empty text, the Clear label."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must fill in the field before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the field is invalid. The segments get `aria-invalid`.",
+              "attribute": "invalid",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input.",
+              "attribute": "form",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Input",
+          "tagName": "hamur-month-field-input",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Segment",
+          "tagName": "hamur-month-field-segment",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "segment",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The segment to render, one of the `segments` the `Input` gives its children."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Clear",
+          "tagName": "hamur-month-field-clear",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ValueText",
+          "tagName": "hamur-month-field-value-text",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-month-field",
+          "declaration": {
+            "name": "Root",
+            "module": "src/month-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-month-field-input",
+          "declaration": {
+            "name": "Input",
+            "module": "src/month-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-month-field-segment",
+          "declaration": {
+            "name": "Segment",
+            "module": "src/month-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-month-field-clear",
+          "declaration": {
+            "name": "Clear",
+            "module": "src/month-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-month-field-value-text",
+          "declaration": {
+            "name": "ValueText",
+            "module": "src/month-field/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

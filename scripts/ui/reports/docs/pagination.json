@@ -1,0 +1,2552 @@
+{
+  "component": "Pagination",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/pagination/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/pagination/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/pagination/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/pagination/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/pagination/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/pagination/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Collection",
+      "export": "PaginationCollection",
+      "description": "Calls its function child once per entry of the page range: a page, or an ellipsis. Entries are\nkeyed by page, so a pressed item keeps its element and focus when the range moves.\nDoesn't render its own HTML element.",
+      "props": [
+        {
+          "name": "children",
+          "type": "(entry: PaginationEntry, index: number) => React.ReactNode",
+          "default": null,
+          "required": true,
+          "description": "Renders one entry: `{ type: 'page', value, key }` or\n`{ type: 'ellipsis', position: 'start' | 'end', key }`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [],
+      "cssVariables": []
+    },
+    {
+      "name": "Ellipsis",
+      "export": "PaginationEllipsis",
+      "description": "Stands for the pages the range hides, `…` unless it has children. It is hidden from assistive\ntechnology.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PaginationEllipsisState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PaginationEllipsisState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PaginationEllipsisState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-pagination-ellipsis",
+      "dataAttributes": [
+        {
+          "name": "data-position",
+          "description": "Whether the hidden pages are before or after the current page."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "First",
+      "export": "PaginationFirst",
+      "description": "Goes to the first page. It is `aria-disabled`, not `disabled`, on the first page, so it keeps\nfocus.\nRenders a `<button>` element, or an `<a>` element when the root has `getPageHref`.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PaginationFirstState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PaginationFirstState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PaginationFirstState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "focusableWhenDisabled",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "focusableWhenDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "focusable-when-disabled",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-pagination-first",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Item",
+      "export": "PaginationItem",
+      "description": "Goes to one page. The item of the current page has `aria-current=\"page\"` and keeps its `href`\nin link mode.\nRenders a `<button>` element, or an `<a>` element when the root has `getPageHref`.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PaginationItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PaginationItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PaginationItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "default": null,
+          "required": true,
+          "description": "The page the item goes to, 1-based.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-pagination-item",
+      "dataAttributes": [
+        {
+          "name": "data-active",
+          "description": "Present on the item of the current page."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the pagination is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Last",
+      "export": "PaginationLast",
+      "description": "Goes to the last page. It is `aria-disabled`, not `disabled`, on the last page, so it keeps\nfocus. Renders nothing while the number of pages is unknown.\nRenders a `<button>` element, or an `<a>` element when the root has `getPageHref`.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PaginationLastState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PaginationLastState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PaginationLastState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "focusableWhenDisabled",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "focusableWhenDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "focusable-when-disabled",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-pagination-last",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Next",
+      "export": "PaginationNext",
+      "description": "Goes to the next page. It is `aria-disabled`, not `disabled`, on the last page, so it keeps\nfocus.\nRenders a `<button>` element, or an `<a>` element when the root has `getPageHref`.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PaginationNextState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PaginationNextState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PaginationNextState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "focusableWhenDisabled",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "focusableWhenDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "focusable-when-disabled",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-pagination-next",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "PageSize",
+      "export": "PaginationPageSize",
+      "description": "Chooses the number of items per page. A change keeps the first item of the current page\nvisible: the page moves with reason `page-size-change`.\nRenders a `<select>` element with one `<option>` per size, unless it has children.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PaginationPageSizeState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PaginationPageSizeState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PaginationPageSizeState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "options",
+          "type": "readonly number[]",
+          "default": null,
+          "required": false,
+          "description": "The sizes to choose from. The current page size is added when it is missing.\nDefaults to `[10, 20, 50, 100]`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "options",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "options",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "options",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "options",
+              "via": "input"
+            },
+            "solid": {
+              "name": "options",
+              "via": "prop"
+            },
+            "web": {
+              "name": "options",
+              "via": "property"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-pagination-page-size",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Previous",
+      "export": "PaginationPrevious",
+      "description": "Goes to the previous page. It is `aria-disabled`, not `disabled`, on the first page, so it keeps\nfocus.\nRenders a `<button>` element, or an `<a>` element when the root has `getPageHref`.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PaginationPreviousState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PaginationPreviousState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PaginationPreviousState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "focusableWhenDisabled",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the control stays focusable when it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "focusableWhenDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "focusable-when-disabled",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-pagination-previous",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "PaginationRoot",
+      "description": "Groups all parts of the pagination: a navigation landmark of the controls of a paged list.\nPages are 1-based.\nRenders a `<nav>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PaginationRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PaginationRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PaginationRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The current page, 1-based. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "The page when the pagination is initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: number, eventDetails: PaginationRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the page changes. It runs only when the page differs.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "totalPages",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The number of pages. Wins over `itemCount`. Without `totalPages` and `itemCount` the number\nof pages is unknown: Next stays enabled while `hasNextPage` holds and Last renders nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "totalPages",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "totalPages",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "totalPages",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "totalPages",
+              "via": "input"
+            },
+            "solid": {
+              "name": "totalPages",
+              "via": "prop"
+            },
+            "web": {
+              "name": "total-pages",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "itemCount",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The number of items. With the page size, it gives the number of pages when `totalPages` is\nnot given, and the item range of `Status` and `Value`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "itemCount",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "itemCount",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "itemCount",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "itemCount",
+              "via": "input"
+            },
+            "solid": {
+              "name": "itemCount",
+              "via": "prop"
+            },
+            "web": {
+              "name": "item-count",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "pageSize",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The number of items per page. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "pageSize",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "pageSize",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "pageSize",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "pageSize",
+              "via": "input"
+            },
+            "solid": {
+              "name": "pageSize",
+              "via": "prop"
+            },
+            "web": {
+              "name": "page-size",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultPageSize",
+          "type": "number",
+          "default": "10",
+          "required": false,
+          "description": "The number of items per page when the pagination is initially rendered.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultPageSize",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultPageSize",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultPageSize",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultPageSize",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultPageSize",
+              "via": "prop"
+            },
+            "web": {
+              "name": "page-size",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onPageSizeChange",
+          "type": "((pageSize: number, eventDetails: { reason: \"page-size-change\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the page size changes from `Pagination.PageSize`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onPageSizeChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "pageSizeChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onPageSizeChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "pageSizeChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onPageSizeChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "pagesizechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "siblingCount",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "The number of pages shown on each side of the current page.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "siblingCount",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "siblingCount",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "siblingCount",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "siblingCount",
+              "via": "input"
+            },
+            "solid": {
+              "name": "siblingCount",
+              "via": "prop"
+            },
+            "web": {
+              "name": "sibling-count",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "boundaryCount",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "The number of pages always shown at each end.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "boundaryCount",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "boundaryCount",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "boundaryCount",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "boundaryCount",
+              "via": "input"
+            },
+            "solid": {
+              "name": "boundaryCount",
+              "via": "prop"
+            },
+            "web": {
+              "name": "boundary-count",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "fixedItems",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the range keeps the same number of entries on every page, so the controls do not\nmove. When `false`, only `siblingCount` pages show beside the current one near the ends.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "fixedItems",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "fixedItems",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "fixedItems",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "fixedItems",
+              "via": "input"
+            },
+            "solid": {
+              "name": "fixedItems",
+              "via": "prop"
+            },
+            "web": {
+              "name": "fixed-items",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "hasNextPage",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether a next page exists while the number of pages is unknown.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "hasNextPage",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "hasNextPage",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "hasNextPage",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "hasNextPage",
+              "via": "input"
+            },
+            "solid": {
+              "name": "hasNextPage",
+              "via": "prop"
+            },
+            "web": {
+              "name": "has-next-page",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "getPageHref",
+          "type": "((page: number) => string)",
+          "default": null,
+          "required": false,
+          "description": "Builds the `href` of a page. When given, every control renders an `<a>`; otherwise a\n`<button>`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "getPageHref",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "getPageHref",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "getPageHref",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "getPageHref",
+              "via": "input"
+            },
+            "solid": {
+              "name": "getPageHref",
+              "via": "prop"
+            },
+            "web": {
+              "name": "getPageHref",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "focusMode",
+          "type": "PaginationFocusMode",
+          "default": "'tab'",
+          "required": false,
+          "description": "How focus moves between the controls: `'tab'` makes each a Tab stop; `'roving'` gives one\nTab stop, and the arrow keys, Home and End move between the controls.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "focusMode",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "focusMode",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "focusMode",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "focusMode",
+              "via": "input"
+            },
+            "solid": {
+              "name": "focusMode",
+              "via": "prop"
+            },
+            "web": {
+              "name": "focus-mode",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "orientation",
+          "type": "Orientation",
+          "default": "'horizontal'",
+          "required": false,
+          "description": "The orientation the arrow keys follow in `focusMode=\"roving\"`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "orientation",
+              "via": "input"
+            },
+            "solid": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "web": {
+              "name": "orientation",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "loopFocus",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the arrow keys wrap from the last control to the first in `focusMode=\"roving\"`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "loopFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "loop-focus",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<PaginationLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts, in English by default. `{page}`, `{totalPages}`, `{pageSize}`, `{start}`, `{end}`\nand `{itemCount}` are replaced.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          },
+          {
+            "name": "update:pageSize",
+            "reason": "v-model of `pageSize`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-pagination",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the pagination is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Status",
+      "export": "PaginationStatus",
+      "description": "A polite live region that announces the new page, or the new item range when the root has\n`itemCount`, after each page or page-size change. It is empty on the first render and visually\nhidden.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PaginationStatusState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PaginationStatusState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PaginationStatusState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-pagination-status",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Value",
+      "export": "PaginationValue",
+      "description": "The current page as text: \"Page 3 of 10\", or \"Page 3\" while the number of pages is unknown.\nPlain text, not a live region.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PaginationValueState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PaginationValueState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PaginationValueState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode | ((values: PaginationValueValues) => React.ReactNode)",
+          "default": null,
+          "required": false,
+          "description": "The text, or a function of the page, the number of pages, the page size and the item range.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-pagination-value",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "web:Collection",
+      "message": "web has no Collection part",
+      "allowed": "`Collection` is the part whose function child renders a collection; web parts take no children function and render none, the entries are your markup (README, Collection inputs).",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

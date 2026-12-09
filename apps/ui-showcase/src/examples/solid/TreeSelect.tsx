@@ -1,0 +1,79 @@
+import type { JSX } from '@solidjs/web'
+import { For, Show } from 'solid-js'
+import { TreeSelect } from '@hamur/ui-solid/tree-select'
+import { play } from '../play'
+
+const labels: Record<string, string> = {
+  documents: 'Documents',
+  work: 'Work',
+  reports: 'Reports',
+  slides: 'Slides',
+  personal: 'Personal',
+  pictures: 'Pictures',
+  music: 'Music',
+}
+const children: Record<string, string[]> = {
+  documents: ['work', 'personal'],
+  work: ['reports', 'slides'],
+}
+const roots = ['documents', 'pictures', 'music']
+
+function Nodes(props: { values: string[] }): JSX.Element {
+  return (
+    <For each={props.values}>
+      {(value) => (
+        <TreeSelect.Item value={value} class="tree-item" {...play('Item')}>
+          <TreeSelect.ItemContent class="tree-row" {...play('ItemContent')}>
+            <TreeSelect.ItemToggle keepMounted class="tree-toggle" {...play('ItemToggle')}>
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <path d="M6 4l4 4-4 4" />
+              </svg>
+            </TreeSelect.ItemToggle>
+            <TreeSelect.ItemText class="tree-text" {...play('ItemText')}>
+              {labels[value]}
+            </TreeSelect.ItemText>
+          </TreeSelect.ItemContent>
+          <Show when={children[value]}>
+            {(list) => (
+              <TreeSelect.Group class="tree-group" {...play('Group')}>
+                <Nodes values={list()} />
+              </TreeSelect.Group>
+            )}
+          </Show>
+        </TreeSelect.Item>
+      )}
+    </For>
+  )
+}
+
+export default function TreeSelectExample() {
+  return (
+    // The whole tree as data, so the trigger can name the value while the popup is closed.
+    <TreeSelect.Root
+      items={roots}
+      getItemChildren={(value: string) => children[value]}
+      itemToStringLabel={(value: string) => labels[value]}
+      defaultExpanded={['documents']}
+      {...play('Root')}
+    >
+      <div class="field">
+        <div id="tree-select-label" class="select-label">
+          Folder
+        </div>
+        <TreeSelect.Trigger class="select" aria-labelledby="tree-select-label" {...play('Trigger')}>
+          <TreeSelect.Value class="select-value" placeholder="Choose a folder" {...play('Value')} />
+          <TreeSelect.Icon class="select-icon" {...play('Icon')} />
+        </TreeSelect.Trigger>
+      </div>
+      <TreeSelect.Portal {...play('Portal')}>
+        <TreeSelect.Positioner class="select-positioner" sideOffset={6} {...play('Positioner')}>
+          <TreeSelect.Popup class="select-popup tree-select-popup" {...play('Popup')}>
+            <TreeSelect.Tree class="tree tree-select-tree" aria-label="Folders" {...play('Tree')}>
+              <Nodes values={roots} />
+            </TreeSelect.Tree>
+          </TreeSelect.Popup>
+        </TreeSelect.Positioner>
+      </TreeSelect.Portal>
+    </TreeSelect.Root>
+  )
+}

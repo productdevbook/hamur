@@ -1,0 +1,1218 @@
+{
+  "component": "Marquee",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-dom/src/marquee.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/marquee/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/marquee/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/marquee/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/marquee/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/marquee/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Root",
+      "export": "MarqueeRoot",
+      "description": "Groups all parts of the marquee: content that scrolls on its own, in a loop, with a control\nthat stops it. Renders a `<div>` element.",
+      "props": [
+        {
+          "name": "playing",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the motion is on. To render an uncontrolled marquee, use `defaultPlaying` instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "playing",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "playing",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "playing",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "playing",
+              "via": "input"
+            },
+            "solid": {
+              "name": "playing",
+              "via": "prop"
+            },
+            "web": {
+              "name": "playing",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultPlaying",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the motion is on when the component is initially rendered. Under\n`prefers-reduced-motion: reduce` it starts off.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultPlaying",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultPlaying",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultPlaying",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultPlaying",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultPlaying",
+              "via": "prop"
+            },
+            "web": {
+              "name": "playing",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onPlayingChange",
+          "type": "((playing: boolean, eventDetails: MarqueeRootPlayingChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the motion starts or stops.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onPlayingChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "playingChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onPlayingChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "playingChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onPlayingChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "playingchange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "orientation",
+          "type": "MarqueeOrientation",
+          "default": "'horizontal'",
+          "required": false,
+          "description": "The motion axis.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "orientation",
+              "via": "input"
+            },
+            "solid": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "web": {
+              "name": "orientation",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "reverse",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the content moves toward the inline end (or the block end) instead of the start.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "reverse",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "reverse",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "reverse",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "reverse",
+              "via": "input"
+            },
+            "solid": {
+              "name": "reverse",
+              "via": "prop"
+            },
+            "web": {
+              "name": "reverse",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "default": "50",
+          "required": false,
+          "description": "The speed of the motion, in CSS pixels per second.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "speed",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "speed",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "speed",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "speed",
+              "via": "input"
+            },
+            "solid": {
+              "name": "speed",
+              "via": "prop"
+            },
+            "web": {
+              "name": "speed",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "loopCount",
+          "type": "number",
+          "default": "Infinity",
+          "required": false,
+          "description": "The passes before the motion ends; `Infinity` loops forever and `0` stays still.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "loopCount",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "loopCount",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "loopCount",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "loopCount",
+              "via": "input"
+            },
+            "solid": {
+              "name": "loopCount",
+              "via": "prop"
+            },
+            "web": {
+              "name": "loop-count",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onLoopComplete",
+          "type": "((count: number) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called after each pass, with the number of passes run.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onLoopComplete",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "loopComplete",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onLoopComplete",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "loopComplete",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onLoopComplete",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onLoopComplete",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onComplete",
+          "type": "(() => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called once when a finite `loopCount` has run.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onComplete",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "complete",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onComplete",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "complete",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onComplete",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onComplete",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "overflowOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the content moves only while it does not fit in the Viewport.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "overflowOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "overflowOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "overflowOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "overflowOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "overflowOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "overflow-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<MarqueeLabels>",
+          "default": null,
+          "required": false,
+          "description": "The PlayControl's names, in English by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<MarqueeRootActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions: `play()`, `pause()` and `restart()`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: MarqueeRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MarqueeRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MarqueeRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:playing",
+            "reason": "v-model of `playing`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-marquee",
+      "dataAttributes": [
+        {
+          "name": "data-orientation",
+          "description": "Indicates the motion axis."
+        },
+        {
+          "name": "data-playing",
+          "description": "Present while the motion is on."
+        },
+        {
+          "name": "data-paused",
+          "description": "Present while the motion is on but held by hover or a touch press."
+        },
+        {
+          "name": "data-reverse",
+          "description": "Present when the content moves toward the inline end (or the block end)."
+        },
+        {
+          "name": "data-overflowing",
+          "description": "Present while the content does not fit in the Viewport."
+        },
+        {
+          "name": "data-completed",
+          "description": "Present once a finite `loopCount` has run."
+        },
+        {
+          "name": "data-reduced-motion",
+          "description": "Present while the user asks for reduced motion."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "PlayControl",
+      "export": "MarqueePlayControl",
+      "description": "Starts and stops the motion; named by what pressing it does. Place it before the Viewport.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: MarqueePlayControlState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MarqueePlayControlState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MarqueePlayControlState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-label",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-labelledby",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-marquee-play-control",
+      "dataAttributes": [
+        {
+          "name": "data-orientation",
+          "description": "Indicates the motion axis."
+        },
+        {
+          "name": "data-playing",
+          "description": "Present while the motion is on."
+        },
+        {
+          "name": "data-paused",
+          "description": "Present while the motion is on but held by hover or a touch press."
+        },
+        {
+          "name": "data-reverse",
+          "description": "Present when the content moves toward the inline end (or the block end)."
+        },
+        {
+          "name": "data-overflowing",
+          "description": "Present while the content does not fit in the Viewport."
+        },
+        {
+          "name": "data-completed",
+          "description": "Present once a finite `loopCount` has run."
+        },
+        {
+          "name": "data-reduced-motion",
+          "description": "Present while the user asks for reduced motion."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Viewport",
+      "export": "MarqueeViewport",
+      "description": "The box that clips the moving content on its axis. Its CSS `gap` is the space between copies.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: MarqueeViewportState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MarqueeViewportState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MarqueeViewportState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-marquee-viewport",
+      "dataAttributes": [
+        {
+          "name": "data-orientation",
+          "description": "Indicates the motion axis."
+        },
+        {
+          "name": "data-playing",
+          "description": "Present while the motion is on."
+        },
+        {
+          "name": "data-paused",
+          "description": "Present while the motion is on but held by hover or a touch press."
+        },
+        {
+          "name": "data-reverse",
+          "description": "Present when the content moves toward the inline end (or the block end)."
+        },
+        {
+          "name": "data-overflowing",
+          "description": "Present while the content does not fit in the Viewport."
+        },
+        {
+          "name": "data-completed",
+          "description": "Present once a finite `loopCount` has run."
+        },
+        {
+          "name": "data-reduced-motion",
+          "description": "Present while the user asks for reduced motion."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": [
+        {
+          "name": "--marquee-duration",
+          "description": "The duration of one pass, in seconds; `0s` before the first measurement.",
+          "type": "string"
+        },
+        {
+          "name": "--marquee-gap",
+          "description": "The Viewport's gap on the motion axis, in pixels.",
+          "type": "string"
+        },
+        {
+          "name": "--marquee-translate",
+          "description": "The end of the keyframe for the axis and the direction.",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "Content",
+      "export": "MarqueeContent",
+      "description": "The moving content, drawn once and then once more per copy needed to fill the Viewport; the\ncopies are hidden from assistive technology and left out of the tab order.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: MarqueeContentState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: MarqueeContentState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, MarqueeContentState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-marquee-content",
+      "dataAttributes": [
+        {
+          "name": "data-orientation",
+          "description": "Indicates the motion axis."
+        },
+        {
+          "name": "data-playing",
+          "description": "Present while the motion is on."
+        },
+        {
+          "name": "data-paused",
+          "description": "Present while the motion is on but held by hover or a touch press."
+        },
+        {
+          "name": "data-reverse",
+          "description": "Present when the content moves toward the inline end (or the block end)."
+        },
+        {
+          "name": "data-overflowing",
+          "description": "Present while the content does not fit in the Viewport."
+        },
+        {
+          "name": "data-completed",
+          "description": "Present once a finite `loopCount` has run."
+        },
+        {
+          "name": "data-reduced-motion",
+          "description": "Present while the user asks for reduced motion."
+        },
+        {
+          "name": "data-index",
+          "description": "The position of the Content: 0 for the original, 1 to n for the copies."
+        },
+        {
+          "name": "data-copy",
+          "description": "Present on each copy of the content."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "web:Root:renderer:extra",
+      "message": "web Root declares `renderer`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Content:className:missing",
+      "message": "angular Content lacks `className` (expected `className`)",
+      "allowed": "The Angular Content is an `ng-template` with no element of its own; `className` goes on `[hamurMarqueeContentElement]`, the element the template writes (docs/design/log/marquee.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Content:style:missing",
+      "message": "angular Content lacks `style` (expected `styleFn`)",
+      "allowed": "The Angular Content is an `ng-template` with no element of its own; `styleFn` goes on `[hamurMarqueeContentElement]`, the element the template writes (docs/design/log/marquee.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:ContentElement:extra",
+      "message": "angular has a ContentElement part, React does not",
+      "allowed": "Angular templates cannot stamp a content projection once per copy, so the Content is `<ng-template hamurMarqueeContent let-props=\"props\">` and its root element takes `[hamurMarqueeContentElement]=\"props\"` (docs/design/log/marquee.md, As built: Angular).",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

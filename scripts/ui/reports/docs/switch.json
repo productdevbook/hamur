@@ -1,0 +1,946 @@
+{
+  "component": "Switch",
+  "origin": "upstream",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-core/src/switch.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/switch/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/switch/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/switch/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/switch/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/switch/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Root",
+      "export": "SwitchRoot",
+      "description": "Represents the switch itself.\nRenders a `<span>` element and a hidden `<input>` beside.",
+      "props": [
+        {
+          "name": "id",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The id of the hidden input element.\n\nWhen `nativeButton` is `true`, the id is applied to the root element.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "id",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "id",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "id",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "id",
+              "via": "input"
+            },
+            "solid": {
+              "name": "id",
+              "via": "prop"
+            },
+            "web": {
+              "name": "id",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "checked",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the switch is currently active.\n\nTo render an uncontrolled switch, use the `defaultChecked` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "checked",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "checked",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "checked",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "checked",
+              "via": "input"
+            },
+            "solid": {
+              "name": "checked",
+              "via": "prop"
+            },
+            "web": {
+              "name": "checked",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultChecked",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the switch is initially active.\n\nTo render a controlled switch, use the `checked` prop instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultChecked",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultChecked",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultChecked",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultChecked",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultChecked",
+              "via": "prop"
+            },
+            "web": {
+              "name": "checked",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onCheckedChange",
+          "type": "((checked: boolean, eventDetails: { reason: \"none\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the switch is activated or deactivated.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onCheckedChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "checkedChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onCheckedChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "checkedChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onCheckedChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "checkedchange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "checkedChangeAction",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onCheckedChange` with the new value and its details, which carry a `signal`. While its promise is pending, the switch shows the new value and its parts have `data-pending`; when it rejects, the switch shows the last confirmed value again.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "checkedChangeAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "checkedChangeAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "checkedChangeAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "checkedChangeAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "checkedChangeAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "checkedChangeAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "unknown",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `checkedChangeAction` fails. Without it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the field when a form is submitted.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "form",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the form that owns the hidden input.\nUseful when the switch is rendered outside the form.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "form",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "form",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "form",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "form",
+              "via": "input"
+            },
+            "solid": {
+              "name": "form",
+              "via": "prop"
+            },
+            "web": {
+              "name": "form",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user should be unable to activate or deactivate the switch.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "read-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user must activate the switch before submitting a form.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "required",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "required",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "required",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "required",
+              "via": "input"
+            },
+            "solid": {
+              "name": "required",
+              "via": "prop"
+            },
+            "web": {
+              "name": "required",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The value submitted with the form when the switch is on.\nBy default, switch submits the \"on\" value, matching native checkbox behavior.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "uncheckedValue",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The value submitted with the form when the switch is off.\nBy default, unchecked switches do not submit any value, matching native checkbox behavior.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "uncheckedValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "uncheckedValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "uncheckedValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "uncheckedValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "uncheckedValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "unchecked-value",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `true` if the rendered element is a native button.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "inputRef",
+          "type": "React.Ref<HTMLInputElement>",
+          "default": null,
+          "required": false,
+          "description": "A ref to access the hidden `<input>` element.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "inputRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: SwitchRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SwitchRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SwitchRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:checked",
+            "reason": "v-model of `checked`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-switch",
+      "dataAttributes": [
+        {
+          "name": "data-checked",
+          "description": "Present when the switch is checked."
+        },
+        {
+          "name": "data-unchecked",
+          "description": "Present when the switch is not checked."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the switch is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the switch is readonly."
+        },
+        {
+          "name": "data-required",
+          "description": "Present when the switch is required."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the switch is in a valid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the switch is in an invalid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the switch has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the switch's value has changed (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the switch is active (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the switch is focused (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `checkedChangeAction` run is pending or waiting."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Thumb",
+      "export": "SwitchThumb",
+      "description": "The movable part of the switch that indicates whether the switch is on or off.\nRenders a `<span>`.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SwitchThumbState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SwitchThumbState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SwitchThumbState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-switch-thumb",
+      "dataAttributes": [
+        {
+          "name": "data-checked",
+          "description": "Present when the switch is checked."
+        },
+        {
+          "name": "data-unchecked",
+          "description": "Present when the switch is not checked."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the switch is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the switch is readonly."
+        },
+        {
+          "name": "data-required",
+          "description": "Present when the switch is required."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the switch is in a valid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the switch is in an invalid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the switch has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the switch's value has changed (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the switch is active (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the switch is focused (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `checkedChangeAction` run is pending or waiting."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "angular:Root:onActionError:missing",
+      "message": "angular Root lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210, as-built/416.md).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onActionError:extra",
+      "message": "angular Root declares `onActionError`, which React does not",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210, as-built/416.md).",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:inputRef:missing",
+      "message": "web Root lacks `inputRef`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

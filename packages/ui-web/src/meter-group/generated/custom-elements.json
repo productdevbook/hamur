@@ -1,0 +1,172 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/meter-group/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-meter-group",
+          "attributes": [
+            {
+              "name": "max",
+              "fieldName": "max",
+              "type": {
+                "text": "number"
+              },
+              "default": "100",
+              "description": "The capacity every value is measured against."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The amounts, in segment order. An entry that is not a finite number, or is negative, counts\nas `0`."
+            },
+            {
+              "kind": "field",
+              "name": "max",
+              "type": {
+                "text": "number"
+              },
+              "default": "100",
+              "description": "The capacity every value is measured against.",
+              "attribute": "max",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Options to format each value and the total."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The locale used by `Intl.NumberFormat` when formatting the values.\nDefaults to the user's runtime locale.\nWhen server rendering, `en-US` is used until hydration."
+            },
+            {
+              "kind": "field",
+              "name": "getAriaValueText",
+              "type": {
+                "text": "Function"
+              },
+              "description": "A function that returns the `aria-valuetext` of each item, from its formatted value, its entry\nin `value` and its index."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Label",
+          "tagName": "hamur-meter-group-label",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Value",
+          "tagName": "hamur-meter-group-value",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Track",
+          "tagName": "hamur-meter-group-track",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Indicator",
+          "tagName": "hamur-meter-group-indicator",
+          "attributes": [
+            {
+              "name": "index",
+              "fieldName": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The position in `value` of the amount this segment draws."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "index",
+              "type": {
+                "text": "number"
+              },
+              "description": "The position in `value` of the amount this segment draws.",
+              "attribute": "index",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-meter-group",
+          "declaration": {
+            "name": "Root",
+            "module": "src/meter-group/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-meter-group-label",
+          "declaration": {
+            "name": "Label",
+            "module": "src/meter-group/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-meter-group-value",
+          "declaration": {
+            "name": "Value",
+            "module": "src/meter-group/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-meter-group-track",
+          "declaration": {
+            "name": "Track",
+            "module": "src/meter-group/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-meter-group-indicator",
+          "declaration": {
+            "name": "Indicator",
+            "module": "src/meter-group/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

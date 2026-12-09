@@ -47,6 +47,7 @@ function inPathData(line: string, index: number): boolean {
 
 export function isChecked(path: string): boolean {
   if (/^(?:docs|\.claude|private|spikes)\//.test(path)) return false
+  if (/^(?:packages|apps|tests|scripts)\/ui(?:-[^/]+)?\//.test(path)) return false
   if (path === "CLAUDE.md" || path === "CHANGELOG.md") return false
   if (path === "scripts/check-names.ts" || path === "scripts/check-names.test.ts") return false
   if (/(?:^|\/)(?:vendor|third_party|node_modules)\//.test(path) || /\.min\./.test(path)) return false

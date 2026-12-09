@@ -1,0 +1,7 @@
+export { default as SignaturePad } from './SignaturePad.vue'
+export { default as SignaturePadClear } from './SignaturePadClear.vue'
+export { default as SignaturePadControl } from './SignaturePadControl.vue'
+export { default as SignaturePadGuide } from './SignaturePadGuide.vue'
+export { default as SignaturePadRedo } from './SignaturePadRedo.vue'
+export { default as SignaturePadStrokes } from './SignaturePadStrokes.vue'
+export { default as SignaturePadUndo } from './SignaturePadUndo.vue'

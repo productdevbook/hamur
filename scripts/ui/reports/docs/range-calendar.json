@@ -1,0 +1,4295 @@
+{
+  "component": "RangeCalendar",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/range-calendar/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/range-calendar/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/range-calendar/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/range-calendar/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/range-calendar/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/range-calendar/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Cell",
+      "export": "CalendarCell",
+      "description": "A cell of a grid, and the focus holder of its date, month or year (APG): it is the roving tab\nstop, carries `aria-selected`, `aria-disabled` and `aria-current`, is named by the full value,\nand is pressed by click, Enter and Space. It takes exactly one of `date`, `month` and `year`, the\nunit of its grid. Put a `Calendar.Day`, `Calendar.Month` or `Calendar.Year` inside for styling.\nRenders a `<td>` element.",
+      "props": [
+        {
+          "name": "date",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The date of the cell, `'2026-11-07'`. A day of the grid's `weeks`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "date",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "date",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "date",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "date",
+              "via": "input"
+            },
+            "solid": {
+              "name": "date",
+              "via": "prop"
+            },
+            "web": {
+              "name": "date",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "month",
+          "type": "`${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The month of the cell, `'2026-11'`. A month of the MonthGrid's `rows`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "month",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "month",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "month",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "month",
+              "via": "input"
+            },
+            "solid": {
+              "name": "month",
+              "via": "prop"
+            },
+            "web": {
+              "name": "month",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "year",
+          "type": "`${number}`",
+          "default": null,
+          "required": false,
+          "description": "The year of the cell, `'2026'`. A year of the YearGrid's `rows`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "year",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "year",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "year",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "year",
+              "via": "input"
+            },
+            "solid": {
+              "name": "year",
+              "via": "prop"
+            },
+            "web": {
+              "name": "year",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarCellState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarCellState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarCellState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-cell",
+      "dataAttributes": [
+        {
+          "name": "data-selected",
+          "description": "Present when the date is selected (every date of a selected range)."
+        },
+        {
+          "name": "data-today",
+          "description": "Present on today's date."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the date cannot be focused or chosen: before `min`, after `max`, or disabled."
+        },
+        {
+          "name": "data-unavailable",
+          "description": "Present when the date can be focused but not chosen (`isDateUnavailable`)."
+        },
+        {
+          "name": "data-outside-month",
+          "description": "Present on a date that belongs to the previous or the next month."
+        },
+        {
+          "name": "data-weekend",
+          "description": "Present on a date of the locale's weekend."
+        },
+        {
+          "name": "data-highlighted",
+          "description": "Present when the date has focus."
+        },
+        {
+          "name": "data-range-start",
+          "description": "Range: present on the first date of the selected range."
+        },
+        {
+          "name": "data-range-end",
+          "description": "Range: present on the last date of the selected range."
+        },
+        {
+          "name": "data-in-range",
+          "description": "Range: present on a date between the ends of the selected range."
+        },
+        {
+          "name": "data-preview",
+          "description": "Range: present on the dates of the pending range (anchor to hovered or focused date)."
+        },
+        {
+          "name": "data-preview-start",
+          "description": "Range: present on the first date of the pending range."
+        },
+        {
+          "name": "data-preview-end",
+          "description": "Range: present on the last date of the pending range."
+        },
+        {
+          "name": "data-current",
+          "description": "Present on the current month or year."
+        },
+        {
+          "name": "data-has-selection",
+          "description": "Present on a month or year that shows a finer view and holds a selected value."
+        },
+        {
+          "name": "data-value",
+          "description": "The cell's value: a date, a month or a year."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Day",
+      "export": "CalendarDay",
+      "description": "The content of a `Calendar.Cell`: the day number, for styling. It is presentational (no role,\nno tab stop): the cell holds focus and the state. It carries the same `data-*` attributes as\nthe cell and renders nothing for an outside day that another visible month shows.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarDayState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarDayState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarDayState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-day",
+      "dataAttributes": [
+        {
+          "name": "data-selected",
+          "description": "Present when the date is selected (every date of a selected range)."
+        },
+        {
+          "name": "data-today",
+          "description": "Present on today's date."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the date cannot be focused or chosen: before `min`, after `max`, or disabled."
+        },
+        {
+          "name": "data-unavailable",
+          "description": "Present when the date can be focused but not chosen (`isDateUnavailable`)."
+        },
+        {
+          "name": "data-outside-month",
+          "description": "Present on a date that belongs to the previous or the next month."
+        },
+        {
+          "name": "data-weekend",
+          "description": "Present on a date of the locale's weekend."
+        },
+        {
+          "name": "data-highlighted",
+          "description": "Present when the date has focus."
+        },
+        {
+          "name": "data-range-start",
+          "description": "Range: present on the first date of the selected range."
+        },
+        {
+          "name": "data-range-end",
+          "description": "Range: present on the last date of the selected range."
+        },
+        {
+          "name": "data-in-range",
+          "description": "Range: present on a date between the ends of the selected range."
+        },
+        {
+          "name": "data-preview",
+          "description": "Range: present on the dates of the pending range (anchor to hovered or focused date)."
+        },
+        {
+          "name": "data-preview-start",
+          "description": "Range: present on the first date of the pending range."
+        },
+        {
+          "name": "data-preview-end",
+          "description": "Range: present on the last date of the pending range."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Grid",
+      "export": "CalendarGrid",
+      "description": "The grid of one month. Its children are a function of the month: `weeks` (the days of each\nweek), `weekdays` (the header cells, starting with the first day of the week), `month` and\n`label`. It renders only while the day view is shown.\nRenders a `<table>` element.",
+      "props": [
+        {
+          "name": "offset",
+          "type": "number",
+          "default": "0",
+          "required": false,
+          "description": "Which of the visible months this grid shows: 0 is the first.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "offset",
+              "via": "input"
+            },
+            "solid": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "web": {
+              "name": "offset",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode | ((grid: CalendarGrid) => React.ReactNode)",
+          "default": null,
+          "required": false,
+          "description": "The content, or a function of the month's weeks and weekdays.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarGridState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarGridState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarGridState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-grid",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GridBody",
+      "export": "CalendarGridBody",
+      "description": "The body of a grid: the rows of weeks.\nRenders a `<tbody>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarGridBodyState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarGridBodyState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarGridBodyState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-grid-body",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GridHeader",
+      "export": "CalendarGridHeader",
+      "description": "The header of a grid: put a `Calendar.GridRow` of `Calendar.HeaderCell` in it.\nRenders a `<thead>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarGridHeaderState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarGridHeaderState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarGridHeaderState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-grid-header",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GridRow",
+      "export": "CalendarGridRow",
+      "description": "A row of a grid: a week, or the row of weekday names.\nRenders a `<tr>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarGridRowState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarGridRowState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarGridRowState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-grid-row",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "HeaderCell",
+      "export": "CalendarHeaderCell",
+      "description": "The name of a weekday above its column. `abbr` is the long name.\nRenders a `<th>` element.",
+      "props": [
+        {
+          "name": "weekday",
+          "type": "number",
+          "default": null,
+          "required": true,
+          "description": "The weekday of the column: 0 is Sunday, 6 is Saturday. `weekdays[n].index` of the grid.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "weekday",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "weekday",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "weekday",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "weekday",
+              "via": "input"
+            },
+            "solid": {
+              "name": "weekday",
+              "via": "prop"
+            },
+            "web": {
+              "name": "weekday",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarHeaderCellState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarHeaderCellState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarHeaderCellState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-header-cell",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Heading",
+      "export": "CalendarHeading",
+      "description": "The name of a visible month, for example \"November 2026\", and the label of its grid. The first\none is a polite live region, so a screen reader announces a new month.\nRenders an `<h2>` element.",
+      "props": [
+        {
+          "name": "offset",
+          "type": "number",
+          "default": "0",
+          "required": false,
+          "description": "Which of the visible months this heading names: 0 is the first. The grid of the same `offset`\nis labelled by it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "offset",
+              "via": "input"
+            },
+            "solid": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "web": {
+              "name": "offset",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarHeadingState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarHeadingState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarHeadingState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-heading",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Month",
+      "export": "CalendarMonth",
+      "description": "The content of a month `Calendar.Cell`: the short month name, for styling. It is presentational\n(no role, no tab stop): the cell holds focus and the state. It carries the same `data-*`\nattributes as the cell, and none inside a Cell of another unit.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarMonthState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarMonthState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarMonthState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-month",
+      "dataAttributes": [
+        {
+          "name": "data-selected",
+          "description": "Present when the month is selected (every month of a selected range)."
+        },
+        {
+          "name": "data-current",
+          "description": "Present on the current month."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the month cannot be focused or chosen: outside `min` and `max`, or disabled."
+        },
+        {
+          "name": "data-unavailable",
+          "description": "Present when the month can be focused but not chosen."
+        },
+        {
+          "name": "data-highlighted",
+          "description": "Present when the month has focus."
+        },
+        {
+          "name": "data-range-start",
+          "description": "Range: present on the first month of the selected range."
+        },
+        {
+          "name": "data-range-end",
+          "description": "Range: present on the last month of the selected range."
+        },
+        {
+          "name": "data-in-range",
+          "description": "Range: present on a month between the ends of the selected range."
+        },
+        {
+          "name": "data-preview",
+          "description": "Range: present on the months of the pending range (anchor to hovered or focused month)."
+        },
+        {
+          "name": "data-preview-start",
+          "description": "Range: present on the first month of the pending range."
+        },
+        {
+          "name": "data-preview-end",
+          "description": "Range: present on the last month of the pending range."
+        },
+        {
+          "name": "data-has-selection",
+          "description": "Present on a month that shows a finer view and holds a selected value."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "MonthGrid",
+      "export": "CalendarMonthGrid",
+      "description": "The grid of the months of one year. Its children are a function of the year: `rows` (the\nmonths of each row, `columns` long), `year` and `label`. It renders only while the month view\nis shown, and never in a year calendar.\nRenders a `<table>` element.",
+      "props": [
+        {
+          "name": "offset",
+          "type": "number",
+          "default": "0",
+          "required": false,
+          "description": "Which of the visible years this grid shows: 0 is the first.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "offset",
+              "via": "input"
+            },
+            "solid": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "web": {
+              "name": "offset",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode | ((grid: CalendarMonthGridData) => React.ReactNode)",
+          "default": null,
+          "required": false,
+          "description": "The content, or a function of the year's rows of months.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarMonthGridState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarMonthGridState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarMonthGridState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-month-grid",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "NextButton",
+      "export": "CalendarNextButton",
+      "description": "Shows the next month(s). It is `aria-disabled`, not `disabled`, at the `max` bound, so it\nkeeps focus.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarNextButtonState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarNextButtonState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarNextButtonState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-next-button",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "PrevButton",
+      "export": "CalendarPrevButton",
+      "description": "Shows the previous month(s). It is `aria-disabled`, not `disabled`, at the `min` bound, so it\nkeeps focus.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarPrevButtonState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarPrevButtonState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarPrevButtonState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-prev-button",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "RangeCalendarRoot",
+      "description": "Groups all parts of a calendar that selects a range of dates. The first press sets the start,\nthe second commits the range; arrows or the pointer preview it and Escape cancels.\nValues are `{ start, end }` with ISO 8601 strings.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "view",
+          "type": "CalendarUnit",
+          "default": null,
+          "required": false,
+          "description": "The view shown. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "view",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "view",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "view",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "view",
+              "via": "input"
+            },
+            "solid": {
+              "name": "view",
+              "via": "prop"
+            },
+            "web": {
+              "name": "view",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onViewChange",
+          "type": "((view: CalendarUnit, eventDetails: CalendarRootViewChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the view changes: a ViewTrigger press, or a press on a month or a\nyear that shows a finer view.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onViewChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "viewChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onViewChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "viewChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onViewChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "viewchange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "views",
+          "type": "readonly CalendarUnit[]",
+          "default": null,
+          "required": false,
+          "description": "The views the user can reach, in any order. It must contain the value's unit.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "views",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "views",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "views",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "views",
+              "via": "input"
+            },
+            "solid": {
+              "name": "views",
+              "via": "prop"
+            },
+            "web": {
+              "name": "views",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "columns",
+          "type": "number",
+          "default": "4",
+          "required": false,
+          "description": "The number of cells in a row of a month or year grid, and the step of ArrowUp and ArrowDown\nthere. It should divide 12 and `yearsPerPage`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "columns",
+              "via": "input"
+            },
+            "solid": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "web": {
+              "name": "columns",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "yearsPerPage",
+          "type": "number",
+          "default": "12",
+          "required": false,
+          "description": "The number of years a year grid shows.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "yearsPerPage",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "yearsPerPage",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "yearsPerPage",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "yearsPerPage",
+              "via": "input"
+            },
+            "solid": {
+              "name": "yearsPerPage",
+              "via": "prop"
+            },
+            "web": {
+              "name": "years-per-page",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user should be unable to change the selection. Navigation still works.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "read-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user must choose a date before submitting a form.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "required",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "required",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "required",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "required",
+              "via": "input"
+            },
+            "solid": {
+              "name": "required",
+              "via": "prop"
+            },
+            "web": {
+              "name": "required",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the field when a form is submitted. A range submits `name-start` and `name-end`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "form",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the form that owns the hidden input.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "form",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "form",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "form",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "form",
+              "via": "input"
+            },
+            "solid": {
+              "name": "form",
+              "via": "prop"
+            },
+            "web": {
+              "name": "form",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "default": "'en-US'",
+          "required": false,
+          "description": "The BCP 47 locale of the month names, weekday names, digits and first day of the week. It is\nnot read from the browser, so a server render and the client agree.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "locale",
+              "via": "input"
+            },
+            "solid": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "web": {
+              "name": "locale",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "timeZone",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The time zone that decides what today is, when `today` is not given.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "timeZone",
+              "via": "input"
+            },
+            "solid": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "web": {
+              "name": "time-zone",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disallowEmptySelection",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the last selected value cannot be deselected.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disallowEmptySelection",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disallow-empty-selection",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "maxSelected",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "`multiple` only: the most values that can be selected.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "maxSelected",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "maxSelected",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "maxSelected",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "maxSelected",
+              "via": "input"
+            },
+            "solid": {
+              "name": "maxSelected",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max-selected",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<CalendarLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts the calendar adds: the Previous and Next labels and the words after a cell's name.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "inputRef",
+          "type": "React.Ref<HTMLInputElement>",
+          "default": null,
+          "required": false,
+          "description": "A ref to access the hidden input element.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "inputRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "min",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The earliest date that can be focused or chosen (`'2026-11-07'`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "min",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "min",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "min",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "min",
+              "via": "input"
+            },
+            "solid": {
+              "name": "min",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "max",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The latest date that can be focused or chosen.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "max",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "max",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "max",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "max",
+              "via": "input"
+            },
+            "solid": {
+              "name": "max",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "isDateUnavailable",
+          "type": "((date: `${number}-${number}-${number}`, anchor: `${number}-${number}-${number}` | null) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Whether a date can be focused but not chosen. In a range calendar, `anchor` is the start of\nthe range that waits for its end (`null` when there is none).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "isDateUnavailable",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "isDateUnavailable",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "isDateUnavailable",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "isDateUnavailable",
+              "via": "input"
+            },
+            "solid": {
+              "name": "isDateUnavailable",
+              "via": "prop"
+            },
+            "web": {
+              "name": "isDateUnavailable",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "isDateDisabled",
+          "type": "((date: `${number}-${number}-${number}`) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Whether a date is disabled: navigation skips it and it cannot be chosen.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "isDateDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "isDateDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "isDateDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "isDateDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "isDateDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "isDateDisabled",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultView",
+          "type": "CalendarUnit",
+          "default": "'day'",
+          "required": false,
+          "description": "The view shown when initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultView",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultView",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultView",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultView",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultView",
+              "via": "prop"
+            },
+            "web": {
+              "name": "view",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "firstDayOfWeek",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The first day of the week, 0 (Sunday) to 6 (Saturday). The locale's by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "firstDayOfWeek",
+              "via": "input"
+            },
+            "solid": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "web": {
+              "name": "first-day-of-week",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "visibleMonth",
+          "type": "`${number}-${number}-${number}` | `${number}-${number}` | null",
+          "default": null,
+          "required": false,
+          "description": "The first visible month (`'2026-11'` or a date). Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "visibleMonth",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "visibleMonth",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "visibleMonth",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "visibleMonth",
+              "via": "input"
+            },
+            "solid": {
+              "name": "visibleMonth",
+              "via": "prop"
+            },
+            "web": {
+              "name": "visibleMonth",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultVisibleMonth",
+          "type": "`${number}-${number}-${number}` | `${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The first visible month when initially rendered. The month of the selection, else of today.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultVisibleMonth",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultVisibleMonth",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultVisibleMonth",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultVisibleMonth",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultVisibleMonth",
+              "via": "prop"
+            },
+            "web": {
+              "name": "default-visible-month",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onVisibleMonthChange",
+          "type": "((month: `${number}-${number}`, eventDetails: CalendarRootVisibleMonthChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the first visible month changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onVisibleMonthChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "visibleMonthChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onVisibleMonthChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "visibleMonthChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onVisibleMonthChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onVisibleMonthChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "visibleMonths",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "The number of months shown.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "visibleMonths",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "visibleMonths",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "visibleMonths",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "visibleMonths",
+              "via": "input"
+            },
+            "solid": {
+              "name": "visibleMonths",
+              "via": "prop"
+            },
+            "web": {
+              "name": "visible-months",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "pageBehavior",
+          "type": "CalendarPageBehavior",
+          "default": "'visible'",
+          "required": false,
+          "description": "Whether Previous and Next move by the number of visible months or by one.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "pageBehavior",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "pageBehavior",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "pageBehavior",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "pageBehavior",
+              "via": "input"
+            },
+            "solid": {
+              "name": "pageBehavior",
+              "via": "prop"
+            },
+            "web": {
+              "name": "page-behavior",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "fixedWeeks",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether every month shows six weeks.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "fixedWeeks",
+              "via": "input"
+            },
+            "solid": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "web": {
+              "name": "fixed-weeks",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "today",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The date of today (`'2026-11-07'`). Without it, today is read from the clock after the first\nrender, so the server render has no `data-today` and no month unless the selection gives one.\nPass it from the server to render today's month there.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "today",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "today",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "today",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "today",
+              "via": "input"
+            },
+            "solid": {
+              "name": "today",
+              "via": "prop"
+            },
+            "web": {
+              "name": "today",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "highlightedDate",
+          "type": "`${number}-${number}-${number}` | null",
+          "default": null,
+          "required": false,
+          "description": "The date that holds focus. When it changes while focus is inside the calendar, focus moves to\nit, and the visible month follows. It never moves focus into the calendar.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "highlightedDate",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "highlightedDate",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "highlightedDate",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "highlightedDate",
+              "via": "input"
+            },
+            "solid": {
+              "name": "highlightedDate",
+              "via": "prop"
+            },
+            "web": {
+              "name": "highlightedDate",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onHighlightChange",
+          "type": "((date: `${number}-${number}-${number}` | null) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the focused date changes. `null` when focus leaves the calendar.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onHighlightChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "highlightChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onHighlightChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "highlightChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onHighlightChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onHighlightChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "DateRange | null",
+          "default": null,
+          "required": false,
+          "description": "The selected range, `null` for none. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "DateRange | null",
+          "default": null,
+          "required": false,
+          "description": "The selected range when initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: DateRange, eventDetails: CalendarRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when a range is committed (the second press). The ends are ordered.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          },
+          {
+            "name": "update:view",
+            "reason": "v-model of `view`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the calendar is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the calendar does not allow changing the selection."
+        },
+        {
+          "name": "data-required",
+          "description": "Present when the calendar is required."
+        },
+        {
+          "name": "data-multiple",
+          "description": "Present when the calendar allows several selected dates."
+        },
+        {
+          "name": "data-range",
+          "description": "Present in a range calendar."
+        },
+        {
+          "name": "data-empty",
+          "description": "Present when nothing is selected."
+        },
+        {
+          "name": "data-view",
+          "description": "The view shown: `day`, `month` or `year`."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ViewTrigger",
+      "export": "CalendarViewTrigger",
+      "description": "Shows the next coarser view, and from the coarsest the finest: day, month, year. It is named by\nthe heading and what a press shows (\"November 2026, choose month\"). It renders nothing in a\nyear calendar.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarViewTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarViewTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarViewTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-view-trigger",
+      "dataAttributes": [
+        {
+          "name": "data-view",
+          "description": "The view shown: `day`, `month` or `year`."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the calendar is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Year",
+      "export": "CalendarYear",
+      "description": "The content of a year `Calendar.Cell`: the year in the locale's digits, for styling. It is\npresentational (no role, no tab stop): the cell holds focus and the state. It carries the same\n`data-*` attributes as the cell, and none inside a Cell of another unit.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarYearState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarYearState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarYearState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-year",
+      "dataAttributes": [
+        {
+          "name": "data-selected",
+          "description": "Present when the year is selected (every year of a selected range)."
+        },
+        {
+          "name": "data-current",
+          "description": "Present on the current year."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the year cannot be focused or chosen: outside `min` and `max`, or disabled."
+        },
+        {
+          "name": "data-unavailable",
+          "description": "Present when the year can be focused but not chosen."
+        },
+        {
+          "name": "data-highlighted",
+          "description": "Present when the year has focus."
+        },
+        {
+          "name": "data-range-start",
+          "description": "Range: present on the first year of the selected range."
+        },
+        {
+          "name": "data-range-end",
+          "description": "Range: present on the last year of the selected range."
+        },
+        {
+          "name": "data-in-range",
+          "description": "Range: present on a year between the ends of the selected range."
+        },
+        {
+          "name": "data-preview",
+          "description": "Range: present on the years of the pending range (anchor to hovered or focused year)."
+        },
+        {
+          "name": "data-preview-start",
+          "description": "Range: present on the first year of the pending range."
+        },
+        {
+          "name": "data-preview-end",
+          "description": "Range: present on the last year of the pending range."
+        },
+        {
+          "name": "data-has-selection",
+          "description": "Present on a year that shows a finer view and holds a selected value."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "YearGrid",
+      "export": "CalendarYearGrid",
+      "description": "The grid of one page of years. Its children are a function of the page: `rows` (the years of\neach row, `columns` long), `first`, `last` and `label`. It renders only while the year view is\nshown.\nRenders a `<table>` element.",
+      "props": [
+        {
+          "name": "offset",
+          "type": "number",
+          "default": "0",
+          "required": false,
+          "description": "Which of the visible pages this grid shows: 0 is the first.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "offset",
+              "via": "input"
+            },
+            "solid": {
+              "name": "offset",
+              "via": "prop"
+            },
+            "web": {
+              "name": "offset",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode | ((grid: CalendarYearGridData) => React.ReactNode)",
+          "default": null,
+          "required": false,
+          "description": "The content, or a function of the page's rows of years.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarYearGridState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarYearGridState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarYearGridState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-range-calendar-year-grid",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "vue:Root:multiple:extra",
+      "message": "vue Root declares `multiple`, which React does not",
+      "allowed": "The Vue calendar Roots are `createParts` over the calendar primitives (`packages/ui-vue/src/calendar-primitive.ts`), so each declares every option of the shared calendar layer, which React's Roots (`createParts` over the same primitives) take at runtime too; React's Props interface of each kind documents only its own. The core resolves a kind by its unit and drops the rest: another unit's predicates and highlight, the day grid's options outside a day calendar, the visible month outside a day calendar and the visible year and `visibleYears` outside a month or year calendar, `pageBehavior` in a year calendar (one page at a time), a `view` or `views` outside the unit's views, and `multiple` and `maxSelected` in a range (decision 155).",
+      "tracked": null
+    },
+    {
+      "id": "vue:Root:isMonthUnavailable:extra",
+      "message": "vue Root declares `isMonthUnavailable`, which React does not",
+      "allowed": "The Vue calendar Roots are `createParts` over the calendar primitives (`packages/ui-vue/src/calendar-primitive.ts`), so each declares every option of the shared calendar layer, which React's Roots (`createParts` over the same primitives) take at runtime too; React's Props interface of each kind documents only its own. The core resolves a kind by its unit and drops the rest: another unit's predicates and highlight, the day grid's options outside a day calendar, the visible month outside a day calendar and the visible year and `visibleYears` outside a month or year calendar, `pageBehavior` in a year calendar (one page at a time), a `view` or `views` outside the unit's views, and `multiple` and `maxSelected` in a range (decision 155).",
+      "tracked": null
+    },
+    {
+      "id": "vue:Root:isMonthDisabled:extra",
+      "message": "vue Root declares `isMonthDisabled`, which React does not",
+      "allowed": "The Vue calendar Roots are `createParts` over the calendar primitives (`packages/ui-vue/src/calendar-primitive.ts`), so each declares every option of the shared calendar layer, which React's Roots (`createParts` over the same primitives) take at runtime too; React's Props interface of each kind documents only its own. The core resolves a kind by its unit and drops the rest: another unit's predicates and highlight, the day grid's options outside a day calendar, the visible month outside a day calendar and the visible year and `visibleYears` outside a month or year calendar, `pageBehavior` in a year calendar (one page at a time), a `view` or `views` outside the unit's views, and `multiple` and `maxSelected` in a range (decision 155).",
+      "tracked": null
+    },
+    {
+      "id": "vue:Root:isYearUnavailable:extra",
+      "message": "vue Root declares `isYearUnavailable`, which React does not",
+      "allowed": "The Vue calendar Roots are `createParts` over the calendar primitives (`packages/ui-vue/src/calendar-primitive.ts`), so each declares every option of the shared calendar layer, which React's Roots (`createParts` over the same primitives) take at runtime too; React's Props interface of each kind documents only its own. The core resolves a kind by its unit and drops the rest: another unit's predicates and highlight, the day grid's options outside a day calendar, the visible month outside a day calendar and the visible year and `visibleYears` outside a month or year calendar, `pageBehavior` in a year calendar (one page at a time), a `view` or `views` outside the unit's views, and `multiple` and `maxSelected` in a range (decision 155).",
+      "tracked": null
+    },
+    {
+      "id": "vue:Root:isYearDisabled:extra",
+      "message": "vue Root declares `isYearDisabled`, which React does not",
+      "allowed": "The Vue calendar Roots are `createParts` over the calendar primitives (`packages/ui-vue/src/calendar-primitive.ts`), so each declares every option of the shared calendar layer, which React's Roots (`createParts` over the same primitives) take at runtime too; React's Props interface of each kind documents only its own. The core resolves a kind by its unit and drops the rest: another unit's predicates and highlight, the day grid's options outside a day calendar, the visible month outside a day calendar and the visible year and `visibleYears` outside a month or year calendar, `pageBehavior` in a year calendar (one page at a time), a `view` or `views` outside the unit's views, and `multiple` and `maxSelected` in a range (decision 155).",
+      "tracked": null
+    },
+    {
+      "id": "vue:Root:highlightedMonth:extra",
+      "message": "vue Root declares `highlightedMonth`, which React does not",
+      "allowed": "The Vue calendar Roots are `createParts` over the calendar primitives (`packages/ui-vue/src/calendar-primitive.ts`), so each declares every option of the shared calendar layer, which React's Roots (`createParts` over the same primitives) take at runtime too; React's Props interface of each kind documents only its own. The core resolves a kind by its unit and drops the rest: another unit's predicates and highlight, the day grid's options outside a day calendar, the visible month outside a day calendar and the visible year and `visibleYears` outside a month or year calendar, `pageBehavior` in a year calendar (one page at a time), a `view` or `views` outside the unit's views, and `multiple` and `maxSelected` in a range (decision 155).",
+      "tracked": null
+    },
+    {
+      "id": "vue:Root:highlightedYear:extra",
+      "message": "vue Root declares `highlightedYear`, which React does not",
+      "allowed": "The Vue calendar Roots are `createParts` over the calendar primitives (`packages/ui-vue/src/calendar-primitive.ts`), so each declares every option of the shared calendar layer, which React's Roots (`createParts` over the same primitives) take at runtime too; React's Props interface of each kind documents only its own. The core resolves a kind by its unit and drops the rest: another unit's predicates and highlight, the day grid's options outside a day calendar, the visible month outside a day calendar and the visible year and `visibleYears` outside a month or year calendar, `pageBehavior` in a year calendar (one page at a time), a `view` or `views` outside the unit's views, and `multiple` and `maxSelected` in a range (decision 155).",
+      "tracked": null
+    },
+    {
+      "id": "vue:Root:visibleYear:extra",
+      "message": "vue Root declares `visibleYear`, which React does not",
+      "allowed": "The Vue calendar Roots are `createParts` over the calendar primitives (`packages/ui-vue/src/calendar-primitive.ts`), so each declares every option of the shared calendar layer, which React's Roots (`createParts` over the same primitives) take at runtime too; React's Props interface of each kind documents only its own. The core resolves a kind by its unit and drops the rest: another unit's predicates and highlight, the day grid's options outside a day calendar, the visible month outside a day calendar and the visible year and `visibleYears` outside a month or year calendar, `pageBehavior` in a year calendar (one page at a time), a `view` or `views` outside the unit's views, and `multiple` and `maxSelected` in a range (decision 155).",
+      "tracked": null
+    },
+    {
+      "id": "vue:Root:defaultVisibleYear:extra",
+      "message": "vue Root declares `defaultVisibleYear`, which React does not",
+      "allowed": "The Vue calendar Roots are `createParts` over the calendar primitives (`packages/ui-vue/src/calendar-primitive.ts`), so each declares every option of the shared calendar layer, which React's Roots (`createParts` over the same primitives) take at runtime too; React's Props interface of each kind documents only its own. The core resolves a kind by its unit and drops the rest: another unit's predicates and highlight, the day grid's options outside a day calendar, the visible month outside a day calendar and the visible year and `visibleYears` outside a month or year calendar, `pageBehavior` in a year calendar (one page at a time), a `view` or `views` outside the unit's views, and `multiple` and `maxSelected` in a range (decision 155).",
+      "tracked": null
+    },
+    {
+      "id": "vue:Root:visibleYearChange:extra",
+      "message": "vue Root declares `visibleYearChange`, which React does not",
+      "allowed": "The Vue calendar Roots are `createParts` over the calendar primitives (`packages/ui-vue/src/calendar-primitive.ts`), so each declares every option of the shared calendar layer, which React's Roots (`createParts` over the same primitives) take at runtime too; React's Props interface of each kind documents only its own. The core resolves a kind by its unit and drops the rest: another unit's predicates and highlight, the day grid's options outside a day calendar, the visible month outside a day calendar and the visible year and `visibleYears` outside a month or year calendar, `pageBehavior` in a year calendar (one page at a time), a `view` or `views` outside the unit's views, and `multiple` and `maxSelected` in a range (decision 155).",
+      "tracked": null
+    },
+    {
+      "id": "vue:Root:visibleYears:extra",
+      "message": "vue Root declares `visibleYears`, which React does not",
+      "allowed": "The Vue calendar Roots are `createParts` over the calendar primitives (`packages/ui-vue/src/calendar-primitive.ts`), so each declares every option of the shared calendar layer, which React's Roots (`createParts` over the same primitives) take at runtime too; React's Props interface of each kind documents only its own. The core resolves a kind by its unit and drops the rest: another unit's predicates and highlight, the day grid's options outside a day calendar, the visible month outside a day calendar and the visible year and `visibleYears` outside a month or year calendar, `pageBehavior` in a year calendar (one page at a time), a `view` or `views` outside the unit's views, and `multiple` and `maxSelected` in a range (decision 155).",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:inputRef:missing",
+      "message": "web Root lacks `inputRef`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:multiple:extra",
+      "message": "web Root declares `multiple`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:default-visible-year:extra",
+      "message": "web Root declares `default-visible-year`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:visible-years:extra",
+      "message": "web Root declares `visible-years`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:isMonthUnavailable:extra",
+      "message": "web Root declares `isMonthUnavailable`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:isMonthDisabled:extra",
+      "message": "web Root declares `isMonthDisabled`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:isYearUnavailable:extra",
+      "message": "web Root declares `isYearUnavailable`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:isYearDisabled:extra",
+      "message": "web Root declares `isYearDisabled`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:highlightedMonth:extra",
+      "message": "web Root declares `highlightedMonth`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:highlightedYear:extra",
+      "message": "web Root declares `highlightedYear`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:visibleYear:extra",
+      "message": "web Root declares `visibleYear`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:onVisibleYearChange:extra",
+      "message": "web Root declares `onVisibleYearChange`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "angular:GridContent:extra",
+      "message": "angular has a GridContent part, React does not",
+      "allowed": "Angular templates cannot take a function child, so the grid's weeks and weekdays come from `<ng-template hamurCalendarGridContent let-grid>` (or the exported `grid` signals).",
+      "tracked": null
+    },
+    {
+      "id": "angular:MonthGridContent:extra",
+      "message": "angular has a MonthGridContent part, React does not",
+      "allowed": "Angular templates cannot take a function child, so the month grid's rows come from `<ng-template hamurCalendarMonthGridContent let-grid>` (or the exported `rows` signal).",
+      "tracked": null
+    },
+    {
+      "id": "angular:YearGridContent:extra",
+      "message": "angular has a YearGridContent part, React does not",
+      "allowed": "Angular templates cannot take a function child, so the year grid's rows come from `<ng-template hamurCalendarYearGridContent let-grid>` (or the exported `rows` signal).",
+      "tracked": null
+    },
+    {
+      "id": "web:Status:extra",
+      "message": "web has a Status part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

@@ -1,0 +1,291 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/qr-code/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-qr-code",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text encoded in the symbol."
+            },
+            {
+              "name": "error-correction",
+              "fieldName": "errorCorrection",
+              "type": {
+                "text": "\"L\" | \"M\" | \"Q\" | \"H\""
+              },
+              "default": "\"M\"",
+              "description": "The error correction level requested: `L`, `M`, `Q` or `H`."
+            },
+            {
+              "name": "boost-error-correction",
+              "fieldName": "boostErrorCorrection",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the level is raised to the highest one that fits the same version."
+            },
+            {
+              "name": "quiet-zone",
+              "fieldName": "quietZone",
+              "type": {
+                "text": "number"
+              },
+              "default": "4",
+              "description": "The modules of light margin on each side, drawn inside the Frame."
+            },
+            {
+              "name": "min-version",
+              "fieldName": "minVersion",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest version used, 1 to 40."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text encoded in the symbol.",
+              "attribute": "value",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "errorCorrection",
+              "type": {
+                "text": "\"L\" | \"M\" | \"Q\" | \"H\""
+              },
+              "default": "\"M\"",
+              "description": "The error correction level requested: `L`, `M`, `Q` or `H`.",
+              "attribute": "error-correction",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "boostErrorCorrection",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the level is raised to the highest one that fits the same version.",
+              "attribute": "boost-error-correction",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "quietZone",
+              "type": {
+                "text": "number"
+              },
+              "default": "4",
+              "description": "The modules of light margin on each side, drawn inside the Frame.",
+              "attribute": "quiet-zone",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minVersion",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest version used, 1 to 40.",
+              "attribute": "min-version",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts, in English by default: the Frame's name and the DownloadTrigger's."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Frame",
+          "tagName": "hamur-qr-code-frame",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Overlay",
+          "tagName": "hamur-qr-code-overlay",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "DownloadTrigger",
+          "tagName": "hamur-qr-code-download-trigger",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "file-name",
+              "fieldName": "fileName",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"qr-code\"",
+              "description": "The name of the downloaded file; the extension of `type` is added when missing."
+            },
+            {
+              "name": "type",
+              "fieldName": "type",
+              "type": {
+                "text": "\"image/png\" | \"image/svg+xml\""
+              },
+              "default": "\"image/png\"",
+              "description": "The file format."
+            },
+            {
+              "name": "scale",
+              "fieldName": "scale",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The CSS pixels per module of a PNG, an integer of at least 1."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button stays focusable when disabled."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "fileName",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"qr-code\"",
+              "description": "The name of the downloaded file; the extension of `type` is added when missing.",
+              "attribute": "file-name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "\"image/png\" | \"image/svg+xml\""
+              },
+              "default": "\"image/png\"",
+              "description": "The file format.",
+              "attribute": "type",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "scale",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The CSS pixels per module of a PNG, an integer of at least 1.",
+              "attribute": "scale",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the button stays focusable when disabled.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-qr-code",
+          "declaration": {
+            "name": "Root",
+            "module": "src/qr-code/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-qr-code-frame",
+          "declaration": {
+            "name": "Frame",
+            "module": "src/qr-code/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-qr-code-overlay",
+          "declaration": {
+            "name": "Overlay",
+            "module": "src/qr-code/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-qr-code-download-trigger",
+          "declaration": {
+            "name": "DownloadTrigger",
+            "module": "src/qr-code/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

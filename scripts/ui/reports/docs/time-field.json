@@ -1,0 +1,1569 @@
+{
+  "component": "TimeField",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/time-field/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/time-field/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/time-field/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/time-field/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/time-field/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/time-field/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Clear",
+      "export": "DateFieldClear",
+      "description": "Clears the whole value, including a partly typed one. It is out of the tab order: Backspace\nclears a segment from the keyboard.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: DateFieldClearState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DateFieldClearState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DateFieldClearState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-time-field-clear",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Input",
+      "export": "DateFieldInput",
+      "description": "The visual control: it wraps the segments. Its children are a function of the segments, since\ntheir order depends on the locale; without children it renders every segment.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "children",
+          "type": "React.ReactNode | ((context: { segments: FieldSegment[]; }) => React.ReactNode)",
+          "default": null,
+          "required": false,
+          "description": "The segments, or a function of them: `({ segments }) => ...`. Each segment is\n`{ index, type, text, placeholder, value, min, max, editable }`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: DateFieldInputState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DateFieldInputState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DateFieldInputState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-time-field-input",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "TimeFieldRoot",
+      "description": "Groups all parts of a field that edits a time of day in segments (hour, minute, optional seconds, day period). Values are strings such as `'14:30'`, `'14:30:15'` or `'14:30:15.250'`; every HTML form is accepted and one canonical form is reported.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "onIncompleteChange",
+          "type": "((parts: FieldParts, eventDetails: DateFieldRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the segments change while no complete value exists, with the\nnumbers of every segment (`null` for an empty one).",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onIncompleteChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "incompleteChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onIncompleteChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "incompleteChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onIncompleteChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onIncompleteChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "default": "'en-US'",
+          "required": false,
+          "description": "The BCP 47 locale of the segment order, literals, digits and day periods. It is not read from\nthe browser, so a server render and the client agree.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "locale",
+              "via": "input"
+            },
+            "solid": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "web": {
+              "name": "locale",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "forceLeadingZeros",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the day, month and hour show a leading zero. The locale's own pattern by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "forceLeadingZeros",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "forceLeadingZeros",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "forceLeadingZeros",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "forceLeadingZeros",
+              "via": "input"
+            },
+            "solid": {
+              "name": "forceLeadingZeros",
+              "via": "prop"
+            },
+            "web": {
+              "name": "force-leading-zeros",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "placeholderValue",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The value an empty segment takes on its first Up or Down press. Without it, a date is today\n(read when the key is pressed) and a time is midnight.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "placeholderValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "placeholderValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "placeholderValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "placeholderValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "placeholderValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "placeholder-value",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "today",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The date of today (`'2026-11-07'`), for the starting point of an empty date segment.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "today",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "today",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "today",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "today",
+              "via": "input"
+            },
+            "solid": {
+              "name": "today",
+              "via": "prop"
+            },
+            "web": {
+              "name": "today",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "timeZone",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The time zone that decides what today is, when `today` is not given.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "timeZone",
+              "via": "input"
+            },
+            "solid": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "web": {
+              "name": "time-zone",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "autoAdvance",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether focus moves to the next segment when the typed number cannot get another digit.\nTurn it off if moving focus unasked would surprise your users.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "autoAdvance",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "autoAdvance",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "autoAdvance",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "autoAdvance",
+              "via": "input"
+            },
+            "solid": {
+              "name": "autoAdvance",
+              "via": "prop"
+            },
+            "web": {
+              "name": "auto-advance",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "segmentRole",
+          "type": "DateFieldSegmentRole",
+          "default": "'spinbutton'",
+          "required": false,
+          "description": "The role of the segments. `'textbox'` drops the spinbutton value attributes.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "segmentRole",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "segmentRole",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "segmentRole",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "segmentRole",
+              "via": "input"
+            },
+            "solid": {
+              "name": "segmentRole",
+              "via": "prop"
+            },
+            "web": {
+              "name": "segment-role",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<DateFieldLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts the field adds: the segment names, the text of an empty segment, the Clear label.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user should be unable to change the value.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "read-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user must fill in the field before submitting a form.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "required",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "required",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "required",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "required",
+              "via": "input"
+            },
+            "solid": {
+              "name": "required",
+              "via": "prop"
+            },
+            "web": {
+              "name": "required",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "invalid",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the field is invalid. The segments get `aria-invalid`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "invalid",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "invalid",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "invalid",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "invalid",
+              "via": "input"
+            },
+            "solid": {
+              "name": "invalid",
+              "via": "prop"
+            },
+            "web": {
+              "name": "invalid",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the field when a form is submitted. The native value is the ISO form of the field.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "form",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the form that owns the hidden input.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "form",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "form",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "form",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "form",
+              "via": "input"
+            },
+            "solid": {
+              "name": "form",
+              "via": "prop"
+            },
+            "web": {
+              "name": "form",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "inputRef",
+          "type": "React.Ref<HTMLInputElement>",
+          "default": null,
+          "required": false,
+          "description": "A ref to access the first segment.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "inputRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: DateFieldRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DateFieldRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DateFieldRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "TimeString | null",
+          "default": null,
+          "required": false,
+          "description": "The value, `null` for none. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "TimeString | null",
+          "default": null,
+          "required": false,
+          "description": "The value when initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: TimeString | null, eventDetails: DateFieldRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the value changes: a complete value, or `null` when a complete\nfield loses a segment or is cleared. Never called with a partial value; use\n`onIncompleteChange` for that.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "min",
+          "type": "TimeString",
+          "default": null,
+          "required": false,
+          "description": "The earliest valid value. A value before it is invalid; typing is not blocked.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "min",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "min",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "min",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "min",
+              "via": "input"
+            },
+            "solid": {
+              "name": "min",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "max",
+          "type": "TimeString",
+          "default": null,
+          "required": false,
+          "description": "The latest valid value. A value after it is invalid; typing is not blocked.\nA `min` after `max` is a range that wraps across midnight.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "max",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "max",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "max",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "max",
+              "via": "input"
+            },
+            "solid": {
+              "name": "max",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "hourCycle",
+          "type": "12 | 24",
+          "default": null,
+          "required": false,
+          "description": "The hour cycle, 12 (with a day period segment) or 24. The locale's by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "hourCycle",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "hourCycle",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "hourCycle",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "hourCycle",
+              "via": "input"
+            },
+            "solid": {
+              "name": "hourCycle",
+              "via": "prop"
+            },
+            "web": {
+              "name": "hour-cycle",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "granularity",
+          "type": "TimeGranularity",
+          "default": null,
+          "required": false,
+          "description": "The finest segment shown. The default follows `step`: `'minute'`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "granularity",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "granularity",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "granularity",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "granularity",
+              "via": "input"
+            },
+            "solid": {
+              "name": "granularity",
+              "via": "prop"
+            },
+            "web": {
+              "name": "granularity",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "step",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The native `step` in seconds. The default 60 hides the seconds; a smaller step or a finer\n`granularity` shows them. Arrow keys move the minute or second by it when it divides evenly.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "step",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "step",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "step",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "step",
+              "via": "input"
+            },
+            "solid": {
+              "name": "step",
+              "via": "prop"
+            },
+            "web": {
+              "name": "step",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-labelledby",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-time-field",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the field is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the field does not allow changing the value."
+        },
+        {
+          "name": "data-required",
+          "description": "Present when the field is required."
+        },
+        {
+          "name": "data-empty",
+          "description": "Present when no segment has a value."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when every segment has a value."
+        },
+        {
+          "name": "data-incomplete",
+          "description": "Present when some segments have a value and others do not."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when focus is inside the field."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the field is invalid."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Segment",
+      "export": "DateFieldSegment",
+      "description": "One segment of the value. An editable segment (year, month, day, hour, minute, second,\nmillisecond, day period) is a real `<input>` with the spinbutton role; a literal (`/`, `:`)\nis a `<span>` hidden from assistive technology.\nRenders an `<input>` element, or a `<span>` for a literal.",
+      "props": [
+        {
+          "name": "segment",
+          "type": "FieldSegment",
+          "default": null,
+          "required": true,
+          "description": "The segment to render, one of the `segments` the `Input` gives its children.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "segment",
+              "via": "input"
+            },
+            "solid": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "web": {
+              "name": "segment",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: DateFieldSegmentState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DateFieldSegmentState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DateFieldSegmentState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-time-field-segment",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "angular:Root:isFocusInside:extra",
+      "message": "angular Root declares `isFocusInside`, which React does not",
+      "allowed": "The Angular Root extends the Popover root, whose inputs it keeps.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:inputRef:missing",
+      "message": "web Root lacks `inputRef`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "angular:InputContent:extra",
+      "message": "angular has a InputContent part, React does not",
+      "allowed": "Angular templates cannot take a function child, so the segments come from `<ng-template hamurDateFieldInputContent let-segments>` (or the exported `segments` signal).",
+      "tracked": null
+    },
+    {
+      "id": "web:ValueText:extra",
+      "message": "web has a ValueText part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

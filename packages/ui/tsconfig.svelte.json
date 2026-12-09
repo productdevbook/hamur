@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  // Checked by svelte-check (`bun run check`): the Svelte parts, their tests and fixtures.
+  "include": ["styles", "svelte", "test/svelte"],
+  "exclude": []
+}

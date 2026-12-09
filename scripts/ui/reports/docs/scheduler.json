@@ -1,0 +1,5269 @@
+{
+  "component": "Scheduler",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/scheduler/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/scheduler/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/scheduler/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/scheduler/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/scheduler/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/scheduler/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Agenda",
+      "export": "SchedulerAgenda",
+      "description": "The `agenda` view: the range's days, each a group of its events. Its children are a function\nof the agenda's model.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerAgendaState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerAgendaState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerAgendaState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode | ((agenda: SchedulerAgendaData) => React.ReactNode)",
+          "default": null,
+          "required": false,
+          "description": "The days of the agenda, a function of its model (`SchedulerAgendaData`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-agenda",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "AgendaDay",
+      "export": "SchedulerAgendaDay",
+      "description": "A day of the agenda, a group named by its AgendaHeading.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerAgendaDayState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerAgendaDayState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerAgendaDayState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "date",
+          "type": "string",
+          "default": null,
+          "required": true,
+          "description": "The day, a `DateString`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "date",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "date",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "date",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "date",
+              "via": "input"
+            },
+            "solid": {
+              "name": "date",
+              "via": "prop"
+            },
+            "web": {
+              "name": "date",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-agenda-day",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "AgendaHeading",
+      "export": "SchedulerAgendaHeading",
+      "description": "The full date of an AgendaDay, which names it.\nRenders an `<h3>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerAgendaHeadingState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerAgendaHeadingState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerAgendaHeadingState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-agenda-heading",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Empty",
+      "export": "SchedulerEmpty",
+      "description": "Shown only while the range has no events.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerEmptyState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerEmptyState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerEmptyState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-empty",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Event",
+      "export": "SchedulerEvent",
+      "description": "An event's segment on one day. Its handles are its siblings, right after it in the same Slot.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerEventState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerEventState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerEventState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "event",
+          "type": "SchedulerEvent<unknown>",
+          "default": null,
+          "required": true,
+          "description": "The event, one of the Root's `events`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "event",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "event",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "event",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "event",
+              "via": "input"
+            },
+            "solid": {
+              "name": "event",
+              "via": "prop"
+            },
+            "web": {
+              "name": "event",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "segment",
+          "type": "SchedulerSegment",
+          "default": null,
+          "required": false,
+          "description": "The segment of the event this part draws, from the Grid's or the Agenda's model.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "segment",
+              "via": "input"
+            },
+            "solid": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "web": {
+              "name": "segment",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the event cannot be activated, moved or resized. It stays focusable.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onAction",
+          "type": "((details: SchedulerEvent.ActionDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called when the event is activated by a click, Enter or Space.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "action",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onAction",
+              "via": "property"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-event",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Grid",
+      "export": "SchedulerGrid",
+      "description": "The time grid (`day`, `week`, `workWeek`) or the month grid. Its children are a function of\nthe grid's model, which the app maps to rows, cells and events.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerGridState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerGridState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerGridState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode | ((grid: SchedulerGridData) => React.ReactNode)",
+          "default": null,
+          "required": false,
+          "description": "The rows of the grid, a function of the grid's model (`SchedulerGridData`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-grid",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GridBody",
+      "export": "SchedulerGridBody",
+      "description": "The rows of slots.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerGridBodyState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerGridBodyState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerGridBodyState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-grid-body",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GridHeader",
+      "export": "SchedulerGridHeader",
+      "description": "The rows above the slots: the day headers and the all-day row.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerGridHeaderState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerGridHeaderState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerGridHeaderState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-grid-header",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GridRow",
+      "export": "SchedulerGridRow",
+      "description": "A row of the grid: the day headers, the all-day row, a row of slots or a week.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerGridRowState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerGridRowState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerGridRowState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-grid-row",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "HeaderCell",
+      "export": "SchedulerHeaderCell",
+      "description": "A column header: a day of the time grid (`date`), a weekday of the month grid (`weekday`), or\nthe empty corner over the row headers.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerHeaderCellState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerHeaderCellState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerHeaderCellState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "date",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The day of a time grid column, a `DateString`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "date",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "date",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "date",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "date",
+              "via": "input"
+            },
+            "solid": {
+              "name": "date",
+              "via": "prop"
+            },
+            "web": {
+              "name": "date",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "weekday",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The weekday of a month grid column, 0 being Sunday.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "weekday",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "weekday",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "weekday",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "weekday",
+              "via": "input"
+            },
+            "solid": {
+              "name": "weekday",
+              "via": "prop"
+            },
+            "web": {
+              "name": "weekday",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-header-cell",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Heading",
+      "export": "SchedulerHeading",
+      "description": "The range shown, which names the Root and the Grid and is spoken when it changes.\nRenders an `<h2>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerHeadingState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerHeadingState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerHeadingState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-heading",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "MoreButton",
+      "export": "SchedulerMoreButton",
+      "description": "Stands for the events of a day the app does not draw. Its press is the app's.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerMoreButtonState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerMoreButtonState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerMoreButtonState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "date",
+          "type": "string",
+          "default": null,
+          "required": true,
+          "description": "The day, a `DateString`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "date",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "date",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "date",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "date",
+              "via": "input"
+            },
+            "solid": {
+              "name": "date",
+              "via": "prop"
+            },
+            "web": {
+              "name": "date",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "count",
+          "type": "number",
+          "default": null,
+          "required": true,
+          "description": "The number of the day's events the app does not draw.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "count",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "count",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "count",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "count",
+              "via": "input"
+            },
+            "solid": {
+              "name": "count",
+              "via": "prop"
+            },
+            "web": {
+              "name": "count",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-more-button",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "MoveHandle",
+      "export": "SchedulerMoveHandle",
+      "description": "Moves its event by pointer, touch, keys or click-to-place. Rendered right after its Event.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerHandleState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerHandleState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerHandleState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "event",
+          "type": "SchedulerEvent<unknown>",
+          "default": null,
+          "required": true,
+          "description": "The event whose handle this is.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "event",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "event",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "event",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "event",
+              "via": "input"
+            },
+            "solid": {
+              "name": "event",
+              "via": "prop"
+            },
+            "web": {
+              "name": "event",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "segment",
+          "type": "SchedulerSegment",
+          "default": null,
+          "required": false,
+          "description": "The segment of the event drawn by the Event this handle follows.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "segment",
+              "via": "input"
+            },
+            "solid": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "web": {
+              "name": "segment",
+              "via": "property"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-move-handle",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "NextButton",
+      "export": "SchedulerNextButton",
+      "description": "Moves the range forward: a day, a week, a month or the agenda's days.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerNavigationButtonState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerNavigationButtonState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerNavigationButtonState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "focusableWhenDisabled",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the button stays focusable while the Root is disabled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "focusableWhenDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "focusable-when-disabled",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-label",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-labelledby",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-next-button",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "NowIndicator",
+      "export": "SchedulerNowIndicator",
+      "description": "The current time, rendered by the app in today's first visible slot while now is inside the\nwindow (`grid.now`).\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerNowIndicatorState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerNowIndicatorState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerNowIndicatorState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-now-indicator",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Placeholder",
+      "export": "SchedulerPlaceholder",
+      "description": "The box of a pending move, resize or selection, rendered by the app in the Slot the Grid's\nmodel names (`grid.placeholder.slot`).\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerPlaceholderState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerPlaceholderState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerPlaceholderState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-placeholder",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "PrevButton",
+      "export": "SchedulerPrevButton",
+      "description": "Moves the range back: a day, a week, a month or the agenda's days.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerNavigationButtonState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerNavigationButtonState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerNavigationButtonState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "focusableWhenDisabled",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the button stays focusable while the Root is disabled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "focusableWhenDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "focusable-when-disabled",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-label",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-labelledby",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-prev-button",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ResizeHandle",
+      "export": "SchedulerResizeHandle",
+      "description": "Moves the start or the end of its event. Rendered right after its Event and MoveHandle.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerHandleState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerHandleState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerHandleState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "event",
+          "type": "SchedulerEvent<unknown>",
+          "default": null,
+          "required": true,
+          "description": "The event whose handle this is.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "event",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "event",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "event",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "event",
+              "via": "input"
+            },
+            "solid": {
+              "name": "event",
+              "via": "prop"
+            },
+            "web": {
+              "name": "event",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "segment",
+          "type": "SchedulerSegment",
+          "default": null,
+          "required": false,
+          "description": "The segment of the event drawn by the Event this handle follows.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "segment",
+              "via": "input"
+            },
+            "solid": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "web": {
+              "name": "segment",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "edge",
+          "type": "\"start\" | \"end\"",
+          "default": null,
+          "required": true,
+          "description": "The edge of the event this handle moves.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "edge",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "edge",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "edge",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "edge",
+              "via": "input"
+            },
+            "solid": {
+              "name": "edge",
+              "via": "prop"
+            },
+            "web": {
+              "name": "edge",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-resize-handle",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "SchedulerRoot",
+      "description": "Groups all parts of the scheduler: a calendar of events by day, week, work week, month or\nagenda, where slots are selected and events are moved and resized. Renders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "view",
+          "type": "SchedulerView",
+          "default": null,
+          "required": false,
+          "description": "The view. To render an uncontrolled scheduler, use `defaultView` instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "view",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "view",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "view",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "view",
+              "via": "input"
+            },
+            "solid": {
+              "name": "view",
+              "via": "prop"
+            },
+            "web": {
+              "name": "view",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultView",
+          "type": "SchedulerView",
+          "default": "'week'",
+          "required": false,
+          "description": "The view when the component is initially rendered.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultView",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultView",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultView",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultView",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultView",
+              "via": "prop"
+            },
+            "web": {
+              "name": "view",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onViewChange",
+          "type": "((view: SchedulerView, eventDetails: { reason: \"imperative-action\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when `actionsRef.setView` changes the view.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onViewChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "viewChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onViewChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "viewChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onViewChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "viewchange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "date",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The anchor of the range shown (`YYYY-MM-DD`). To render an uncontrolled scheduler, use\n`defaultDate` instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "date",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "date",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "date",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "date",
+              "via": "input"
+            },
+            "solid": {
+              "name": "date",
+              "via": "prop"
+            },
+            "web": {
+              "name": "date",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultDate",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The anchor of the range when the component is initially rendered. Today when missing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultDate",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultDate",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultDate",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultDate",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultDate",
+              "via": "prop"
+            },
+            "web": {
+              "name": "date",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onDateChange",
+          "type": "((date: `${number}-${number}-${number}`, eventDetails: SchedulerRootDateChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the range moves: the buttons, Page Up and Page Down, `actionsRef`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onDateChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "dateChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onDateChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "dateChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onDateChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "datechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "events",
+          "type": "readonly SchedulerEvent<unknown>[]",
+          "default": "[]",
+          "required": false,
+          "description": "The events, never written: a move or a resize is a request through `onEventChange`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "events",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "events",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "events",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "events",
+              "via": "input"
+            },
+            "solid": {
+              "name": "events",
+              "via": "prop"
+            },
+            "web": {
+              "name": "events",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onEventChange",
+          "type": "((change: SchedulerEventChange, eventDetails: SchedulerRootEventChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called once per gesture, at the drop, with the event's new and previous range.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onEventChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "eventChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onEventChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "eventChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onEventChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onEventChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "SchedulerRange | null",
+          "default": null,
+          "required": false,
+          "description": "The selected range of a new event. To render an uncontrolled scheduler, use `defaultValue`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "SchedulerRange | null",
+          "default": "null",
+          "required": false,
+          "description": "The selected range when the component is initially rendered.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: SchedulerRange | null, eventDetails: SchedulerRootValueChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when a selection is committed.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "slotDuration",
+          "type": "number",
+          "default": "30",
+          "required": false,
+          "description": "The minutes of a slot (a row of the time grid).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "slotDuration",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "slotDuration",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "slotDuration",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "slotDuration",
+              "via": "input"
+            },
+            "solid": {
+              "name": "slotDuration",
+              "via": "prop"
+            },
+            "web": {
+              "name": "slot-duration",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "snapDuration",
+          "type": "number",
+          "default": "15",
+          "required": false,
+          "description": "The minutes of a drag step and of an arrow key while grabbed.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "snapDuration",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "snapDuration",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "snapDuration",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "snapDuration",
+              "via": "input"
+            },
+            "solid": {
+              "name": "snapDuration",
+              "via": "prop"
+            },
+            "web": {
+              "name": "snap-duration",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "largeStep",
+          "type": "number",
+          "default": "60",
+          "required": false,
+          "description": "The minutes of Shift and an arrow key while grabbed.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "largeStep",
+              "via": "input"
+            },
+            "solid": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "web": {
+              "name": "large-step",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultEventDuration",
+          "type": "number",
+          "default": "60",
+          "required": false,
+          "description": "The minutes a click or Enter on a slot selects.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultEventDuration",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultEventDuration",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultEventDuration",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultEventDuration",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultEventDuration",
+              "via": "prop"
+            },
+            "web": {
+              "name": "default-event-duration",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "minTime",
+          "type": "TimeString",
+          "default": "'00:00'",
+          "required": false,
+          "description": "The start of each day's visible window.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "minTime",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "minTime",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "minTime",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "minTime",
+              "via": "input"
+            },
+            "solid": {
+              "name": "minTime",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min-time",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "maxTime",
+          "type": "TimeString",
+          "default": "'24:00'",
+          "required": false,
+          "description": "The end of each day's visible window; `'24:00'` is the end of the day.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "maxTime",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "maxTime",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "maxTime",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "maxTime",
+              "via": "input"
+            },
+            "solid": {
+              "name": "maxTime",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max-time",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "scrollToTime",
+          "type": "TimeString",
+          "default": null,
+          "required": false,
+          "description": "The time the Grid scrolls to on mount. The current hour when missing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "scrollToTime",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "scrollToTime",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "scrollToTime",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "scrollToTime",
+              "via": "input"
+            },
+            "solid": {
+              "name": "scrollToTime",
+              "via": "prop"
+            },
+            "web": {
+              "name": "scroll-to-time",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "agendaDays",
+          "type": "number",
+          "default": "7",
+          "required": false,
+          "description": "The days the `agenda` view lists from `date`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "agendaDays",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "agendaDays",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "agendaDays",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "agendaDays",
+              "via": "input"
+            },
+            "solid": {
+              "name": "agendaDays",
+              "via": "prop"
+            },
+            "web": {
+              "name": "agenda-days",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "fixedWeeks",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the `month` view always shows six weeks.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "fixedWeeks",
+              "via": "input"
+            },
+            "solid": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "web": {
+              "name": "fixed-weeks",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "default": "'en-US'",
+          "required": false,
+          "description": "The locale of the texts and of the week.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "locale",
+              "via": "input"
+            },
+            "solid": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "web": {
+              "name": "locale",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "firstDayOfWeek",
+          "type": "number | null",
+          "default": null,
+          "required": false,
+          "description": "The first day of the week, 0 is Sunday. The locale's when missing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "firstDayOfWeek",
+              "via": "input"
+            },
+            "solid": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "web": {
+              "name": "first-day-of-week",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "isSlotUnavailable",
+          "type": "((start: string, end: string) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Whether a slot cannot be selected or dropped on; gets its start and exclusive end.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "isSlotUnavailable",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "isSlotUnavailable",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "isSlotUnavailable",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "isSlotUnavailable",
+              "via": "input"
+            },
+            "solid": {
+              "name": "isSlotUnavailable",
+              "via": "prop"
+            },
+            "web": {
+              "name": "isSlotUnavailable",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether nothing can be selected, moved or resized; navigation and `onAction` work.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "read-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the scheduler ignores every interaction but moving focus.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "longPressDelay",
+          "type": "number",
+          "default": "250",
+          "required": false,
+          "description": "The milliseconds a touch or pen holds an Event or a Slot before a gesture starts.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "longPressDelay",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "longPressDelay",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "longPressDelay",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "longPressDelay",
+              "via": "input"
+            },
+            "solid": {
+              "name": "longPressDelay",
+              "via": "prop"
+            },
+            "web": {
+              "name": "long-press-delay",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "today",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "Today (`YYYY-MM-DD`). Read after mount in `timeZone` when missing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "today",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "today",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "today",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "today",
+              "via": "input"
+            },
+            "solid": {
+              "name": "today",
+              "via": "prop"
+            },
+            "web": {
+              "name": "today",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "now",
+          "type": "`${number}-${number}-${number}T${number}:${number}${string}`",
+          "default": null,
+          "required": false,
+          "description": "Now (`YYYY-MM-DDTHH:MM`). Read after mount in `timeZone`, and each minute, when missing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "now",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "now",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "now",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "now",
+              "via": "input"
+            },
+            "solid": {
+              "name": "now",
+              "via": "prop"
+            },
+            "web": {
+              "name": "now",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "timeZone",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The IANA time zone that decides today and now when they are read. The runtime's when missing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "timeZone",
+              "via": "input"
+            },
+            "solid": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "web": {
+              "name": "time-zone",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<SchedulerLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts of the parts and the status messages, in English by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<SchedulerActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:view",
+            "reason": "v-model of `view`"
+          },
+          {
+            "name": "update:date",
+            "reason": "v-model of `date`"
+          },
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "RowHeader",
+      "export": "SchedulerRowHeader",
+      "description": "A row's header: the time of the hour's first slot, nothing on the hour's other rows, or the\nall-day row's “All day” in the GridHeader.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerRowHeaderState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerRowHeaderState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerRowHeaderState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The time of the hour's first slot, a `TimeString`; the hour's other rows leave it out.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "time",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "time",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "time",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "time",
+              "via": "input"
+            },
+            "solid": {
+              "name": "time",
+              "via": "prop"
+            },
+            "web": {
+              "name": "time",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-row-header",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Slot",
+      "export": "SchedulerSlot",
+      "description": "A cell of the grid: a timed slot (`start`), an all-day cell or a month cell (`date`).\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerSlotState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerSlotState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerSlotState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "start",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The start of a timed slot, a `DateTimeString`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "start",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "start",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "start",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "start",
+              "via": "input"
+            },
+            "solid": {
+              "name": "start",
+              "via": "prop"
+            },
+            "web": {
+              "name": "start",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "date",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The day of an all-day cell or a month cell, a `DateString`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "date",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "date",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "date",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "date",
+              "via": "input"
+            },
+            "solid": {
+              "name": "date",
+              "via": "prop"
+            },
+            "web": {
+              "name": "date",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-slot",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "TodayButton",
+      "export": "SchedulerTodayButton",
+      "description": "Moves the range to the one that holds today.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SchedulerNavigationButtonState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SchedulerNavigationButtonState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SchedulerNavigationButtonState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "focusableWhenDisabled",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the button stays focusable while the Root is disabled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "focusableWhenDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "focusableWhenDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "focusable-when-disabled",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-label",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-labelledby",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-scheduler-today-button",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "web:Root:actionsRef:missing",
+      "message": "web Root lacks `actionsRef`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "angular:GridContent:extra",
+      "message": "angular has a GridContent part, React does not",
+      "allowed": "Angular templates cannot take a function child, so the Grid's model comes from `<ng-template hamurSchedulerGridContent let-grid>` (or the Grid's `children` input and `data()` signal), as Calendar's GridContent (docs/design/log/scheduler.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:AgendaContent:extra",
+      "message": "angular has a AgendaContent part, React does not",
+      "allowed": "Angular templates cannot take a function child, so the Agenda's model comes from `<ng-template hamurSchedulerAgendaContent let-agenda>` (or the Agenda's `children` input and `data()` signal) (docs/design/log/scheduler.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "web:Status:extra",
+      "message": "web has a Status part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

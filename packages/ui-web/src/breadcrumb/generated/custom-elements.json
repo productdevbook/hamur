@@ -1,0 +1,163 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/breadcrumb/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-breadcrumb",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts of the breadcrumb: `root`, the landmark's name when it has no `aria-label` or\n`aria-labelledby` (\"Breadcrumb\"), and `ellipsis`, the name `Breadcrumb.Collection` gives the\ntrigger around the hidden levels, with `{count}` replaced (\"Show hidden levels\")."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-breadcrumb-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-breadcrumb-item",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Link",
+          "tagName": "hamur-breadcrumb-link",
+          "attributes": [
+            {
+              "name": "active",
+              "fieldName": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the link is the current page: it gets `aria-current=\"page\"` and keeps its `href`. An\n`aria-current` given to the link wins."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the link is the current page: it gets `aria-current=\"page\"` and keeps its `href`. An\n`aria-current` given to the link wins.",
+              "attribute": "active",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Page",
+          "tagName": "hamur-breadcrumb-page",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Separator",
+          "tagName": "hamur-breadcrumb-separator",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Ellipsis",
+          "tagName": "hamur-breadcrumb-ellipsis",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-breadcrumb",
+          "declaration": {
+            "name": "Root",
+            "module": "src/breadcrumb/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-breadcrumb-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/breadcrumb/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-breadcrumb-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/breadcrumb/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-breadcrumb-link",
+          "declaration": {
+            "name": "Link",
+            "module": "src/breadcrumb/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-breadcrumb-page",
+          "declaration": {
+            "name": "Page",
+            "module": "src/breadcrumb/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-breadcrumb-separator",
+          "declaration": {
+            "name": "Separator",
+            "module": "src/breadcrumb/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-breadcrumb-ellipsis",
+          "declaration": {
+            "name": "Ellipsis",
+            "module": "src/breadcrumb/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

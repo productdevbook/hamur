@@ -1,0 +1,37 @@
+{
+  "name": "@hamur/ui-web",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "author": "productdevbook",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/productdevbook/hamur.git",
+    "directory": "packages/ui-web"
+  },
+  "type": "module",
+  "sideEffects": [
+    "./src/*/index.ts",
+    "./*/index.js"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts",
+    "./*": "./src/*/index.ts"
+  },
+  "scripts": {
+    "build": "tsdown && bun ../../scripts/ui/release/finalize.ts"
+  },
+  "dependencies": {
+    "@base-ui/utils": "workspace:*",
+    "@hamur/ui-core": "workspace:*",
+    "@hamur/ui-dom": "workspace:*"
+  },
+  "devDependencies": {
+    "@hamur/ui-behavior-tests": "workspace:*",
+    "@types/node": "26.6.5",
+    "tsdown": "latest",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  },
+  "customElements": "custom-elements.json"
+}

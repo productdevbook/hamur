@@ -1,0 +1,95 @@
+/**
+ * What the `/ui` pages derive from an item's emitted files (the registry JSON): where each file
+ * lands, the names it exports and the import a reader writes. Nothing here names a component.
+ */
+import type { Framework } from '../../../../packages/ui/registry.ts'
+
+/** A component of the index: a `registry:ui` item and the frameworks it is ready in. */
+export interface UiItem {
+  name: string
+  title: string
+  ready: Framework[]
+}
+
+/** One emitted file as the Manual tab shows it. */
+export interface ShownFile {
+  target: string
+  content: string
+}
+
+/** One framework's item: what `npx shadcn add` installs, from the item's JSON. */
+export interface ShownItem {
+  dependencies: string[]
+  /** Registry dependencies by name (`utils`, `button`). */
+  registryDependencies: string[]
+  files: ShownFile[]
+  url: string
+}
+
+/** The prose of `packages/ui/docs/<name>.md`: the one sentence, Usage and the examples. */
+export interface UiProse {
+  lead: string
+  usage: string
+  /** `## Examples` rows: a title and what it shows; the first is the default. */
+  examples: { id: string; title: string; how: string }[]
+  notes: string
+}
+
+/** Where a file lands with shadcn's default aliases: `@ui/button.tsx` → `components/ui/button.tsx`. */
+export const landsAt = (target: string, fw: string) =>
+  target
+    .replace(/^@ui\//, fw === 'svelte' ? 'lib/components/ui/' : 'components/ui/')
+    .replace(/^@lib\//, 'lib/')
+
+/**
+ * The components an item exports, in source order: React, Solid and Angular from their one file,
+ * Vue and Svelte from `index.ts`. The variant helpers (`buttonVariants`) and types are left out.
+ */
+export function exportedNames(files: ShownFile[]) {
+  const index = files.find((f) => f.target.endsWith('/index.ts'))
+  const text = (index ? [index] : files).map((f) => f.content).join('\n')
+  const names: string[] = []
+  for (const m of text.matchAll(/export\s*\{([^}]*)\}/g)) {
+    for (const part of m[1].split(',')) {
+      const name = part
+        .trim()
+        .split(/\s+as\s+/)
+        .pop()!
+        .trim()
+      if (name && !/^type\s/.test(part.trim())) names.push(name)
+    }
+  }
+  for (const m of text.matchAll(/export\s+(?:const|function|class)\s+(\w+)/g)) names.push(m[1])
+  return [...new Set(names)].filter((n) => /^[A-Z]/.test(n) && !/Variants$/.test(n))
+}
+
+/** The import a reader writes after `npx shadcn add`, with the aliases the proofs' apps use. */
+export function importCode(fw: string, name: string, names: string[]) {
+  const from =
+    fw === 'svelte'
+      ? `#lib/components/ui/${name}/index.js`
+      : fw === 'angular'
+        ? `@/components/ui/${name}/${name}`
+        : `@/components/ui/${name}`
+  const list =
+    names.length > 3 ? `{\n${names.map((n) => `  ${n},`).join('\n')}\n}` : `{ ${names.join(', ')} }`
+  const line = `import ${list} from '${from}'`
+  if (fw === 'vue') return `<script setup lang="ts">\n${line}\n</script>`
+  if (fw === 'svelte') return `<script lang="ts">\n  ${line.replaceAll('\n', '\n  ')}\n</script>`
+  if (fw === 'angular') {
+    return `${line}\n\n@Component({\n  imports: [${names.join(', ')}],\n  // …\n})`
+  }
+  return line
+}
+
+/** The language Shiki highlights a file in, by its extension. */
+export const langOf = (target: string) =>
+  target.endsWith('.vue')
+    ? 'vue'
+    : target.endsWith('.svelte')
+      ? 'svelte'
+      : target.endsWith('.tsx')
+        ? 'tsx'
+        : target.endsWith('.css')
+          ? 'css'
+          : 'typescript'

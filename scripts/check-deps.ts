@@ -29,7 +29,8 @@ const VITE_PLUGINS = [
   /^(unplugin-icons|@unocss\/vite|@mdx-js\/rollup)$/,
 ]
 const PREVIEW_TOOL = "pkg-pr-new"
-const VITE_ALLOWED = /^(bench|tests\/fixtures\/vite-compat-[^/]+)$/
+const VITE_ALLOWED =
+  /^(bench|tests\/fixtures\/vite-compat-[^/]+|(?:packages|apps|tests|scripts)\/ui(?:-[^/]+)?(?:\/.*)?)$/
 const SKIPPED_DIRS = new Set(["node_modules", ".git", ".output"])
 
 function isViteDependency(name: string): boolean {

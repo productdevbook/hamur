@@ -1,0 +1,660 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/stepper/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-stepper",
+          "attributes": [
+            {
+              "name": "pattern",
+              "fieldName": "pattern",
+              "type": {
+                "text": "\"list\" | \"tabs\""
+              },
+              "default": "\"list\"",
+              "description": "The pattern of the stepper. `'list'`: a list of steps with `aria-current=\"step\"`, each in the\nTab sequence. `'tabs'`: a tablist with one tab stop and arrow keys."
+            },
+            {
+              "name": "linear",
+              "fieldName": "linear",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a forward move validates the current step and is refused while it is invalid, and a\nlater step can be reached only past completed, optional or disabled steps."
+            },
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The orientation of the step list."
+            },
+            {
+              "name": "loop-focus",
+              "fieldName": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "`'tabs'` only: whether the arrow keys wrap at the ends of the list."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "0",
+              "description": "The current value; a write changes it with no `valuechange` event. The value of the current step. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "pattern",
+              "type": {
+                "text": "\"list\" | \"tabs\""
+              },
+              "default": "\"list\"",
+              "description": "The pattern of the stepper. `'list'`: a list of steps with `aria-current=\"step\"`, each in the\nTab sequence. `'tabs'`: a tablist with one tab stop and arrow keys.",
+              "attribute": "pattern",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "linear",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a forward move validates the current step and is refused while it is invalid, and a\nlater step can be reached only past completed, optional or disabled steps.",
+              "attribute": "linear",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The orientation of the step list.",
+              "attribute": "orientation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "loopFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "`'tabs'` only: whether the arrow keys wrap at the ends of the list.",
+              "attribute": "loop-focus",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "getStepHref",
+              "type": {
+                "text": "Function"
+              },
+              "description": "`'list'` only: the `href` of each step. The Triggers render links."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to move and validate from the app."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts of the status region, the `Value` part and the state of each Title.\n`{index}`, `{count}` and `{title}` are replaced; an empty text is not announced."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-stepper-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-stepper-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-stepper-item",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the step cannot be activated. It keeps its place, number and count, and Next and\nPrevious skip it."
+            },
+            {
+              "name": "optional",
+              "fieldName": "optional",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the step does not block reaching the steps after it."
+            },
+            {
+              "name": "label",
+              "fieldName": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The step's name in announcements. Defaults to the Title's text, else the Trigger's."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The value of the step. The Root's `value` names the current step with it."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the step cannot be activated. It keeps its place, number and count, and Next and\nPrevious skip it.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "optional",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the step does not block reaching the steps after it.",
+              "attribute": "optional",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "completed",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Whether the step is completed, overriding the state the Root tracks."
+            },
+            {
+              "kind": "field",
+              "name": "invalid",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Whether the step has errors: it shows the error state and, with `linear`, refuses a forward\nmove out of or past it."
+            },
+            {
+              "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The step's name in announcements. Defaults to the Title's text, else the Trigger's.",
+              "attribute": "label",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Trigger",
+          "tagName": "hamur-stepper-trigger",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the Trigger stays focusable while its step is disabled or cannot be reached, with\n`aria-disabled`. When `false`, a disabled button gets the native `disabled` attribute."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the Trigger stays focusable while its step is disabled or cannot be reached, with\n`aria-disabled`. When `false`, a disabled button gets the native `disabled` attribute.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Link",
+          "tagName": "hamur-stepper-link",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Indicator",
+          "tagName": "hamur-stepper-indicator",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Title",
+          "tagName": "hamur-stepper-title",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "TitleState",
+          "tagName": "hamur-stepper-title-state",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Description",
+          "tagName": "hamur-stepper-description",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Separator",
+          "tagName": "hamur-stepper-separator",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Panel",
+          "tagName": "hamur-stepper-panel",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether to keep the element in the DOM while the step is not current, so its fields keep\ntheir values and stay registered with the Form."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The value of the step this panel belongs to."
+            },
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether to keep the element in the DOM while the step is not current, so its fields keep\ntheir values and stay registered with the Form.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "initialFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "true",
+              "description": "The element to focus when a move made from inside the stepper shows this panel.\n\n- `true`: the panel itself.\n- `false`: do not move focus.\n- `RefObject`: the ref element.\n- `function`: return an element, `true` or `null` for the panel, or `false` to do nothing."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Next",
+          "tagName": "hamur-stepper-next",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Previous",
+          "tagName": "hamur-stepper-previous",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`)."
+            },
+            {
+              "name": "focusable-when-disabled",
+              "fieldName": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+              "attribute": "native-button",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "focusableWhenDisabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the button stays focusable while it is disabled, with `aria-disabled`.\nWhen `false`, a disabled button gets the native `disabled` attribute.",
+              "attribute": "focusable-when-disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Value",
+          "tagName": "hamur-stepper-value",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper",
+          "declaration": {
+            "name": "Root",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-trigger",
+          "declaration": {
+            "name": "Trigger",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-link",
+          "declaration": {
+            "name": "Link",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-indicator",
+          "declaration": {
+            "name": "Indicator",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-title",
+          "declaration": {
+            "name": "Title",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-title-state",
+          "declaration": {
+            "name": "TitleState",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-description",
+          "declaration": {
+            "name": "Description",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-separator",
+          "declaration": {
+            "name": "Separator",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-panel",
+          "declaration": {
+            "name": "Panel",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-next",
+          "declaration": {
+            "name": "Next",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-previous",
+          "declaration": {
+            "name": "Previous",
+            "module": "src/stepper/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-stepper-value",
+          "declaration": {
+            "name": "Value",
+            "module": "src/stepper/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

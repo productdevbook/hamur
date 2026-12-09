@@ -1,0 +1,6 @@
+export { default as Clipboard } from './clipboard.svelte'
+export { default as ClipboardIndicator } from './clipboard-indicator.svelte'
+export { default as ClipboardInput } from './clipboard-input.svelte'
+export { default as ClipboardLabel } from './clipboard-label.svelte'
+export { default as ClipboardTrigger } from './clipboard-trigger.svelte'
+export { default as ClipboardValue } from './clipboard-value.svelte'

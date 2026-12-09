@@ -1,0 +1,148 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/color-picker/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-color-picker-area",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "xChannel",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The channel along the x axis."
+            },
+            {
+              "kind": "field",
+              "name": "yChannel",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The channel along the y axis."
+            },
+            {
+              "kind": "field",
+              "name": "xStep",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The x channel's step."
+            },
+            {
+              "kind": "field",
+              "name": "yStep",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The y channel's step."
+            },
+            {
+              "kind": "field",
+              "name": "xLargeStep",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The x channel's step with Shift."
+            },
+            {
+              "kind": "field",
+              "name": "yLargeStep",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The y channel's step with Shift and Page Up or Page Down."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Thumb",
+          "tagName": "hamur-color-picker-area-thumb",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "InputX",
+          "tagName": "hamur-color-picker-area-input-x",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "getAriaValueText",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Replaces the value text: `channel` is the channel, `color` the working color."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "InputY",
+          "tagName": "hamur-color-picker-area-input-y",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "getAriaValueText",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Replaces the value text: `channel` is the channel, `color` the working color."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-color-picker-area",
+          "declaration": {
+            "name": "Root",
+            "module": "src/color-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-color-picker-area-thumb",
+          "declaration": {
+            "name": "Thumb",
+            "module": "src/color-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-color-picker-area-input-x",
+          "declaration": {
+            "name": "InputX",
+            "module": "src/color-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-color-picker-area-input-y",
+          "declaration": {
+            "name": "InputY",
+            "module": "src/color-picker/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

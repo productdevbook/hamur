@@ -1,0 +1,7 @@
+export { default as Timer } from './Timer.vue'
+export { default as TimerLabel } from './TimerLabel.vue'
+export { default as TimerSegment } from './TimerSegment.vue'
+export { default as TimerSegmentLabel } from './TimerSegmentLabel.vue'
+export { default as TimerSeparator } from './TimerSeparator.vue'
+export { default as TimerTrigger } from './TimerTrigger.vue'
+export { default as TimerValue } from './TimerValue.vue'

@@ -1,0 +1,570 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/number-field/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-number-field",
+          "attributes": [
+            {
+              "name": "min",
+              "fieldName": "min",
+              "type": {
+                "text": "number"
+              },
+              "description": "The minimum value of the input element."
+            },
+            {
+              "name": "max",
+              "fieldName": "max",
+              "type": {
+                "text": "number"
+              },
+              "description": "The maximum value of the input element."
+            },
+            {
+              "name": "allow-out-of-range",
+              "fieldName": "allowOutOfRange",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "When true, direct text entry may be outside the `min`/`max` range without clamping, so native range underflow/overflow validation can occur. Step-based interactions (keyboard arrows, buttons, wheel, scrub) still clamp."
+            },
+            {
+              "name": "small-step",
+              "fieldName": "smallStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.1",
+              "description": "The small step value of the input element when incrementing while the alt key is held. Snaps to multiples of this value when `snapOnStep` is enabled."
+            },
+            {
+              "name": "large-step",
+              "fieldName": "largeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The large step value of the input element when incrementing while the shift key is held. Snaps to multiples of this value when `snapOnStep` is enabled."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the field value."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input."
+            },
+            {
+              "name": "allow-wheel-scrub",
+              "fieldName": "allowWheelScrub",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to allow the user to scrub the input value with the mouse wheel while focused and hovering over the input."
+            },
+            {
+              "name": "snap-on-step",
+              "fieldName": "snapOnStep",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the value should snap to the nearest step when incrementing or decrementing."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the input element."
+            },
+            {
+              "kind": "field",
+              "name": "min",
+              "type": {
+                "text": "number"
+              },
+              "description": "The minimum value of the input element.",
+              "attribute": "min",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "max",
+              "type": {
+                "text": "number"
+              },
+              "description": "The maximum value of the input element.",
+              "attribute": "max",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "allowOutOfRange",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "When true, direct text entry may be outside the `min`/`max` range without clamping, so native range underflow/overflow validation can occur. Step-based interactions (keyboard arrows, buttons, wheel, scrub) still clamp.",
+              "attribute": "allow-out-of-range",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "smallStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "0.1",
+              "description": "The small step value of the input element when incrementing while the alt key is held. Snaps to multiples of this value when `snapOnStep` is enabled.",
+              "attribute": "small-step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "step",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "1",
+              "description": "Amount to increment and decrement with the buttons and arrow keys, or to scrub with pointer movement in the scrub area."
+            },
+            {
+              "kind": "field",
+              "name": "largeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The large step value of the input element when incrementing while the shift key is held. Snaps to multiples of this value when `snapOnStep` is enabled.",
+              "attribute": "large-step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the field value.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden input.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The raw numeric value of the field."
+            },
+            {
+              "kind": "field",
+              "name": "allowWheelScrub",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to allow the user to scrub the input value with the mouse wheel while focused and hovering over the input.",
+              "attribute": "allow-wheel-scrub",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "snapOnStep",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the value should snap to the nearest step when incrementing or decrementing.",
+              "attribute": "snap-on-step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Options to format the input value."
+            },
+            {
+              "kind": "field",
+              "name": "onValueCommitted",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback function that is fired when the value is committed."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The locale of the input element. Defaults to the user's runtime locale."
+            },
+            {
+              "kind": "field",
+              "name": "renderer",
+              "type": {
+                "text": "unknown"
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Group",
+          "tagName": "hamur-number-field-group",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Control",
+          "tagName": "hamur-number-field-control",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Increment",
+          "tagName": "hamur-number-field-increment",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Decrement",
+          "tagName": "hamur-number-field-decrement",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ScrubArea",
+          "tagName": "hamur-number-field-scrub-area",
+          "attributes": [
+            {
+              "name": "direction",
+              "fieldName": "direction",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "Cursor movement direction in the scrub area."
+            },
+            {
+              "name": "pixel-sensitivity",
+              "fieldName": "pixelSensitivity",
+              "type": {
+                "text": "number"
+              },
+              "default": "2",
+              "description": "Determines how many pixels the cursor must move before the value changes. A higher value will make scrubbing less sensitive."
+            },
+            {
+              "name": "teleport-distance",
+              "fieldName": "teleportDistance",
+              "type": {
+                "text": "number"
+              },
+              "description": "If specified, determines the distance that the cursor may move from the center of the scrub area before it will loop back around."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "direction",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "Cursor movement direction in the scrub area.",
+              "attribute": "direction",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "pixelSensitivity",
+              "type": {
+                "text": "number"
+              },
+              "default": "2",
+              "description": "Determines how many pixels the cursor must move before the value changes. A higher value will make scrubbing less sensitive.",
+              "attribute": "pixel-sensitivity",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "teleportDistance",
+              "type": {
+                "text": "number"
+              },
+              "description": "If specified, determines the distance that the cursor may move from the center of the scrub area before it will loop back around.",
+              "attribute": "teleport-distance",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ScrubAreaCursor",
+          "tagName": "hamur-number-field-scrub-area-cursor",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-number-field",
+          "declaration": {
+            "name": "Root",
+            "module": "src/number-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-number-field-group",
+          "declaration": {
+            "name": "Group",
+            "module": "src/number-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-number-field-control",
+          "declaration": {
+            "name": "Control",
+            "module": "src/number-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-number-field-increment",
+          "declaration": {
+            "name": "Increment",
+            "module": "src/number-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-number-field-decrement",
+          "declaration": {
+            "name": "Decrement",
+            "module": "src/number-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-number-field-scrub-area",
+          "declaration": {
+            "name": "ScrubArea",
+            "module": "src/number-field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-number-field-scrub-area-cursor",
+          "declaration": {
+            "name": "ScrubAreaCursor",
+            "module": "src/number-field/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

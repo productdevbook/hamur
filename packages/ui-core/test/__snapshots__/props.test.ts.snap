@@ -1,0 +1,421 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`getButtonProps > returns the props of a composite div item in order 1`] = `
+{
+  "name": "composite div item",
+  "shape": [
+    "onClick: fn",
+    "onMouseDown: fn",
+    "onKeyDown: fn",
+    "onKeyUp: fn",
+    "onPointerDown: fn",
+    "role: "option"",
+    "data-highlighted: """,
+    "id: "item-1"",
+    "tabIndex: -1",
+    "onFocus: fn",
+    "aria-selected: true",
+  ],
+}
+`;
+
+exports[`getButtonProps > returns the props of a composite native item in order 1`] = `
+{
+  "name": "composite native item",
+  "shape": [
+    "onClick: fn",
+    "onMouseDown: fn",
+    "onKeyDown: fn",
+    "onKeyUp: fn",
+    "onPointerDown: fn",
+    "type: "button"",
+    "aria-disabled: false",
+    "disabled: false",
+    "data-highlighted: """,
+    "id: "item-1"",
+    "role: "option"",
+    "tabIndex: -1",
+    "onFocus: fn",
+    "aria-selected: true",
+  ],
+}
+`;
+
+exports[`getButtonProps > returns the props of a disabled composite div item in order 1`] = `
+{
+  "name": "disabled composite div item",
+  "shape": [
+    "onClick: fn",
+    "onMouseDown: fn",
+    "onKeyDown: fn",
+    "onKeyUp: fn",
+    "onPointerDown: fn",
+    "role: "option"",
+    "aria-disabled: true",
+    "data-highlighted: """,
+    "id: "item-1"",
+    "tabIndex: -1",
+    "onFocus: fn",
+    "aria-selected: true",
+  ],
+}
+`;
+
+exports[`getButtonProps > returns the props of a disabled native button in order 1`] = `
+{
+  "name": "disabled native button",
+  "shape": [
+    "onClick: fn",
+    "onMouseDown: fn",
+    "onKeyDown: fn",
+    "onKeyUp: fn",
+    "onPointerDown: fn",
+    "type: "button"",
+    "tabIndex: -1",
+    "disabled: true",
+    "data-highlighted: """,
+    "id: "item-1"",
+    "role: "option"",
+    "onFocus: fn",
+    "aria-selected: true",
+  ],
+}
+`;
+
+exports[`getButtonProps > returns the props of a native button in order 1`] = `
+{
+  "name": "native button",
+  "shape": [
+    "onClick: fn",
+    "onMouseDown: fn",
+    "onKeyDown: fn",
+    "onKeyUp: fn",
+    "onPointerDown: fn",
+    "type: "button"",
+    "tabIndex: -1",
+    "disabled: false",
+    "data-highlighted: """,
+    "id: "item-1"",
+    "role: "option"",
+    "onFocus: fn",
+    "aria-selected: true",
+  ],
+}
+`;
+
+exports[`getButtonProps > runs the handlers of a composite div, Enter press 1`] = `
+{
+  "log": [
+    "> onPointerDown",
+    "external pointerdown preventable=true",
+    "< undefined",
+    "> onMouseDown",
+    "external mousedown preventable=true",
+    "< undefined",
+    "> onKeyDown",
+    "external keydown preventable=true",
+    "preventDefault",
+    "dispatch click detail=0 shift=false",
+    "< undefined",
+    "> onKeyUp",
+    "external keyup preventable=true",
+    "< undefined",
+    "> onClick",
+    "external click preventable=true",
+    "< undefined",
+  ],
+  "name": "composite div, Enter",
+}
+`;
+
+exports[`getButtonProps > runs the handlers of a composite div, Space press 1`] = `
+{
+  "log": [
+    "> onPointerDown",
+    "external pointerdown preventable=true",
+    "< undefined",
+    "> onMouseDown",
+    "external mousedown preventable=true",
+    "< undefined",
+    "> onKeyDown",
+    "external keydown preventable=true",
+    "preventDefault",
+    "dispatch click detail=0 shift=false",
+    "< undefined",
+    "> onKeyUp",
+    "external keyup preventable=true",
+    "< undefined",
+    "> onClick",
+    "external click preventable=true",
+    "< undefined",
+  ],
+  "name": "composite div, Space",
+}
+`;
+
+exports[`getButtonProps > runs the handlers of a composite native, Space press 1`] = `
+{
+  "log": [
+    "> onPointerDown",
+    "external pointerdown preventable=true",
+    "< undefined",
+    "> onMouseDown",
+    "external mousedown preventable=true",
+    "< undefined",
+    "> onKeyDown",
+    "external keydown preventable=true",
+    "preventDefault",
+    "dispatch click detail=0 shift=false",
+    "< undefined",
+    "> onKeyUp",
+    "external keyup preventable=true",
+    "preventDefault",
+    "< undefined",
+    "> onClick",
+    "external click preventable=true",
+    "< undefined",
+  ],
+  "name": "composite native, Space",
+}
+`;
+
+exports[`getButtonProps > runs the handlers of a disabled div, Enter press 1`] = `
+{
+  "log": [
+    "> onPointerDown",
+    "preventDefault",
+    "< undefined",
+    "> onMouseDown",
+    "< undefined",
+    "> onKeyDown",
+    "< undefined",
+    "> onKeyUp",
+    "< undefined",
+    "> onClick",
+    "preventDefault",
+    "< undefined",
+  ],
+  "name": "disabled div, Enter",
+}
+`;
+
+exports[`getButtonProps > runs the handlers of a disabled focusable composite div, Space press 1`] = `
+{
+  "log": [
+    "> onPointerDown",
+    "preventDefault",
+    "< undefined",
+    "> onMouseDown",
+    "< undefined",
+    "> onKeyDown",
+    "preventDefault",
+    "< undefined",
+    "> onKeyUp",
+    "< undefined",
+    "> onClick",
+    "preventDefault",
+    "< undefined",
+  ],
+  "name": "disabled focusable composite div, Space",
+}
+`;
+
+exports[`getButtonProps > runs the handlers of a div button, Enter press 1`] = `
+{
+  "log": [
+    "> onPointerDown",
+    "external pointerdown preventable=true",
+    "< undefined",
+    "> onMouseDown",
+    "external mousedown preventable=true",
+    "< undefined",
+    "> onKeyDown",
+    "external keydown preventable=true",
+    "preventDefault",
+    "dispatch click detail=0 shift=false",
+    "< undefined",
+    "> onKeyUp",
+    "external keyup preventable=true",
+    "< undefined",
+    "> onClick",
+    "external click preventable=true",
+    "< undefined",
+  ],
+  "name": "div button, Enter",
+}
+`;
+
+exports[`getButtonProps > runs the handlers of a div button, Space press 1`] = `
+{
+  "log": [
+    "> onPointerDown",
+    "external pointerdown preventable=true",
+    "< undefined",
+    "> onMouseDown",
+    "external mousedown preventable=true",
+    "< undefined",
+    "> onKeyDown",
+    "external keydown preventable=true",
+    "preventDefault",
+    "< undefined",
+    "> onKeyUp",
+    "external keyup preventable=true",
+    "dispatch click detail=0 shift=false",
+    "< undefined",
+    "> onClick",
+    "external click preventable=true",
+    "< undefined",
+  ],
+  "name": "div button, Space",
+}
+`;
+
+exports[`getButtonProps > runs the handlers of a native button, Enter press 1`] = `
+{
+  "log": [
+    "> onPointerDown",
+    "external pointerdown preventable=true",
+    "< undefined",
+    "> onMouseDown",
+    "external mousedown preventable=true",
+    "< undefined",
+    "> onKeyDown",
+    "external keydown preventable=true",
+    "< undefined",
+    "> onKeyUp",
+    "external keyup preventable=true",
+    "< undefined",
+    "> onClick",
+    "external click preventable=true",
+    "< undefined",
+  ],
+  "name": "native button, Enter",
+}
+`;
+
+exports[`getButtonProps > runs the handlers of a native button, Space press 1`] = `
+{
+  "log": [
+    "> onPointerDown",
+    "external pointerdown preventable=true",
+    "< undefined",
+    "> onMouseDown",
+    "external mousedown preventable=true",
+    "< undefined",
+    "> onKeyDown",
+    "external keydown preventable=true",
+    "< undefined",
+    "> onKeyUp",
+    "external keyup preventable=true",
+    "< undefined",
+    "> onClick",
+    "external click preventable=true",
+    "< undefined",
+  ],
+  "name": "native button, Space",
+}
+`;
+
+exports[`getFocusableWhenDisabledProps > blocks keys but Tab while disabled and … 1`] = `
+[
+  "|",
+  "preventDefault",
+]
+`;
+
+exports[`getFocusableWhenDisabledProps > blocks nothing when not focusable 1`] = `
+[
+  "|",
+]
+`;
+
+exports[`getFocusableWhenDisabledProps > blocks nothing while enabled 1`] = `
+[
+  "|",
+]
+`;
+
+exports[`getFocusableWhenDisabledProps > returns the props of a composite disabled div 1`] = `
+{
+  "name": "composite disabled div",
+  "shape": [
+    "onKeyDown: fn",
+    "aria-disabled: true",
+  ],
+}
+`;
+
+exports[`getFocusableWhenDisabledProps > returns the props of a custom tab index 1`] = `
+{
+  "name": "custom tab index",
+  "shape": [
+    "onKeyDown: fn",
+    "tabIndex: 3",
+  ],
+}
+`;
+
+exports[`getFocusableWhenDisabledProps > returns the props of a disabled div 1`] = `
+{
+  "name": "disabled div",
+  "shape": [
+    "onKeyDown: fn",
+    "tabIndex: -1",
+    "aria-disabled: true",
+  ],
+}
+`;
+
+exports[`getFocusableWhenDisabledProps > returns the props of a disabled native button 1`] = `
+{
+  "name": "disabled native button",
+  "shape": [
+    "onKeyDown: fn",
+    "tabIndex: 0",
+    "disabled: true",
+  ],
+}
+`;
+
+exports[`getFocusableWhenDisabledProps > returns the props of a focusable disabled div 1`] = `
+{
+  "name": "focusable disabled div",
+  "shape": [
+    "onKeyDown: fn",
+    "tabIndex: 0",
+    "aria-disabled: true",
+  ],
+}
+`;
+
+exports[`getFocusableWhenDisabledProps > returns the props of a focusable disabled native button 1`] = `
+{
+  "name": "focusable disabled native button",
+  "shape": [
+    "onKeyDown: fn",
+    "tabIndex: 0",
+    "aria-disabled: true",
+  ],
+}
+`;
+
+exports[`getFocusableWhenDisabledProps > returns the props of a native button 1`] = `
+{
+  "name": "native button",
+  "shape": [
+    "onKeyDown: fn",
+    "tabIndex: 0",
+    "disabled: false",
+  ],
+}
+`;
+
+exports[`getFocusableWhenDisabledProps > returns the props of a non-focusable composite native button 1`] = `
+{
+  "name": "non-focusable composite native button",
+  "shape": [
+    "onKeyDown: fn",
+    "disabled: true",
+  ],
+}
+`;

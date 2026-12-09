@@ -1,0 +1,313 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/field/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-field",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "validation-mode",
+              "fieldName": "validationMode",
+              "type": {
+                "text": "\"onSubmit\" | \"onBlur\" | \"onChange\""
+              },
+              "description": "Determines when the field should be validated."
+            },
+            {
+              "name": "validation-debounce-time",
+              "fieldName": "validationDebounceTime",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "How long to wait between `validate` callbacks in the `onChange` mode, in milliseconds."
+            },
+            {
+              "name": "invalid",
+              "fieldName": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the field is invalid."
+            },
+            {
+              "name": "dirty",
+              "fieldName": "dirty",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the field's value has been changed."
+            },
+            {
+              "name": "touched",
+              "fieldName": "touched",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the field has been touched."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "validate",
+              "type": {
+                "text": "Function"
+              },
+              "description": "A function for custom validation."
+            },
+            {
+              "kind": "field",
+              "name": "validationMode",
+              "type": {
+                "text": "\"onSubmit\" | \"onBlur\" | \"onChange\""
+              },
+              "description": "Determines when the field should be validated.",
+              "attribute": "validation-mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "validationDebounceTime",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "description": "How long to wait between `validate` callbacks in the `onChange` mode, in milliseconds.",
+              "attribute": "validation-debounce-time",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the field is invalid.",
+              "attribute": "invalid",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "dirty",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the field's value has been changed.",
+              "attribute": "dirty",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "touched",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the field has been touched.",
+              "attribute": "touched",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Label",
+          "tagName": "hamur-field-label",
+          "attributes": [
+            {
+              "name": "native-label",
+              "fieldName": "nativeLabel",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<label>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeLabel",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<label>` element when replacing it via the `render` prop.",
+              "attribute": "native-label",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Description",
+          "tagName": "hamur-field-description",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Error",
+          "tagName": "hamur-field-error",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "match",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Determines whether to show the error message according to the field's ValidityState."
+            },
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Item",
+          "tagName": "hamur-field-item",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the wrapped control should ignore user interaction."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the wrapped control should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-field",
+          "declaration": {
+            "name": "Root",
+            "module": "src/field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-field-label",
+          "declaration": {
+            "name": "Label",
+            "module": "src/field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-field-description",
+          "declaration": {
+            "name": "Description",
+            "module": "src/field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-field-error",
+          "declaration": {
+            "name": "Error",
+            "module": "src/field/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-field-item",
+          "declaration": {
+            "name": "Item",
+            "module": "src/field/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

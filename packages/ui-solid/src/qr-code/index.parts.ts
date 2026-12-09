@@ -1,0 +1,5 @@
+export { QrCodeRoot as Root } from './QrCodeRoot'
+export { QrCodeFrame as Frame } from './QrCodeParts'
+export { QrCodePattern as Pattern } from './QrCodeParts'
+export { QrCodeOverlay as Overlay } from './QrCodeParts'
+export { QrCodeDownloadTrigger as DownloadTrigger } from './QrCodeDownloadTrigger'

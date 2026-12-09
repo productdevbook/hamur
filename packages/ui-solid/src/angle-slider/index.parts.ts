@@ -1,0 +1,7 @@
+export { AngleSliderRoot as Root } from './AngleSliderRoot'
+export { AngleSliderLabel as Label } from './AngleSliderLabel'
+export { AngleSliderControl as Control } from './AngleSliderControl'
+export { AngleSliderIndicator as Indicator } from './AngleSliderIndicator'
+export { AngleSliderMarker as Marker } from './AngleSliderMarker'
+export { AngleSliderThumb as Thumb } from './AngleSliderThumb'
+export { AngleSliderValue as Value } from './AngleSliderValue'

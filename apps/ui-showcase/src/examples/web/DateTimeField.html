@@ -1,0 +1,20 @@
+<hamur-field class="field">
+  <hamur-field-label><label>Meeting</label></hamur-field-label>
+  <hamur-date-time-field class="date-field" locale="en-US" today="2026-11-07">
+    <hamur-date-time-field-input class="date-field-input"></hamur-date-time-field-input>
+    <hamur-date-time-field-clear
+      ><button class="date-field-clear">×</button></hamur-date-time-field-clear
+    >
+  </hamur-date-time-field>
+  <p class="muted">Value: <span id="meeting-value">none</span></p>
+</hamur-field>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/date-time-field'
+
+  const output = document.getElementById('meeting-value')
+  document.querySelector('hamur-date-time-field').addEventListener('valuechange', (event) => {
+    output.textContent = event.detail.value ?? 'none'
+  })
+</script>

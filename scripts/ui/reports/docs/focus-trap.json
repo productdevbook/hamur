@@ -1,0 +1,437 @@
+{
+  "component": "FocusTrap",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/focus-trap/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/focus-trap/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/focus-trap/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/focus-trap/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/focus-trap/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/focus-trap/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "FocusTrap",
+      "export": "FocusTrap",
+      "description": "Keeps keyboard focus inside its region while active: Tab and Shift+Tab wrap at the edges, Escape\nasks to deactivate, and under `modal` the rest of the page is `inert`. Focus returns where it was\non deactivation. Renders a `<div>` element.",
+      "props": [
+        {
+          "name": "active",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the trap is active. To render an uncontrolled trap, use `defaultActive` instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "active",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "active",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "active",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "active",
+              "via": "input"
+            },
+            "solid": {
+              "name": "active",
+              "via": "prop"
+            },
+            "web": {
+              "name": "active",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultActive",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the trap is initially active. To render a controlled trap, use `active` instead.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultActive",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultActive",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultActive",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultActive",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultActive",
+              "via": "prop"
+            },
+            "web": {
+              "name": "active",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onActiveChange",
+          "type": "((active: boolean, eventDetails: { reason: \"escape-key\"; event: KeyboardEvent; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the trap asks to deactivate: on Escape, with reason `escape-key`.\nCall `eventDetails.cancel()` to stay active; `eventDetails.allowPropagation()` lets the\nEscape reach the next layer.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActiveChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "activeChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onActiveChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "activeChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onActiveChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "activechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "modal",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the rest of the page is `inert` while the trap is active.\nWith `false`, only Tab is contained: the outside stays usable by pointer, and a screen\nreader's reading cursor is not contained.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "modal",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "modal",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "modal",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "modal",
+              "via": "input"
+            },
+            "solid": {
+              "name": "modal",
+              "via": "prop"
+            },
+            "web": {
+              "name": "modal",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "inside",
+          "type": "FocusTrapInsideItem[] | (() => FocusTrapInsideItem[])",
+          "default": null,
+          "required": false,
+          "description": "Elements that belong to the trap though they are outside its element (a toolbar button, a\nportalled part): kept out of `inert` and in the Tab cycle after the region, in the given order.\nA function is read at activation and at each Tab.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "inside",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inside",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "inside",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "inside",
+              "via": "input"
+            },
+            "solid": {
+              "name": "inside",
+              "via": "prop"
+            },
+            "web": {
+              "name": "inside",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "initialFocus",
+          "type": "boolean | React.RefObject<HTMLElement | null> | ((interactionType: FocusTrapInteractionType) => boolean | void | HTMLElement | null)",
+          "default": "true",
+          "required": false,
+          "description": "Determines the element to focus when the trap activates.\n\n- `false`: Do not move focus.\n- `true`: Move focus based on the default behavior (the first descendant with an `autofocus`\n  attribute, else the first tabbable element, else the region; the region after a touch).\n- `RefObject`: Move focus to the ref element.\n- `function`: Called with the interaction type (`mouse`, `touch`, `pen`, `keyboard`, or `''`).\n  Return an element to focus, `true` to use the default behavior, `null` to fallback to the\n  default behavior, or `false`/`undefined` to do nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "initialFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "initialFocus",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "finalFocus",
+          "type": "boolean | React.RefObject<HTMLElement | null> | ((interactionType: FocusTrapInteractionType) => boolean | void | HTMLElement | null)",
+          "default": "true",
+          "required": false,
+          "description": "Determines the element to focus when the trap deactivates.\n\n- `false`: Do not move focus.\n- `true`: Move focus based on the default behavior (the element focused at activation).\n- `RefObject`: Move focus to the ref element.\n- `function`: Called with the interaction type (`mouse`, `touch`, `pen`, `keyboard`, or `''`).\n  Return an element to focus, `true` to use the default behavior, `null` to fallback to the\n  default behavior, or `false`/`undefined` to do nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "finalFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "finalFocus",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: FocusTrapState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, FocusTrapState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: FocusTrapState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:active",
+            "reason": "v-model of `active`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-focus-trap",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "web:BeforeGuard:extra",
+      "message": "web has a BeforeGuard part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    },
+    {
+      "id": "web:AfterGuard:extra",
+      "message": "web has a AfterGuard part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

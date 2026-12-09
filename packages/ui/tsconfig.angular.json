@@ -1,0 +1,24 @@
+{
+  "extends": "../../tsconfig/ui-base.json",
+  // The Angular parts and their tests, checked by `ngc` (Angular's compiler, strict templates) in
+  // `bun run check` and compiled by @analogjs/vite-plugin-angular in the `ui-angular` project.
+  "compilerOptions": {
+    "noEmit": false,
+    "lib": ["es2023", "dom"],
+    "composite": false,
+    "types": ["node"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "isolatedDeclarations": false,
+    "declaration": false,
+    "declarationMap": false,
+    "skipLibCheck": true,
+    "useDefineForClassFields": false,
+    "paths": {}
+  },
+  "angularCompilerOptions": {
+    "strictTemplates": true,
+    "strictInjectionParameters": true
+  },
+  "include": ["styles", "angular", "test/angular"]
+}

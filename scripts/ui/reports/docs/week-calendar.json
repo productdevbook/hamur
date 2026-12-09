@@ -1,0 +1,3322 @@
+{
+  "component": "WeekCalendar",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/week-calendar/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/week-calendar/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/week-calendar/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/week-calendar/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/week-calendar/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/week-calendar/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Cell",
+      "export": "WeekCalendarCell",
+      "description": "A day of a week, named by its full date. It is not focusable and carries no `aria-selected`:\nthe row holds focus and the selection. Put a `WeekCalendar.Day` inside for styling.\nRenders a `<td>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: WeekCalendarCellState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, WeekCalendarCellState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: WeekCalendarCellState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "date",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": true,
+          "description": "The date of the cell, `'2026-11-08'`. A day of the grid's `weeks`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "date",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "date",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "date",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "date",
+              "via": "input"
+            },
+            "solid": {
+              "name": "date",
+              "via": "prop"
+            },
+            "web": {
+              "name": "date",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar-cell",
+      "dataAttributes": [
+        {
+          "name": "data-selected",
+          "description": "Present when the cell's week is selected."
+        },
+        {
+          "name": "data-today",
+          "description": "Present on today's date."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the cell's week cannot be focused or chosen."
+        },
+        {
+          "name": "data-unavailable",
+          "description": "Present when the cell's week can be focused but not chosen."
+        },
+        {
+          "name": "data-outside-month",
+          "description": "Present on a date that belongs to the previous or the next month."
+        },
+        {
+          "name": "data-weekend",
+          "description": "Present on a date of the locale's weekend."
+        },
+        {
+          "name": "data-value",
+          "description": "The date, `YYYY-MM-DD`."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Day",
+      "export": "WeekCalendarDay",
+      "description": "The content of a `WeekCalendar.Cell`: the day number in the locale's digits, for styling. It\ncarries the same `data-*` attributes as the cell.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: WeekCalendarDayState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, WeekCalendarDayState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: WeekCalendarDayState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar-day",
+      "dataAttributes": [
+        {
+          "name": "data-selected",
+          "description": "Present when the cell's week is selected."
+        },
+        {
+          "name": "data-today",
+          "description": "Present on today's date."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the cell's week cannot be focused or chosen."
+        },
+        {
+          "name": "data-unavailable",
+          "description": "Present when the cell's week can be focused but not chosen."
+        },
+        {
+          "name": "data-outside-month",
+          "description": "Present on a date that belongs to the previous or the next month."
+        },
+        {
+          "name": "data-weekend",
+          "description": "Present on a date of the locale's weekend."
+        },
+        {
+          "name": "data-value",
+          "description": "The date, `YYYY-MM-DD`."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Grid",
+      "export": "WeekCalendarGrid",
+      "description": "The grid of the visible month, one row per week. Its children are a function of the month:\n`weeks` (each week with its number and days), `weekdays` (the header cells, starting with the\nfirst day of the week), `month` and `label`.\nRenders a `<table>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: WeekCalendarGridState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, WeekCalendarGridState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: WeekCalendarGridState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode | ((grid: WeekCalendarGrid) => React.ReactNode)",
+          "default": null,
+          "required": false,
+          "description": "The content, or a function of the month's weeks and weekdays.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar-grid",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GridBody",
+      "export": "CalendarGridBody",
+      "description": "The body of a grid: the rows of weeks.\nRenders a `<tbody>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarGridBodyState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarGridBodyState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarGridBodyState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar-grid-body",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GridHeader",
+      "export": "CalendarGridHeader",
+      "description": "The header of a grid: put a `Calendar.GridRow` of `Calendar.HeaderCell` in it.\nRenders a `<thead>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarGridHeaderState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarGridHeaderState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarGridHeaderState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar-grid-header",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GridRow",
+      "export": "CalendarGridRow",
+      "description": "A row of a grid: a week, or the row of weekday names.\nRenders a `<tr>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarGridRowState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarGridRowState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarGridRowState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar-grid-row",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "HeaderCell",
+      "export": "WeekCalendarHeaderCell",
+      "description": "The name of a weekday above its column. `abbr` and `aria-label` are the long name.\nRenders a `<th>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: WeekCalendarHeaderCellState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, WeekCalendarHeaderCellState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: WeekCalendarHeaderCellState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "weekday",
+          "type": "number",
+          "default": null,
+          "required": true,
+          "description": "The weekday of the column: 0 is Sunday, 6 is Saturday. `weekdays[n].index` of the grid.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "weekday",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "weekday",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "weekday",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "weekday",
+              "via": "input"
+            },
+            "solid": {
+              "name": "weekday",
+              "via": "prop"
+            },
+            "web": {
+              "name": "weekday",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar-header-cell",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Heading",
+      "export": "WeekCalendarHeading",
+      "description": "The name of the visible month, for example \"November 2026\", and the label of the grid. It is a\npolite live region, so a screen reader announces a new month.\nRenders an `<h2>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: WeekCalendarHeadingState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, WeekCalendarHeadingState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: WeekCalendarHeadingState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar-heading",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "NextButton",
+      "export": "WeekCalendarNextButton",
+      "description": "Shows the next month. It is `aria-disabled`, not `disabled`, at the `max` bound, so it keeps\nfocus.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: WeekCalendarNextButtonState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, WeekCalendarNextButtonState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: WeekCalendarNextButtonState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar-next-button",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when there is no later month to show, or the week calendar is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "PrevButton",
+      "export": "WeekCalendarPrevButton",
+      "description": "Shows the previous month. It is `aria-disabled`, not `disabled`, at the `min` bound, so it keeps\nfocus.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: WeekCalendarPrevButtonState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, WeekCalendarPrevButtonState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: WeekCalendarPrevButtonState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar-prev-button",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when there is no earlier month to show, or the week calendar is disabled."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "WeekCalendarRoot",
+      "description": "Groups all parts of a calendar in which a week is the thing chosen. The value is the week's\nfirst day as an ISO 8601 string such as `'2026-11-08'`; any day is read as the first day of its\nweek.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: WeekCalendarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, WeekCalendarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: WeekCalendarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "min",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The earliest first day of a week that can be focused or chosen (`'2026-11-09'`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "min",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "min",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "min",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "min",
+              "via": "input"
+            },
+            "solid": {
+              "name": "min",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "max",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The latest first day of a week that can be focused or chosen.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "max",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "max",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "max",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "max",
+              "via": "input"
+            },
+            "solid": {
+              "name": "max",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "isWeekDisabled",
+          "type": "((week: Week) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Whether a week is disabled: navigation skips it and it cannot be chosen.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "isWeekDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "isWeekDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "isWeekDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "isWeekDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "isWeekDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "isWeekDisabled",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "isWeekUnavailable",
+          "type": "((week: Week) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Whether a week can be focused but not chosen.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "isWeekUnavailable",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "isWeekUnavailable",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "isWeekUnavailable",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "isWeekUnavailable",
+              "via": "input"
+            },
+            "solid": {
+              "name": "isWeekUnavailable",
+              "via": "prop"
+            },
+            "web": {
+              "name": "isWeekUnavailable",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user should be unable to change the selection. Navigation still works.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "read-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user must choose a week before submitting a form.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "required",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "required",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "required",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "required",
+              "via": "input"
+            },
+            "solid": {
+              "name": "required",
+              "via": "prop"
+            },
+            "web": {
+              "name": "required",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the field when a form is submitted. The value is the week's first day.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "form",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the form that owns the hidden input.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "form",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "form",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "form",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "form",
+              "via": "input"
+            },
+            "solid": {
+              "name": "form",
+              "via": "prop"
+            },
+            "web": {
+              "name": "form",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "default": "'en-US'",
+          "required": false,
+          "description": "The BCP 47 locale of the names, the digits and the week rule.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "locale",
+              "via": "input"
+            },
+            "solid": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "web": {
+              "name": "locale",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "weekRule",
+          "type": "WeekRuleName",
+          "default": "'locale'",
+          "required": false,
+          "description": "The week rule: the locale's, or ISO 8601's (weeks start on Monday, and week 1 holds the\nyear's first Thursday).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "weekRule",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "weekRule",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "weekRule",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "weekRule",
+              "via": "input"
+            },
+            "solid": {
+              "name": "weekRule",
+              "via": "prop"
+            },
+            "web": {
+              "name": "week-rule",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "firstDayOfWeek",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The first day of the week, 0 (Sunday) to 6 (Saturday). Replaces the rule's.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "firstDayOfWeek",
+              "via": "input"
+            },
+            "solid": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "web": {
+              "name": "first-day-of-week",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "minimalDays",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The days, 1 to 7, the first week of a year has in that year. Replaces the rule's.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "minimalDays",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "minimalDays",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "minimalDays",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "minimalDays",
+              "via": "input"
+            },
+            "solid": {
+              "name": "minimalDays",
+              "via": "prop"
+            },
+            "web": {
+              "name": "minimal-days",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "visibleMonth",
+          "type": "`${number}-${number}-${number}` | `${number}-${number}` | null",
+          "default": null,
+          "required": false,
+          "description": "The visible month (`'2026-11'` or a date). Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "visibleMonth",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "visibleMonth",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "visibleMonth",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "visibleMonth",
+              "via": "input"
+            },
+            "solid": {
+              "name": "visibleMonth",
+              "via": "prop"
+            },
+            "web": {
+              "name": "visibleMonth",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onVisibleMonthChange",
+          "type": "((month: `${number}-${number}`, eventDetails: WeekCalendarRootVisibleMonthChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the visible month changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onVisibleMonthChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "visibleMonthChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onVisibleMonthChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "visibleMonthChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onVisibleMonthChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onVisibleMonthChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "fixedWeeks",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether every month shows six weeks.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "fixedWeeks",
+              "via": "input"
+            },
+            "solid": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "web": {
+              "name": "fixed-weeks",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "today",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The date of today (`'2026-11-11'`). Read from the clock after the first render when missing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "today",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "today",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "today",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "today",
+              "via": "input"
+            },
+            "solid": {
+              "name": "today",
+              "via": "prop"
+            },
+            "web": {
+              "name": "today",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "timeZone",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The time zone that decides what today is, when `today` is not given.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "timeZone",
+              "via": "input"
+            },
+            "solid": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "web": {
+              "name": "time-zone",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "inputRef",
+          "type": "React.Ref<HTMLInputElement>",
+          "default": null,
+          "required": false,
+          "description": "A ref to access the hidden input element.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "inputRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "value",
+          "type": "`${number}-${number}-${number}` | null",
+          "default": null,
+          "required": false,
+          "description": "The selected week's first day, `null` for none. Any day is read as the first day of its week.\nUse when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "`${number}-${number}-${number}` | null",
+          "default": null,
+          "required": false,
+          "description": "The selected week when initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: `${number}-${number}-${number}` | null, eventDetails: WeekCalendarRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the selection changes, with the week's first day, or `null` when\nthe selected week is chosen again, unless `disallowEmptySelection`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "defaultVisibleMonth",
+          "type": "`${number}-${number}-${number}` | `${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The first visible month when initially rendered. The month of the selected week's first day,\nelse of today.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultVisibleMonth",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultVisibleMonth",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultVisibleMonth",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultVisibleMonth",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultVisibleMonth",
+              "via": "prop"
+            },
+            "web": {
+              "name": "default-visible-month",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "highlightedWeek",
+          "type": "`${number}-${number}-${number}` | null",
+          "default": null,
+          "required": false,
+          "description": "The first day of the week that holds focus. When it changes while focus is inside the\ncalendar, focus moves to it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "highlightedWeek",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "highlightedWeek",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "highlightedWeek",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "highlightedWeek",
+              "via": "input"
+            },
+            "solid": {
+              "name": "highlightedWeek",
+              "via": "prop"
+            },
+            "web": {
+              "name": "highlightedWeek",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onHighlightChange",
+          "type": "((start: `${number}-${number}-${number}` | null) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the focused week changes, with its first day. `null` when focus\nleaves the calendar.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onHighlightChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "highlightChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onHighlightChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "highlightChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onHighlightChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onHighlightChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disallowEmptySelection",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the selected week cannot be deselected.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disallowEmptySelection",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disallow-empty-selection",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<WeekCalendarLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts the calendar adds: the button labels, the week names and the status messages.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the week calendar is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the week calendar does not allow changing the selection."
+        },
+        {
+          "name": "data-required",
+          "description": "Present when the week calendar is required."
+        },
+        {
+          "name": "data-empty",
+          "description": "Present when no week is selected."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the week calendar is in a valid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the week calendar is in an invalid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the week calendar has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the week calendar's value has changed (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when a week is selected (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when a row of the week calendar is focused (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Row",
+      "export": "WeekCalendarRow",
+      "description": "A week, and the thing chosen: the roving tab stop, `aria-selected` and the week's name are on\nthe row. A click anywhere in it, Enter or Space chooses the week.\nRenders a `<tr>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: WeekCalendarRowState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, WeekCalendarRowState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: WeekCalendarRowState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": true,
+          "description": "The week's first day, `week.start` of one of the grid's `weeks`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar-row",
+      "dataAttributes": [
+        {
+          "name": "data-selected",
+          "description": "Present when the week is selected."
+        },
+        {
+          "name": "data-current",
+          "description": "Present on the week that holds today."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the week cannot be focused or chosen: its first day is before `min` or after `max`, or `isWeekDisabled`."
+        },
+        {
+          "name": "data-unavailable",
+          "description": "Present when the week can be focused but not chosen (`isWeekUnavailable`)."
+        },
+        {
+          "name": "data-highlighted",
+          "description": "Present when the week has focus."
+        },
+        {
+          "name": "data-value",
+          "description": "The week's first day, `YYYY-MM-DD`."
+        },
+        {
+          "name": "data-week",
+          "description": "The week's number in its week-year."
+        },
+        {
+          "name": "data-week-year",
+          "description": "The week-year of the week."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "WeekNumber",
+      "export": "WeekCalendarWeekNumber",
+      "description": "The number of the row's week, in the locale's digits, as the row's header. Named \"Week 46\".\nRenders a `<th>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: WeekCalendarWeekNumberState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, WeekCalendarWeekNumberState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: WeekCalendarWeekNumberState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar-week-number",
+      "dataAttributes": [
+        {
+          "name": "data-selected",
+          "description": "Present when the week is selected."
+        },
+        {
+          "name": "data-current",
+          "description": "Present on the week that holds today."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the week cannot be focused or chosen."
+        },
+        {
+          "name": "data-unavailable",
+          "description": "Present when the week can be focused but not chosen."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "WeekNumberHeaderCell",
+      "export": "WeekCalendarWeekNumberHeaderCell",
+      "description": "The header of the week number column, named \"Week number\". Its children are the visible text.\nRenders a `<th>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: WeekCalendarWeekNumberHeaderCellState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, WeekCalendarWeekNumberHeaderCellState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: WeekCalendarWeekNumberHeaderCellState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-week-calendar-week-number-header-cell",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [
+    {
+      "name": "formatWeekString",
+      "description": ""
+    },
+    {
+      "name": "getWeekOfDate",
+      "description": ""
+    },
+    {
+      "name": "getWeekRule",
+      "description": ""
+    },
+    {
+      "name": "getWeeksInWeekYear",
+      "description": ""
+    },
+    {
+      "name": "getWeekStart",
+      "description": ""
+    },
+    {
+      "name": "ISO_WEEK_RULE",
+      "description": ""
+    },
+    {
+      "name": "parseWeekString",
+      "description": ""
+    }
+  ],
+  "parity": [
+    {
+      "id": "web:Root:inputRef:missing",
+      "message": "web Root lacks `inputRef`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "angular:GridContent:extra",
+      "message": "angular has a GridContent part, React does not",
+      "allowed": "Angular templates cannot take a function child, so the grid's weeks and weekdays come from `<ng-template hamurWeekCalendarGridContent let-grid>` (or the exported `grid` signals), as Calendar's GridContent.",
+      "tracked": null
+    },
+    {
+      "id": "web:Status:extra",
+      "message": "web has a Status part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

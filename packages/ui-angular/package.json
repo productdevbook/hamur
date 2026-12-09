@@ -1,0 +1,50 @@
+{
+  "name": "@hamur/ui-angular",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "author": "productdevbook",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/productdevbook/hamur.git",
+    "directory": "packages/ui-angular"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./primitive": "./src/primitive-api.ts",
+    "./*": "./src/*/index.ts"
+  },
+  "scripts": {
+    "build": "bun ../../scripts/ui/release/angular.ts && bun ../../scripts/ui/release/finalize.ts"
+  },
+  "dependencies": {
+    "@base-ui/utils": "workspace:*",
+    "@floating-ui/dom": "^1.8.0",
+    "@floating-ui/utils": "^0.2.12",
+    "@hamur/ui-core": "workspace:*",
+    "@hamur/ui-dom": "workspace:*"
+  },
+  "devDependencies": {
+    "@analogjs/vite-plugin-angular": "2.9.2",
+    "@angular/build": "22.2.5",
+    "@angular/common": "22.2.4",
+    "@angular/compiler": "22.2.4",
+    "@angular/compiler-cli": "22.2.4",
+    "@angular/core": "22.2.4",
+    "@angular/platform-browser": "22.2.4",
+    "@angular/platform-server": "22.2.4",
+    "@hamur/ui-behavior-tests": "workspace:*",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/user-event": "14.6.8",
+    "@types/node": "26.6.5",
+    "ng-packagr": "22.2.5",
+    "rxjs": "7.8.2",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  },
+  "peerDependencies": {
+    "@angular/core": "^22.2.0",
+    "rxjs": "^6.5.3 || ^7.4.0"
+  }
+}

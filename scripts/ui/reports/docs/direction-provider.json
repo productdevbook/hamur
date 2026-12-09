@@ -1,0 +1,119 @@
+{
+  "component": "DirectionProvider",
+  "origin": "upstream",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-core/src/direction.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/direction-provider/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/direction-provider/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/direction-provider/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/direction-provider/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/direction-provider/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "DirectionProvider",
+      "export": "DirectionProvider",
+      "description": "Enables RTL behavior for Base UI components.",
+      "props": [
+        {
+          "name": "direction",
+          "type": "TextDirection",
+          "default": "'ltr'",
+          "required": false,
+          "description": "The reading direction of the text",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "direction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "direction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "direction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "direction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "direction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "direction",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": "hamur-direction-provider",
+      "dataAttributes": [],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [
+    {
+      "name": "useDirection",
+      "description": ""
+    }
+  ],
+  "parity": [],
+  "upstream": []
+}

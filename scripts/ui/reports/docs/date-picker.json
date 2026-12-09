@@ -1,0 +1,4232 @@
+{
+  "component": "DatePicker",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/date-picker/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/date-picker/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/date-picker/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/date-picker/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/date-picker/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/date-picker/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Calendar",
+      "export": "DatePickerCalendar",
+      "description": "The calendar of the popup: `Calendar.Root` (or `RangeCalendar.Root`) wired to the picker's value,\nlimits, locale and visible month. Compose it with the `Calendar` parts (`Calendar.PrevButton`,\n`Calendar.Heading`, `Calendar.Grid` and the rest). It takes no part in the Field: the control\nalready submits and validates the value.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: CalendarRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, CalendarRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": null,
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: CalendarRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Clear",
+      "export": "DateFieldClear",
+      "description": "Clears the whole value, including a partly typed one. It is out of the tab order: Backspace\nclears a segment from the keyboard.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: DateFieldClearState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DateFieldClearState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DateFieldClearState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Close",
+      "export": "PopoverClose",
+      "description": "A button that closes the popover.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PopoverCloseState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PopoverCloseState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PopoverCloseState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Control",
+      "export": "DatePickerControl",
+      "description": "The group that holds the field and the trigger, and the element the popup is anchored to. It is\nthe field's root: it is named by the Field label, shows the Field's validity, and counts the popup\nas inside it, so moving focus into the calendar neither touches nor validates the field.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: DateFieldRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DateFieldRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DateFieldRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Input",
+      "export": "DateFieldInput",
+      "description": "The visual control: it wraps the segments. Its children are a function of the segments, since\ntheir order depends on the locale; without children it renders every segment.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "children",
+          "type": "React.ReactNode | ((context: { segments: FieldSegment[]; }) => React.ReactNode)",
+          "default": null,
+          "required": false,
+          "description": "The segments, or a function of them: `({ segments }) => ...`. Each segment is\n`{ index, type, text, placeholder, value, min, max, editable }`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: DateFieldInputState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DateFieldInputState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DateFieldInputState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Popup",
+      "export": "DatePickerPopup",
+      "description": "The dialog that holds the calendar and the presets. It is named \"Choose date\" unless you name it.\nFocus moves to the highlighted day when it opens, and returns to the trigger (or to the segment\nAlt+Down was pressed on) when it closes.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PopoverPopupState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PopoverPopupState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": null,
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PopoverPopupState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "initialFocus",
+          "type": "boolean | React.RefObject<HTMLElement | null> | ((openType: InteractionType) => boolean | void | HTMLElement | null)",
+          "default": null,
+          "required": false,
+          "description": "Determines the element to focus when the popover is opened.\nBy default, focus moves to the first tabbable element inside the popup, except when the popover\nis opened by touch — then the popup itself is focused to avoid opening the virtual keyboard.\n\n- `false`: Do not move focus.\n- `true`: Move focus based on the default behavior (first tabbable element or popup).\n- `RefObject`: Move focus to the ref element.\n- `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).\n  Return an element to focus, `true` to use the default behavior, `null` to fall back to the default behavior, or `false`/`undefined` to do nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "initialFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "initialFocus",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "finalFocus",
+          "type": "boolean | React.RefObject<HTMLElement | null> | ((closeType: InteractionType) => boolean | void | HTMLElement | null)",
+          "default": null,
+          "required": false,
+          "description": "Determines the element to focus when the popover is closed.\n\n- `false`: Do not move focus.\n- `true`: Move focus based on the default behavior (trigger or previously focused element).\n- `RefObject`: Move focus to the ref element.\n- `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).\n  Return an element to focus, `true` to use the default behavior, `null` to fall back to the default behavior, or `false`/`undefined` to do nothing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "finalFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "finalFocus",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Portal",
+      "export": "PopoverPortal",
+      "description": "A portal element that moves the popup to a different part of the DOM.\nBy default, the portal element is appended to `<body>`.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PopoverPortalState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PopoverPortalState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PopoverPortalState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the portal mounted in the DOM while the popup is hidden.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "container",
+          "type": "HTMLElement | ShadowRoot | React.RefObject<HTMLElement | ShadowRoot | null> | null",
+          "default": null,
+          "required": false,
+          "description": "A parent element to render the portal element into.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "container",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "container",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "container",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "container",
+              "via": "input"
+            },
+            "solid": {
+              "name": "container",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "attrs",
+            "reason": "attributes of the portal element, which an `ng-template` cannot carry"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Positioner",
+      "export": "DatePickerPositioner",
+      "description": "Positions the popup against the control (the field and the trigger together).\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "align",
+          "type": "Align",
+          "default": "'start'",
+          "required": false,
+          "description": "How to align the popup relative to the specified side.\nThe popup lines up with the start of the control, where the field begins.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "align",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "align",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "align",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "align",
+              "via": "input"
+            },
+            "solid": {
+              "name": "align",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: PopoverPositionerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PopoverPositionerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PopoverPositionerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "anchor",
+          "type": "Element | VirtualElement | React.RefObject<Element | null> | (() => Element | VirtualElement | null) | null",
+          "default": null,
+          "required": false,
+          "description": "An element to position the popup against.\nBy default, the popup will be positioned against the trigger.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "anchor",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "anchor",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "anchor",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "anchor",
+              "via": "input"
+            },
+            "solid": {
+              "name": "anchor",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "positionMethod",
+          "type": "\"absolute\" | \"fixed\"",
+          "default": "'absolute'",
+          "required": false,
+          "description": "Determines which CSS `position` property to use.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "positionMethod",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "positionMethod",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "positionMethod",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "positionMethod",
+              "via": "input"
+            },
+            "solid": {
+              "name": "positionMethod",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "side",
+          "type": "Side",
+          "default": "'bottom'",
+          "required": false,
+          "description": "Which side of the anchor element to align the popup against.\nMay automatically change to avoid collisions.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "side",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "side",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "side",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "side",
+              "via": "input"
+            },
+            "solid": {
+              "name": "side",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "sideOffset",
+          "type": "number | OffsetFunction",
+          "default": "0",
+          "required": false,
+          "description": "Distance between the anchor and the popup in pixels.\nAlso accepts a function that returns the distance to read the dimensions of the anchor\nand positioner elements, along with its side and alignment.\n\nThe function takes a `data` object parameter with the following properties:\n- `data.anchor`: the dimensions of the anchor element with properties `width` and `height`.\n- `data.positioner`: the dimensions of the positioner element with properties `width` and `height`.\n- `data.side`: which side of the anchor element the positioner is aligned against.\n- `data.align`: how the positioner is aligned relative to the specified side.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "sideOffset",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "sideOffset",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "sideOffset",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "sideOffset",
+              "via": "input"
+            },
+            "solid": {
+              "name": "sideOffset",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "alignOffset",
+          "type": "number | OffsetFunction",
+          "default": "0",
+          "required": false,
+          "description": "Additional offset along the alignment axis in pixels.\nAlso accepts a function that returns the offset to read the dimensions of the anchor\nand positioner elements, along with its side and alignment.\n\nThe function takes a `data` object parameter with the following properties:\n- `data.anchor`: the dimensions of the anchor element with properties `width` and `height`.\n- `data.positioner`: the dimensions of the positioner element with properties `width` and `height`.\n- `data.side`: which side of the anchor element the positioner is aligned against.\n- `data.align`: how the positioner is aligned relative to the specified side.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "alignOffset",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "alignOffset",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "alignOffset",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "alignOffset",
+              "via": "input"
+            },
+            "solid": {
+              "name": "alignOffset",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "collisionBoundary",
+          "type": "Boundary",
+          "default": "'clipping-ancestors'",
+          "required": false,
+          "description": "An element or a rectangle that delimits the area that the popup is confined to.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "collisionBoundary",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "collisionBoundary",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "collisionBoundary",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "collisionBoundary",
+              "via": "input"
+            },
+            "solid": {
+              "name": "collisionBoundary",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "collisionPadding",
+          "type": "Padding",
+          "default": "5",
+          "required": false,
+          "description": "Additional space to maintain from the edge of the collision boundary.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "collisionPadding",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "collisionPadding",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "collisionPadding",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "collisionPadding",
+              "via": "input"
+            },
+            "solid": {
+              "name": "collisionPadding",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "sticky",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to maintain the popup in the viewport after\nthe anchor element was scrolled out of view.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "sticky",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "sticky",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "sticky",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "sticky",
+              "via": "input"
+            },
+            "solid": {
+              "name": "sticky",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "arrowPadding",
+          "type": "number",
+          "default": "5",
+          "required": false,
+          "description": "Minimum distance to maintain between the arrow and the edges of the popup.\n\nUse it to prevent the arrow element from hanging out of the rounded corners of a popup.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "arrowPadding",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "arrowPadding",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "arrowPadding",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "arrowPadding",
+              "via": "input"
+            },
+            "solid": {
+              "name": "arrowPadding",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "disableAnchorTracking",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to disable the popup from tracking any layout shift of its positioning anchor.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disableAnchorTracking",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disableAnchorTracking",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disableAnchorTracking",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disableAnchorTracking",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disableAnchorTracking",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "collisionAvoidance",
+          "type": "CollisionAvoidance",
+          "default": null,
+          "required": false,
+          "description": "Determines how to handle collisions when positioning the popup.\n\n`side` controls overflow on the preferred placement axis (`top`/`bottom` or `left`/`right`):\n- `'flip'`: keep the requested side when it fits; otherwise try the opposite side\n  (`top` and `bottom`, or `left` and `right`).\n- `'shift'`: never change side; keep the requested side and move the popup within\n  the clipping boundary so it stays visible.\n- `'none'`: do not correct side-axis overflow.\n\n`align` controls overflow on the alignment axis (`start`/`center`/`end`):\n- `'flip'`: keep side, but swap `start` and `end` when the requested alignment overflows.\n- `'shift'`: keep side and requested alignment, then nudge the popup along the\n  alignment axis to fit.\n- `'none'`: do not correct alignment-axis overflow.\n\n`fallbackAxisSide` controls fallback behavior on the perpendicular axis when the\npreferred axis cannot fit:\n- `'start'`: allow perpendicular fallback and try the logical start side first\n  (`top` before `bottom`, or `left` before `right` in LTR).\n- `'end'`: allow perpendicular fallback and try the logical end side first\n  (`bottom` before `top`, or `right` before `left` in LTR).\n- `'none'`: do not fallback to the perpendicular axis.\n\nWhen `side` is `'shift'`, explicitly setting `align` only supports `'shift'` or `'none'`.\nIf `align` is omitted, it defaults to `'flip'`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "collisionAvoidance",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "collisionAvoidance",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "collisionAvoidance",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "collisionAvoidance",
+              "via": "input"
+            },
+            "solid": {
+              "name": "collisionAvoidance",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Preset",
+      "export": "DatePickerPreset",
+      "description": "A button that sets the value to a date or a range, such as \"Last 7 days\". The value can be a\nfunction of today, which the picker reads from the clock after mount (or from `today`). It closes\nthe popup like a day does.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "value",
+          "type": "DatePickerUnitPreset",
+          "default": null,
+          "required": true,
+          "description": "The value the preset sets, in the picker's unit: a date (`'2026-11-07'`), a month (`'2026-11'`)\nor a year (`'2026'`), a range of that unit (`{ start, end }`), or a function of today, which it\nreceives in that unit, that returns one. A function preset is disabled until today is known.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: DatePickerPresetState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DatePickerPresetState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DatePickerPresetState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-date-picker-preset",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "DatePickerRoot",
+      "description": "Groups all parts of a field with a calendar popup that picks one date. It renders no element.\nValues are ISO 8601 strings such as `'2026-11-07'`; `onValueChange` is called only with a\ncomplete, real date, or `null`.",
+      "props": [
+        {
+          "name": "value",
+          "type": "`${number}-${number}-${number}` | null",
+          "default": null,
+          "required": false,
+          "description": "The date, `null` for none. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "`${number}-${number}-${number}` | null",
+          "default": null,
+          "required": false,
+          "description": "The date when initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: `${number}-${number}-${number}` | null, eventDetails: DatePickerRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the date changes: a complete, real date, or `null`. Called for the\nfield (`type`, `step`, `paste`, `clear`, `blur`), the calendar (`pointer`, `keyboard`) and a\npreset (`item-press`). Never called with a partial value.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "autoComplete",
+          "type": "\"off\" | \"bday\"",
+          "default": "'off'",
+          "required": false,
+          "description": "`'bday'` gives the segments the `bday-day`, `bday-month` and `bday-year` autocomplete tokens.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "autoComplete",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "autoComplete",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "autoComplete",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "autoComplete",
+              "via": "input"
+            },
+            "solid": {
+              "name": "autoComplete",
+              "via": "prop"
+            },
+            "web": {
+              "name": "auto-complete",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the popup is open. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "open",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "open",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "open",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "open",
+              "via": "input"
+            },
+            "solid": {
+              "name": "open",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "defaultOpen",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the popup is initially open. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultOpen",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultOpen",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "onOpenChange",
+          "type": "((open: boolean, eventDetails: DatePickerRootOpenChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the popup opens or closes. The reasons are the Popover's, plus\n`'item-press'` (a day or a preset closed it) and `'keyboard'` (Alt+Down on a segment opened it).",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChange",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "onOpenChangeComplete",
+          "type": "((open: boolean) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called after any animations complete when the popup opens or closes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "openChangeComplete",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onOpenChangeComplete",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<PopoverRootActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions: `unmount` and `close`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "modal",
+          "type": "boolean | \"trap-focus\"",
+          "default": "false",
+          "required": false,
+          "description": "Whether the rest of the page is inert while the popup is open. `'trap-focus'` traps focus and\nleaves the page interactive. The default keeps the field usable beside the open calendar.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "modal",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "modal",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "modal",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "modal",
+              "via": "input"
+            },
+            "solid": {
+              "name": "modal",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "closeOnSelect",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether choosing a day (the second end of a range) or a preset closes the popup.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "closeOnSelect",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "closeOnSelect",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "closeOnSelect",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "closeOnSelect",
+              "via": "input"
+            },
+            "solid": {
+              "name": "closeOnSelect",
+              "via": "prop"
+            },
+            "web": {
+              "name": "close-on-select",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "min",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The earliest date that can be chosen. A typed date before it is invalid.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "min",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "min",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "min",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "min",
+              "via": "input"
+            },
+            "solid": {
+              "name": "min",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "max",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The latest date that can be chosen. A typed date after it is invalid.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "max",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "max",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "max",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "max",
+              "via": "input"
+            },
+            "solid": {
+              "name": "max",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "isDateUnavailable",
+          "type": "((date: `${number}-${number}-${number}`, anchor: `${number}-${number}-${number}` | null) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Whether a date cannot be chosen but can hold focus. `anchor` is the pending start of a range,\n`null` otherwise. A typed date for which it returns `true` is invalid.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "isDateUnavailable",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "isDateUnavailable",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "isDateUnavailable",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "isDateUnavailable",
+              "via": "input"
+            },
+            "solid": {
+              "name": "isDateUnavailable",
+              "via": "prop"
+            },
+            "web": {
+              "name": "isDateUnavailable",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "isDateDisabled",
+          "type": "((date: `${number}-${number}-${number}`) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Whether a date is skipped by navigation and cannot be chosen.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "isDateDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "isDateDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "isDateDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "isDateDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "isDateDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "isDateDisabled",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "default": "'en-US'",
+          "required": false,
+          "description": "The BCP 47 locale of the field and the calendar.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "locale",
+              "via": "input"
+            },
+            "solid": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "web": {
+              "name": "locale",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "firstDayOfWeek",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The first day of the week, 0 (Sunday) to 6. The locale's by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "firstDayOfWeek",
+              "via": "input"
+            },
+            "solid": {
+              "name": "firstDayOfWeek",
+              "via": "prop"
+            },
+            "web": {
+              "name": "first-day-of-week",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "visibleMonth",
+          "type": "`${number}-${number}-${number}` | `${number}-${number}` | null",
+          "default": null,
+          "required": false,
+          "description": "The first visible month. Use when controlled. It resets to the value's month each time the popup\nopens, and follows the field while it is typed.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "visibleMonth",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "visibleMonth",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "visibleMonth",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "visibleMonth",
+              "via": "input"
+            },
+            "solid": {
+              "name": "visibleMonth",
+              "via": "prop"
+            },
+            "web": {
+              "name": "visibleMonth",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onVisibleMonthChange",
+          "type": "((month: `${number}-${number}`, eventDetails: DatePickerVisibleMonthChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the visible month changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onVisibleMonthChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onVisibleMonthChange",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onVisibleMonthChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "visibleMonthChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onVisibleMonthChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onVisibleMonthChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "visibleMonths",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "How many months are visible.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "visibleMonths",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "visibleMonths",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "visibleMonths",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "visibleMonths",
+              "via": "input"
+            },
+            "solid": {
+              "name": "visibleMonths",
+              "via": "prop"
+            },
+            "web": {
+              "name": "visible-months",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "pageBehavior",
+          "type": "\"visible\" | \"single\"",
+          "default": "'visible'",
+          "required": false,
+          "description": "Whether Previous and Next move by the visible months or by one.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "pageBehavior",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "pageBehavior",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "pageBehavior",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "pageBehavior",
+              "via": "input"
+            },
+            "solid": {
+              "name": "pageBehavior",
+              "via": "prop"
+            },
+            "web": {
+              "name": "page-behavior",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "fixedWeeks",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether every month shows six weeks.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "fixedWeeks",
+              "via": "input"
+            },
+            "solid": {
+              "name": "fixedWeeks",
+              "via": "prop"
+            },
+            "web": {
+              "name": "fixed-weeks",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "today",
+          "type": "`${number}-${number}-${number}`",
+          "default": null,
+          "required": false,
+          "description": "The date of today, for the calendar and the presets. Read from the clock after mount when\nmissing.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "today",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "today",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "today",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "today",
+              "via": "input"
+            },
+            "solid": {
+              "name": "today",
+              "via": "prop"
+            },
+            "web": {
+              "name": "today",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "timeZone",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The time zone that decides what today is, when `today` is not given.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "timeZone",
+              "via": "input"
+            },
+            "solid": {
+              "name": "timeZone",
+              "via": "prop"
+            },
+            "web": {
+              "name": "time-zone",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<DatePickerLabels & DateFieldLabels & CalendarLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts the picker, the field and the calendar add (the trigger and popup names, the Close\nlabel, the segment names, the calendar's buttons), each overridable.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "forceLeadingZeros",
+          "type": "boolean",
+          "default": null,
+          "required": false,
+          "description": "Whether the day, month and hour show a leading zero. The locale's own pattern by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "forceLeadingZeros",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "forceLeadingZeros",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "forceLeadingZeros",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "forceLeadingZeros",
+              "via": "input"
+            },
+            "solid": {
+              "name": "forceLeadingZeros",
+              "via": "prop"
+            },
+            "web": {
+              "name": "force-leading-zeros",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "placeholderValue",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The value an empty segment takes on its first Up or Down press. Today by default.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "placeholderValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "placeholderValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "placeholderValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "placeholderValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "placeholderValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "placeholder-value",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "autoAdvance",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether focus moves to the next segment when the typed number cannot get another digit.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "autoAdvance",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "autoAdvance",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "autoAdvance",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "autoAdvance",
+              "via": "input"
+            },
+            "solid": {
+              "name": "autoAdvance",
+              "via": "prop"
+            },
+            "web": {
+              "name": "auto-advance",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "segmentRole",
+          "type": "DateFieldSegmentRole",
+          "default": "'spinbutton'",
+          "required": false,
+          "description": "The role of the segments. `'textbox'` drops the spinbutton value attributes.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "segmentRole",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "segmentRole",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "segmentRole",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "segmentRole",
+              "via": "input"
+            },
+            "solid": {
+              "name": "segmentRole",
+              "via": "prop"
+            },
+            "web": {
+              "name": "segment-role",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onIncompleteChange",
+          "type": "((parts: FieldParts, eventDetails: any) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the segments change while no complete value exists.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onIncompleteChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onIncompleteChange",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onIncompleteChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "incompleteChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onIncompleteChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onIncompleteChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user should be unable to change the value. The trigger is `aria-disabled` and the\npopup does not open; use `Calendar` inline to browse.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "read-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user must fill in the field before submitting a form.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "required",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "required",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "required",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "required",
+              "via": "input"
+            },
+            "solid": {
+              "name": "required",
+              "via": "prop"
+            },
+            "web": {
+              "name": "required",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "invalid",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the field is invalid.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "invalid",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "invalid",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "invalid",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "invalid",
+              "via": "input"
+            },
+            "solid": {
+              "name": "invalid",
+              "via": "prop"
+            },
+            "web": {
+              "name": "invalid",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the field when a form is submitted. The value is `YYYY-MM-DD`; a range submits\n`name-start` and `name-end`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "form",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the form that owns the hidden inputs.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "form",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "form",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "form",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "form",
+              "via": "input"
+            },
+            "solid": {
+              "name": "form",
+              "via": "prop"
+            },
+            "web": {
+              "name": "form",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "inputRef",
+          "type": "React.Ref<HTMLInputElement>",
+          "default": null,
+          "required": false,
+          "description": "A ref to access the first segment.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "inputRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "view",
+          "type": "CalendarUnit",
+          "default": null,
+          "required": false,
+          "description": "The view the calendar shows. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "view",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "view",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "view",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "view",
+              "via": "input"
+            },
+            "solid": {
+              "name": "view",
+              "via": "prop"
+            },
+            "web": {
+              "name": "view",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultView",
+          "type": "CalendarUnit",
+          "default": "'day'",
+          "required": false,
+          "description": "The view the calendar shows when the popup opens, and returns to after it closes. Use when\nuncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultView",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultView",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultView",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultView",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultView",
+              "via": "prop"
+            },
+            "web": {
+              "name": "view",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onViewChange",
+          "type": "((view: CalendarUnit, eventDetails: DatePickerViewChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the view changes: a ViewTrigger press, a press on a month or a\nyear, or the return to `defaultView` after the popup closed (reason `'none'`).",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onViewChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onViewChange",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onViewChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "viewChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onViewChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "viewchange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "views",
+          "type": "readonly CalendarUnit[]",
+          "default": null,
+          "required": false,
+          "description": "The views the user can reach, in any order. It must contain `'day'`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "views",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "views",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "views",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "views",
+              "via": "input"
+            },
+            "solid": {
+              "name": "views",
+              "via": "prop"
+            },
+            "web": {
+              "name": "views",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "columns",
+          "type": "number",
+          "default": "4",
+          "required": false,
+          "description": "The number of cells in a row of the month and year views.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "columns",
+              "via": "input"
+            },
+            "solid": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "web": {
+              "name": "columns",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "yearsPerPage",
+          "type": "number",
+          "default": "12",
+          "required": false,
+          "description": "The number of years the year view shows.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "yearsPerPage",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "yearsPerPage",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "yearsPerPage",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "yearsPerPage",
+              "via": "input"
+            },
+            "solid": {
+              "name": "yearsPerPage",
+              "via": "prop"
+            },
+            "web": {
+              "name": "years-per-page",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": "hamur-date-picker",
+      "dataAttributes": [],
+      "cssVariables": []
+    },
+    {
+      "name": "Segment",
+      "export": "DateFieldSegment",
+      "description": "One segment of the value. An editable segment (year, month, day, hour, minute, second,\nmillisecond, day period) is a real `<input>` with the spinbutton role; a literal (`/`, `:`)\nis a `<span>` hidden from assistive technology.\nRenders an `<input>` element, or a `<span>` for a literal.",
+      "props": [
+        {
+          "name": "segment",
+          "type": "FieldSegment",
+          "default": null,
+          "required": true,
+          "description": "The segment to render, one of the `segments` the `Input` gives its children.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "segment",
+              "via": "input"
+            },
+            "solid": {
+              "name": "segment",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: DateFieldSegmentState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, DateFieldSegmentState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: DateFieldSegmentState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Trigger",
+      "export": "DatePickerTrigger",
+      "description": "A button that opens the popup. It is named \"Choose date\", or \"Change date, Saturday, November 7,\n2026\" once a date is chosen. It sits inside the control.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PopoverTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PopoverTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PopoverTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).\nWhether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (e.g. `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "id",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "ID of the trigger. In addition to being forwarded to the rendered element,\nit is also used to specify the active trigger for the popover in controlled mode (with the PopoverRoot `triggerId` prop).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "id",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "id",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "id",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "id",
+              "via": "input"
+            },
+            "solid": {
+              "name": "id",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "vue:Calendar:render:missing",
+      "message": "vue Calendar lacks `render` (expected `render`)",
+      "allowed": "The Vue wrapper passes `render` through to the inner Popover or Calendar part as an attribute.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:value:extra",
+      "message": "angular Calendar declares `value`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:defaultValue:extra",
+      "message": "angular Calendar declares `defaultValue`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:disabled:extra",
+      "message": "angular Calendar declares `disabled`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:readOnly:extra",
+      "message": "angular Calendar declares `readOnly`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:required:extra",
+      "message": "angular Calendar declares `required`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:name:extra",
+      "message": "angular Calendar declares `name`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:form:extra",
+      "message": "angular Calendar declares `form`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:locale:extra",
+      "message": "angular Calendar declares `locale`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:timeZone:extra",
+      "message": "angular Calendar declares `timeZone`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:disallowEmptySelection:extra",
+      "message": "angular Calendar declares `disallowEmptySelection`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:maxSelected:extra",
+      "message": "angular Calendar declares `maxSelected`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:labels:extra",
+      "message": "angular Calendar declares `labels`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:inputRef:extra",
+      "message": "angular Calendar declares `inputRef`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:valueChange:extra",
+      "message": "angular Calendar declares `valueChange`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Calendar:highlightChange:extra",
+      "message": "angular Calendar declares `highlightChange`, which React does not",
+      "allowed": "The Angular Calendar part is a directive that extends the Calendar root so it can read the picker's values; it inherits the Calendar root's inputs, which the picker ignores (the picker's value, limits, locale and visible month win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "web:Calendar",
+      "message": "web has no Calendar part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "web:Clear",
+      "message": "web has no Clear part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "web:Close",
+      "message": "web has no Close part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:locale:extra",
+      "message": "angular Control declares `locale`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:forceLeadingZeros:extra",
+      "message": "angular Control declares `forceLeadingZeros`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:placeholderValue:extra",
+      "message": "angular Control declares `placeholderValue`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:today:extra",
+      "message": "angular Control declares `today`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:timeZone:extra",
+      "message": "angular Control declares `timeZone`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:autoAdvance:extra",
+      "message": "angular Control declares `autoAdvance`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:segmentRole:extra",
+      "message": "angular Control declares `segmentRole`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:labels:extra",
+      "message": "angular Control declares `labels`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:disabled:extra",
+      "message": "angular Control declares `disabled`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:readOnly:extra",
+      "message": "angular Control declares `readOnly`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:required:extra",
+      "message": "angular Control declares `required`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:invalid:extra",
+      "message": "angular Control declares `invalid`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:name:extra",
+      "message": "angular Control declares `name`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:form:extra",
+      "message": "angular Control declares `form`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:inputRef:extra",
+      "message": "angular Control declares `inputRef`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:isFocusInside:extra",
+      "message": "angular Control declares `isFocusInside`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:incompleteChange:extra",
+      "message": "angular Control declares `incompleteChange`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:value:extra",
+      "message": "angular Control declares `value`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:defaultValue:extra",
+      "message": "angular Control declares `defaultValue`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Control:valueChange:extra",
+      "message": "angular Control declares `valueChange`, which React does not",
+      "allowed": "The Angular Control part is a directive that extends the DateField root so it can read the picker's values; it inherits the DateField root's inputs, which the picker ignores (the Root's win, as React passes them after the spread).",
+      "tracked": null
+    },
+    {
+      "id": "web:Control",
+      "message": "web has no Control part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "web:Input",
+      "message": "web has no Input part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "vue:Popup:render:missing",
+      "message": "vue Popup lacks `render` (expected `render`)",
+      "allowed": "The Vue wrapper passes `render` through to the inner Popover or Calendar part as an attribute.",
+      "tracked": null
+    },
+    {
+      "id": "web:Popup",
+      "message": "web has no Popup part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "web:Portal",
+      "message": "web has no Portal part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "web:Positioner",
+      "message": "web has no Positioner part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:open:missing",
+      "message": "web Root lacks `open`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:defaultOpen:missing",
+      "message": "web Root lacks `defaultOpen`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:onOpenChange:missing",
+      "message": "web Root lacks `onOpenChange`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:onOpenChangeComplete:missing",
+      "message": "web Root lacks `onOpenChangeComplete`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:actionsRef:missing",
+      "message": "web Root lacks `actionsRef`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:modal:missing",
+      "message": "web Root lacks `modal`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:inputRef:missing",
+      "message": "web Root lacks `inputRef`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:default-visible-year:extra",
+      "message": "web Root declares `default-visible-year`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:visible-years:extra",
+      "message": "web Root declares `visible-years`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:isMonthUnavailable:extra",
+      "message": "web Root declares `isMonthUnavailable`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:isMonthDisabled:extra",
+      "message": "web Root declares `isMonthDisabled`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:isYearUnavailable:extra",
+      "message": "web Root declares `isYearUnavailable`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:isYearDisabled:extra",
+      "message": "web Root declares `isYearDisabled`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:visibleYear:extra",
+      "message": "web Root declares `visibleYear`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Root:onVisibleYearChange:extra",
+      "message": "web Root declares `onVisibleYearChange`, which React does not",
+      "allowed": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+      "tracked": null
+    },
+    {
+      "id": "web:Segment",
+      "message": "web has no Segment part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Trigger:openOnHover:extra",
+      "message": "angular Trigger declares `openOnHover`, which React does not",
+      "allowed": "The Angular Trigger extends the Popover trigger and keeps its detached-trigger and hover inputs; React omits them from the picker's trigger type. They do nothing useful in a picker.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Trigger:delay:extra",
+      "message": "angular Trigger declares `delay`, which React does not",
+      "allowed": "The Angular Trigger extends the Popover trigger and keeps its detached-trigger and hover inputs; React omits them from the picker's trigger type. They do nothing useful in a picker.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Trigger:closeDelay:extra",
+      "message": "angular Trigger declares `closeDelay`, which React does not",
+      "allowed": "The Angular Trigger extends the Popover trigger and keeps its detached-trigger and hover inputs; React omits them from the picker's trigger type. They do nothing useful in a picker.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Trigger:payload:extra",
+      "message": "angular Trigger declares `payload`, which React does not",
+      "allowed": "The Angular Trigger extends the Popover trigger and keeps its detached-trigger and hover inputs; React omits them from the picker's trigger type. They do nothing useful in a picker.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Trigger:handle:extra",
+      "message": "angular Trigger declares `handle`, which React does not",
+      "allowed": "The Angular Trigger extends the Popover trigger and keeps its detached-trigger and hover inputs; React omits them from the picker's trigger type. They do nothing useful in a picker.",
+      "tracked": null
+    },
+    {
+      "id": "web:Trigger",
+      "message": "web has no Trigger part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    },
+    {
+      "id": "angular:InputContent:extra",
+      "message": "angular has a InputContent part, React does not",
+      "allowed": "Angular templates cannot take a function child, so the segments come from `<ng-template hamurDateFieldInputContent let-segments>` (or the exported `segments` signal).",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

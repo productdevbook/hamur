@@ -1,0 +1,489 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/editable/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-editable",
+          "attributes": [
+            {
+              "name": "activation-mode",
+              "fieldName": "activationMode",
+              "type": {
+                "text": "\"click\" | \"dblclick\" | \"focus\" | \"none\""
+              },
+              "default": "\"click\"",
+              "description": "What starts an edit from the Preview."
+            },
+            {
+              "name": "submit-mode",
+              "fieldName": "submitMode",
+              "type": {
+                "text": "\"enter\" | \"blur\" | \"both\" | \"none\""
+              },
+              "default": "\"both\"",
+              "description": "What commits the draft."
+            },
+            {
+              "name": "select-on-focus",
+              "fieldName": "selectOnFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the text is selected when an edit starts."
+            },
+            {
+              "name": "placeholder",
+              "fieldName": "placeholder",
+              "type": {
+                "text": "string"
+              },
+              "description": "The Preview's text while the value is empty, and the Input's `placeholder`."
+            },
+            {
+              "name": "auto-resize",
+              "fieldName": "autoResize",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the Input is sized to its content."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to start an edit."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the value may not be empty."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden inputs."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "\"\"",
+              "description": "The current value; a write changes it with no `valuechange` event. The committed text."
+            },
+            {
+              "kind": "field",
+              "name": "inputValue",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `inputvaluechange` event. The text in the Input while editing; the value until an edit starts."
+            },
+            {
+              "kind": "field",
+              "name": "editing",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "false",
+              "description": "The current value; a write changes it with no `editingchange` event. Whether the Input is shown."
+            },
+            {
+              "kind": "field",
+              "name": "activationMode",
+              "type": {
+                "text": "\"click\" | \"dblclick\" | \"focus\" | \"none\""
+              },
+              "default": "\"click\"",
+              "description": "What starts an edit from the Preview.",
+              "attribute": "activation-mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "submitMode",
+              "type": {
+                "text": "\"enter\" | \"blur\" | \"both\" | \"none\""
+              },
+              "default": "\"both\"",
+              "description": "What commits the draft.",
+              "attribute": "submit-mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "selectOnFocus",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the text is selected when an edit starts.",
+              "attribute": "select-on-focus",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "placeholder",
+              "type": {
+                "text": "string"
+              },
+              "description": "The Preview's text while the value is empty, and the Input's `placeholder`.",
+              "attribute": "placeholder",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoResize",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the Input is sized to its content.",
+              "attribute": "auto-resize",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "finalFocus",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "true",
+              "description": "Where focus goes after an edit ends by a key, a trigger or `actionsRef`."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to start an edit.",
+              "attribute": "read-only",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the value may not be empty.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the form that owns the hidden inputs.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to start, commit or cancel an edit from the app."
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts: the triggers' names and the refusal announcement."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "inputvaluechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `inputValue` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "editingchange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `editing` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Preview",
+          "tagName": "hamur-editable-preview",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Input",
+          "tagName": "hamur-editable-input",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "EditTrigger",
+          "tagName": "hamur-editable-edit-trigger",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SubmitTrigger",
+          "tagName": "hamur-editable-submit-trigger",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "CancelTrigger",
+          "tagName": "hamur-editable-cancel-trigger",
+          "attributes": [
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-editable-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-editable",
+          "declaration": {
+            "name": "Root",
+            "module": "src/editable/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-editable-preview",
+          "declaration": {
+            "name": "Preview",
+            "module": "src/editable/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-editable-input",
+          "declaration": {
+            "name": "Input",
+            "module": "src/editable/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-editable-edit-trigger",
+          "declaration": {
+            "name": "EditTrigger",
+            "module": "src/editable/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-editable-submit-trigger",
+          "declaration": {
+            "name": "SubmitTrigger",
+            "module": "src/editable/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-editable-cancel-trigger",
+          "declaration": {
+            "name": "CancelTrigger",
+            "module": "src/editable/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-editable-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/editable/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

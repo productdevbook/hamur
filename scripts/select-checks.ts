@@ -32,6 +32,20 @@ const allBut = (...jobs: Job[]) => OPTIONAL.filter((name) => !jobs.includes(name
 /** The first rule that matches a path decides; a path that no rule matches runs everything. */
 const RULES: Rule[] = [
   {
+    // The UI libraries have their own workflows (`ui-verify.yml`) and no part in these jobs.
+    paths: [
+      "packages/ui/**",
+      "packages/ui-*/**",
+      "apps/ui/**",
+      "apps/ui-showcase/**",
+      "tests/ui/**",
+      "tests/ui-upstream/**",
+      "tsconfig/ui-base.json",
+    ],
+    skip: OPTIONAL,
+    tests: [],
+  },
+  {
     // Read by a job that the rules below leave out.
     paths: [
       "scripts/select-checks.ts",
@@ -112,9 +126,9 @@ export function selectChecks(paths: readonly string[] | undefined): Selection {
   const skip = OPTIONAL.filter((job) => rules.every((rule) => rule?.skip.includes(job)))
   if (!rules.every((rule) => rule?.tests)) return { skip, tests: [] }
   // `scripts/` alone would also match `packages/scripts/`.
-  const own = [...new Bun.Glob("scripts/**/*.test.ts").scanSync(join(import.meta.dir, ".."))].map((path) =>
-    path.replaceAll("\\", "/"),
-  )
+  const own = [...new Bun.Glob("scripts/**/*.test.ts").scanSync(join(import.meta.dir, ".."))]
+    .map((path) => path.replaceAll("\\", "/"))
+    .filter((path) => !path.startsWith("scripts/ui/"))
   return { skip, tests: [...new Set([...own, "apps/web", ...rules.flatMap((rule) => rule!.tests!)])].sort() }
 }
 

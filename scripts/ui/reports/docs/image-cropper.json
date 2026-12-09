@@ -1,0 +1,2646 @@
+{
+  "component": "ImageCropper",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/image-cropper/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/image-cropper/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/image-cropper/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/image-cropper/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/image-cropper/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/image-cropper/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Area",
+      "export": "ImageCropperArea",
+      "description": "The crop, a slider that moves with the arrow keys and holds the grid and the handles.\nRendered once the image and the viewport are measured.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: ImageCropperAreaState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ImageCropperAreaState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ImageCropperAreaState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-image-cropper-area",
+      "dataAttributes": [
+        {
+          "name": "data-dragging",
+          "description": "Present while the crop area or a handle is being dragged."
+        },
+        {
+          "name": "data-resizing",
+          "description": "Present while a handle is being dragged."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the image cropper is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the image cropper is read-only."
+        },
+        {
+          "name": "data-shape",
+          "description": "The shape of the crop: `rectangle` or `circle`."
+        },
+        {
+          "name": "data-fixed",
+          "description": "Present when the crop area is fixed and the image moves under it."
+        },
+        {
+          "name": "data-focus-visible",
+          "description": "Present when the crop area has keyboard focus."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Grid",
+      "export": "ImageCropperGrid",
+      "description": "Guide lines over the crop area, hidden from assistive technology.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "rows",
+          "type": "number",
+          "default": "3",
+          "required": false,
+          "description": "The number of rows, written to `--grid-rows`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "rows",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "rows",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "rows",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "rows",
+              "via": "input"
+            },
+            "solid": {
+              "name": "rows",
+              "via": "prop"
+            },
+            "web": {
+              "name": "rows",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "columns",
+          "type": "number",
+          "default": "3",
+          "required": false,
+          "description": "The number of columns, written to `--grid-columns`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "columns",
+              "via": "input"
+            },
+            "solid": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "web": {
+              "name": "columns",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: ImageCropperGridState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ImageCropperGridState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ImageCropperGridState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-image-cropper-grid",
+      "dataAttributes": [
+        {
+          "name": "data-rows",
+          "description": "The number of rows."
+        },
+        {
+          "name": "data-columns",
+          "description": "The number of columns."
+        },
+        {
+          "name": "data-dragging",
+          "description": "Present while the crop area or a handle is being dragged."
+        },
+        {
+          "name": "data-resizing",
+          "description": "Present while a handle is being dragged."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Handle",
+      "export": "ImageCropperHandle",
+      "description": "A handle that resizes the crop from an edge or a corner. Not rendered when the crop area is\nfixed.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "position",
+          "type": "ImageCropperHandlePosition",
+          "default": null,
+          "required": true,
+          "description": "The edge or corner the handle resizes from, physical.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "position",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "position",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "position",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "position",
+              "via": "input"
+            },
+            "solid": {
+              "name": "position",
+              "via": "prop"
+            },
+            "web": {
+              "name": "position",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: ImageCropperHandleState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ImageCropperHandleState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ImageCropperHandleState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-image-cropper-handle",
+      "dataAttributes": [
+        {
+          "name": "data-position",
+          "description": "The edge or corner the handle resizes from."
+        },
+        {
+          "name": "data-dragging",
+          "description": "Present while the handle is being dragged."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the image cropper is disabled."
+        },
+        {
+          "name": "data-edge",
+          "description": "Present on an edge handle."
+        },
+        {
+          "name": "data-corner",
+          "description": "Present on a corner handle."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Image",
+      "export": "ImageCropperImage",
+      "description": "The image to crop, placed by the zoom, the pan, the rotation and the flip.\nRenders an `<img>` element.",
+      "props": [
+        {
+          "name": "src",
+          "type": "string | Blob",
+          "default": null,
+          "required": false,
+          "description": "The image: a URL, or a `Blob` or `File` shown through an object URL.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "src",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "src",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "src",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "src",
+              "via": "input"
+            },
+            "solid": {
+              "name": "src",
+              "via": "prop"
+            },
+            "web": {
+              "name": "src",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onLoadingStatusChange",
+          "type": "((status: ImageLoadingStatus) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired when the loading status changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onLoadingStatusChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onLoadingStatusChange",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onLoadingStatusChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "loadingStatusChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onLoadingStatusChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onLoadingStatusChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: ImageCropperImageState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ImageCropperImageState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ImageCropperImageState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "crossOrigin",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "crossOrigin",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "crossOrigin",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "referrerPolicy",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "crossOrigin",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-image-cropper-image",
+      "dataAttributes": [
+        {
+          "name": "data-loading",
+          "description": "Present while the image is loading."
+        },
+        {
+          "name": "data-error",
+          "description": "Present when the image failed to load."
+        },
+        {
+          "name": "data-flip-horizontal",
+          "description": "Present when the flip is `'horizontal'` or `'both'`."
+        },
+        {
+          "name": "data-flip-vertical",
+          "description": "Present when the flip is `'vertical'` or `'both'`."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "ImageCropperRoot",
+      "description": "Groups the parts of the image cropper and holds the crop, the zoom, the rotation and the flip.\nRenders a `<div>` element and a hidden `<input>` beside it.",
+      "props": [
+        {
+          "name": "value",
+          "type": "ImageCropperCrop | null",
+          "default": null,
+          "required": false,
+          "description": "The crop, `{ x, y, width, height }` in integer pixels of the oriented, flipped and rotated\nimage, or `null` while there is no image. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "ImageCropperCrop | null",
+          "default": "null",
+          "required": false,
+          "description": "The crop when the component is initially rendered, clamped once the image is measured.\nWithout one, the component picks a centred crop. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "defaultValue",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: ImageCropperCrop | null, eventDetails: ImageCropperRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the crop changes. `eventDetails.crop` holds the exact crop before\nrounding.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onValueChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueCommitted",
+          "type": "((value: ImageCropperCrop | null, eventDetails: ImageCropperRootCommitEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when an interaction ends: a pointer release, the release of the keys\nthat changed the crop, or 300 ms after the last wheel or pinch event.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueCommitted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueCommitted",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueCommitted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueCommitted",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueCommitted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onValueCommitted",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "zoom",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The zoom, 1 being the image fitted in the viewport. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "zoom",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "zoom",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "zoom",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "zoom",
+              "via": "input"
+            },
+            "solid": {
+              "name": "zoom",
+              "via": "prop"
+            },
+            "web": {
+              "name": "zoom",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultZoom",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "The zoom when the component is initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultZoom",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultZoom",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultZoom",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultZoom",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultZoom",
+              "via": "prop"
+            },
+            "web": {
+              "name": "default-zoom",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onZoomChange",
+          "type": "((zoom: number, eventDetails: ImageCropperRootZoomChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the zoom changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onZoomChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "zoomChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onZoomChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "zoomChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onZoomChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onZoomChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "minZoom",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "The smallest zoom.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "minZoom",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "minZoom",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "minZoom",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "minZoom",
+              "via": "input"
+            },
+            "solid": {
+              "name": "minZoom",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min-zoom",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "maxZoom",
+          "type": "number",
+          "default": "5",
+          "required": false,
+          "description": "The largest zoom.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "maxZoom",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "maxZoom",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "maxZoom",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "maxZoom",
+              "via": "input"
+            },
+            "solid": {
+              "name": "maxZoom",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max-zoom",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "zoomStep",
+          "type": "number",
+          "default": "0.1",
+          "required": false,
+          "description": "The zoom a key adds or removes; the wheel and a pinch scale by it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "zoomStep",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "zoomStep",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "zoomStep",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "zoomStep",
+              "via": "input"
+            },
+            "solid": {
+              "name": "zoomStep",
+              "via": "prop"
+            },
+            "web": {
+              "name": "zoom-step",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "rotation",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The rotation in degrees, clockwise. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "rotation",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "rotation",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "rotation",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "rotation",
+              "via": "input"
+            },
+            "solid": {
+              "name": "rotation",
+              "via": "prop"
+            },
+            "web": {
+              "name": "rotation",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultRotation",
+          "type": "number",
+          "default": "0",
+          "required": false,
+          "description": "The rotation when the component is initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultRotation",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultRotation",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultRotation",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultRotation",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultRotation",
+              "via": "prop"
+            },
+            "web": {
+              "name": "default-rotation",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onRotationChange",
+          "type": "((rotation: number, eventDetails: ImageCropperRootZoomChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the rotation changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onRotationChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "rotationChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onRotationChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "rotationChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onRotationChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onRotationChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "flip",
+          "type": "ImageCropperFlip",
+          "default": null,
+          "required": false,
+          "description": "The flip, applied before the rotation. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "flip",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "flip",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "flip",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "flip",
+              "via": "input"
+            },
+            "solid": {
+              "name": "flip",
+              "via": "prop"
+            },
+            "web": {
+              "name": "flip",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultFlip",
+          "type": "ImageCropperFlip",
+          "default": "'none'",
+          "required": false,
+          "description": "The flip when the component is initially rendered. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultFlip",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultFlip",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultFlip",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultFlip",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultFlip",
+              "via": "prop"
+            },
+            "web": {
+              "name": "defaultFlip",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onFlipChange",
+          "type": "((flip: ImageCropperFlip, eventDetails: ImageCropperRootZoomChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the flip changes.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onFlipChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "flipChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onFlipChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "flipChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onFlipChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onFlipChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "aspectRatio",
+          "type": "ImageCropperAspectRatio",
+          "default": null,
+          "required": false,
+          "description": "The width / height ratio of the crop: a number locks it, `{ min, max }` limits it. Free when\nnot given.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "aspectRatio",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "aspectRatio",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "aspectRatio",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "aspectRatio",
+              "via": "input"
+            },
+            "solid": {
+              "name": "aspectRatio",
+              "via": "prop"
+            },
+            "web": {
+              "name": "aspectRatio",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "shape",
+          "type": "ImageCropperShape",
+          "default": "'rectangle'",
+          "required": false,
+          "description": "The shape of the crop. A circle forces the ratio to 1; the value stays a rectangle.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "shape",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "shape",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "shape",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "shape",
+              "via": "input"
+            },
+            "solid": {
+              "name": "shape",
+              "via": "prop"
+            },
+            "web": {
+              "name": "shape",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "fixedArea",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the crop area is fixed in the centre and the image moves under it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "fixedArea",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "fixedArea",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "fixedArea",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "fixedArea",
+              "via": "input"
+            },
+            "solid": {
+              "name": "fixedArea",
+              "via": "prop"
+            },
+            "web": {
+              "name": "fixed-area",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "minWidth",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "The smallest crop width in image pixels.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "minWidth",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "minWidth",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "minWidth",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "minWidth",
+              "via": "input"
+            },
+            "solid": {
+              "name": "minWidth",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min-width",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "minHeight",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "The smallest crop height in image pixels.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "minHeight",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "minHeight",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "minHeight",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "minHeight",
+              "via": "input"
+            },
+            "solid": {
+              "name": "minHeight",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min-height",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "maxWidth",
+          "type": "number",
+          "default": "Infinity",
+          "required": false,
+          "description": "The largest crop width in image pixels.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "maxWidth",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "maxWidth",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "maxWidth",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "maxWidth",
+              "via": "input"
+            },
+            "solid": {
+              "name": "maxWidth",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max-width",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "maxHeight",
+          "type": "number",
+          "default": "Infinity",
+          "required": false,
+          "description": "The largest crop height in image pixels.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "maxHeight",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "maxHeight",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "maxHeight",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "maxHeight",
+              "via": "input"
+            },
+            "solid": {
+              "name": "maxHeight",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max-height",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "restrictToImage",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the crop must stay inside the rotated image.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "restrictToImage",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "restrictToImage",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "restrictToImage",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "restrictToImage",
+              "via": "input"
+            },
+            "solid": {
+              "name": "restrictToImage",
+              "via": "prop"
+            },
+            "web": {
+              "name": "restrict-to-image",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "initialCoverage",
+          "type": "number",
+          "default": "0.8",
+          "required": false,
+          "description": "The share of each side of the image the automatic crop covers, from 0 to 1.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "initialCoverage",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "initialCoverage",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "initialCoverage",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "initialCoverage",
+              "via": "input"
+            },
+            "solid": {
+              "name": "initialCoverage",
+              "via": "prop"
+            },
+            "web": {
+              "name": "initial-coverage",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "step",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "The distance an arrow key moves the crop, in image pixels.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "step",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "step",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "step",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "step",
+              "via": "input"
+            },
+            "solid": {
+              "name": "step",
+              "via": "prop"
+            },
+            "web": {
+              "name": "step",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "largeStep",
+          "type": "number",
+          "default": "10",
+          "required": false,
+          "description": "The distance Shift with an arrow key, Page Up and Page Down move the crop, in image pixels.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "largeStep",
+              "via": "input"
+            },
+            "solid": {
+              "name": "largeStep",
+              "via": "prop"
+            },
+            "web": {
+              "name": "large-step",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "wheelZoom",
+          "type": "ImageCropperWheelZoom",
+          "default": "'ctrl'",
+          "required": false,
+          "description": "When the wheel zooms: with Ctrl or Cmd held, always, or never.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "wheelZoom",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "wheelZoom",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "wheelZoom",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "wheelZoom",
+              "via": "input"
+            },
+            "solid": {
+              "name": "wheelZoom",
+              "via": "prop"
+            },
+            "web": {
+              "name": "wheel-zoom",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "pinchZoom",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether two pointers on the viewport zoom the image.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "pinchZoom",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "pinchZoom",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "pinchZoom",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "pinchZoom",
+              "via": "input"
+            },
+            "solid": {
+              "name": "pinchZoom",
+              "via": "prop"
+            },
+            "web": {
+              "name": "pinch-zoom",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user should be unable to change the crop. In free mode the zoom and the pan still\nwork.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "read-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Identifies the field when a form is submitted. The value is the JSON of\n`{ x, y, width, height, rotation, flip, zoom }`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<ImageCropperLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts, in English by default: the names, the instructions, the value texts and the\nstatus messages.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "locale",
+          "type": "Intl.LocalesArgument",
+          "default": null,
+          "required": false,
+          "description": "The locale of the numbers in the value text and the status messages.\nDefaults to the user's runtime locale.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "locale",
+              "via": "input"
+            },
+            "solid": {
+              "name": "locale",
+              "via": "prop"
+            },
+            "web": {
+              "name": "locale",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<ImageCropperActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions: `setValue`, `reset`, `toBlob`, `toCanvas` and `getDetails`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "inputRef",
+          "type": "React.Ref<HTMLInputElement>",
+          "default": null,
+          "required": false,
+          "description": "A ref to access the hidden input element.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "inputRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "inputRef",
+              "via": "prop"
+            },
+            "web": null
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: ImageCropperRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ImageCropperRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ImageCropperRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-image-cropper",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the image cropper is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the image cropper is read-only."
+        },
+        {
+          "name": "data-ready",
+          "description": "Present when the image and the viewport are both measured."
+        },
+        {
+          "name": "data-dragging",
+          "description": "Present while the crop area or a handle is being dragged."
+        },
+        {
+          "name": "data-panning",
+          "description": "Present while the image is being panned or pinched."
+        },
+        {
+          "name": "data-fixed",
+          "description": "Present when the crop area is fixed and the image moves under it."
+        },
+        {
+          "name": "data-shape",
+          "description": "The shape of the crop: `rectangle` or `circle`."
+        },
+        {
+          "name": "data-loading",
+          "description": "Present while the image is loading."
+        },
+        {
+          "name": "data-error",
+          "description": "Present when the image failed to load."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the crop is valid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the crop is invalid (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the crop has changed from its first value (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when focus has left the image cropper (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the image cropper has a crop (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the crop area or a handle is focused (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Status",
+      "export": "ImageCropperStatus",
+      "description": "A visually hidden live region that announces the crop after a change settles, and the image's\nloading and error.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: ImageCropperStatusState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ImageCropperStatusState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ImageCropperStatusState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-image-cropper-status",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Viewport",
+      "export": "ImageCropperViewport",
+      "description": "The box the image is fitted in. Clips the image and holds the crop area.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: ImageCropperViewportState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, ImageCropperViewportState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: ImageCropperViewportState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-image-cropper-viewport",
+      "dataAttributes": [
+        {
+          "name": "data-ready",
+          "description": "Present when the image and the viewport are both measured."
+        },
+        {
+          "name": "data-dragging",
+          "description": "Present while the crop area or a handle is being dragged."
+        },
+        {
+          "name": "data-panning",
+          "description": "Present while the image is being panned or pinched."
+        },
+        {
+          "name": "data-zoomed",
+          "description": "Present when the zoom is above 1."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "web:Root:inputRef:missing",
+      "message": "web Root lacks `inputRef`",
+      "allowed": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+      "tracked": null
+    },
+    {
+      "id": "svelte:Status:children:extra",
+      "message": "svelte Status declares `children`, which React does not",
+      "allowed": "The Svelte Status takes `children` out of its rest props and renders none: its text is written by the controller only (log/image-cropper.md, ImageCropper.Status), as the React Status takes no children.",
+      "tracked": null
+    },
+    {
+      "id": "web:Instructions:extra",
+      "message": "web has a Instructions part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

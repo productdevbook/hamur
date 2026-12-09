@@ -1,0 +1,11 @@
+{
+  "extends": "../../../packages/ui-angular/tsconfig.json",
+  "compilerOptions": { "paths": { "@hamur/ui-core/*": ["../../../packages/ui-core/src/*"] } },
+  "include": [
+    "app/angular.ts",
+    "floor/angular.ts",
+    "floor/angular/*.ts",
+    ".size/**/*.ts",
+    "../../../packages/ui-angular/src"
+  ]
+}

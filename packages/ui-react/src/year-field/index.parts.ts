@@ -1,0 +1,5 @@
+export * as YearFieldRootDataAttributes from '../date-field/root/DateFieldRootDataAttributes'
+export { YearFieldRoot as Root } from './root/YearFieldRoot'
+export { DateFieldInput as Input } from '../date-field/input/DateFieldInput'
+export { DateFieldSegment as Segment } from '../date-field/segment/DateFieldSegment'
+export { DateFieldClear as Clear } from '../date-field/clear/DateFieldClear'

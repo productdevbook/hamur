@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/live-announcer/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-live-announcer",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Polite",
+          "tagName": "hamur-live-announcer-polite",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Assertive",
+          "tagName": "hamur-live-announcer-assertive",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-live-announcer",
+          "declaration": {
+            "name": "Root",
+            "module": "src/live-announcer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-live-announcer-polite",
+          "declaration": {
+            "name": "Polite",
+            "module": "src/live-announcer/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-live-announcer-assertive",
+          "declaration": {
+            "name": "Assertive",
+            "module": "src/live-announcer/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

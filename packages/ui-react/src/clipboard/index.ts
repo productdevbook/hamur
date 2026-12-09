@@ -1,0 +1,15 @@
+export * as Clipboard from './index.parts'
+
+export type * from './root/ClipboardRoot'
+export type * from './label/ClipboardLabel'
+export type * from './input/ClipboardInput'
+export type * from './value/ClipboardValue'
+export type * from './trigger/ClipboardTrigger'
+export type * from './indicator/ClipboardIndicator'
+
+export * as ClipboardRootDataAttributes from './root/ClipboardRootDataAttributes'
+export * as ClipboardLabelDataAttributes from './root/ClipboardRootDataAttributes'
+export * as ClipboardInputDataAttributes from './root/ClipboardRootDataAttributes'
+export * as ClipboardValueDataAttributes from './root/ClipboardRootDataAttributes'
+export * as ClipboardTriggerDataAttributes from './root/ClipboardRootDataAttributes'
+export * as ClipboardIndicatorDataAttributes from './root/ClipboardRootDataAttributes'

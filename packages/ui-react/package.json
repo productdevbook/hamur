@@ -1,0 +1,46 @@
+{
+  "name": "@hamur/ui-react",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "author": "productdevbook",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/productdevbook/hamur.git",
+    "directory": "packages/ui-react"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./primitive": "./src/primitive-api.ts",
+    "./*": "./src/*/index.ts"
+  },
+  "scripts": {
+    "build": "tsdown && bun ../../scripts/ui/release/finalize.ts"
+  },
+  "dependencies": {
+    "@base-ui/utils": "workspace:*",
+    "@floating-ui/react-dom": "^2.1.9",
+    "@floating-ui/utils": "^0.2.12",
+    "@hamur/ui-core": "workspace:*",
+    "@hamur/ui-dom": "workspace:*",
+    "tabbable": "^6.2.0",
+    "use-sync-external-store": "^1.7.0"
+  },
+  "devDependencies": {
+    "@base-ui/react": "workspace:*",
+    "@hamur/ui-behavior-tests": "workspace:*",
+    "@types/node": "26.6.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/use-sync-external-store": "1.7.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tsdown": "latest",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  },
+  "peerDependencies": {
+    "react": "^19",
+    "react-dom": "^19"
+  }
+}

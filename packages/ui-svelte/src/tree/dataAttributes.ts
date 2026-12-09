@@ -1,0 +1,33 @@
+export const TreeRootDataAttributes = {
+  disabled: 'data-disabled',
+  readOnly: 'data-readonly',
+  required: 'data-required',
+  multiple: 'data-multiple',
+  cascade: 'data-cascade',
+  orientation: 'data-orientation',
+  empty: 'data-empty',
+  moving: 'data-moving',
+  valid: 'data-valid',
+  invalid: 'data-invalid',
+  dirty: 'data-dirty',
+  touched: 'data-touched',
+  filled: 'data-filled',
+  focused: 'data-focused',
+} as const
+
+export const TreeItemDataAttributes = {
+  expanded: 'data-expanded',
+  selected: 'data-selected',
+  checked: 'data-checked',
+  indeterminate: 'data-indeterminate',
+  disabled: 'data-disabled',
+  highlighted: 'data-highlighted',
+  active: 'data-active',
+  loading: 'data-loading',
+  loadError: 'data-load-error',
+  leaf: 'data-leaf',
+  level: 'data-level',
+  match: 'data-match',
+  moving: 'data-moving',
+  dropTarget: 'data-drop-target',
+} as const

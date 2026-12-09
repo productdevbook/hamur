@@ -1,0 +1,133 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { buttonVariants } from '../../styles/button.ts'
+import * as styles from '../../styles/pagination.ts'
+import { cn } from '../../styles/utils.ts'
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '../../svelte/pagination'
+import { mount, unmountAll } from './mount.ts'
+import { content, itRendersParts, slot } from './parts.ts'
+
+afterEach(unmountAll)
+
+function links() {
+  return [...document.querySelectorAll<HTMLElement>('[data-slot="pagination-link"]')]
+}
+
+describe('Pagination', () => {
+  itRendersParts([
+    {
+      name: 'Pagination',
+      Component: Pagination,
+      slot: 'pagination',
+      tag: 'nav',
+      className: styles.paginationClassName,
+    },
+    {
+      name: 'PaginationContent',
+      Component: PaginationContent,
+      slot: 'pagination-content',
+      tag: 'ul',
+      className: styles.paginationContentClassName,
+    },
+    {
+      name: 'PaginationEllipsis',
+      Component: PaginationEllipsis,
+      slot: 'pagination-ellipsis',
+      tag: 'span',
+      className: styles.paginationEllipsisClassName,
+    },
+  ])
+
+  it('labels the navigation "pagination" and renders items as <li>', async () => {
+    await mount(Pagination)
+    await mount(PaginationItem)
+    expect(slot('pagination')!.getAttribute('aria-label')).toBe('pagination')
+    expect(slot('pagination')!.getAttribute('role')).toBe('navigation')
+    expect(slot('pagination-item')!.tagName).toBe('LI')
+  })
+
+  it.each([
+    { isActive: false, variant: 'ghost' as const, current: null },
+    { isActive: true, variant: 'outline' as const, current: 'page' },
+  ])(
+    'isActive=$isActive renders an <a> styled as a $variant icon Button',
+    async ({ isActive, variant, current }) => {
+      await mount(PaginationLink, {
+        href: '#2',
+        isActive,
+        class: 'mt-7',
+        children: content('2'),
+      })
+      const [link] = links()
+      expect(link.tagName).toBe('A')
+      expect(link.getAttribute('href')).toBe('#2')
+      expect(link.getAttribute('aria-current')).toBe(current)
+      expect(link.className).toBe(cn(buttonVariants({ variant, size: 'icon', className: 'mt-7' })))
+      // Set by the Base UI Button on a non-native button (`nativeButton={false}`), as in shadcn.
+      expect(link.getAttribute('role')).toBe('button')
+      expect(link.textContent).toBe('2')
+    },
+  )
+
+  it('marks the active link with data-active', async () => {
+    await mount(PaginationLink, { href: '#1' })
+    await mount(PaginationLink, { href: '#2', isActive: true })
+    const [inactive, active] = links()
+    expect(inactive.hasAttribute('data-active')).toBe(false)
+    expect(active.getAttribute('data-active')).toBe('true')
+  })
+
+  it.each([
+    {
+      name: 'PaginationPrevious',
+      Component: PaginationPrevious,
+      label: 'Go to previous page',
+      text: 'Previous',
+      icon: 'inline-start',
+      className: styles.paginationPreviousClassName,
+    },
+    {
+      name: 'PaginationNext',
+      Component: PaginationNext,
+      label: 'Go to next page',
+      text: 'Next',
+      icon: 'inline-end',
+      className: styles.paginationNextClassName,
+    },
+  ])(
+    '$name is a default-size link named "$label" with its text and chevron',
+    async ({ Component, label, text, icon, className }) => {
+      await mount(Component, { href: '#' })
+      const [link] = links()
+      expect(link.getAttribute('aria-label')).toBe(label)
+      expect(link.className).toBe(
+        cn(buttonVariants({ variant: 'ghost', size: 'default' }), className),
+      )
+      expect(link.querySelector('span')!.textContent).toBe(text)
+      expect(link.querySelector('span')!.className).toBe(styles.paginationLabelClassName)
+      const svg = link.querySelector('svg')!
+      expect(svg.getAttribute('data-icon')).toBe(icon)
+      expect(svg.getAttribute('aria-hidden')).toBe('true')
+      expect(svg.getAttribute('class')).toBe(styles.paginationIconClassName)
+    },
+  )
+
+  it('lets PaginationPrevious take another text', async () => {
+    await mount(PaginationPrevious, { href: '#', text: 'Back' })
+    expect(links()[0].textContent!.trim()).toBe('Back')
+  })
+
+  it('hides the ellipsis and names it "More pages" for screen readers', async () => {
+    await mount(PaginationEllipsis)
+    const ellipsis = slot('pagination-ellipsis')!
+    expect(ellipsis.getAttribute('aria-hidden')).toBe('true')
+    expect(ellipsis.querySelector('.sr-only')!.textContent).toBe('More pages')
+  })
+})

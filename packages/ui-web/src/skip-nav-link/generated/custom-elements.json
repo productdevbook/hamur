@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/skip-nav-link/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-skip-nav-link",
+          "attributes": [
+            {
+              "name": "target-id",
+              "fieldName": "targetId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"main-content\"",
+              "description": "The `id` of the element that receives focus when it is activated."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "targetId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"main-content\"",
+              "description": "The `id` of the element that receives focus when it is activated.",
+              "attribute": "target-id",
+              "reflects": true
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-skip-nav-link",
+          "declaration": {
+            "name": "Root",
+            "module": "src/skip-nav-link/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

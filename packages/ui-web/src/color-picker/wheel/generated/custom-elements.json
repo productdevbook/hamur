@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/color-picker/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-color-picker-wheel",
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "step",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The step of the arrow keys and the pointer."
+            },
+            {
+              "kind": "field",
+              "name": "largeStep",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The step with Shift and Page Up or Page Down."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Thumb",
+          "tagName": "hamur-color-picker-wheel-thumb",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Input",
+          "tagName": "hamur-color-picker-wheel-input",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-color-picker-wheel",
+          "declaration": {
+            "name": "Root",
+            "module": "src/color-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-color-picker-wheel-thumb",
+          "declaration": {
+            "name": "Thumb",
+            "module": "src/color-picker/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-color-picker-wheel-input",
+          "declaration": {
+            "name": "Input",
+            "module": "src/color-picker/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

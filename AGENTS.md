@@ -17,6 +17,8 @@ Full-stack web framework in the spirit of Nuxt, written for Bun: ESM only, zero 
 | `plugins/hamur/`                                        | the plugin for Claude Code and Codex: the skills `migrate`, `ask`, `improve` and `report`; `.claude-plugin/` and `.agents/` list it |
 | `scripts/`, `bench/`                                    | repository checks, release scripts, benchmarks                                                                                      |
 
+The UI libraries `@hamur/ui-*` live beside the server in `packages/ui-*/` and `packages/ui/` (the styled layer), `apps/ui/` (hamur.dev), `apps/ui-showcase/`, `tests/ui/` and `scripts/ui/`. They are private, are not released with the server packages, and run their own tooling with Vitest: `bun run ui:test`, see `scripts/ui/README.md`. The server checks skip them (`scripts/lib/source.ts`), and the root `devDependencies` also hold the toolchain they share (Vitest, Playwright, jsdom, Testing Library, Tailwind).
+
 ## Check
 
 ```sh

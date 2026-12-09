@@ -1,0 +1,2769 @@
+{
+  "component": "GridList",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/grid-list/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/grid-list/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/grid-list/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/grid-list/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/grid-list/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/grid-list/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Empty",
+      "export": "GridListEmpty",
+      "description": "Content shown while the list has no rows. Renders nothing otherwise. It has no ARIA role.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: GridListEmptyState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, GridListEmptyState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: GridListEmptyState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-grid-list-empty",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Group",
+      "export": "GridListGroup",
+      "description": "Groups related rows with the corresponding label.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: GridListGroupState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, GridListGroupState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: GridListGroupState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-grid-list-group",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "GroupLabel",
+      "export": "GridListGroupLabel",
+      "description": "A label that names its group. Hidden from assistive technology, which reads it as the\ngroup's name.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: GridListGroupLabelState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, GridListGroupLabelState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: GridListGroupLabelState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-grid-list-group-label",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Item",
+      "export": "GridListItem",
+      "description": "A row of the grid list, with its one cell (`GridList.ItemContent`).\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "any",
+          "default": null,
+          "required": true,
+          "description": "A unique value that identifies this row.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "Overrides the text that typeahead matches and the announcements read. By default the text\nof `GridList.ItemText`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "label",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "label",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "label",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "label",
+              "via": "input"
+            },
+            "solid": {
+              "name": "label",
+              "via": "prop"
+            },
+            "web": {
+              "name": "label",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction. The row stays focusable.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "selectable",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the row can be selected, in a list that is `selectable`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "selectable",
+              "via": "input"
+            },
+            "solid": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "web": {
+              "name": "selectable",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onAction",
+          "type": "((eventDetails: GridListActionDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called when the row is activated: Enter, or a press or Space on a row that does not select.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onAction",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "index",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "Virtualized only: the position of the row in `items`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "index",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "index",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "index",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "index",
+              "via": "input"
+            },
+            "solid": {
+              "name": "index",
+              "via": "prop"
+            },
+            "web": {
+              "name": "index",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: GridListItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, GridListItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: GridListItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "onAction",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-grid-list-item",
+      "dataAttributes": [
+        {
+          "name": "data-selected",
+          "description": "Present when the row is selected."
+        },
+        {
+          "name": "data-highlighted",
+          "description": "Present when focus is on the row or inside it."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the row is disabled."
+        },
+        {
+          "name": "data-moving",
+          "description": "Present while the row is being moved."
+        },
+        {
+          "name": "data-drop-target",
+          "description": "Where a dragged row would land relative to this one."
+        },
+        {
+          "name": "data-dragging",
+          "description": "Present while the row is being dragged."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ItemContent",
+      "export": "GridListItemContent",
+      "description": "The one cell of a row: its text, description, indicator and controls.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: GridListItemContentState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, GridListItemContentState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: GridListItemContentState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-grid-list-item-content",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ItemDescription",
+      "export": "GridListItemDescription",
+      "description": "A description of a row, read after its name.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: GridListItemDescriptionState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, GridListItemDescriptionState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: GridListItemDescriptionState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-grid-list-item-description",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ItemHandle",
+      "export": "GridListItemHandle",
+      "description": "The part of a row a drag starts from. While it is mounted, the rest of the row does not\nstart a drag.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: GridListItemHandleState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, GridListItemHandleState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: GridListItemHandleState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-grid-list-item-handle",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ItemIndicator",
+      "export": "GridListItemIndicator",
+      "description": "Shows whether the row is selected. A press toggles the row's selection.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the element in the DOM when the row is not selected.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: GridListItemIndicatorState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, GridListItemIndicatorState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: GridListItemIndicatorState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-grid-list-item-indicator",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ItemText",
+      "export": "GridListItemText",
+      "description": "The text of a row: it names the row, and typeahead matches it.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: GridListItemTextState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, GridListItemTextState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: GridListItemTextState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-grid-list-item-text",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "GridListRoot",
+      "description": "Groups all parts of the grid list: a list of rows that hold their own buttons, links and\ninputs. Renders a `<div>` element, followed by the status region.",
+      "props": [
+        {
+          "name": "value",
+          "type": "GridListInputValue<Value, Multiple> | null",
+          "default": null,
+          "required": false,
+          "description": "The selected value. Use when controlled.\nAn array when `multiple` is `true`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "GridListInputValue<Value, Multiple> | null",
+          "default": null,
+          "required": false,
+          "description": "The uncontrolled selected value when the list is initially rendered.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: GridListOutputValue<Value, Multiple>, eventDetails: GridListRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the selection changes, once per gesture.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "selectable",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether rows can be selected at all.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "selectable",
+              "via": "input"
+            },
+            "solid": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "web": {
+              "name": "selectable",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "multiple",
+          "type": "Multiple",
+          "default": "false",
+          "required": false,
+          "description": "Whether several rows can be selected.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "multiple",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "multiple",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "multiple",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "multiple",
+              "via": "input"
+            },
+            "solid": {
+              "name": "multiple",
+              "via": "prop"
+            },
+            "web": {
+              "name": "multiple",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disallowEmptySelection",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the last selected row of a `multiple` list cannot be deselected.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disallowEmptySelection",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disallow-empty-selection",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "selectOnPress",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether a press on a selectable row selects it. With `false`, a press runs the row's\n`onAction`, and selection is left to the indicator, Space and the keyboard.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "selectOnPress",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "selectOnPress",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "selectOnPress",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "selectOnPress",
+              "via": "input"
+            },
+            "solid": {
+              "name": "selectOnPress",
+              "via": "prop"
+            },
+            "web": {
+              "name": "select-on-press",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "isItemEqualToValue",
+          "type": "((itemValue: Value, value: Value) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Custom comparison logic used to determine if an item value matches the current value.\nDefaults to `Object.is` comparison.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "isItemEqualToValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "isItemEqualToValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "isItemEqualToValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "isItemEqualToValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "isItemEqualToValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "isItemEqualToValue",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "layout",
+          "type": "GridListLayout",
+          "default": "'list'",
+          "required": false,
+          "description": "How the rows are laid out: one row per line along `orientation` (`'list'`), or wrapped\ninto columns (`'grid'`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "layout",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "layout",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "layout",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "layout",
+              "via": "input"
+            },
+            "solid": {
+              "name": "layout",
+              "via": "prop"
+            },
+            "web": {
+              "name": "layout",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "orientation",
+          "type": "GridListOrientation",
+          "default": "'vertical'",
+          "required": false,
+          "description": "The orientation of `layout=\"list\"`. It is not set as `aria-orientation`, which a grid does\nnot take.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "orientation",
+              "via": "input"
+            },
+            "solid": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "web": {
+              "name": "orientation",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "columns",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The column count of `layout=\"grid\"`. Measured from the rendered rows when omitted;\nrequired with `virtualized`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "columns",
+              "via": "input"
+            },
+            "solid": {
+              "name": "columns",
+              "via": "prop"
+            },
+            "web": {
+              "name": "columns",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "loopFocus",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the arrow keys wrap from the last row to the first and back.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "loopFocus",
+              "via": "input"
+            },
+            "solid": {
+              "name": "loopFocus",
+              "via": "prop"
+            },
+            "web": {
+              "name": "loop-focus",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "highlightedValue",
+          "type": "Value | null",
+          "default": null,
+          "required": false,
+          "description": "The value of the focused row. When it changes while focus is inside the list, focus moves\nto that row. It never moves focus into the list.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "highlightedValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "highlightedValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "highlightedValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "highlightedValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "highlightedValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "highlightedValue",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onHighlightChange",
+          "type": "((value: Value | null) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the current row changes (focus on a row or inside it).\n`null` when focus leaves the list.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onHighlightChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "highlightChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onHighlightChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "highlightChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onHighlightChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onHighlightChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "items",
+          "type": "readonly Value[]",
+          "default": null,
+          "required": false,
+          "description": "Every item of the list in order, mounted or not. Required with `virtualized`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "items",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "items",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "items",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "items",
+              "via": "input"
+            },
+            "solid": {
+              "name": "items",
+              "via": "prop"
+            },
+            "web": {
+              "name": "items",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "virtualized",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the app renders only some rows (a virtualizer), each with its `index`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "virtualized",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "virtualized",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "virtualized",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "virtualized",
+              "via": "input"
+            },
+            "solid": {
+              "name": "virtualized",
+              "via": "prop"
+            },
+            "web": {
+              "name": "virtualized",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "itemToStringLabel",
+          "type": "((item: Value) => string)",
+          "default": null,
+          "required": false,
+          "description": "Converts an item of `items` to its typeahead text.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "itemToStringLabel",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "itemToStringLabel",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "itemToStringLabel",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "itemToStringLabel",
+              "via": "input"
+            },
+            "solid": {
+              "name": "itemToStringLabel",
+              "via": "prop"
+            },
+            "web": {
+              "name": "itemToStringLabel",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "isItemDisabled",
+          "type": "((item: Value) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Whether an item of `items` is disabled, for rows that are not mounted.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "isItemDisabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "isItemDisabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "isItemDisabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "isItemDisabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "isItemDisabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "isItemDisabled",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onItemHighlighted",
+          "type": "((item: Value, eventDetails: GridListHighlightDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Virtualized only: called when keyboard navigation (or `highlightedValue`) targets a row that\nis not mounted. Scroll it into view; focus follows when it mounts.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onItemHighlighted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "itemHighlighted",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onItemHighlighted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "itemHighlighted",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onItemHighlighted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onItemHighlighted",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "allowMove",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether rows can be moved by dragging, with Ctrl/Cmd+X and Ctrl/Cmd+V, and through\n`actionsRef`. The app applies the move in `onItemMove`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "allowMove",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "allowMove",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "allowMove",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "allowMove",
+              "via": "input"
+            },
+            "solid": {
+              "name": "allowMove",
+              "via": "prop"
+            },
+            "web": {
+              "name": "allow-move",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "canMove",
+          "type": "((details: GridListMoveDetails<Value>) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Whether a move may happen. A move of a disabled row, onto a disabled row or onto a moved\nrow is refused before this is asked.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "canMove",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "canMove",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "canMove",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "canMove",
+              "via": "input"
+            },
+            "solid": {
+              "name": "canMove",
+              "via": "prop"
+            },
+            "web": {
+              "name": "canMove",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onItemMove",
+          "type": "((details: GridListMoveDetails<Value>, eventDetails: GridListRootItemMoveEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called with a move. Reorder the data; the list does not reorder itself.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onItemMove",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "itemMove",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onItemMove",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "itemMove",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onItemMove",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onItemMove",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<GridListRootActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to start, complete and cancel a move from the app (a context menu's \"Move\").",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<GridListLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts of the status region. `{name}`, `{count}` and `{target}` are replaced; an empty\ntext is not announced.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: GridListRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, GridListRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: GridListRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-grid-list",
+      "dataAttributes": [
+        {
+          "name": "data-layout",
+          "description": "Indicates how the rows are laid out."
+        },
+        {
+          "name": "data-orientation",
+          "description": "Indicates the orientation of the list layout."
+        },
+        {
+          "name": "data-multiple",
+          "description": "Present when several rows can be selected."
+        },
+        {
+          "name": "data-selectable",
+          "description": "Present when rows can be selected."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the list is disabled."
+        },
+        {
+          "name": "data-empty",
+          "description": "Present when the list has no rows."
+        },
+        {
+          "name": "data-moving",
+          "description": "Present while a move is pending."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "angular:Item:onAction:missing",
+      "message": "angular Item lacks `onAction` (expected `action`)",
+      "allowed": "Item's `onAction` is a function input in Angular, not an `action` output: whether a row has an action decides what Enter does, and an output cannot tell whether anything listens.",
+      "tracked": null
+    },
+    {
+      "id": "web:Status:extra",
+      "message": "web has a Status part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

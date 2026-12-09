@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": true,
+    "allowImportingTsExtensions": false,
+    "noEmit": false,
+    "outDir": "./out-tsc"
+  },
+  "angularCompilerOptions": { "compilationMode": "partial" },
+  "include": ["src"]
+}

@@ -1,0 +1,395 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/masked-input/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-masked-input",
+          "attributes": [
+            {
+              "name": "value",
+              "fieldName": "value",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The default of `value`."
+            },
+            {
+              "name": "overwrite",
+              "fieldName": "overwrite",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether typing replaces the slot character at the caret."
+            },
+            {
+              "name": "format-on-blur",
+              "fieldName": "formatOnBlur",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the input shows the raw value while focused."
+            },
+            {
+              "name": "placeholder-char",
+              "fieldName": "placeholderChar",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"_\"",
+              "description": "The character the guide draws in each empty slot."
+            },
+            {
+              "name": "form-value",
+              "fieldName": "formValue",
+              "type": {
+                "text": "\"raw\" | \"formatted\""
+              },
+              "default": "\"raw\"",
+              "description": "What the form submits: the raw value or the formatted text."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "form",
+              "fieldName": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `id` of the `form` element the hidden input belongs to."
+            },
+            {
+              "name": "required",
+              "fieldName": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "mask",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The mask: a pattern string, an array of literals and RegExps, or a function of the raw value."
+            },
+            {
+              "kind": "field",
+              "name": "tokens",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Slot characters to add or redefine, merged over `9`, `a` and `*`."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The current value; a write changes it with no `valuechange` event. The raw value, without literals."
+            },
+            {
+              "kind": "field",
+              "name": "onValueComplete",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired after `onValueChange` when an edit fills the last slot."
+            },
+            {
+              "kind": "field",
+              "name": "onValueInvalid",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when typed, pasted or dropped text has characters the mask rejects."
+            },
+            {
+              "kind": "field",
+              "name": "normalizeValue",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Normalizes every incoming text before it is conformed to the mask."
+            },
+            {
+              "kind": "field",
+              "name": "overwrite",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether typing replaces the slot character at the caret.",
+              "attribute": "overwrite",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "formatOnBlur",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the input shows the raw value while focused.",
+              "attribute": "format-on-blur",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "placeholderChar",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"_\"",
+              "description": "The character the guide draws in each empty slot.",
+              "attribute": "placeholder-char",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "formValue",
+              "type": {
+                "text": "\"raw\" | \"formatted\""
+              },
+              "default": "\"raw\"",
+              "description": "What the form submits: the raw value or the formatted text.",
+              "attribute": "form-value",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `id` of the `form` element the hidden input belongs to.",
+              "attribute": "form",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user must enter a value before submitting a form.",
+              "attribute": "required",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the user should be unable to change the value.",
+              "attribute": "read-only",
+              "reflects": true
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: string; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Control",
+          "tagName": "hamur-masked-input-control",
+          "attributes": [
+            {
+              "name": "type",
+              "fieldName": "type",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"text\"",
+              "description": "The input's type."
+            },
+            {
+              "name": "input-mode",
+              "fieldName": "inputMode",
+              "type": {
+                "text": "string"
+              },
+              "description": "The virtual keyboard to show."
+            },
+            {
+              "name": "auto-capitalize",
+              "fieldName": "autoCapitalize",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `autocapitalize` hint for virtual keyboards."
+            },
+            {
+              "name": "auto-correct",
+              "fieldName": "autoCorrect",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocorrect` hint for virtual keyboards."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"text\"",
+              "description": "The input's type.",
+              "attribute": "type",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "inputMode",
+              "type": {
+                "text": "string"
+              },
+              "description": "The virtual keyboard to show.",
+              "attribute": "input-mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoCapitalize",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `autocapitalize` hint for virtual keyboards.",
+              "attribute": "auto-capitalize",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "autoCorrect",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"off\"",
+              "description": "The `autocorrect` hint for virtual keyboards.",
+              "attribute": "auto-correct",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "spellCheck",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "false",
+              "description": "Whether the browser checks the spelling of the value."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Guide",
+          "tagName": "hamur-masked-input-guide",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-masked-input",
+          "declaration": {
+            "name": "Root",
+            "module": "src/masked-input/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-masked-input-control",
+          "declaration": {
+            "name": "Control",
+            "module": "src/masked-input/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-masked-input-guide",
+          "declaration": {
+            "name": "Guide",
+            "module": "src/masked-input/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

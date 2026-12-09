@@ -1,0 +1,941 @@
+{
+  "component": "OverflowList",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "primitive": "packages/ui-dom/src/overflow-list.ts"
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/overflow-list/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/overflow-list/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/overflow-list/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/overflow-list/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/overflow-list/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Root",
+      "export": "OverflowListRoot",
+      "description": "Groups a row that shows as many of its Items as fit on one line and hides the rest behind an\nIndicator holding the app's trigger. Writes no role: give it another component's root through\n`render` (`Toolbar.Root`, `Tabs.List`, `Breadcrumb.List`) or a list element.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "orientation",
+          "type": "OverflowListOrientation",
+          "default": "'horizontal'",
+          "required": false,
+          "description": "The axis the Items are measured on.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "orientation",
+              "via": "input"
+            },
+            "solid": {
+              "name": "orientation",
+              "via": "prop"
+            },
+            "web": {
+              "name": "orientation",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "collapseFrom",
+          "type": "OverflowListCollapseFrom",
+          "default": "'end'",
+          "required": false,
+          "description": "The side whose Items hide first, among Items of equal priority.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "collapseFrom",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "collapseFrom",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "collapseFrom",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "collapseFrom",
+              "via": "input"
+            },
+            "solid": {
+              "name": "collapseFrom",
+              "via": "prop"
+            },
+            "web": {
+              "name": "collapse-from",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "maxVisibleItems",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The most Items shown, pinned ones included. The measurement can only hide more.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "maxVisibleItems",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "maxVisibleItems",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "maxVisibleItems",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "maxVisibleItems",
+              "via": "input"
+            },
+            "solid": {
+              "name": "maxVisibleItems",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max-visible-items",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onHiddenItemsChange",
+          "type": "((hiddenItems: OverflowListHiddenItem[], eventDetails: OverflowListChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called when the set of hidden Items changes, with the hidden Items in DOM order.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onHiddenItemsChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "hiddenItemsChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onHiddenItemsChange",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onHiddenItemsChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onHiddenItemsChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<OverflowListLabels>",
+          "default": null,
+          "required": false,
+          "description": "The trigger's name, given to the Indicator's state as `label`; `{count}` is replaced by the\nnumber of hidden Items.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.Ref<OverflowListActions>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions: `measure()` measures again.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "renderBeforeHydration",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to fit the server-rendered row with an inline script before React hydrates.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "renderBeforeHydration",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "renderBeforeHydration",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "renderBeforeHydration",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "renderBeforeHydration",
+              "via": "input"
+            },
+            "solid": {
+              "name": "renderBeforeHydration",
+              "via": "prop"
+            },
+            "web": {
+              "name": "render-before-hydration",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: OverflowListRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: OverflowListRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, OverflowListRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "onHiddenItemsChange",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-overflow-list",
+      "dataAttributes": [
+        {
+          "name": "data-overflowing",
+          "description": "Present while an Item is hidden."
+        },
+        {
+          "name": "data-orientation",
+          "description": "The axis the Items are measured on."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Item",
+      "export": "OverflowListItem",
+      "description": "One Item of the row. Hidden with the `hidden` attribute while it does not fit.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "value",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The Item's value, given to `OverflowList.HiddenItems` while it is hidden.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "pinned",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the Item is never hidden.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "pinned",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "pinned",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "pinned",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "pinned",
+              "via": "input"
+            },
+            "solid": {
+              "name": "pinned",
+              "via": "prop"
+            },
+            "web": {
+              "name": "pinned",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "priority",
+          "type": "number",
+          "default": "0",
+          "required": false,
+          "description": "The Item's priority: lower values hide first.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "priority",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "priority",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "priority",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "priority",
+              "via": "input"
+            },
+            "solid": {
+              "name": "priority",
+              "via": "prop"
+            },
+            "web": {
+              "name": "priority",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: OverflowListItemState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: OverflowListItemState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, OverflowListItemState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-overflow-list-item",
+      "dataAttributes": [
+        {
+          "name": "data-pinned",
+          "description": "Present when the Item is pinned: it is never hidden."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Indicator",
+      "export": "OverflowListIndicator",
+      "description": "Holds the app's trigger for the hidden Items, placed where the trigger belongs. Hidden while\nno Item is hidden, unless `alwaysVisible`.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "alwaysVisible",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the Indicator shows while no Item is hidden.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "alwaysVisible",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "alwaysVisible",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "alwaysVisible",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "alwaysVisible",
+              "via": "input"
+            },
+            "solid": {
+              "name": "alwaysVisible",
+              "via": "prop"
+            },
+            "web": {
+              "name": "always-visible",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode | ((state: OverflowListIndicatorState) => React.ReactNode)",
+          "default": null,
+          "required": false,
+          "description": "The trigger, or a function of the Indicator's state that returns it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": {
+              "name": "child nodes",
+              "via": "content"
+            }
+          }
+        },
+        {
+          "name": "className",
+          "type": "string | ((state: OverflowListIndicatorState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: OverflowListIndicatorState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, OverflowListIndicatorState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
+      "element": "hamur-overflow-list-indicator",
+      "dataAttributes": [
+        {
+          "name": "data-hidden-count",
+          "description": "The number of hidden Items."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "HiddenItems",
+      "export": "OverflowListHiddenItems",
+      "description": "Calls its function child once per hidden Item, in DOM order, with `{ value, index }`. Placed\ninside the app's popup.\nDoesn't render its own HTML element.",
+      "props": [
+        {
+          "name": "children",
+          "type": "(entry: OverflowListHiddenItem) => React.ReactNode",
+          "default": null,
+          "required": true,
+          "description": "Renders one hidden Item: `{ value, index }`, `index` being its place among all Items.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "children",
+              "via": "prop"
+            },
+            "web": null
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "angular:Root:onHiddenItemsChange:missing",
+      "message": "angular Root lacks `onHiddenItemsChange` (expected `hiddenItemsChange`)",
+      "allowed": "Root's `onHiddenItemsChange` is a function input in Angular, as Infinite Scroll's `onLoadMore` is, not a `hiddenItemsChange` output (log/overflow-list.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:HiddenItems",
+      "message": "angular has no HiddenItems part",
+      "allowed": "Angular has no HiddenItems part: the app lists the hidden Items with `@for` over `hiddenItems()` on the Root's exported instance (log/overflow-list.md, Per framework).",
+      "tracked": null
+    },
+    {
+      "id": "web:HiddenItems",
+      "message": "web has no HiddenItems part",
+      "allowed": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

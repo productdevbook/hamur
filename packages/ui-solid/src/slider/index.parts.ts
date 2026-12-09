@@ -1,0 +1,7 @@
+export { SliderRoot as Root } from './SliderRoot'
+export { SliderLabel as Label } from './SliderLabel'
+export { SliderValue as Value } from './SliderValue'
+export { SliderControl as Control } from './SliderControl'
+export { SliderTrack as Track } from './SliderTrack'
+export { SliderThumb as Thumb } from './SliderThumb'
+export { SliderIndicator as Indicator } from './SliderIndicator'

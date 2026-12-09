@@ -13,7 +13,23 @@
     "**/.data/**",
     "**/dist/**",
     "**/dist-publish/**",
-    "**/generated/**"
+    "**/generated/**",
+    "**/packages/ui/**",
+    "**/packages/ui-angular/**",
+    "**/packages/ui-core/**",
+    "**/packages/ui-dom/**",
+    "**/packages/ui-mcp/**",
+    "**/packages/ui-react/**",
+    "**/packages/ui-solid/**",
+    "**/packages/ui-svelte/**",
+    "**/packages/ui-utils/**",
+    "**/packages/ui-vue/**",
+    "**/packages/ui-web/**",
+    "**/apps/ui/**",
+    "**/apps/ui-showcase/**",
+    "**/tests/ui/**",
+    "**/tests/ui-upstream/**",
+    "**/scripts/ui/**"
   ],
   "rules": {
     "no-unused-vars": [

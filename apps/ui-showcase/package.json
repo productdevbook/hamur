@@ -1,0 +1,49 @@
+{
+  "name": "@hamur/ui-showcase",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "NODE_OPTIONS=--import=../../scripts/ui/lib/typescript6.mjs vite --port 5198 --strictPort",
+    "dev:api": "wrangler dev --port 8787 --local",
+    "db:local": "wrangler d1 migrations apply component-showcase --local",
+    "build": "NODE_OPTIONS=--import=../../scripts/ui/lib/typescript6.mjs vite build",
+    "typecheck": "tsc -p tsconfig.site.json && tsc -p tsconfig.solid.json && tsc -p worker/tsconfig.json"
+  },
+  "dependencies": {
+    "@angular/compiler": "22.2.4",
+    "@angular/core": "22.2.4",
+    "@angular/platform-browser": "22.2.4",
+    "@hamur/ui-angular": "workspace:*",
+    "@hamur/ui-core": "workspace:*",
+    "@hamur/ui-dom": "workspace:*",
+    "@hamur/ui-react": "workspace:*",
+    "@hamur/ui-solid": "workspace:*",
+    "@hamur/ui-svelte": "workspace:*",
+    "@hamur/ui-vue": "workspace:*",
+    "@solidjs/web": "2.0.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "shiki": "4.5.0",
+    "solid-js": "2.0.4",
+    "svelte": "5.57.2",
+    "vue": "3.5.44"
+  },
+  "devDependencies": {
+    "@analogjs/vite-plugin-angular": "2.9.2",
+    "@angular/build": "22.2.5",
+    "@cloudflare/workers-types": "5.20261102.1",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "*",
+    "@vitejs/plugin-vue": "*",
+    "tailwindcss": "4.3.5",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vite": "*",
+    "wrangler": "4.156.2"
+  }
+}

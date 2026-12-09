@@ -1,0 +1,10 @@
+{
+  "extends": "../../../tsconfig/ui-base.json",
+  "compilerOptions": {
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom/vitest"]
+  },
+  "include": ["./*.ts"],
+  "exclude": ["node_modules", "build"]
+}

@@ -20,6 +20,7 @@ reviews:
     - "!**/dist/**"
     - "!**/.output/**"
     - "!bench/results/**"
+    - "!tests/ui-upstream/**"
   path_instructions:
     - path: "packages/*/package.json"
       instructions: "`dependencies` must stay empty in every published package. UI libraries and their compilers belong in an adapter's `peerDependencies`."

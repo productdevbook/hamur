@@ -1,0 +1,1426 @@
+{
+  "component": "SearchField",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/search-field/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/search-field/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/search-field/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/search-field/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/search-field/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/search-field/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Clear",
+      "export": "SearchFieldClear",
+      "description": "A button that clears the field and returns focus to the input. Rendered while there is\nsomething to clear, out of the tab order unless `tabIndex` is given.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SearchFieldClearState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SearchFieldClearState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SearchFieldClearState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "web": {
+              "name": "native-button",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the clear button stays mounted while there is nothing to clear, with `data-visible`\nabsent.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "web": {
+              "name": "keep-mounted",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the clear button should ignore user interaction. Added to the Root's and the Field's\n`disabled`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-search-field-clear",
+      "dataAttributes": [
+        {
+          "name": "data-visible",
+          "description": "Present while the clear button is shown: the field has something to clear and is not read-only."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the clear button is disabled."
+        },
+        {
+          "name": "data-loading",
+          "description": "Present while the application is loading results."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Icon",
+      "export": "SearchFieldIcon",
+      "description": "A decorative search icon, always mounted and hidden from assistive technology.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SearchFieldIconState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SearchFieldIconState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SearchFieldIconState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-search-field-icon",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the search field is disabled."
+        },
+        {
+          "name": "data-loading",
+          "description": "Present while the application is loading results."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Input",
+      "export": "SearchFieldInput",
+      "description": "The search input, a native input that works with [Field](https://base-ui.com/react/components/field)\nas `Input` does. Its value is the Root's.\nRenders an `<input>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SearchFieldInputState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SearchFieldInputState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SearchFieldInputState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "type",
+          "type": "SearchFieldInputType",
+          "default": "'text'",
+          "required": false,
+          "description": "The input's type. `'text'` gets `role=\"searchbox\"`; `'search'` has that role natively and\ndraws the browser's own clear control unless CSS hides it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "type",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "type",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "type",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "type",
+              "via": "input"
+            },
+            "solid": {
+              "name": "type",
+              "via": "prop"
+            },
+            "web": {
+              "name": "type",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "inputMode",
+          "type": "\"none\" | \"search\" | \"text\" | \"tel\" | \"url\" | \"email\" | \"numeric\" | \"decimal\"",
+          "default": "'search'",
+          "required": false,
+          "description": "The virtual keyboard to show.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "inputMode",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "inputMode",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "inputMode",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "inputMode",
+              "via": "prop"
+            },
+            "web": {
+              "name": "input-mode",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "enterKeyHint",
+          "type": "\"search\" | \"enter\" | \"done\" | \"go\" | \"next\" | \"previous\" | \"send\"",
+          "default": "'search'",
+          "required": false,
+          "description": "The label of the virtual keyboard's Enter key. Use `'done'` for a field that only filters.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "enterKeyHint",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "enterKeyHint",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "enterKeyHint",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "enterKeyHint",
+              "via": "prop"
+            },
+            "web": {
+              "name": "enter-key-hint",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "autoComplete",
+          "type": "string",
+          "default": "'off'",
+          "required": false,
+          "description": "The `autocomplete` token list. Use `'on'` to restore the browser's history of searches.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "autoComplete",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "autoComplete",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "autoComplete",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "autoComplete",
+              "via": "prop"
+            },
+            "web": {
+              "name": "auto-complete",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "autoCapitalize",
+          "type": "string",
+          "default": "'off'",
+          "required": false,
+          "description": "The `autocapitalize` hint for virtual keyboards.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "autoCapitalize",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "autoCapitalize",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "autoCapitalize",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "autoCapitalize",
+              "via": "prop"
+            },
+            "web": {
+              "name": "auto-capitalize",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "autoCorrect",
+          "type": "string",
+          "default": "'off'",
+          "required": false,
+          "description": "The `autocorrect` hint for virtual keyboards.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "autoCorrect",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "autoCorrect",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "autoCorrect",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "autoCorrect",
+              "via": "prop"
+            },
+            "web": {
+              "name": "auto-correct",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "spellCheck",
+          "type": "Booleanish",
+          "default": "false",
+          "required": false,
+          "description": "Whether the browser checks the spelling of the value.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "spellCheck",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "spellCheck",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "spellCheck",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "spellCheck",
+              "via": "prop"
+            },
+            "web": {
+              "name": "spellCheck",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "dirName",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The name under which the form submits the text direction of the value.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "dirName",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "dirName",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "dirName",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "dirName",
+              "via": "prop"
+            },
+            "web": {
+              "name": "dir-name",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "name",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "autoFocus",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "name",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "autofocus",
+            "reason": "HTML attribute `autoFocus`, in the framework's case"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "name",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "autoFocus",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "name",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "autoFocus",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "name",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-search-field-input",
+      "dataAttributes": [
+        {
+          "name": "data-disabled",
+          "description": "Present when the input is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the input is read-only."
+        },
+        {
+          "name": "data-loading",
+          "description": "Present while the application is loading results."
+        },
+        {
+          "name": "data-valid",
+          "description": "Present when the input is in a valid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-invalid",
+          "description": "Present when the input is in an invalid state (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-touched",
+          "description": "Present when the input has been touched (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-dirty",
+          "description": "Present when the input's value has changed (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-filled",
+          "description": "Present when the input is filled (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-focused",
+          "description": "Present when the input is focused (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "SearchFieldRoot",
+      "description": "Groups the search input, its clear button and its icon, and holds the value.\nRenders a `<div>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: SearchFieldRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, SearchFieldRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: SearchFieldRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The value of the field.\nThis is the controlled counterpart of `defaultValue`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "string",
+          "default": "''",
+          "required": false,
+          "description": "The value of the field when it is initially rendered, and the value a form reset restores.\nThis is the uncontrolled counterpart of `value`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: string, eventDetails: SearchFieldRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired before the value changes: on typing, on a press of the clear button, on Escape\nin a filled field, and when the form is reset.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        },
+        {
+          "name": "onSearch",
+          "type": "((value: string, eventDetails: { reason: \"keyboard\"; event: KeyboardEvent; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired when Enter is pressed in the input, also with an empty value. When given, Enter\ndoes not submit a surrounding form.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onSearch",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "search",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onSearch",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onSearch",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onSearch",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the input and the clear button should ignore user interaction.\nMerged with the `disabled` of `Field.Root`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the user should be unable to change the value. The clear button is not rendered, and\nEnter and Escape are not handled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "readOnly",
+              "via": "input"
+            },
+            "solid": {
+              "name": "readOnly",
+              "via": "prop"
+            },
+            "web": {
+              "name": "read-only",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the application is loading results. State only: it sets `data-loading` on every part.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "loading",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "loading",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "loading",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "loading",
+              "via": "input"
+            },
+            "solid": {
+              "name": "loading",
+              "via": "prop"
+            },
+            "web": {
+              "name": "loading",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<SearchFieldLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts of the search field: `clear`, the clear button's name when it has no `aria-label` or\n`aria-labelledby` (\"Clear search\").",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "angular": [
+          {
+            "name": "onSearch",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-search-field",
+      "dataAttributes": [
+        {
+          "name": "data-filled",
+          "description": "Present when the field has a value."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the search field is disabled."
+        },
+        {
+          "name": "data-readonly",
+          "description": "Present when the search field is read-only."
+        },
+        {
+          "name": "data-loading",
+          "description": "Present while the application is loading results."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "angular:Input:inputMode:missing",
+      "message": "angular Input lacks `inputMode` (expected `inputMode`)",
+      "allowed": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:enterKeyHint:missing",
+      "message": "angular Input lacks `enterKeyHint` (expected `enterKeyHint`)",
+      "allowed": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:autoComplete:missing",
+      "message": "angular Input lacks `autoComplete` (expected `autoComplete`)",
+      "allowed": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:autoCapitalize:missing",
+      "message": "angular Input lacks `autoCapitalize` (expected `autoCapitalize`)",
+      "allowed": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:autoCorrect:missing",
+      "message": "angular Input lacks `autoCorrect` (expected `autoCorrect`)",
+      "allowed": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:spellCheck:missing",
+      "message": "angular Input lacks `spellCheck` (expected `spellCheck`)",
+      "allowed": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Input:dirName:missing",
+      "message": "angular Input lacks `dirName` (expected `dirName`)",
+      "allowed": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onSearch:missing",
+      "message": "angular Root lacks `onSearch` (expected `search`)",
+      "allowed": "`onSearch` is a function input in Angular, not a `search` output: whether it is given decides what Enter does, which an output cannot tell, and an output named `search` would also receive the native `search` event a `type=\"search\"` input bubbles (log/search-field.md, As built: Angular).",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

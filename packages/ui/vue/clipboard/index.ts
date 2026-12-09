@@ -1,0 +1,6 @@
+export { default as Clipboard } from './Clipboard.vue'
+export { default as ClipboardIndicator } from './ClipboardIndicator.vue'
+export { default as ClipboardInput } from './ClipboardInput.vue'
+export { default as ClipboardLabel } from './ClipboardLabel.vue'
+export { default as ClipboardTrigger } from './ClipboardTrigger.vue'
+export { default as ClipboardValue } from './ClipboardValue.vue'

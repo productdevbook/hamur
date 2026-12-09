@@ -1,0 +1,67 @@
+import {
+  DataTableBody,
+  DataTableCaption,
+  DataTableCell,
+  DataTableCheckboxIndicator,
+  DataTableColumnHeader,
+  DataTableEmpty,
+  DataTableFooter,
+  DataTableHeader,
+  DataTableRoot,
+  DataTableRow,
+  DataTableRowCheckbox,
+  DataTableRowHeader,
+  DataTableSelectAllCheckbox,
+  DataTableSortIndicator,
+  DataTableSortTrigger,
+} from './parts'
+
+export {
+  DataTableBody,
+  DataTableCaption,
+  DataTableCell,
+  DataTableCheckboxIndicator,
+  DataTableColumnHeader,
+  DataTableEmpty,
+  DataTableFooter,
+  DataTableHeader,
+  DataTableRoot,
+  DataTableRow,
+  DataTableRowCheckbox,
+  DataTableRowHeader,
+  DataTableSelectAllCheckbox,
+  DataTableSortIndicator,
+  DataTableSortTrigger,
+}
+export type {
+  DataTableCellState,
+  DataTableCheckboxIndicatorState,
+  DataTableColumnHeaderState,
+  DataTableRootState,
+  DataTableRowCheckboxState,
+  DataTableRowHeaderState,
+  DataTableRowState,
+  DataTableSelectAllCheckboxState,
+  DataTableSortIndicatorState,
+  DataTableSortTriggerState,
+} from './parts'
+export * from './types'
+
+/** Every part of the data table, for `imports: [DataTable]`. */
+export const DataTable = [
+  DataTableRoot,
+  DataTableCaption,
+  DataTableHeader,
+  DataTableBody,
+  DataTableFooter,
+  DataTableRow,
+  DataTableColumnHeader,
+  DataTableRowHeader,
+  DataTableCell,
+  DataTableSortTrigger,
+  DataTableSortIndicator,
+  DataTableRowCheckbox,
+  DataTableSelectAllCheckbox,
+  DataTableCheckboxIndicator,
+  DataTableEmpty,
+] as const

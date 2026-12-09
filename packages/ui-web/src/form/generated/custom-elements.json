@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/form/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-form",
+          "attributes": [
+            {
+              "name": "validation-mode",
+              "fieldName": "validationMode",
+              "type": {
+                "text": "\"onSubmit\" | \"onBlur\" | \"onChange\""
+              },
+              "default": "\"onSubmit\"",
+              "description": "Determines when the form should be validated."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "validationMode",
+              "type": {
+                "text": "\"onSubmit\" | \"onBlur\" | \"onChange\""
+              },
+              "default": "\"onSubmit\"",
+              "description": "Determines when the form should be validated.",
+              "attribute": "validation-mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "errors",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Validation errors returned externally."
+            },
+            {
+              "kind": "field",
+              "name": "onFormSubmit",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Event handler called when the form is submitted."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-form",
+          "declaration": {
+            "name": "Root",
+            "module": "src/form/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

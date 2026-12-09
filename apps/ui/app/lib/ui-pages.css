@@ -1,0 +1,106 @@
+/* The /ui section's pages (prefix `ui-`), on the shell's `u-` and `cp-` parts. */
+.ui-example + .ui-example,
+.ui-file + .ui-file {
+  margin-top: 12px;
+}
+.ui-example .u-stage {
+  min-height: 200px;
+}
+.ui-example .u-stage[data-stage-size='main'] {
+  min-height: 300px;
+  padding-bottom: 48px;
+}
+.ui-example .u-stage:not([data-stage-size]) {
+  padding-bottom: 44px;
+}
+.ui-pad {
+  padding: 16px;
+}
+.ui-steps {
+  margin: 0;
+  padding-left: 20px;
+}
+.ui-steps > li + li {
+  margin-top: 18px;
+}
+.ui-steps .u-p {
+  margin-bottom: 8px;
+}
+.ui-list {
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+.ui-list > li + li {
+  margin-top: 8px;
+}
+.ui-file {
+  margin-top: 8px;
+}
+.ui-command + .u-note {
+  margin-top: 12px;
+}
+.ui-fws {
+  gap: 5px;
+}
+.ui-soon {
+  opacity: 0.72;
+}
+.ui-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  vertical-align: -2px;
+}
+.ui-notice {
+  margin: 0;
+  padding: 16px 20px;
+  overflow-x: auto;
+  font: 12px/19px var(--font-mono);
+  color: var(--fg2);
+  white-space: pre-wrap;
+}
+.ui-notice-foot {
+  justify-content: flex-start;
+  border-top: 0;
+}
+.ui-notice-foot ~ * .ui-notice {
+  border-top: 1px solid var(--line-soft);
+}
+/* `/ui`, the landing (on home.css's `hp-` parts): the registry in numbers, the planned items. */
+.ui-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  margin: 0;
+}
+.ui-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+  margin: -1px 0 0 -1px;
+  padding: 18px;
+  border-left: 1px solid var(--line-soft);
+  border-top: 1px solid var(--line-soft);
+}
+.ui-stats dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ui-stats dd {
+  margin: 0;
+  font: 600 28px/32px var(--font-sans);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.ds .ui-home .hp-card .u-meta a {
+  color: inherit;
+}
+.ui-home-soon {
+  display: block;
+  width: fit-content;
+  padding: 3px 0;
+  font: 14px/21px var(--font-sans);
+  color: var(--muted2);
+}

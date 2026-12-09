@@ -1,0 +1,82 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { userEvent } from 'vitest/browser'
+import '../src/color-picker/index'
+
+const tick = () => new Promise((resolve) => setTimeout(resolve))
+
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+/** A ColorPicker named `color` in a form with its Input, its value set before it upgrades. */
+function mount(value: string | null | undefined, { around = '$' } = {}) {
+  const template = document.createElement('template')
+  template.innerHTML = `<form>${around.replace(
+    '$',
+    '<hamur-color-picker name="color" aria-label="Color"><hamur-color-picker-input><input /></hamur-color-picker-input></hamur-color-picker>',
+  )}</form>`
+  const picker = template.content.querySelector('hamur-color-picker') as HTMLElement & {
+    value: unknown
+  }
+  if (value !== undefined) picker.value = value
+  const container = document.createElement('div')
+  container.append(template.content)
+  // Enter in the only text input submits the form implicitly.
+  container.querySelector('form')!.addEventListener('submit', (event) => event.preventDefault())
+  document.body.append(container)
+  return container
+}
+
+const text = (container: ParentNode) => container.querySelector('input')!
+const submitted = (form: HTMLFormElement) => [...new FormData(form).entries()]
+
+async function type(container: ParentNode, color: string) {
+  await userEvent.fill(text(container), color)
+  await userEvent.keyboard('{Enter}')
+  await tick()
+}
+
+describe('ColorPicker form association', () => {
+  it('has no hidden input and submits the color under the name', async () => {
+    const container = mount('#ff0000')
+    await tick()
+    const form = container.querySelector('form')!
+    expect(container.querySelectorAll('input')).toHaveLength(1)
+    expect(text(container)).not.toHaveAttribute('name')
+    expect(submitted(form)).toEqual([['color', '#ff0000']])
+    await type(container, '#00ff00')
+    expect(submitted(form)).toEqual([['color', '#00ff00']])
+  })
+
+  it('submits an empty string while the color is null', async () => {
+    const container = mount(null)
+    await tick()
+    expect(submitted(container.querySelector('form')!)).toEqual([['color', '']])
+  })
+
+  it('goes back to its first value on reset', async () => {
+    const container = mount('#ff0000')
+    await tick()
+    const form = container.querySelector('form')!
+    await type(container, '#0000ff')
+    expect(submitted(form)).toEqual([['color', '#0000ff']])
+    form.reset()
+    await tick()
+    expect(submitted(form)).toEqual([['color', '#ff0000']])
+    expect(text(container).value).toBe('#ff0000')
+  })
+
+  it('is disabled and not submitted inside a disabled fieldset, and enabled again', async () => {
+    const container = mount('#ff0000', { around: '<fieldset disabled>$</fieldset>' })
+    await tick()
+    const form = container.querySelector('form')!
+    const fieldset = container.querySelector('fieldset')!
+    expect(submitted(form)).toEqual([])
+    expect(container.querySelector('hamur-color-picker')).toHaveAttribute('data-disabled')
+    expect(text(container).disabled).toBe(true)
+    fieldset.disabled = false
+    await tick()
+    expect(container.querySelector('hamur-color-picker')).not.toHaveAttribute('data-disabled')
+    expect(submitted(form)).toEqual([['color', '#ff0000']])
+  })
+})
