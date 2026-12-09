@@ -991,6 +991,12 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/hamur/src/build/css-rules.ts": [
+    {
+      "message": "`${shownPath(rootDir, path)}:${code.slice(0, entry.start).split(\"\\n\").length}: remove the ~ from \"${specifier}\"`",
+      "reason": "unreviewed"
+    }
+  ],
   "packages/hamur/src/build/features.ts": [
     {
       "message": "`feature() takes one string literal, the name of a flag (got ${code.slice(call.start, call.close + 1)})`",

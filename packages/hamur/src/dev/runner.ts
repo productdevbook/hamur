@@ -13,7 +13,7 @@ import { refreshGraphQL } from "../build/graphql.ts"
 import { globDirs, globState, refreshGlobs } from "../build/glob.ts"
 import { dropCachedTransforms, enableInspect, inspectStoreOf, withTransforms } from "../build/transforms.ts"
 import { serverOnlyFile } from "../build/import-guard.ts"
-import { adapterContext, defines, DoorImportError, publicPath, serverOnlyGuard } from "../build/shared.ts"
+import { adapterContext, defines, DoorImportError, placedHooks, publicPath, serverOnlyGuard } from "../build/shared.ts"
 import { peerPlugin } from "../build/peers.ts"
 import {
   hasNoPages,
@@ -404,7 +404,11 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       { guard, warn },
     ),
   ]
-  ;(globalThis as Record<string, unknown>)[DEV_PLUGINS_KEY] = [clientLoads.plugin, ...clientPlugins]
+  ;(globalThis as Record<string, unknown>)[DEV_PLUGINS_KEY] = placedHooks(
+    hamur,
+    [clientLoads.plugin, ...clientPlugins],
+    "client",
+  )
   const webWorkers = createDevWorkers(hamur, clientPlugins)
   const serviceWorker = createDevServiceWorker(hamur, clientPlugins)
   await virtual.write()

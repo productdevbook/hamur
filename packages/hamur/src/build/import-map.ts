@@ -1,4 +1,5 @@
 import type { HamurContext } from "./context.ts"
+import { importHook, withImportHooks } from "./import-hooks.ts"
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
@@ -8,11 +9,12 @@ export function importMapExternals(hamur: HamurContext): Bun.BunPlugin[] {
   if (!keys.size) return []
   const filter = new RegExp(`^(?:${[...keys].map(escape).join("|")})$`)
   return [
-    {
-      name: "hamur-import-map-externals",
-      setup(build) {
-        build.onResolve({ filter }, ({ path }) => (keys.has(path) ? { path, external: true } : undefined))
-      },
-    },
+    withImportHooks({ name: "hamur-import-map-externals", setup() {} }, [
+      importHook({
+        name: "hamur:import-map-externals",
+        filter: { id: filter },
+        resolve: ({ path }) => (keys.has(path) ? { path, external: true } : undefined),
+      }),
+    ]),
   ]
 }

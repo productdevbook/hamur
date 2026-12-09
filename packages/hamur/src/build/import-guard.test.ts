@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "bun:test"
 import { readdir, utimes } from "node:fs/promises"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { serverOnlyGuard } from "./import-guard.ts"
+import { carriedHooks } from "./import-hooks.ts"
 import { runChain } from "./transform-chain.ts"
 
 const LOAD_TIMEOUT = 30_000
@@ -402,6 +403,45 @@ test(
         source,
       })
     expect(await load()).toBeUndefined()
+  },
+  LOAD_TIMEOUT,
+)
+
+test.each([
+  ["an imports target that names a package", { "#int": "hamur/server/internal" }, "is internal to Hamur"],
+  [
+    "an imports target without its extension through the symlinked node_modules",
+    { "#int": "./node_modules/hamur/src/server/internal" },
+    "is internal to Hamur",
+  ],
+  [
+    "a .server file of srcDir through an imports key",
+    { "#int": "./app/utils/secret.server.ts" },
+    "app/utils/secret.server.ts is server-only (.server file)",
+  ],
+])(
+  "the server guard sees %s, whatever was loaded before, and refuses it",
+  async (_name, imports, message) => {
+    const app = await createApp({
+      "package.json": JSON.stringify({ name: "fixture", type: "module", imports }),
+      [PAGE]: `import { load } from "#int";\nexport default () => String(load);`,
+      "app/utils/secret.server.ts": `export const load = () => 1;`,
+    })
+    apps.push(app)
+    const guard = serverOnlyGuard(await createContext({ rootDir: app.root }), "server")
+    const [hook] = carriedHooks([guard.plugin])
+    expect(hook!.name).toBe("hamur:server-only-guard")
+    expect((hook!.filter.id as RegExp).test("#int")).toBe(true)
+    const importer = join(app.root, PAGE)
+    expect(() =>
+      hook!.resolve({
+        path: "#int",
+        importer,
+        resolveDir: dirname(importer),
+        namespace: "file",
+        kind: "import-statement",
+      }),
+    ).toThrow(message)
   },
   LOAD_TIMEOUT,
 )

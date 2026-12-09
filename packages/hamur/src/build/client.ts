@@ -1,7 +1,7 @@
 import { rm } from "node:fs/promises"
 import { DiagnosticError } from "../shared/diagnostics.ts"
 import { join, resolve } from "node:path"
-import { importsPlugin } from "./imports.ts"
+import { removedAliasPlugin } from "./imports.ts"
 import { buildAssetPlugin, buildAssetUrl, loaderGuard, preprocessorGuard, sqliteGuardStep } from "./assets.ts"
 import { queryGuard, queryPlugin } from "./query.ts"
 import { wasmPlugin } from "./wasm.ts"
@@ -159,7 +159,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       wasmPlugin(hamur, assetUrl, "client"),
       buildAssetPlugin(hamur),
       ...plugins(hamur, "client", assetUrl),
-      importsPlugin(hamur.options.rootDir),
+      removedAliasPlugin(hamur.options.rootDir),
     ],
     publicPath: publicPath(hamur),
     metafile: true,

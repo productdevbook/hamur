@@ -639,6 +639,26 @@ export default { framework: "html", modules: [clientCss], build: { plugins: [${F
   expect(output()).not.toContain("Multiple files share the same output path")
 }, 60_000)
 
+test("in hamur dev's client bundler, an import hook's { files } names the file", async () => {
+  const { base, output } = await start({
+    "hamur.config.ts": `import swap from "./modules/swap.ts";\nexport default { framework: "html", modules: [swap] };\n`,
+    "modules/swap.ts": `import { addImportHook, createResolver } from "hamur/kit";\nconst r = createResolver(import.meta.url);\nexport default { meta: { name: "swap" }, setup() { addImportHook({ name: "swap", target: "client", filter: { id: { files: [r.resolve("../app/real.css")] } }, resolve: () => ({ path: r.resolve("../app/swapped.css") }) }); } };\n`,
+    "app/pages/styled.ts": `import "../real.css";\n\nexport default (): string => "<main>styled</main>";\n`,
+    "app/real.css": `.real{--real-mark:1}\n`,
+    "app/swapped.css": `.swapped{--swapped-mark:1}\n`,
+  })
+  expect((await fetch(`${base}/styled`, { headers: { accept: "text/html" } })).status).toBe(200)
+  const stylesheets = async () => {
+    const shell = await (await fetch(`${base}/_hamur/shell`)).text()
+    const sheets = [...shell.matchAll(/<link[^>]+href="([^"]+\.css)"/g)].map((match) => match[1]!)
+    return (
+      await Promise.all(sheets.map(async (href) => (await fetch(new URL(href, `${base}/_hamur/shell`))).text()))
+    ).join("\n")
+  }
+  const css = await until(stylesheets, (text) => text.includes("--swapped-mark"), "the hook's stylesheet", output)
+  expect(css).not.toContain("--real-mark")
+}, 60_000)
+
 const BLOCKED =
   'Blocked request. This host ("evil.example") is not allowed. Add it to devServer.allowedHosts in hamur.config.ts'
 

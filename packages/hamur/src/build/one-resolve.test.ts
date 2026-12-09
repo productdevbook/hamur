@@ -566,6 +566,76 @@ test(
   TIMEOUT,
 )
 
+const BEFORE_GUARD = new Set(["hamur-import-hooks", "hamur-import-map-externals", "hamur-env"])
+
+test(
+  "over the same tree written with #app/ specifiers and a stylesheet's @import \"#app/x.css\", no #app/ specifier crosses a Hamur onResolve of the client build, and the server's guard sees them",
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "hamur-one-resolve-"))
+    roots.push(root)
+    await write(root, {
+      "package.json": JSON.stringify({
+        name: "scale-200",
+        private: true,
+        type: "module",
+        imports: { "#app/*": "./app/*" },
+      }),
+      "hamur.config.ts": `export default { framework: "react" };\n`,
+      "app/pages/index.tsx": `import "#app/style.css";\n${pageSource(200).replace('"../tree/C0"', '"#app/tree/C0"')}`,
+      "app/style.css": `@import "#app/x.css";\nmain { color: red; }\n`,
+      "app/x.css": `.imported-through-app { color: blue; }\n`,
+    })
+    await generateTree(join(root, "app/tree"), 200)
+    for (let i = 0; i < 200; i++) {
+      const file = join(root, "app/tree", `C${i}.tsx`)
+      await writeFile(file, readFileSync(file, "utf8").replaceAll(`from "./C`, `from "#app/tree/C`))
+    }
+    await linkPackages(root)
+    const hamur = await createContext({ rootDir: root })
+    const { crossings } = await countCrossings(() => build(hamur))
+    const client = new Set(
+      crossings.filter((crossing) => crossing.plugin === "hamur-virtual-client").map((crossing) => crossing.build),
+    )
+    expect(client.size).toBeGreaterThan(0)
+    const crossed = crossings.filter(
+      (crossing) => crossing.hook === "onResolve" && HAMUR.test(crossing.plugin) && crossing.path.startsWith("#app/"),
+    )
+    expect(crossed.filter((crossing) => client.has(crossing.build))).toEqual([])
+    expect(crossed.some((crossing) => crossing.path === "#app/tree/C0")).toBe(true)
+    const css = await Array.fromAsync(new Bun.Glob("**/*.css").scan(join(root, ".output/public")))
+    const texts = await Promise.all(css.map((file) => Bun.file(join(root, ".output/public", file)).text()))
+    expect(texts.some((text) => text.includes("imported-through-app"))).toBe(true)
+  },
+  TIMEOUT,
+)
+
+test(
+  "an island imported as #app/islands/Counter crosses once and is replaced",
+  async () => {
+    const root = await stage("islands-html", {
+      "package.json": JSON.stringify({
+        name: "islands-hash",
+        private: true,
+        type: "module",
+        imports: { "#app/*": "./app/*" },
+      }),
+      "app/pages/hash.ts": `import Counter from "#app/islands/Counter"\nexport default function Hash(): string {\n  return \`<article>\${Counter.render({ start: 3, label: "Hash" })}</article>\`\n}\n`,
+    })
+    const hamur = await createContext({ rootDir: root })
+    const { crossings } = await countCrossings(() => build(hamur))
+    const crossed = crossings.filter(
+      (crossing) =>
+        crossing.hook === "onResolve" && HAMUR.test(crossing.plugin) && crossing.path === "#app/islands/Counter",
+    )
+    expect(crossed.length).toBe(1)
+    const server = await Array.fromAsync(new Bun.Glob("**/*.mjs").scan(join(root, ".output/server")))
+    const texts = await Promise.all(server.map((file) => Bun.file(join(root, ".output/server", file)).text()))
+    expect(texts.some((text) => /label:\s*"Hash"/.test(text))).toBe(true)
+    expect(texts.some((text) => text.includes('"islands/Counter"'))).toBe(true)
+  },
+  TIMEOUT,
+)
+
 /** Runs `fn` with a plugin just before the guard in each build that has one, which records each `onResolve` Bun makes there: what the old guard saw. */
 async function recordResolves(
   fn: () => Promise<unknown>,
@@ -574,8 +644,10 @@ async function recordResolves(
   const original = Bun.build.bind(Bun)
   const spy = spyOn(Bun, "build").mockImplementation(((config: Bun.BuildConfig) => {
     const plugins = config.plugins ?? []
-    const at = plugins.findIndex((plugin) => plugin.name === GUARD)
+    let at = plugins.findIndex((plugin) => plugin.name === GUARD)
     if (at === -1) return original(config)
+    // The guard's hooks are registered ahead of its run of plugins, merged with their neighbours'.
+    while (at > 0 && BEFORE_GUARD.has(plugins[at - 1]!.name)) at--
     const entry = {
       target: (plugins.some((plugin) => plugin.name === "hamur-virtual-client") ? "client" : "server") as BuildTarget,
       calls: [] as Bun.OnResolveArgs[],

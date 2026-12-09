@@ -22,6 +22,7 @@ import { isPlainObject, merge } from "../shared/merge.ts"
 import type { ConfigHead } from "../config/types.ts"
 import { finiteRouteRule, type RouteRule, type RouteRuleTable, type RuleEntry } from "../shared/route-rules.ts"
 import type { TransformOptions } from "../build/transform-chain.ts"
+import { checkImportHook, importHooksPlugin, type ImportHook } from "../build/import-hooks.ts"
 import type { AdapterBuildContext } from "../adapter/types.ts"
 import { RESERVED_DIRECTIVES } from "../app/island.ts"
 import { mapImport } from "../build/imports.ts"
@@ -265,6 +266,20 @@ function passes(path: string | undefined, include: RegExp | undefined, exclude: 
   return !(exclude && test(exclude)) && (!include || test(include))
 }
 
+/** `filter` with `include` and `exclude` in it, so Bun tests all three before it calls the plugin; `undefined` when they cannot share one pattern. */
+export function composedFilter(
+  filter: RegExp,
+  include: RegExp | undefined,
+  exclude: RegExp | undefined,
+): RegExp | undefined {
+  const parts = [filter, include, exclude].filter((part) => part !== undefined)
+  if (parts.some((part) => part.flags !== filter.flags || /\\[1-9]|\\k<|\(\?</.test(part.source))) return undefined
+  return new RegExp(
+    `^${include ? `(?=[\\s\\S]*?(?:${include.source}))` : ""}${exclude ? `(?![\\s\\S]*?(?:${exclude.source}))` : ""}[\\s\\S]*?(?:${filter.source})`,
+    filter.flags,
+  )
+}
+
 function filtered(plugin: BunPlugin, include: RegExp | undefined, exclude: RegExp | undefined): BunPlugin {
   return {
     ...plugin,
@@ -273,7 +288,10 @@ function filtered(plugin: BunPlugin, include: RegExp | undefined, exclude: RegEx
         get(target, key) {
           if (key === "onLoad") {
             return (constraints: PluginConstraints, callback: OnLoadCallback) => {
-              target.onLoad(constraints, (args) => (passes(args.path, include, exclude) ? callback(args) : undefined))
+              const filter = composedFilter(constraints.filter, include, exclude)
+              if (filter) target.onLoad({ ...constraints, filter }, callback)
+              else
+                target.onLoad(constraints, (args) => (passes(args.path, include, exclude) ? callback(args) : undefined))
               return proxy
             }
           }
@@ -319,6 +337,33 @@ export function addBunPlugin(plugin: BunPlugin, options: BunPluginOptions = {}):
     hamur.hooks.hook("build:client:config", (config) => void (config.plugins ??= []).push(added))
   }
   if (server) hamur.hooks.hook("build:server:config", (config) => void (config.plugins ??= []).push(added))
+}
+
+/** `hook` as one `onResolve` given as data: its `filter.id` is merged with the import hooks next to it into the fewest registrations. */
+export function addImportHook(hook: ImportHook): void {
+  const hamur = useHamur()
+  const name = (hook as { name?: unknown } | undefined)?.name
+  if (typeof name === "string" && /^[a-z0-9@][a-z0-9@/:._-]*$/.test(name) && name.startsWith("hamur:"))
+    throw new DiagnosticError("HAMUR_E1279", `hamur/kit: addImportHook name ${JSON.stringify(name)} is reserved`)
+  checkImportHook(hook)
+  const state = kitState(hamur)
+  if (state.importHooks.some((other) => other.name === hook.name))
+    throw new DiagnosticError("HAMUR_E1279", `hamur/kit: addImportHook ${JSON.stringify(hook.name)} is added twice`)
+  state.importHooks.push(hook)
+  const target = hook.target ?? "both"
+  if (target === "both" && !Object.isFrozen(hamur.options.build.plugins)) {
+    hamur.options.build.plugins.push(importHooksPlugin([hook]))
+    return
+  }
+  if (target !== "server") {
+    const plugin = importHooksPlugin([hook], "client")
+    kitState(hamur).clientPlugins.push(plugin)
+    hamur.hooks.hook("build:client:config", (config) => void (config.plugins ??= []).push(plugin))
+  }
+  if (target !== "client") {
+    const plugin = importHooksPlugin([hook], "server")
+    hamur.hooks.hook("build:server:config", (config) => void (config.plugins ??= []).push(plugin))
+  }
 }
 
 /** The one function that compiles an adapter's style blocks, read as `AdapterBuildContext.preprocessStyle`. */

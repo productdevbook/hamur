@@ -23,6 +23,7 @@ import { fromRealPath, namespaceFile, namespacePath, realPath } from "./paths.ts
 import { ENV_PRIVATE, ENV_PUBLIC } from "./env.ts"
 import { AUTHZ_POLICIES_MODULE } from "./authz.ts"
 import type { ChainStep } from "./transform-chain.ts"
+import { importHook, importTargets, withImportHooks, type ImportHook } from "./import-hooks.ts"
 import { VIRTUAL_NAMESPACE, virtualId, type BuildTarget } from "./vfs.ts"
 import type { ComponentEntry } from "../scan/components.ts"
 import { writeGenerated } from "./server-only-pages.ts"
@@ -420,18 +421,20 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       ...(target === "client" ? [...serverTemplates(), AUTHZ_POLICIES_MODULE] : []),
       ...deny.filter((entry) => typeof entry === "string"),
     ].map((name) => `${escape(name)}(?:/|$)`)
-    const stems = scanLoads
+    const files = scanLoads
       ? []
-      : stemsOf([
+      : [
           ...(hamur.adapter?.serverComponent ? componentFiles().keys() : []),
           ...(target === "server" ? [...islandFiles().keys(), ...internalFiles()] : []),
-        ])
+        ]
     const redirected = [
       ...(target === "server" || hamur.adapter?.clientComponent ? [`.*\\.client(?:\\.[^./\\\\]+)?$`] : []),
-      ...(stems.length ? [`.*(?:^|[\\\\/])(?:${stems.map(escape).join("|")})(?:\\.[^\\\\/]*)?$`] : []),
+      ...(files.length ? [importTargets(hamur, files, target)] : []),
     ]
+    // The server sees every `#` specifier: a file it refuses by importer may be loaded first through an allowed import, and no list of spellings covers every `imports` target.
+    const hashed = target === "server" ? "#" : "#server(?:/|$)|#hamur/"
     return new RegExp(
-      `^(?:(?![\\w@./])|node:|bun:|.*\\.server(?:\\.[^./\\\\]+)?$|${[...named, ...redirected].join("|")})`,
+      `^(?:${hashed}|node:|bun:|.*\\.server(?:\\.[^./\\\\]+)?$|${[...named, ...redirected].join("|")})`,
       "i",
     )
   }
@@ -1097,19 +1100,27 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     }
   }
 
-  const plugin: Bun.BunPlugin & { [SCAN]: ChainStep } = {
-    [SCAN]: importScan,
+  const resolved = ({ path, importer, resolveDir, kind }: Bun.OnResolveArgs) =>
+    RESOLVED_KINDS.has(kind)
+      ? (builtinStub(path, importer, kind) ?? bunResolves(path, check(path, importer, resolveDir)))
+      : undefined
+  const hooks = (): ImportHook[] => [
+    importHook({ name: "hamur:server-only-guard", filter: { id: (filter ??= resolveFilter()) }, resolve: resolved }),
+    ...deny.flatMap((entry, at): ImportHook[] =>
+      entry instanceof RegExp
+        ? [
+            {
+              name: `hamur:import-protection/${at}`,
+              filter: { id: new RegExp(entry.source, entry.flags.replace(/[gy]/g, "")) },
+              resolve: resolved,
+            },
+          ]
+        : [],
+    ),
+  ]
+  const guardPlugin: Bun.BunPlugin = {
     name: "hamur-server-only-guard",
     setup(build) {
-      const resolved = ({ path, importer, resolveDir, kind }: Bun.OnResolveArgs) =>
-        RESOLVED_KINDS.has(kind)
-          ? (builtinStub(path, importer, kind) ?? bunResolves(path, check(path, importer, resolveDir)))
-          : undefined
-      build.onResolve({ filter: (filter ??= resolveFilter()) }, resolved)
-      for (const entry of deny)
-        if (entry instanceof RegExp)
-          build.onResolve({ filter: new RegExp(entry.source, entry.flags.replace(/[gy]/g, "")) }, resolved)
-
       if (target === "server") {
         build.onLoad({ filter: /.*/, namespace: CLIENT_NAMESPACE }, async (args) => {
           const path = namespaceFile(rootDir, args.path)
@@ -1122,6 +1133,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       }
     },
   }
+  const plugin = Object.assign(withImportHooks(guardPlugin, hooks, target), { [SCAN]: importScan })
 
   return { plugin, functions, importScan, changed, ...(target === "client" ? { loadHeaders } : {}) }
 }

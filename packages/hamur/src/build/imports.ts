@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { isPlainObject } from "../shared/merge.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { importHook, withImportHooks } from "./import-hooks.ts"
 
 /** The conditions a target object is read with: Bun runs the build, and every Hamur bundle is ESM. */
 const CONDITIONS = new Set(["bun", "node", "import", "default"])
@@ -175,6 +176,19 @@ export function removedAliasError(specifier: string, importer: string | undefine
   const line = importer ? lineOf(importer, specifier) : undefined
   const at = shown ? `${shown}${line === undefined ? "" : `:${line}`} imports` : "Import of"
   return new Error(`${at} ${JSON.stringify(specifier)}; ${removedAlias(specifier)}`)
+}
+
+/** A `~/` or `@/` specifier fails with its file and line; the app's builds read a stylesheet's `@import`s in the chain step `hamur:css-imports`. */
+export function removedAliasPlugin(rootDir: string): Bun.BunPlugin {
+  return withImportHooks({ name: "hamur-imports", setup() {} }, [
+    importHook({
+      name: "hamur:removed-alias",
+      filter: { id: REMOVED_ALIAS },
+      resolve: ({ path, importer }) => {
+        throw removedAliasError(path, importer, rootDir)
+      },
+    }),
+  ])
 }
 
 /**

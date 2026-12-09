@@ -16,6 +16,7 @@ export {
 export type { DevMiddleware, DevMiddlewareOptions } from "./programmatic.ts"
 export type { PrerenderPage, PrerenderRun, PrerenderedPage } from "../build/prerender.ts"
 export type { RouteRecord } from "../scan/types.ts"
+export type { ImportHook, ImportTargets } from "../build/import-hooks.ts"
 export { group, index, prefix, route } from "./routes.ts"
 export { createRouteRules } from "../shared/route-rules.ts"
 export type { RouteRule, RouteRuleMatch, RouteRules } from "../shared/route-rules.ts"
@@ -26,6 +27,7 @@ export {
   addAdapter,
   addAppPlugin,
   addBunPlugin,
+  addImportHook,
   addIslandDirective,
   addLayout,
   addPage,

@@ -1,10 +1,11 @@
 import type { BunPlugin, ImportKind } from "bun"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, sep } from "node:path"
+import { importHook, withImportHooks } from "../build/import-hooks.ts"
 import { mapImport } from "../build/imports.ts"
 import { realPath } from "../build/paths.ts"
 
-const SCRIPT_KINDS = new Set<ImportKind>(["import-statement", "dynamic-import", "require-call"])
+const SCRIPT_KINDS: readonly ImportKind[] = ["import-statement", "dynamic-import", "require-call"]
 
 /**
  * Bun 1.4.5's dev bundler drops a stylesheet from the page when the page is requested while the stylesheet fails to build,
@@ -12,11 +13,12 @@ const SCRIPT_KINDS = new Set<ImportKind>(["import-statement", "dynamic-import", 
  * every `#` import, so a script's `#` import of a stylesheet resolves to a module in `dir` that imports the file by a relative path.
  */
 export function cssImportsPlugin(dir: string): BunPlugin {
-  return {
-    name: "hamur-css-imports",
-    setup(build) {
-      build.onResolve({ filter: /^#[^?]*\.css$/ }, ({ path, importer, kind }) => {
-        if (!SCRIPT_KINDS.has(kind) || !importer || path.endsWith(".module.css")) return undefined
+  return withImportHooks({ name: "hamur-css-imports", setup() {} }, [
+    importHook({
+      name: "hamur:dev-css-imports",
+      filter: { id: /^#[^?]*\.css$/, kind: SCRIPT_KINDS },
+      resolve: ({ path, importer }) => {
+        if (!importer || path.endsWith(".module.css")) return undefined
         const target = mapImport(path, dirname(importer))
         if (target === path) return undefined
         let css: string
@@ -33,7 +35,7 @@ export function cssImportsPlugin(dir: string): BunPlugin {
         if (!existsSync(proxy))
           writeFileSync(proxy, `import ${JSON.stringify(specifier.startsWith(".") ? specifier : `./${specifier}`)};\n`)
         return { path: proxy }
-      })
-    },
-  }
+      },
+    }),
+  ])
 }

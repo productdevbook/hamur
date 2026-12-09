@@ -1,5 +1,6 @@
 import type { BunPlugin } from "bun"
 import { basename, dirname, join, sep } from "node:path"
+import { importHook, withImportHooks } from "./import-hooks.ts"
 import { importName } from "../config/imports.ts"
 import { buildLogger } from "../log/index.ts"
 import { importPath, metafilePath, realPathOf } from "./paths.ts"
@@ -264,13 +265,19 @@ export function createVfs(options: VfsOptions): Vfs {
       return source(target, { id, path, importPath: (file) => importPath(path, file) })
     },
     plugin(target) {
-      return {
-        name: `hamur-virtual-${target}`,
-        setup(build) {
-          build.onResolve({ filter: /^#hamur\// }, ({ path: id }) => {
+      const hooks = [
+        importHook({
+          name: "hamur:virtual",
+          filter: { id: /^#hamur\// },
+          resolve: ({ path: id }) => {
             if (!sources.has(id)) throw unknownVirtualModule(id, [...sources.keys()], options.generator?.(id))
             return { path: vfs.path(id, target) }
-          })
+          },
+        }),
+      ]
+      const loads: Bun.BunPlugin = {
+        name: `hamur-virtual-${target}`,
+        setup(build) {
           build.onLoad(
             { filter: new RegExp(`^${escapeRegExp(dirOf(target))}[\\\\/]`), namespace: "file" },
             async ({ path }) => {
@@ -288,6 +295,7 @@ export function createVfs(options: VfsOptions): Vfs {
           )
         },
       }
+      return withImportHooks(loads, hooks, target)
     },
   }
   return vfs

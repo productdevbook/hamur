@@ -1,4 +1,5 @@
 import { basename, dirname, extname, join, relative, resolve } from "node:path"
+import { importHook, withImportHooks } from "./import-hooks.ts"
 import { shownPath } from "../config/errors.ts"
 import { buildLogger } from "../log/index.ts"
 import { parseMarkdownWith, type MarkdownDocument } from "../markdown/parse.ts"
@@ -36,25 +37,41 @@ const pageFiles = new WeakMap<RouteRecord[], Map<string, string>>()
  * Any other `.md` file is an import, loaded as `markdownImportModule` unless a user transform's `filter.id` matches it (that transform then gets the source); `with { type: "text" }` keeps its source text.
  */
 export function markdownPagePlugin(hamur: HamurContext): Bun.BunPlugin {
+  const read = createImportReader()
+  // Bun loads a file by its real path (`/private/var/…` for a root under `/var/…` on macOS), the routes hold it as the app gave it: each page file by both.
+  const pages = (): Map<string, string> => {
+    let files = pageFiles.get(hamur.routes)
+    if (!files)
+      pageFiles.set(
+        hamur.routes,
+        (files = new Map(
+          [...markdownPageFiles(hamur.routes)].flatMap((file): Array<[string, string]> => [
+            [realPath(file), file],
+            [file, file],
+          ]),
+        )),
+      )
+    return files
+  }
+  const hooks = [
+    importHook({
+      name: "hamur:markdown-pages",
+      filter: { id: /\.md$/ },
+      resolve: ({ path, importer, resolveDir, namespace }) => {
+        if (!read(importer, namespace, path)?.some((use) => use.type === "text")) return undefined
+        const file = resolveAsset(hamur, path, resolveDir)
+        if (!file || pages().has(file)) return undefined
+        return { path: namespacePath(hamur.options.rootDir, `${file}?raw`), namespace: QUERY_NAMESPACE }
+      },
+    }),
+  ]
+  return withImportHooks(loads(hamur, pages), hooks)
+}
+
+function loads(hamur: HamurContext, pages: () => Map<string, string>): Bun.BunPlugin {
   return {
     name: "hamur-markdown-pages",
     setup(build) {
-      const read = createImportReader()
-      // Bun loads a file by its real path (`/private/var/…` for a root under `/var/…` on macOS), the routes hold it as the app gave it: each page file by both.
-      const pages = (): Map<string, string> => {
-        let files = pageFiles.get(hamur.routes)
-        if (!files)
-          pageFiles.set(
-            hamur.routes,
-            (files = new Map(
-              [...markdownPageFiles(hamur.routes)].flatMap((file): Array<[string, string]> => [
-                [realPath(file), file],
-                [file, file],
-              ]),
-            )),
-          )
-        return files
-      }
       // Bun's resolver caches a directory's entries, so a page module written into .hamur/markdown after another was resolved there is not found: every one is written before the build resolves anything.
       const written = new Map<string, Promise<string>>()
       build.onStart(async () => {
@@ -66,12 +83,6 @@ export function markdownPagePlugin(hamur: HamurContext): Bun.BunPlugin {
           written.set(file, module)
         }
         await Promise.allSettled(written.values())
-      })
-      build.onResolve({ filter: /\.md$/ }, ({ path, importer, resolveDir, namespace }) => {
-        if (!read(importer, namespace, path)?.some((use) => use.type === "text")) return undefined
-        const file = resolveAsset(hamur, path, resolveDir)
-        if (!file || pages().has(file)) return undefined
-        return { path: namespacePath(hamur.options.rootDir, `${file}?raw`), namespace: QUERY_NAMESPACE }
       })
       build.onLoad({ filter: /\.md$/, namespace: "file" }, async ({ path }) => {
         const page = pages().get(path)

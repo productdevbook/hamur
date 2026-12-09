@@ -171,8 +171,23 @@ test("hamur build --trace writes every step in Chrome's trace event format, its 
   expect(uncovered).toBeLessThanOrEqual(Math.max(50, ((end - start) / 1000) * 0.03))
 
   const plugins = byName.get("client/bun-build")!.args.plugins as Record<string, Record<string, [number, number]>>
-  expect(plugins["hamur-imports"]).toBeDefined()
+  expect(plugins["hamur-import-hooks"]?.onResolve?.[0]).toBeGreaterThan(0)
   expect(Object.keys(byName.get("server/bun-build")!.args.plugins as object).length).toBeGreaterThan(0)
+  for (const step of ["client/bun-build", "server/bun-build"]) {
+    const args = byName.get(step)!.args as {
+      plugins: Record<string, Partial<Record<"onLoad" | "onResolve", [number, number]>>>
+      crossings: { onResolve: number; onLoad: number }
+      hooks: Record<string, [number, number, number]>
+    }
+    const calls = (kind: "onLoad" | "onResolve") =>
+      Object.values(args.plugins).reduce((sum, kinds) => sum + (kinds[kind]?.[0] ?? 0), 0)
+    expect(args.crossings, step).toEqual({ onResolve: calls("onResolve"), onLoad: calls("onLoad") })
+    expect(args.hooks["hamur:server-only-guard"], step).toHaveLength(3)
+    for (const [name, [matched, ran, answered]] of Object.entries(args.hooks)) {
+      expect(ran, name).toBeLessThanOrEqual(matched)
+      expect(answered, name).toBeLessThanOrEqual(ran)
+    }
+  }
 }, 240_000)
 
 test("without --trace there is no trace.json and report.json has its eight phases", async () => {
