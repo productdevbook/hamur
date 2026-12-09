@@ -117,9 +117,12 @@ browserDescribe("appId", () => {
           const app = url.pathname.startsWith("/a/") ? a : url.pathname.startsWith("/b/") ? b : undefined
           if (!app) return new Response("Not found", { status: 404 })
           const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer()
+          const headers = new Headers(request.headers)
+          // Bun's fetch decodes the body but keeps content-encoding, which the browser would decode again.
+          headers.delete("accept-encoding")
           return fetch(app.origin + url.pathname + url.search, {
             method: request.method,
-            headers: request.headers,
+            headers,
             body,
             redirect: "manual",
           })
