@@ -43,6 +43,7 @@ import { hasShellRule } from "../shared/shells.ts"
 import { ISR_SEED_PRESETS } from "../presets/isr-seeds.ts"
 import { EMBEDDED_KEY } from "../presets/embedded-key.ts"
 import { isrBypassToken } from "../presets/vercel-isr.ts"
+import { sharedClientFiles } from "../presets/static-routes.ts"
 import { findLayered, publicDirs, sourceDirs } from "./layers.ts"
 import { serverAssetsModule } from "./server-assets.ts"
 import { transportModule } from "./transport.ts"
@@ -230,13 +231,13 @@ function listenOption(hamur: HamurContext): string {
   return `${server.https ? `, https: ${q(server.https)}` : ""}${server.unix ? `, unix: ${q(server.unix)}` : ""}${protocols && server.http2 ? ", http2: true" : ""}${protocols && server.http3 ? ", http3: true" : ""}`
 }
 
-/** The bun entry registers the hashed assets as `routes`, which Bun answers before the handler runs; a build whose answers carry per-request layers (a policy, the request log, tracing, metrics, `Server-Timing`) keeps the handler's. */
+/** The bun entry registers the shared client files as `routes`, which Bun answers before the handler runs; a build whose answers carry per-request layers (a policy, the request log, tracing, metrics, `Server-Timing`) keeps the handler's. */
 function staticRoutesOption(hamur: HamurContext): string {
   const { preset, server, app } = hamur.options
   if (preset !== "bun" || server.csp || server.requestLog || server.tracing || server.metrics || server.serverTiming)
     return ""
   const rules = Object.keys(hamur.routeRules).length ? `, rules: ${routeRulesSource(hamur.routeRules)}` : ""
-  return `, staticRoutes: { dir: new URL("../public/", import.meta.url), table: new URL("./public-assets.json", import.meta.url), baseURL: ${q(app.baseURL)}, assetsPath: ${q(assetsPath(hamur))}, max: ${q(server.staticRoutesMax)}, securityHeaders: ${q(server.securityHeaders)}${rules} }`
+  return `, staticRoutes: { dir: new URL("../public/", import.meta.url), table: new URL("./public-assets.json", import.meta.url), files: ${q(sharedClientFiles(hamur.manifest, assetsPath(hamur)))}, baseURL: ${q(app.baseURL)}, assetsPath: ${q(assetsPath(hamur))}, max: ${q(server.staticRoutesMax)}, securityHeaders: ${q(server.securityHeaders)}${rules} }`
 }
 
 /** `awsLambda.streaming` for the aws-lambda entry. */

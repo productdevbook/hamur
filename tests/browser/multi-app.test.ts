@@ -117,12 +117,17 @@ browserDescribe("appId", () => {
           const app = url.pathname.startsWith("/a/") ? a : url.pathname.startsWith("/b/") ? b : undefined
           if (!app) return new Response("Not found", { status: 404 })
           const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer()
-          return fetch(app.origin + url.pathname + url.search, {
+          const answer = await fetch(app.origin + url.pathname + url.search, {
             method: request.method,
             headers: request.headers,
             body,
             redirect: "manual",
           })
+          // Bun's fetch decodes the body but keeps content-encoding, which the browser would decode again.
+          const headers = new Headers(answer.headers)
+          headers.delete("content-encoding")
+          headers.delete("content-length")
+          return new Response(answer.body, { status: answer.status, headers })
         },
       })
     }, SERVER_TIMEOUT)

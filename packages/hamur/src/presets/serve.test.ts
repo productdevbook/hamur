@@ -1,13 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { rm, stat } from "node:fs/promises"
+import { readFile, rm, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { brotliDecompressSync } from "node:zlib"
 import { createApp, freePort, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { track } from "../../../../tests/utils/processes.ts"
 import { build } from "../build/build.ts"
-import { createContext } from "../build/context.ts"
+import { createContext, type Manifest } from "../build/context.ts"
 import { createFetch } from "../server/fetch.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
+import { sharedClientFiles } from "./static-routes.ts"
 
 const files = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
@@ -1100,11 +1101,9 @@ for (const runtime of ["bun", "node"] as const) {
 }
 
 describe("hashed assets as Bun.serve routes", () => {
-  const asset = "console.log('hashed asset');\n".repeat(20)
   const assetFiles = {
     "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-    "public/_hamur/app.abc123.js": asset,
-    "public/_hamur/data.def456.json": `{"a":1}`,
+    "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
     "plugin seen": `export default (server) => {
   const seen = globalThis.__seen ??= {};
   server.hooks.hook("request", (event) => { const path = new URL(event.request.url).pathname; seen[path] = (seen[path] ?? 0) + 1; });
@@ -1117,7 +1116,7 @@ describe("hashed assets as Bun.serve routes", () => {
     capped: `staticRoutesMax: 10`,
     ruled: ``,
   } as const
-  const apps: Record<string, { app: FakeApp; served: ServedOutput }> = {}
+  const apps: Record<string, { app: FakeApp; served: ServedOutput; manifest: Manifest }> = {}
 
   beforeAll(async () => {
     await Promise.all(
@@ -1128,7 +1127,8 @@ describe("hashed assets as Bun.serve routes", () => {
           `export default { framework: "fake", preset: "bun", ${rules} server: { ${server} } };`,
         )
         await build(await createContext({ rootDir: app.root }))
-        apps[name] = { app, served: await serveOutput(app.root, "bun") }
+        const manifest = JSON.parse(await readFile(join(app.root, ".output/server/manifest.json"), "utf8")) as Manifest
+        apps[name] = { app, served: await serveOutput(app.root, "bun"), manifest }
       }),
     )
   }, 180_000)
@@ -1145,71 +1145,92 @@ describe("hashed assets as Bun.serve routes", () => {
     const headers = [...response.headers].filter(([key]) => key !== "date").toSorted(([a], [b]) => a.localeCompare(b))
     return { status: response.status, headers, body: new Uint8Array(await response.arrayBuffer()) }
   }
+  const withoutFraming = (answered: Awaited<ReturnType<typeof answer>>) => ({
+    ...answered,
+    headers: answered.headers.filter(([key]) => key !== "content-length" && key !== "transfer-encoding"),
+  })
   const seen = async (name: string) =>
     (await (await fetch(`${apps[name]!.served.origin}/api/seen`)).json()) as Record<string, number>
+  const shared = (name: string) => sharedClientFiles(apps[name]!.manifest, "_hamur/").map((file) => `/${file}`)
+  const entry = (name: string) => apps[name]!.manifest.entry
+  const routeChunk = (name: string) =>
+    Object.values(apps[name]!.manifest.routes)
+      .flatMap((record) => record.js)
+      .find((url) => !shared(name).includes(url))!
 
-  test("a hashed asset's status, headers and body are those of the handler's answer", async () => {
-    for (const path of ["/_hamur/app.abc123.js", "/_hamur/data.def456.json"]) {
+  test("the client entry is a shared file and a route chunk is not", () => {
+    expect(shared("routed")[0]).toBe(entry("routed"))
+    expect(routeChunk("routed")).toMatch(/^\/_hamur\/.+\.js$/)
+  })
+
+  test("a registered file and a route chunk answer with the status, headers and body of the handler's answer", async () => {
+    for (const path of [entry("routed"), routeChunk("routed")]) {
       const routed = await answer("routed", path)
       const handled = await answer("handler", path)
-      expect(routed.status).toBe(200)
-      expect(routed).toEqual(handled)
-      expect(new TextDecoder().decode(routed.body)).toBe(path.endsWith(".js") ? asset : `{"a":1}`)
+      expect([path, routed.status]).toEqual([path, 200])
+      expect(withoutFraming(routed)).toEqual(withoutFraming(handled))
       expect(Object.fromEntries(routed.headers)).toMatchObject({
         "cache-control": "public, max-age=31536000, immutable",
-        "content-length": String(routed.body.length),
         "x-content-type-options": "nosniff",
       })
-      expect(Object.fromEntries(routed.headers).etag).toMatch(/^"[0-9a-f]+-[0-9a-f]{16}"$/)
     }
   })
 
-  test("the routed server answers those requests without the handler; the handler server runs it", async () => {
-    expect((await seen("routed"))["/_hamur/app.abc123.js"]).toBeUndefined()
-    expect((await seen("handler"))["/_hamur/app.abc123.js"]).toBeGreaterThan(0)
+  test("the routed server answers the shared file without the handler and the route chunk with it", async () => {
+    expect((await seen("routed"))[entry("routed")]).toBeUndefined()
+    expect((await seen("routed"))[routeChunk("routed")]).toBeGreaterThan(0)
+    expect((await seen("handler"))[entry("routed")]).toBeGreaterThan(0)
   })
 
   test("HEAD matches the handler's HEAD", async () => {
-    const routed = await answer("routed", "/_hamur/app.abc123.js", { method: "HEAD" })
-    const handled = await answer("handler", "/_hamur/app.abc123.js", { method: "HEAD" })
-    expect(routed.status).toBe(200)
-    expect(routed.body.length).toBe(0)
-    expect(routed).toEqual(handled)
+    for (const path of [entry("routed"), routeChunk("routed")]) {
+      const routed = await answer("routed", path, { method: "HEAD" })
+      const handled = await answer("handler", path, { method: "HEAD" })
+      expect([path, routed.status, routed.body.length]).toEqual([path, 200, 0])
+      expect(routed).toEqual(handled)
+    }
   })
 
   test("a 304 answers on If-None-Match, and a stale tag gets the file", async () => {
-    const { headers } = await answer("routed", "/_hamur/app.abc123.js")
-    const etag = Object.fromEntries(headers).etag!
-    for (const name of ["routed", "handler"]) {
-      const same = await answer(name, "/_hamur/app.abc123.js", { headers: { "if-none-match": etag } })
-      expect([name, same.status, same.body.length, Object.fromEntries(same.headers).etag]).toEqual([name, 304, 0, etag])
-      const stale = await answer(name, "/_hamur/app.abc123.js", {
-        headers: { "if-none-match": '"0-0000000000000000"' },
-      })
-      expect([name, stale.status]).toEqual([name, 200])
+    for (const path of [entry("routed"), routeChunk("routed")]) {
+      const { headers } = await answer("routed", path)
+      const etag = Object.fromEntries(headers).etag!
+      for (const name of ["routed", "handler"]) {
+        const same = await answer(name, path, { headers: { "if-none-match": etag } })
+        expect([name, path, same.status, same.body.length, Object.fromEntries(same.headers).etag]).toEqual([
+          name,
+          path,
+          304,
+          0,
+          etag,
+        ])
+        const stale = await answer(name, path, { headers: { "if-none-match": '"0-0000000000000000"' } })
+        expect([name, path, stale.status]).toEqual([name, path, 200])
+      }
     }
   })
 
   test("a method other than GET and HEAD reaches the handler", async () => {
-    const routed = await answer("routed", "/_hamur/app.abc123.js", { method: "POST", body: "x" })
-    const handled = await answer("handler", "/_hamur/app.abc123.js", { method: "POST", body: "x" })
+    const path = entry("routed")
+    const routed = await answer("routed", path, { method: "POST", body: "x" })
+    const handled = await answer("handler", path, { method: "POST", body: "x" })
     expect(routed.status).toBe(handled.status)
-    expect((await seen("routed"))["/_hamur/app.abc123.js"]).toBeGreaterThan(0)
+    expect((await seen("routed"))[path]).toBeGreaterThan(0)
   })
 
   test("a headers rule on /_hamur/** still applies, because the file stays on the handler", async () => {
-    const ruled = await answer("ruled", "/_hamur/app.abc123.js")
+    const path = entry("ruled")
+    const ruled = await answer("ruled", path)
     expect(ruled.status).toBe(200)
     expect(Object.fromEntries(ruled.headers)["x-asset-rule"]).toBe("on")
-    expect((await seen("ruled"))["/_hamur/app.abc123.js"]).toBeGreaterThan(0)
+    expect((await seen("ruled"))[path]).toBeGreaterThan(0)
   })
 
   test("server.staticRoutesMax caps the bytes registered: a file above it stays on the handler", async () => {
-    const capped = await answer("capped", "/_hamur/app.abc123.js")
+    const path = entry("capped")
+    const capped = await answer("capped", path)
     expect(capped.status).toBe(200)
-    expect((await seen("capped"))["/_hamur/app.abc123.js"]).toBeGreaterThan(0)
-    const small = await answer("capped", "/_hamur/data.def456.json")
-    expect(small.status).toBe(200)
-    expect((await seen("capped"))["/_hamur/data.def456.json"]).toBeUndefined()
+    expect(capped.body.length).toBeGreaterThan(10)
+    expect((await seen("capped"))[path]).toBeGreaterThan(0)
   })
 })

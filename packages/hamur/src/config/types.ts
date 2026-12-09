@@ -599,7 +599,7 @@ export interface HamurConfig extends ModuleOptionsConfig {
     maxBodySize?: number
     /** Bytes of a request body the bun and node presets accept before the handler runs. Default 134217728. */
     maxRequestBodySize?: number
-    /** The most bytes of hashed build assets the bun preset registers as `Bun.serve` `routes`; `0` registers none. Default 52428800. */
+    /** The most bytes of the shared client files (the client entry and what every page loads) the bun preset registers as `Bun.serve` `routes`; every other file is served by the handler, and `0` registers none. Default 52428800. */
     staticRoutesMax?: number
     /** The bun and node presets serve HTTPS; each value is PEM text, or a path when it does not start with `-----BEGIN`. Env `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` win. */
     https?: { key: string; cert: string; ca?: string; passphrase?: string }
