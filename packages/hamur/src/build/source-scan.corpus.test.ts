@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
 import { SCRIPT_LOADERS } from "../scan/pages.ts"
-import { jsxOf, mask, parseImports } from "./source-scan.ts"
+import { jsxOf, mask } from "./source-scan.ts"
 
 const ROOT = join(import.meta.dir, "../../../..")
 const SOURCE = /\.(ts|tsx|js|jsx|mjs|mts)$/
-const RE_EXPORT = /(?<![\w$.])export(?:\s+type)?\s*(?:\*(?:\s*as\s+[\w$]+)?|\{[^{}]*\})\s*from\s*(["'])/g
+const STATIC = /(?<![\w$.])(import|export)(?![\w$])(?=([^"'`;()]*?)(["']))/g
 
 function files(dir: string, found: string[] = []): string[] {
   let names: string[]
@@ -39,11 +39,14 @@ function balanced(masked: string): boolean {
   return depth === 0
 }
 
+/** The specifier of each `import "…"`, `import … from "…"` and `export … from "…"` of masked code. */
 function staticSpecifiers(source: string, masked: string): Set<string> {
-  const found = new Set(parseImports(source, masked).map((statement) => statement.specifier))
-  for (const match of masked.matchAll(RE_EXPORT)) {
-    const open = match.index + match[0].length - 1
-    found.add(source.slice(open + 1, masked.indexOf(match[1]!, open + 1)))
+  const found = new Set<string>()
+  for (const match of masked.matchAll(STATIC)) {
+    const clause = match[2]!
+    if (!/(?<![\w$])from\s*$/.test(clause) && (match[1] === "export" || clause.trim() !== "")) continue
+    const open = match.index + match[0].length + clause.length
+    found.add(source.slice(open + 1, masked.indexOf(match[3]!, open + 1)))
   }
   return found
 }
