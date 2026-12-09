@@ -24,7 +24,7 @@ const COMPARATOR =
   /^\s*\.(?:not\.)?(toBeLessThan|toBeLessThanOrEqual|toBeGreaterThan|toBeGreaterThanOrEqual|toBeCloseTo)\(/
 const REAL_CLOCK = /\/\/\s*real clock:\s*\S/
 export const MESSAGE =
-  "asserts elapsed time; assert order or counts, use a fake clock, or say why a real clock is the behaviour under test"
+  "asserts elapsed time; assert order or counts, use a fake clock, or, when speed is the behaviour under test, put `// real clock: <reason>` on the line above"
 
 function closing(text: string, open: number): number {
   let depth = 0

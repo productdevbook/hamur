@@ -338,6 +338,7 @@ describe("performance", () => {
     expect(router.match(`/${segment}x.htm`)?.data).toBe("/:a-:b-:c")
     expect(router.match(`/${segment}x.html`)?.params).toEqual({ a: "a", b: "a", c: `${"a-".repeat(9_998)}x` })
     expect(router.match(`/${segment}%0A`)?.params).toEqual({ a: "a", b: "a", c: `${"a-".repeat(9_998)}\n` })
+    // real clock: linear time over a long segment is the behaviour under test; a backtracking match would not finish in the bound
     expect(performance.now() - start).toBeLessThan(500)
   })
 })

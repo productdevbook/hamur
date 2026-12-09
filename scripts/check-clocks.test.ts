@@ -29,7 +29,7 @@ test("a clock difference compared in an expect is reported with file:line and th
   })
   expect(checkClocks(root)).toEqual([{ file: "packages/x/src/a.test.ts", line: 3, detail: MESSAGE }])
   expect(MESSAGE).toBe(
-    "asserts elapsed time; assert order or counts, use a fake clock, or say why a real clock is the behaviour under test",
+    "asserts elapsed time; assert order or counts, use a fake clock, or, when speed is the behaviour under test, put `// real clock: <reason>` on the line above",
   )
 })
 
