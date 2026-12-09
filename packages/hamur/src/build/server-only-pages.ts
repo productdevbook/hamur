@@ -61,6 +61,30 @@ export async function prepareServerOnlyPages(hamur: HamurContext): Promise<void>
   prepared.set(hamur, pages)
 }
 
+/** The files of the pages built as server-only pages. */
+export function serverPageFiles(hamur: HamurContext): Set<string> {
+  return new Set(
+    records(hamur.routes)
+      .filter((route) => wrapsServerPage(hamur, route))
+      .map((route) => route.file),
+  )
+}
+
+/** Writes the browser module of each server-only MDX page among the saved `files` again with the headings and frontmatter they have now. */
+export async function refreshServerOnlyPages(hamur: HamurContext, files: string[]): Promise<void> {
+  const pages = prepared.get(hamur)
+  if (!pages) return
+  for (const route of records(hamur.routes)) {
+    if (!files.includes(route.file) || !wrapsServerPage(hamur, route) || !isMdxPage(route.file)) continue
+    try {
+      pages.set(route.file, await mdxMarkdownPage(hamur, route.file))
+    } catch {
+      continue // the server rebuild for the same save reports a page that does not compile
+    }
+    pageComponentFile(hamur, route, "client")
+  }
+}
+
 /** A server-only page needs the adapter's server-only component wrapper; html renders its pages on the server already. */
 export function checkServerOnlyPages(
   routes: RouteRecord[],
@@ -102,7 +126,8 @@ export function pageComponentFile(hamur: HamurContext, route: RouteRecord, targe
   )
   const q = JSON.stringify
   let own: string
-  if (target === "server") own = `export { meta } from ${q(importPath(path, route.file))};\n`
+  if (target === "server")
+    own = `export { meta${isMdxPage(route.file) ? ", markdownPage" : ""} } from ${q(importPath(path, route.file))};\n`
   else {
     const markdownPage = prepared.get(hamur)?.get(route.file)
     if (isMdxPage(route.file) && !markdownPage)
