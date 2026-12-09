@@ -66,4 +66,5 @@ test("pluginsFor keeps universal plugins and the target's own side", () => {
 test("pluginName drops the directory, the side and the extension", () => {
   expect(pluginName("/app/plugins/analytics.client.ts")).toBe("analytics")
   expect(pluginName("/app/plugins/auth.ts")).toBe("auth")
+  expect(pluginName("C:\\app\\plugins\\track.server.ts")).toBe("track")
 })

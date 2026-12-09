@@ -29,12 +29,22 @@ export function outboxRecord(mail: OutgoingMail): Record<string, unknown> {
   }
 }
 
+const COLON_TIME = /^(\d{4}-\d{2}-\d{2}T\d{2}):(\d{2}):/
+
+/** A time as an outbox file name writes it: the ISO form with `-` for `:`, which Windows does not allow in a name. */
+export const fileTime = (date: Date): string => date.toISOString().replaceAll(":", "-")
+
+/** Outbox file names oldest first by the time each starts with, written by `fileTime` or, in an older outbox, with colons. */
+export function byTime(names: readonly string[]): string[] {
+  const key = (name: string) => name.replace(COLON_TIME, "$1-$2-")
+  return names.toSorted((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0))
+}
+
 async function prune(dir: string, keep: number): Promise<void> {
   const names = await readdir(dir)
-  const stems = [
+  const stems = byTime([
     ...new Set(names.filter((name) => /\.(?:eml|json)$/.test(name)).map((name) => name.replace(/\.(?:eml|json)$/, ""))),
-  ]
-  stems.sort()
+  ])
   const old = stems.slice(0, Math.max(0, stems.length - keep))
   await Promise.all(
     old.flatMap((stem) =>
@@ -43,12 +53,12 @@ async function prune(dir: string, keep: number): Promise<void> {
   )
 }
 
-/** Each message as `<dir>/<ISO time>-<id>.eml` and `.json`, the newest `keep` pairs kept. */
+/** Each message as `<dir>/<fileTime>-<id>.eml` and `.json`, the newest `keep` pairs kept. */
 export function createOutbox(dir: string, keep = KEEP): MailSender {
   return {
     async send(mail) {
       await mkdir(dir, { recursive: true })
-      const stem = join(dir, `${mail.date.toISOString()}-${mail.id}`)
+      const stem = join(dir, `${fileTime(mail.date)}-${mail.id}`)
       await writeFile(`${stem}.eml`, mail.raw)
       await writeFile(`${stem}.json`, `${JSON.stringify(outboxRecord(mail), null, 2)}\n`)
       await prune(dir, keep)

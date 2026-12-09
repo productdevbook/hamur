@@ -3,12 +3,14 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { basename, extname, join, relative } from "node:path"
 import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
 import { shownPath } from "../config/errors.ts"
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { mapImport } from "./imports.ts"
 import { clientOutDir } from "./client.ts"
 import type { HamurContext } from "./context.ts"
 import { readImageMeta } from "./image-size.ts"
 import { namespaceFile, namespacePath } from "./paths.ts"
 import { createImportReader, importUses } from "./import-attributes.ts"
+import { publicFileAt } from "../kit/assets.ts"
 import { publicPath } from "./shared.ts"
 import { parseSvg } from "./svg.ts"
 import type { ChainStep } from "./transform-chain.ts"
@@ -81,6 +83,19 @@ export function resolveAsset(hamur: HamurContext, path: string, resolveDir: stri
   } catch {
     return undefined
   }
+}
+
+const CSS_ROOT = /^\/(?!\/)/
+
+/** A CSS `url()` that starts with one `/` names a file served from `publicDir`, a layer's or a `publicAssets` entry, and stays that URL below `app.baseURL`. */
+function publicCssUrl(hamur: HamurContext, path: string, importer: string, resolveDir: string): string | undefined {
+  if (publicFileAt(hamur, path)) return `${hamur.options.app.baseURL.replace(/\/+$/, "")}${path}`
+  if (resolveAsset(hamur, path, resolveDir)) return undefined
+  throw new DiagnosticError(
+    "HAMUR_E1349",
+    `url(${path}) names no file of public/; put the file at public${path}, or write a path relative to the stylesheet`,
+    importer ? { at: shownPath(hamur.options.rootDir, importer) } : undefined,
+  )
 }
 
 const CSS_RELATIVE = /^(?![a-zA-Z][a-zA-Z0-9+.-]*:|[/#]|\.\.?\/)/
@@ -159,6 +174,10 @@ export function assetPlugin(
         { filter: extensionFilter([...ASSET_EXTENSIONS, ...hamur.options.build.assetsInclude]) },
         async ({ path, resolveDir, kind, importer, namespace }) => {
           if (kind === "internal") {
+            if (CSS_ROOT.test(path)) {
+              const url = publicCssUrl(hamur, path, importer, resolveDir)
+              if (url !== undefined) return { path: url, external: true }
+            }
             const { file, bare } = resolveCssUrl(hamur, path, resolveDir)
             if (!file) return undefined
             const external = cssUrl && (await cssUrl(file))

@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { contentType } from "../shared/static.ts"
-import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
+import { createApp, linkPackages, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addTransform, defineModule, type TransformOptions } from "../kit/index.ts"
 import { build as buildOutput } from "./build.ts"
 import { loaderGuard } from "./assets.ts"
@@ -151,6 +151,69 @@ test("a CSS url() through package.json imports still resolves and is a hashed fi
     )
   ).join("\n")
   expect(urlOf(css, "big")).toMatch(/^\/_hamur\/big-[a-z0-9]+\.png$/)
+})
+
+async function clientCss(root: string): Promise<{ css: string; files: string[] }> {
+  const dir = join(root, ".output/public/_hamur")
+  const files = await readdir(dir)
+  const css = (
+    await Promise.all(files.filter((file) => file.endsWith(".css")).map((file) => Bun.file(join(dir, file)).text()))
+  ).join("\n")
+  return { css, files }
+}
+
+test("a CSS url(/…) that names a file of public/ stays its URL, is not hashed, and the file is served", async () => {
+  const app = await createApp(
+    {
+      "app/pages/index.ts": `import "../main.css";\nexport default () => "home";`,
+      "app/main.css": `@font-face{font-family:f;src:url(/fonts/a.woff2) format("woff2")}`,
+    },
+    `export default { framework: "fake", preset: "node" };`,
+  )
+  apps.push(app)
+  await Bun.write(join(app.root, "public/fonts/a.woff2"), bytes(20_000, 1))
+  const hamur = await createContext({ rootDir: app.root })
+  await buildOutput(hamur)
+  const { css, files } = await clientCss(app.root)
+  expect(css).toMatch(/url\("?\/fonts\/a\.woff2"?\)/)
+  expect(files.filter((file) => file.endsWith(".woff2"))).toEqual([])
+  const served = await serveOutput(app.root, "node")
+  try {
+    expect((await fetch(`${served.origin}/fonts/a.woff2`)).status).toBe(200)
+  } finally {
+    await served.stop()
+  }
+})
+
+test("a CSS url(/…) takes app.baseURL, and a publicAssets entry at its baseURL counts as public", async () => {
+  const app = await createApp(
+    {
+      "app/pages/index.ts": `import "../main.css";\nexport default () => "home";`,
+      "app/main.css": `.a{background:url(/x.png)}\n.b{background:url(/ext/y.png)}`,
+    },
+    `export default { framework: "fake", publicAssets: [{ dir: "extra", baseURL: "/ext/" }] };`,
+  )
+  apps.push(app)
+  await Bun.write(join(app.root, "public/x.png"), bytes(5_000, 2))
+  await Bun.write(join(app.root, "extra/y.png"), bytes(5_000, 3))
+  const hamur = await createContext({ rootDir: app.root, overrides: { app: { baseURL: "/docs/" } } })
+  await buildClient(hamur)
+  const { css, files } = await clientCss(app.root)
+  expect(css).toMatch(/url\("?\/docs\/x\.png"?\)/)
+  expect(css).toMatch(/url\("?\/docs\/ext\/y\.png"?\)/)
+  expect(files.filter((file) => file.endsWith(".png"))).toEqual([])
+})
+
+test("a CSS url(/…) that names no file of public/ fails the build and says where to put the file", async () => {
+  const app = await createApp({
+    "app/pages/index.ts": `import "./styles/root.css";\nexport default () => "home";`,
+    "app/pages/styles/root.css": `@font-face{font-family:f;src:url(/fonts/x.woff2)}`,
+  })
+  apps.push(app)
+  const hamur = await createContext({ rootDir: app.root })
+  await expect(buildClient(hamur)).rejects.toThrow(
+    "app/pages/styles/root.css: HAMUR_E1349 url(/fonts/x.woff2) names no file of public/; put the file at public/fonts/x.woff2, or write a path relative to the stylesheet",
+  )
 })
 
 test("a url() that does not resolve is left to Bun, which fails the build", async () => {

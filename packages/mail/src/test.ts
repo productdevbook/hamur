@@ -3,6 +3,7 @@ import { readdir, readFile, rm } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { useTestContext } from "hamur/test"
 import { useTestLoader } from "hamur/test/internal"
+import { byTime } from "./transports/outbox.ts"
 
 /** One `.json` of the outbox. */
 export interface MailRecord {
@@ -54,10 +55,9 @@ async function names(dir: string): Promise<string[]> {
 export async function sentMail(options?: SentMailOptions): Promise<MailRecord[]> {
   const dir = await outboxDir(options)
   return Promise.all(
-    (await names(dir))
-      .filter((name) => name.endsWith(".json"))
-      .sort()
-      .map(async (name) => JSON.parse(await readFile(join(dir, name), "utf8")) as MailRecord),
+    byTime((await names(dir)).filter((name) => name.endsWith(".json"))).map(
+      async (name) => JSON.parse(await readFile(join(dir, name), "utf8")) as MailRecord,
+    ),
   )
 }
 

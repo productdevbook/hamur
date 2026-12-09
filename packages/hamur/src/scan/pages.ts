@@ -9,6 +9,7 @@ import { scanParams } from "./params.ts"
 import { isReservedName, NO_IGNORE, type Ignore } from "./ignore.ts"
 import { MARKDOWN_EXTENSION, MDX_EXTENSION, mdxExportNames } from "./markdown-pages.ts"
 import { DiagnosticError } from "../shared/diagnostics.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 const IGNORED_FILE = /\.(test|spec)\.[^/]+$|\.d\.ts$/
@@ -34,7 +35,7 @@ function metadataNames(pages: Page[], rootDir: string | undefined): void {
   for (const page of pages) {
     const name = page.segments.at(-1)!
     if (!Object.hasOwn(METADATA_NAMES, name)) continue
-    const shown = rootDir ? relative(rootDir, page.file) : page.file
+    const shown = slashPath(rootDir ? relative(rootDir, page.file) : page.file)
     throw new ScanError(
       "HAMUR_E1001",
       `"${name}" is the name of a metadata file; ${METADATA_NAMES[name as keyof typeof METADATA_NAMES]} is a .png, .jpg, .jpeg or .gif file, and a generated one comes from @hamur/og-image or a handler route`,
@@ -348,7 +349,7 @@ function checkSlots(
 ): void {
   const shown = (rel: string) => {
     const file = join(pagesDir, rel)
-    return rootDir ? relative(rootDir, file) : file
+    return slashPath(rootDir ? relative(rootDir, file) : file)
   }
   const pageAt = (base: string) =>
     byLength.some(
@@ -438,7 +439,7 @@ const paramsOfSegments = (segments: Segment[]): string[] =>
 async function readPageLiterals(pages: Page[], rootDir: string | undefined): Promise<void> {
   for (const page of pages) {
     if (page.pathless) continue
-    const shown = rootDir ? relative(rootDir, page.file) : page.file
+    const shown = slashPath(rootDir ? relative(rootDir, page.file) : page.file)
     const source = await Bun.file(page.file).text()
     const literals = metaLiteralsOf(page.file, source, shown)
     if (
@@ -656,7 +657,7 @@ async function checkPageFiles(
 ): Promise<void> {
   const shown = (rel: string) => {
     const file = join(pagesDir, rel)
-    return rootDir ? relative(rootDir, file) : file
+    return slashPath(rootDir ? relative(rootDir, file) : file)
   }
   const pageAt = (base: string) =>
     extensions.some((extension) => fileSet.has(`${base}${extension}`) && !isLoadFile(`${base}${extension}`))
@@ -740,7 +741,7 @@ function routeBoundaries(
 ): Scanned {
   const shown = (rel: string) => {
     const file = join(pagesDir, rel)
-    return rootDir ? relative(rootDir, file) : file
+    return slashPath(rootDir ? relative(rootDir, file) : file)
   }
   const extensionOf = (rel: string) => byLength.find((ext) => rel.endsWith(ext) && !isLoadFile(rel))
   const pageAt = (base: string) =>
@@ -995,7 +996,10 @@ export async function scanPages({
   checkSlots(files, fileSet, byLength, pagesDir, rootDir)
   const boundaries = routeBoundaries(files, underscored, fileSet, conventions, pagesDir, rootDir, byLength)
   for (const rel of boundaries.meta.values())
-    await checkFolderConfig(join(pagesDir, rel), rootDir ? relative(rootDir, join(pagesDir, rel)) : join(pagesDir, rel))
+    await checkFolderConfig(
+      join(pagesDir, rel),
+      slashPath(rootDir ? relative(rootDir, join(pagesDir, rel)) : join(pagesDir, rel)),
+    )
   const boundaryFiles = new Set([
     ...boundaries.error.suffix.values(),
     ...boundaries["not-found"].suffix.values(),
@@ -1023,7 +1027,7 @@ export async function scanPages({
   for (const page of pages) {
     for (const matcher of Object.values(page.matchers ?? {})) {
       if (matchers.has(matcher)) continue
-      const shown = (file: string) => (rootDir ? relative(rootDir, file) : file)
+      const shown = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
       throw new ScanError(
         "HAMUR_E1041",
         `Unknown param matcher "${matcher}" in ${shown(page.file)} (no ${shown(join(paramsDirs[0]!, `${matcher}.ts`))})`,
@@ -1034,13 +1038,13 @@ export async function scanPages({
   for (const rel of files) {
     const orphan = claimed.has(rel)
       ? undefined
-      : orphanError(rel, rootDir ? relative(rootDir, join(pagesDir, rel)) : join(pagesDir, rel))
+      : orphanError(rel, slashPath(rootDir ? relative(rootDir, join(pagesDir, rel)) : join(pagesDir, rel)))
     if (orphan) throw orphan
   }
 
   for (const page of pages) {
     if (!page.pathless || files.some((rel) => rel.startsWith(`${page.key}/`))) continue
-    const shown = (file: string) => (rootDir ? relative(rootDir, file) : file)
+    const shown = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
     throw new ScanError(
       "HAMUR_E1042",
       `${shown(page.file)} is the layout of ${shown(join(pagesDir, page.key))}/, which does not exist`,
@@ -1087,7 +1091,7 @@ export async function scanPages({
 
   for (const { page, shape } of entries) {
     if (!page.slot) continue
-    const shown = (file: string) => (rootDir ? relative(rootDir, file) : file)
+    const shown = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
     if (page.intercept) {
       if (entries.some((entry) => !entry.page.slot && entry.shape === shape)) continue
       throw new ScanError("HAMUR_E1044", `${shown(page.file)} intercepts ${page.path}, which no page serves`)
@@ -1137,12 +1141,12 @@ export async function scanPages({
     const notFound = coveringBoundary(page.key, boundaries["not-found"])
     const pending = coveringBoundary(page.key, boundaries.pending)
     const template = boundaries.template.get(dirOf(page.key))
-    const shownFile = rootDir ? relative(rootDir, page.file) : page.file
+    const shownFile = slashPath(rootDir ? relative(rootDir, page.file) : page.file)
     const breaksOut = parentsOf(page.file, await Bun.file(page.file).text(), shownFile) === false
     if (breaksOut) {
       for (let ancestor = parentOf.get(page); ancestor; ancestor = parentOf.get(ancestor)) {
         if (!ancestor.pathless && indexOf(ancestor, page)) {
-          const shown = (file: string) => (rootDir ? relative(rootDir, file) : file)
+          const shown = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
           throw new ScanError(
             "HAMUR_E1047",
             `${shownFile} sets meta.parents: false, but it is the index of ${shown(ancestor.file)}, which would then answer ${page.path} as well (${shown(ancestor.file)} and ${shownFile}); an index page cannot break out of the page it is the index of`,
@@ -1158,7 +1162,7 @@ export async function scanPages({
     if (fields.entries && !/[:*]/.test(page.path.replace(/\\[\s\S]/g, "")))
       throw new ScanError(
         "HAMUR_E1048",
-        `${rootDir ? relative(rootDir, page.loader!) : page.loader} exports entries, but ${page.path} has no params`,
+        `${slashPath(rootDir ? relative(rootDir, page.loader!) : page.loader!)} exports entries, but ${page.path} has no params`,
       )
     const record: RouteRecord = {
       name,

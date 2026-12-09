@@ -3,6 +3,7 @@ import { InvalidPatternError, parsePattern } from "../router/pattern.ts"
 import { createRouter } from "../router/router.ts"
 import { ScanError } from "./pages.ts"
 import type { RouteRecord } from "./types.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 export interface ServerRouteRecord {
   name: string
@@ -149,7 +150,7 @@ export function ambiguousRoutes(pages: RouteRecord[], serverRoutes: ServerRouteR
     const page = byShape.get(shapeOf(route.path))
     if (!page) continue
     warnings.push(
-      `Server route ${relative(rootDir, route.file)} and page ${relative(rootDir, page.file)} share the path ${route.path}: GET requests accepting text/html render the page`,
+      `Server route ${slashPath(relative(rootDir, route.file))} and page ${slashPath(relative(rootDir, page.file))} share the path ${route.path}: GET requests accepting text/html render the page`,
     )
   }
   return warnings
@@ -170,7 +171,7 @@ export function revalidatePathClash(
     return match !== undefined && Object.keys(match.params).length === 0
   }
   const clash = (what: string, file: string) =>
-    `server.revalidate.path ${JSON.stringify(path)} is the path of the ${what} ${relative(rootDir, file)}; the revalidation endpoint answers first and would hide it. Set another path`
+    `server.revalidate.path ${JSON.stringify(path)} is the path of the ${what} ${slashPath(relative(rootDir, file))}; the revalidation endpoint answers first and would hide it. Set another path`
   for (const route of serverRoutes) if (exact(route.path, false)) return clash("server route", route.file)
   const visit = (records: RouteRecord[]): string | undefined => {
     for (const record of records) {

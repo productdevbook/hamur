@@ -508,6 +508,8 @@ jobs:
           done
       - name: Try them in new apps
         run: bun scripts/packed-apps.ts "$RUNNER_TEMP/tarballs"
+      - name: Try @hamur/content/qwik in a packed Qwik app
+        run: bun scripts/packed-content-qwik.ts "$RUNNER_TEMP/tarballs"
 
   tested:
     needs: [gate, static, check, check-macos, packed, workerd, wrangler-dev, conformance, browser, webkit]

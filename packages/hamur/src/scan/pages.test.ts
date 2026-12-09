@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { scanPages, scanRootNotFound } from "./pages.ts"
+import { buildPage, scanPages, scanRootNotFound } from "./pages.ts"
 import type { RouteRecord } from "./types.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
 
@@ -161,11 +161,12 @@ describe("errors", () => {
     await expect(pages(["users/[[id]]/index.tsx"])).resolves.toBeDefined()
   })
 
-  test("router syntax in a file name is a build error, not a param", async () => {
-    await expect(pages(["a:b.tsx"])).rejects.toThrow('Reserved character ":"')
-    await expect(pages(["**:x.tsx"])).rejects.toThrow("Reserved character")
-    await expect(pages(["x/[id]:y.tsx"])).rejects.toThrow("Reserved character")
-    await expect(pages(["what?.tsx"])).rejects.toThrow('Reserved character "?"')
+  test("router syntax in a file name is a build error, not a param, read from the name with no file on disk", () => {
+    const page = (rel: string) => () => buildPage(rel, ".tsx", join(tmpdir(), "app", "pages"), undefined)
+    expect(page("a:b.tsx")).toThrow('Reserved character ":"')
+    expect(page("**:x.tsx")).toThrow("Reserved character")
+    expect(page("x/[id]:y.tsx")).toThrow("Reserved character")
+    expect(page("what?.tsx")).toThrow('Reserved character "?"')
   })
 })
 

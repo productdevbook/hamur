@@ -37,7 +37,7 @@ const UNKNOWN_LIST =
   "?raw, ?url, ?inline, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm"
 
 interface Bundled {
-  css: string
+  text: string
   inputs: Map<string, string>
 }
 
@@ -56,8 +56,12 @@ const unchanged = async (bundled: Bundled): Promise<boolean> =>
     )
   ).every(Boolean)
 
+const isScript = (file: string): boolean => SCRIPT_EXTENSIONS.has(extname(file).slice(1).toLowerCase())
+
 async function run(hamur: HamurContext, file: string, shown: string): Promise<Bundled> {
-  const child = Bun.spawn([process.execPath, SUB_BUILD, JSON.stringify({ file, rootDir: hamur.options.rootDir })], {
+  const script = isScript(file)
+  const argument = JSON.stringify({ file, rootDir: hamur.options.rootDir, script, minify: !hamur.options.dev })
+  const child = Bun.spawn([process.execPath, SUB_BUILD, argument], {
     cwd: dirname(file),
     stdin: "ignore",
     stdout: "pipe",
@@ -68,29 +72,32 @@ async function run(hamur: HamurContext, file: string, shown: string): Promise<Bu
     new Response(child.stderr).text(),
     child.exited,
   ])
-  let answer: { css?: string; inputs?: string[]; error?: string } = {}
+  let answer: { text?: string; inputs?: string[]; error?: string } = {}
   try {
     answer = JSON.parse(text)
   } catch {}
-  if (code !== 0 || answer.css === undefined)
-    throw new Error(`${shown}: ${answer.error ?? (errors.trim() || `the CSS build exited with ${code}`)}`)
+  if (code !== 0 || answer.text === undefined)
+    throw new Error(
+      `${shown}: ${answer.error ?? (errors.trim() || `the ${script ? "script" : "CSS"} build exited with ${code}`)}`,
+    )
   const inputs = new Map<string, string>()
   for (const input of new Set([file, ...(answer.inputs ?? [])])) inputs.set(input, await hashOf(input).catch(() => ""))
-  return { css: answer.css, inputs }
+  return { text: answer.text, inputs }
 }
 
-/** The CSS bundler's text of `file`, minified; a `Bun.build` inside a plugin callback never settles (Bun 1.4.4), so a child process runs it. A cached text of a `.css` file is reused while every file the build read hashes as before; a Sass, Less or Stylus file is built each time, as its partials are not in the metafile. */
-async function bundleCss(hamur: HamurContext, file: string, shown: string): Promise<Bundled> {
-  if (extname(file).toLowerCase() !== ".css") return run(hamur, file, shown)
-  const cached = bundles.get(file)
+/** The bundler's text of `file`: a stylesheet as minified CSS, a script as one ES module for the browser, minified in a build; a `Bun.build` inside a plugin callback never settles (Bun 1.4.4), so a child process runs it. A cached text of a `.css` file or a script is reused while every file the build read hashes as before; a Sass, Less or Stylus file is built each time, as its partials are not in the metafile. */
+async function bundleFile(hamur: HamurContext, file: string, shown: string): Promise<Bundled> {
+  if (extname(file).toLowerCase() !== ".css" && !isScript(file)) return run(hamur, file, shown)
+  const key = `${hamur.options.dev ? "dev" : "build"}:${file}`
+  const cached = bundles.get(key)
   if (cached) {
     const entry = await cached.catch(() => undefined)
     if (entry && (await unchanged(entry))) return entry
   }
   const pending = run(hamur, file, shown)
-  if (bundles.get(file) === cached) bundles.set(file, pending)
+  if (bundles.get(key) === cached) bundles.set(key, pending)
   pending.catch(() => {
-    if (bundles.get(file) === pending) bundles.delete(file)
+    if (bundles.get(key) === pending) bundles.delete(key)
   })
   return pending
 }
@@ -174,13 +181,6 @@ export function queryPlugin(
         if (query.includes("&") && !(WORKERS.has(name) && (query === `${name}&url` || query === `${name}&inline`)))
           throw fail(importer, shown, "one query per import (?worker&url and ?worker&inline are the only pairs)")
         const extension = extname(file).slice(1).toLowerCase()
-        if ((name === "url" || name === "inline") && SCRIPT_EXTENSIONS.has(extension)) {
-          throw fail(
-            importer,
-            shown,
-            "a script has no URL until it is built; use ?worker&url for a worker or worklet, or ?raw for its text",
-          )
-        }
         if (name === "meta" && !META_EXTENSIONS.has(extension))
           throw fail(importer, shown, "?meta takes PNG, JPEG, GIF, WebP, AVIF or SVG files")
         if (name === "placeholder" && !PLACEHOLDER_EXTENSIONS.has(extension))
@@ -211,20 +211,21 @@ export function queryPlugin(
       })
 
       const bundled = async (file: string): Promise<string> => {
-        const { css, inputs } = await bundleCss(hamur, file, shownPath(rootDir, file))
+        const { text, inputs } = await bundleFile(hamur, file, shownPath(rootDir, file))
         const entry = queried(file)
         entry.inputs.clear()
         for (const input of inputs.keys()) entry.inputs.add(input)
-        return css
+        return text
       }
 
-      const cssFile = async (file: string): Promise<string> => {
-        const css = await bundled(file)
-        const target = join(buildDir, "query", sha256Hex(css), basename(file, extname(file)) + ".css")
+      const builtFile = async (file: string): Promise<string> => {
+        const text = await bundled(file)
+        const extension = isScript(file) ? ".js" : ".css"
+        const target = join(buildDir, "query", sha256Hex(text), basename(file, extname(file)) + extension)
         if (!(await Bun.file(target).exists())) {
           // The client and server builds write the same file at once; a rename never shows the other a partial one.
           const temporary = `${target}.${process.pid}-${Math.random().toString(36).slice(2)}.tmp`
-          await Bun.write(temporary, css)
+          await Bun.write(temporary, text)
           await rename(temporary, target)
         }
         return target
@@ -236,11 +237,11 @@ export function queryPlugin(
         const query = path.slice(at + 1)
         if (WORKERS.has(query.split("&")[0]!))
           return { contents: workerModule(hamur, file, query, target), loader: "js" }
-        const css = STYLE_EXTENSIONS.has(extname(file).toLowerCase())
+        const built = STYLE_EXTENSIONS.has(extname(file).toLowerCase()) || isScript(file)
         let value: string
         if (query === "raw") value = await Bun.file(file).text()
-        else if (query === "url") value = await url(css ? await cssFile(file) : file)
-        else if (css) value = await bundled(file)
+        else if (query === "url") value = await url(built ? await builtFile(file) : file)
+        else if (built) value = await bundled(file)
         else value = `data:${contentType(file)};base64,${Buffer.from(await Bun.file(file).bytes()).toString("base64")}`
         return { contents: `export default ${JSON.stringify(value)};`, loader: "js" }
       })

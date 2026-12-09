@@ -79,7 +79,7 @@ test("a script target, a glob without a file and a non-literal first argument ar
     ),
   ).toBeUndefined()
   expect(messages).toEqual([
-    `app/pages/x.ts:1:1: ${diagnostic("HAMUR_W1217", `new URL("./w.ts", import.meta.url): app/pages/w.ts is a script, which has no URL until it is built`)}`,
+    `app/pages/x.ts:1:1: ${diagnostic("HAMUR_W1217", `new URL("./w.ts", import.meta.url): app/pages/w.ts is a script, which has no URL until it is built; import it with ?url for its built file`)}`,
     "app/pages/x.ts:2:1: " +
       diagnostic("HAMUR_W1217", "new URL(`./none/${n}.png`, import.meta.url): app/pages/none/*.png matches no file"),
     "app/pages/x.ts:3:1: " +

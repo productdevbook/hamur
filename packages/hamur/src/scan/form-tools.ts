@@ -3,6 +3,7 @@ import { dirname, relative, sep } from "node:path"
 import { transpiledScripts } from "./page-meta.ts"
 import { ScanError } from "./pages.ts"
 import type { Layout, RouteRecord, ToolEntry } from "./types.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 const TOOLNAME = /\btoolname\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)'|\{\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`$\n]*)`)\s*\})/g
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
@@ -106,7 +107,7 @@ function chainsOf(
 /** The literal `toolname` attributes of each page's static import graph; a duplicate in one graph throws, a name that is also an `app/tools/` tool is returned as a warning. */
 export function checkFormTools({ rootDir, routes, layouts, appRoot, tools }: FormToolsInput): string[] {
   files.clear()
-  const shown = (occurrence: Occurrence) => `${relative(rootDir, occurrence.file)}:${occurrence.line}`
+  const shown = (occurrence: Occurrence) => `${slashPath(relative(rootDir, occurrence.file))}:${occurrence.line}`
   const all = new Map<string, Occurrence>()
   for (const { route, parents } of chainsOf(routes)) {
     const layout = layoutFileOf(route.file, layouts)
@@ -132,7 +133,7 @@ export function checkFormTools({ rootDir, routes, layouts, appRoot, tools }: For
     const tool = tools.find(({ name }) => name === occurrence.name)
     return tool
       ? [
-          `Form toolname "${occurrence.name}" (${shown(occurrence)}) has the name of the WebMCP tool ${relative(rootDir, tool.path)}; the browser keeps whichever registers first`,
+          `Form toolname "${occurrence.name}" (${shown(occurrence)}) has the name of the WebMCP tool ${slashPath(relative(rootDir, tool.path))}; the browser keeps whichever registers first`,
         ]
       : []
   })

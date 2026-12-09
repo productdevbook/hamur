@@ -55,8 +55,8 @@ test("mail:list and mail:message read the outbox, and a name outside it is refus
   const dev = await createContext({ rootDir: app.root, dev: true, overrides: { modules: [module] } })
   const dir = join(app.root, ".hamur/mail")
   await mkdir(dir, { recursive: true })
-  await writeFile(join(dir, "2026-12-03T10:00:00.000Z-1.json"), record("Welcome"))
-  await writeFile(join(dir, "2026-12-03T10:00:00.000Z-1.eml"), "Subject: Welcome\r\n")
+  await writeFile(join(dir, "2026-12-03T10-00-00.000Z-1.json"), record("Welcome"))
+  await writeFile(join(dir, "2026-12-03T10-00-00.000Z-1.eml"), "Subject: Welcome\r\n")
   await writeFile(join(app.root, "secret.json"), record("Outside"))
   await writeFile(join(app.root, "secret.eml"), "outside")
   const rpc = kitState(dev).devtools.rpc
@@ -81,7 +81,7 @@ test("the outbox pushes devtools:mail to the devtools sockets when a message lan
   const pushed: string[] = []
   kitState(dev).devChannel.broadcast = (text, to) => void pushed.push(`${to}:${text}`)
   const dir = join(app.root, ".hamur/mail")
-  await writeFile(join(dir, "2026-12-03T10:00:00.000Z-1.json"), record("Welcome"))
+  await writeFile(join(dir, "2026-12-03T10-00-00.000Z-1.json"), record("Welcome"))
   for (let wait = 0; wait < 40 && !pushed.length; wait++) await Bun.sleep(50)
   expect(pushed[0]).toStartWith('devtools:{"type":"custom","event":"devtools:mail"')
   expect(pushed[0]).toContain('"subject":"Welcome"')

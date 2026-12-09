@@ -8,7 +8,7 @@ import { parseFirst, position } from "./asset-url.ts"
 import { WORKER_PLACEHOLDER, withoutTrailer } from "./chunks.ts"
 import type { HamurContext } from "./context.ts"
 import { importScanOf } from "./import-guard.ts"
-import { fromRealPath, realPath } from "./paths.ts"
+import { fromRealPath, metafilePath, realPath } from "./paths.ts"
 import { SCRIPT_EXTENSIONS } from "./query.ts"
 import { basePublicPath, publicPath, runBuild } from "./shared.ts"
 import { applyEdits, closing, findCalls, mask, members, type Edit } from "./source-scan.ts"
@@ -250,9 +250,7 @@ export async function runWorkerBuild(
   const { rootDir } = hamur.options
   const output = await runBuild(config, "worker", hamur)
   const absolute = (input: string) =>
-    realPath(
-      [resolve(process.cwd(), input), resolve(rootDir, input)].find((path) => existsSync(path)) ?? resolve(input),
-    )
+    realPath([metafilePath(input), resolve(rootDir, input)].find((path) => existsSync(path)) ?? resolve(input))
   const inputs = Object.keys(output.metafile?.inputs ?? {})
     .filter((input) => !/^[\w-]+:/.test(input) || /^[A-Za-z]:[\\/]/.test(input))
     .map(absolute)

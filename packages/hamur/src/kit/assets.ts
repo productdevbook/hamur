@@ -214,6 +214,32 @@ export async function publicSources(hamur: HamurContext): Promise<Map<string, Pu
   return table
 }
 
+/** The file that `path` (below `app.baseURL`, starting with `/`) names in `public/` of the app or a layer, or in an `addPublicAssets` dir; `undefined` when none does. */
+export function publicFileAt(hamur: HamurContext, path: string): string | undefined {
+  const name = resolveStaticPath(path)
+  if (name === undefined) return undefined
+  const isFile = (file: string): boolean => {
+    try {
+      return statSync(file).isFile()
+    } catch {
+      return false
+    }
+  }
+  const segments = name.split("/")
+  for (const dir of publicDirs(hamur.options)) {
+    const file = join(dir, ...segments)
+    if (isFile(file)) return file
+  }
+  for (const { dir, baseURL } of assetState(hamur).dirs) {
+    if (!path.startsWith(baseURL) || path.length === baseURL.length) continue
+    const inside = resolveStaticPath(`/${path.slice(baseURL.length)}`)
+    if (inside === undefined) continue
+    const file = join(dir, ...inside.split("/"))
+    if (isFile(file)) return file
+  }
+  return undefined
+}
+
 /** One public file `hamur dev` serves; `path` is below `app.baseURL` and starts with `/`. */
 export interface DevPublicAsset {
   path: string

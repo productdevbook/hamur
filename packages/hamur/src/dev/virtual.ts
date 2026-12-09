@@ -1,6 +1,6 @@
 import { DiagnosticError } from "../shared/diagnostics.ts"
 import type { BunPlugin } from "bun"
-import { mkdirSync, realpathSync, renameSync } from "node:fs"
+import { mkdirSync, realpathSync } from "node:fs"
 import { dirname, join } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import {
@@ -26,6 +26,7 @@ import {
 } from "../build/modules.ts"
 import { unknownVirtualModule, unlistedGenerator, virtualFileName } from "../build/vfs.ts"
 import { realPathOf } from "../build/paths.ts"
+import { replaceFile } from "./replace-file.ts"
 import { serverIslandsImport, serverIslandsOption } from "../build/islands.ts"
 import { kitState } from "../kit/context.ts"
 import { modulePackages } from "../kit/module.ts"
@@ -418,7 +419,7 @@ export function createDevVirtual(
   async function writeFiles(files: Map<string, string>): Promise<void> {
     for (const [name, contents] of files) await Bun.write(join(staging, name), contents)
     for (const name of files.keys()) mkdirSync(dirname(join(dir, name)), { recursive: true })
-    for (const name of files.keys()) renameSync(join(staging, name), join(dir, name))
+    for (const [name, contents] of files) await replaceFile(join(staging, name), join(dir, name), contents)
     if (!files.has(TICK_FILE)) onWrite?.([...files.keys()].map((name) => join(dir, name)))
   }
 

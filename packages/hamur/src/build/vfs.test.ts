@@ -1,12 +1,22 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { dirname, join, relative } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
-import { createVfs, relativeImports, templateLoader, unlistedGenerator, virtualFileName, virtualName } from "./vfs.ts"
+import {
+  absoluteImport,
+  createVfs,
+  foldPath,
+  relativeImports,
+  templateLoader,
+  unlistedGenerator,
+  virtualFileName,
+  virtualMetafile,
+  virtualName,
+} from "./vfs.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -81,6 +91,61 @@ test("a virtual module loads at its path, so an app file and a package resolve f
   expect(map.sources.filter((source) => source.startsWith("/") || source.includes("hamur-virtual:"))).toEqual([])
   expect(virtualName(vfs.path("#hamur/entry", "server"))).toBe("hamur-virtual:#hamur/entry")
   expect(virtualName(join(root, "app/x.ts"))).toBeUndefined()
+})
+
+test("virtualName finds a path vfs.path gave in another spelling: through the root's real path, from the working directory", async () => {
+  const real = await tree({})
+  const link = `${real}-link`
+  await symlink(real, link, "junction")
+  dirs.push(link)
+  const vfs = createVfs({ buildDir: join(link, ".hamur"), rootDir: link })
+  vfs.set("#hamur/spelled", "export {};")
+  const path = vfs.path("#hamur/spelled", "client")
+  expect(virtualName(path)).toBe("hamur-virtual:#hamur/spelled")
+  expect(virtualName(join(real, ".hamur/virtual/client/spelled.ts"))).toBe("hamur-virtual:#hamur/spelled")
+  expect(virtualName(relative(process.cwd(), path))).toBe("hamur-virtual:#hamur/spelled")
+})
+
+test("a Windows path is one key in either slash and any case; a POSIX path is kept as written", () => {
+  expect(foldPath("D:\\TEMP~1\\AppData\\.hamur\\virtual\\client\\client-entry.ts", "\\")).toBe(
+    foldPath("d:/temp~1/appdata/.hamur/virtual/client/Client-Entry.ts", "\\"),
+  )
+  expect(foldPath("/App/.hamur/virtual/client/Entry.ts", "/")).toBe("/App/.hamur/virtual/client/Entry.ts")
+})
+
+test("a virtual entry's output is named hamur-virtual:<id> for a root as the OS temp dir spells it and for one through a link", async () => {
+  const given = await mkdtemp(join(tmpdir(), "hamur-vfs-"))
+  const link = `${await realpath(given)}-link`
+  await symlink(await realpath(given), link, "junction")
+  dirs.push(link, given)
+  for (const root of [given, link]) {
+    const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root })
+    vfs.set("#hamur/entry", "export default 1;\n")
+    const result = await Bun.build({
+      entrypoints: ["#hamur/entry"],
+      root,
+      outdir: join(root, "out"),
+      target: "browser",
+      metafile: true,
+      plugins: [vfs.plugin("client")],
+      throw: false,
+    })
+    expect(result.logs.filter((log) => log.level === "error").map(String)).toEqual([])
+    expect(Object.values(virtualMetafile(result.metafile!).outputs).map((output) => output.entryPoint)).toEqual([
+      "hamur-virtual:#hamur/entry",
+    ])
+  }
+})
+
+test("an import of a file on another Windows drive is not flagged, since no relative path reaches it", () => {
+  const from = "C:\\Temp\\APPDIR~1\\Local\\Temp\\hamur-app-x\\.hamur\\virtual\\client\\client-entry.ts"
+  const other = `import { mount } from "D:/a/hamur/hamur/packages/adapter-vue/src/runtime/client.ts";\nmount();\n`
+  const same = `import { x } from "C:/Temp/APPDIR~1/Local/Temp/hamur-app-x/app/x.ts";\nx();\n`
+  expect(absoluteImport(other, "ts", from)).toBeUndefined()
+  expect(absoluteImport(same, "ts", from)).toBe("C:/Temp/APPDIR~1/Local/Temp/hamur-app-x/app/x.ts")
+  expect(absoluteImport(`import { y } from "/app/y.ts";\ny();\n`, "ts", "/app/.hamur/virtual/client/a.ts")).toBe(
+    "/app/y.ts",
+  )
 })
 
 test("a production build warns once for a template that imports a file by its absolute path", async () => {

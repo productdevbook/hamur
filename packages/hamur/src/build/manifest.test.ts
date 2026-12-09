@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
-import { APP_MODULES_INPUT, CLIENT_ENTRY_INPUT, createManifest } from "./manifest.ts"
+import { APP_MODULES_INPUT, CLIENT_ENTRY_INPUT, createManifest, noVirtualOutput } from "./manifest.ts"
+import { createVfs, virtualKey } from "./vfs.ts"
 import { chunkClosure } from "../runtime/chunk-closure.ts"
 import type { RouteRecord } from "../scan/types.ts"
 
@@ -132,6 +133,30 @@ test.each([0, 16384])(
     )
   },
 )
+
+test("a client build with no output for a virtual entry names the key it looked up and each entry point Bun reported", () => {
+  const root = resolve("/no-output-app")
+  const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root })
+  vfs.set("#hamur/client-entry", "export {};")
+  const path = vfs.path("#hamur/client-entry", "client")
+  const elsewhere = resolve("/elsewhere/client-entry.ts")
+  const metafile = {
+    inputs: {},
+    outputs: {
+      "./a.js": { bytes: 1, inputs: {}, imports: [], exports: [], entryPoint: elsewhere },
+      "./b.js": { bytes: 1, inputs: {}, imports: [], exports: [], entryPoint: "hamur-virtual:#hamur/route-chunks" },
+      "./c.js": { bytes: 1, inputs: {}, imports: [], exports: [] },
+    },
+  } as unknown as Bun.BuildMetafile
+  const message = noVirtualOutput(metafile, CLIENT_ENTRY_INPUT)
+  expect(message).toStartWith(
+    "The client build produced no output for #hamur/client-entry: no output has the entry point hamur-virtual:#hamur/client-entry, whose path has the key ",
+  )
+  expect(message).toContain(virtualKey(path))
+  expect(message).toEndWith(
+    `; Bun reported the entry points ${elsewhere} (key ${virtualKey(elsewhere)}), hamur-virtual:#hamur/route-chunks.`,
+  )
+})
 
 describe("records of their own files and the chunk table", () => {
   type Outputs = Bun.BuildMetafile["outputs"]

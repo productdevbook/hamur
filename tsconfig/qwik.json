@@ -10,12 +10,16 @@
       "@qwik.dev/core/*": ["../packages/adapter-qwik/node_modules/@qwik.dev/core/*"],
       "hamur": ["../packages/hamur/src/index.ts"],
       "hamur/*": ["../packages/hamur/src/*/index.ts"],
+      "@hamur/content": ["../packages/content/src/index.ts"],
+      "@hamur/content/qwik": ["../packages/content/src/adapters/qwik.tsx"],
       "@hamur/adapter-qwik/manifest": ["../packages/adapter-qwik/src/manifest.ts"],
       "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"]
     }
   },
   "include": [
     "../packages/adapter-qwik/src",
+    "../packages/content/src/adapters/qwik*.tsx",
+    "../tests/fixtures/content-pages-qwik",
     "../apps/web/samples/qwik",
     "../tests/fixtures/conformance-qwik",
     "../tests/fixtures/typegen-solid/generated/types/assets.d.ts",

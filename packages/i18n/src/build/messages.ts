@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { readdir, readFile, realpath } from "node:fs/promises"
-import { basename, join, relative } from "node:path"
+import { basename, join, relative, sep } from "node:path"
 import { DiagnosticError, addBunPlugin, addTemplate, diagnostic, useLogger, type HamurContext } from "hamur/kit"
 import { compileCatalog, type CompiledCatalog } from "../compiler/compile.ts"
 import { CODE } from "../options.ts"
@@ -100,12 +100,15 @@ export interface MergedMessages {
   origin: Record<string, string>
 }
 
+/** A file from the root as a message or `origin` names it, with `/` on every platform. */
+const fromRoot = (rootDir: string, path: string): string => relative(rootDir, path).split(sep).join("/")
+
 /** The flattened messages of `files` (the highest priority first); a key in an earlier file wins. */
 export async function mergeLocaleFiles(files: string[], rootDir: string): Promise<MergedMessages> {
   const messages: Record<string, string> = {}
   const origin: Record<string, string> = {}
   for (const path of files) {
-    const file = relative(rootDir, path)
+    const file = fromRoot(rootDir, path)
     const text = await readFile(path, "utf8")
     let json: unknown
     try {
@@ -160,7 +163,7 @@ export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, ham
     options.locales.map((locale) => locale.code),
   )
   for (const path of ignored)
-    warn(`${relative(rootDir, path)} is ignored: "${basename(path, ".json")}" is not a locale code`)
+    warn(`${fromRoot(rootDir, path)} is ignored: "${basename(path, ".json")}" is not a locale code`)
   for (const { code } of options.locales) {
     if (!byCode.has(code)) warn(`no locales/${code}.json in the app or a layer; every key of ${code} falls back`)
   }
@@ -302,7 +305,7 @@ export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, ham
       const read = await readClientInputs(inputs, rootDir)
       if (read.dynamic) {
         warn(
-          relative(rootDir, read.dynamic.file) +
+          fromRoot(rootDir, read.dynamic.file) +
             ":" +
             read.dynamic.line +
             " uses a dynamic message key, so dropUnusedKeys is off for this build",
@@ -325,7 +328,7 @@ export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, ham
       const files = new Set([...made.shared.dynamic, ...[...made.routes.values()].flatMap((entry) => entry.dynamic)])
       for (const file of files)
         for (const { code } of options.locales)
-          warn(relative(rootDir, file) + " uses a dynamic message key; its route ships the full " + code + " catalog")
+          warn(fromRoot(rootDir, file) + " uses a dynamic message key; its route ships the full " + code + " catalog")
       return made
     })
     return planned

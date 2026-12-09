@@ -1,6 +1,7 @@
 import { join, relative } from "node:path"
 import { NO_IGNORE, type Ignore } from "./ignore.ts"
 import { listFiles, ScanError } from "./pages.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 export interface ComponentEntry {
   name: string
@@ -50,7 +51,7 @@ export async function scanServerComponents({
     if (existing)
       throw new ScanError(
         "HAMUR_E1102",
-        `Server-only component ${name} is defined twice: ${relative(rootDir, existing.file)} and ${relative(rootDir, file)}`,
+        `Server-only component ${name} is defined twice: ${slashPath(relative(rootDir, existing.file))} and ${slashPath(relative(rootDir, file))}`,
       )
     found.set(name, { name, file })
   }
@@ -87,13 +88,13 @@ export async function scanClientComponents({
     if (existing)
       throw new ScanError(
         "HAMUR_E1103",
-        `Component ${name} is defined twice: ${relative(rootDir, existing.file)} and ${relative(rootDir, file)}`,
+        `Component ${name} is defined twice: ${slashPath(relative(rootDir, existing.file))} and ${slashPath(relative(rootDir, file))}`,
       )
     const server = servers.get(name)
     if (server)
       throw new ScanError(
         "HAMUR_E1103",
-        `Component ${name} is defined twice: ${relative(rootDir, file)} and ${relative(rootDir, server.file)}`,
+        `Component ${name} is defined twice: ${slashPath(relative(rootDir, file))} and ${slashPath(relative(rootDir, server.file))}`,
       )
     clients.set(name, { name, file })
   }
@@ -126,20 +127,20 @@ export async function scanServerIslands({
     const extension = byLength.find((ext) => rel.endsWith(ext))
     if (!extension) continue
     const file = join(islandsDir, rel)
-    if (!enabled) throw new ScanError("HAMUR_E1104", `${relative(rootDir, file)} needs experimental.islands`)
+    if (!enabled) throw new ScanError("HAMUR_E1104", `${slashPath(relative(rootDir, file))} needs experimental.islands`)
     const name = componentName(rel.slice(0, -extension.length))
     if (!/^[A-Z][A-Za-z0-9]*$/.test(name)) continue
     if (name.length > MAX_ISLAND_NAME)
       throw new ScanError(
         "HAMUR_E1105",
         `the server island name ${name} has ${name.length} characters; the limit is ${MAX_ISLAND_NAME}`,
-        { at: relative(rootDir, file) },
+        { at: slashPath(relative(rootDir, file)) },
       )
     const existing = found.get(name)
     if (existing)
       throw new ScanError(
         "HAMUR_E1106",
-        `Server island ${name} is defined twice: ${relative(rootDir, existing.file)} and ${relative(rootDir, file)}`,
+        `Server island ${name} is defined twice: ${slashPath(relative(rootDir, existing.file))} and ${slashPath(relative(rootDir, file))}`,
       )
     found.set(name, { name, file })
   }
@@ -168,7 +169,7 @@ export async function scanComponents({
     if (existing)
       throw new ScanError(
         "HAMUR_E1103",
-        `Two components named "${name}": ${relative(componentsDir, existing.file)} and ${rel} in ${componentsDir}`,
+        `Two components named "${name}": ${slashPath(relative(componentsDir, existing.file))} and ${rel} in ${componentsDir}`,
       )
     found.set(name, { name, file })
   }

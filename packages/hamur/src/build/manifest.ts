@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto"
 import { readFile, stat } from "node:fs/promises"
-import { isAbsolute, join, relative, resolve } from "node:path"
+import { isAbsolute, join, relative } from "node:path"
 import type { SriAlgorithm } from "../config/types.ts"
 import type { Layout, RouteRecord } from "../scan/types.ts"
 import type { Manifest } from "./context.ts"
-import { realPath } from "./paths.ts"
+import { metafilePath, realPath } from "./paths.ts"
+import { VIRTUAL_NAMESPACE, virtualKey, virtualKeys } from "./vfs.ts"
 import { cssPrefix, DEFAULT_APP_ID } from "../shared/app-id.ts"
 
 // Bun reports metafile input paths relative to the process cwd, not to the `root` option.
@@ -12,6 +13,18 @@ export const CLIENT_ENTRY_INPUT = "hamur-virtual:#hamur/client-entry"
 export const APP_MODULES_INPUT = "hamur-virtual:#hamur/app-modules"
 export const ROUTE_CHUNKS_INPUT = "hamur-virtual:#hamur/route-chunks"
 export const ISLANDS_INPUT = "hamur-virtual:#hamur/islands"
+
+/** The error of a client build with no output for the virtual module `input`: the key its path is looked up by, and each entry point Bun reported with its key. */
+export function noVirtualOutput(metafile: Bun.BuildMetafile, input: string): string {
+  const id = input.slice(VIRTUAL_NAMESPACE.length + 1)
+  const keys = virtualKeys(id)
+  const reported = Object.values(metafile.outputs).flatMap(({ entryPoint }) =>
+    entryPoint === undefined
+      ? []
+      : [entryPoint.startsWith(`${VIRTUAL_NAMESPACE}:`) ? entryPoint : `${entryPoint} (key ${virtualKey(entryPoint)})`],
+  )
+  return `The client build produced no output for ${id}: no output has the entry point ${input}, whose path has the key ${keys.length ? keys.join(" or ") : "(none)"}; Bun reported the entry points ${reported.length ? reported.join(", ") : "(none)"}.`
+}
 
 export interface ManifestOptions {
   metafile: Bun.BuildMetafile
@@ -61,15 +74,13 @@ export function createManifest({
   for (const [path, output] of Object.entries(outputs)) {
     if (!output.entryPoint || !path.endsWith(".js")) continue
     byEntry.set(
-      output.entryPoint.startsWith("hamur-virtual:")
-        ? output.entryPoint
-        : realPath(resolve(process.cwd(), output.entryPoint)),
+      output.entryPoint.startsWith("hamur-virtual:") ? output.entryPoint : realPath(metafilePath(output.entryPoint)),
       path,
     )
   }
 
   const entry = stylesOnly ? "" : byEntry.get(CLIENT_ENTRY_INPUT)
-  if (entry === undefined) throw new Error("The client build produced no output for #hamur/client-entry.")
+  if (entry === undefined) throw new Error(noVirtualOutput(metafile, CLIENT_ENTRY_INPUT))
 
   const named = new Set<string>()
   const assets = (chunk: string) => {
@@ -80,7 +91,7 @@ export function createManifest({
   }
 
   const appChunk = byEntry.get(APP_MODULES_INPUT)
-  if (!appChunk) throw new Error("The client build produced no chunk for #hamur/app-modules.")
+  if (!appChunk) throw new Error(noVirtualOutput(metafile, APP_MODULES_INPUT))
   const app = assets(appChunk)
   const manifest: Manifest = {
     publicPath,
@@ -221,7 +232,7 @@ export function chunkSpecifiers(
   for (const [path, output] of Object.entries(metafile.outputs)) {
     if (!output.entryPoint || output.entryPoint.startsWith("hamur-virtual:") || !path.endsWith(".js")) continue
     const specifier = byURL.get(`${publicPath}${path.replace(/^\.\//, "")}`)
-    if (specifier) specifiers.set(realPath(resolve(process.cwd(), output.entryPoint)), specifier)
+    if (specifier) specifiers.set(realPath(metafilePath(output.entryPoint)), specifier)
   }
   return specifiers
 }
@@ -298,7 +309,7 @@ export function entryCssError(metafile: Bun.BuildMetafile, rootDir: string): str
   const inputs = metafile.inputs
   const shown = (input: string) => {
     if (/^[\w-]+:/.test(input) && !isAbsolute(input)) return input
-    const path = resolve(process.cwd(), input)
+    const path = metafilePath(input)
     const inRoot = relative(rootDir, path)
     return inRoot.startsWith("..") || isAbsolute(inRoot) ? path : inRoot.split("\\").join("/")
   }

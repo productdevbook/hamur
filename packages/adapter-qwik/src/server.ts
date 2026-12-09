@@ -5,6 +5,7 @@ import { manifest, publicPath } from "@hamur/adapter-qwik/manifest"
 import { appGlobal, cspHash, setAdapterInstance } from "hamur/adapter"
 import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/adapter"
 import { HamurQwikApp } from "./app.tsx"
+import { pushAppHost } from "./app-host.ts"
 import { renderBase } from "./base.ts"
 import { settleCaught, shownError } from "./boundary.tsx"
 import { headSeed } from "./head-entries.ts"
@@ -162,6 +163,7 @@ function toStream(ctx: RenderContext, head: string): Promise<ReadableStream<Uint
 export async function render(ctx: RenderContext): Promise<RenderResult> {
   await setAdapterInstance(ctx.app, null)
   assertSerializable(ctx.payload, ctx.url.pathname)
+  pushAppHost(ctx.head, true)
   if (ctx.route.meta.scripts === false) {
     const once = () => toText(ctx, { qwikLoader: "never", streaming: { outOfOrder: false } })
     return { body: await renderScriptFree(ctx, once, pageRefusal(ctx.url.pathname)) }

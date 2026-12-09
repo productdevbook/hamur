@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path"
 import type { BunPlugin } from "bun"
 import type { Adapter, AdapterBuildContext } from "hamur/adapter"
 import { addDevServerHandler, DiagnosticError, useHamur } from "hamur/kit"
+import type { RouteRecord } from "hamur/kit"
 import {
   builtClient,
   builtPublicPath,
@@ -11,6 +12,7 @@ import {
   mappingOf,
   setClientComponents,
   setMapping,
+  setPageFiles,
   setSourceDirs,
   type Segment,
 } from "./build-state.ts"
@@ -139,7 +141,23 @@ export function segmentsPlugin(ctx: AdapterBuildContext): BunPlugin {
   }
 }
 
+/** Every component file the route table names: pages, children, slots with their defaults and intercepts, and the files a record's boundaries, template and not-found point at. */
+export function routeFiles(routes: RouteRecord[], files = new Set<string>()): Set<string> {
+  for (const route of routes) {
+    for (const file of [route.file, route.template, route.error, route.pending, route.notFound, route.outletNotFound])
+      if (file) files.add(file)
+    routeFiles(route.children, files)
+    for (const slot of Object.values(route.slots ?? {})) {
+      if (slot.default) files.add(slot.default)
+      routeFiles(slot.routes, files)
+      routeFiles(slot.intercepts, files)
+    }
+  }
+  return files
+}
+
 export const qwikHooks: NonNullable<Adapter["hooks"]> = {
+  "pages:extend": (routes) => setPageFiles(useHamur().options.buildDir, routeFiles(routes)),
   "modules:done": () => {
     const { buildDir, srcDir, layers, dev, app } = useHamur().options
     setSourceDirs(buildDir, [srcDir, ...layers.map((layer) => layer.srcDir)])

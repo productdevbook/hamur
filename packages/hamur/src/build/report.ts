@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises"
-import { isAbsolute, join, relative, resolve } from "node:path"
-import { fromRealPath } from "./paths.ts"
+import { isAbsolute, join, relative } from "node:path"
+import { fromRealPath, metafilePath } from "./paths.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { sizeMeter, statFiles } from "./gzip-sizes.ts"
 import type { HamurContext } from "./context.ts"
@@ -119,7 +119,7 @@ export function moduleLabel(rootDir: string): (input: string) => string {
   const appPath = fromRealPath([rootDir])
   return (input) => {
     if (/^[\w-]+:/.test(input) && !isAbsolute(input)) return input
-    return relative(rootDir, appPath(resolve(process.cwd(), input)))
+    return relative(rootDir, appPath(metafilePath(input)))
       .split("\\")
       .join("/")
   }

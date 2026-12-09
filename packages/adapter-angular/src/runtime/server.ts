@@ -11,6 +11,7 @@ import { cspHash, publicError, setAdapterInstance } from "hamur/adapter"
 import type { ComponentRenderContext, RenderContext, RenderResult, RenderTree } from "hamur/adapter"
 import { isRedirect } from "hamur/app"
 import type { AppContext, HamurError } from "hamur/app"
+import { pushAppHost } from "../app-host.ts"
 import { HamurApp } from "../app.ts"
 import { createState, hamurProviders, islandHref, setupOf } from "../context.ts"
 import { boundaryKey, maskInPlace, shownError } from "../mask.ts"
@@ -163,6 +164,7 @@ async function renderTree(
 
 /** A throw no boundary caught fails the render, so the handler answers the error page with its status. */
 export async function render(ctx: RenderContext): Promise<RenderResult> {
+  pushAppHost(ctx.head, true)
   const parts = await renderTree(ctx.app, ctx, APP, ctx.nonce, ctx.route.meta.scripts === false)
   if (ctx.scriptHashes) for (const script of parts.scripts) ctx.scriptHashes.push(await cspHash(script))
   return {
