@@ -7,6 +7,7 @@ import {
   type NoSerialize,
   type QRL,
   type Signal,
+  Slot,
   component$,
   noSerialize,
   useComputed$,
@@ -15,6 +16,7 @@ import {
   useContextProvider,
   useServerData,
   useStore,
+  useTask$,
 } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
 import { publicError, routeBoundary } from "hamur/adapter"
@@ -24,7 +26,7 @@ import type { AppContext, ClearErrorOptions, ErrorPageProps } from "hamur/app"
 import { clientContext } from "./client-context.ts"
 import { HAMUR_BOUNDARY, HAMUR_ERROR, HAMUR_LEVEL, HAMUR_QWIK } from "./context.ts"
 import { type Context, contextOf } from "./routing.tsx"
-import { caughtBefore, recordCaught } from "./script-free.ts"
+import { caughtBefore, isScriptFree, recordCaught } from "./script-free.ts"
 import { type TreeStep, routeAt, treeAt } from "./store.ts"
 
 /** `clearError` of `hamur/app` as a QRL: on a resumed page it starts the app's client first. */
@@ -135,8 +137,19 @@ export function settleCaught(ctx: RenderContext, hasCaughtError: boolean): { err
 export const levelKey = (path: readonly TreeStep[], index: number): string =>
   [...path.map((step) => `${step.index}@${step.name}`), String(index)].join(".")
 
-/** The render error a level caught, shown by the route boundary or not-found component covering it; any other is thrown on to the boundary above. */
-export const RouteBoundary = component$((props: { path: TreeStep[]; index: number; error: unknown }) => {
+interface RouteBoundaryProps {
+  path: TreeStep[]
+  index: number
+  error: unknown
+  reset?: QRL<() => void>
+}
+
+/**
+ * The render error a level caught, shown by the route boundary or not-found component covering it; any other is thrown on to the
+ * boundary above. The level's `Catch`, which keeps showing its fallback for the same entry otherwise, is reset once the store
+ * holds another tree: the one `clearError` loads, so the page renders with its fresh data.
+ */
+export const RouteBoundary = component$((props: RouteBoundaryProps) => {
   const ctx = contextOf(useServerData<Context>("hamur"))
   if (!ctx) throw clientContext()
   const app = useContext(HAMUR_QWIK)
@@ -147,6 +160,11 @@ export const RouteBoundary = component$((props: { path: TreeStep[]; index: numbe
   const caught = entry && routeBoundary(ctx as RenderContext | ClientContext, entry as RenderEntry, error)
   if (!caught) throw error
   scope.value = caught.error
+  const failed = useConstant(() => app.tree)
+  const reset = props.reset
+  useTask$(({ track }) => {
+    if (track(() => app.tree) !== failed) void reset?.()
+  })
   const Boundary = caught.component as Component<Record<string, unknown>>
   return <Boundary error={caught.error} clearError={clearError} />
 })
@@ -185,7 +203,7 @@ const ErrorBoundaryHost = component$((props: ErrorBoundaryProps & { content?: JS
         <Fallback error={error} reset={reset} />
       ))}
     >
-      {props.content}
+      {props.content ?? <Slot />}
     </Catch>
   )
 })
@@ -193,14 +211,17 @@ const ErrorBoundaryHost = component$((props: ErrorBoundaryProps & { content?: JS
 /**
  * Shows `fallback` in place of its children when one of them throws in a render, a task or an event, on the server and in
  * the browser, through Qwik's `Catch`. On a page with no script it renders the fallback in place. A function over a
- * `component$` that gets the children as a prop: Qwik renders a component's unclaimed children anyway, and a fallback
- * rendered in place must not render the children that threw.
+ * `component$`: on a page with no script the children are a prop, as Qwik renders a component's unclaimed children anyway
+ * and a fallback rendered in place must not render the children that threw; elsewhere they are its slot, since a prop is
+ * serialized and a plain function component among the children (`Await`) cannot be.
  */
 export function ErrorBoundary(
   props: ErrorBoundaryProps & { children?: JSXChildren; key?: string | number | null },
 ): JSXOutput {
+  const served = useServerData<Context>("hamur")
   const { children, ...rest } = props
-  return <ErrorBoundaryHost {...rest} content={children} />
+  if (isServer && served && isScriptFree(served)) return <ErrorBoundaryHost {...rest} content={children} />
+  return <ErrorBoundaryHost {...rest}>{children}</ErrorBoundaryHost>
 }
 
 /** The `Catch` of a level whose route has a boundary, keyed by the entry so another page starts with none caught: it notes the error on the server and shows `RouteBoundary`. */
@@ -221,8 +242,8 @@ export function levelCatch(
         recordCaught(server, key, thrownOf(error))
         noteCaught(server, { by: "level", path, index, error: thrownOf(error) })
       })}
-      fallback$={$((error: Error) => (
-        <RouteBoundary path={path} index={index} error={error} />
+      fallback$={$((error: Error, reset: QRL<() => void>) => (
+        <RouteBoundary path={path} index={index} error={error} reset={reset} />
       ))}
     >
       {children}

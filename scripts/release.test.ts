@@ -14,6 +14,7 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { previewOptions, rebaseImportMeta, release, run } from "./release.ts"
 import { compatibleRange } from "../packages/hamur/src/shared/packages.ts"
+import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 
 const repo = resolve(import.meta.dir, "..")
 const own = (dir: string): string =>
@@ -176,6 +177,7 @@ test("the published hamur has no runtime export but still ships the runtime file
     [
       "asset-base",
       "build-id",
+      "chunk-closure",
       "client-bundle",
       "client",
       "config",
@@ -331,6 +333,10 @@ test("published packages have no dependencies, no devDependencies and an exact p
     expect(pkg.devDependencies).toBeUndefined()
   }
   expect(manifest("adapter-html").peerDependencies.hamur).toBe(`^${version}`)
+})
+
+test("every published package says in engines the Bun it needs", () => {
+  for (const dir of publishDirs) expect(manifest(basename(dir)).engines, basename(dir)).toEqual({ bun: `>=${MIN_BUN}` })
 })
 
 test("a published module keeps its adapter and library peers optional", () => {

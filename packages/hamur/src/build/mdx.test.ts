@@ -11,8 +11,15 @@ import type { RouteRecord } from "../scan/types.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import type { HamurContext } from "./context.ts"
 import { mdxModule, mdxStep } from "./mdx.ts"
-import { runChain, withChain } from "./transform-chain.ts"
+import { runChain, withChain, type ChainStep } from "./transform-chain.ts"
 import { callSiteStep } from "./call-sites.ts"
+import { assetUrlStep } from "./asset-url.ts"
+import { dynamicImportStep } from "./dynamic-import.ts"
+import { globStep } from "./glob.ts"
+import { pageComponentFile, refreshServerOnlyPages } from "./server-only-pages.ts"
+import { createRouteTable, loadModules, renderTree, type PageModule } from "../app/routes.ts"
+import { markdownPageOf } from "../app/markdown-page.ts"
+import { workerStep } from "./workers.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { kitState } from "../kit/context.ts"
@@ -392,7 +399,7 @@ test("frontmatter errors and MDX's own errors name the .mdx file, at the file's 
   const given = await app({})
   const file = given.file("app/pages/x.mdx")
   await expect(mdxModule(given.hamur, file, "---\n- a\n---\n", false)).rejects.toThrow(
-    new Error("app/pages/x.mdx:1: frontmatter must be a mapping (got array)"),
+    new Error(`app/pages/x.mdx:1: ${diagnostic("HAMUR_E1317", "frontmatter must be a mapping (got array)")}`),
   )
   const broken = "---\ntitle: X\n---\n\n# X\n\nText {1 +}\n"
   const error = await mdxModule(given.hamur, file, broken, false).catch((caught: Error) => caught)
@@ -519,4 +526,162 @@ test("a server-only MDX page gives the client build its frontmatter meta and the
     meta: { serverOnly: true },
     css: ["./page.css"],
   })
+})
+
+/** An app on the fake MDX adapter with `files`, its context built for dev or not, and `file`'s source put through `hamur:mdx` and the steps `make` returns. */
+async function throughSteps(
+  files: Record<string, string>,
+  file: string,
+  {
+    dev = false,
+    target = "client",
+    make,
+  }: { dev?: boolean; target?: "client" | "server"; make: (hamur: HamurContext) => ChainStep[] },
+): Promise<{ code: string; names: string[]; root: string; hamur: HamurContext }> {
+  const fake = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files })
+  fakes.push(fake)
+  await fake.write(
+    "node_modules/@hamur/adapter-fake/adapter.js",
+    FAKE_ADAPTER(`, mdx: { jsxImportSource: "react", page: () => "export default MDXContent;" }`),
+  )
+  await mkdir(join(fake.root, "node_modules/@mdx-js"), { recursive: true })
+  for (const name of PACKAGES)
+    await symlink(dirname(Bun.resolveSync(name, FIXTURE)), join(fake.root, "node_modules", name))
+  const hamur = await createContext({ rootDir: fake.root, dev })
+  const path = join(fake.root, file)
+  const source = await Bun.file(path).text()
+  const seen = [mdxStep(hamur, target), ...make(hamur)].filter((step) => step.sees(path, "file", false))
+  const ctx = { id: path, path, namespace: "file", loader: "jsx" as const, target, dev, rootDir: fake.root, source }
+  const out = await runChain(seen, source, ctx)
+  return { code: out!.code, names: seen.map((step) => step.name), root: fake.root, hamur }
+}
+
+const GLOB_IMPORT = /import __hamurGlob0 from ("[^"]*");/
+
+test("hamur:glob rewrites import.meta.glob in an .mdx file, in a build and in dev", async () => {
+  const files = {
+    "app/pages/docs/a.mdx": "# A\n",
+    "app/pages/docs/b.mdx": 'export const pages = import.meta.glob("./*.mdx")\n\n# B\n',
+  }
+  const built = await throughSteps(files, "app/pages/docs/b.mdx", { make: (hamur) => [globStep(hamur)] })
+  expect(built.names).toEqual(["hamur:mdx", "hamur:glob"])
+  expect(GLOB_IMPORT.exec(built.code)?.[1]).toStartWith('"#hamur/glob/')
+  expect(built.code).not.toContain("import.meta.glob")
+  const dev = await throughSteps(files, "app/pages/docs/b.mdx", { dev: true, make: (hamur) => [globStep(hamur)] })
+  expect(GLOB_IMPORT.exec(dev.code)?.[1]).toContain("/dev/glob/")
+  expect(dev.code).not.toContain("import.meta.glob")
+})
+
+test("hamur:dynamic-import rewrites an import() with an expression in an .mdx file", async () => {
+  const out = await throughSteps(
+    {
+      "app/parts/loc.mdx": "export const load = (lang) => import(`./loc/${lang}.json`)\n\n# Loc\n",
+      "app/parts/loc/en.json": "{}",
+    },
+    "app/parts/loc.mdx",
+    { make: (hamur) => [dynamicImportStep(hamur, "client")] },
+  )
+  expect(out.names).toEqual(["hamur:mdx", "hamur:dynamic-import"])
+  expect(out.code).toContain('__hamurDynamicImport(import.meta.glob("./loc/*.json"),')
+})
+
+test("hamur:worker rewrites new Worker(new URL(...)) in an .mdx file of the client build", async () => {
+  const out = await throughSteps(
+    {
+      "app/parts/w.mdx": 'export const worker = new Worker(new URL("./w.ts", import.meta.url))\n\n# W\n',
+      "app/parts/w.ts": "postMessage(1)",
+    },
+    "app/parts/w.mdx",
+    { make: (hamur) => [workerStep(hamur)] },
+  )
+  expect(out.names).toEqual(["hamur:mdx", "hamur:worker"])
+  expect(out.code).toMatch(/new Worker\("__HAMUR_WORKER_[0-9a-f]{8}__", \{ type: "module" \}\)/)
+})
+
+test("hamur:asset-url rewrites new URL(..., import.meta.url) in an .mdx file", async () => {
+  const out = await throughSteps(
+    { "app/parts/a.mdx": 'export const icon = new URL("./a.png", import.meta.url)\n\n# A\n', "app/parts/a.png": "x" },
+    "app/parts/a.mdx",
+    { make: (hamur) => [assetUrlStep(hamur, "client", async () => "/_hamur/a.png")] },
+  )
+  expect(out.names).toEqual(["hamur:mdx", "hamur:asset-url"])
+  expect(out.code).toContain('new URL("/_hamur/a.png", __hamurAssetBase())')
+})
+
+test("a server-only MDX page's browser module carries its markdownPage and none of its code, and its client render tree gives it", async () => {
+  const fake = await createApp({
+    "app/pages/index.ts": `export default () => "home";`,
+    "app/pages/guide.mdx":
+      '---\ntitle: Guide\nmeta:\n  serverOnly: true\n---\n\nimport { Box } from "../components/Box.js"\n\n# Guide\n\n<Box>MDX_PAGE_CODE_MARKER</Box>\n\n## Install it\n',
+    "app/pages/plain.ts": `export const meta = { serverOnly: true };\nexport default () => "plain";`,
+  })
+  fakes.push(fake)
+  await fake.write(
+    "node_modules/@hamur/adapter-fake/adapter.js",
+    FAKE_ADAPTER(
+      `, mdx: { jsxImportSource: "react", page: () => "export default MDXContent;" }, serverComponent: { module: () => ({ contents: "export default 1;\\n", extension: ".js" }) }`,
+    ),
+  )
+  await mkdir(join(fake.root, "node_modules/@mdx-js"), { recursive: true })
+  for (const name of PACKAGES)
+    await symlink(dirname(Bun.resolveSync(name, FIXTURE)), join(fake.root, "node_modules", name))
+  const hamur = await createContext({ rootDir: fake.root })
+  const route = hamur.routes.find((candidate) => candidate.path === "/guide")!
+  const text = await Bun.file(pageComponentFile(hamur, route, "client")).text()
+  expect(text).not.toContain("MDX_PAGE_CODE_MARKER")
+  expect(text).not.toContain("Box")
+  const headings = [
+    { depth: 1, id: "guide", text: "Guide" },
+    { depth: 2, id: "install-it", text: "Install it" },
+  ]
+  const file = pageComponentFile(hamur, route, "client")
+  const loaded = (await import(file)) as PageModule
+  expect(loaded.markdownPage).toEqual({
+    frontmatter: { title: "Guide", meta: { serverOnly: true } },
+    headings,
+    toc: [{ id: "install-it", text: "Install it", depth: 2, children: [] }],
+  })
+  const table = createRouteTable([{ name: "guide", path: "/guide", children: [], component: async () => loaded }])
+  const match = table.match("/guide")!
+  expect(markdownPageOf(renderTree(match, await loadModules(match.chain)))).toEqual(loaded.markdownPage)
+  const plain = hamur.routes.find((candidate) => candidate.path === "/plain")!
+  expect(await Bun.file(pageComponentFile(hamur, plain, "client")).text()).not.toContain("markdownPage")
+})
+
+test("a saved server-only MDX page gets its headings and frontmatter in its browser module again, and a page that does not compile keeps the last ones", async () => {
+  const guide = (label: string, second: string) =>
+    `---\nlabel: ${label}\nmeta:\n  serverOnly: true\n---\n\n# Guide\n\n## Install it\n\n## ${second}\n`
+  const fake = await createApp({
+    "app/pages/index.ts": `export default () => "home";`,
+    "app/pages/guide.mdx": guide("one", "Run it"),
+  })
+  fakes.push(fake)
+  await fake.write(
+    "node_modules/@hamur/adapter-fake/adapter.js",
+    FAKE_ADAPTER(
+      `, mdx: { jsxImportSource: "react", page: () => "export default MDXContent;" }, serverComponent: { module: () => ({ contents: "export default 1;\\n", extension: ".js" }) }`,
+    ),
+  )
+  await mkdir(join(fake.root, "node_modules/@mdx-js"), { recursive: true })
+  for (const name of PACKAGES)
+    await symlink(dirname(Bun.resolveSync(name, FIXTURE)), join(fake.root, "node_modules", name))
+  const hamur = await createContext({ rootDir: fake.root, dev: true })
+  const route = hamur.routes.find((candidate) => candidate.path === "/guide")!
+  const client = pageComponentFile(hamur, route, "client")
+  expect(await Bun.file(pageComponentFile(hamur, route, "server")).text()).toContain(
+    "export { meta, markdownPage } from",
+  )
+  expect(await Bun.file(client).text()).toContain('"label":"one"')
+  expect(await Bun.file(client).text()).toContain('"text":"Run it"')
+
+  await fake.write("app/pages/guide.mdx", guide("two", "Run it twice"))
+  await refreshServerOnlyPages(hamur, [route.file])
+  const written = await Bun.file(client).text()
+  expect(written).toContain('"label":"two"')
+  expect(written).toContain('"text":"Run it twice"')
+  expect(written).not.toContain('"text":"Run it"')
+
+  await fake.write("app/pages/guide.mdx", `${guide("three", "Run it")}\n<Unclosed\n`)
+  await refreshServerOnlyPages(hamur, [route.file])
+  expect(await Bun.file(client).text()).toBe(written)
 })

@@ -1,15 +1,6 @@
 import { expect, test } from "bun:test"
+import { stepsOf } from "../../../../tests/utils/steps.ts"
 import { toRecord } from "./entries.ts"
-
-const fastest = (run: () => void) => {
-  let best = Infinity
-  for (let i = 0; i < 7; i++) {
-    const start = performance.now()
-    run()
-    best = Math.min(best, performance.now() - start)
-  }
-  return best
-}
 
 test("a name seen once is a value, twice an array, in entry order", () => {
   expect(
@@ -64,16 +55,11 @@ test("a value that is itself an array stays one value until the name repeats", (
   expect(first).toEqual([1])
 })
 
-test("one name repeated 200 000 times is linear", () => {
+test("one name repeated 200 000 times is linear", async () => {
   const entries = (count: number): [string, string][] => Array.from({ length: count }, (_, i) => ["a", String(i)])
   const small = entries(20_000)
   const large = entries(200_000)
   expect((toRecord(large).a as string[]).length).toBe(200_000)
-  // Ten small runs do the work of one large run, so the ratio is about 1 when linear and about 10 when quadratic, and the timer noise on a sub-millisecond run cancels.
-  const ratio =
-    fastest(() => toRecord(large)) /
-    fastest(() => {
-      for (let i = 0; i < 10; i++) toRecord(small)
-    })
-  expect(ratio).toBeLessThan(4)
+  const ratio = (await stepsOf(() => toRecord(large))) / (await stepsOf(() => toRecord(small)))
+  expect(ratio).toBeLessThan(11)
 })

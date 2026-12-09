@@ -8,6 +8,7 @@ import { startSchedules, type ScheduledTask } from "../server/cron.ts"
 import { useLogger } from "../server/event.ts"
 import { isReadyBody } from "../server/handler.ts"
 import { runScheduled } from "../server/task.ts"
+import { nodeRefusal } from "../shared/runtimes.ts"
 import type { AppHandler, EntryHandler } from "./bun.ts"
 import { bounded, drainOnSignal, isMain } from "./drain.ts"
 import {
@@ -296,6 +297,14 @@ function createNodeServer(listener: RequestListener, options: NodeServerOptions,
   return server
 }
 
+/** Prints the refusal of a Node older than the minimum and exits with 1, before anything listens. */
+export function refuseOldNode(version: string = process.versions.node): void {
+  const refusal = nodeRefusal(version)
+  if (!refusal) return
+  process.stderr.write(`${refusal.message}\n`)
+  process.exit(1)
+}
+
 /** Starts a `node:http` (`node:https` with `tls`) server on `PORT || 3000` and `HOST` or on a Unix socket, with keep-alive above common load balancer idle timeouts. */
 export function listenNode(
   listener: RequestListener,
@@ -353,6 +362,7 @@ function stoppable(server: Server, sockets: ReturnType<typeof nodeWebSockets>, b
  * it is the primary that forks the workers, and each worker listens. An `import` only gets `fetch`.
  */
 export default function serve(handler: AppHandler, options: NodeEntryOptions = {}) {
+  if (isMain()) refuseOldNode()
   const size =
     isMain() && cluster.isPrimary ? clusterSize(process.env.HAMUR_CLUSTER_WORKERS, options.node?.cluster) : undefined
   const tls = isMain() ? resolveHttps(process.env, options.https) : undefined
@@ -396,6 +406,7 @@ export function entryExports(handler: EntryHandler, options: NodeEntryOptions = 
   return {
     fetch: (request) => served.fetch(request),
     async listen({ port, host } = {}) {
+      refuseOldNode()
       const tls = resolveHttps(process.env, options.https)
       const hostname = host ?? (process.env.HOST || undefined)
       const { listener, sockets, upgrade } = appListeners(handler, options)

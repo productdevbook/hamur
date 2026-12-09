@@ -1,3 +1,4 @@
+import { DiagnosticError } from "hamur/server/internal"
 import type { HandlerContext } from "hamur/server"
 import { presetHandler, requireKey, type OAuthPreset, type OAuthPresetOptions } from "./preset.ts"
 
@@ -10,7 +11,8 @@ export const cloudflare: OAuthPreset<CloudflareConfig & { clientId?: unknown }> 
   name: "cloudflare",
   record: (config) => {
     if (typeof config.clientId !== "string" || config.clientId === "") {
-      throw new TypeError(
+      throw new DiagnosticError(
+        "HAMUR_E5110",
         "@hamur/auth: oauthCloudflare needs auth.oauth.cloudflare.clientId as text: Cloudflare Access puts it in its URLs",
       )
     }

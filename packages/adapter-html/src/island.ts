@@ -1,4 +1,5 @@
 import {
+  DiagnosticError,
   ISLAND_ELEMENT,
   SERVER_ISLAND_ELEMENT,
   renderIsland,
@@ -70,7 +71,7 @@ export function inIslandRoot<T>(ctx: Pick<ComponentRenderContext, "app" | "idPre
 function target(caller: string): { app: AppContext; id: string } {
   const state = scope ? undefined : currentState()
   const app = scope?.app ?? state?.app
-  if (!app) throw new Error(`${caller}() must be called inside a Hamur app`)
+  if (!app) throw new DiagnosticError("HAMUR_E4501", `${caller}() must be called inside a Hamur app`)
   return { app, id: scope ? `${scope.prefix}.${scope.next++}` : pageId(state!.ids) }
 }
 

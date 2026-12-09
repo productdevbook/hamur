@@ -49,3 +49,12 @@ export const setSourceDirs = (buildDir: string, dirs: string[]): void => void so
 
 export const sourceDirsOf = (ctx: Pick<AdapterBuildContext, "buildDir" | "rootDir">): string[] =>
   sourceDirs.get(ctx.buildDir) ?? [join(ctx.rootDir, "app")]
+
+const clientComponents = new Map<string, () => Array<{ name: string; file: string }>>()
+
+/** Where the client-only components of the app are read from, recorded by `modules:done`; a rescan in `hamur dev` shows in the next read. */
+export const setClientComponents = (buildDir: string, read: () => Array<{ name: string; file: string }>): void =>
+  void clientComponents.set(buildDir, read)
+
+export const clientComponentsOf = (buildDir: string): Array<{ name: string; file: string }> =>
+  clientComponents.get(buildDir)?.() ?? []

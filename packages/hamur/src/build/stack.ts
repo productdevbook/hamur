@@ -27,8 +27,7 @@ const shown = (rootDir: string, file: string) => {
 
 /**
  * `stack` with each frame in a built server file of `serverDir` replaced by the source file, line and column its
- * map gives, below `rootDir` (`app/pages/x.load.ts:3:9`). Bun writes a chunk map's `sources` relative to the output directory,
- * so a source is looked for there first and then beside the map.
+ * map gives, below `rootDir` (`app/pages/x.load.ts:3:9`); a source resolves beside its map.
  */
 export async function mapStack(stack: string, serverDir: string, rootDir: string): Promise<string> {
   const maps = new Map<string, Mapper | undefined>()
@@ -42,14 +41,7 @@ export async function mapStack(stack: string, serverDir: string, rootDir: string
       lines.push(file && frame ? `${frame[1]}${shown(rootDir, file)}:${frame[3]}:${frame[4]}${frame[5]}` : line)
       continue
     }
-    const candidates = [resolve(serverDir, original.source), resolve(dirname(file!), original.source)]
-    let source = candidates[0]!
-    for (const candidate of candidates) {
-      if (await Bun.file(candidate).exists()) {
-        source = candidate
-        break
-      }
-    }
+    const source = resolve(dirname(file!), original.source)
     lines.push(`${frame[1]}${shown(rootDir, source)}:${original.line}:${original.column}${frame[5]}`)
   }
   return lines.join("\n")

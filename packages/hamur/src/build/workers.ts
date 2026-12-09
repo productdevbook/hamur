@@ -16,7 +16,8 @@ import { chainPlugin, type ChainStep } from "./transform-chain.ts"
 import { withIgnoreList } from "../shared/sourcemap.ts"
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
-const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
+const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte|mdx)$/
+const FROM_DISK = /\.(?:[cm]?[jt]sx?|mdx)$/
 const CONSTRUCTOR = /new\s+(?:Shared)?Worker\s*\(/
 // The release build rewrites the literal source text of an import.meta.url read, so it is never written whole.
 const BASE = ["import", "meta", "url"].join(".")
@@ -122,9 +123,9 @@ function literalObject(
  * an object literal of literal values, become `new Worker("<worker URL>", { type: "module", ...<options> })`. A literal that names
  * no script, and every other form, is left as written. `type: "classic"` fails. `undefined` when nothing changes.
  */
-export function rewriteWorkers(code: string, file: string, hamur: HamurContext): string | undefined {
+export function rewriteWorkers(code: string, file: string, jsx: boolean, hamur: HamurContext): string | undefined {
   const { rootDir } = hamur.options
-  const masked = mask(code)
+  const masked = mask(code, { jsx })
   const shown = fromRealPath([rootDir])(file)
   const edits: Edit[] = []
   for (const call of findCalls(masked, ["new\\s+(?:Shared)?Worker"])) {
@@ -175,8 +176,8 @@ export function workerStep(hamur: HamurContext): ChainStep {
     name: "hamur:worker",
     files: SCRIPT,
     code: CONSTRUCTOR,
-    sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : SCRIPT).test(path),
-    transform: (code, { path }) => rewriteWorkers(code, path, hamur),
+    sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : FROM_DISK).test(path),
+    transform: (code, { path, loader }) => rewriteWorkers(code, path, loader !== "ts", hamur),
   }
 }
 

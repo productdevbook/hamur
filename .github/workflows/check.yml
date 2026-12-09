@@ -101,10 +101,13 @@ jobs:
       - run: bun run check:console
       - run: bun run check:deprecations
       - run: bun run check:diagnostics
+      - run: bun run check:libraries
       - run: bun run check:skips
+      - run: bun run check:clocks
       - run: bun run check:links
       - run: bun run check:paths
       - run: bun run check:names
+      - run: bun run check:preset-tiers
       - run: bun run check:modules
       - run: bun run check:module-types
       - run: bun run check:migration-names
@@ -182,7 +185,7 @@ jobs:
 
   check-macos:
     needs: gate
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'check-macos') }}
+    if: ${{ !cancelled() && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'check-macos') }}
     runs-on:
       - nscloud-macos-tahoe-arm64-6x14
     timeout-minutes: 30
@@ -238,9 +241,18 @@ jobs:
       - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
         with:
           cache: bun
+      - id: node
+        name: Find the newest released Node
+        run: |
+          version=$(curl -fsS https://nodejs.org/dist/index.json | jq -r '[.[] | select(.version | contains("-") | not)][0].version')
+          if [ -z "$version" ] || [ "$version" = null ]; then
+            echo "::error::no released Node version in https://nodejs.org/dist/index.json"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: latest
+          node-version: ${{ steps.node.outputs.version }}
       - run: node --version
       - run: bun install --frozen-lockfile
       - run: bun run typegen
@@ -348,7 +360,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [bun, node, static, cloudflare, vercel, netlify]
+        preset: [bun, node, static, cloudflare, vercel, netlify, standard, aws-lambda]
     env:
       CONFORMANCE_PRESET: ${{ matrix.preset }}
       # @hamur/og-image rasterises the prerendered OG images with Bun.WebView.
@@ -454,7 +466,7 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - name: Run the createPage webkit tests
-        run: bun test tests/browser/create-page-webkit.test.ts
+        run: bun test tests/browser/create-page-webkit.test.ts tests/browser/create-page-qwik-webkit.test.ts tests/browser/create-page-reopen.test.ts
 
   # New apps from the packages as a release packs them, outside the workspace, where everything resolves to the sources.
   packed:
@@ -498,7 +510,7 @@ jobs:
         run: bun scripts/packed-apps.ts "$RUNNER_TEMP/tarballs"
 
   tested:
-    needs: [gate, static, check, packed, workerd, wrangler-dev, conformance, browser, webkit]
+    needs: [gate, static, check, check-macos, packed, workerd, wrangler-dev, conformance, browser, webkit]
     if: ${{ always() && github.event_name == 'pull_request' }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-2x4

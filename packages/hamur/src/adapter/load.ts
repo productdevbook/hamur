@@ -1,9 +1,21 @@
+import { ConfigError } from "../config/errors.ts"
 import { isAbsolute } from "node:path"
 import { isPlainObject } from "../shared/merge.ts"
 import { ADAPTER_CONTRACT, type Adapter } from "./types.ts"
 
-/** The adapters Hamur publishes as `@hamur/adapter-<name>`; kit `addAdapter` may not take these names, except an unpublished one. */
-export const FIRST_PARTY_ADAPTERS = ["react", "vue", "preact", "svelte", "solid", "html", "angular", "qwik"] as const
+/** The adapters Hamur ships as `@hamur/adapter-<name>`, each with the name a text shows for its library; kit `addAdapter` may not take these names, except an unpublished one. */
+export const ADAPTER_NAMES = {
+  react: "React",
+  vue: "Vue",
+  preact: "Preact",
+  svelte: "Svelte",
+  solid: "Solid",
+  html: "plain HTML",
+  angular: "Angular",
+  qwik: "Qwik",
+} as const
+
+export const FIRST_PARTY_ADAPTERS = Object.keys(ADAPTER_NAMES) as Array<keyof typeof ADAPTER_NAMES>
 
 /** The first-party adapters whose package is not published yet; until it is, a module may register the name with `addAdapter`. */
 export const UNPUBLISHED_ADAPTERS: readonly string[] = ["qwik"]
@@ -76,7 +88,8 @@ export async function loadAdapter(
       (FIRST_PARTY_ADAPTERS as readonly string[]).includes(framework) || !registered.length
         ? ""
         : `, or set framework to an adapter a module registered with addAdapter: ${registered.map((name) => JSON.stringify(name)).join(", ")}`
-    throw new Error(
+    throw new ConfigError(
+      "HAMUR_E1302",
       from
         ? `Cannot find the adapter "${specifier}" from ${base ?? rootDir}, which addAdapter registered for framework "${framework}"`
         : `Cannot find the adapter "${specifier}" from ${rootDir}. Install it with: bun add @hamur/adapter-${framework}${others}`,
@@ -88,11 +101,13 @@ export async function loadAdapter(
   if (adapter && typeof adapter === "object") {
     const shown = typeof adapter.name === "string" ? JSON.stringify(adapter.name) : JSON.stringify(specifier)
     if (adapter.contract === undefined)
-      throw new Error(
+      throw new ConfigError(
+        "HAMUR_E1303",
         `${specifier} (${file}) sets no contract; this hamur supports adapter contract ${ADAPTER_CONTRACT}`,
       )
     if (adapter.contract !== ADAPTER_CONTRACT)
-      throw new Error(
+      throw new ConfigError(
+        "HAMUR_E1303",
         `Adapter ${shown} (${file}) implements contract ${shownContract(adapter.contract)}; this hamur supports ${ADAPTER_CONTRACT}`,
       )
   }
@@ -102,19 +117,26 @@ export async function loadAdapter(
     typeof adapter.name !== "string" ||
     !Array.isArray(adapter.extensions)
   ) {
-    throw new Error(`${specifier} (${file}) must default-export the object returned by defineAdapter().`)
+    throw new ConfigError(
+      "HAMUR_E1304",
+      `${specifier} (${file}) must default-export the object returned by defineAdapter()`,
+    )
   }
   const hooksProblem = hooksShapeProblem(adapter.hooks)
-  if (hooksProblem) throw new Error(`${specifier} (${file}) ${hooksProblem}`)
+  if (hooksProblem) throw new ConfigError("HAMUR_E1304", `${specifier} (${file}) ${hooksProblem}`)
   if (adapter.name !== framework) {
-    throw new Error(`${specifier} declares name "${adapter.name}" but the config selects framework "${framework}".`)
+    throw new ConfigError(
+      "HAMUR_E1305",
+      `${specifier} declares name "${adapter.name}" but the config selects framework "${framework}"`,
+    )
   }
 
   const missing = adapter.peers.filter(
     (peer) => !canResolve(`${peerName(peer)}/package.json`, rootDir) && !canResolve(peer, rootDir),
   )
   if (missing.length > 0) {
-    throw new Error(
+    throw new ConfigError(
+      "HAMUR_E1306",
       `${label} needs packages that are not installed in ${rootDir}: ${missing.join(", ")}. Install them with: bun add ${missing.join(" ")}`,
     )
   }
@@ -129,16 +151,26 @@ export async function loadIslandLibraries(rootDir: string, libraries: readonly s
   const adapters: Adapter[] = []
   for (const library of libraries) {
     if (library === "angular")
-      throw new Error('experimental.islands.libraries lists angular: Angular islands need framework "angular"')
+      throw new ConfigError(
+        "HAMUR_E1307",
+        'experimental.islands.libraries lists angular: Angular islands need framework "angular"',
+      )
     if (!canResolve(`@hamur/adapter-${library}/adapter`, rootDir))
-      throw new Error(`@hamur/adapter-${library} is not installed; experimental.islands.libraries lists ${library}`)
+      throw new ConfigError(
+        "HAMUR_E1307",
+        `@hamur/adapter-${library} is not installed; experimental.islands.libraries lists ${library}`,
+      )
     const adapter = await loadAdapter(rootDir, library)
     if (!adapter.islandEntry)
-      throw new Error(`experimental.islands.libraries lists ${library}, whose adapter renders no islands`)
+      throw new ConfigError(
+        "HAMUR_E1307",
+        `experimental.islands.libraries lists ${library}, whose adapter renders no islands`,
+      )
     for (const earlier of adapters) {
       const shared = earlier.extensions.find((extension) => adapter.extensions.includes(extension))
       if (shared)
-        throw new Error(
+        throw new ConfigError(
+          "HAMUR_E1308",
           `experimental.islands.libraries lists ${earlier.name} and ${library}, which both compile ${shared}; an island file could be either`,
         )
     }

@@ -203,13 +203,19 @@ test("the run-time checks of defineServer", async () => {
   const { defineMiddleware } = await import("../app/server-function.ts")
   const fine = () => {}
   expect(() => defineServer({ plugins: [fine, {} as never] })).toThrow(
-    "plugins[1] of server/index.ts must be a function from definePlugin (got object)",
+    diagnostic("HAMUR_E2112", "plugins[1] of server/index.ts must be a function from definePlugin (got object)"),
   )
   expect(() => defineServer({ fetch: {} as never })).toThrow(
-    "fetch of server/index.ts must be a function of (request, ctx) such as pipeline(…) (got object)",
+    diagnostic(
+      "HAMUR_E2114",
+      "fetch of server/index.ts must be a function of (request, ctx) such as pipeline(…) (got object)",
+    ),
   )
   expect(() => defineServer({ middleware: [defineMiddleware({ client: async () => {} })] })).toThrow(
-    "server/index.ts: middleware[0] has a client part, which a request list never runs; list it in handlerMiddleware",
+    diagnostic(
+      "HAMUR_E2113",
+      "server/index.ts: middleware[0] has a client part, which a request list never runs; list it in handlerMiddleware",
+    ),
   )
   expect(() =>
     defineServer(
@@ -462,13 +468,13 @@ test(
 test("the run-time checks of a definition", async () => {
   const { defineHandler } = await import("../runtime/function.ts")
   const handler = () => 1
-  expect(() => defineHandler({ status: 201, handler })).toThrow("status needs route")
+  expect(() => defineHandler({ status: 201, handler })).toThrow(diagnostic("HAMUR_E2093", "status needs route"))
   expect(() => defineHandler({ meta: { description: "an MCP tool's description" }, handler })).not.toThrow()
   expect(() => defineHandler({ route: "/x", status: 500, handler })).toThrow(
-    "status must be an integer from 200 to 299",
+    diagnostic("HAMUR_E2095", "status must be an integer from 200 to 299"),
   )
   expect(() => defineHandler({ route: "/x", batch: true, handler } as never)).toThrow(
-    "route cannot be used with batch: a route answers one call",
+    diagnostic("HAMUR_E2092", "route cannot be used with batch: a route answers one call"),
   )
   expect(defineHandler({ method: "DELETE", route: "/x", handler }).method).toBe("POST")
 })

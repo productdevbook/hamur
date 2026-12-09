@@ -3,6 +3,7 @@ import type { ComponentRenderContext } from "../adapter/types.ts"
 import type { HydrateOn } from "./hydrate-on.ts"
 import { parse, stringify, type TaintCheck } from "../shared/serialize.ts"
 import { chunkPrefix, islandElement } from "../shared/app-id.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 /** The element around each island's server HTML, `<appId>-island`. */
 export const ISLAND_ELEMENT = islandElement()
@@ -175,10 +176,10 @@ function propsText(name: string, props: Record<string, unknown>, taint?: TaintCh
     try {
       stringify(props[key], "props")
     } catch {
-      throw new TypeError(`Island prop ${JSON.stringify(key)} of ${name} cannot be serialized`)
+      throw new DiagnosticError("HAMUR_E3030", `Island prop ${JSON.stringify(key)} of ${name} cannot be serialized`)
     }
   }
-  throw new TypeError(`Island props of ${name} cannot be serialized`)
+  throw new DiagnosticError("HAMUR_E3030", `Island props of ${name} cannot be serialized`)
 }
 
 const shown = (value: unknown): string => {
@@ -195,10 +196,13 @@ const shown = (value: unknown): string => {
  */
 function directiveOf(name: string, on: unknown, added: readonly string[]): string {
   if (on === "never")
-    throw new TypeError(`Island ${name} has on="never", which ships no code; render the component without Island`)
+    throw new DiagnosticError(
+      "HAMUR_E3031",
+      `Island ${name} has on="never", which ships no code; render the component without Island`,
+    )
   if (typeof on === "string") {
     if (NAMED.has(on) || added.includes(on)) return on
-    throw new TypeError(`Island ${name} has on=${shown(on)}, which no module adds`)
+    throw new DiagnosticError("HAMUR_E3031", `Island ${name} has on=${shown(on)}, which no module adds`)
   }
   const entries = on !== null && typeof on === "object" && !Array.isArray(on) ? Object.entries(on) : []
   const key = entries.length === 1 ? entries[0]?.[0] : undefined
@@ -208,22 +212,24 @@ function directiveOf(name: string, on: unknown, added: readonly string[]): strin
     try {
       return `${key}:${stringify(value, "options")}`
     } catch {
-      throw new TypeError(`Island ${name}: the options of on.${key} cannot be serialized`)
+      throw new DiagnosticError("HAMUR_E3030", `Island ${name}: the options of on.${key} cannot be serialized`)
     }
   }
   if (key === "media") {
     if (typeof value === "string") return `media:${value}`
-    throw new TypeError(`Island ${name}: media must be a media query string (got ${shown(value)})`)
+    throw new DiagnosticError("HAMUR_E3032", `Island ${name}: media must be a media query string (got ${shown(value)})`)
   }
   if (key === "time") {
     if (typeof value === "number" && Number.isFinite(value) && value >= 0) return `time:${value}`
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E3028",
       `Island ${name}: time must be a number of milliseconds (got ${typeof value === "number" ? value : shown(value)})`,
     )
   }
   if (key !== undefined && !NAMED.has(key) && key !== "never")
-    throw new TypeError(`Island ${name} has on="${key}", which no module adds`)
-  throw new TypeError(
+    throw new DiagnosticError("HAMUR_E3031", `Island ${name} has on="${key}", which no module adds`)
+  throw new DiagnosticError(
+    "HAMUR_E3031",
     `Island ${name} has on=${shown(on)}; use load, idle, visible, interaction, only, { media } or { time }`,
   )
 }
@@ -231,11 +237,14 @@ function directiveOf(name: string, on: unknown, added: readonly string[]): strin
 /** The `persist` and `persist-props` attributes of island `name`. */
 function persistOf(name: string, { persist, persistProps }: IslandPersist): Record<string, string> {
   if (persist === undefined) {
-    if (persistProps) throw new TypeError(`Island ${name} has persistProps but no persist id`)
+    if (persistProps) throw new DiagnosticError("HAMUR_E3033", `Island ${name} has persistProps but no persist id`)
     return {}
   }
   if (typeof persist !== "string" || persist === "")
-    throw new TypeError(`Island ${name}: persist must be a non-empty string (got ${shown(persist)})`)
+    throw new DiagnosticError(
+      "HAMUR_E3033",
+      `Island ${name}: persist must be a non-empty string (got ${shown(persist)})`,
+    )
   return { persist, ...(persistProps ? { "persist-props": "" } : {}) }
 }
 
@@ -259,13 +268,16 @@ export function renderIsland(
   const key = islandKeyOf(component)
   const name = key?.startsWith(ISLANDS_DIR) ? key.slice(ISLANDS_DIR.length) : nameOf(component)
   if (!page)
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E3034",
       `Island ${name} on a fully hydrated page: use defineLazyHydrationComponent for a component that hydrates later, or set meta.hydrate: "islands"`,
     )
-  if (!key) throw new Error(`Island component of ${page.file} is not in app/islands/; move it there`)
+  if (!key)
+    throw new DiagnosticError("HAMUR_E3035", `Island component of ${page.file} is not in app/islands/; move it there`)
   const trigger = directiveOf(name, on, page.directives ?? [])
   if (slot && trigger === "only")
-    throw new TypeError(
+    throw new DiagnosticError(
+      "HAMUR_E3036",
       `Island ${name} has children and on="only"; children need the island's server HTML, so give it another directive`,
     )
   const kept = persistOf(name, persist)
@@ -276,7 +288,7 @@ export function renderIsland(
   if (kept.persist !== undefined) {
     const holder = page.persisted.get(kept.persist)
     if (holder !== undefined && holder !== uid)
-      throw new Error(`Island persist id ${JSON.stringify(kept.persist)} is used twice`)
+      throw new DiagnosticError("HAMUR_E3037", `Island persist id ${JSON.stringify(kept.persist)} is used twice`)
     page.persisted.set(kept.persist, uid)
   }
   const cacheKey = `${uid}\0${key}\0${trigger}\0${text}\0${kept.persist ?? ""}\0${"persist-props" in kept}`
@@ -289,7 +301,8 @@ export function renderIsland(
       : undefined
   const render = library === page.library ? page.render : entry?.renderComponent?.bind(entry)
   if (!render)
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E3038",
       `Island ${name} is a ${library} island, but experimental.islands.libraries does not list ${library}`,
     )
   const attributes: Record<string, string> = {

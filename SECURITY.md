@@ -11,7 +11,7 @@ in the release notes if you want.
 
 ## Supported versions
 
-Until 1.0 only the latest `0.x` release gets fixes. Hamur's packages are released in lock-step, and a version number promises what the
+Until 1.0 only the latest `0.x` release gets fixes. `hamur`, `create-hamur` and `@hamur/starters` share one version and every other package has its own, and a version number promises what the
 [Releases](https://github.com/productdevbook/hamur/blob/main/apps/web/content/16.5-releases.md) page says.
 
 | Version                                                      | Gets                     | Until                                  |
@@ -41,3 +41,14 @@ In scope: `hamur`, `create-hamur`, the adapters (`@hamur/adapter-react`, `@hamur
 `@hamur/seo`, `@hamur/starters`, `@hamur/tailwind`, `@hamur/test-utils` and `@hamur/vite-compat`.
 
 Out of scope: `apps/playground/`, `examples/`, `tests/fixtures/` and `apps/web/`.
+
+### What Hamur trusts
+
+The app's code and config, its modules and its dependencies are trusted. They run with the app's rights, with no sandbox, in the
+build, in `hamur dev` and on the server, as they do under any build tool. A report about a module or a dependency that is not listed
+above is in scope only when Hamur hands it something it should not have, such as another user's request or a secret it did not ask
+for.
+
+Preview packages are out of scope. A pull request publishes one, also a pull request from a fork, and it is code nobody has
+reviewed until it is merged
+([Preview packages](https://github.com/productdevbook/hamur/blob/main/apps/web/content/16.5-releases.md#preview-packages)).

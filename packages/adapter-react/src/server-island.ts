@@ -1,5 +1,5 @@
 import { createElement, use, useContext, useId, useState, type ReactNode } from "react"
-import { SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
+import { DiagnosticError, SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
 import { AppContextContext } from "./context.ts"
 
 const isServer = typeof window === "undefined"
@@ -20,7 +20,7 @@ export function ServerIsland<P extends Record<string, unknown> = Record<string, 
   fallback,
 }: ServerIslandProps<P>): ReactNode {
   const app = useContext(AppContextContext)
-  if (!app) throw new Error("ServerIsland must be rendered inside a Hamur app")
+  if (!app) throw new DiagnosticError("HAMUR_E4001", "ServerIsland must be rendered inside a Hamur app")
   const id = useId()
   const [kept] = useState(() => !isServer && app.asyncData.hydrating)
   if (isServer)

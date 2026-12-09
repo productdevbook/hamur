@@ -69,9 +69,9 @@ function serverHeadCalls(source: string, masked: string, adapter: string): Call[
  * `adapter` (named or through a namespace), so their strings stay out of the client chunks. The call stays: react's calls
  * `useId` on both sides, so the ids after it match. Returns `undefined` when nothing changes.
  */
-export function removeServerHead(source: string, adapter: string): string | undefined {
+export function removeServerHead(source: string, adapter: string, jsx: boolean): string | undefined {
   if (!SERVER_HEAD.some((name) => source.includes(name))) return undefined
-  const masked = mask(source)
+  const masked = mask(source, { jsx })
   const edits: Edit[] = []
   let end = -1
   for (const call of serverHeadCalls(source, masked, adapter)) {

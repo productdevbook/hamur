@@ -88,6 +88,42 @@ test("hamur build --cpu-prof leaves a .cpuprofile in .hamur/profiles/ and prints
   for (const name of added) expect(mdOut + mdErr).toContain("[hamur] Profile written: .hamur/profiles/" + name)
 }, 120_000)
 
+test("hamur dev --cpu-prof also profiles the runner, which runs the server build", async () => {
+  const profiles = join(fixture.root, ".hamur/profiles")
+  await rm(profiles, { recursive: true, force: true })
+  const proc = Bun.spawn(
+    [process.execPath, bin, "dev", fixture.root, "--port", "0", "--host", "127.0.0.1", "--cpu-prof"],
+    { cwd: fixture.root, env: cliEnv({ NO_COLOR: "1" }), stdin: "ignore", stdout: "pipe", stderr: "pipe" },
+  )
+  let output = ""
+  const decoder = new TextDecoder()
+  const drained = [proc.stdout, proc.stderr].map(async (stream) => {
+    for await (const chunk of stream) output += decoder.decode(chunk, { stream: true })
+  })
+  const end = Date.now() + 60_000
+  while (!output.includes("Local:")) {
+    if (Date.now() > end || proc.exitCode !== null) {
+      proc.kill("SIGKILL")
+      throw new Error(`the dev server did not start\n${output}`)
+    }
+    await Bun.sleep(100)
+  }
+  proc.kill("SIGTERM")
+  expect(await proc.exited, output).toBe(0)
+  await Promise.all(drained)
+  const written = (await readdir(profiles)).filter((name) => name.endsWith(".cpuprofile"))
+  for (const name of written) expect(output).toContain("[hamur] Profile written: .hamur/profiles/" + name)
+  const urls = await Promise.all(
+    written.map(async (name) => {
+      const profile = JSON.parse(await Bun.file(join(profiles, name)).text()) as {
+        nodes: { callFrame: { url: string } }[]
+      }
+      return profile.nodes.map((node) => node.callFrame.url)
+    }),
+  )
+  expect(urls.some((list) => list.some((url) => url.endsWith("/src/dev/runner.ts")))).toBe(true)
+}, 120_000)
+
 test("hamur preview serves the built output and /_hamur assets", async () => {
   const proc = Bun.spawn([process.execPath, bin, "preview", fixture.root, "--port", "0", "--host", "127.0.0.1"], {
     env: cliEnv(),
@@ -491,7 +527,10 @@ function cleanEnv(): Record<string, string> {
   return { ...env, NO_COLOR: "1" } as Record<string, string>
 }
 
-async function hamur(args: string[], options: { cwd?: string; env?: Record<string, string>; timeout?: number } = {}) {
+async function hamur(
+  args: string[],
+  options: { cwd?: string; env?: Record<string, string | undefined>; timeout?: number } = {},
+) {
   const proc = Bun.spawn([process.execPath, bin, ...args], {
     cwd: options.cwd,
     env: options.env ?? cleanEnv(),
@@ -519,10 +558,8 @@ test("hamur generate exits when a server plugin keeps a timer open, and its pipe
     { "plugin tick": `export default () => { setInterval(() => {}, 1000); };` },
     `export default { framework: "fake", prerender: { routes: ["/"] } };`,
   )
-  const started = Date.now()
   const result = await hamur(["generate", app.root], { cwd: app.root, timeout: 30_000 })
   expect(result.code, result.stdout + result.stderr).toBe(0)
-  expect(Date.now() - started).toBeLessThan(30_000)
   expect(result.stdout.trimEnd().split("\n").at(-1)).toBe(`Built ${join(realpathSync(app.root), ".output")}`)
 }, 40_000)
 
@@ -539,6 +576,46 @@ test("build --docker writes Dockerfile and .dockerignore once", async () => {
   expect(second.stdout).toContain("Dockerfile exists; left as is")
   expect(second.stdout).toContain(".dockerignore exists; left as is")
   expect(await Bun.file(join(app.root, "Dockerfile")).text()).toBe("FROM scratch\n")
+}, 70_000)
+
+test("build --docker exposes the UDP port when HAMUR_HTTP3 is set at build time and not when it is 0", async () => {
+  const env = (http3: string) =>
+    cliEnv({ NODE_ENV: undefined, NO_COLOR: "1", HAMUR_HTTP3: http3, HAMUR_SSL_KEY: "key", HAMUR_SSL_CERT: "cert" })
+  const on = await fakeApp({})
+  const built = await hamur(["build", on.root, "--preset", "bun", "--docker"], {
+    cwd: on.root,
+    env: env("1"),
+    timeout: 30_000,
+  })
+  expect(built.code, built.stdout + built.stderr).toBe(0)
+  expect(await Bun.file(join(on.root, "Dockerfile")).text()).toContain("EXPOSE 3000\nEXPOSE 3000/udp\n")
+  const off = await fakeApp({})
+  const plain = await hamur(["build", off.root, "--preset", "bun", "--docker"], {
+    cwd: off.root,
+    env: env("0"),
+    timeout: 30_000,
+  })
+  expect(plain.code, plain.stdout + plain.stderr).toBe(0)
+  expect(await Bun.file(join(off.root, "Dockerfile")).text()).not.toContain("/udp")
+}, 70_000)
+
+test("build --docker probes over https when the config sets server.https, and by the container's environment when not", async () => {
+  const secure = await fakeApp(
+    {},
+    `export default { framework: "fake", server: { https: { key: "key.pem", cert: "cert.pem" } } };`,
+  )
+  const built = await hamur(["build", secure.root, "--preset", "node", "--docker"], {
+    cwd: secure.root,
+    timeout: 30_000,
+  })
+  expect(built.code, built.stdout + built.stderr).toBe(0)
+  const text = await Bun.file(join(secure.root, "Dockerfile")).text()
+  expect(text).toContain("const t=true;")
+  expect(text).not.toContain("HAMUR_SSL")
+  const plain = await fakeApp({})
+  const other = await hamur(["build", plain.root, "--preset", "node", "--docker"], { cwd: plain.root, timeout: 30_000 })
+  expect(other.code, other.stdout + other.stderr).toBe(0)
+  expect(await Bun.file(join(plain.root, "Dockerfile")).text()).toContain("const t=process.env.HAMUR_SSL_KEY&&")
 }, 70_000)
 
 test("build --docker fails before the build on another preset", async () => {
@@ -658,12 +735,8 @@ test("a build with thousands of public files prints a grouped table; --debug pri
 
   const grouped = await hamur(["build", app.root], { cwd: app.root })
   expect(grouped.code, grouped.stderr).toBe(0)
-  expect(
-    grouped.stdout
-      .slice(0, grouped.stdout.indexOf("Routes:") < 0 ? undefined : grouped.stdout.indexOf("Routes:"))
-      .trimEnd()
-      .split("\n").length,
-  ).toBeLessThan(20)
+  expect(grouped.stdout.split("\n").filter((line) => line.startsWith("public/downloads/"))).toHaveLength(1)
+  expect(grouped.stdout).not.toContain("report-number-")
   expect(grouped.stdout).toMatch(/^public\/downloads\/ \(2500 files\)\s/m)
   expect(grouped.stdout).toMatch(/^public\/robots\.txt\s/m)
 

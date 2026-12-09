@@ -4,6 +4,7 @@ import { createAppContext, type AppContext } from "./app.ts"
 import { createHead } from "./head.ts"
 import { definePlugin, runAppPlugins, type AppPluginRecord } from "./plugin.ts"
 import { createState } from "./state.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const app = () =>
   createAppContext({
@@ -82,33 +83,34 @@ test("provide puts values on the app context, and a later plugin sees them", asy
 
 test("a provide key the app context already has is an error naming the plugin", async () => {
   expect(runAppPlugins([record("bad", () => ({ provide: { state: 1 } }))], app())).rejects.toThrow(
-    'App plugin "bad" provides "state", which the app context already has',
+    diagnostic("HAMUR_E3053", 'App plugin "bad" provides "state", which the app context already has'),
   )
 })
 
 test("a default export that is neither a function nor an object is an error naming the plugin", async () => {
   await expect(runAppPlugins([record("empty", undefined)], app())).rejects.toThrow(
-    'The default export of app plugin "empty" is not a plugin; wrap it in definePlugin()',
+    diagnostic("HAMUR_E3049", 'The default export of app plugin "empty" is not a plugin; wrap it in definePlugin()'),
   )
 })
 
-test("two parallel plugins with 100 ms setups run at the same time, and app:created waits for both", async () => {
-  const calls: string[] = []
+test("two parallel plugins run at the same time, and app:created waits for both", async () => {
+  const events: string[] = []
   const context = app()
-  context.hooks.hook("app:created", () => void calls.push("app:created"))
+  context.hooks.hook("app:created", () => void events.push("app:created"))
   const slow = (name: string) =>
     definePlugin({
       name,
       parallel: true,
       async setup() {
-        await Bun.sleep(100)
-        calls.push(name)
+        events.push(`${name}:start`)
+        await Bun.sleep(10)
+        events.push(`${name}:end`)
       },
     })
-  const start = performance.now()
   await runAppPlugins([record("a", slow("a")), record("b", slow("b"))], context)
-  expect(performance.now() - start).toBeLessThan(150)
-  expect(calls.sort()).toEqual(["a", "app:created", "b"])
+  expect(events.slice(0, 2).sort()).toEqual(["a:start", "b:start"])
+  expect(events.slice(2, 4).sort()).toEqual(["a:end", "b:end"])
+  expect(events[4]).toBe("app:created")
 })
 
 test("dependsOn waits for a parallel plugin, wherever the dependent sits in the list", async () => {
@@ -190,13 +192,15 @@ test("a plugin object's setup provides like the function form", async () => {
 
 test("a dependsOn name no plugin has fails at start", async () => {
   await expect(runAppPlugins([record("b", definePlugin({ dependsOn: ["x"] }))], app())).rejects.toThrow(
-    'App plugin "b" depends on "x", which is not registered',
+    diagnostic("HAMUR_E3051", 'App plugin "b" depends on "x", which is not registered'),
   )
 })
 
 test("plugins that depend on each other fail at start, naming the cycle", async () => {
   const plugins = [record("a", definePlugin({ dependsOn: ["b"] })), record("b", definePlugin({ dependsOn: ["a"] }))]
-  await expect(runAppPlugins(plugins, app())).rejects.toThrow("App plugins depend on each other: a → b → a")
+  await expect(runAppPlugins(plugins, app())).rejects.toThrow(
+    diagnostic("HAMUR_E3052", "App plugins depend on each other: a → b → a"),
+  )
 })
 
 test("two plugins of one name fail at start, naming both files", async () => {
@@ -209,7 +213,7 @@ test("two plugins of one name fail at start, naming both files", async () => {
     record("other", definePlugin({ name: "a" }), "layers/base/app/plugins/other.ts"),
   ]
   await expect(runAppPlugins(plugins, app())).rejects.toThrow(
-    'Two app plugins are named "a": app/plugins/a.ts and layers/base/app/plugins/other.ts',
+    diagnostic("HAMUR_E3050", 'Two app plugins are named "a": app/plugins/a.ts and layers/base/app/plugins/other.ts'),
   )
 })
 
@@ -231,7 +235,7 @@ test("two app plugins of one file name fail at start even without a name set", a
     record("auth", () => {}, "app/plugins/auth.client.ts"),
   ]
   await expect(runAppPlugins(plugins, app())).rejects.toThrow(
-    'Two app plugins are named "auth": app/plugins/auth.ts and app/plugins/auth.client.ts',
+    diagnostic("HAMUR_E3050", 'Two app plugins are named "auth": app/plugins/auth.ts and app/plugins/auth.client.ts'),
   )
 })
 
@@ -262,7 +266,7 @@ test("a later plugin's duplicate provide key is blamed on the later plugin, whic
     record("fast", definePlugin({ parallel: true, setup: () => ({ provide: { track: 2 } }) })),
   ]
   await expect(runAppPlugins(plugins, app())).rejects.toThrow(
-    'App plugin "fast" provides "track", which the app context already has',
+    diagnostic("HAMUR_E3053", 'App plugin "fast" provides "track", which the app context already has'),
   )
 })
 

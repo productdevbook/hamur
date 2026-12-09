@@ -16,6 +16,7 @@ import { holdClicks, loadAppModules, start } from "./client.ts"
 import { RELOAD_KEY, type ChunkErrorInfo } from "../app/chunk.ts"
 import { createError } from "../app/error.ts"
 import { settledOf } from "../shared/deferred.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const jsonResponse = (value: unknown, init: ResponseInit = {}) =>
   new Response(stringify(value), { ...init, headers: { "content-type": "application/json" } })
@@ -627,7 +628,9 @@ test("the element with id app.rootId reaches the adapter as ctx.root, and a miss
     plugins: [record("first", () => void (ran = true))],
     adapter: { hydrate() {}, mount() {}, update() {} },
   })
-  await expect(failed).rejects.toThrow("Hamur root element #main not found; check app.rootId")
+  await expect(failed).rejects.toThrow(
+    diagnostic("HAMUR_E2116", "Hamur root element #main not found; check app.rootId"),
+  )
   expect(ran).toBe(false)
 })
 

@@ -102,7 +102,8 @@ export const migrate: Command = {
       out.line(
         `would ${writeLine(plan)
           .replace(/^Rewrote/, "rewrite")
-          .replace(", moved", ", move")}`,
+          .replace(", moved", ", move")
+          .replace(", deleted", ", delete")}`,
       )
       return 0
     }

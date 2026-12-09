@@ -99,8 +99,8 @@ export interface AppContextBase {
   adapter?: unknown
   /** A module's own entries under its name; the server sends them as `payload.modules`, the client restores them before its plugins run. */
   modulePayload: Record<string, unknown>
-  /** The client's server HTML of each server-only component by `uid`, read at `start` and taken by the wrappers. */
-  serverHTML?: Map<string, string>
+  /** The client's server HTML of each server-only component by `uid`, one entry per element in document order, read at `start` and taken by the wrappers. */
+  serverHTML?: Map<string, string[]>
 }
 
 /** The app context plus the plugins' `provide` values, typed by `.hamur/types/plugins.d.ts`. */

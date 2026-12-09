@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises"
 import { isAbsolute, join, relative, sep } from "node:path"
-import { closing, findCalls, mask, members } from "../build/source-scan.ts"
+import { closing, findCalls, jsxOf, mask, members } from "../build/source-scan.ts"
 import { ScanError } from "./pages.ts"
 
 /** A task the build knows without importing it. */
@@ -54,7 +54,7 @@ function literal(code: string, masked: string, start: number, end: number): stri
 
 /** The `description` of `export default defineTask({ … })`, read from the file's text; the build errors name the file as `shown`. */
 export function readTaskDescription(code: string, shown: string): string | undefined {
-  const masked = mask(code)
+  const masked = mask(code, { jsx: jsxOf(shown) })
   const defaulted = /(?<![\w$.])export\s+default\s+/.exec(masked)
   const call =
     defaulted &&

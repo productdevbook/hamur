@@ -9,7 +9,8 @@ import { applyEdits, findCalls, mask, members, type Edit } from "./source-scan.t
 import type { ChainStep } from "./transform-chain.ts"
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
-const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte)$/
+const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte|mdx)$/
+const FROM_DISK = /\.(?:[cm]?[jt]sx?|mdx)$/
 const CALL = /import\.meta\.glob\b/
 const OPTIONS = ["eager", "import", "query", "base", "exhaustive"]
 export const GLOB_CHARS = /[*?[\]{}]/
@@ -134,11 +135,12 @@ export async function globSource(hamur: HamurContext, importer: string, spec: Gl
 export async function rewriteGlobs(
   code: string,
   file: string,
+  jsx: boolean,
   hamur: HamurContext,
   register: (record: GlobRecord) => Promise<string>,
 ): Promise<string | undefined> {
   const { rootDir } = hamur.options
-  const masked = mask(code)
+  const masked = mask(code, { jsx })
   const calls = findCalls(masked, ["import\\.meta\\.glob"])
   if (!calls.length) return undefined
   const shown = fromRealPath([rootDir])(file)
@@ -274,7 +276,7 @@ export function globStep(hamur: HamurContext): ChainStep {
     files: SCRIPT,
     code: CALL,
     version: () => state.version,
-    sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : SCRIPT).test(path),
-    transform: (code, { path }) => rewriteGlobs(code, path, hamur, register),
+    sees: (path, namespace, loaded) => namespace === "file" && (loaded ? COMPILED : FROM_DISK).test(path),
+    transform: (code, { path, loader }) => rewriteGlobs(code, path, loader !== "ts", hamur, register),
   }
 }

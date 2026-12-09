@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { onDevEvent, sendDevEvent } from "./dev-channel.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const holder = globalThis as { __hamurDevChannel?: unknown }
 afterEach(() => void delete holder.__hamurDevChannel)
@@ -39,8 +40,12 @@ test("both functions do nothing without a dev channel", () => {
 
 test("a bad name or data throws a TypeError", () => {
   install()
-  expect(() => sendDevEvent("update", 1)).toThrow(new TypeError('dev event "update" must be named "<module>:<event>"'))
-  expect(() => onDevEvent("hamur:reload", () => {})).toThrow(new TypeError('dev event "hamur:reload" is reserved'))
-  expect(() => sendDevEvent("notes:update", 1n)).toThrow(TypeError)
+  expect(() => sendDevEvent("update", 1)).toThrow(
+    diagnostic("HAMUR_E3022", 'dev event "update" must be named "<module>:<event>"'),
+  )
+  expect(() => onDevEvent("hamur:reload", () => {})).toThrow(
+    diagnostic("HAMUR_E3022", 'dev event "hamur:reload" is reserved'),
+  )
+  expect(() => sendDevEvent("notes:update", 1n)).toThrow(expect.objectContaining({ code: "HAMUR_E3022" }))
   expect(() => sendDevEvent("notes:update", 1n)).toThrow('sendDevEvent("notes:update"): data is not JSON (')
 })

@@ -3,6 +3,7 @@ import { blockedScheme, blockedTargetMessage, slashForm, stripBase } from "../sh
 import { rerouteOrigin, rerouteOutput } from "../shared/reroute.ts"
 import { logClient } from "./client-log.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 /**
  * Route names and their params; `.hamur/types/routes.d.ts` (typegen) fills it in with
@@ -204,7 +205,7 @@ function find(routes: NamedRoute[], name: string): NamedRoute | undefined {
 /** Builds the URL of a named route under `baseURL`; a missing required param throws. */
 export function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL = "/"): string {
   const route = find(routes, to.name)
-  if (!route) throw new Error(`No route named "${to.name}"`)
+  if (!route) throw new DiagnosticError("HAMUR_E3040", `No route named "${to.name}"`)
   const params = (to.params ?? {}) as Record<string, string | string[] | undefined>
   const literal = (text: string) => text.replace(/[%?#]/g, encodeURIComponent)
   const text = (value: string | string[]) => encodeURIComponent(Array.isArray(value) ? value.join("/") : value)

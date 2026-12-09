@@ -26,6 +26,7 @@ export interface MountedOf<P> {
 
 export type RenderSuspendedOptionsOf<P> = Omit<RenderComponentOptions, "props"> & { props?: P }
 
+// The libraries that mount a component: html has none, and angular and qwik have no mount yet.
 const LIBRARIES = new Set<string>(["react", "vue", "preact", "svelte", "solid"])
 const WAIT = 10_000
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/

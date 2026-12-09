@@ -9,6 +9,7 @@ import type { HamurContext } from "./context.ts"
 import { isDynamicPage, leaves, pageUrl, probeOf } from "./prerender.ts"
 import { BUILD_PHASES, type BuildPhase, type PhaseTime } from "./phases.ts"
 import { formatSize } from "./report.ts"
+import { chunkClosure } from "../runtime/chunk-closure.ts"
 
 /** What every `hamur build` writes to `.output/report.json`. */
 export interface BuildReport {
@@ -67,7 +68,17 @@ const MARKS: Record<RouteMode, string> = { "script-free": "∅", spa: "◌", pre
 function manifestUrls(hamur: HamurContext): string[] {
   const { manifest } = hamur
   const groups = [manifest.app, manifest.root, ...Object.values(manifest.routes)]
-  return [...new Set([manifest.entry, ...groups.flatMap((group) => group?.js ?? [])].filter(Boolean))]
+  return [
+    ...new Set(
+      [
+        manifest.entry,
+        ...chunkClosure(
+          manifest,
+          groups.flatMap((group) => group?.js ?? []),
+        ),
+      ].filter(Boolean),
+    ),
+  ]
 }
 
 /** Read straight after the client build, before a later step such as the inline bundle removes the files. */
@@ -122,9 +133,11 @@ export function createReport(
             ...new Set(
               [
                 manifest.entry,
-                ...(manifest.app?.js ?? []),
-                ...(manifest.root?.js ?? []),
-                ...(manifest.routes[route.name]?.js ?? []),
+                ...chunkClosure(manifest, [
+                  ...(manifest.app?.js ?? []),
+                  ...(manifest.root?.js ?? []),
+                  ...(manifest.routes[route.name]?.js ?? []),
+                ]),
               ].filter(Boolean),
             ),
           ]

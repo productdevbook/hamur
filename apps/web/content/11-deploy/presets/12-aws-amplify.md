@@ -37,7 +37,8 @@ No `hamur deploy` command: it exits 1 for this preset. Amplify deploys `.amplify
 
 - Runs: streamed answers, private `app/env.ts` entries read at run time.
 - Does not run: WebSockets and `server.syncedState`, `server.pubsub`, `server.metrics`, image transforms at run time, Durable Object classes.
-- The server bundle is at most 220 MB uncompressed and a request at most 15 minutes; the only writable path is `/tmp`.
+- The server output (`.output/server/` and `.output/public/`, which sit in the compute directory) is at most 220 MiB uncompressed ([source](https://docs.aws.amazon.com/amplify/hosting/userguide/ssr-deployment-specification.html)); `hamur build` warns above it (`HAMUR_W2087`).
+- A request takes at most 15 minutes; the only writable path is `/tmp`.
 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).
 
@@ -50,4 +51,4 @@ The levels are the `features` of the preset: `hamur build` warns or fails when t
 
 Set the Amplify build to run `hamur build` and the output directory to `.amplify-hosting`; Amplify deploys it through its git integration. The manifest names `nodejs24.x` as the runtime. It lists three routes, never the public files (Amplify allows 25): `/_hamur/*` as static with a one-year immutable `Cache-Control`, `/*.*` as static with the server as the fallback for a miss, and the catch-all `/*` to the server. A file without an extension is not matched by `/*.*`; it reaches the server, which has the files. With `app.baseURL: "/r/"` the files are written under `static/r/` and the first two paths start with `/r`; the catch-all does not.
 
-Amplify limits the server bundle to 220 MB uncompressed and a request to 15 minutes, and the only writable path is `/tmp`. The `fs` storage driver therefore has nothing to write to; use `s3` or another network driver.
+Amplify limits the compute directory to 220 MiB uncompressed and a request to 15 minutes, and the only writable path is `/tmp`. The `fs` storage driver therefore has nothing to write to; use `s3` or another network driver.

@@ -1177,7 +1177,7 @@ function sendRedirect(
 
 ### `getCookie`, `setCookie`, `deleteCookie`, `getSignedCookie`, `setChunkedCookie`, `getChunkedCookie`, `deleteChunkedCookie`, `CookieOptions`, `SetCookieOptions`
 
-`getCookie` reads a request cookie: it reads the request's header only, so after `setCookie` in the same request it still gives the old value, or `undefined`. Pass the value you set on to the code that needs it. `setCookie` adds a `Set-Cookie` header to the response; it replaces an earlier one for the same name, `Domain` (case and a leading dot ignored) and `Path` (default `/`) and keeps the others, so deleting `sid` at `/admin` and setting it at `/` sends both. `deleteCookie` expires one; it takes the same options except `maxAge` and `expires`.
+`getCookie` reads a request cookie: it reads the request's header only, so after `setCookie` in the same request it still gives the old value, or `undefined`. Pass the value you set on to the code that needs it. `setCookie` adds a `Set-Cookie` header to the response; it replaces an earlier one for the same name, `Domain` (case and a leading dot ignored) and `Path` (default `/`) and keeps the others, so deleting `sid` at `/admin` and setting it at `/` sends both. `deleteCookie` expires one; it takes the same options except `maxAge` and `expires`. The value is written percent-encoded UTF-8, so `getCookie` reads back the string that was set; a lone surrogate, which UTF-8 cannot hold, reads back as U+FFFD.
 
 | `CookieOptions`                     | Type                          |             |
 | ----------------------------------- | ----------------------------- | ----------- |
@@ -2576,7 +2576,7 @@ Each of the three is a function, or `TypeError: defineCachedFunction getMaxAge m
 
 ### `isCacheFork`
 
-True when the event is a cache fork: the copy of the request that the `swr` and `cache` route rules, a cached `GET` handler and a `defineCachedFunction` getter run on. A fork carries no cookie or `authorization` header unless the cache varies on it, so code that reads the visitor (a session, a user) can tell that what it renders is the anonymous answer shared by every visitor.
+True when the event is a cache fork: the copy of the request that the `swr` and `cache` route rules, a cached `GET` handler and a `defineCachedFunction` getter run on. A fork carries no cookie or `authorization` header unless the cache varies on it, so code that reads the visitor (a session, a user) can tell that what it renders is the anonymous answer shared by every visitor. Under a route rule that caches, `hamur dev` warns once per pattern and read when the render reads what the fork drops (the cookie, a header `cache.varies` does not list, the session, the client address, the user agent or the geolocation): `/x read the header "accept-language" in a cached render, which drops it; list it in routeRules["/x"].cache.varies or read it outside the cached render`.
 
 ```ts
 function isCacheFork(event: HamurEvent): boolean

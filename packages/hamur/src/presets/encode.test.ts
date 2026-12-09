@@ -1,7 +1,7 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
 import * as zlib from "node:zlib"
 import { brotliDecompressSync, gunzipSync, inflateSync } from "node:zlib"
-import { acceptedCodings, compressing, negotiate, SYNC_COMPRESS_LIMIT } from "./encode.ts"
+import { acceptedCodings, compressing, negotiate, packedCache, SYNC_COMPRESS_LIMIT } from "./encode.ts"
 import { markBufferedBody, markReadyBody } from "../server/handler.ts"
 import type { AppHandler } from "./bun.ts"
 import type { CompressCoding } from "../config/types.ts"
@@ -299,4 +299,69 @@ test("a strong ETag of a whole body gains -<coding>; a Response without either m
   expect(unmarked.headers.get("content-encoding")).toBe("br")
   expect(unmarked.headers.has("content-length")).toBe(false)
   expect(await text(unmarked, brotliDecompressSync)).toBe(HTML)
+})
+
+test("an equal whole body is compressed once; a body that differs by one byte and another coding are compressed again", async () => {
+  const gzip = spyOn(zlib, "gzipSync")
+  const brotli = spyOn(zlib, "brotliCompressSync")
+  try {
+    const page = `<p>${"cached body ".repeat(200)}</p>`
+    const get = (body: string, coding: string) => served(() => ready(body)).get({ "accept-encoding": coding })
+    const first = await get(page, "gzip")
+    const second = await get(page, "gzip")
+    expect(gzip).toHaveBeenCalledTimes(1)
+    expect(new Uint8Array(await second.arrayBuffer())).toEqual(new Uint8Array(await first.arrayBuffer()))
+    expect(await text(await get(page, "gzip"), gunzipSync)).toBe(page)
+    expect(gzip).toHaveBeenCalledTimes(1)
+    await get(page.replace("cached", "cachod"), "gzip")
+    expect(gzip).toHaveBeenCalledTimes(2)
+    await get(page, "br")
+    await get(page, "br")
+    expect(brotli).toHaveBeenCalledTimes(1)
+    expect(gzip).toHaveBeenCalledTimes(2)
+  } finally {
+    gzip.mockRestore()
+    brotli.mockRestore()
+  }
+})
+
+test("packedCache hands back the bytes compressSync gives, keeps one entry per coding and body, and drops the least recently used past either bound", () => {
+  let calls = 0
+  const compress = (bytes: Uint8Array, coding: CompressCoding) => (calls++, new Uint8Array([coding.length, ...bytes]))
+  const body = (n: number) => new Uint8Array([n, n, n])
+  const cache = packedCache({ entries: 2, bytes: 100 }, compress)
+  cache.get(body(1), "gzip")
+  cache.get(body(1), "gzip")
+  expect(calls).toBe(1)
+  cache.get(body(1), "br")
+  expect(calls).toBe(2)
+  expect(cache.size).toBe(2)
+  cache.get(body(1), "gzip")
+  cache.get(body(2), "gzip")
+  expect(cache.size).toBe(2)
+  expect(calls).toBe(3)
+  cache.get(body(1), "gzip")
+  expect(calls).toBe(3)
+  cache.get(body(1), "br")
+  expect(calls).toBe(4)
+
+  const small = packedCache({ entries: 100, bytes: 10 }, compress)
+  small.get(body(1), "gzip")
+  small.get(body(2), "gzip")
+  small.get(body(3), "gzip")
+  expect(small.bytes).toBeLessThanOrEqual(10)
+  expect(small.size).toBe(2)
+  const before = calls
+  small.get(body(1), "gzip")
+  expect(calls).toBe(before + 1)
+})
+
+test("packedCache never stores a body above SYNC_COMPRESS_LIMIT", () => {
+  let calls = 0
+  const cache = packedCache({ entries: 4, bytes: 1 << 30 }, (bytes) => (calls++, bytes))
+  const large = new Uint8Array(SYNC_COMPRESS_LIMIT + 1)
+  cache.get(large, "gzip")
+  cache.get(large, "gzip")
+  expect(calls).toBe(2)
+  expect(cache.size).toBe(0)
 })

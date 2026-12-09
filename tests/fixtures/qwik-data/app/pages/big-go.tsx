@@ -1,6 +1,6 @@
 import { component$ } from "@qwik.dev/core"
 import { Navigate } from "@hamur/adapter-qwik"
-import { Filler } from "../components/filler.tsx"
+import { Filler } from "#app/components/filler.tsx"
 
 export default component$(() => (
   <main>

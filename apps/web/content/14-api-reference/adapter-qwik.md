@@ -120,6 +120,10 @@ Renders `<form data-hamur-form>` around its content with no handler of its own, 
 
 `useLayout()` is a signal of the layout the page renders in and its props, `{ name: false, props: {} }` without one. `useLayoutSegments()` is a signal of the path segments below the level the component renders in, outermost first; `useLayoutSegment()` of the first of them, or `null`.
 
+### `useMarkdownPage`, `MarkdownPage`
+
+`useMarkdownPage(): Readonly<{ value: MarkdownPage | undefined }>` is a read-only store of the `markdownPage` of the Markdown or MDX page on screen, `{ frontmatter, headings, toc }`, for a layout or template that renders a table of contents. `value` is `undefined` on a page that is neither, and follows client navigations; read `value` in the render, or track it in `useTask$`. Outside an app it throws `useMarkdownPage() must be called inside a Hamur app`. `MarkdownPage` stands for `{ frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] }`.
+
 ### `useMatches`, `useRouteData`
 
 `useMatches()` is a signal of `route.matched`, outermost first, each with its `params` and the `data` of its loader. `useRouteData(name)` is a signal of the loader data of route `name` while it is matched, else `undefined`.
@@ -142,13 +146,13 @@ A `component$` that renders the bar of the navigation in flight: `color`, `error
 
 ### `ClientOnly`, `DevOnly`, `useHydrated`, `useId`
 
-`ClientOnly` is a `component$` that renders `fallback` on the server and until the browser ran a visible task of it, then its content (`<Slot />`). Qwik renders the content a `component$` has not placed on the server too, into a hidden `<q:template>`, so code in it still runs there; a component that cannot run on the server belongs in a `.client` file, which renders nothing on the server. `DevOnly` renders its content under `hamur dev` and `fallback` in a build; its content is in a hidden `<q:template>` in the document of a build. `useHydrated(): Readonly<Signal<boolean>>` is `false` on the server and in the markup the server wrote, and `true` once the browser ran a visible task of the component. `useId()` is Qwik's own.
+`ClientOnly` is a `component$` that renders `fallback` on the server and until the browser ran a visible task of it, then its content (`<Slot />`). Qwik renders the content a `component$` has not placed on the server too, into a hidden `<q:template>`, so code in it still runs there; a component that cannot run on the server belongs in a `.client` file, which renders nothing on the server. `DevOnly` renders its content under `hamur dev` and `fallback` in a build; a build removes the content of each `<DevOnly>` imported from `@hamur/adapter-qwik` before it compiles the file, so neither the document nor any output file holds it. `useHydrated(): Readonly<Signal<boolean>>` is `false` on the server and in the markup the server wrote, and `true` once the browser ran a visible task of the component. `useId()` is Qwik's own.
 
 @include samples/qwik/docs-parts.tsx
 
 ### `Await`, `AwaitProps`, `useDeferred`
 
-`Await` is a function over Qwik's `Pending` with `value` (the promise, usually a deferred value a loader returned), `fallback` and its content as children; it is not a `component$`, since Qwik renders and waits for the content of a `component$` that is not yet placed, before the first byte. The server writes `fallback`, streams on, and writes the content out of order once `value` settles; a rejected `value` throws into the nearest `ErrorBoundary`. `useDeferred(promise): Readonly<Signal<Awaited<T>>>` is an async `useComputed$` over `promise`: read its `.value` in a component rendered inside `Await`. On a page with `meta.scripts: false` `Await` writes no `Pending`: it awaits `value` in the render and writes the content in place, with no fallback and no script. Qwik's own `Pending` on such a page is refused with the message of the server entry above.
+`Await` is a function over Qwik's `Pending` with `value` (the promise, usually a deferred value a loader returned), `fallback` and its content as children; it is not a `component$`, since Qwik renders and waits for the content of a `component$` that is not yet placed, before the first byte. The server writes `fallback`, streams on, and writes the content out of order once `value` settles; a `value` that already settled, as in an answer sent whole (a bot, `stream: false`), renders the content in place with no `fallback`. A rejected `value` throws into the nearest `ErrorBoundary`. `useDeferred(promise): Readonly<Signal<Awaited<T>>>` is an async `useComputed$` over `promise`: read its `.value` in a component rendered inside `Await`. On a page with `meta.scripts: false` `Await` writes no `Pending`: it awaits `value` in the render and writes the content in place, with no fallback and no script. Qwik's own `Pending` on such a page is refused with the message of the server entry above.
 
 ### `Time`, `TimeProps`
 
@@ -160,9 +164,11 @@ A `component$` rendering `<time>` with the `datetime` attribute, `data-locale` a
 
 A Markdown page (`app/pages/**/*.md`) default-exports a `component$` that calls `useHead` with its title and description and renders its AST through `MarkdownRenderer`; the files of `app/components/content/` it names are its components, and a component that is a `component$` resumes like any other. An SVG file imported with `?component` is a `component$` of its sanitised markup that takes `title`, `class` and the other attributes of `<svg>`, and gives each copy its own ids.
 
+An MDX page (`app/pages/**/*.mdx`) compiles to JSX that the same optimizer step compiles as it does a `.tsx` file, so it default-exports a `component$` that calls `useHead` with its title and description and renders the compiled `MDXContent`. A `component$` it imports, a spread (`{...properties.x}`) and the components of `app/mdx-components.tsx` (or `.jsx`) work as in a `.tsx` page: a `component$` in `useMDXComponents()` that replaces `pre` resumes, with its signals and `useVisibleTask$`. A rehype plugin that sets `style` on an element sees CSS-case keys (`background-color`).
+
 ### `@hamur/adapter-qwik/component/server`, `@hamur/adapter-qwik/component/client`
 
-The modules a server-only component (`app/components/**/<Name>.server.tsx`) and a client-only component (`<Name>.client.tsx`) resolve to. On the server a server-only component renders inline inside `<hamur-component name uid>`; in the browser its wrapper keeps the server's HTML and requests `/_hamur/components/<Name>` for a new props text. A client-only component renders nothing on the server; in the browser it loads its file's chunk once on screen and shows the `fallback` of the `ClientOnly` above meanwhile. A client-only component the server rendered shows once a component above it renders in the browser, since the server's markup holds nothing that loads its chunk.
+The modules a server-only component (`app/components/**/<Name>.server.tsx`) and a client-only component (`<Name>.client.tsx`) resolve to. On the server a server-only component renders inline inside `<hamur-component name uid>`; in the browser its wrapper keeps the server's HTML, also when the parent renders again with the same props, and requests `/_hamur/components/<Name>` for a new props text. A client-only component renders nothing on the server; the page carries its name and its props, which must be serializable, with no children. In the browser it loads its file's chunk once the document is ready, whatever is on screen, and shows the `fallback` of the `ClientOnly` above meanwhile; a page with one therefore loads Qwik on load, and a page without one loads nothing before its first event.
 
 ### `transitionName`
 
@@ -176,7 +182,7 @@ The modules a server-only component (`app/components/**/<Name>.server.tsx`) and 
 
 ### `useAsyncData`, `useFetch`, `QwikAsyncData`, `QwikAsyncDataOptions`, `QwikFetchOptions`
 
-`useAsyncData(key, handler, options?)` takes `handler` as a QRL and gives a read-only store `{ data, error, status, pending, refresh, clear }` of the app's async data entry `key`, `refresh` and `clear` as QRLs. The server awaits the handler before the component's render ends, and its value reaches the page's state and the payload. `useFetch(url, options?)` is the same over a `$fetch` of `url`, keyed by the URL and the request unless `key` is given. The options are those of the other adapters with `default` and `transform` as QRLs; `lazy` is kept on the entry, but the server still waits for it, as a resumed page has no client to receive it later. A `refresh()` on a page whose client has not started starts it first. In the browser the store follows the key of the latest render, and a component that mounts for an entry already settled runs the handler again, as in the other adapters.
+`useAsyncData(key, handler, options?)` takes `handler` as a QRL and gives a read-only store `{ data, error, status, pending, refresh, clear }` of the app's async data entry `key`, `refresh` and `clear` as QRLs. The server awaits the handler before the component's render ends, and its value reaches the page's state and the payload. `useFetch(url, options?)` is the same over a `$fetch` of `url`, keyed by the URL and the request unless `key` is given. The options are those of the other adapters with `default` and `transform` as QRLs; `lazy` is kept on the entry, but the server still waits for it, as a resumed page has no client to receive it later. With `server: false` the browser runs the handler once the document is ready, so such a page loads Qwik on load. A `refresh()` on a page whose client has not started starts it first. In the browser the store follows the key of the latest render, and a component that mounts for an entry already settled runs the handler again, as in the other adapters.
 
 ### `useState`
 
@@ -188,7 +194,7 @@ The modules a server-only component (`app/components/**/<Name>.server.tsx`) and 
 
 ### `useHead`, `useSeoMeta`, `useHeadSafe`
 
-`useHead(input)` adds `input`, or what a function returns, to the page's head; the function is read again on each render of the component. On the server the entry joins the document's head when the component renders before the first byte; the page carries the server's entries to the browser's head, which then follows each render and drops an entry when its component leaves. `useSeoMeta` takes the meta names of `hamur/app` (`title`, `description`, `ogImage`, …); `useHeadSafe` keeps only the tags and attributes that cannot run code.
+`useHead(input)` adds `input`, or what a function returns, to the page's head; the function is read again on each render of the component. On the server the entry joins the document's head when the component renders before the first byte; the page carries the server's entries to the browser's head, which then follows each render and drops an entry when its component leaves. `titleTemplate` is a string with `%s`, as `app.head`'s is: the page carries the head as JSON, which a function cannot be, so a function given anyway throws in the render with `@hamur/adapter-qwik: useHead({ titleTemplate }) got a function, which the page cannot carry to the browser; use a string with %s`. `useSeoMeta` takes the meta names of `hamur/app` (`title`, `description`, `ogImage`, …); `useHeadSafe` keeps only the tags and attributes that cannot run code.
 
 ### `HeadTitle`, `HeadMeta`, `HeadLink`, `HeadScript`, `HeadStyle`, `HtmlAttrs`, `BodyAttrs`
 
@@ -202,11 +208,13 @@ The request functions of `hamur/app`, read from the render: on the server the re
 
 `setResponseStatus(status, text?)` and `useResponseHeader(name)` (`[value, set]`) set the server's answer while it has not started, and do nothing in the browser. `HttpStatusCode` (`code`, `text`) and `HttpHeader` (`name`, `value`) do the same from the render and render nothing.
 
+A streamed answer starts at Qwik's first write, unless the render then waits on a `useAsyncData` or `useFetch` entry that is not `lazy`: the answer is held, with what Qwik wrote, until a write finds no such entry running, so the status, head and caught errors that follow the data still set it, in a layout and its page alike. A catch-all page whose entry is missing calls `setResponseStatus(404)` or throws `createError({ status: 404 })` after the await and answers 404. A write while the entries the hold began for still run shows that the render does not wait on them (one a plugin started), and starts the answer. What the render sets after Qwik already wrote with no entry running, such as after 20,000 characters it writes before reaching the await, comes too late for the status. A page that waits on no async data answers at the first write; one whose entry never settles answers nothing until a route rule's `timeout` ends it with 504.
+
 ### `ErrorBoundary`, `ErrorBoundaryProps`, `ErrorBoundaryFallbackProps`
 
 `<ErrorBoundary fallback={Fallback}>` shows the `component$` `fallback` in place of its children when one of them throws in a render, a task or an event, on the server and in the browser, through Qwik's `Catch`. The fallback gets `error` and `reset`, a QRL that renders the children again. On the server `error` is masked as the error page masks it, and a boundary that catches before the first byte answers with its error's status (a `createError` status, else `500`); on a page with `meta.scripts: false` the fallback renders in place with no script.
 
-A page's own `_error` is its route boundary: a render error of the page, or of a level below a layout that has one, shows it in the layout with the error's status, and `clearError`, a QRL, is its `clearError` prop. An error no boundary shows answers the core's error page with its status before the first byte; after it, the error shows in place, as the status is already sent.
+A page's own `_error` is its route boundary: a render error of the page, or of a level below a layout that has one, shows it in the layout with the error's status, and `clearError`, a QRL, is its `clearError` prop: it also renders the level's page again, so Retry shows the page once it no longer throws and the `_error` again when it still does. An error no boundary shows answers the core's error page with its status before the first byte; after it, the error shows in place, as the status is already sent.
 
 ### `useError`, `clearError`
 

@@ -3,10 +3,12 @@ import { createPage, hasBrowser } from "../../packages/hamur/src/test/index.ts"
 import {
   browserDescribe,
   browserTest,
+  caughtBeforeFirstByte,
   eachPreview,
   pageFile,
   pageIncludes,
   preview,
+  scriptsHolding,
   SERVER_TIMEOUT,
   TEST_TIMEOUT,
 } from "./runner.ts"
@@ -26,6 +28,22 @@ browserDescribe("hydration", () => {
       },
       TEST_TIMEOUT,
     )
+
+    if (library === "qwik") {
+      browserTest(
+        "K13 · qwik: / resumes with a clean console: no component runs on load, so no script holds the render code of the page or the app root, and a Link click navigates without a document request",
+        target,
+        async (page) => {
+          await page.goto("/")
+          expect(await page.heading()).toBe("Home")
+          expect(await scriptsHolding(page, ["View a", "App root"])).toEqual([])
+          await page.click("About")
+          await page.waitForPage("About", "/about")
+          expect(page.documents).toHaveLength(1)
+          expect(page.problems()).toEqual([])
+        },
+      )
+    }
 
     if (library === "angular" && pageFile(library, "static")) {
       test.skipIf(!hasBrowser())(
@@ -53,7 +71,7 @@ browserDescribe("hydration", () => {
           expect(lines).toContain("Boundary")
           expect(lines).toContain("Caught: Internal Server Error")
           expect(page.console.filter((entry) => /mismatch/i.test(entry.text))).toEqual([])
-          expect(page.problems()).toEqual([])
+          expect(page.problems(caughtBeforeFirstByte(library))).toEqual([])
         },
       )
     }

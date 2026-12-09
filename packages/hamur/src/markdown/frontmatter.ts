@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 export interface SplitFrontmatter {
   frontmatter: Record<string, unknown>
   /** The source with the frontmatter lines blanked, so line numbers stay those of the file. */
@@ -10,6 +11,9 @@ export function at(file: string | undefined, line: number): string {
   return file ? `${file}:${line}: ` : `line ${line}: `
 }
 
+/** The `at` option of a message that starts with a location prefix ending in `: `. */
+export const atOf = (prefix: string): { at?: string } => (prefix === "" ? {} : { at: prefix.slice(0, -2) })
+
 /** A first line of exactly `---` opens frontmatter up to the next line of exactly `---`. */
 export function splitFrontmatter(
   source: string,
@@ -20,25 +24,36 @@ export function splitFrontmatter(
   const lines = text.split(/\r?\n/)
   if (lines[0] !== "---") return { frontmatter: {}, body: text }
   const close = lines.indexOf("---", 1)
-  if (close === -1) throw new Error(`${at(file, 1)}frontmatter is not closed by a --- line`)
+  if (close === -1)
+    throw new DiagnosticError("HAMUR_E1317", "frontmatter is not closed by a --- line", atOf(at(file, 1)))
   const yamlLines = lines.slice(1, close)
   const yaml = yamlLines.join("\n")
   let value: unknown
   try {
     value = parseYaml(yaml)
   } catch (error) {
-    throw new Error(`${at(file, errorLine(yamlLines, parseYaml) + 1)}frontmatter: ${(error as Error).message}`)
+    const line = errorLine(yaml, parseYaml)
+    const where = line === undefined ? file : at(file, line + 1).slice(0, -2)
+    throw new DiagnosticError(
+      "HAMUR_E1301",
+      `frontmatter: ${(error as Error).message}`,
+      where ? { at: where } : undefined,
+    )
   }
   if (value === null || value === undefined) value = {}
   if (typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(
-      `${at(file, 1)}frontmatter must be a mapping (got ${Array.isArray(value) ? "array" : typeof value})`,
+    throw new DiagnosticError(
+      "HAMUR_E1317",
+      `frontmatter must be a mapping (got ${Array.isArray(value) ? "array" : typeof value})`,
+      atOf(at(file, 1)),
     )
   }
   if (cyclic(value)) {
     const alias = cyclicAlias(yaml, parseYaml)
-    throw new Error(
-      `${at(file, 1)}frontmatter: alias ${alias ? `*${alias} ` : ""}makes a cycle; the value must be JSON`,
+    throw new DiagnosticError(
+      "HAMUR_E1317",
+      `frontmatter: alias ${alias ? `*${alias} ` : ""}makes a cycle; the value must be JSON`,
+      atOf(at(file, 1)),
     )
   }
   return {
@@ -47,13 +62,27 @@ export function splitFrontmatter(
   }
 }
 
-/** Bun.YAML's errors carry no position: the failing line is the one after the longest prefix that parses. */
-function errorLine(lines: string[], parseYaml: (text: string) => unknown): number {
+/** The most text the search for an error's line may parse, summed over the prefixes it tries. */
+const SEARCH_BUDGET = 4_000_000
+
+/**
+ * Bun.YAML's errors carry no position: the failing line is the one after the longest prefix that parses. Whether a
+ * prefix parses is not monotone (one ending inside a `[` list fails), so every prefix is tried; `undefined` when that
+ * would parse more than `SEARCH_BUDGET` characters.
+ */
+function errorLine(yaml: string, parseYaml: (text: string) => unknown): number | undefined {
+  const ends: number[] = []
+  let total = 0
+  for (let at = yaml.indexOf("\n"); at !== -1; at = yaml.indexOf("\n", at + 1)) {
+    ends.push(at)
+    total += at
+    if (total > SEARCH_BUDGET) return undefined
+  }
   let parsed = 0
-  for (let count = 1; count < lines.length; count++) {
+  for (const [index, end] of ends.entries()) {
     try {
-      parseYaml(lines.slice(0, count).join("\n"))
-      parsed = count
+      parseYaml(yaml.slice(0, end))
+      parsed = index + 1
     } catch {}
   }
   return parsed + 1

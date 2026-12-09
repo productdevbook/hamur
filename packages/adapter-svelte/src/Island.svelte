@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getContext } from "svelte"
   import type { Component, Snippet } from "svelte"
-  import { ISLAND_ELEMENT, renderIsland } from "hamur/adapter"
+  import { DiagnosticError, ISLAND_ELEMENT, renderIsland } from "hamur/adapter"
   import type { IslandOn } from "hamur/adapter"
   import { APP_KEY, PENDING_ISLANDS_KEY } from "./context.ts"
   import type { AppState } from "./context.ts"
@@ -29,7 +29,7 @@
   } = $props()
   const id = $props.id()
   const app = getContext<Source<AppState> | undefined>(APP_KEY)?.get().app
-  if (!app) throw new Error("Island must be rendered inside a Hamur app")
+  if (!app) throw new DiagnosticError("HAMUR_E4202", "Island must be rendered inside a Hamur app")
   // In the browser an Island only runs inside an island that hydrates and keeps the inner element's server nodes; Svelte reads an `on` attribute there as an event handler, so the spread is empty.
   const island =
     typeof document === "undefined"

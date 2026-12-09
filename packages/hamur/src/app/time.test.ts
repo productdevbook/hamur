@@ -2,6 +2,7 @@ import { afterEach, expect, jest, setSystemTime, test } from "bun:test"
 import type { AppContext } from "./app.ts"
 import { createState } from "./state.ts"
 import { relativeText, timeAttributes, timeInstant, timeView, watchTime } from "./time.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 afterEach(() => {
   jest.useRealTimers()
@@ -79,14 +80,18 @@ test("relativeInterval defaults to 60000 and must be positive", () => {
   expect(timeView(app(), "/", { datetime: at, relative: true }).interval).toBe(60_000)
   expect(timeView(app(), "/", { datetime: at, relative: true, relativeInterval: 1000 }).interval).toBe(1000)
   expect(() => timeView(app(), "/", { datetime: at, relative: true, relativeInterval: 0 })).toThrow(
-    new TypeError("Time: relativeInterval 0 must be a positive number of milliseconds"),
+    diagnostic("HAMUR_E3072", "Time: relativeInterval 0 must be a positive number of milliseconds"),
   )
 })
 
 test("an invalid datetime throws a TypeError naming it", () => {
-  expect(() => timeInstant("not a date")).toThrow(new TypeError('Time: datetime "not a date" is not a valid date'))
-  expect(() => timeInstant(Number.NaN)).toThrow(new TypeError("Time: datetime NaN is not a valid date"))
-  expect(() => timeView(app(), "/", { datetime: new Date("x") })).toThrow(TypeError)
+  expect(() => timeInstant("not a date")).toThrow(
+    diagnostic("HAMUR_E3071", 'Time: datetime "not a date" is not a valid date'),
+  )
+  expect(() => timeInstant(Number.NaN)).toThrow(diagnostic("HAMUR_E3071", "Time: datetime NaN is not a valid date"))
+  expect(() => timeView(app(), "/", { datetime: new Date("x") })).toThrow(
+    expect.objectContaining({ code: "HAMUR_E3071" }),
+  )
 })
 
 test("the server's locale and time of render are kept in the state, so a client starts from them", () => {

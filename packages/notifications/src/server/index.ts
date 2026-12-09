@@ -1,7 +1,7 @@
 /// <reference path="../env.d.ts" />
 import { queue } from "#hamur/notifications/config"
 import { useEvent, useLogger, useSiteConfig, type CursorPage, type TaskName } from "hamur/server"
-import { prepareEnqueue } from "hamur/server/internal"
+import { prepareEnqueue, DiagnosticError } from "hamur/server/internal"
 import type {
   Notification,
   NotificationInput,
@@ -39,9 +39,12 @@ const send = createNotify({
 export function defineNotification<In, Out = In>(options: NotificationOptions<In, Out>): Notification<In> {
   for (const key of Object.keys(options))
     if (!KEYS.includes(key))
-      throw new TypeError(`defineNotification has no ${JSON.stringify(key)}; it takes ${KEYS.join(", ")}`)
+      throw new DiagnosticError(
+        "HAMUR_E6810",
+        `defineNotification has no ${JSON.stringify(key)}; it takes ${KEYS.join(", ")}`,
+      )
   if (typeof options.input?.["~standard"]?.validate !== "function")
-    throw new TypeError("defineNotification input must be a Standard Schema")
+    throw new DiagnosticError("HAMUR_E6810", "defineNotification input must be a Standard Schema")
   return options as unknown as Notification<In>
 }
 

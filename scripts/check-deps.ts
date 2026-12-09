@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { relative } from "node:path"
-import { lineOf, lineOfKey, mask, packageDirs, packageSourceFiles, readPackageJson } from "./lib/source.ts"
+import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
+import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
+import { lineOf, lineOfKey, packageDirs, packageSourceFiles, readPackageJson } from "./lib/source.ts"
 
 export interface Violation {
   file: string
@@ -57,8 +59,8 @@ function isAlwaysAllowed(specifier: string): boolean {
   return false
 }
 
-export function importedSpecifiers(text: string): { specifier: string; line: number }[] {
-  const masked = mask(text, false)
+export function importedSpecifiers(text: string, jsx: boolean): { specifier: string; line: number }[] {
+  const masked = mask(text, { jsx })
   const found: { specifier: string; line: number }[] = []
   for (const pattern of IMPORT_PATTERNS) {
     for (const match of masked.matchAll(pattern)) {
@@ -114,7 +116,7 @@ export function checkDeps(root: string): Violation[] {
     for (const file of packageSourceFiles(dir)) {
       const text = readFileSync(file, "utf8")
       const isTest = file.endsWith(".test.ts")
-      for (const { specifier, line } of importedSpecifiers(text)) {
+      for (const { specifier, line } of importedSpecifiers(text, jsxOf(file))) {
         if (ORACLE_ONLY.has(packageName(specifier))) {
           if (!isTest)
             violations.push({ file: relative(root, file), line, detail: `${specifier} (test oracle, tests only)` })
@@ -184,6 +186,24 @@ export function checkDeps(root: string): Violation[] {
   return violations
 }
 
+/** Every published package says in `engines.bun` the Bun minimum the runtime table of the releases page names. */
+export function checkEngines(root: string): Violation[] {
+  const violations: Violation[] = []
+  for (const dir of packageDirs(root)) {
+    const manifest = readPackageJson(dir)
+    if (!manifest) continue
+    const engines = (manifest.engines as Record<string, unknown> | undefined)?.bun
+    if (engines === `>=${MIN_BUN}`) continue
+    const text = readFileSync(`${dir}/package.json`, "utf8")
+    violations.push({
+      file: relative(root, `${dir}/package.json`),
+      line: lineOfKey(text, "engines"),
+      detail: `engines.bun must be ">=${MIN_BUN}" (MIN_BUN), not ${JSON.stringify(engines)}`,
+    })
+  }
+  return violations
+}
+
 function fixtureDirs(root: string): string[] {
   try {
     return readdirSync(`${root}/tests/fixtures`, { withFileTypes: true })
@@ -196,7 +216,7 @@ function fixtureDirs(root: string): string[] {
 }
 
 if (import.meta.main) {
-  const violations = checkDeps(process.cwd())
+  const violations = [...checkDeps(process.cwd()), ...checkEngines(process.cwd())]
   for (const v of violations) console.error(`${v.file}:${v.line} ${v.detail}`)
   if (violations.length > 0) process.exit(1)
 }

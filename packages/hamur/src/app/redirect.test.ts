@@ -15,6 +15,7 @@ import {
   rewriteLoopError,
   setNavigateTarget,
 } from "./redirect.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const routes = [
   { name: "index", path: "/", children: [] },
@@ -69,7 +70,9 @@ test("resolveRedirect puts a string app path under the base once; a URL, an exte
 })
 
 test("resolveRedirect throws for an unknown name or a missing param", () => {
-  expect(() => resolveRedirect(redirect({ name: "nope" } as never), routes, "/")).toThrow('No route named "nope"')
+  expect(() => resolveRedirect(redirect({ name: "nope" } as never), routes, "/")).toThrow(
+    diagnostic("HAMUR_E3040", 'No route named "nope"'),
+  )
   expect(() => resolveRedirect(redirect({ name: "blog-slug" } as never), routes, "/")).toThrow(
     'Route "blog-slug" needs the param "slug"',
   )
@@ -286,7 +289,9 @@ test("rewrite takes an app path or a route location, refuses anything else at th
   const named = rewrite({ name: "blog-slug", params: { slug: "x y" }, query: { a: "1" }, hash: "top" })
   expect(named).toMatchObject({ to: "", location: { name: "blog-slug" } })
   expect(rewriteAppPath(named, routes)).toBe("/blog/x%20y?a=1")
-  expect(() => rewriteAppPath(rewrite({ name: "nope" } as never), routes)).toThrow('No route named "nope"')
+  expect(() => rewriteAppPath(rewrite({ name: "nope" } as never), routes)).toThrow(
+    diagnostic("HAMUR_E3040", 'No route named "nope"'),
+  )
   for (const to of ["https://example.com/x", "//example.com/x", "x"])
     expect(() => rewrite(to as never)).toThrow(`rewrite target must be an app path; use a proxy rule for ${to}`)
 })

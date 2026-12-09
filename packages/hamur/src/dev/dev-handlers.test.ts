@@ -140,7 +140,7 @@ test("addDevServerHandler checks the route and the handler at the call", async (
       try {
         call()
       } catch (error) {
-        failures.push((error as Error).message)
+        failures.push((error as { text: string }).text)
       }
     }
   })

@@ -7,7 +7,7 @@ const samples = join(import.meta.dir, "samples/self-hosting")
 test.each(["bun", "node"] as const)(
   "the %s Dockerfile is the generated one probing the health endpoint",
   async (runtime) => {
-    const generated = dockerfile(runtime).replace("+'/')", "+'/_hamur/health')")
+    const generated = dockerfile(runtime).replace("+'/'", "+'/_hamur/health'")
     expect(generated).toContain("/_hamur/health")
     expect(await Bun.file(join(samples, `${runtime}.Dockerfile`)).text()).toBe(generated)
   },

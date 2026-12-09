@@ -7,27 +7,15 @@ import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { Adapter } from "../adapter/types.ts"
 import type { HamurContext } from "./context.ts"
-import { relativeImports, type BuildTarget } from "./vfs.ts"
+import { relativeFileImports, type BuildTarget } from "./vfs.ts"
 import { isIslandPage, islandPageFile } from "./islands.ts"
 import { importPath } from "./paths.ts"
-
-const SCRIPT_FILE = /\.[cm]?[jt]sx?$/
-const COMPONENT_FILE = /\.(?:svelte|vue|astro)$/
-const SCRIPT_BLOCK = /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/g
-
-/** `given` with its imports relative to `path`: the whole of a script file, only the script blocks of a component file, nothing else. */
-function relativeTo(given: string, path: string): string {
-  if (SCRIPT_FILE.test(path)) return relativeImports(given, path)
-  if (!COMPONENT_FILE.test(path)) return given
-  return given.replace(
-    SCRIPT_BLOCK,
-    (_, open: string, body: string, close: string) => open + relativeImports(body, path) + close,
-  )
-}
+import { mdxMarkdownPage, type MdxMarkdownPage } from "./mdx.ts"
+import { isMdxPage } from "../scan/markdown-pages.ts"
 
 /** Writes `contents` to `path` when the file holds something else, through a renamed temporary file, so a compile plugin reads it whole. */
 export function writeGenerated(path: string, given: string): string {
-  const contents = relativeTo(given, path)
+  const contents = relativeFileImports(given, path)
   let written: string | undefined
   try {
     written = readFileSync(path, "utf8")
@@ -47,6 +35,41 @@ const records = (routes: RouteRecord[]): RouteRecord[] =>
     ...records(route.children),
     ...Object.values(route.slots ?? {}).flatMap((slot) => [...records(slot.routes), ...records(slot.intercepts)]),
   ])
+
+const prepared = new WeakMap<HamurContext, Map<string, MdxMarkdownPage>>()
+
+/** Compiles each server-only MDX page, so `pageComponentFile` can write its `markdownPage` into the browser's module. */
+export async function prepareServerOnlyPages(hamur: HamurContext): Promise<void> {
+  const pages = new Map<string, MdxMarkdownPage>()
+  for (const route of records(hamur.routes))
+    if (wrapsServerPage(hamur, route) && isMdxPage(route.file))
+      pages.set(route.file, await mdxMarkdownPage(hamur, route.file))
+  prepared.set(hamur, pages)
+}
+
+/** The files of the pages built as server-only pages. */
+export function serverPageFiles(hamur: HamurContext): Set<string> {
+  return new Set(
+    records(hamur.routes)
+      .filter((route) => wrapsServerPage(hamur, route))
+      .map((route) => route.file),
+  )
+}
+
+/** Writes the browser module of each server-only MDX page among the saved `files` again with the headings and frontmatter they have now. */
+export async function refreshServerOnlyPages(hamur: HamurContext, files: string[]): Promise<void> {
+  const pages = prepared.get(hamur)
+  if (!pages) return
+  for (const route of records(hamur.routes)) {
+    if (!files.includes(route.file) || !wrapsServerPage(hamur, route) || !isMdxPage(route.file)) continue
+    try {
+      pages.set(route.file, await mdxMarkdownPage(hamur, route.file))
+    } catch {
+      continue // the server rebuild for the same save reports a page that does not compile
+    }
+    pageComponentFile(hamur, route, "client")
+  }
+}
 
 /** A server-only page needs the adapter's server-only component wrapper; html renders its pages on the server already. */
 export function checkServerOnlyPages(
@@ -89,14 +112,20 @@ export function pageComponentFile(hamur: HamurContext, route: RouteRecord, targe
   )
   const q = JSON.stringify
   let own: string
-  if (target === "server") own = `export { meta } from ${q(importPath(path, route.file))};\n`
+  if (target === "server")
+    own = `export { meta${isMdxPage(route.file) ? ", markdownPage" : ""} } from ${q(importPath(path, route.file))};\n`
   else {
+    const markdownPage = prepared.get(hamur)?.get(route.file)
+    if (isMdxPage(route.file) && !markdownPage)
+      throw new Error(
+        `${relative(hamur.options.rootDir, route.file)}: its headings were not read before its browser module was written`,
+      )
     const { meta, css } = serverPageOf(
       route.file,
       readFileSync(route.file, "utf8"),
       relative(hamur.options.rootDir, route.file),
     )
-    own = `${css.map((spec) => `import ${q(spec.startsWith(".") ? importPath(path, join(dirname(route.file), spec)) : spec)};\n`).join("")}export const meta = ${q(meta)};\n`
+    own = `${css.map((spec) => `import ${q(spec.startsWith(".") ? importPath(path, join(dirname(route.file), spec)) : spec)};\n`).join("")}export const meta = ${q(meta)};\n${markdownPage ? `export const markdownPage = ${q(markdownPage)};\n` : ""}`
   }
   return writeGenerated(path, `${contents}${own}`)
 }

@@ -3,6 +3,8 @@ import type { Manifest } from "../build/context.ts"
 import { resolveCsp } from "../config/defaults.ts"
 import type { ResolvedCsp } from "../config/types.ts"
 import { cspPolicy } from "./csp.ts"
+import { chunkClosure } from "./chunk-closure.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import {
   pinManifest,
   relocateManifest,
@@ -20,6 +22,10 @@ const built = (publicPath: string): Manifest => ({
   css: [`${publicPath}chunk-b.css`],
   app: { js: [`${publicPath}chunk-c.js`], css: [`${publicPath}chunk-b.css`] },
   routes: { index: { js: [`${publicPath}page-d.js`], css: [] } },
+  chunks: {
+    urls: [`${publicPath}chunk-c.js`, `${publicPath}page-d.js`, `${publicPath}shared-e.js`],
+    imports: [[], [2], []],
+  },
   importMap: { "#hamur/entry": `${publicPath}client-entry-a.js`, "#hamur-css/app": `${publicPath}chunk-b.css` },
   integrity: { [`${publicPath}client-entry-a.js`]: "sha384-a" },
   inline: { [`${publicPath}chunk-b.css`]: "h1{color:red}" },
@@ -32,6 +38,10 @@ test("HAMUR_APP_CDN_URL at start moves every URL and URL key of the manifest; th
   expect(to).toBe("https://b.test/_hamur/")
   const moved = relocateManifest(manifest, to!)
   expect(moved).toEqual({ ...built("https://b.test/_hamur/"), routeManifest: manifest.routeManifest })
+  expect(chunkClosure(moved, moved.routes.index!.js)).toEqual([
+    "https://b.test/_hamur/shared-e.js",
+    "https://b.test/_hamur/page-d.js",
+  ])
 })
 
 test("an empty HAMUR_APP_CDN_URL serves the files from the base; unset keeps the build's prefix", () => {
@@ -53,7 +63,10 @@ test("a run-time base moves a build without a CDN to that base", () => {
 
 test("a HAMUR_APP_CDN_URL that is not an absolute URL fails the start", () => {
   expect(() => startPublicPath(built("/_hamur/"), { HAMUR_APP_CDN_URL: "cdn" }, "/", "/_hamur/")).toThrow(
-    'HAMUR_APP_CDN_URL must be an absolute URL such as "https://cdn.example.com/" (got "cdn")',
+    diagnostic(
+      "HAMUR_E2121",
+      'HAMUR_APP_CDN_URL must be an absolute URL such as "https://cdn.example.com/" (got "cdn")',
+    ),
   )
 })
 
@@ -62,7 +75,7 @@ test("HAMUR_APP_BASE_URL replaces the base only with experimental.runtimeBaseURL
   expect(startBaseURL("/", { HAMUR_APP_BASE_URL: "/docs" }, false)).toBe("/")
   expect(startBaseURL("/x/", {}, true)).toBe("/x/")
   expect(() => startBaseURL("/", { HAMUR_APP_BASE_URL: "docs" }, true)).toThrow(
-    'HAMUR_APP_BASE_URL must be a path such as "/docs/" (got "docs")',
+    diagnostic("HAMUR_E2119", 'HAMUR_APP_BASE_URL must be a path such as "/docs/" (got "docs")'),
   )
 })
 
@@ -141,6 +154,10 @@ test("pinManifest adds ?dpl=<id> to every URL of the build's files, the keys of 
     css: [`/_hamur/chunk-b.css${q}`],
     app: { js: [`/_hamur/chunk-c.js${q}`], css: [`/_hamur/chunk-b.css${q}`] },
     routes: { index: { js: [`/_hamur/page-d.js${q}`], css: [] } },
+    chunks: {
+      urls: [`/_hamur/chunk-c.js${q}`, `/_hamur/page-d.js${q}`, `/_hamur/shared-e.js${q}`],
+      imports: [[], [2], []],
+    },
     importMap: {
       "#hamur/entry": `/_hamur/client-entry-a.js${q}`,
       "#hamur-css/app": `/_hamur/chunk-b.css${q}`,
@@ -151,6 +168,7 @@ test("pinManifest adds ?dpl=<id> to every URL of the build's files, the keys of 
     routeManifest: manifest.routeManifest,
     deploymentId: "dpl_a b",
   })
+  expect(chunkClosure(pinned, pinned.routes.index!.js)).toEqual([`/_hamur/shared-e.js${q}`, `/_hamur/page-d.js${q}`])
 })
 
 test("HAMUR_ORIGIN replaces app.origin at start; empty or unset keeps the config's; a value with a path fails", () => {
@@ -160,11 +178,14 @@ test("HAMUR_ORIGIN replaces app.origin at start; empty or unset keeps the config
   expect(startOrigin(undefined, { HAMUR_ORIGIN: "https://example.com" })).toBe("https://example.com")
   expect(startOrigin("https://a.test", { HAMUR_ORIGIN: "http://b.test:8080" })).toBe("http://b.test:8080")
   expect(() => startOrigin(undefined, { HAMUR_ORIGIN: "https://a.test/x" })).toThrow(
-    'HAMUR_ORIGIN must be an origin such as "https://example.com" (got "https://a.test/x")',
+    diagnostic("HAMUR_E2120", 'HAMUR_ORIGIN must be an origin such as "https://example.com" (got "https://a.test/x")'),
   )
   for (const value of ["https://a.test?q=1", "https://a.test#h", "https://u@a.test", "ws://a.test", "a.test"]) {
     expect(() => startOrigin(undefined, { HAMUR_ORIGIN: value })).toThrow(
-      'HAMUR_ORIGIN must be an origin such as "https://example.com" (got ' + JSON.stringify(value) + ")",
+      diagnostic(
+        "HAMUR_E2120",
+        'HAMUR_ORIGIN must be an origin such as "https://example.com" (got ' + JSON.stringify(value) + ")",
+      ),
     )
   }
 })

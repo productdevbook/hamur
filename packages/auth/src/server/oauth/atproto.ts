@@ -1,4 +1,5 @@
 /// <reference path="../../env.d.ts" />
+import { DiagnosticError } from "hamur/server/internal"
 import { baseURL } from "#hamur/auth/guards"
 import { createError, getRequestURL, type HandlerContext, type HamurEvent } from "hamur/server"
 import { AtprotoResolveError, atprotoFetch, hostProblem, urlProblem, type AtprotoAnswer } from "./atproto-fetch.ts"
@@ -210,9 +211,9 @@ const isFlowData = (value: unknown): value is FlowData =>
 
 export function oauthAtproto(options: OAuthAtprotoOptions): (input: unknown, ctx: HandlerContext) => Promise<unknown> {
   if (options.scope !== undefined && !isStrings(options.scope))
-    throw new TypeError("oauthAtproto scope must be an array of strings")
+    throw new DiagnosticError("HAMUR_E5110", "oauthAtproto scope must be an array of strings")
   if (options.clientMetadata !== undefined && !isRecord(options.clientMetadata))
-    throw new TypeError("oauthAtproto clientMetadata must be an object")
+    throw new DiagnosticError("HAMUR_E5110", "oauthAtproto clientMetadata must be an object")
   const given = options.scope ?? ["atproto"]
   const scope = given.includes("atproto") ? given : ["atproto", ...given]
   registered.push({ clientMetadata: options.clientMetadata ?? {}, scope })

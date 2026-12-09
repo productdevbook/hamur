@@ -1,5 +1,5 @@
 import { component$, useSignal } from "@qwik.dev/core"
-import { note } from "../utils/note.ts"
+import { note } from "#app/utils/note.ts"
 
 export const Counter = component$(() => {
   const count = useSignal(0)

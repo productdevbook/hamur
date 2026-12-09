@@ -79,7 +79,7 @@ test("the adapter writes the modules of SVG files, Markdown pages, server-only a
     `import { clientComponent } from "@hamur/adapter-qwik/component/client";\nexport default clientComponent(() => import("/app/Map.client.tsx"));\n`,
   )
   expect(adapter.clientComponent!.module({ name: "Map", target: "server" }).contents).toBe(
-    `import { clientComponent } from "@hamur/adapter-qwik/component/server";\nexport default clientComponent();\n`,
+    `import { clientComponent } from "@hamur/adapter-qwik/component/server";\nexport default clientComponent("Map");\n`,
   )
   for (const name of ["islandEntry", "keepAliveOutlet", "shells"]) expect(adapter).not.toHaveProperty(name)
 })
@@ -96,6 +96,7 @@ test("the root exports the client parts and Markdown renderer and none of the na
     "useId",
     "useHydrated",
     "MarkdownRenderer",
+    "useMarkdownPage",
   ])
     expect(names).toContain(name)
   for (const name of [
@@ -119,7 +120,7 @@ test("adapter.ts imports nothing from Qwik", async () => {
 test("an @qwik.dev/core other than the pinned candidate is one error before the optimizer loads", async () => {
   const root = await app("2.0.0-rc.5")
   expect(() => adapter.plugins!(context(root))).toThrow(
-    `@hamur/adapter-qwik supports @qwik.dev/core 2.0.0-rc.6: 2.0.0-rc.5 is installed in ${root}. Install it with: bun add @qwik.dev/core@2.0.0-rc.6`,
+    `HAMUR_E4701 @hamur/adapter-qwik supports @qwik.dev/core 2.0.0-rc.6: 2.0.0-rc.5 is installed in ${root}. Install it with: bun add @qwik.dev/core@2.0.0-rc.6`,
   )
 })
 
@@ -127,7 +128,7 @@ test("@builder.io/qwik in the app's dependencies or devDependencies is refused a
   for (const field of ["dependencies", "devDependencies"]) {
     const root = await app("2.0.0-rc.6", { [field]: { "@builder.io/qwik": "1.19.2" } })
     expect(() => adapter.plugins!(context(root, "server"))).toThrow(
-      "@hamur/adapter-qwik supports Qwik 2 (@qwik.dev/core); @builder.io/qwik is Qwik 1. Move the components with bunx @qwik.dev/core@2.0.0-rc.6 migrate-v2 and remove @builder.io/qwik",
+      "HAMUR_E4702 @hamur/adapter-qwik supports Qwik 2 (@qwik.dev/core); @builder.io/qwik is Qwik 1. Move the components with bunx @qwik.dev/core@2.0.0-rc.6 migrate-v2 and remove @builder.io/qwik",
     )
   }
 })
@@ -138,4 +139,10 @@ test("plugins(ctx) gives the segments plugin and transforms(ctx) the optimizer s
     expect(adapter.plugins!(context(root, target)).map((plugin) => plugin.name)).toEqual(["hamur-qwik-segments"])
     expect(adapter.transforms!(context(root, target)).map((step) => step.name)).toEqual(["hamur-qwik-optimize"])
   }
+})
+
+test("@hamur/adapter-qwik/manifest imported outside a Hamur build is HAMUR_E4710", async () => {
+  await expect(import("./manifest.ts")).rejects.toThrow(
+    "HAMUR_E4710 @hamur/adapter-qwik/manifest is written by the adapter's build plugin; import it only from code that Hamur builds",
+  )
 })

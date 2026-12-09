@@ -14,6 +14,7 @@ import { eventHandler } from "../server/handler.ts"
 import { getQuery, sendRedirect } from "../server/utils.ts"
 import { resolveRuntimeConfig } from "./config.ts"
 import { setEnvValues } from "./env.ts"
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { createAppHandler, type AppHandlerOptions, type LazyRoute } from "./handler.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
 
@@ -430,7 +431,7 @@ test("an invalid head attribute name throws in dev", async () => {
       `const bad = createHead();`,
       `bad.push({ meta: [{ name: "a", "x onload=alert(1) y": "1" }] });`,
       `let error = "";`,
-      `try { bad.render(); } catch (e) { error = e instanceof TypeError ? e.message : String(e); }`,
+      `try { bad.render(); } catch (e) { error = e instanceof Error ? e.message : String(e); }`,
       `console.log(JSON.stringify({ ok: ok.render().htmlAttrs, error }));`,
     ].join("\n"),
   )
@@ -444,6 +445,6 @@ test("an invalid head attribute name throws in dev", async () => {
   const run = Bun.spawnSync([process.execPath, output.outputs[0]!.path])
   expect(JSON.parse(run.stdout.toString())).toEqual({
     ok: 'lang="en" data-x="1" data-hamur-head-attrs="data-x,lang"',
-    error: 'Invalid head attribute name "x onload=alert(1) y"',
+    error: diagnostic("HAMUR_E3026", 'Invalid head attribute name "x onload=alert(1) y"'),
   })
 })

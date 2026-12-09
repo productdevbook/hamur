@@ -9,7 +9,8 @@ import { virtualMetafile, type BuildTarget } from "./vfs.ts"
 import { importMapExternals } from "./import-map.ts"
 import { peerPlugin } from "./peers.ts"
 import { islandLibraryPlugins } from "./island-plugins.ts"
-import { envDefines, envImportPlugin, reactDefines, reactOptions, staticEnvImport } from "./env.ts"
+import { envImportPlugin, reactOptions, staticEnvImport } from "./env.ts"
+import { targetDefines } from "./defines.ts"
 import { withIgnoreList } from "../shared/sourcemap.ts"
 import { DiagnosticError } from "../shared/diagnostics.ts"
 import { publicPathOf } from "../shared/public-url.ts"
@@ -44,22 +45,7 @@ export function basePublicPath(hamur: HamurContext): string {
 }
 
 export function defines(hamur: HamurContext, target: BuildTarget): Record<string, string> {
-  const dev = hamur.options.dev
-  return {
-    "process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production"),
-    "import.meta.client": String(target === "client"),
-    "import.meta.server": String(target === "server"),
-    "import.meta.dev": String(dev),
-    "import.meta.deprecations": String(dev),
-    "import.meta.worker": "false",
-    "import.meta.trustedTypes": String(
-      target === "client" && !!hamur.options.server.csp && hamur.options.server.csp.trustedTypes !== false,
-    ),
-    "import.meta.appId": JSON.stringify(hamur.options.appId),
-    ...envDefines(hamur.options, hamur.env, target),
-    ...reactDefines(hamur.options),
-    ...hamur.options.build.define,
-  }
+  return targetDefines(hamur.options, hamur.env, target)
 }
 
 export { serverOnlyGuard }

@@ -91,7 +91,7 @@ const ATTRIBUTE_NAME = /[^\s=/>{"'<]+/y
 const BARE_VALUE = /[^\s>]+/y
 
 /** The attributes of the tag whose name ends at `at`, or `undefined` for a tag this reader cannot follow. */
-function attributesAt(source: string, at: number): Attribute[] | undefined {
+export function attributesAt(source: string, at: number): Attribute[] | undefined {
   const found: Attribute[] = []
   let i = at
   const space = () => {

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path"
 import type { HamurContext } from "./context.ts"
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { isPlainObject } from "../shared/merge.ts"
 import type { BuildTarget } from "./vfs.ts"
 
@@ -76,34 +77,37 @@ const test = (pattern: RegExp, text: string) => {
 export function checkImportHook(hook: ImportHook, label = "hamur/kit: addImportHook"): void {
   const { name } = hook
   if (typeof name !== "string" || !NAME.test(name))
-    throw new Error(`${label} name ${show(name)} must match ${String(NAME)}`)
+    throw new DiagnosticError("HAMUR_E1279", `${label} name ${show(name)} must match ${String(NAME)}`)
   const at = `${label} ${JSON.stringify(name)}`
   const filter = (hook as { filter?: unknown }).filter
   const id = isPlainObject(filter) ? (filter as { id?: unknown }).id : undefined
   const parts = Array.isArray(id) ? (id as unknown[]) : [id]
   if (!parts.length || parts.some((part) => !(part instanceof RegExp) && !isTargets(part)))
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E1279",
       `${at} filter.id must be a RegExp, { files: string[] } or an array of them (got ${shownRegExp(Array.isArray(id) ? parts.find((part) => !(part instanceof RegExp) && !isTargets(part)) : id)})`,
     )
   for (const part of parts as Array<RegExp | ImportTargets>) {
     if (part instanceof RegExp) {
       if (/[gy]/.test(part.flags))
-        throw new Error(`${at} filter.id must not have the g or y flag (got ${String(part)})`)
+        throw new DiagnosticError("HAMUR_E1279", `${at} filter.id must not have the g or y flag (got ${String(part)})`)
       if (PROBES.every((probe) => test(part, probe)))
-        throw new Error(
+        throw new DiagnosticError(
+          "HAMUR_E1279",
           `${at} filter.id matches every specifier (${String(part)}): name the specifiers it may answer; filter.importer and filter.kind are tested only after Bun has called it`,
         )
       continue
     }
     const relative = part.files.find((file) => typeof file !== "string" || !isAbsolute(file))
     if (relative !== undefined)
-      throw new Error(`${at} filter.id.files must hold absolute paths (got ${show(relative)})`)
+      throw new DiagnosticError("HAMUR_E1279", `${at} filter.id.files must hold absolute paths (got ${show(relative)})`)
   }
   const { kind, importer } = filter as ImportHook["filter"]
   if (kind !== undefined) {
     const bad = Array.isArray(kind) ? kind.find((entry) => !KINDS.includes(entry)) : kind
     if (!Array.isArray(kind) || bad !== undefined)
-      throw new Error(
+      throw new DiagnosticError(
+        "HAMUR_E1279",
         `${at} filter.kind must list import kinds (${KINDS.map((entry) => JSON.stringify(entry)).join(", ")}) (got ${shownRegExp(bad)})`,
       )
   }
@@ -114,11 +118,12 @@ export function checkImportHook(hook: ImportHook, label = "hamur/kit: addImportH
       (importer.include !== undefined && !(importer.include instanceof RegExp)) ||
       (importer.exclude !== undefined && !(importer.exclude instanceof RegExp)))
   )
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E1279",
       `${at} filter.importer must be { include?: RegExp; exclude?: RegExp } (got ${shownRegExp(importer)})`,
     )
   if (typeof hook.resolve !== "function")
-    throw new Error(`${at} resolve must be a function (got ${show(hook.resolve)})`)
+    throw new DiagnosticError("HAMUR_E1279", `${at} resolve must be a function (got ${show(hook.resolve)})`)
 }
 
 /** One of core's import hooks, named `hamur:<name>`, checked as `addImportHook` checks a module's. */

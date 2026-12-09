@@ -1,5 +1,13 @@
-import { afterAll, beforeAll, describe, expect } from "bun:test"
-import { browserDescribe, browserTest, LIBRARIES, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import { afterAll, beforeAll, expect } from "bun:test"
+import {
+  browserDescribe,
+  browserTest,
+  LIBRARIES,
+  libraryDescribe,
+  type Page,
+  previewFixture,
+  SERVER_TIMEOUT,
+} from "./runner.ts"
 
 /** Each `<svg>` under `<main>` as its elements, their namespace, attributes and text; comments and Solid's `_hk` are hydration bookkeeping. */
 const SHAPE = `(root) => {
@@ -94,7 +102,7 @@ const shapesOf = (page: Page, html?: string) =>
 
 browserDescribe("svg ?component", () => {
   for (const library of LIBRARIES) {
-    describe(`svg-${library} · preview`, () => {
+    libraryDescribe(library, `svg-${library} · preview`, () => {
       let server: Awaited<ReturnType<typeof previewFixture>> | undefined
       beforeAll(async () => void (server = await previewFixture(`svg-${library}`, `svg-${library}`)), SERVER_TIMEOUT)
       afterAll(() => server?.stop())

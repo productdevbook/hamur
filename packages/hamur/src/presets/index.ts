@@ -58,6 +58,8 @@ import { dbQueue, platformQueue } from "../build/tasks.ts"
 import { moduleInstalled } from "../kit/module.ts"
 import { builtInName, driverLabel, isStorageMount, mountLayers } from "../storage/built-in.ts"
 
+const MIB = 1024 * 1024
+
 /** What `hamur build` writes below `.output/` besides a preset's own files. */
 const OUTPUT_ENTRIES = ["public", "server", "server-edge", "hamur.json", "wrangler.json"]
 
@@ -94,6 +96,16 @@ export interface PresetDeploy {
   preview: string[]
 }
 
+/** What the platform takes of the server output; the build warns above `serverBytes`. */
+export interface PresetLimits {
+  /** The most the platform deploys, in bytes. */
+  serverBytes: number
+  /** "raw" sums the file sizes, "gzip" the gzip size of each file. */
+  measure: "raw" | "gzip"
+  /** The platform's page that states the limit. */
+  source: string
+}
+
 export interface Preset {
   name: string
   /** A host alias: `name` is "node" and `alias` the host; absent on every other preset. */
@@ -118,6 +130,8 @@ export interface Preset {
   prerender?: { crawl: boolean }
   /** A function where an option moves a value (`vercel.runtime`, `awsLambda.streaming`), read through `resolveFeatures`. */
   features: FromConfig<PresetFeatures>
+  /** The size the platform takes of `.output/server/` (and of `.output/public/` where `serveStatic` is true); unset where the platform documents none. */
+  limits?: PresetLimits
   /** Writes platform files (config JSON, wrangler.json, …) after the build. */
   finalize?(ctx: PresetContext): Promise<void>
   /** Command printed or run by `hamur preview`. */
@@ -259,6 +273,7 @@ const BUILT_IN: PresetInput[] = [
     serveStatic: false,
     features: VERCEL,
     cdnTagHeader: "vercel-cache-tag",
+    limits: { serverBytes: 250 * MIB, measure: "raw", source: "https://vercel.com/docs/functions/limitations" },
     finalize: finalizeVercel,
     deploy: VERCEL_DEPLOY,
     preview: "vercel deploy --prebuilt",
@@ -325,6 +340,7 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: row("- - S - - E -", "netlify"),
+    limits: { serverBytes: 20 * MIB, measure: "gzip", source: "https://docs.netlify.com/build/edge-functions/limits/" },
     finalize: finalizeNetlifyEdge,
     deploy: NETLIFY_DEPLOY,
     preview: "netlify dev --dir dist",
@@ -341,6 +357,11 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: row("S - S - - S S"),
+    limits: {
+      serverBytes: 64 * MIB,
+      measure: "raw",
+      source: "https://developers.cloudflare.com/workers/platform/limits/",
+    },
     finalize: finalizeCloudflare,
     deploy: WRANGLER_WORKER,
     preview: "bunx wrangler dev --config .output/wrangler.json",
@@ -430,6 +451,11 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: AWS_LAMBDA,
+    limits: {
+      serverBytes: 250 * MIB,
+      measure: "raw",
+      source: "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+    },
     finalize: finalizeAwsLambda,
   },
   {
@@ -443,6 +469,11 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: false,
     features: row("- - - - - - -"),
+    limits: {
+      serverBytes: 50 * MIB,
+      measure: "gzip",
+      source: "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
+    },
     finalize: finalizeLambdaEdge,
   },
   {
@@ -456,6 +487,11 @@ const BUILT_IN: PresetInput[] = [
     publicDir: "public",
     serveStatic: true,
     features: AUTOSCALED,
+    limits: {
+      serverBytes: 220 * MIB,
+      measure: "raw",
+      source: "https://docs.aws.amazon.com/amplify/hosting/userguide/ssr-deployment-specification.html",
+    },
     finalize: finalizeAwsAmplify,
   },
   {
@@ -699,6 +735,9 @@ const ALIASES: Record<string, Pick<Preset, "finalize"> & Partial<Pick<Preset, "f
   "cloud-run": { finalize: finalizeCloudRun, features: row("S - S - - S -") },
 }
 
+/** The names of the host aliases of `node`. */
+export const HOST_ALIASES: string[] = Object.keys(ALIASES)
+
 /** The target the server is built for; `vercel.runtime: "bun"` builds the vercel preset for `bun`, `"edge"` for `browser`. */
 export function serverTargetOf(options: Pick<ResolvedConfig, "preset" | "vercel">): Preset["serverTarget"] {
   if (options.preset !== "vercel") return getPreset(options.preset).serverTarget
@@ -707,6 +746,18 @@ export function serverTargetOf(options: Pick<ResolvedConfig, "preset" | "vercel"
     : options.vercel?.runtime === "edge"
       ? "browser"
       : getPreset(options.preset).serverTarget
+}
+
+const VERCEL_EDGE_LIMITS = {
+  name: "vercel (Edge Function, Hobby plan)",
+  limits: { serverBytes: 1 * MIB, measure: "gzip", source: "https://vercel.com/docs/functions/runtimes/edge" },
+} as const satisfies Pick<Preset, "name" | "limits">
+
+/** The name and size limit the build measures the server output against; `vercel.runtime: "edge"` is an Edge Function, which takes far less than the Node and Bun function the preset states. */
+export function outputLimitOf(options: Pick<ResolvedConfig, "preset" | "vercel">): Pick<Preset, "name" | "limits"> {
+  const preset = getPreset(options.preset)
+  if (options.preset === "vercel" && options.vercel?.runtime === "edge") return VERCEL_EDGE_LIMITS
+  return { name: preset.name, limits: preset.limits }
 }
 
 /** The module that wraps the app handler; `vercel.runtime: "bun"` calls `Bun.serve` at load, `"edge"` exports an Edge Function. */

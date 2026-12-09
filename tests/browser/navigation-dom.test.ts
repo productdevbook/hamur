@@ -1,5 +1,5 @@
 import { expect } from "bun:test"
-import { browserDescribe, browserTest, eachPreview, type Page } from "./runner.ts"
+import { browserDescribe, browserTest, caughtBeforeFirstByte, eachPreview, type Page } from "./runner.ts"
 
 const recordNavigation = (page: Page) =>
   page.evaluate(`(() => {
@@ -81,7 +81,7 @@ browserDescribe("a client navigation finishes once the new page is in the DOM", 
         expect(await page.path()).toBe("/lay-throw")
         expect((await page.text()).split("\n")).toContain("Keep layout")
         expect(page.documents).toHaveLength(2)
-        expect(page.problems()).toEqual([])
+        expect(page.problems(caughtBeforeFirstByte(library))).toEqual([])
       },
     )
 

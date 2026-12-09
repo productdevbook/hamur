@@ -491,6 +491,15 @@ describe("a fixed snippet per new language gives fixed tokens", () => {
     ])
   })
 
+  test("yaml: a carriage return, a no-break space or a form feed ends a word instead of looping forever", () => {
+    for (const code of ["a\r\nb: 1", "\r", "\u00a0", "key: \f"])
+      expect(
+        tokens(code, "yaml")
+          .map(([, text]) => text)
+          .join(""),
+      ).toBe(code)
+  })
+
   test("toml", () => {
     const code =
       '# c\n[server]\nhost = "a" # t\nports = [80, 443]\n[[x.y]]\nnum = -1_000\ndate = 1979-05-27T07:32:00Z\ninl = { a = 1, "b" = true }\ns = """\nm"""\n'

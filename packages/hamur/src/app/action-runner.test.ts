@@ -9,6 +9,7 @@ import {
 } from "./action-runner.ts"
 import { fail } from "./action.ts"
 import { createError } from "./error.ts"
+import { setFunctionPage } from "./function-page.ts"
 import { optimisticSource, pendingRuns } from "./optimistic.ts"
 import { redirect } from "./redirect.ts"
 import type { Handler } from "./server-function.ts"
@@ -42,6 +43,32 @@ function runnerOf<I, O>(fn: Handler<I, O>, options: ActionOptions<O> = {}) {
   })
   return { runner, refreshes, onRefresh: (next: () => Promise<void>) => (refresh = next) }
 }
+
+test("a call whose refresh is true starts loading the navigator's refresh as it is sent; refresh: false and a GET handler's call do not", async () => {
+  const sent: number[] = []
+  const { fn, calls } = control<string, number>()
+  setFunctionPage({ loadRefresh: () => void sent.push(calls.length) })
+  try {
+    const posting = runnerOf(fn).runner.run("a")
+    await tick()
+    expect(sent).toEqual([0])
+    calls[0]!.resolve(1)
+    await posting
+    const kept = runnerOf(fn, { refresh: false }).runner.run("b")
+    await tick()
+    calls[1]!.resolve(2)
+    await kept
+    const get = control<string, number>()
+    Object.assign(get.fn, { method: "GET" })
+    const reading = runnerOf(get.fn).runner.run("c")
+    await tick()
+    get.calls[0]!.resolve(3)
+    await reading
+    expect(sent).toEqual([0])
+  } finally {
+    setFunctionPage(undefined)
+  }
+})
 
 test("state starts as initial; pending is true from run until the value arrived and the loaders refreshed", async () => {
   const { fn, calls } = control<string, number>()

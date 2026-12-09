@@ -1,3 +1,5 @@
+import { DiagnosticError } from "hamur/adapter"
+
 /**
  * A render that sends no `<script>` (`meta.scripts: false`, a component rendered alone): Qwik's `Catch` and `Pending` show their
  * result through inline scripts, so the adapter's boundaries render in place instead. A boundary's fallback records its error
@@ -47,7 +49,7 @@ export async function renderScriptFree(ctx: object, once: () => Promise<string>,
         for (const [key, error] of fresh) render.caught.set(key, error)
         continue
       }
-      if (ERROR_SWAP.test(html) || PENDING_SWAP.test(html)) throw new Error(refusal)
+      if (ERROR_SWAP.test(html) || PENDING_SWAP.test(html)) throw new DiagnosticError("HAMUR_E4711", refusal)
       return html.replace(SCRIPT, "")
     }
   } finally {

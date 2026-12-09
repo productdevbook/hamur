@@ -1,3 +1,4 @@
+import { DiagnosticError } from "../shared/diagnostics.ts"
 import { watch } from "node:fs"
 import { rm } from "node:fs/promises"
 import { basename, dirname, join, relative, resolve, sep } from "node:path"
@@ -17,6 +18,7 @@ import { CLEAR_TERMINAL, openTarget } from "./shortcuts.ts"
 import { devCertDir, usesDevCertificate } from "./tls.ts"
 import { devKeyWarnedFile } from "./ssr.ts"
 import { completeDevLock, removeDevLock, takeDevLock, type DevLock } from "./lock.ts"
+import { cpuProfArgs } from "../cli/cpu-prof.ts"
 import {
   createDevToken,
   DEPENDENCY_FILES,
@@ -177,16 +179,22 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
     if (options.qr) {
       const host = options.host ?? initial.devServer.host
       if (!isWildcardHost(host))
-        throw new Error(`--qr needs a wildcard host; pass --host or set devServer.host to "0.0.0.0"`)
+        throw new DiagnosticError(
+          "HAMUR_E1312",
+          `--qr needs a wildcard host; pass --host or set devServer.host to "0.0.0.0"`,
+        )
       const [network] = networkUrls(
         options.https || initial.devServer.https ? "https:" : "http:",
         options.port ?? initial.devServer.port,
       )
-      if (network === undefined) throw new Error("--qr found no network address to encode")
+      if (network === undefined) throw new DiagnosticError("HAMUR_E1312", "--qr found no network address to encode")
       qrMatrix(network)
     }
     if (options.inspect && inUse(options.inspect.port))
-      throw new Error("Inspector port " + options.inspect.port + " is in use; pass --inspect=<port>")
+      throw new DiagnosticError(
+        "HAMUR_E1313",
+        "Inspector port " + options.inspect.port + " is in use; pass --inspect=<port>",
+      )
     const devDir = join(initial.buildDir, "dev")
     const restartNames = new Set([
       ...(options.configFile === undefined ? CONFIG_FILE_NAMES : []),
@@ -274,7 +282,7 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
           const port = options.port === 0 && url !== undefined ? Number(new URL(url).port) : options.port
           const inspect = options.inspect && brkSpawned ? { ...options.inspect, brk: false } : options.inspect
           if (stopping) return 0
-          child = Bun.spawn([process.execPath, `--config=${bunfig}`, RUNNER], {
+          child = Bun.spawn([process.execPath, ...cpuProfArgs(options.cpuProf), `--config=${bunfig}`, RUNNER], {
             cwd: rootDir,
             env: {
               ...env,

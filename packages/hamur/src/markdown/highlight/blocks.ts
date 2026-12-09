@@ -1,4 +1,6 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { childrenOf, type MdElement, type MdNode, type MdRoot } from "../ast.ts"
+import { atOf } from "../frontmatter.ts"
 import type { MarkdownOptions } from "../options.ts"
 import { highlightWith, tokenizerLanguage, type Language } from "./languages.ts"
 
@@ -91,8 +93,10 @@ async function highlightBlock(pre: MdElement, context: HighlightContext): Promis
     if (isElement(result))
       return void code.splice(2, code.length, ...(result[0] === "root" ? childrenOf(result) : [result]))
     if (result !== undefined)
-      throw new Error(
-        `${where}markdown:highlight returned ${result === null ? "null" : Array.isArray(result) ? "array" : typeof result}; return a Markdown AST node, an HTML string or undefined`,
+      throw new DiagnosticError(
+        "HAMUR_E1318",
+        `markdown:highlight returned ${result === null ? "null" : Array.isArray(result) ? "array" : typeof result}; return a Markdown AST node, an HTML string or undefined`,
+        atOf(where),
       )
   }
 

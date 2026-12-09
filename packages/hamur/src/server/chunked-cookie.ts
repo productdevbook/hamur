@@ -1,6 +1,7 @@
 import { deleteCookie, setCookie } from "./cookie.ts"
 import { parseCookies, serializeCookie, type CookieOptions } from "../shared/cookie.ts"
 import type { HamurEvent } from "./event.ts"
+import { assertStaticRead, requestHeaders } from "./static-guard.ts"
 
 const CHUNK_LIMIT = 4096
 const CHUNKED_LIMIT = 6144
@@ -13,7 +14,7 @@ function chunkIndexes(event: HamurEvent, name: string): number[] {
     const rest = candidate.slice(name.length + 1)
     if (/^[01]$/.test(rest)) found.add(Number(rest))
   }
-  for (const key of Object.keys(parseCookies(event.request.headers.get("cookie")))) read(key)
+  for (const key of Object.keys(parseCookies(requestHeaders(event.request).get("cookie")))) read(key)
   for (const line of event.response.headers.getSetCookie()) read(line.slice(0, Math.max(line.indexOf("="), 0)).trim())
   return [...found].sort((a, b) => a - b)
 }
@@ -69,7 +70,8 @@ export function setChunkedCookie(event: HamurEvent, name: string, value: string,
 
 /** The value `setChunkedCookie` wrote, or `undefined` when it is missing, a chunk is missing, or a chunk beyond the marker's count exists. A cookie that is not a marker is returned as it is. */
 export function getChunkedCookie(event: HamurEvent, name: string): string | undefined {
-  const cookies = parseCookies(event.request.headers.get("cookie"))
+  assertStaticRead(event, `the cookie ${JSON.stringify(name)}`)
+  const cookies = parseCookies(requestHeaders(event.request).get("cookie"))
   if (!Object.hasOwn(cookies, name)) return undefined
   const value = cookies[name]!
   const count = MARKER.exec(value)?.[1]

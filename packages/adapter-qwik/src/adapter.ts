@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
-import { clientComponentModule, serverComponentModule } from "hamur/adapter/build"
+import type { ClientComponentSource } from "hamur/adapter"
+import { serverComponentModule } from "hamur/adapter/build"
+import { DiagnosticError } from "hamur/kit"
 import { markdownComponent } from "./markdown-page.ts"
+import { mdx } from "./mdx-page.ts"
 import { optimizeStep } from "./optimize.ts"
 import { qwikHooks, segmentsPlugin } from "./segments.ts"
 import { svgComponent } from "./svg.ts"
@@ -23,7 +26,8 @@ export function assertQwik(rootDir: string): void {
   }
   const version = String(readJson(manifest).version)
   if (!Bun.semver.satisfies(version, QWIK_RANGE))
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E4701",
       `@hamur/adapter-qwik supports @qwik.dev/core ${QWIK_RANGE}: ${version} is installed in ${rootDir}. Install it with: bun add @qwik.dev/core@${QWIK_RANGE}`,
     )
   let app: Record<string, unknown> = {}
@@ -34,9 +38,22 @@ export function assertQwik(rootDir: string): void {
     (deps) => typeof deps === "object" && deps !== null && "@builder.io/qwik" in deps,
   )
   if (listed)
-    throw new Error(
+    throw new DiagnosticError(
+      "HAMUR_E4702",
       `@hamur/adapter-qwik supports Qwik 2 (@qwik.dev/core); @builder.io/qwik is Qwik 1. Move the components with bunx @qwik.dev/core@${QWIK_RANGE} migrate-v2 and remove @builder.io/qwik`,
     )
+}
+
+const RUNTIME = "@hamur/adapter-qwik/component"
+
+/** The server's module gives the component's name, never its file, so the server build holds none of its code; the client's loads the file. */
+function clientComponentModule({ name, target, file }: ClientComponentSource): { contents: string; extension: string } {
+  const from = `import { clientComponent } from ${JSON.stringify(`${RUNTIME}/${target}`)};\n`
+  const contents =
+    target === "client" && file !== undefined
+      ? `${from}export default clientComponent(() => import(${JSON.stringify(file)}));\n`
+      : `${from}export default clientComponent(${JSON.stringify(name)});\n`
+  return { contents, extension: ".js" }
 }
 
 export default defineAdapter({
@@ -56,6 +73,7 @@ export default defineAdapter({
   resumes: true,
   svgComponent,
   markdownComponent,
+  mdx,
   serverComponent: { module: (component) => serverComponentModule(component, "@hamur/adapter-qwik/component") },
-  clientComponent: { module: (component) => clientComponentModule(component, "@hamur/adapter-qwik/component") },
+  clientComponent: { module: clientComponentModule },
 })

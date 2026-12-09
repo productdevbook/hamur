@@ -64,7 +64,8 @@ function checkPrefix(name: string, options: CookieOptions): void {
 export function serializeCookie(name: string, value: string, options: CookieOptions = {}): string {
   if (!TOKEN.test(name)) throw new TypeError(`Invalid cookie name "${name}"`)
   checkPrefix(name, options)
-  const parts = [`${name}=${encodeURIComponent(value)}`]
+  // A lone surrogate has no UTF-8 form; it is written as U+FFFD, as TextEncoder writes it.
+  const parts = [`${name}=${encodeURIComponent(value.toWellFormed())}`]
   if (options.maxAge !== undefined) {
     if (!Number.isFinite(options.maxAge)) throw new TypeError(`Invalid cookie maxAge ${options.maxAge}`)
     parts.push(`Max-Age=${Math.floor(options.maxAge)}`)

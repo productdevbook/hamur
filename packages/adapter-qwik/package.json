@@ -2,6 +2,9 @@
   "name": "@hamur/adapter-qwik",
   "version": "0.0.4",
   "type": "module",
+  "engines": {
+    "bun": ">=1.4.4"
+  },
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
@@ -16,5 +19,8 @@
   "peerDependencies": {
     "@qwik.dev/core": "2.0.0-rc.6",
     "hamur": "workspace:*"
+  },
+  "devDependencies": {
+    "@mdx-js/mdx": "3.1.1"
   }
 }
