@@ -1,0 +1,17 @@
+{
+  "name": "@acme/multi-kit",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./react/*": "./react/*.tsx",
+    "./solid/*": "./solid/*.tsx"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "solid-js": "*"
+  },
+  "peerDependenciesMeta": {
+    "react": { "optional": true },
+    "solid-js": { "optional": true }
+  }
+}

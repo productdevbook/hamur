@@ -443,18 +443,15 @@ export function defineIslands(
     }
   }
   customElements.define(ISLAND_ELEMENT, HamurIsland)
-  document.addEventListener(
-    "click",
-    (event) => {
-      const anchor = (event.target as Element | null)?.closest?.("a[href]")
-      if (!anchor?.closest(ISLAND_ELEMENT)?.hasAttribute("library")) return
-      const decision = decideIntercept(event, anchorLike(anchor), { current: location.href, baseURL: base })
-      if (!decision.intercept) return
-      event.preventDefault()
-      navigateToHref(decision.to, decision.replace ? { replace: true } : {}).catch((error: unknown) =>
-        logClient("error", error),
-      )
-    },
-    true,
-  )
+  // The bubble phase at `window` runs after every handler of the island and of the document, so a click one of them took stays theirs.
+  window.addEventListener("click", (event) => {
+    const anchor = (event.target as Element | null)?.closest?.("a[href]")
+    if (!anchor?.closest(ISLAND_ELEMENT)?.hasAttribute("library")) return
+    const decision = decideIntercept(event, anchorLike(anchor), { current: location.href, baseURL: base })
+    if (!decision.intercept) return
+    event.preventDefault()
+    navigateToHref(decision.to, decision.replace ? { replace: true } : {}).catch((error: unknown) =>
+      logClient("error", error),
+    )
+  })
 }
