@@ -38,6 +38,7 @@ import { SERVICE_WORKER_DECLARATION } from "./service-worker-types.ts"
 import { serviceWorkerEntry } from "../scan/service-worker.ts"
 import { buildLogger } from "../log/index.ts"
 import { existsSync } from "node:fs"
+import { sourcePackages } from "../adapter/source-packages.ts"
 import type { Adapter } from "../adapter/types.ts"
 import { diagnostic } from "../shared/diagnostics.ts"
 import { srcImportsKey } from "./island-imports.ts"
@@ -1138,28 +1139,36 @@ const templateDir = (template: TypeTemplate) => (sees(template, "app") ? "types"
 const templateFiles = (hamur: HamurContext, context: TypeContext) =>
   kitState(hamur).typeTemplates.filter((template) => sees(template, context))
 
-/**
- * An angular app's `ngc` options. An adapter linked from a workspace is sources outside `node_modules`, and Angular
- * emits a reference to a symbol only inside its `rootDir` (`NG3004`): the directory that holds the app and the adapter, as `compile.ts` of the adapter sets it.
- */
+/** An angular app's `ngc` options. */
 function angular(hamur: HamurContext, rel: (path: string) => string, config: TsConfigFile): TsConfigFile {
   if (hamur.options.framework !== "angular") return config
+  return angularProject(hamur, rel, config)
+}
+
+/**
+ * The `ngc` options of the angular app's project or of the angular island project. An adapter linked from a workspace, a layer's
+ * folders and the Angular packages linked in source are outside the app, and Angular emits a reference to a symbol only inside its
+ * `rootDir` (`NG3004`): the folder that holds them all, as `compile.ts` of the adapter sets it.
+ */
+function angularProject(hamur: HamurContext, rel: (path: string) => string, config: TsConfigFile): TsConfigFile {
   const { rootDir } = hamur.options
   let adapter: string | undefined
   try {
     adapter = dirname(dirname(realPath(Bun.resolveSync("@hamur/adapter-angular/adapter", rootDir))))
   } catch {}
   const options: TsConfigFile = { ...config, angularCompilerOptions: { strictTemplates: true } }
-  if (adapter === undefined || adapter.split(sep).includes("node_modules")) return options
-  let common = realPath(rootDir)
-  while (relative(common, adapter).startsWith("..")) common = dirname(common)
-  const root = rel(common)
+  const dirs = [
+    ...(adapterRoots(hamur, "angular").roots ?? []),
+    ...(adapter === undefined || adapter.split(sep).includes("node_modules") ? [] : [adapter]),
+  ]
+  const { root } = sourcePackages(rootDir, dirs, "@angular/core")
+  if (root === realPath(rootDir)) return options
   return {
     ...options,
     compilerOptions: {
       ...config.compilerOptions,
-      rootDir: root,
-      ...(config.compilerOptions.rootDirs ? { rootDirs: [...config.compilerOptions.rootDirs, root] } : {}),
+      rootDir: rel(root),
+      ...(config.compilerOptions.rootDirs ? { rootDirs: [...config.compilerOptions.rootDirs, rel(root)] } : {}),
     },
   }
 }
@@ -1352,9 +1361,11 @@ async function writeIslandTsconfigs(hamur: HamurContext, app: TsConfigFile): Pro
       },
       include: [...roots.filter((dir) => existsSync(dir)).map(rel), "./types"],
       exclude: ["hamur.d.ts", ...PAGE_TYPES, "pages", "layers"].map((name) => `./types/${name}`),
-      ...(adapter.name === "angular" ? { angularCompilerOptions: { strictTemplates: true } } : {}),
     }
-    await Bun.write(join(buildDir, file), tsconfigText(config))
+    await Bun.write(
+      join(buildDir, file),
+      tsconfigText(adapter.name === "angular" ? angularProject(hamur, rel, config) : config),
+    )
   }
   for (const entry of await readdir(buildDir))
     if (/^tsconfig\.islands-.+\.json$/.test(entry) && !written.includes(entry))
