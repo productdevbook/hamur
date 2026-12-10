@@ -435,9 +435,6 @@ a.ds-menu-item {
 .ds-new {
   color: color-mix(in oklab, var(--accent) 50%, var(--fg));
 }
-.ds-web {
-  color: color-mix(in oklab, var(--web) 50%, var(--fg));
-}
 .ds-group-title {
   margin: 0;
   padding: 0 8px 4px;

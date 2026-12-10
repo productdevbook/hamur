@@ -447,14 +447,7 @@ export async function runDocs(o: {
             const notes: string[] = []
             if ((await themeOf(page)) !== theme) notes.push('theme not applied')
             notes.push(...(await layout(page, fw, webSource != null)))
-            notes.push(
-              ...(await shellProblems(
-                page,
-                width,
-                pages.length,
-                FRAMEWORKS.length + (webSource ? 1 : 0),
-              )),
-            )
+            notes.push(...(await shellProblems(page, width, pages.length)))
             const axe = await runAxe(page, axePath)
             if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
             if (width === 1440 && theme === 'dark') {
@@ -509,7 +502,7 @@ export async function runDocs(o: {
               { timeout: 30000 },
             )
             const notes = await webProblems(page, webSource)
-            notes.push(...(await shellProblems(page, width, pages.length, FRAMEWORKS.length + 1)))
+            notes.push(...(await shellProblems(page, width, pages.length)))
             const axe = await runAxe(page, axePath)
             if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
             if (errors.length) notes.push(`console errors: ${errors.slice(0, 2).join(' | ')}`)
@@ -543,7 +536,7 @@ async function shellProblems(
   page: Page,
   width: number,
   pageCount: number,
-  menuCount = FRAMEWORKS.length,
+  menuCount = FRAMEWORKS.length + 1,
 ) {
   const notes: string[] = []
   // The narrow layout is chosen after hydration: the top bar's search is not there on the first frame.
@@ -598,7 +591,7 @@ async function shellProblems(
   if (seen.cut) notes.push(`the controls run past the window: ${seen.cut}`)
   if (seen.scroll > 0) notes.push(`scrolls sideways by ${seen.scroll}px`)
 
-  // The framework menu: the five frameworks (and Web on a page with a web example), Esc closes it.
+  // The framework menu: the five frameworks and Web, on every page; Esc closes it.
   if (seen.framework) {
     await page.locator('.ds-fw:visible').first().click()
     const items = page.getByRole('menuitemradio')
@@ -686,7 +679,7 @@ async function tocFollows(page: Page, ids: string[]) {
 
 const HOME_OK: Record<string, string> = {
   site: 'the theme toggle flips html[data-theme], which holds on /docs/dialog and back; the component links list every page and each resolves; no upstream, no release date',
-  live: "each framework's tab mounts the four examples and says which runtime rendered them",
+  live: "each framework's tab, Web's too, mounts the four examples and says what rendered them; Web's address, install line and adapter follow it",
   adapters:
     "each adapter's tests equal the latest point of scripts/ui/reports/docs/history.json, and the Web Components entry counts its components",
 }
@@ -831,12 +824,26 @@ async function homeProblems(
     try {
       // React is the tab selected on arrival, with no `?framework=`: it is clicked last, after
       // another, so the click has a framework to write.
-      for (const fw of [...FRAMEWORKS.slice(1), FRAMEWORKS[0]]) {
-        await page.locator('.hp-preview [role=tab]', { hasText: LABEL[fw] }).click()
-        if (!(await homeMounted(page, LABEL[fw])))
-          notes.push(`${LABEL[fw]}: the four examples did not mount`)
+      const tabs = [...FRAMEWORKS.slice(1), 'web', FRAMEWORKS[0]]
+      for (const fw of tabs) {
+        const label = fw === 'web' ? 'Web' : LABEL[fw as Fw]
+        await page.locator('.hp-preview [role=tab]', { hasText: label }).click()
+        if (!(await homeMounted(page, fw === 'web' ? 'Web Components' : label)))
+          notes.push(`${label}: the four examples did not mount`)
         if (new URL(page.url()).searchParams.get('framework') !== fw)
-          notes.push(`${LABEL[fw]}: the address does not say ?framework=${fw}`)
+          notes.push(`${label}: the address does not say ?framework=${fw}`)
+        if (fw === 'web') {
+          const install = await page.locator('.hp-install code').innerText()
+          if (install !== 'npm i @hamur/ui-web')
+            notes.push(`Web: the install line reads "${install}"`)
+          const current = await page
+            .locator('.hp-adapter[data-current] code')
+            .evaluateAll((els) => els.map((e) => e.textContent))
+          if (current.join() !== '@hamur/ui-web')
+            notes.push(`Web: the current adapter is ${current.join() || 'none'}`)
+          if (await page.locator('.ds-nav .ds-web, .ds-nav [title="Available in Web"]').count())
+            notes.push('the sidebar marks components as available in Web')
+        }
       }
     } catch (e) {
       notes.push(firstLine(e))

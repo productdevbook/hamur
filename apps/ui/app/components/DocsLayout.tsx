@@ -32,7 +32,7 @@ import { MARK, brandSvg, copyPng, copyText, pageGround } from '../lib/brand'
 import { pages, type DocPage } from '../lib/pages'
 import { hrefOf } from '../lib/sections'
 import { useTheme } from '../lib/theme'
-import { hasWebExample, webFramework, type DocsFramework } from '../lib/web'
+import { webFramework, type DocsFramework } from '../lib/web'
 import { Search, useSearch, type SearchState } from './Search'
 import { SectionSwitch, UI_ON, sectionOf, useUiNav, type Section, type UiNavItem } from './Sections'
 import { useInAppLinks } from './links'
@@ -91,8 +91,6 @@ interface NavEntry {
   end?: boolean
   /** A component in `newComponents`: a "new" mark, as the search shows it. */
   isNew?: boolean
-  /** The component has a web example. */
-  isWeb?: boolean
 }
 const overview = (fw: string): NavEntry[] => [
   { label: 'Home', href: '/', end: true },
@@ -179,7 +177,7 @@ export function DocsLayout({
   const search = <SearchButton state={searchState} fw={fw.id} page={page} compact={narrow} />
   const controls = (
     <>
-      <FrameworkMenu framework={fw} onChange={onFrameworkChange} web={hasWebExample(page?.file)} />
+      <FrameworkMenu framework={fw} onChange={onFrameworkChange} />
       <span className="ds-grow" />
       <a href={DISCORD_URL} className="ds-icon" aria-label="Discord" rel="noreferrer">
         {DISCORD_ICON}
@@ -422,7 +420,6 @@ function SideNav({ fw, section, uiNav }: { fw: string; section: Section; uiNav: 
               label: p.label,
               href: hrefOf(fw, p.id),
               isNew: newComponents.has(p.id),
-              isWeb: hasWebExample(p.file),
             }))}
           />
         </>
@@ -434,22 +431,6 @@ function SideNav({ fw, section, uiNav }: { fw: string; section: Section; uiNav: 
 const SPARKLE_ICON = (
   <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
     <path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z" />
-  </svg>
-)
-
-const GLOBE_ICON = (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    aria-hidden="true"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-  >
-    <circle cx="12" cy="12" r="9.5" />
-    <path d="M2.5 12h19M12 2.5c3 3 3 16 0 19M12 2.5c-3 3-3 16 0 19" />
   </svg>
 )
 
@@ -469,16 +450,6 @@ function NavGroup({ title, entries }: { title: string; entries: NavEntry[] }) {
                     <span className="sr">New</span>
                   </span>
                 )}
-                {e.isWeb && (
-                  <span
-                    className="ds-mark ds-web"
-                    title="Available in Web"
-                    style={{ '--web': webFramework.color } as CSSProperties}
-                  >
-                    {GLOBE_ICON}
-                    <span className="sr">Available in Web</span>
-                  </span>
-                )}
               </NavLink>
             ) : (
               <span className="ds-link" aria-disabled="true">
@@ -496,12 +467,9 @@ function NavGroup({ title, entries }: { title: string; entries: NavEntry[] }) {
 function FrameworkMenu({
   framework,
   onChange,
-  web,
 }: {
   framework: DocsFramework
   onChange: (id: string) => void
-  /** The page's component has a web example: the menu has a Web entry. */
-  web: boolean
 }) {
   return (
     <Menu.Root>
@@ -517,7 +485,7 @@ function FrameworkMenu({
               value={framework.id}
               onValueChange={(v) => v !== framework.id && onChange(String(v))}
             >
-              {[...frameworks, ...(web ? [webFramework] : [])].map((f) => (
+              {[...frameworks, webFramework].map((f) => (
                 <Menu.RadioItem key={f.id} value={f.id} closeOnClick className="ds-menu-item">
                   <span className="ds-dot" style={{ background: f.color }} aria-hidden="true" />
                   <span className="ds-grow">{f.label}</span>

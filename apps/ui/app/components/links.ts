@@ -29,14 +29,16 @@ export function useInAppLinks(after?: () => void) {
 }
 
 /**
- * The framework of a route that is not a docs page: the URL's `framework`, React without one.
+ * The framework of a route: the URL's `framework` (Web included), React without one.
  * The prerendered HTML knows no query string, so the first render (hydration) uses React.
  */
-export function useFrameworkParam() {
+export function useFrameworkParam(): readonly [DocsFramework, (id: string) => void] {
   const [params, setParams] = useSearchParams()
   const [hydrated, setHydrated] = useState(false)
   useEffect(() => setHydrated(true), [])
-  const fw = (hydrated && frameworkById(params.get('framework') ?? '')) || frameworks[0]
+  const id = hydrated ? (params.get('framework') ?? '') : ''
+  const fw: DocsFramework =
+    (id === webFramework.id ? webFramework : frameworkById(id)) || frameworks[0]
   const set = useCallback(
     (id: string) => {
       const p = new URLSearchParams(params)
@@ -50,14 +52,10 @@ export function useFrameworkParam() {
 }
 
 /**
- * The framework of a component's page: `useFrameworkParam()`'s, or Web when the address names it
- * and the component has a web example (decision 192). Anywhere else Web is not a choice.
+ * The framework of a component's page: `useFrameworkParam()`'s, except that Web falls back to
+ * React when the component has no web example.
  */
 export function useDocsFramework(file: string | null) {
   const [fw, set] = useFrameworkParam()
-  const [params] = useSearchParams()
-  const [hydrated, setHydrated] = useState(false)
-  useEffect(() => setHydrated(true), [])
-  const web = hydrated && params.get('framework') === 'web' && hasWebExample(file)
-  return [(web ? webFramework : fw) as DocsFramework, set] as const
+  return [fw.id === webFramework.id && !hasWebExample(file) ? frameworks[0] : fw, set] as const
 }
