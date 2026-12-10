@@ -149,10 +149,15 @@ export function islandSlots(el: Element): { default?: string } {
   return { default: own.length === 1 ? own[0]!.innerHTML : "" }
 }
 
-/** An island element that left the document, as one inside a slot its island renders again, has its root unmounted; one moved within a task keeps it. */
-export function releaseElement(el: Element, adapter: AdapterIslandEntry): void {
+/**
+ * An island element that left the document, as one inside a slot its island renders again, has its root unmounted, then
+ * `released` runs; one moved within a task keeps it.
+ */
+export function releaseElement(el: Element, adapter: AdapterIslandEntry, released?: () => void): void {
   queueMicrotask(() => {
-    if (!el.isConnected) adapter.unmountIsland(el)
+    if (el.isConnected) return
+    adapter.unmountIsland(el)
+    released?.()
   })
 }
 
@@ -253,6 +258,8 @@ export function startIslands(
       document: document as unknown as HeadDocument,
     }))
   const started = new WeakSet<Element>()
+  // Unmounted as they left the document: one put back, as inside a failed island's nodes, holds no server HTML and mounts anew.
+  const emptied = new WeakSet<Element>()
   const entries = new Map<string, Promise<AdapterIslandEntry>>()
   const loadedEntries = new Map<string, AdapterIslandEntry>()
   const libraryOf = (el: Element): string | undefined => {
@@ -277,14 +284,18 @@ export function startIslands(
       if (started.has(this)) return
       started.add(this)
       const shared = contextOf()
-      hydrateElement(this, entryOf(this), shared).catch((error: unknown) =>
+      hydrateElement(this, entryOf(this), shared, load, { fresh: emptied.has(this) }).catch((error: unknown) =>
         reportIslandError(shared.app, this, error, { render: true }),
       )
     }
     disconnectedCallback(): void {
       const name = libraryOf(this)
       const entry = name === undefined ? adapter : loadedEntries.get(name)
-      if (entry) releaseElement(this, entry)
+      if (entry)
+        releaseElement(this, entry, () => {
+          started.delete(this)
+          emptied.add(this)
+        })
     }
   }
   if (!customElements.get(ISLAND_ELEMENT)) customElements.define(ISLAND_ELEMENT, HamurIsland)
@@ -409,6 +420,8 @@ export function defineIslands(
           }
           return
         }
+        // A failed mount gives back the nodes from before this one.
+        noteIslandCall(this, "update")
         entry.unmountIsland(this)
         this.removeAttribute("ssr")
         started.delete(this)
@@ -421,6 +434,8 @@ export function defineIslands(
       queueMicrotask(() => {
         if (this.isConnected) return
         entry.unmountIsland(this)
+        // Put back, as inside a failed island's nodes, it holds no server HTML and mounts anew.
+        this.removeAttribute("ssr")
         started.delete(this)
       })
     }

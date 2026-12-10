@@ -7,7 +7,6 @@ import {
 } from "@angular/platform-browser"
 import { reportIslandError, setAdapterInstance } from "hamur/adapter"
 import type { IslandContext } from "hamur/adapter"
-import type { AppContext } from "hamur/app"
 import { HamurApp } from "../app.ts"
 import { createState, hamurProviders, islandHref, setupOf, type HamurState } from "../context.ts"
 import { ClientErrors, documentNonce } from "./client.ts"
@@ -24,18 +23,10 @@ interface Running {
 
 const islands = new WeakMap<Element, Running>()
 
-/** `ClientErrors` of an island's application: an error outside a level is the island's, and the page stays. */
+/** `ClientErrors` of an island's application: an error outside a level is uncaught, as a React island's event handler throw is, so it reaches `window`. */
 class IslandErrors extends ClientErrors {
-  constructor(
-    private readonly island: AppContext,
-    private readonly el: Element,
-  ) {
-    super(island)
-  }
-
   override handleError(error: unknown): void {
-    reportIslandError(this.island, this.el, error, { render: false })
-    if (import.meta.hot && typeof reportError === "function") reportError(error)
+    if (typeof reportError === "function") reportError(error)
     else console.error(error)
   }
 }
@@ -65,7 +56,7 @@ async function start(
   const providers: Provider[] = [
     { provide: APP_ID, useValue: ctx.idPrefix },
     { provide: CSP_NONCE, useValue: documentNonce() },
-    { provide: ErrorHandler, useValue: new IslandErrors(ctx.app, el) },
+    { provide: ErrorHandler, useValue: new IslandErrors(ctx.app) },
     ...hamurProviders(ctx.app, running.state, (error) => reportIslandError(ctx.app, el, error, { render: true })),
   ]
   const appRef = await createApplication({

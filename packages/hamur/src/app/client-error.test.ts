@@ -200,6 +200,20 @@ test("the log names the island's last call, and an island of the page's own libr
   expect(only.children()).toEqual([])
 })
 
+test("a failed update writes back the nodes the element held just before that update, not its server HTML", async () => {
+  const { app } = fakeApp()
+  const server = { server: true }
+  const { el, children, put } = islandElement("#hamur-chunk/islands/Counter", [server])
+  noteIslandCall(el, "hydrate", () => put())
+  const before = { rendered: 1 }
+  put(before)
+  noteIslandCall(el, "update")
+  put({ rendered: 2 })
+  reportIslandError(app, el, new Error("update broke"), { render: true })
+  await Bun.sleep(0)
+  expect(children()).toEqual([before])
+})
+
 test("an island error with render false only calls app:error, and the island stays", async () => {
   const { app, hooked } = fakeApp()
   const { el, children, put } = islandElement("#hamur-chunk/islands/Counter")

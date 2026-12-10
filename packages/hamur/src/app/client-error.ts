@@ -90,7 +90,7 @@ export function reportClientError(
 export type IslandPhase = "hydrate" | "mount" | "update"
 
 interface IslandRun {
-  /** The element's children as the runtime first met it, written back when the island fails. */
+  /** Written back when the island fails: the element's children as the runtime first met it, or as they were just before the last update. */
   nodes: Node[]
   phase: IslandPhase
   unmount?: (el: Element) => void
@@ -107,10 +107,11 @@ function islandRun(el: Element): IslandRun {
 
 /**
  * Records the call the runtime is about to make, or is loading for; `unmount` is the `unmountIsland` of the entry that makes it.
- * The first record of an element takes the nodes it holds.
+ * The first record of an element takes the nodes it holds, and so does each update.
  */
 export function noteIslandCall(el: Element, phase: IslandPhase, unmount?: (el: Element) => void): void {
   const run = islandRun(el)
+  if (phase === "update") run.nodes = [...el.childNodes]
   run.phase = phase
   if (unmount) run.unmount = unmount
 }
@@ -130,7 +131,8 @@ function islandName(el: Element): string {
 /**
  * A client error of the island in `el`: `app:error` with source `island` and the island's name. A failure (`render`) is logged
  * as `Island <name> failed to <phase>` with the thrown value as `cause`, and the island is unmounted in a microtask and given back
- * the nodes its element held before its first call; the page and the other islands stay. A fatal `HamurError` shows the error page.
+ * the nodes its element held before its first call, or just before its last update; the page and the other islands stay. A fatal
+ * `HamurError` shows the error page.
  */
 export function reportIslandError(
   app: ClientErrorApp,

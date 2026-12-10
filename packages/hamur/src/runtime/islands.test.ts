@@ -493,6 +493,7 @@ class FakeIsland {
 
 interface IslandElement extends FakeIsland {
   connectedCallback(): void
+  disconnectedCallback(): void
   attributeChangedCallback?(name: string, before: string | null, after: string | null): void
 }
 
@@ -663,4 +664,69 @@ test("updateIsland that throws for a swap is one island report, and the failed i
     expect(updates).toEqual([{ track: "two" }])
     expect(reports.infos).toEqual([{ source: "island", island: "Player" }])
     expect(reports.logged).toEqual(["Island Player failed to update (update broke)"])
+  }))
+
+/** Takes `el` out of the document and puts it back after the runtime's microtask, as a failed island's write-back of its nodes does. */
+async function putBack(el: IslandElement, settle: () => Promise<void>): Promise<void> {
+  el.isConnected = false
+  el.disconnectedCallback()
+  await settle()
+  el.isConnected = true
+  el.connectedCallback()
+  await settle()
+}
+
+test("an island unmounted as it left the document mounts again when it is put back, on a full page and on an island page", async () => {
+  await onIslandPage(async ({ make, reports, settle }) => {
+    const { entry, calls } = failingEntry(() => {})
+    defineIslands({ app: pageApp(reports) }, async (specifier) =>
+      specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} },
+    )
+    const el = make({ component: "#hamur-chunk/islands/vue/Counter", library: "vue" })
+    await settle()
+    await putBack(el, settle)
+    expect(calls).toEqual([
+      "hydrate #hamur-chunk/islands/vue/Counter",
+      "unmount #hamur-chunk/islands/vue/Counter",
+      "mount #hamur-chunk/islands/vue/Counter",
+    ])
+    expect(el.hasAttribute("ssr")).toBe(false)
+  })
+  await onIslandPage(async ({ make, settle }) => {
+    const { entry, calls } = failingEntry(() => {})
+    startIslands({ adapter: entry }, async () => ({ default: () => {} }))
+    const el = make({ component: "#hamur-chunk/islands/Counter" })
+    await settle()
+    await putBack(el, settle)
+    el.isConnected = false
+    el.disconnectedCallback()
+    el.isConnected = true
+    el.connectedCallback()
+    await settle()
+    expect(calls).toEqual([
+      "hydrate #hamur-chunk/islands/Counter",
+      "unmount #hamur-chunk/islands/Counter",
+      "mount #hamur-chunk/islands/Counter",
+    ])
+  })
+})
+
+test("an update that fails gives the element back the nodes from just before that update", () =>
+  onIslandPage(async ({ make, reports, settle }) => {
+    const { entry } = failingEntry(() => {})
+    entry.updateIsland = (el) => {
+      el.replaceChildren({ half: true } as never)
+      throw new Error("update broke")
+    }
+    defineIslands({ app: pageApp(reports) }, async (specifier) =>
+      specifier.includes("island-libraries/") ? (entry as never) : { default: () => {} },
+    )
+    const el = make({ component: "#hamur-chunk/islands/vue/Counter", library: "vue" })
+    await settle()
+    const rendered = { rendered: true }
+    el.replaceChildren(rendered)
+    el.attributeChangedCallback!("props", stringify({}, "props"), stringify({ start: 2 }, "props"))
+    await settle()
+    expect(reports.logged).toEqual(["Island vue/Counter failed to update (update broke)"])
+    expect(el.childNodes).toEqual([rendered])
   }))

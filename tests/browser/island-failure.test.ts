@@ -177,3 +177,63 @@ for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
       expect(await page.evaluate<boolean>(`document.getElementById("broken") !== null`)).toBe(true)
     })
   })
+
+/** Clicks the one button `selector` finds until its text leaves the text it first showed, which only a live button does. */
+async function countsIn(page: Page, selector: string): Promise<void> {
+  const query = JSON.stringify(selector)
+  const start = await page.waitFor(
+    () => page.evaluate<string | null>(`document.querySelector(${query})?.textContent ?? null`),
+    (text) => text !== null,
+    `${selector} to show`,
+  )
+  expect(await page.evaluate<number>(`document.querySelectorAll(${query}).length`)).toBe(1)
+  await page.waitFor(
+    () =>
+      page.evaluate<string | null>(
+        `(() => { const button = document.querySelector(${query}); if (!button) return null; button.click(); return button.textContent; })()`,
+      ),
+    (text) => text !== null && text !== start,
+    `${selector} to count from ${start}`,
+  )
+}
+
+for (const [runtime, fixture, inner, fullPage] of [
+  ["an island page", "islands-html-preact", "#holder #svelte-counter", false],
+  ["a react page", "islands-react-hosts", "#holder #vue-counter", true],
+] as const)
+  browserDescribe(`an island of another library inside a failing island on ${runtime}`, () => {
+    let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+    beforeAll(async () => {
+      server = await previewFixture(fixture, `island-failure-nested-${fixture}`, async (root) => {
+        if (fixture !== "islands-react-hosts") return
+        await mkdir(join(root, "node_modules/@acme"), { recursive: true })
+        await symlink(join(root, "packages/solid-kit"), join(root, "node_modules/@acme/solid-kit"))
+      })
+    }, SERVER_TIMEOUT)
+    afterAll(() => server?.stop())
+    const target = { label: fixture, origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+    browserTest("goes back with the failed island's nodes and stays live", target, async (page) => {
+      await recordWindowErrors(page)
+      if (fullPage) await page.goto("/nested")
+      else await page.gotoScriptFree("/nested")
+      await countsIn(page, inner)
+      await page.waitFor(
+        () =>
+          page
+            .evaluate<number>(`(document.getElementById("break")?.click(), 0)`)
+            .then(() => failedLines(page, "preact/Holder").length),
+        (count) => count > 0,
+        "the holder island to fail",
+      )
+      await failsOnce(page, "preact/Holder", "Holder broke")
+      await page.evaluate(`new Promise((resolve) => setTimeout(resolve, 100))`)
+      expect(await page.evaluate<boolean>(`document.getElementById("break") !== null`)).toBe(true)
+      await countsIn(page, inner)
+      expect(await heading(page)).toBe("Nested")
+      if (fullPage)
+        expect((await islandErrors(page)).map((record) => [record.island, record.cause])).toEqual([
+          ["preact/Holder", "Holder broke"],
+        ])
+    })
+  })

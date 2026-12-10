@@ -42,21 +42,24 @@ const RENDER_INFO = new Set([
 
 /** A setup or render throw is a render failure; anything else shows the error page only when fatal. In dev the others reach the overlay; `import.meta.dev` is not defined in the dev client, `import.meta.hot` is. */
 export function rootErrorHandler(app: ClientContext["app"]): NonNullable<AppConfig["errorHandler"]> {
-  return errorHandler((error, render) => reportClientError(app, error, { render }))
-}
-
-/** `rootErrorHandler` of an island's own app: the error is the island's, so the page stays. */
-export function islandErrorHandler(app: ClientContext["app"], el: Element): NonNullable<AppConfig["errorHandler"]> {
-  return errorHandler((error, render) => reportIslandError(app, el, error, { render }))
-}
-
-function errorHandler(report: (error: unknown, render: boolean) => void): NonNullable<AppConfig["errorHandler"]> {
   return (error, _instance, info) => {
     const render = RENDER_INFO.has(info)
     // Reported first, so the `window` listener knows the error that `reportError` raises again.
-    report(error, render)
+    reportClientError(app, error, { render })
     if (render) return
     if (import.meta.hot && typeof reportError === "function") reportError(error)
+    else console.error(error)
+  }
+}
+
+/**
+ * The error handler of an island's own app: a setup or render throw fails the island, and the page stays. Any other error is
+ * uncaught, as a React island's event handler throw is, so it reaches `window`.
+ */
+export function islandErrorHandler(app: ClientContext["app"], el: Element): NonNullable<AppConfig["errorHandler"]> {
+  return (error, _instance, info) => {
+    if (RENDER_INFO.has(info)) return reportIslandError(app, el, error, { render: true })
+    if (typeof reportError === "function") reportError(error)
     else console.error(error)
   }
 }

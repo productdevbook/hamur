@@ -38,7 +38,8 @@ const options = (el: Element, ctx: IslandContext) => ({
   },
   onRecoverableError: (error: unknown) => {
     reportIslandError(ctx.app, el, error, { render: false })
-    reportError(error)
+    if (typeof reportError === "function") reportError(error)
+    else console.error(error)
   },
 })
 
