@@ -115,8 +115,10 @@ describe("island libraries · a React app hosting six other libraries", () => {
 
   test("a page holding a foreign island is sent whole", async () => {
     const response = await app.fetch("/", { headers: { accept: "text/html" } })
-    expect(response.headers.get("content-length")).not.toBeNull()
-    await response.text()
+    const reader = response.body!.getReader()
+    const chunks: Uint8Array[] = []
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) chunks.push(chunk.value)
+    expect(chunks.length).toBe(1)
   })
 })
 
