@@ -306,6 +306,37 @@ describe("chunkGraph", () => {
       expect(graph.routes).toEqual({ guide: 0 })
     })
 
+    test("an app root bundled into the entry gets the entry as a last key, with no imports, for its render edges", () => {
+      const ROOT = "app/app.tsx"
+      const ROOT_RENDER = "app/app.tsx_app_component_e.js"
+      const withRoot: Bun.BuildMetafile["outputs"] = {
+        ...outputs,
+        "./entry.js": module(
+          ["hamur-virtual:client-entry", ROOT],
+          [
+            ["./page.js", "dynamic-import"],
+            ["./root-segment.js", "dynamic-import"],
+          ],
+          CLIENT_ENTRY_INPUT,
+        ),
+        "./root-segment.js": module([ROOT_RENDER], [["./child.js", "import-statement"]], ROOT_RENDER),
+      }
+      const graph = chunkGraph(
+        withRoot,
+        new Map([...specifiers, ["./root-segment.js", "#hamur-chunk/00000006"]]),
+        "./entry.js",
+        {},
+        {
+          imports: { [ROOT]: [ROOT_RENDER], [CHILD]: [CHILD_RENDER] },
+          components: { ...components, root: resolve(process.cwd(), ROOT) },
+        },
+      )
+      expect(graph.keys).toEqual(["00000001", "00000002", "00000003", "00000004", "00000005", "00000006", "entry"])
+      expect(graph.imports[6]).toEqual([])
+      expect(graph.render).toEqual({ "6": [5], "2": [3] })
+      expect(graph.routes).toEqual({ guide: 0, root: 6 })
+    })
+
     test("a render import in the chunk of its module gives no edge", () => {
       const graph = chunkGraph(outputs, specifiers, "./entry.js", {}, { imports: { [PAGE]: [INLINE] }, components })
       expect(graph.render).toEqual({})

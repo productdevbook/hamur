@@ -16,6 +16,8 @@ import { appGlobal, chunkPrefix, DEFAULT_APP_ID, globalReference } from "../shar
 
 export const entrySpecifier = (appId: string): string => `${chunkPrefix(appId)}entry`
 export const graphSpecifier = (appId: string): string => `${chunkPrefix(appId)}graph`
+/** The graph's key for the entry, listed last only when the app root or another module with render imports is bundled into it. */
+export const ENTRY_KEY = "entry"
 export const MODULE_PRELOAD_ERROR = "build:client:config set modulePreload; Hamur preloads client chunks itself."
 
 export interface Edit {
@@ -265,29 +267,44 @@ export function chunkGraph(
   }
   const graph: ChunkGraph = { keys, imports, dynamic: lazy }
   if (!render || !Object.keys(render.imports).length) return graph
-  const chunkOf = new Map<string, number>()
-  paths.forEach((path, position) => {
-    for (const input of Object.keys(outputs[path]?.inputs ?? {})) chunkOf.set(input, position)
-  })
+  // A module bundled into the entry (the app root) gets the entry as a last key with no imports, which the entry already loaded.
+  let entryAt: number | undefined
+  const positionOf = (path: string | undefined): number | undefined => {
+    if (path !== entry) return path === undefined ? undefined : at.get(path)
+    if (entryAt === undefined) {
+      entryAt = keys.length
+      keys.push(ENTRY_KEY)
+      imports.push([])
+    }
+    return entryAt
+  }
+  const chunkOf = new Map<string, string>()
+  const byFile = new Map<string, string>()
+  for (const path of [entry, ...paths])
+    for (const input of Object.keys(outputs[path]?.inputs ?? {})) {
+      chunkOf.set(input, path)
+      if (!/^[\w-]+:/.test(input)) byFile.set(realPath(metafilePath(input)), path)
+    }
   const edges: Record<string, number[]> = {}
   for (const [module, targets] of Object.entries(render.imports)) {
-    const from = chunkOf.get(module)
-    if (from === undefined) continue
-    for (const target of targets) {
-      const to = chunkOf.get(target)
-      if (to === undefined || to === from) continue
-      const list = (edges[String(from)] ??= [])
-      if (!list.includes(to)) list.push(to)
-    }
+    const owner = chunkOf.get(module)
+    const reached = targets.flatMap((target) => {
+      const path = chunkOf.get(target)
+      return path === undefined || path === owner || path === entry ? [] : [at.get(path)!]
+    })
+    if (owner === undefined || !reached.length) continue
+    const list = (edges[String(positionOf(owner))] ??= [])
+    for (const to of reached) if (!list.includes(to)) list.push(to)
   }
-  const byEntry = new Map<string, number>()
-  paths.forEach((path, position) => {
+  const byEntry = new Map<string, string>()
+  for (const path of paths) {
     const point = outputs[path]?.entryPoint
-    if (point !== undefined && !point.startsWith("hamur-virtual:")) byEntry.set(realPath(metafilePath(point)), position)
-  })
+    if (point !== undefined && !point.startsWith("hamur-virtual:")) byEntry.set(realPath(metafilePath(point)), path)
+  }
   const routes: Record<string, number> = {}
   for (const [name, file] of Object.entries(render.components)) {
-    const position = byEntry.get(realPath(file))
+    const real = realPath(file)
+    const position = positionOf(byEntry.get(real) ?? byFile.get(real))
     if (position !== undefined) routes[name] = position
   }
   return { ...graph, render: edges, routes }

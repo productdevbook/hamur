@@ -3209,6 +3209,41 @@ describe("render imports preload", () => {
     }
   })
 
+  test("the first navigation of a resumed page also preloads the layout on screen, which never ran in the browser; later ones do not", async () => {
+    const { log, done } = recording()
+    try {
+      navigator = makeNavigator({
+        root,
+        routes: [page("index", "/"), page("about", "/about"), page("plain", "/plain")],
+        layouts: { default: async () => ({ default: "D" }) },
+        baseURL: "/",
+        route: {
+          name: "index",
+          path: "/",
+          fullPath: "/",
+          params: {},
+          query: {},
+          search: {},
+          hash: "",
+          meta: {},
+          matched: [],
+        },
+        payload: { route: { meta: {}, search: {} }, data: {}, state: {}, config: {}, serverRendered: true },
+        hydrated: true,
+        resumed: true,
+        adapter: { update() {} },
+      })
+      navigatorReady(navigator)
+      await navigator.navigate("/about")
+      expect(log).toEqual(["render about,root,layout:default", "render layout:default"])
+      log.length = 0
+      await navigator.navigate("/plain")
+      expect(log).toEqual(["render plain,root"])
+    } finally {
+      done()
+    }
+  })
+
   test("a hover and a focus prefetch call it with the target's chain; a visible link's prefetch does not", async () => {
     const { log, done } = recording()
     const { hover, focus, showAll, runIdle, cleanup, stats } = prefetchSetup()

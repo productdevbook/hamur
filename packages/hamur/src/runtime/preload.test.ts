@@ -459,3 +459,30 @@ describe("__hamur_render", () => {
     expect(added).toEqual([])
   })
 })
+
+test("__hamur_render walks from the entry's key without linking the entry itself", async () => {
+  const added: Array<{ rel: string; href: string }> = []
+  const imports = { "#hamur-chunk/entry": "/_hamur/entry.js", "#hamur-chunk/segment": "/_hamur/segment.js" }
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: {
+      querySelector: (selector: string) =>
+        selector === 'script[type="importmap"]' ? { textContent: JSON.stringify({ imports }) } : null,
+      querySelectorAll: () => added.map((link) => ({ getAttribute: () => link.href })),
+      createElement: () => ({ rel: "", href: "", setAttribute() {} }),
+      head: { append: (link: { rel: string; href: string }) => added.push(link) },
+    },
+  })
+  const graph: ChunkGraph = {
+    keys: ["segment", "entry"],
+    imports: [[], []],
+    dynamic: {},
+    render: { "1": [0] },
+    routes: { root: 1 },
+  }
+  installPreload(GRAPH, false, loader(graph).load, true)
+  globalThis.__hamur_render!(["root"])
+  await settle()
+  expect(added.map((link) => link.href)).toEqual(["/_hamur/segment.js"])
+  delete globalThis.__hamur_render
+})

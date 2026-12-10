@@ -15,8 +15,8 @@ async function startClient(page: Page): Promise<void> {
   await page.waitFor(() => page.evaluate<boolean>("Boolean(history.state?.hamurKey)"), Boolean, "the client to start")
 }
 
-/** What preloading the render imports of `name` links, from the build's chunk graph: the URLs of its chunk's closure over static and render imports, and of the chunks a render import reaches. */
-const renderClosure = (page: Page, name: string) =>
+/** What preloading the render imports of `names` links, from the build's chunk graph: the URLs of their chunks' closure over static and render imports, and of the chunks a render import reaches. */
+const renderClosure = (page: Page, names: string[]) =>
   page.evaluate<{ all: string[]; segments: string[] }>(`(async () => {
     const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
     const graph = (await import(map["#hamur-chunk/graph"])).default;
@@ -31,8 +31,7 @@ const renderClosure = (page: Page, name: string) =>
         visit(to);
       }
     };
-    const root = graph.routes?.[${JSON.stringify(name)}];
-    if (root !== undefined) visit(root);
+    for (const name of ${JSON.stringify(names)}) if (graph.routes?.[name] !== undefined) visit(graph.routes[name]);
     const url = (at) => new URL(map["#hamur-chunk/" + graph.keys[at]], location.href).href;
     return { all: [...seen].map(url), segments: [...segments].map(url) };
   })()`)
@@ -289,7 +288,7 @@ browserDescribe("qwik · routing", () => {
     async (page) => {
       await page.gotoScriptFree("/start")
       await page.waitForLines(["Start page"])
-      const expected = (await renderClosure(page, "deep")).all
+      const expected = (await renderClosure(page, ["deep", "layout:default"])).all
       expect(expected.length).toBeGreaterThan(4)
       const { x, y } = await page.evaluate<{ x: number; y: number }>(`(() => {
       const rect = document.querySelector("#deep-link").getBoundingClientRect();
@@ -306,7 +305,7 @@ browserDescribe("qwik · routing", () => {
       await page.waitFor(
         async () => expected.filter((url) => !page.requests.includes(url)),
         (missing) => missing.length === 0,
-        "the hover to preload the deep page's render closure",
+        "the hover to preload the render closure of the deep page and the layout",
       )
       const before = page.requests.length
       await page.click("Deep page")
@@ -317,12 +316,12 @@ browserDescribe("qwik · routing", () => {
   )
 
   browserTest(
-    "without a hover, a click requests every render segment of the page before the first of them arrives",
+    "without a hover, the first click after the page resumed requests every render segment of the page and of the layout on screen before the first of them arrives",
     target,
     async (page) => {
       await page.gotoScriptFree("/start")
       await page.waitForLines(["Start page"])
-      const expected = (await renderClosure(page, "deep")).segments
+      const expected = (await renderClosure(page, ["deep", "layout:default"])).segments
       await startClient(page)
       const loaded = new Set(page.requests)
       const sent = new Map<string, { id: string; at: number }>()

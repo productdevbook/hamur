@@ -46,7 +46,7 @@ export function integrityOf(url: string): string | undefined {
 
 /** The chunk graph the build writes as a client file of its own; positions index `keys`. */
 export interface ChunkGraph {
-  /** Each chunk's `<key>`, the part of its specifier after `#<appId>-chunk/`, sorted; the entry is not listed. */
+  /** Each chunk's `<key>`, the part of its specifier after `#<appId>-chunk/`, sorted; the entry is listed, last, only when `render` needs it. */
   keys: string[]
   /** By position: the positions of the chunks it imports with a static import, direct imports only. */
   imports: number[][]
@@ -156,11 +156,12 @@ export function installPreload(
       return lazy ? [...staticEdges(at), ...lazy] : staticEdges(at)
     }
     readNonce()
+    const { keys } = loaded!.graph
     for (const name of names) {
       const root = Object.hasOwn(routes, name) ? routes[name] : undefined
       if (root === undefined || rendered.has(root)) continue
       rendered.add(root)
-      walk(edgesOf, root, rendered, preloadOnce, true)
+      walk(edgesOf, root, rendered, (at) => (keys[at] === "entry" ? undefined : preloadOnce(at)), true)
     }
   }
   const walkPrefetch = (): void => {
