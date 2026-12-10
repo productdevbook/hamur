@@ -90,7 +90,11 @@ const IDIOMS: Record<Framework, Record<string, Channel>> = {
  */
 const FRAMEWORK_OWN: Record<Framework, Record<string, string>> = {
   vue: {},
-  svelte: { ref: 'bindable element ref' },
+  svelte: {
+    ref: 'bindable element ref',
+    'aria-description': "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react",
+    'Button.type': "the native button's `type`, which only Svelte's `<button>` attributes list and React takes from @types/react",
+  },
   angular: {
     'Portal.attrs': 'attributes of the portal element, which an `ng-template` cannot carry',
   },

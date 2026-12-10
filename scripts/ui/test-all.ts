@@ -1399,6 +1399,18 @@ function build(name: string): Promise<Outcome> {
   })
 }
 
+// The showcase's tsconfig extends the file `hamur typegen` writes, and Vitest reads it for every file of the app a test imports.
+const SHOWCASE = resolve(ROOT, 'apps/ui-showcase')
+if (jobsList.length && !existsSync(resolve(SHOWCASE, '.hamur/tsconfig.json'))) {
+  const typegen = spawnSync('bun', [resolve(ROOT, 'packages/hamur/bin/hamur.ts'), 'typegen', SHOWCASE], {
+    encoding: 'utf8',
+  })
+  if (typegen.status !== 0) {
+    process.stderr.write(`hamur typegen failed in ${relative(ROOT, SHOWCASE)}\n${typegen.stdout}${typegen.stderr}`)
+    process.exit(1)
+  }
+}
+
 const started = Date.now()
 const startLoad = loadavg().map((n) => Math.round(n * 100) / 100)
 const builds = Promise.all(
